@@ -201,7 +201,7 @@ class ApiCompatibilityBaselineToolchainTests(unittest.TestCase):
         self.directory = Path(temporary.name)
         self.candidate = self.directory / "candidate"
         self.baseline = self.directory / "historical-source"
-        for checkout, version in ((self.candidate, "10.0.403"), (self.baseline, "10.0.401")):
+        for checkout, version in ((self.candidate, "11.0.100"), (self.baseline, "11.0.101")):
             (checkout / "src").mkdir(parents=True)
             (checkout / "global.json").write_text(json.dumps({"sdk": {
                 "version": version, "workloadVersion": version, "rollForward": "disable"}}))
@@ -298,7 +298,7 @@ class ApiCompatibilityBaselineToolchainTests(unittest.TestCase):
         self.assertIn("--run-api-compat", comparison)
         self.assertIn("--enable-rule-cannot-change-parameter-name", comparison)
         self.assertNotEqual(comparison[5], comparison[comparison.index("--baseline-package") + 1])
-        self.assertEqual("10.0.401", json.loads((self.baseline / "global.json").read_text())["sdk"]["version"])
+        self.assertEqual("11.0.101", json.loads((self.baseline / "global.json").read_text())["sdk"]["version"])
 
     def test_comparison_failure_still_blocks_after_toolchain_alignment(self) -> None:
         result = self.run_validation(comparison_exit=17)

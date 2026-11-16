@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Suppressions>
+  <!-- #551 intentionally removes .NET 10; all .NET 11 API comparisons remain enforced. -->
+  <Suppression>
+    <DiagnosticId>PKV006</DiagnosticId>
+    <Target>.NETCoreApp,Version=v10.0</Target>
+  </Suppression>
+</Suppressions>

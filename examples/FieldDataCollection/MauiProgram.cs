@@ -19,7 +19,7 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
-            // .UseMauiCommunityToolkit()  // Not available for .NET 10 yet
+            // .UseMauiCommunityToolkit()  // Optional when enabling the MAUI application
             .UseMauiMaps()
             .ConfigureFonts(fonts =>
             {

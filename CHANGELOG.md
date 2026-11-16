@@ -2,6 +2,12 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## Unreleased
+
+### Breaking changes
+
+- All packages, the CLI, examples and tests require .NET 11 (`net11.0`); older runtime assets are removed (#551).
+
 ## [3.0.1](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v3.0.0...dotnet-sdk-v3.0.1) (2026-11-15)
 
 
