@@ -427,6 +427,9 @@ class InstalledPackageCertificationTests(unittest.TestCase):
         self.assertIn("--follow-manifest", follow)
         self.assertIn("--check", follow)
         self.assertIn("chore/certification-pin-follow", follow)
+        dispatch = follow.split("gh workflow run sdk-certification.yml", 1)[1].split("\n\n", 1)[0]
+        self.assertIn('--ref "${branch}"', dispatch)
+        self.assertNotIn('--ref "${sha}"', dispatch)
         self.assertNotIn("gh pr merge", follow)
         for value in (
             PINS["sdkPackageVersion"], PINS["sdkPackageSha512"], PINS["sdkPackageDigest"],

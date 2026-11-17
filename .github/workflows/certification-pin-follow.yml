@@ -48,18 +48,25 @@ jobs:
           # Skip when that commit already has a certification run so a later
           # schedule does not start a second one. A missing run is retried:
           # once the pin commit is on the branch, the next schedule sees a
-          # clean tree and would otherwise never dispatch.
+          # clean tree and would otherwise never dispatch. The dispatch API
+          # accepts only a branch or tag, so dispatch on the branch after
+          # confirming its remote head is still that commit.
           dispatch_certification() {
             local sha="$1"
-            local count
+            local count remote_head
             count="$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow sdk-certification.yml --commit "${sha}" --json databaseId --jq 'length')"
             if [[ "${count}" != "0" ]]; then
               echo "sdk-certification.yml already has ${count} run(s) on ${sha}."
               return 0
             fi
+            remote_head="$(git ls-remote origin "refs/heads/${branch}" | cut -f1)"
+            if [[ "${remote_head}" != "${sha}" ]]; then
+              echo "::error::${branch} is at ${remote_head:-nothing}, not ${sha}; certification was not dispatched."
+              return 1
+            fi
             gh workflow run sdk-certification.yml \
               --repo "${GITHUB_REPOSITORY}" \
-              --ref "${sha}" \
+              --ref "${branch}" \
               -f tier=pr
             echo "Dispatched sdk-certification.yml tier=pr on ${sha}."
           }
