@@ -14,24 +14,23 @@ geospatial-grpc#19 (`conformance/fetch-fixtures.sh`), never copied/forked here.
 
 | Pin | Value | Source |
 |-----|-------|--------|
-| Conformance fixtures | `1.5.0` | `conformance/FIXTURE_VERSION` |
-| `Geospatial.Grpc` package | `1.5.0` | `Directory.Packages.props` (central `PackageVersion`) |
+| Conformance fixtures | `1.6.0` | `conformance/FIXTURE_VERSION` |
+| `Geospatial.Grpc` package | `1.6.0` | `Directory.Packages.props` (central `PackageVersion`) |
 
 These two **must stay equal** — a fixture set maps 1:1 to a `geospatial.v1`
 schema release, and the SDK's generated gRPC client is built against the same
 schema version. `conformance/check-version.sh` enforces the equality and the
 conformance CI job runs it before anything else.
 
-The fixtures are pulled at build time from the geospatial-grpc `v1.5.0`
+The fixtures are pulled at build time from the geospatial-grpc `v1.6.0`
 GitHub Release:
 
 ```bash
-conformance/fetch-fixtures.sh --version 1.5.0 --dest conformance/.fixtures
+conformance/fetch-fixtures.sh --version 1.6.0 --dest conformance/.fixtures
 ```
 
-The `1.5.0` fixture and package pins were promoted together after the public
-protocol release was receipt-verified. The immutable server compatibility pin
-below remains unchanged.
+This replica client requires the public `Geospatial.Grpc` package and the
+matching conformance fixture release before locked restore and conformance can pass.
 
 ## Pinned server image
 
