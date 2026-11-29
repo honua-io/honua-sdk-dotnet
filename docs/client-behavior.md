@@ -94,6 +94,12 @@ right failure surface without parsing strings.
 `NotSupportedException` are used for local input/configuration problems before
 or instead of a remote request.
 
+`HonuaFeatureServerClient.ApplyEditsRawAsync` accepts a typed edit request and
+returns the original HTTP status and response text, including GeoServices error
+envelopes and malformed receipts. This lets callers reconcile individual edit
+results when the response also reports a request-level failure. The response read
+uses the configured `MaxResponseBytes` ceiling.
+
 ## Migration source scans
 
 `Honua.Sdk.Admin` exposes the migration scanner through

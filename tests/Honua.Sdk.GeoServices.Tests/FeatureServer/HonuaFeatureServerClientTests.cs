@@ -579,6 +579,55 @@ public class HonuaFeatureServerClientTests
         Assert.Equal(globalId, adds.RootElement[0].GetProperty("attributes").GetProperty("GLOBALID").GetString());
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"error":{"code":400,"message":"Some edits failed"},"addResults":[{"objectId":101,"success":true}]}""")]
+    [InlineData(HttpStatusCode.BadGateway, """{"error":{"code":400,"message":"Some edits failed"},"addResults":[{"objectId":101,"success":true}]}""")]
+    [InlineData(HttpStatusCode.OK, """{"addResults":[""")]
+    public async Task ApplyEditsRawAsync_PostsTypedEditsAndPreservesOriginalReceipt(HttpStatusCode status, string body)
+    {
+        const string globalId = "{8a50fa9b-ab44-459a-9719-d68abdd83c95}";
+        var client = TestHelpers.CreateFeatureServerClient(async req =>
+        {
+            Assert.Equal(HttpMethod.Post, req.Method);
+            Assert.Equal("/rest/services/svc/FeatureServer/0/applyEdits", req.RequestUri?.AbsolutePath);
+            Assert.Equal("application/x-www-form-urlencoded", req.Content?.Headers.ContentType?.MediaType);
+            var form = await ParseFormAsync(req).ConfigureAwait(false);
+            Assert.Equal("json", form["f"]);
+            Assert.Equal("true", form["useGlobalIds"]);
+            Assert.Equal("false", form["rollbackOnFailure"]);
+            using var adds = JsonDocument.Parse(form["adds"]!);
+            Assert.Equal(globalId, adds.RootElement[0].GetProperty("attributes").GetProperty("GLOBALID").GetString());
+            return TestHelpers.CreateRawJsonResponse(body, status);
+        });
+
+        var response = await client.ApplyEditsRawAsync("svc", 0, new FeatureServerEditRequest
+        {
+            Adds =
+            [
+                new FeatureServerFeature
+                {
+                    Attributes = new Dictionary<string, JsonElement> { ["GLOBALID"] = JsonValue(globalId) },
+                },
+            ],
+            UseGlobalIds = true,
+            RollbackOnFailure = false,
+        });
+
+        Assert.Equal((status, body), response);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_PreservesTypedExceptionForMixedReceipt()
+    {
+        const string body = """{"error":{"code":400,"message":"Some edits failed"},"deleteResults":[{"objectId":101,"success":true}]}""";
+        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(body)));
+
+        var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(
+            () => client.ApplyEditsAsync("svc", 0, new FeatureServerEditRequest { Deletes = [101] }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+    }
+
     [Fact]
     public async Task ApplyEditsAsync_SharedAbstraction_InjectsObjectIdFieldAndMapsResults()
     {

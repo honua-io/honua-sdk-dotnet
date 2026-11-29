@@ -284,14 +284,36 @@ public sealed class HonuaFeatureServerClient :
         FeatureServerEditRequest request,
         CancellationToken cancellationToken = default)
     {
+        using var response = await SendEditsAsync(serviceId, layerId, request, cancellationToken).ConfigureAwait(false);
+        var body = await ReadSuccessfulFormResponseAsync(response, cancellationToken).ConfigureAwait(false);
+        return DeserializeEditResponse(body);
+    }
+
+    /// <summary>Applies edits and returns the original HTTP status and bounded response body without interpreting the edit receipt.</summary>
+    public async Task<(HttpStatusCode StatusCode, string Body)> ApplyEditsRawAsync(
+        string serviceId,
+        int layerId,
+        FeatureServerEditRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await SendEditsAsync(serviceId, layerId, request, cancellationToken).ConfigureAwait(false);
+        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+        return (response.StatusCode, body);
+    }
+
+    private Task<HttpResponseMessage> SendEditsAsync(
+        string serviceId,
+        int layerId,
+        FeatureServerEditRequest request,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(request);
         EnsureHasEdits(request);
 
         var parameters = BuildEditParams(request);
         var basePath = $"{ServicePath(serviceId)}/{layerId}/applyEdits";
-        var body = await PostFormAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
-        return DeserializeEditResponse(body);
+        return SendFormAsync(basePath, parameters, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -795,11 +817,23 @@ public sealed class HonuaFeatureServerClient :
     private async Task<string> PostFormAsync(
         string path, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
     {
-        using var content = new FormUrlEncodedContent(
-            parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!)));
+        using var response = await SendFormAsync(path, parameters, cancellationToken).ConfigureAwait(false);
+        return await ReadSuccessfulFormResponseAsync(response, cancellationToken).ConfigureAwait(false);
+    }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(path)) { Content = content };
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+    private async Task<HttpResponseMessage> SendFormAsync(
+        string path, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(path))
+        {
+            Content = new FormUrlEncodedContent(
+                parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!))),
+        };
+        return await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string> ReadSuccessfulFormResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;

@@ -104,6 +104,43 @@ public sealed class GeoServicesSourceResponseLimitTests
     }
 
     [Fact]
+    public async Task ApplyEditsRawAsync_ReadsAndPreservesBodyAtTheCeiling()
+    {
+        const string receipt = """{"deleteResults":[{"objectId":42,"success":true}]}""";
+        var padded = receipt + new string(' ', (int)Limit - Encoding.UTF8.GetByteCount(receipt));
+        var client = CreateClient(_ => Respond(HttpStatusCode.OK, new MemoryStream(Encoding.UTF8.GetBytes(padded)), declareLength: false));
+
+        var response = await client.ApplyEditsRawAsync("Hydrants", 0, new FeatureServerEditRequest { Deletes = [42] });
+
+        Assert.Equal((HttpStatusCode.OK, padded), response);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ApplyEditsRawAsync_RejectsOversizedErrorBody(bool declareLength)
+    {
+        var body = new CountingStream(length: declareLength ? Limit + 1 : long.MaxValue);
+        var client = CreateClient(_ => Respond(HttpStatusCode.BadGateway, body, declareLength));
+
+        var exception = await Assert.ThrowsAsync<HonuaFeatureServerResponseTooLargeException>(
+            () => client.ApplyEditsRawAsync("Hydrants", 0, new FeatureServerEditRequest { Deletes = [42] }));
+
+        Assert.Equal(Limit, exception.MaxResponseBytes);
+        Assert.Equal(HttpStatusCode.BadGateway, exception.StatusCode);
+        if (declareLength)
+        {
+            Assert.Equal(0, body.BytesRead);
+        }
+        else
+        {
+            Assert.InRange(body.BytesRead, Limit + 1, Limit + (64 * 1024));
+        }
+
+        Assert.True(body.Disposed);
+    }
+
+    [Fact]
     public async Task BoundedRead_DecodesTheDeclaredCharsetAndStripsTheBom()
     {
         var latin1 = CreateClient(_ =>

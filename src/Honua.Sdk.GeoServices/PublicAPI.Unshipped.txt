@@ -1,5 +1,6 @@
 ﻿#nullable enable
 Honua.Sdk.GeoServices.FeatureServer.GeoServicesCredentialMode
+Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient.ApplyEditsRawAsync(string! serviceId, int layerId, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerEditRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<(System.Net.HttpStatusCode StatusCode, string! Body)>!
 Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient.GetLayerMetadataAsync(string! serviceId, int layerId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Text.Json.JsonDocument!>!
 Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient.GetServiceMetadataAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Text.Json.JsonDocument!>!
 Honua.Sdk.GeoServices.FeatureServer.GeoServicesCredentialMode.Basic = 2 -> Honua.Sdk.GeoServices.FeatureServer.GeoServicesCredentialMode
