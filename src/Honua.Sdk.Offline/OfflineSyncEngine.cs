@@ -1,6 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Security.Cryptography;
+using System.Text;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -17,6 +20,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
 
     private readonly IHonuaFeatureQueryClient _queryClient;
     private readonly IHonuaFeatureEditClient _editClient;
+    private readonly IHonuaIdempotentFeatureEditClient? _idempotentEditClient;
     private readonly IOfflineFeatureStore _featureStore;
     private readonly IOfflineChangeJournal _changeJournal;
     private readonly IOfflineSyncCheckpointStore _checkpointStore;
@@ -91,6 +95,11 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         _logger = logger ?? NullLogger<OfflineSyncEngine>.Instance;
         _options = options ?? new OfflineSyncEngineOptions();
         _options.Validate();
+        if (_options.RequireIdempotentEdits)
+        {
+            _idempotentEditClient = editClient as IHonuaIdempotentFeatureEditClient
+                ?? throw new ArgumentException("Keyed offline sync requires an idempotent feature edit client.", nameof(editClient));
+        }
     }
 
     /// <inheritdoc />
@@ -391,7 +400,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
                 await ReleasePendingOperationsAsync(pending, index).ConfigureAwait(false);
                 throw;
             }
-            catch (HttpRequestException ex)
+            catch (Exception ex) when (ex is HttpRequestException or TimeoutException)
             {
                 var diagnostic = FormatException(ex);
                 LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
@@ -399,13 +408,12 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
                 failures.Add(ToFailure(operation, diagnostic, retryable: true));
                 retryableFailures++;
             }
-            catch (TimeoutException ex)
+            catch (HonuaException ex) when (_idempotentEditClient is not null)
             {
-                var diagnostic = FormatException(ex);
-                LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
-                await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
-                failures.Add(ToFailure(operation, diagnostic, retryable: true));
-                retryableFailures++;
+                var outcome = await RecordKeyedUploadFailureAsync(operation, ex, cancellationToken).ConfigureAwait(false);
+                retryableFailures += outcome.RetryableFailures;
+                fatalFailures += outcome.FatalFailures;
+                failures.AddRange(outcome.Failures);
             }
         }
 
@@ -419,6 +427,22 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
             FatalFailures = fatalFailures,
             Failures = failures,
         };
+    }
+
+    private async Task<UploadApplicationResult> RecordKeyedUploadFailureAsync(
+        OfflineChangeJournalEntry operation,
+        HonuaException exception,
+        CancellationToken cancellationToken)
+    {
+        var diagnostic = FormatException(exception);
+        if (exception.Retryable || exception.FailureKind == HonuaFailureKind.Unknown)
+        {
+            await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
+            return UploadApplicationResult.RetryableFailure(ToFailure(operation, diagnostic, retryable: true));
+        }
+
+        await _changeJournal.MarkFailedAsync(operation.OperationId, diagnostic, cancellationToken).ConfigureAwait(false);
+        return UploadApplicationResult.FatalFailure(ToFailure(operation, diagnostic, retryable: false));
     }
 
     private async Task<UploadApplicationResult> ApplyUploadOutcomeAsync(
@@ -504,7 +528,20 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
             return UploadEvaluation.Fatal(requestResult.FailureReason);
         }
 
-        var response = await _editClient.ApplyEditsAsync(requestResult.Request, cancellationToken).ConfigureAwait(false);
+        var response = _idempotentEditClient is null
+            ? await _editClient.ApplyEditsAsync(requestResult.Request, cancellationToken).ConfigureAwait(false)
+            : await _idempotentEditClient.ApplyIdempotentEditsAsync(
+                requestResult.Request, BuildIdempotencyKey(operation, forceWrite ? "forced" : "initial"), cancellationToken).ConfigureAwait(false);
+
+        if (_idempotentEditClient is not null && response.Succeeded &&
+            (response.AddResults.Count != requestResult.Request.Adds.Count ||
+             response.UpdateResults.Count != requestResult.Request.Updates.Count ||
+             response.DeleteResults.Count != requestResult.Request.DeleteIds.Count + requestResult.Request.DeleteObjectIds.Count ||
+             response.PatchResults.Count != 0))
+        {
+            return UploadEvaluation.Retryable("provider did not return a complete edit receipt", null);
+        }
+
         if (response.Succeeded)
         {
             return UploadEvaluation.Success(response);
@@ -523,6 +560,13 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         }
 
         return UploadEvaluation.Fatal(reason, error);
+    }
+
+    private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, string writeKind)
+    {
+        var identity = Encoding.UTF8.GetBytes(FormattableString.Invariant(
+            $"{operation.PackageId.Length}:{operation.PackageId}{operation.SourceId.Length}:{operation.SourceId}{operation.OperationId.Length}:{operation.OperationId}{writeKind}"));
+        return "offline-edit-v1-" + Convert.ToHexString(SHA256.HashData(identity));
     }
 
     private static EditRequestBuildResult TryCreateEditRequest(OfflineChangeJournalEntry operation, bool forceWrite)

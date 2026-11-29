@@ -19,7 +19,7 @@ namespace Honua.Sdk.Grpc;
 public sealed partial class HonuaGrpcClient :
     IHonuaGrpcFeatureClient,
     IHonuaFeatureQueryClient,
-    IHonuaFeatureEditClient,
+    IHonuaIdempotentFeatureEditClient,
     IHonuaFeatureDescriptorClient,
     IHonuaFeatureAttachmentClient,
     IDisposable
@@ -203,6 +203,16 @@ public sealed partial class HonuaGrpcClient :
         FeatureEditRequest request, CancellationToken cancellationToken = default)
     {
         var response = await ApplyEditsAsync(BuildGrpcEditRequest(request), cancellationToken).ConfigureAwait(false);
+        return ToFeatureEditResponse(response);
+    }
+
+    /// <summary>Applies shared feature edits over gRPC using the caller's durable replay key.</summary>
+    public async Task<FeatureEditResponse> ApplyIdempotentEditsAsync(
+        FeatureEditRequest request, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(idempotencyKey);
+        var edits = BuildGrpcEditRequest(request) with { IdempotencyKey = idempotencyKey };
+        var response = await ApplyEditsAsync(edits, cancellationToken).ConfigureAwait(false);
         return ToFeatureEditResponse(response);
     }
 
