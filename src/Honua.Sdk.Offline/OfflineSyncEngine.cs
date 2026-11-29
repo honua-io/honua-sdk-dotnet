@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Security.Cryptography;
-using System.Text.Json;
+using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -290,23 +290,6 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
                     Reason = diagnostic,
                 });
             }
-            catch (HonuaException ex) when (_idempotentEditClient is not null)
-            {
-                var diagnostic = FormatException(ex);
-                var retryable = ex.Retryable || ex.FailureKind == HonuaFailureKind.Unknown;
-                if (retryable)
-                {
-                    await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
-                    retryableFailures++;
-                }
-                else
-                {
-                    await _changeJournal.MarkFailedAsync(operation.OperationId, diagnostic, cancellationToken).ConfigureAwait(false);
-                    fatalFailures++;
-                }
-
-                failures.Add(ToFailure(operation, diagnostic, retryable));
-            }
             catch (TimeoutException ex)
             {
                 var diagnostic = FormatException(ex);
@@ -583,10 +566,8 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
 
     private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, bool forceWrite)
     {
-        var identity = JsonSerializer.SerializeToUtf8Bytes(new[]
-        {
-            operation.PackageId, operation.SourceId, operation.OperationId, forceWrite ? "forced" : "initial",
-        });
+        var identity = Encoding.UTF8.GetBytes(FormattableString.Invariant(
+            $"{operation.PackageId.Length}:{operation.PackageId}{operation.SourceId.Length}:{operation.SourceId}{operation.OperationId.Length}:{operation.OperationId}{(forceWrite ? "forced" : "initial")}"));
         return "offline-edit-v1-" + Convert.ToHexString(SHA256.HashData(identity));
     }
 
