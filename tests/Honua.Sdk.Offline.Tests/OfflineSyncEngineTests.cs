@@ -82,6 +82,38 @@ public sealed class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PushAsync_ReusesKeyAfterRestartAndRequiresAnEditReceipt()
+    {
+        var journal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var options = new OfflineSyncEngineOptions { RequireIdempotentEdits = true };
+        var client = new FakeIdempotentEditClient();
+        var store = new FakeOfflineStore();
+
+        var first = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        Assert.Equal(1, (await first.PushAsync("field-area-1")).RetryableFailures);
+        Assert.Empty(journal.Succeeded);
+
+        var second = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        Assert.Equal(1, (await second.PushAsync("field-area-1")).RetryableFailures);
+        Assert.Empty(journal.Succeeded);
+
+        var third = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        Assert.Equal(1, (await third.PushAsync("field-area-1")).Succeeded);
+        Assert.Equal(["op-1"], journal.Succeeded);
+        Assert.Equal(3, client.Keys.Count);
+        Assert.StartsWith("offline-edit-v1-", Assert.Single(client.Keys.Distinct()));
+        Assert.Empty(client.Requests);
+    }
+
+    [Fact]
+    public void Constructor_RejectsUnkeyedClientWhenKeyedWritesAreRequired()
+    {
+        Assert.Throws<ArgumentException>("editClient", () => CreateEngine(
+            new FakeQueryClient(), new FakeEditClient(), new FakeOfflineStore(), new FakeChangeJournal(),
+            options: new OfflineSyncEngineOptions { RequireIdempotentEdits = true }));
+    }
+
+    [Fact]
     public async Task PushAsync_RecordsProviderAssignedIdsWithTheSuccessfulUpload()
     {
         var response = new FeatureEditResponse
@@ -319,7 +351,7 @@ public sealed class OfflineSyncEngineTests
 
     private static OfflineSyncEngine CreateEngine(
         FakeQueryClient queryClient,
-        FakeEditClient editClient,
+        IHonuaFeatureEditClient editClient,
         FakeOfflineStore store,
         FakeChangeJournal journal,
         FakeConflictStore? conflictStore = null,
@@ -442,7 +474,7 @@ public sealed class OfflineSyncEngineTests
         }
     }
 
-    private sealed class FakeEditClient : IHonuaFeatureEditClient
+    private class FakeEditClient : IHonuaFeatureEditClient
     {
         public string ProviderName => "fake";
 
@@ -469,6 +501,28 @@ public sealed class OfflineSyncEngineTests
 
             Requests.Add(request);
             return Task.FromResult(Responses.Dequeue());
+        }
+    }
+
+    private sealed class FakeIdempotentEditClient : FakeEditClient, IHonuaIdempotentFeatureEditClient
+    {
+        public List<string> Keys { get; } = [];
+
+        public Task<FeatureEditResponse> ApplyIdempotentEditsAsync(
+            FeatureEditRequest request,
+            string idempotencyKey,
+            CancellationToken cancellationToken = default)
+        {
+            Keys.Add(idempotencyKey);
+            return Keys.Count switch
+            {
+                1 => throw new TimeoutException("Reply lost"),
+                2 => Task.FromResult(new FeatureEditResponse()),
+                _ => Task.FromResult(new FeatureEditResponse
+                {
+                    AddResults = [new FeatureEditResult { Succeeded = true, ObjectId = 42 }],
+                }),
+            };
         }
     }
 

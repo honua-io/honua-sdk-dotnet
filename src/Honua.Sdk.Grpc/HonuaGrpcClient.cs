@@ -19,7 +19,7 @@ namespace Honua.Sdk.Grpc;
 public sealed partial class HonuaGrpcClient :
     IHonuaGrpcFeatureClient,
     IHonuaFeatureQueryClient,
-    IHonuaFeatureEditClient,
+    IHonuaIdempotentFeatureEditClient,
     IHonuaFeatureDescriptorClient,
     IHonuaFeatureAttachmentClient,
     IDisposable

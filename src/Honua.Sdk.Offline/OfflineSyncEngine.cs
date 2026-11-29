@@ -1,6 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Security.Cryptography;
+using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -17,6 +20,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
 
     private readonly IHonuaFeatureQueryClient _queryClient;
     private readonly IHonuaFeatureEditClient _editClient;
+    private readonly IHonuaIdempotentFeatureEditClient? _idempotentEditClient;
     private readonly IOfflineFeatureStore _featureStore;
     private readonly IOfflineChangeJournal _changeJournal;
     private readonly IOfflineSyncCheckpointStore _checkpointStore;
@@ -91,6 +95,11 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         _logger = logger ?? NullLogger<OfflineSyncEngine>.Instance;
         _options = options ?? new OfflineSyncEngineOptions();
         _options.Validate();
+        if (_options.RequireIdempotentEdits)
+        {
+            _idempotentEditClient = editClient as IHonuaIdempotentFeatureEditClient
+                ?? throw new ArgumentException("Keyed offline sync requires an idempotent feature edit client.", nameof(editClient));
+        }
     }
 
     /// <inheritdoc />
@@ -281,6 +290,23 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
                     Reason = diagnostic,
                 });
             }
+            catch (HonuaException ex) when (_idempotentEditClient is not null)
+            {
+                var diagnostic = FormatException(ex);
+                var retryable = ex.Retryable || ex.FailureKind == HonuaFailureKind.Unknown;
+                if (retryable)
+                {
+                    await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
+                    retryableFailures++;
+                }
+                else
+                {
+                    await _changeJournal.MarkFailedAsync(operation.OperationId, diagnostic, cancellationToken).ConfigureAwait(false);
+                    fatalFailures++;
+                }
+
+                failures.Add(ToFailure(operation, diagnostic, retryable));
+            }
             catch (TimeoutException ex)
             {
                 var diagnostic = FormatException(ex);
@@ -399,6 +425,23 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
                 failures.Add(ToFailure(operation, diagnostic, retryable: true));
                 retryableFailures++;
             }
+            catch (HonuaException ex) when (_idempotentEditClient is not null)
+            {
+                var diagnostic = FormatException(ex);
+                var retryable = ex.Retryable || ex.FailureKind == HonuaFailureKind.Unknown;
+                if (retryable)
+                {
+                    await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
+                    retryableFailures++;
+                }
+                else
+                {
+                    await _changeJournal.MarkFailedAsync(operation.OperationId, diagnostic, cancellationToken).ConfigureAwait(false);
+                    fatalFailures++;
+                }
+
+                failures.Add(ToFailure(operation, diagnostic, retryable));
+            }
             catch (TimeoutException ex)
             {
                 var diagnostic = FormatException(ex);
@@ -504,7 +547,20 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
             return UploadEvaluation.Fatal(requestResult.FailureReason);
         }
 
-        var response = await _editClient.ApplyEditsAsync(requestResult.Request, cancellationToken).ConfigureAwait(false);
+        var response = _idempotentEditClient is null
+            ? await _editClient.ApplyEditsAsync(requestResult.Request, cancellationToken).ConfigureAwait(false)
+            : await _idempotentEditClient.ApplyIdempotentEditsAsync(
+                requestResult.Request, BuildIdempotencyKey(operation, forceWrite), cancellationToken).ConfigureAwait(false);
+
+        if (_idempotentEditClient is not null && response.Succeeded &&
+            (response.AddResults.Count != requestResult.Request.Adds.Count ||
+             response.UpdateResults.Count != requestResult.Request.Updates.Count ||
+             response.DeleteResults.Count != requestResult.Request.DeleteIds.Count + requestResult.Request.DeleteObjectIds.Count ||
+             response.PatchResults.Count != 0))
+        {
+            return UploadEvaluation.Retryable("provider did not return a complete edit receipt", null);
+        }
+
         if (response.Succeeded)
         {
             return UploadEvaluation.Success(response);
@@ -523,6 +579,15 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         }
 
         return UploadEvaluation.Fatal(reason, error);
+    }
+
+    private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, bool forceWrite)
+    {
+        var identity = JsonSerializer.SerializeToUtf8Bytes(new[]
+        {
+            operation.PackageId, operation.SourceId, operation.OperationId, forceWrite ? "forced" : "initial",
+        });
+        return "offline-edit-v1-" + Convert.ToHexString(SHA256.HashData(identity));
     }
 
     private static EditRequestBuildResult TryCreateEditRequest(OfflineChangeJournalEntry operation, bool forceWrite)
