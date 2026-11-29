@@ -206,6 +206,16 @@ public sealed partial class HonuaGrpcClient :
         return ToFeatureEditResponse(response);
     }
 
+    /// <summary>Applies shared feature edits over gRPC using the caller's durable replay key.</summary>
+    public async Task<FeatureEditResponse> ApplyIdempotentEditsAsync(
+        FeatureEditRequest request, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(idempotencyKey);
+        var edits = BuildGrpcEditRequest(request) with { IdempotencyKey = idempotencyKey };
+        var response = await ApplyEditsAsync(edits, cancellationToken).ConfigureAwait(false);
+        return ToFeatureEditResponse(response);
+    }
+
     /// <inheritdoc />
     public async IAsyncEnumerable<Models.FeaturePage> QueryFeaturesStreamAsync(
         Models.QueryFeaturesRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
