@@ -400,7 +400,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
                 await ReleasePendingOperationsAsync(pending, index).ConfigureAwait(false);
                 throw;
             }
-            catch (HttpRequestException ex)
+            catch (Exception ex) when (ex is HttpRequestException or TimeoutException)
             {
                 var diagnostic = FormatException(ex);
                 LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
@@ -410,28 +410,10 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
             }
             catch (HonuaException ex) when (_idempotentEditClient is not null)
             {
-                var diagnostic = FormatException(ex);
-                var retryable = ex.Retryable || ex.FailureKind == HonuaFailureKind.Unknown;
-                if (retryable)
-                {
-                    await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
-                    retryableFailures++;
-                }
-                else
-                {
-                    await _changeJournal.MarkFailedAsync(operation.OperationId, diagnostic, cancellationToken).ConfigureAwait(false);
-                    fatalFailures++;
-                }
-
-                failures.Add(ToFailure(operation, diagnostic, retryable));
-            }
-            catch (TimeoutException ex)
-            {
-                var diagnostic = FormatException(ex);
-                LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
-                await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
-                failures.Add(ToFailure(operation, diagnostic, retryable: true));
-                retryableFailures++;
+                var outcome = await RecordKeyedUploadFailureAsync(operation, ex, cancellationToken).ConfigureAwait(false);
+                retryableFailures += outcome.RetryableFailures;
+                fatalFailures += outcome.FatalFailures;
+                failures.AddRange(outcome.Failures);
             }
         }
 
@@ -445,6 +427,22 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
             FatalFailures = fatalFailures,
             Failures = failures,
         };
+    }
+
+    private async Task<UploadApplicationResult> RecordKeyedUploadFailureAsync(
+        OfflineChangeJournalEntry operation,
+        HonuaException exception,
+        CancellationToken cancellationToken)
+    {
+        var diagnostic = FormatException(exception);
+        if (exception.Retryable || exception.FailureKind == HonuaFailureKind.Unknown)
+        {
+            await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
+            return UploadApplicationResult.RetryableFailure(ToFailure(operation, diagnostic, retryable: true));
+        }
+
+        await _changeJournal.MarkFailedAsync(operation.OperationId, diagnostic, cancellationToken).ConfigureAwait(false);
+        return UploadApplicationResult.FatalFailure(ToFailure(operation, diagnostic, retryable: false));
     }
 
     private async Task<UploadApplicationResult> ApplyUploadOutcomeAsync(
@@ -533,7 +531,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         var response = _idempotentEditClient is null
             ? await _editClient.ApplyEditsAsync(requestResult.Request, cancellationToken).ConfigureAwait(false)
             : await _idempotentEditClient.ApplyIdempotentEditsAsync(
-                requestResult.Request, BuildIdempotencyKey(operation, forceWrite), cancellationToken).ConfigureAwait(false);
+                requestResult.Request, BuildIdempotencyKey(operation, forceWrite ? "forced" : "initial"), cancellationToken).ConfigureAwait(false);
 
         if (_idempotentEditClient is not null && response.Succeeded &&
             (response.AddResults.Count != requestResult.Request.Adds.Count ||
@@ -564,10 +562,10 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         return UploadEvaluation.Fatal(reason, error);
     }
 
-    private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, bool forceWrite)
+    private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, string writeKind)
     {
         var identity = Encoding.UTF8.GetBytes(FormattableString.Invariant(
-            $"{operation.PackageId.Length}:{operation.PackageId}{operation.SourceId.Length}:{operation.SourceId}{operation.OperationId.Length}:{operation.OperationId}{(forceWrite ? "forced" : "initial")}"));
+            $"{operation.PackageId.Length}:{operation.PackageId}{operation.SourceId.Length}:{operation.SourceId}{operation.OperationId.Length}:{operation.OperationId}{writeKind}"));
         return "offline-edit-v1-" + Convert.ToHexString(SHA256.HashData(identity));
     }
 

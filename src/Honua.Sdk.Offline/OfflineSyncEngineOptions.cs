@@ -10,10 +10,7 @@ namespace Honua.Sdk.Offline;
 /// </summary>
 public sealed record OfflineSyncEngineOptions
 {
-    /// <summary>
-    /// Requires keyed writes. Enable only for journals whose pending edits have never been
-    /// dispatched without a key and whose package and operation identities are stable across retries.
-    /// </summary>
+    /// <summary>Requires keyed writes for journals with stable package and operation identities and no previously dispatched unkeyed pending edits.</summary>
     public bool RequireIdempotentEdits { get; init; }
 
     /// <summary>Maximum number of local edit operations to upload in one push run.</summary>
