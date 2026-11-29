@@ -18,6 +18,7 @@ namespace Honua.Sdk.Grpc;
 /// </summary>
 public sealed partial class HonuaGrpcClient :
     IHonuaGrpcFeatureClient,
+    IFeatureReplicaPageClient,
     IHonuaFeatureQueryClient,
     IHonuaFeatureEditClient,
     IHonuaFeatureDescriptorClient,
@@ -84,6 +85,7 @@ public sealed partial class HonuaGrpcClient :
                 FeatureServiceName,
                 [
                     "QueryFeatures",
+                    "DownloadReplicaPage",
                     "QueryFeaturesStream",
                     "DescribeService",
                     "DescribeLayer",

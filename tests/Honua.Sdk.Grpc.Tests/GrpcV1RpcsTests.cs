@@ -16,6 +16,79 @@ namespace Honua.Sdk.Grpc.Tests;
 
 public class GrpcV1RpcsTests
 {
+    [Theory]
+    [InlineData(null, null, "page-2", null)]
+    [InlineData(null, "page-2", null, "synced-1")]
+    [InlineData("synced-1", null, null, "synced-2")]
+    public async Task DownloadReplicaPageAsync_MapsSnapshotContinuationAndDelta(
+        string? checkpoint, string? pageToken, string? nextPageToken, string? newCheckpoint)
+    {
+        var wireResponse = new Proto.DownloadReplicaPageResponse
+        {
+            SpatialReference = new Proto.SpatialReference { Wkid = 4326 },
+            Upserts = { new Proto.Feature { Id = 42 } },
+            DeletedObjectIds = { 7L },
+        };
+        if (nextPageToken is not null)
+        {
+            wireResponse.NextPageToken = nextPageToken;
+        }
+        if (newCheckpoint is not null)
+        {
+            wireResponse.Checkpoint = newCheckpoint;
+        }
+
+        var transport = new Mock<Proto.FeatureService.FeatureServiceClient>(MockBehavior.Strict);
+        transport.Setup(c => c.DownloadReplicaPageAsync(
+            It.Is<Proto.DownloadReplicaPageRequest>(r =>
+                r.ServiceId == "parks" && r.LayerId == 2 && r.PageSize == 25 &&
+                (r.HasCheckpoint ? r.Checkpoint : null) == checkpoint &&
+                (r.HasPageToken ? r.PageToken : null) == pageToken),
+            It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(CreateUnary(wireResponse));
+        var client = new HonuaGrpcClient(transport.Object);
+
+        var page = await client.DownloadReplicaPageAsync(new DownloadReplicaPageRequest
+        {
+            ServiceId = "parks",
+            LayerId = 2,
+            PageSize = 25,
+            Checkpoint = checkpoint,
+            PageToken = pageToken,
+        });
+
+        Assert.Equal(42L, Assert.Single(page.Upserts).Id);
+        Assert.Equal(7L, Assert.Single(page.DeletedObjectIds));
+        Assert.Equal(4326, page.SpatialReference?.Wkid);
+        Assert.Equal(nextPageToken, page.NextPageToken);
+        Assert.Equal(newCheckpoint, page.Checkpoint);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("checkpoint", "page")]
+    [InlineData(null, " ")]
+    public async Task DownloadReplicaPageAsync_RejectsAmbiguousOrMissingProgress(string? checkpoint, string? pageToken)
+    {
+        var wireResponse = new Proto.DownloadReplicaPageResponse();
+        if (checkpoint is not null)
+        {
+            wireResponse.Checkpoint = checkpoint;
+        }
+        if (pageToken is not null)
+        {
+            wireResponse.NextPageToken = pageToken;
+        }
+
+        var transport = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        transport.Setup(c => c.DownloadReplicaPageAsync(It.IsAny<Proto.DownloadReplicaPageRequest>(),
+            It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(CreateUnary(wireResponse));
+        var client = new HonuaGrpcClient(transport.Object);
+        await Assert.ThrowsAsync<InvalidDataException>(() => client.DownloadReplicaPageAsync(
+            new DownloadReplicaPageRequest { ServiceId = "parks", LayerId = 2 }));
+    }
+
     [Fact]
     public async Task DescribeServiceAsync_MapsServiceDescriptorAndLayers()
     {

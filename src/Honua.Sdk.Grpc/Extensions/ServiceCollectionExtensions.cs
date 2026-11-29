@@ -45,6 +45,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IHonuaGrpcClient>(sp =>
             new HonuaGrpcClient(sp.GetRequiredService<IOptions<HonuaGrpcClientOptions>>()));
         services.AddSingleton<IHonuaGrpcFeatureClient>(sp => (IHonuaGrpcFeatureClient)sp.GetRequiredService<IHonuaGrpcClient>());
+        services.AddSingleton<IFeatureReplicaPageClient>(sp => (IFeatureReplicaPageClient)sp.GetRequiredService<IHonuaGrpcClient>());
         services.AddSingleton<IHonuaProcessGrpcClient>(sp =>
             new HonuaProcessGrpcClient(sp.GetRequiredService<IOptions<HonuaGrpcClientOptions>>()));
         services.AddSingleton<IHonuaFeatureQueryClient>(sp => (IHonuaFeatureQueryClient)sp.GetRequiredService<IHonuaGrpcClient>());
