@@ -195,6 +195,11 @@ public static class RequestConverters
             return OgcFeaturesFormat.Parquet;
         }
 
+        if (trimmed.Equals("arrow", StringComparison.OrdinalIgnoreCase))
+        {
+            return OgcFeaturesFormat.Arrow;
+        }
+
         return null;
     }
 }

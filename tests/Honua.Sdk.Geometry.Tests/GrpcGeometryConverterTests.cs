@@ -7,6 +7,7 @@ using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Geometry.Tests;
 
+#pragma warning disable CS0618 // Intentionally exercises deprecated Honua.Sdk.Geometry.GrpcGeometryConverter for 5.x backward compatibility until 6.0.0 removal.
 public class GrpcGeometryConverterTests
 {
     [Fact]
@@ -164,6 +165,27 @@ public class GrpcGeometryConverterTests
         var collection = factory.CreateGeometryCollection([]);
 
         Assert.Throws<NotSupportedException>(() => GrpcGeometryConverter.WriteGeometry(collection));
+    }
+
+    [Fact]
+    public void LegacyGeometryGrpcTypes_AreMarkedObsoleteFor600Removal()
+    {
+        var types = new[]
+        {
+            typeof(GrpcGeometryConverter),
+            typeof(HonuaGrpcCoordinateEncoding),
+            typeof(HonuaGrpcGeometryReadOptions),
+            typeof(HonuaGrpcGeometryWriteOptions),
+        };
+
+        foreach (var type in types)
+        {
+            var obsolete = Assert.Single(type.GetCustomAttributes(typeof(ObsoleteAttribute), inherit: false));
+            var attribute = Assert.IsType<ObsoleteAttribute>(obsolete);
+            Assert.Contains("Honua.Sdk.Grpc", attribute.Message, StringComparison.Ordinal);
+            Assert.Contains("6.0.0", attribute.Message, StringComparison.Ordinal);
+            Assert.False(attribute.IsError);
+        }
     }
 
     private static Proto.CoordinateSequence CreateSequence(params (double X, double Y)[] values)

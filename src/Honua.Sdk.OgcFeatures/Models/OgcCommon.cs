@@ -50,6 +50,9 @@ public enum OgcFeaturesFormat
     /// <summary>FlatGeobuf output.</summary>
     FlatGeobuf,
 
-    /// <summary>Parquet output.</summary>
-    Parquet
+    /// <summary>GeoParquet output (<c>f=parquet</c>); streamed raw without SDK-side decoding via <see cref="IHonuaOgcFeaturesClient.GetItemsStreamAsync(string, OgcFeaturesFormat, CancellationToken)"/>.</summary>
+    Parquet,
+
+    /// <summary>Apache Arrow IPC stream (GeoArrow) output (<c>f=arrow</c>); streamed raw without SDK-side decoding via <see cref="IHonuaOgcFeaturesClient.GetItemsStreamAsync(string, OgcFeaturesFormat, CancellationToken)"/>.</summary>
+    Arrow
 }
