@@ -51,3 +51,38 @@ directly from `Exception` throughout 1.x to preserve the released binary type
 hierarchy. In 2.0, derive it from `HonuaException`, map its existing `StatusCode`
 value to the normalized `HttpStatus` override, and retain `ServerErrorCode` for
 GeoServices error-envelope details.
+
+## gRPC geometry converter boundary (6.0.0)
+
+`Honua.Sdk.Grpc` now owns the canonical gRPC geometry conversion surface:
+
+- `Honua.Sdk.Grpc.GrpcGeometryConverter`
+- `Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding`
+- `Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions`
+- `Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions`
+
+To avoid a binary breaking change in the 5.x line, the legacy copies in
+`Honua.Sdk.Geometry` remain available and are marked `[Obsolete]`, and
+`Honua.Sdk.Geometry` retains its `Geospatial.Grpc` package reference until the
+next major release.
+
+In **6.0.0**:
+
+1. Move the internal protobuf geometry conversion implementation
+   (`CoordinateSequenceCodec` and the converter body) from `Honua.Sdk.Geometry`
+   directly into `Honua.Sdk.Grpc.GrpcGeometryConverter`, and remove the obsolete
+   `Honua.Sdk.Geometry.GrpcGeometryConverter`,
+   `Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding`,
+   `Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions`, and
+   `Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions` types from
+   `Honua.Sdk.Geometry`.
+2. Remove the `<PackageReference Include="Geospatial.Grpc" />` dependency from
+   `src/Honua.Sdk.Geometry/Honua.Sdk.Geometry.csproj` and refresh lock files so
+   `Honua.Sdk.Geometry` and REST-only consumers (`Honua.Sdk.GeoServices`,
+   `Honua.Sdk.OgcFeatures`, etc.) no longer acquire `Geospatial.Grpc` /
+   `Google.Protobuf` transitively.
+3. Update `src/Honua.Sdk.Geometry/PublicAPI.Unshipped.txt` with the `*REMOVED*`
+   entries under the major-release API compatibility review workflow.
+
+Consumers should migrate any remaining `Honua.Sdk.Geometry.GrpcGeometryConverter`
+usages to `Honua.Sdk.Grpc.GrpcGeometryConverter` before upgrading to 6.0.0.

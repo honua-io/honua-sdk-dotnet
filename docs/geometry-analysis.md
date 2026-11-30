@@ -34,7 +34,7 @@ All types live in `Honua.Sdk.Geometry`. See the
 | `GeometryText` | Static WKT/WKB conversion: `ReadWkt`, `WriteWkt`, `ReadWkb`, `WriteWkb`. |
 | `GeoJsonGeometryConverter` | Static GeoJSON conversion: `ReadGeometry(JsonElement)`, `ReadGeometry(string)`, `WriteGeometry`, `WriteGeometryString`. |
 | `GeoServicesGeometryConverter` | GeoServices JSON geometry conversion (mirrors the GeoJSON converter). |
-| `GrpcGeometryConverter` | Conversion between NTS geometries and the gRPC `Geometry` message. |
+| `GrpcGeometryConverter` | Deprecated in `Honua.Sdk.Geometry` (scheduled for removal in 6.0.0); use `Honua.Sdk.Grpc.GrpcGeometryConverter` for NTS / gRPC `Geometry` conversion. |
 | `GeographicBoundingBox` | Validated `(west, south, east, north)` envelope for catalog payloads. |
 
 ## Planar analysis
@@ -150,7 +150,7 @@ Geometry projected = transformer.Transform(
   `PlanarGeometryAnalysisOptions`.
 - The Grpc, GeoServices, OgcFeatures, and Stac clients all return
   geometries that you can hand directly to the analyzer; use the matching
-  converter (`GrpcGeometryConverter`, `GeoServicesGeometryConverter`,
+  converter (`Honua.Sdk.Grpc.GrpcGeometryConverter`, `GeoServicesGeometryConverter`,
   `GeoJsonGeometryConverter`) to get an NTS `Geometry`.
 - For server-side analysis (true geodesic math, large datasets, or
   pre-indexed catalogs), prefer the relevant client in

@@ -6,6 +6,7 @@ using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Geometry;
 
+#pragma warning disable CS0618 // Internal codec backing obsolete Honua.Sdk.Geometry.GrpcGeometryConverter until 6.0.0 removal.
 internal static class CoordinateSequenceCodec
 {
     private readonly record struct CoordinateLayout(int Stride, bool HasZ, bool HasM);
