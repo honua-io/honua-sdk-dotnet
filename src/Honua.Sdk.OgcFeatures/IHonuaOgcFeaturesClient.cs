@@ -75,13 +75,26 @@ public interface IHonuaOgcFeaturesClient
     /// <returns>An async enumerable of feature collection pages.</returns>
     IAsyncEnumerable<OgcFeatureCollection> GetItemsPagesAsync(string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Gets features in a raw format, returning the <see cref="HttpResponseMessage"/> for
-    /// non-JSON formats (GML, CSV, HTML, etc.). The caller is responsible for disposing the response.
-    /// </summary>
-    /// <param name="collectionId">The collection identifier.</param>
-    /// <param name="query">Optional query parameters including the desired format.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The raw HTTP response message.</returns>
+    /// <summary>Gets features in a raw HTTP response for non-JSON formats (GML, CSV, HTML, Parquet, Arrow); the caller owns response disposal.</summary>
     Task<HttpResponseMessage> GetItemsRawAsync(string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets features as a status- and content-type-validated raw stream for the requested format (such as Parquet or Arrow); decoding is left to the caller and the returned stream owns response disposal.</summary>
+    Task<Stream> GetItemsStreamAsync(
+        string collectionId,
+        OgcFeaturesFormat format,
+        CancellationToken cancellationToken = default)
+    {
+        return GetItemsStreamAsync(collectionId, new OgcItemsParams { Format = format }, cancellationToken);
+    }
+
+    /// <summary>Gets features as a status- and content-type-validated raw stream using query parameters (including columnar formats such as Parquet or Arrow); decoding is left to the caller and the returned stream owns response disposal.</summary>
+    async Task<Stream> GetItemsStreamAsync(
+        string collectionId,
+        OgcItemsParams? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(collectionId);
+        var response = await GetItemsRawAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
+        return await HonuaOgcFeaturesClient.OpenValidatedStreamAsync(response, query?.Format, cancellationToken).ConfigureAwait(false);
+    }
 }
