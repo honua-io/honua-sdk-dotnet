@@ -5,15 +5,15 @@
   "trackingIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
   "complete": false,
   "summary": {
-    "total": 377,
+    "total": 382,
     "exercised": 60,
-    "gap": 299,
+    "gap": 304,
     "non-addressable": 18
   },
   "releaseProfile": {
     "id": "honua-sdk-dotnet-2026.1",
     "policy": "All concrete public client operations except the explicitly enumerated 2026.1 candidate-fixture exclusions below. Exclusions are unsupported by this release profile, remain owned gaps, and are not passing evidence.",
-    "denominator": 359,
+    "denominator": 364,
     "excluded": []
   },
   "operations": [
@@ -9769,6 +9769,146 @@
       "releaseDenominator": "included",
       "missingImplementations": [
         "Honua.Sdk.Processes.HonuaProcessesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Scenes.HonuaSceneClient.GetSceneCatalogMetadataAsync(string,CancellationToken)",
+      "surface": "scenes",
+      "client": "Honua.Sdk.Scenes.HonuaSceneClient",
+      "operation": "GetSceneCatalogMetadataAsync",
+      "signature": "GetSceneCatalogMetadataAsync(string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Scenes.HonuaSceneClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Scenes.HonuaSceneClient.ListSceneCatalogAsync(HonuaSceneCatalogListRequest?,CancellationToken)",
+      "surface": "scenes",
+      "client": "Honua.Sdk.Scenes.HonuaSceneClient",
+      "operation": "ListSceneCatalogAsync",
+      "signature": "ListSceneCatalogAsync(HonuaSceneCatalogListRequest?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Scenes.HonuaSceneClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Scenes.HonuaSceneClient.OpenAssetSessionAsync(HonuaSceneCatalogResolution,HonuaSceneResolvedEndpoint,CancellationToken)",
+      "surface": "scenes",
+      "client": "Honua.Sdk.Scenes.HonuaSceneClient",
+      "operation": "OpenAssetSessionAsync",
+      "signature": "OpenAssetSessionAsync(HonuaSceneCatalogResolution,HonuaSceneResolvedEndpoint,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Scenes.HonuaSceneClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Scenes.HonuaSceneClient.OpenAssetSessionAsync(string,HonuaSceneResolvedEndpoint,CancellationToken)",
+      "surface": "scenes",
+      "client": "Honua.Sdk.Scenes.HonuaSceneClient",
+      "operation": "OpenAssetSessionAsync",
+      "signature": "OpenAssetSessionAsync(string,HonuaSceneResolvedEndpoint,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Scenes.HonuaSceneClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Scenes.HonuaSceneClient.ResolveSceneCatalogAsync(string,HonuaSceneCatalogResolveRequest?,CancellationToken)",
+      "surface": "scenes",
+      "client": "Honua.Sdk.Scenes.HonuaSceneClient",
+      "operation": "ResolveSceneCatalogAsync",
+      "signature": "ResolveSceneCatalogAsync(string,HonuaSceneCatalogResolveRequest?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Scenes.HonuaSceneClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Scenes.HonuaSceneClient"
       ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
       "disposition": "Concrete public SDK operation has no canonical live certification test."
