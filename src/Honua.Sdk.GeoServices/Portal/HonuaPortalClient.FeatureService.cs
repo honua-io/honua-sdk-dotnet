@@ -5,6 +5,7 @@ using System.Net;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.Portal.Exceptions;
 using Honua.Sdk.GeoServices.Portal.Models;
@@ -13,6 +14,8 @@ namespace Honua.Sdk.GeoServices.Portal;
 
 public sealed partial class HonuaPortalClient
 {
+    private static readonly Lazy<HttpMessageInvoker> SharedFeatureServerInvoker = new(CreateSharedInvoker);
+
     /// <summary>Parses a Feature Service entry URL into its normalized GeoServices FeatureServer target.</summary>
     public PortalFeatureServiceResolution ResolveFeatureService(PortalSharingItem item)
     {
@@ -114,9 +117,7 @@ public sealed partial class HonuaPortalClient
         {
             // Ownership transfers to the returned HttpClient (disposeHandler: true) and is released by PortalFeatureServiceHandle.Dispose; finally cleans up on exception.
 #pragma warning disable CA2000
-            primaryHandler = options?.PrimaryHttpMessageHandlerFactory?.Invoke()
-                ?? _options.PrimaryHttpMessageHandlerFactory?.Invoke()
-                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+            primaryHandler = CreateFeatureServerPrimaryHandler(options);
             pipelineHandler = WrapFeatureServerHandler(resolution, effectiveToken, primaryHandler);
             primaryHandler = null;
 #pragma warning restore CA2000
@@ -134,6 +135,48 @@ public sealed partial class HonuaPortalClient
             pipelineHandler?.Dispose();
             primaryHandler?.Dispose();
         }
+    }
+
+    private HttpMessageHandler CreateFeatureServerPrimaryHandler(PortalFeatureServiceOpenOptions? options)
+    {
+        if (options?.PrimaryHttpMessageHandlerFactory is { } overrideFactory)
+        {
+            return overrideFactory();
+        }
+
+        if (_handlerFactory is not null)
+        {
+            return _handlerFactory.CreateHandler(ServiceCollectionExtensions.PortalFeatureServerPrimaryHttpClientName);
+        }
+
+        if (_options.PrimaryHttpMessageHandlerFactory is { } configuredFactory)
+        {
+            return configuredFactory();
+        }
+
+        return new SharedInvokerHandler(SharedFeatureServerInvoker.Value);
+    }
+
+    private static HttpMessageInvoker CreateSharedInvoker()
+    {
+        // Ownership transfers to the process-lifetime HttpMessageInvoker (disposeHandler: true).
+#pragma warning disable CA2000
+        var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        if (handler is SocketsHttpHandler socketsHandler)
+        {
+            socketsHandler.PooledConnectionLifetime = TimeSpan.FromMinutes(2);
+        }
+
+        return new HttpMessageInvoker(handler, disposeHandler: true);
+#pragma warning restore CA2000
+    }
+
+    private sealed class SharedInvokerHandler(HttpMessageInvoker invoker) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+            => invoker.SendAsync(request, cancellationToken);
     }
 
     private HttpMessageHandler WrapFeatureServerHandler(

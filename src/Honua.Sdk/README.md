@@ -44,10 +44,11 @@ situational sub-packages or to opt out of any default module:
 | `UseAdmin` | `true` | `IHonuaAdminClient` + `IHonuaCatalogClient` (REST control plane) |
 | `UseGeocoding` | `true` | `IHonuaGeocodingClient` + `IHonuaBatchGeocodingClient` |
 | `UseOgcFeatures` | `true` | `IHonuaOgcFeaturesClient` |
-| `UseOgcTiles` | `true` | `IHonuaOgcTilesClient` (OGC API Tiles; independent of `UseOgcFeatures`) |
+| `UseOgcTiles` | `false` | `IHonuaOgcTilesClient` (OGC API Tiles; independent of `UseOgcFeatures`) |
 | `UseProcesses` | `true` | `IHonuaProcessesClient` (OGC API Processes REST) |
 | `UseWfs` | `true` | `IHonuaWfsClient` (ships inside Honua.Sdk.OgcFeatures) |
 | `UseGeoServices` | `false` | `IHonuaFeatureServerClient` |
+| `UsePortal` | `false` | `IHonuaPortalClient` (`/sharing/rest` Portal facade) |
 | `UseRouting` | `false` | `IHonuaRoutingClient` (NAServer) |
 | `UseImageServer` | `false` | ImageServer raster client + provider-neutral `IHonuaRasterDataClient` (raster metadata, coverage statistics, windowed reads) |
 | `UseScenes` | `false` | `IHonuaSceneClient` |

@@ -5,36 +5,7 @@ using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk;
 
-/// <summary>
-/// Aggregate configuration for the <c>Honua.Sdk</c> umbrella / meta package.
-/// <see cref="ServiceCollectionExtensions.AddHonua"/> captures a single instance
-/// of this type and fans the shared cross-cutting values (base address, auth,
-/// retry / timeout, primary HTTP handler) out into every enabled sub-package's
-/// own <c>AddHonua*</c> registration.
-/// </summary>
-/// <remarks>
-/// <para>
-/// This is the only options class the umbrella exposes. It does <i>not</i>
-/// replace any per-package options class (<see cref="Honua.Sdk.Grpc.HonuaGrpcClientOptions"/>,
-/// <see cref="Honua.Sdk.Admin.HonuaAdminClientOptions"/>, etc.) — the umbrella
-/// translates this snapshot into each sub-package's <c>Action&lt;TOptions&gt;</c>
-/// delegate at registration time. Callers who need protocol-specific knobs
-/// (gRPC compression negotiation, OGC vector format defaults, etc.) should
-/// keep using the per-package <c>AddHonua*</c> extension directly.
-/// </para>
-/// <para>
-/// Module opt-in flags (<see cref="UseGrpc"/>, <see cref="UseAdmin"/>,
-/// <see cref="UseGeocoding"/>, <see cref="UseOgcFeatures"/>, <see cref="UseOgcTiles"/>,
-/// <see cref="UseProcesses"/>, and <see cref="UseWfs"/>) default to
-/// <c>true</c> for the common query, edit, admin, geocoding, OGC API Features,
-/// OGC API Tiles, OGC API Processes, and WFS client set. The more situational sub-packages
-/// (<see cref="UseGeoServices"/>, <see cref="UseRouting"/>, <see cref="UseImageServer"/>,
-/// <see cref="UseScenes"/>, <see cref="UseSpec"/>, <see cref="UseStac"/>,
-/// <see cref="UseOgcRecords"/>)
-/// default to <c>false</c> so callers who want the smallest registration footprint
-/// don't get every client they don't use.
-/// </para>
-/// </remarks>
+/// <summary>Aggregate configuration for the <c>Honua.Sdk</c> umbrella package.</summary>
 public sealed class HonuaSdkOptions
 {
     /// <summary>
@@ -44,6 +15,9 @@ public sealed class HonuaSdkOptions
     /// validation at registration time.
     /// </summary>
     public Uri? BaseAddress { get; set; }
+
+    /// <summary>Optional dedicated gRPC endpoint base address; defaults to <see cref="BaseAddress"/> when unset.</summary>
+    public Uri? GrpcBaseAddress { get; set; }
 
     /// <summary>
     /// API key forwarded to every enabled client. Sub-packages send it as an
@@ -166,13 +140,8 @@ public sealed class HonuaSdkOptions
     /// </summary>
     public bool UseOgcFeatures { get; set; } = true;
 
-    /// <summary>
-    /// When <c>true</c>, registers the OGC API Tiles client
-    /// (<c>IHonuaOgcTilesClient</c>). Independent of <see cref="UseOgcFeatures"/>:
-    /// the tiles client shares the OGC features options and auth handler, and
-    /// <c>AddHonua</c> registers it on its own when this flag is set. Defaults to <c>true</c>.
-    /// </summary>
-    public bool UseOgcTiles { get; set; } = true;
+    /// <summary>Registers the OGC API Tiles client (<c>IHonuaOgcTilesClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseOgcTiles { get; set; }
 
     /// <summary>
     /// When <c>true</c>, registers the OGC API Processes REST client
@@ -192,6 +161,9 @@ public sealed class HonuaSdkOptions
     /// (<c>IHonuaFeatureServerClient</c>). Defaults to <c>false</c>.
     /// </summary>
     public bool UseGeoServices { get; set; }
+
+    /// <summary>Registers the Honua Portal <c>/sharing/rest</c> client (<c>IHonuaPortalClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UsePortal { get; set; }
 
     /// <summary>
     /// When <c>true</c>, registers the GeoServices NAServer Routing client
@@ -283,6 +255,7 @@ public sealed class HonuaSdkOptions
         UseProcesses ||
         UseWfs ||
         UseGeoServices ||
+        UsePortal ||
         UseRouting ||
         UseImageServer ||
         UseScenes ||

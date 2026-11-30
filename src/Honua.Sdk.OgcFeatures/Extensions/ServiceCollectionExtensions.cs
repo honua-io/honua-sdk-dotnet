@@ -49,7 +49,13 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IHonuaOgcFeaturesEditClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
         services.AddTransient<IHonuaOgcFeaturesPatchClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
         services.AddTransient<IHonuaFeatureQueryClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
+        services.AddKeyedTransient<IHonuaFeatureQueryClient>(
+            FeatureProtocolIds.OgcFeatures,
+            (sp, _) => sp.GetRequiredService<HonuaOgcFeaturesClient>());
         services.AddTransient<IHonuaFeatureEditClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
+        services.AddKeyedTransient<IHonuaFeatureEditClient>(
+            FeatureProtocolIds.OgcFeatures,
+            (sp, _) => sp.GetRequiredService<HonuaOgcFeaturesClient>());
         services.AddTransient<IHonuaFeatureAttachmentClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);

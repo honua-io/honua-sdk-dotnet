@@ -143,9 +143,12 @@ public sealed record PortalAddress
     internal static bool HasTraversalSegment(string rawUrl)
     {
         var schemeEnd = rawUrl.IndexOf("://", StringComparison.Ordinal);
-        var pathStart = schemeEnd >= 0
-            ? rawUrl.IndexOf('/', schemeEnd + 3, StringComparison.Ordinal)
-            : 0;
+        var pathStart = 0;
+        if (schemeEnd >= 0)
+        {
+            var relativeSlash = rawUrl.AsSpan(schemeEnd + 3).IndexOf('/');
+            pathStart = relativeSlash >= 0 ? schemeEnd + 3 + relativeSlash : -1;
+        }
         if (pathStart < 0)
         {
             return false;

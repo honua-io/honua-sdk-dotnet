@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer;
 
 namespace Honua.Sdk.GeoServices.Portal.Models;
@@ -219,6 +220,39 @@ public sealed class PortalFeatureServiceHandle : IDisposable
 
     /// <summary>Typed GeoServices FeatureServer client wired with the Portal credential.</summary>
     public HonuaFeatureServerClient FeatureServerClient { get; }
+
+    /// <summary>Creates a provider-neutral <see cref="IHonuaSource"/> bound to the handle's resolved <see cref="LayerId"/>.</summary>
+    public IHonuaSource AsSource()
+        => LayerId is { } layerId
+            ? AsSource(layerId)
+            : throw new InvalidOperationException(
+                $"Portal FeatureService handle '{ServiceId}' does not specify a layer ID. Pass an explicit layer ID to AsSource(int layerId).");
+
+    /// <summary>Creates a provider-neutral <see cref="IHonuaSource"/> bound to the specified layer on this FeatureService.</summary>
+    public IHonuaSource AsSource(int layerId)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(layerId);
+
+        var layerUrl = $"{ServiceUrl.AbsoluteUri.TrimEnd('/')}/{layerId.ToString(CultureInfo.InvariantCulture)}";
+        var descriptor = new SourceDescriptor
+        {
+            Id = $"{ServiceId}/{layerId.ToString(CultureInfo.InvariantCulture)}",
+            Protocol = FeatureProtocolIds.GeoServicesFeatureService,
+            Locator = new SourceLocator
+            {
+                Url = layerUrl,
+                ServiceId = ServiceId,
+                LayerId = layerId,
+            },
+        };
+
+        return new HonuaSource(
+            descriptor,
+            FeatureServerClient,
+            editClient: FeatureServerClient,
+            nativeClient: FeatureServerClient);
+    }
 
     /// <summary>Releases the underlying HTTP client owned by this handle.</summary>
     public void Dispose()
