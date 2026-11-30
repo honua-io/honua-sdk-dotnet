@@ -27,8 +27,8 @@ public sealed record OpsProposalListResponse
     public IReadOnlyList<OpsProposalSummary> Proposals { get; init; } = [];
 }
 
-/// <summary>Summary metadata for a governed operation proposal.</summary>
-public sealed record OpsProposalSummary
+/// <summary>Common metadata shared by proposal summary and detail responses.</summary>
+public abstract record OpsProposalBase
 {
     /// <summary>Stable proposal identifier.</summary>
     [JsonPropertyName("proposalId")]
@@ -38,7 +38,7 @@ public sealed record OpsProposalSummary
     [JsonPropertyName("kind")]
     public string Kind { get; init; } = string.Empty;
 
-    /// <summary>Current proposal lifecycle status.</summary>
+    /// <summary>Current proposal or execution lifecycle status.</summary>
     [JsonPropertyName("status")]
     public string Status { get; init; } = string.Empty;
 
@@ -79,13 +79,12 @@ public sealed record OpsProposalSummary
     public DateTimeOffset UpdatedAt { get; init; }
 }
 
-/// <summary>Full detail view for a governed operation proposal.</summary>
-public sealed record OpsProposalDetailResponse
-{
-    /// <summary>Stable proposal identifier.</summary>
-    [JsonPropertyName("proposalId")]
-    public string ProposalId { get; init; } = string.Empty;
+/// <summary>Summary metadata for a governed operation proposal.</summary>
+public sealed record OpsProposalSummary : OpsProposalBase;
 
+/// <summary>Full detail view for a governed operation proposal.</summary>
+public sealed record OpsProposalDetailResponse : OpsProposalBase
+{
     /// <summary>Canonical operation catalog identifier.</summary>
     [JsonPropertyName("operationId")]
     public string? OperationId { get; init; }
@@ -118,38 +117,6 @@ public sealed record OpsProposalDetailResponse
     [JsonPropertyName("approvalRemediation")]
     public string? ApprovalRemediation { get; init; }
 
-    /// <summary>Operation class kind.</summary>
-    [JsonPropertyName("kind")]
-    public string Kind { get; init; } = string.Empty;
-
-    /// <summary>Current proposal or execution lifecycle status.</summary>
-    [JsonPropertyName("status")]
-    public string Status { get; init; } = string.Empty;
-
-    /// <summary>Actor who initiated the proposal.</summary>
-    [JsonPropertyName("requestedBy")]
-    public string? RequestedBy { get; init; }
-
-    /// <summary>Agent identity that initiated the proposal, if any.</summary>
-    [JsonPropertyName("requestedByAgent")]
-    public string? RequestedByAgent { get; init; }
-
-    /// <summary>Originating finding identifier, if created from an ops finding.</summary>
-    [JsonPropertyName("findingId")]
-    public string? FindingId { get; init; }
-
-    /// <summary>Autonomy rule identifier, if created from an ops finding.</summary>
-    [JsonPropertyName("autonomyRule")]
-    public string? AutonomyRule { get; init; }
-
-    /// <summary>Typed action discriminator for the proposed operation.</summary>
-    [JsonPropertyName("actionDiscriminator")]
-    public string? ActionDiscriminator { get; init; }
-
-    /// <summary>Human-readable summary of the proposed change.</summary>
-    [JsonPropertyName("summary")]
-    public string Summary { get; init; } = string.Empty;
-
     /// <summary>Planned change diff lines.</summary>
     [JsonPropertyName("diff")]
     public IReadOnlyList<string> Diff { get; init; } = [];
@@ -161,10 +128,6 @@ public sealed record OpsProposalDetailResponse
     /// <summary>Redacted execution payload returned as a JSON string or element.</summary>
     [JsonPropertyName("executionPayload")]
     public JsonElement? ExecutionPayload { get; init; }
-
-    /// <summary>Risk classification assigned by the server.</summary>
-    [JsonPropertyName("riskLevel")]
-    public string RiskLevel { get; init; } = string.Empty;
 
     /// <summary>Blocking reasons preventing approval or execution.</summary>
     [JsonPropertyName("blockingReasons")]
@@ -189,14 +152,6 @@ public sealed record OpsProposalDetailResponse
     /// <summary>Execution operation identifier created upon approval.</summary>
     [JsonPropertyName("executionOperationId")]
     public string? ExecutionOperationId { get; init; }
-
-    /// <summary>Timestamp when the proposal was created.</summary>
-    [JsonPropertyName("createdAt")]
-    public DateTimeOffset CreatedAt { get; init; }
-
-    /// <summary>Timestamp when the proposal was last updated.</summary>
-    [JsonPropertyName("updatedAt")]
-    public DateTimeOffset UpdatedAt { get; init; }
 
     /// <summary>Timestamp when the proposal was resolved.</summary>
     [JsonPropertyName("resolvedAt")]

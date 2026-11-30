@@ -1956,20 +1956,40 @@ Honua.Sdk.Admin.Models.OpsPlatformRelease.ReleaseVersion.get -> string?
 Honua.Sdk.Admin.Models.OpsPlatformRelease.ReleaseVersion.init -> void
 Honua.Sdk.Admin.Models.OpsPlatformRelease.SkewedIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Honua.Sdk.Admin.Models.OpsPlatformRelease.SkewedIds.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase
+Honua.Sdk.Admin.Models.OpsProposalBase.ActionDiscriminator.get -> string?
+Honua.Sdk.Admin.Models.OpsProposalBase.ActionDiscriminator.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.AutonomyRule.get -> string?
+Honua.Sdk.Admin.Models.OpsProposalBase.AutonomyRule.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.CreatedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.OpsProposalBase.CreatedAt.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.FindingId.get -> string?
+Honua.Sdk.Admin.Models.OpsProposalBase.FindingId.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.Kind.get -> string!
+Honua.Sdk.Admin.Models.OpsProposalBase.Kind.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.OpsProposalBase() -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.OpsProposalBase(Honua.Sdk.Admin.Models.OpsProposalBase! original) -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.ProposalId.get -> string!
+Honua.Sdk.Admin.Models.OpsProposalBase.ProposalId.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.RequestedBy.get -> string?
+Honua.Sdk.Admin.Models.OpsProposalBase.RequestedBy.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.RequestedByAgent.get -> string?
+Honua.Sdk.Admin.Models.OpsProposalBase.RequestedByAgent.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.RiskLevel.get -> string!
+Honua.Sdk.Admin.Models.OpsProposalBase.RiskLevel.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.Status.get -> string!
+Honua.Sdk.Admin.Models.OpsProposalBase.Status.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.Summary.get -> string!
+Honua.Sdk.Admin.Models.OpsProposalBase.Summary.init -> void
+Honua.Sdk.Admin.Models.OpsProposalBase.UpdatedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.OpsProposalBase.UpdatedAt.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.<Clone>$() -> Honua.Sdk.Admin.Models.OpsProposalDetailResponse!
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ActionDiscriminator.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ActionDiscriminator.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ApprovalChannel.get -> string?
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ApprovalChannel.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ApprovalRemediation.get -> string?
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ApprovalRemediation.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.AutonomyRule.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.AutonomyRule.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.BlockingReasons.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.BlockingReasons.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.CreatedAt.get -> System.DateTimeOffset
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.CreatedAt.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Diff.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Diff.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.DryRun.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -1979,25 +1999,15 @@ Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ExecutionOperationId.get -> str
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ExecutionOperationId.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ExecutionPayload.get -> System.Text.Json.JsonElement?
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ExecutionPayload.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.FindingId.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.FindingId.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.GuardrailTier.get -> string?
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.GuardrailTier.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Initiation.get -> string!
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Initiation.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Kind.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Kind.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.OperationId.get -> string?
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.OperationId.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.OpsProposalDetailResponse() -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.PlanHash.get -> string?
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.PlanHash.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ProposalId.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ProposalId.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.RequestedBy.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.RequestedBy.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.RequestedByAgent.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.RequestedByAgent.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.RequiresReproposal.get -> bool
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.RequiresReproposal.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ResolutionReason.get -> string?
@@ -2006,16 +2016,8 @@ Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ResolvedAt.get -> System.DateTi
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ResolvedAt.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ResolvedBy.get -> string?
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ResolvedBy.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.RiskLevel.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.RiskLevel.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.SealedPlanHash.get -> string?
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.SealedPlanHash.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Status.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Status.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Summary.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Summary.init -> void
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.UpdatedAt.get -> System.DateTimeOffset
-Honua.Sdk.Admin.Models.OpsProposalDetailResponse.UpdatedAt.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Version.get -> long
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Version.init -> void
 Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -2067,33 +2069,8 @@ Honua.Sdk.Admin.Models.OpsProposalRejectRequest.OpsProposalRejectRequest() -> vo
 Honua.Sdk.Admin.Models.OpsProposalRejectRequest.Reason.get -> string!
 Honua.Sdk.Admin.Models.OpsProposalRejectRequest.Reason.init -> void
 Honua.Sdk.Admin.Models.OpsProposalSummary
-Honua.Sdk.Admin.Models.OpsProposalSummary.<Clone>$() -> Honua.Sdk.Admin.Models.OpsProposalSummary!
-Honua.Sdk.Admin.Models.OpsProposalSummary.ActionDiscriminator.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalSummary.ActionDiscriminator.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.AutonomyRule.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalSummary.AutonomyRule.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.CreatedAt.get -> System.DateTimeOffset
-Honua.Sdk.Admin.Models.OpsProposalSummary.CreatedAt.init -> void
 Honua.Sdk.Admin.Models.OpsProposalSummary.Equals(Honua.Sdk.Admin.Models.OpsProposalSummary? other) -> bool
-Honua.Sdk.Admin.Models.OpsProposalSummary.FindingId.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalSummary.FindingId.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.Kind.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalSummary.Kind.init -> void
 Honua.Sdk.Admin.Models.OpsProposalSummary.OpsProposalSummary() -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.ProposalId.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalSummary.ProposalId.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.RequestedBy.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalSummary.RequestedBy.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.RequestedByAgent.get -> string?
-Honua.Sdk.Admin.Models.OpsProposalSummary.RequestedByAgent.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.RiskLevel.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalSummary.RiskLevel.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.Status.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalSummary.Status.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.Summary.get -> string!
-Honua.Sdk.Admin.Models.OpsProposalSummary.Summary.init -> void
-Honua.Sdk.Admin.Models.OpsProposalSummary.UpdatedAt.get -> System.DateTimeOffset
-Honua.Sdk.Admin.Models.OpsProposalSummary.UpdatedAt.init -> void
 Honua.Sdk.Admin.Models.OpsServingLatency
 Honua.Sdk.Admin.Models.OpsServingLatency.<Clone>$() -> Honua.Sdk.Admin.Models.OpsServingLatency!
 Honua.Sdk.Admin.Models.OpsServingLatency.ClusterReplicaCount.get -> int?
@@ -2124,6 +2101,7 @@ Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.Protocol.get -> string!
 Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.Protocol.init -> void
 Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.RequestCount.get -> long
 Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.RequestCount.init -> void
+abstract Honua.Sdk.Admin.Models.OpsProposalBase.<Clone>$() -> Honua.Sdk.Admin.Models.OpsProposalBase!
 override Honua.Sdk.Admin.Models.OperateAlertsStatus.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.OperateAlertsStatus.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.OperateAlertsStatus.ToString() -> string!
@@ -2280,6 +2258,10 @@ override Honua.Sdk.Admin.Models.OpsManagedTargetHealth.ToString() -> string!
 override Honua.Sdk.Admin.Models.OpsPlatformRelease.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.OpsPlatformRelease.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.OpsPlatformRelease.ToString() -> string!
+override Honua.Sdk.Admin.Models.OpsProposalBase.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.OpsProposalBase.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.OpsProposalBase.ToString() -> string!
+override Honua.Sdk.Admin.Models.OpsProposalDetailResponse.<Clone>$() -> Honua.Sdk.Admin.Models.OpsProposalDetailResponse!
 override Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.OpsProposalDetailResponse.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.OpsProposalDetailResponse.ToString() -> string!
@@ -2298,6 +2280,7 @@ override Honua.Sdk.Admin.Models.OpsProposalListResponse.ToString() -> string!
 override Honua.Sdk.Admin.Models.OpsProposalRejectRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.OpsProposalRejectRequest.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.OpsProposalRejectRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.OpsProposalSummary.<Clone>$() -> Honua.Sdk.Admin.Models.OpsProposalSummary!
 override Honua.Sdk.Admin.Models.OpsProposalSummary.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.OpsProposalSummary.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.OpsProposalSummary.ToString() -> string!
@@ -2307,6 +2290,8 @@ override Honua.Sdk.Admin.Models.OpsServingLatency.ToString() -> string!
 override Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.ToString() -> string!
+override sealed Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Equals(Honua.Sdk.Admin.Models.OpsProposalBase? other) -> bool
+override sealed Honua.Sdk.Admin.Models.OpsProposalSummary.Equals(Honua.Sdk.Admin.Models.OpsProposalBase? other) -> bool
 static Honua.Sdk.Admin.Models.OperateAlertsStatus.operator !=(Honua.Sdk.Admin.Models.OperateAlertsStatus? left, Honua.Sdk.Admin.Models.OperateAlertsStatus? right) -> bool
 static Honua.Sdk.Admin.Models.OperateAlertsStatus.operator ==(Honua.Sdk.Admin.Models.OperateAlertsStatus? left, Honua.Sdk.Admin.Models.OperateAlertsStatus? right) -> bool
 static Honua.Sdk.Admin.Models.OperateChannelCircuit.operator !=(Honua.Sdk.Admin.Models.OperateChannelCircuit? left, Honua.Sdk.Admin.Models.OperateChannelCircuit? right) -> bool
@@ -2411,6 +2396,8 @@ static Honua.Sdk.Admin.Models.OpsManagedTargetHealth.operator !=(Honua.Sdk.Admin
 static Honua.Sdk.Admin.Models.OpsManagedTargetHealth.operator ==(Honua.Sdk.Admin.Models.OpsManagedTargetHealth? left, Honua.Sdk.Admin.Models.OpsManagedTargetHealth? right) -> bool
 static Honua.Sdk.Admin.Models.OpsPlatformRelease.operator !=(Honua.Sdk.Admin.Models.OpsPlatformRelease? left, Honua.Sdk.Admin.Models.OpsPlatformRelease? right) -> bool
 static Honua.Sdk.Admin.Models.OpsPlatformRelease.operator ==(Honua.Sdk.Admin.Models.OpsPlatformRelease? left, Honua.Sdk.Admin.Models.OpsPlatformRelease? right) -> bool
+static Honua.Sdk.Admin.Models.OpsProposalBase.operator !=(Honua.Sdk.Admin.Models.OpsProposalBase? left, Honua.Sdk.Admin.Models.OpsProposalBase? right) -> bool
+static Honua.Sdk.Admin.Models.OpsProposalBase.operator ==(Honua.Sdk.Admin.Models.OpsProposalBase? left, Honua.Sdk.Admin.Models.OpsProposalBase? right) -> bool
 static Honua.Sdk.Admin.Models.OpsProposalDetailResponse.operator !=(Honua.Sdk.Admin.Models.OpsProposalDetailResponse? left, Honua.Sdk.Admin.Models.OpsProposalDetailResponse? right) -> bool
 static Honua.Sdk.Admin.Models.OpsProposalDetailResponse.operator ==(Honua.Sdk.Admin.Models.OpsProposalDetailResponse? left, Honua.Sdk.Admin.Models.OpsProposalDetailResponse? right) -> bool
 static Honua.Sdk.Admin.Models.OpsProposalHumanReviewGrant.operator !=(Honua.Sdk.Admin.Models.OpsProposalHumanReviewGrant? left, Honua.Sdk.Admin.Models.OpsProposalHumanReviewGrant? right) -> bool
@@ -2429,3 +2416,6 @@ static Honua.Sdk.Admin.Models.OpsServingLatency.operator !=(Honua.Sdk.Admin.Mode
 static Honua.Sdk.Admin.Models.OpsServingLatency.operator ==(Honua.Sdk.Admin.Models.OpsServingLatency? left, Honua.Sdk.Admin.Models.OpsServingLatency? right) -> bool
 static Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.operator !=(Honua.Sdk.Admin.Models.OpsServingLatencyProtocol? left, Honua.Sdk.Admin.Models.OpsServingLatencyProtocol? right) -> bool
 static Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.operator ==(Honua.Sdk.Admin.Models.OpsServingLatencyProtocol? left, Honua.Sdk.Admin.Models.OpsServingLatencyProtocol? right) -> bool
+virtual Honua.Sdk.Admin.Models.OpsProposalBase.EqualityContract.get -> System.Type!
+virtual Honua.Sdk.Admin.Models.OpsProposalBase.Equals(Honua.Sdk.Admin.Models.OpsProposalBase? other) -> bool
+virtual Honua.Sdk.Admin.Models.OpsProposalBase.PrintMembers(System.Text.StringBuilder! builder) -> bool
