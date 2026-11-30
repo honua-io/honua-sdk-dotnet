@@ -15,7 +15,7 @@ namespace Honua.Sdk.Scenes;
 /// <summary>
 /// Client for Honua scene metadata discovery and render endpoint resolution.
 /// </summary>
-public sealed class HonuaSceneClient : IHonuaSceneClient
+public sealed partial class HonuaSceneClient : IHonuaSceneClient
 {
     private readonly HttpClient _http;
     private readonly HonuaSceneClientOptions _options;

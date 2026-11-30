@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Fixtures\Scenes\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\Scenes\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
