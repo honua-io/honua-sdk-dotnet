@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.AI.Extensions;
 using Honua.Sdk.AI.Internal;
@@ -61,6 +62,34 @@ public sealed class HonuaAgentSecurityHardeningTests
         var toolkit = provider.GetRequiredService<HonuaAgentToolkit>();
 
         Assert.Null(toolkit.TargetOrigin);
+    }
+
+    [Fact]
+    public void AddHonuaAI_InfersFeatureServerOriginEvenWhenRoutingRegisteredFirst()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaRouting(o => o.BaseAddress = new Uri("https://routing.example.com"));
+        services.AddHonuaFeatureServer(o => o.BaseAddress = new Uri("https://features.example.com"));
+        services.AddHonuaAI();
+
+        using var provider = services.BuildServiceProvider();
+        var toolkit = provider.GetRequiredService<HonuaAgentToolkit>();
+
+        Assert.Equal(new Uri("https://features.example.com"), toolkit.TargetOrigin);
+    }
+
+    [Fact]
+    public void AddHonuaAI_InfersSceneClientOriginFromNamedHttpClient()
+    {
+        var services = new ServiceCollection();
+        services.AddHttpClient("HonuaSceneClient", client => client.BaseAddress = new Uri("https://scenes.example.com"));
+        services.AddSingleton(new Mock<IHonuaSceneClient>().Object);
+        services.AddHonuaAI();
+
+        using var provider = services.BuildServiceProvider();
+        var toolkit = provider.GetRequiredService<HonuaAgentToolkit>();
+
+        Assert.Equal(new Uri("https://scenes.example.com"), toolkit.TargetOrigin);
     }
 
     [Theory]
