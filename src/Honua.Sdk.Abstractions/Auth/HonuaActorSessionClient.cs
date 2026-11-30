@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Authentication;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Abstractions.Auth;
 
@@ -12,6 +13,7 @@ namespace Honua.Sdk.Abstractions.Auth;
 public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
 {
     private const string SessionRoute = "api/v1/auth/session";
+    internal const int MaxResponseBodyBytes = 64 * 1024;
     private readonly HttpClient _httpClient;
 
     /// <summary>Initializes a new <see cref="HonuaActorSessionClient"/> using a configured Honua <see cref="HttpClient"/>.</summary>
@@ -60,23 +62,33 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
     {
         var endpoint = ResolveAndValidateEndpoint(request);
         using var message = BuildRequest(endpoint, request);
+        using var timeoutCts = CreateReadTimeoutSource(_httpClient.Timeout, cancellationToken);
+        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
         try
         {
-            using var response = await _httpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
-            return await ProcessResponseAsync(response, cancellationToken).ConfigureAwait(false);
+            using var response = await _httpClient
+                .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
+                .ConfigureAwait(false);
+            return await ProcessResponseAsync(response, effectiveToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
+        catch (Exception ex) when (ex is HonuaTransportException or HttpRequestException or IOException or OperationCanceledException)
         {
-            var httpStatus = ex is HttpRequestException httpEx ? (int?)httpEx.StatusCode : null;
+            var httpStatus = ex switch
+            {
+                HonuaTransportException transportEx => transportEx.HttpStatus,
+                HttpRequestException httpEx => (int?)httpEx.StatusCode,
+                _ => null,
+            };
             return new HonuaActorSessionOutcome
             {
                 Status = HonuaActorSessionStatus.Unavailable,
                 HttpStatus = httpStatus,
                 Message = "The authenticated actor session endpoint could not be reached.",
+                FailureReceipt = ex is HonuaTransportException transport ? transport.FailureReceipt : null,
             };
         }
     }
@@ -112,20 +124,41 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
         return message;
     }
 
+    private static CancellationTokenSource? CreateReadTimeoutSource(TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        if (timeout <= TimeSpan.Zero || timeout == Timeout.InfiniteTimeSpan)
+        {
+            return null;
+        }
+
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        linked.CancelAfter(timeout);
+        return linked;
+    }
+
     private static async Task<HonuaActorSessionOutcome> ProcessResponseAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var readResult = await BoundedHttpContentReader
+            .TryReadStringAsync(response.Content, MaxResponseBodyBytes, cancellationToken)
+            .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            return CreateErrorOutcome(response, body);
+            return CreateErrorOutcome(response, readResult.Exceeded ? null : readResult.Text);
         }
 
-        return ParseSuccessBody(body, (int)response.StatusCode);
+        if (readResult.Exceeded)
+        {
+            return Malformed(
+                (int)response.StatusCode,
+                $"Actor session response body exceeded the maximum allowed size of {MaxResponseBodyBytes} bytes.");
+        }
+
+        return ParseSuccessBody(readResult.Text!, (int)response.StatusCode);
     }
 
-    private static HonuaActorSessionOutcome CreateErrorOutcome(HttpResponseMessage response, string body)
+    private static HonuaActorSessionOutcome CreateErrorOutcome(HttpResponseMessage response, string? body)
     {
         var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
         var status = response.StatusCode switch

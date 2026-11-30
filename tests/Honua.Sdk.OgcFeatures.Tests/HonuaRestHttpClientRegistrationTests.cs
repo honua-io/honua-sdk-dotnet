@@ -1,8 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Auth;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
@@ -167,6 +171,177 @@ public sealed class HonuaRestHttpClientRegistrationTests
         Assert.Equal(1, handler.Attempts);
     }
 
+    [Fact]
+    public async Task ConfigureHonuaRestHttpClient_EventStreamResponse_BypassesAttemptBodyDeadline()
+    {
+        var options = new TestClientOptions
+        {
+            Timeout = TimeSpan.FromSeconds(1),
+            MaxRetryAttempts = 2,
+            PrimaryHttpMessageHandlerFactory = () => new DelayedStreamHandler(
+                "text/event-stream",
+                TimeSpan.FromMilliseconds(700)),
+        };
+
+        using var provider = BuildProvider(options, configureRetry: null);
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("https://example.test/apply"));
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
+        var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("data: first\n\ndata: second\n\n", body);
+    }
+
+    [Fact]
+    public async Task ConfigureHonuaRestHttpClient_ExplicitStreamingOptOutOption_BypassesAttemptBodyDeadline()
+    {
+        var options = new TestClientOptions
+        {
+            Timeout = TimeSpan.FromSeconds(1),
+            MaxRetryAttempts = 2,
+            PrimaryHttpMessageHandlerFactory = () => new DelayedStreamHandler(
+                "application/octet-stream",
+                TimeSpan.FromMilliseconds(700)),
+        };
+
+        using var provider = BuildProvider(options, configureRetry: null);
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("https://example.test/stream"));
+        request.Options.Set(HonuaRestHttpClientRegistration.BypassAttemptResponseTimeoutKey, true);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
+        var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("data: first\n\ndata: second\n\n", body);
+    }
+
+    [Fact]
+    public async Task ConfigureHonuaRestHttpClient_NonEventStreamWithoutOptOut_EnforcesAttemptBodyDeadline()
+    {
+        var options = new TestClientOptions
+        {
+            Timeout = TimeSpan.FromSeconds(1),
+            MaxRetryAttempts = 2,
+            PrimaryHttpMessageHandlerFactory = () => new DelayedStreamHandler(
+                "application/json",
+                TimeSpan.FromMilliseconds(900)),
+        };
+
+        using var provider = BuildProvider(options, configureRetry: null);
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("https://example.test/slow"));
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            response.Content.ReadAsStringAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AttemptDeadlineStream_SynchronousRead_ReadsDataDirectly()
+    {
+        var options = new TestClientOptions
+        {
+            Timeout = TimeSpan.FromSeconds(2),
+            MaxRetryAttempts = 2,
+            PrimaryHttpMessageHandlerFactory = () => new SyncPayloadHandler("hello-sync"),
+        };
+
+        using var provider = BuildProvider(options, configureRetry: null);
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+
+        using var response = await client.GetAsync(
+            new Uri("https://example.test/sync"),
+            HttpCompletionOption.ResponseHeadersRead,
+            CancellationToken.None);
+        using var stream = await response.Content.ReadAsStreamAsync(CancellationToken.None);
+        var buffer = new byte[32];
+        var read = stream.Read(buffer, 0, buffer.Length);
+
+        Assert.Equal("hello-sync", Encoding.UTF8.GetString(buffer, 0, read));
+    }
+
+    [Fact]
+    public async Task AttemptDeadlineStream_SynchronousRead_UnblocksAndThrowsWhenDeadlineElapses()
+    {
+        var options = new TestClientOptions
+        {
+            Timeout = TimeSpan.FromSeconds(1),
+            MaxRetryAttempts = 2,
+            PrimaryHttpMessageHandlerFactory = () => new BlockingSyncStreamHandler(),
+        };
+
+        using var provider = BuildProvider(options, configureRetry: null);
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+
+        using var response = await client.GetAsync(
+            new Uri("https://example.test/block"),
+            HttpCompletionOption.ResponseHeadersRead,
+            CancellationToken.None);
+        using var stream = await response.Content.ReadAsStreamAsync(CancellationToken.None);
+
+        Assert.ThrowsAny<OperationCanceledException>(() => stream.Read(new byte[16], 0, 16));
+    }
+
+    [Fact]
+    public async Task TelemetryHandler_TransportFailure_DoesNotLeakRawExceptionMessageIntoActivityStatus()
+    {
+        const string secret = "super-secret-query-token-999";
+        List<Activity> stopped = [];
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == HonuaTelemetry.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = stopped.Add,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var options = new TestClientOptions
+        {
+            EnableRetry = false,
+            PrimaryHttpMessageHandlerFactory = () => new ThrowingMessageHandler(
+                () => new HttpRequestException($"Request to https://example.test/query?token={secret} failed")),
+        };
+
+        using var provider = BuildProvider(options, configureRetry: null);
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+
+        await Assert.ThrowsAsync<HonuaTransportException>(() =>
+            client.GetAsync(new Uri($"https://example.test/query?token={secret}"), CancellationToken.None));
+
+        var span = Assert.Single(stopped, a => a.OperationName == "honua.http GET");
+        Assert.Equal(ActivityStatusCode.Error, span.Status);
+        Assert.Equal(nameof(HonuaTransportException), span.GetTagItem("error.type"));
+        Assert.Equal(nameof(HonuaTransportException), span.StatusDescription);
+        Assert.DoesNotContain(secret, span.StatusDescription ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ActorSessionClient_WithDiResiliencePipeline_ClassifiesHonuaTransportExceptionAsUnavailable()
+    {
+        var options = new TestClientOptions
+        {
+            EnableRetry = false,
+            PrimaryHttpMessageHandlerFactory = () => new ThrowingMessageHandler(
+                () => new HttpRequestException("Connection refused", null, HttpStatusCode.BadGateway)),
+        };
+
+        using var provider = BuildProvider(options, configureRetry: null);
+        var http = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+        var actorClient = new HonuaActorSessionClient(http);
+
+        var outcome = await actorClient.TryGetSessionAsync();
+
+        Assert.False(outcome.IsVerified);
+        Assert.Equal(HonuaActorSessionStatus.Unavailable, outcome.Status);
+        Assert.Equal(502, outcome.HttpStatus);
+        Assert.NotNull(outcome.FailureReceipt);
+        Assert.Equal(HonuaFailureKind.Unavailable, outcome.FailureReceipt!.Kind);
+    }
+
     private static ServiceProvider BuildProvider(
         IHonuaClientOptions options,
         Action<HttpRetryStrategyOptions>? configureRetry)
@@ -231,6 +406,132 @@ public sealed class HonuaRestHttpClientRegistrationTests
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
+    }
+
+    private sealed class ThrowingMessageHandler(Func<Exception> exceptionFactory) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw exceptionFactory();
+    }
+
+    private sealed class SyncPayloadHandler(string payload) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(payload))),
+            };
+            response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class BlockingSyncStreamHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new BlockingUntilDisposedStream()),
+            };
+            response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class BlockingUntilDisposedStream : Stream
+    {
+        private readonly ManualResetEventSlim _disposed = new(false);
+        private int _disposeState;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            _disposed.Wait(TimeSpan.FromSeconds(10));
+            throw new ObjectDisposedException(nameof(BlockingUntilDisposedStream));
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            _disposed.Wait(TimeSpan.FromSeconds(10));
+            throw new ObjectDisposedException(nameof(BlockingUntilDisposedStream));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && Interlocked.Exchange(ref _disposeState, 1) == 0)
+            {
+                _disposed.Set();
+                _disposed.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+
+    private sealed class DelayedStreamHandler(string mediaType, TimeSpan delayBeforeSecondChunk) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new DelayedTwoChunkStream(delayBeforeSecondChunk)),
+            };
+            response.Content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class DelayedTwoChunkStream(TimeSpan delay) : Stream
+    {
+        private static readonly byte[] FirstChunk = Encoding.UTF8.GetBytes("data: first\n\n");
+        private static readonly byte[] SecondChunk = Encoding.UTF8.GetBytes("data: second\n\n");
+        private int _stage;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_stage == 0)
+            {
+                _stage = 1;
+                FirstChunk.CopyTo(buffer.Span);
+                return FirstChunk.Length;
+            }
+
+            if (_stage == 1)
+            {
+                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                _stage = 2;
+                SecondChunk.CopyTo(buffer.Span);
+                return SecondChunk.Length;
+            }
+
+            return 0;
         }
     }
 }

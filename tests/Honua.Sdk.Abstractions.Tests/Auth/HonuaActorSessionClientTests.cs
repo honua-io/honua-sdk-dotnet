@@ -171,6 +171,118 @@ public sealed class HonuaActorSessionClientTests
     }
 
     [Fact]
+    public async Task TryGetSessionAsync_HonuaTransportException_ReturnsUnavailableWithReceipt()
+    {
+        using var handler = new DelegateHandler((_, _) =>
+            throw new HonuaTransportException("Wrapped network error", new HttpRequestException("refused"), 503));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://gis.example.com") };
+        var client = new HonuaActorSessionClient(http);
+
+        var outcome = await client.TryGetSessionAsync();
+
+        Assert.False(outcome.IsVerified);
+        Assert.Equal(HonuaActorSessionStatus.Unavailable, outcome.Status);
+        Assert.Equal(503, outcome.HttpStatus);
+        Assert.NotNull(outcome.FailureReceipt);
+        Assert.Equal(HonuaFailureKind.Unavailable, outcome.FailureReceipt!.Kind);
+        Assert.True(outcome.FailureReceipt.Retryable);
+    }
+
+    [Fact]
+    public async Task TryGetSessionAsync_DeclaredOversizedSuccessBody_ReturnsMalformedWithoutReadingStream()
+    {
+        long bytesRead = 0;
+        using var handler = new DelegateHandler((_, _) =>
+            Task.FromResult(CreateTrackingResponse(
+                HttpStatusCode.OK,
+                HonuaActorSessionClient.MaxResponseBodyBytes + 1,
+                count => bytesRead += count)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://gis.example.com") };
+        var client = new HonuaActorSessionClient(http);
+
+        var outcome = await client.TryGetSessionAsync();
+
+        Assert.False(outcome.IsVerified);
+        Assert.Equal(HonuaActorSessionStatus.MalformedResponse, outcome.Status);
+        Assert.Equal(200, outcome.HttpStatus);
+        Assert.Equal(0, bytesRead);
+    }
+
+    [Fact]
+    public async Task TryGetSessionAsync_ChunkedOversizedSuccessBody_StopsAtLimitAndReturnsMalformed()
+    {
+        long bytesRead = 0;
+        using var handler = new DelegateHandler((_, _) =>
+            Task.FromResult(CreateTrackingResponse(
+                HttpStatusCode.OK,
+                declaredLength: null,
+                count => bytesRead += count)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://gis.example.com") };
+        var client = new HonuaActorSessionClient(http);
+
+        var outcome = await client.TryGetSessionAsync();
+
+        Assert.False(outcome.IsVerified);
+        Assert.Equal(HonuaActorSessionStatus.MalformedResponse, outcome.Status);
+        Assert.Equal(HonuaActorSessionClient.MaxResponseBodyBytes + 1, bytesRead);
+    }
+
+    [Fact]
+    public async Task TryGetSessionAsync_OversizedErrorBody_StillClassifiesHttpErrorWithoutUnboundedRead()
+    {
+        long bytesRead = 0;
+        using var handler = new DelegateHandler((_, _) =>
+            Task.FromResult(CreateTrackingResponse(
+                HttpStatusCode.ServiceUnavailable,
+                declaredLength: null,
+                count => bytesRead += count)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://gis.example.com") };
+        var client = new HonuaActorSessionClient(http);
+
+        var outcome = await client.TryGetSessionAsync();
+
+        Assert.False(outcome.IsVerified);
+        Assert.Equal(HonuaActorSessionStatus.Unavailable, outcome.Status);
+        Assert.Equal(503, outcome.HttpStatus);
+        Assert.NotNull(outcome.FailureReceipt);
+        Assert.Equal(HonuaFailureKind.Unavailable, outcome.FailureReceipt!.Kind);
+        Assert.Equal(HonuaActorSessionClient.MaxResponseBodyBytes + 1, bytesRead);
+    }
+
+    [Fact]
+    public async Task TryGetSessionAsync_Utf8BomPayloadWithinLimit_Succeeds()
+    {
+        var payload = Encoding.UTF8.GetPreamble()
+            .Concat(Encoding.UTF8.GetBytes("""{"actorId":"user:bom"}"""))
+            .ToArray();
+        using var handler = new DelegateHandler((_, _) => Task.FromResult(CreateUtf8BytesResponse(payload)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://gis.example.com") };
+        var client = new HonuaActorSessionClient(http);
+
+        var outcome = await client.TryGetSessionAsync();
+
+        Assert.True(outcome.IsVerified);
+        Assert.Equal("user:bom", outcome.Session?.ActorId);
+    }
+
+    [Fact]
+    public async Task TryGetSessionAsync_StalledBodyBelowLimit_HonorsHttpClientTimeoutAndReturnsUnavailable()
+    {
+        using var handler = new DelegateHandler((_, _) => Task.FromResult(CreateStalledBodyResponse()));
+        using var http = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://gis.example.com"),
+            Timeout = TimeSpan.FromMilliseconds(150),
+        };
+        var client = new HonuaActorSessionClient(http);
+
+        var outcome = await client.TryGetSessionAsync();
+
+        Assert.False(outcome.IsVerified);
+        Assert.Equal(HonuaActorSessionStatus.Unavailable, outcome.Status);
+    }
+
+    [Fact]
     public void SourceGeneratedContext_RoundTripsActorSession()
     {
         var session = new HonuaAuthenticatedActorSession
@@ -195,5 +307,124 @@ public sealed class HonuaActorSessionClientTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => send(request, cancellationToken);
+    }
+
+    private static HttpResponseMessage CreateStalledBodyResponse()
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new StalledReadStream()),
+        };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        return response;
+    }
+
+    private sealed class StalledReadStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
+    }
+
+    private static HttpResponseMessage CreateUtf8BytesResponse(byte[] payload)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(payload),
+        };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+        return response;
+    }
+
+    private static HttpResponseMessage CreateTrackingResponse(
+        HttpStatusCode statusCode,
+        long? declaredLength,
+        Action<int> onBytesRead)
+        => new(statusCode)
+        {
+            Content = new TrackingContent(declaredLength, HonuaActorSessionClient.MaxResponseBodyBytes * 8, onBytesRead),
+        };
+
+    private sealed class TrackingContent : HttpContent
+    {
+        private readonly long? _declaredLength;
+        private readonly int _totalBytesToEmit;
+        private readonly Action<int> _onBytesRead;
+
+        public TrackingContent(long? declaredLength, int totalBytesToEmit, Action<int> onBytesRead)
+        {
+            _declaredLength = declaredLength;
+            _totalBytesToEmit = totalBytesToEmit;
+            _onBytesRead = onBytesRead;
+            Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            if (declaredLength.HasValue)
+            {
+                Headers.ContentLength = declaredLength.Value;
+            }
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => throw new NotSupportedException();
+
+        protected override Task<Stream> CreateContentReadStreamAsync()
+            => Task.FromResult<Stream>(new RepeatingByteStream(_totalBytesToEmit, _onBytesRead));
+
+        protected override bool TryComputeLength(out long length)
+        {
+            if (_declaredLength.HasValue)
+            {
+                length = _declaredLength.Value;
+                return true;
+            }
+
+            length = 0;
+            return false;
+        }
+    }
+
+    private sealed class RepeatingByteStream(int remaining, Action<int> onBytesRead) : Stream
+    {
+        private int _remaining = remaining;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override int Read(Span<byte> buffer)
+        {
+            if (_remaining <= 0)
+            {
+                return 0;
+            }
+
+            var toWrite = Math.Min(buffer.Length, _remaining);
+            buffer[..toWrite].Fill((byte)'x');
+            _remaining -= toWrite;
+            onBytesRead(toWrite);
+            return toWrite;
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(Read(buffer.Span));
     }
 }

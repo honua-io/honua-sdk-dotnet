@@ -277,20 +277,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
 
                 LogPullSourceCompleted(_logger, manifest.PackageId, source.SourceId, sourceFeatureCount);
             }
-            catch (HttpRequestException ex)
-            {
-                var diagnostic = FormatException(ex);
-                LogPullSourceRetryableFailure(_logger, ex, manifest.PackageId, source.SourceId);
-                await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-                failures.Add(new OfflineSyncFailure
-                {
-                    PackageId = manifest.PackageId,
-                    SourceId = source.SourceId,
-                    Retryable = true,
-                    Reason = diagnostic,
-                });
-            }
-            catch (TimeoutException ex)
+            catch (Exception ex) when (IsRetryableSyncException(ex))
             {
                 var diagnostic = FormatException(ex);
                 LogPullSourceRetryableFailure(_logger, ex, manifest.PackageId, source.SourceId);
@@ -400,7 +387,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
                 await ReleasePendingOperationsAsync(pending, index).ConfigureAwait(false);
                 throw;
             }
-            catch (Exception ex) when (ex is HttpRequestException or TimeoutException)
+            catch (Exception ex) when (IsRetryableSyncException(ex))
             {
                 var diagnostic = FormatException(ex);
                 LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
@@ -675,6 +662,10 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
 
     private static bool IsRetryable(FeatureEditError? error)
         => error?.Code is 408 or 429 or 500 or 502 or 503 or 504;
+
+    private static bool IsRetryableSyncException(Exception exception)
+        => exception is HttpRequestException or TimeoutException or HonuaTransportException
+            || exception is HonuaException { Retryable: true };
 
     private static string FormatException(Exception exception)
         => exception.ToString();
