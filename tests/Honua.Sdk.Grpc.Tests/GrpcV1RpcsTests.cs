@@ -16,12 +16,24 @@ namespace Honua.Sdk.Grpc.Tests;
 
 public class GrpcV1RpcsTests
 {
+    public sealed class ReplicaPageScenario
+    {
+        public string? RequestCheckpoint { get; init; }
+        public string? RequestPageToken { get; init; }
+        public string? ExpectedNextPageToken { get; init; }
+        public string? ExpectedCheckpoint { get; init; }
+    }
+
+    public static TheoryData<ReplicaPageScenario> ReplicaPageScenarios =>
+    [
+        new ReplicaPageScenario { ExpectedNextPageToken = "page-2" },
+        new ReplicaPageScenario { RequestPageToken = "page-2", ExpectedCheckpoint = "synced-1" },
+        new ReplicaPageScenario { RequestCheckpoint = "synced-1", ExpectedCheckpoint = "synced-2" },
+    ];
+
     [Theory]
-    [InlineData(null, null, "page-2", null)]
-    [InlineData(null, "page-2", null, "synced-1")]
-    [InlineData("synced-1", null, null, "synced-2")]
-    public async Task DownloadReplicaPageAsync_MapsSnapshotContinuationAndDelta(
-        string? checkpoint, string? pageToken, string? nextPageToken, string? newCheckpoint)
+    [MemberData(nameof(ReplicaPageScenarios))]
+    public async Task DownloadReplicaPageAsync_MapsSnapshotContinuationAndDelta(ReplicaPageScenario scenario)
     {
         var wireResponse = new Proto.DownloadReplicaPageResponse
         {
@@ -29,21 +41,21 @@ public class GrpcV1RpcsTests
             Upserts = { new Proto.Feature { Id = 42 } },
             DeletedObjectIds = { 7L },
         };
-        if (nextPageToken is not null)
+        if (scenario.ExpectedNextPageToken is not null)
         {
-            wireResponse.NextPageToken = nextPageToken;
+            wireResponse.NextPageToken = scenario.ExpectedNextPageToken;
         }
-        if (newCheckpoint is not null)
+        if (scenario.ExpectedCheckpoint is not null)
         {
-            wireResponse.Checkpoint = newCheckpoint;
+            wireResponse.Checkpoint = scenario.ExpectedCheckpoint;
         }
 
         var transport = new Mock<Proto.FeatureService.FeatureServiceClient>(MockBehavior.Strict);
         transport.Setup(c => c.DownloadReplicaPageAsync(
             It.Is<Proto.DownloadReplicaPageRequest>(r =>
                 r.ServiceId == "parks" && r.LayerId == 2 && r.PageSize == 25 &&
-                (r.HasCheckpoint ? r.Checkpoint : null) == checkpoint &&
-                (r.HasPageToken ? r.PageToken : null) == pageToken),
+                (r.HasCheckpoint ? r.Checkpoint : null) == scenario.RequestCheckpoint &&
+                (r.HasPageToken ? r.PageToken : null) == scenario.RequestPageToken),
             It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
             .Returns(CreateUnary(wireResponse));
         var client = new HonuaGrpcClient(transport.Object);
@@ -53,15 +65,15 @@ public class GrpcV1RpcsTests
             ServiceId = "parks",
             LayerId = 2,
             PageSize = 25,
-            Checkpoint = checkpoint,
-            PageToken = pageToken,
+            Checkpoint = scenario.RequestCheckpoint,
+            PageToken = scenario.RequestPageToken,
         });
 
         Assert.Equal(42L, Assert.Single(page.Upserts).Id);
         Assert.Equal(7L, Assert.Single(page.DeletedObjectIds));
         Assert.Equal(4326, page.SpatialReference?.Wkid);
-        Assert.Equal(nextPageToken, page.NextPageToken);
-        Assert.Equal(newCheckpoint, page.Checkpoint);
+        Assert.Equal(scenario.ExpectedNextPageToken, page.NextPageToken);
+        Assert.Equal(scenario.ExpectedCheckpoint, page.Checkpoint);
     }
 
     [Theory]
@@ -85,8 +97,9 @@ public class GrpcV1RpcsTests
             It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
             .Returns(CreateUnary(wireResponse));
         var client = new HonuaGrpcClient(transport.Object);
-        await Assert.ThrowsAsync<InvalidDataException>(() => client.DownloadReplicaPageAsync(
+        var exception = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.DownloadReplicaPageAsync(
             new DownloadReplicaPageRequest { ServiceId = "parks", LayerId = 2 }));
+        Assert.Equal(StatusCode.DataLoss, exception.StatusCode);
     }
 
     [Fact]

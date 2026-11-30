@@ -14,8 +14,6 @@ Honua.Sdk.Grpc.HonuaGrpcClient.ListAttachmentsAsync(Honua.Sdk.Grpc.Models.ListAt
 Honua.Sdk.Grpc.HonuaGrpcClient.QueryRelatedRecordsAsync(Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.QueryRelatedRecordsResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.UploadAttachmentAsync(Honua.Sdk.Grpc.Models.UploadAttachmentRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.UploadAttachmentResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.UploadAttachmentChunkAsync(Honua.Sdk.Grpc.Models.UploadAttachmentChunkRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.UploadAttachmentChunkResponse!>!
-Honua.Sdk.Grpc.IFeatureReplicaPageClient
-Honua.Sdk.Grpc.IFeatureReplicaPageClient.DownloadReplicaPageAsync(Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.DownloadReplicaPageResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding
 Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding.CoordinateMessages = 0 -> Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding
 Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding.PackedOrdinates = 1 -> Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding
@@ -38,6 +36,8 @@ Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.CoordinateTransform.get -> Geospati
 Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.CoordinateTransform.init -> void
 Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.Equals(Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions? other) -> bool
 Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.HonuaGrpcGeometryWriteOptions() -> void
+Honua.Sdk.Grpc.IFeatureReplicaPageClient
+Honua.Sdk.Grpc.IFeatureReplicaPageClient.DownloadReplicaPageAsync(Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.DownloadReplicaPageResponse!>!
 Honua.Sdk.Grpc.IHonuaGrpcFeatureClient
 Honua.Sdk.Grpc.IHonuaGrpcFeatureClient.AbortAttachmentUploadAsync(Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.AbortAttachmentUploadResponse!>!
 Honua.Sdk.Grpc.IHonuaGrpcFeatureClient.ApplyServiceEditsAsync(Honua.Sdk.Grpc.Models.ApplyServiceEditsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.ApplyServiceEditsResponse!>!

@@ -29,8 +29,9 @@ GitHub Release:
 conformance/fetch-fixtures.sh --version 1.6.0 --dest conformance/.fixtures
 ```
 
-This replica client requires the public `Geospatial.Grpc` package and the
-matching conformance fixture release before locked restore and conformance can pass.
+The `1.6.0` fixture and package pins were promoted together after the public
+protocol release was receipt-verified. The immutable server compatibility pin
+below remains unchanged.
 
 ## Pinned server image
 
