@@ -12,6 +12,7 @@ Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.HonuaProcessExecutionRe
 Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.Job.get -> Honua.Sdk.Processes.Models.HonuaProcessJobStatus?
 Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.MediaType.get -> string?
 Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.RawContent.get -> System.ReadOnlyMemory<byte>
+override Honua.Sdk.Processes.Exceptions.HonuaProcessesException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 Honua.Sdk.Processes.HonuaBufferOptions
 Honua.Sdk.Processes.HonuaBufferOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaBufferOptions!
 Honua.Sdk.Processes.HonuaBufferOptions.Dissolve.get -> bool

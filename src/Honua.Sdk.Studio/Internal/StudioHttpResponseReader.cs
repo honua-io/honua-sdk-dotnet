@@ -32,7 +32,7 @@ internal static class StudioHttpResponseReader
 
         if (!response.IsSuccessStatusCode)
         {
-            throw CreateApiException(response.StatusCode, body);
+            throw CreateApiException(response, body);
         }
 
         T? value;
@@ -57,15 +57,18 @@ internal static class StudioHttpResponseReader
     }
 
     /// <summary>Builds a <see cref="HonuaStudioApiException"/> from an error response body.</summary>
-    public static HonuaStudioApiException CreateApiException(HttpStatusCode statusCode, string body)
+    public static HonuaStudioApiException CreateApiException(HttpResponseMessage response, string body)
     {
+        var receipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body);
         if (TryParseProblem(body, out var problem) && problem is not null)
         {
             var message = problem.Detail ?? problem.Title ?? "Studio API request failed.";
-            return new HonuaStudioApiException(statusCode, message, body, problem.Title, problem.Detail);
+            return new HonuaStudioApiException(response.StatusCode, message, body, problem.Title, problem.Detail)
+                .WithFailureReceipt(receipt);
         }
 
-        return new HonuaStudioApiException(statusCode, "Studio API request failed.", body);
+        return new HonuaStudioApiException(response.StatusCode, "Studio API request failed.", body)
+            .WithFailureReceipt(receipt);
     }
 
     private static bool TryParseProblem(string body, out StudioProblem? problem)

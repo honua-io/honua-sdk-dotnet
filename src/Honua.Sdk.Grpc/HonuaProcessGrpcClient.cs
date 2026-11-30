@@ -3,6 +3,7 @@
 
 using System.Runtime.CompilerServices;
 using Grpc.Core;
+using Grpc.Core.Interceptors;
 using Grpc.Net.Client;
 using Honua.Sdk.Processes.Models;
 using Microsoft.Extensions.Options;
@@ -49,7 +50,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
 
         _ownedChannel = GrpcChannel.ForAddress(address, channelOptions);
-        _client = new Proto.ProcessService.ProcessServiceClient(_ownedChannel);
+        _client = new Proto.ProcessService.ProcessServiceClient(_ownedChannel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
     }
 
@@ -67,7 +68,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
             HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, HonuaGrpcClientSupport.ResolveChannelAddress(channel));
         }
 
-        _client = new Proto.ProcessService.ProcessServiceClient(channel);
+        _client = new Proto.ProcessService.ProcessServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
     }
 

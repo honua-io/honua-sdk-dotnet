@@ -223,7 +223,8 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
             body,
             problem?.Type,
             problem?.Title,
-            problem?.Detail);
+            problem?.Detail)
+            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 
     private void ValidateNextLinkOrigin(string nextUrl)

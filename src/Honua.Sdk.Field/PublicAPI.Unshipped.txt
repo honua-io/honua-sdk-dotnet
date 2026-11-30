@@ -379,3 +379,5 @@ override Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.GetHashCode() -> int
 override Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.Equals(object? obj) -> bool
 static Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.operator ==(Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? left, Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? right) -> bool
 static Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.operator !=(Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? left, Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? right) -> bool
+override Honua.Sdk.Field.Tasks.WorkTaskApiException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Field.Tasks.WorkTaskVersionConflictException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

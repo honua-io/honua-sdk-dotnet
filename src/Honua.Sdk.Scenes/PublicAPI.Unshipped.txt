@@ -214,3 +214,4 @@ static Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.operator !=(Honua.Sdk.Scene
 static Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.operator ==(Honua.Sdk.Scenes.HonuaSceneCatalogListRequest? left, Honua.Sdk.Scenes.HonuaSceneCatalogListRequest? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
 static Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.operator !=(Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? left, Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
 static Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.operator ==(Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? left, Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.Exceptions.HonuaSceneException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

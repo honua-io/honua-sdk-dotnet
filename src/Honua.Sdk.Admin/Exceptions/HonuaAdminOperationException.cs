@@ -40,6 +40,9 @@ public sealed class HonuaAdminOperationException : Honua.Sdk.Abstractions.HonuaE
     /// </summary>
     public string? Operation { get; }
 
+    /// <summary>Normalized failure receipt describing this admin operation failure.</summary>
+    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt { get; }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class.
     /// </summary>
@@ -49,6 +52,7 @@ public sealed class HonuaAdminOperationException : Honua.Sdk.Abstractions.HonuaE
         : base(message)
     {
         Operation = operation;
+        FailureReceipt = BuildReceipt(operation);
     }
 
     /// <summary>
@@ -61,5 +65,16 @@ public sealed class HonuaAdminOperationException : Honua.Sdk.Abstractions.HonuaE
         : base(message, innerException)
     {
         Operation = operation;
+        FailureReceipt = BuildReceipt(operation);
     }
+
+    private static Honua.Sdk.Abstractions.HonuaFailureReceipt BuildReceipt(string? operation) =>
+        new()
+        {
+            ProtocolCode = string.IsNullOrWhiteSpace(operation) ? null : operation.Trim(),
+            Kind = Honua.Sdk.Abstractions.HonuaFailureKind.Unknown,
+            Code = "admin_operation_failed",
+            Retryable = false,
+            ProtocolMetadata = new Honua.Sdk.Abstractions.HonuaProtocolMetadata()
+        };
 }

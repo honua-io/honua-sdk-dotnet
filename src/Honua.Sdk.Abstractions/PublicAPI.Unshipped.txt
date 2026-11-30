@@ -164,6 +164,24 @@ Honua.Sdk.Abstractions.Console.Share.HonuaOpenDataEligibility.ItemType.get -> Ho
 Honua.Sdk.Offline.Abstractions.IOfflineChangeJournal.MarkUploadedAsync(string! operationId, Honua.Sdk.Abstractions.Features.FeatureEditResponse! response, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Honua.Sdk.Abstractions.Features.IHonuaIdempotentFeatureEditClient
 Honua.Sdk.Abstractions.Features.IHonuaIdempotentFeatureEditClient.ApplyIdempotentEditsAsync(Honua.Sdk.Abstractions.Features.FeatureEditRequest! request, string! idempotencyKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Features.FeatureEditResponse!>!
+override Honua.Sdk.Abstractions.HonuaConfigurationException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Abstractions.HonuaTransportException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+static Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(Honua.Sdk.Abstractions.HonuaFailureKind kind, string? code = null, int? transportStatus = null) -> Honua.Sdk.Abstractions.HonuaFailureReceipt!
+static Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus(int statusCode, string? body = null, string? protocolCode = null) -> Honua.Sdk.Abstractions.HonuaFailureReceipt!
+static Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(System.Net.Http.HttpResponseMessage! response, string? body, string? exceptionCode = null) -> Honua.Sdk.Abstractions.HonuaFailureReceipt!
+static Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsStatus(int statusCode, string? body = null, string? exceptionCode = null) -> Honua.Sdk.Abstractions.HonuaFailureReceipt!
+static Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromTransportFailure(int? httpStatus = null) -> Honua.Sdk.Abstractions.HonuaFailureReceipt!
+Honua.Sdk.Abstractions.HonuaTelemetry
+const Honua.Sdk.Abstractions.HonuaTelemetry.MeterName = "Honua.Sdk" -> string!
+const Honua.Sdk.Abstractions.HonuaTelemetry.RequestDurationMetricName = "honua.client.request.duration" -> string!
+const Honua.Sdk.Abstractions.HonuaTelemetry.RequestErrorsMetricName = "honua.client.request.errors" -> string!
+const Honua.Sdk.Abstractions.HonuaTelemetry.SourceName = "Honua.Sdk" -> string!
+static Honua.Sdk.Abstractions.HonuaTelemetry.RecordActivityError(System.Diagnostics.Activity? activity, string! errorType, string? description = null) -> void
+static Honua.Sdk.Abstractions.HonuaTelemetry.RecordRequestDuration(double durationSeconds, string! protocol, string? statusCode = null) -> void
+static Honua.Sdk.Abstractions.HonuaTelemetry.RecordRequestError(string! protocol, string! errorType, string? statusCode = null) -> void
+static Honua.Sdk.Abstractions.HonuaTelemetry.StartClientActivity(string! operationName, string! protocol) -> System.Diagnostics.Activity?
+static Honua.Sdk.Abstractions.HonuaProblemDetails.CreateIfPresent(int status, string? title, string? detail) -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+static Honua.Sdk.Abstractions.HonuaProblemDetails.WithType(Honua.Sdk.Abstractions.HonuaProblemDetails? problem, int status, string? type) -> Honua.Sdk.Abstractions.HonuaProblemDetails?
 Honua.Sdk.Abstractions.Data.HonuaRasterProviderKeys
 const Honua.Sdk.Abstractions.Data.HonuaRasterProviderKeys.Coverages = "coverages" -> string!
 const Honua.Sdk.Abstractions.Data.HonuaRasterProviderKeys.ImageServer = "imageserver" -> string!

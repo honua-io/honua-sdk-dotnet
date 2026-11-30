@@ -194,7 +194,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
 
     private static void ThrowForFailure(HttpResponseMessage response, string body)
     {
-        if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode))
+        if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode, body))
         {
             throw CoverageErrorHelper.CreateBudgetException(response, body);
         }
@@ -212,6 +212,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
                 ProblemType = problem?.Type,
                 ProblemTitle = problem?.Title,
                 ProblemDetail = problem?.Detail,
+                FailureReceipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body),
             });
     }
 

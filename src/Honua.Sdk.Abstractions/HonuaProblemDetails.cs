@@ -33,6 +33,20 @@ public sealed record HonuaProblemDetails
     /// <summary>A URI reference identifying the specific occurrence of the problem.</summary>
     [JsonPropertyName("instance")]
     public string? Instance { get; init; }
+
+    /// <summary>Creates a problem document when title or detail is supplied, or returns null when absent.</summary>
+    public static HonuaProblemDetails? CreateIfPresent(int status, string? title, string? detail) =>
+        title is null && detail is null
+            ? null
+            : new HonuaProblemDetails { Status = status, Title = title, Detail = detail };
+
+    /// <summary>Attaches an RFC 7807 problem type URI, creating a document when type is non-null.</summary>
+    public static HonuaProblemDetails? WithType(HonuaProblemDetails? problem, int status, string? type) =>
+        problem is not null
+            ? problem with { Type = type }
+            : type is not null
+                ? new HonuaProblemDetails { Status = status, Type = type }
+                : null;
 }
 
 /// <summary>

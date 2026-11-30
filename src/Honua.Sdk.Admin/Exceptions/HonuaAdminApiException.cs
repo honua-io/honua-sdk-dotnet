@@ -104,7 +104,8 @@ public sealed class HonuaAdminApiException : Honua.Sdk.Abstractions.HonuaExcepti
     {
         StatusCode = statusCode;
         ResponseBody = responseBody;
-        FailureReceipt = failureReceipt;
+        FailureReceipt = failureReceipt
+            ?? Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, responseBody);
         ConstructAccounting = constructAccounting;
     }
 
@@ -120,5 +121,6 @@ public sealed class HonuaAdminApiException : Honua.Sdk.Abstractions.HonuaExcepti
     {
         StatusCode = statusCode;
         ResponseBody = responseBody;
+        FailureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, responseBody);
     }
 }
