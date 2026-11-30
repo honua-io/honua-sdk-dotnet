@@ -83,7 +83,7 @@ public static class ConformanceFixtures
     {
         var expectedVersion = Environment.GetEnvironmentVariable(ExpectedVersionEnv);
         return string.IsNullOrWhiteSpace(expectedVersion)
-            ? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "FIXTURE_VERSION")).Trim()
+            ? File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "FIXTURE_VERSION")).Trim()
             : expectedVersion.Trim();
     }
 }
