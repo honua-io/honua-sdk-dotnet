@@ -139,7 +139,10 @@ public enum FeatureServerFormat
     FlatGeobuf,
 
     /// <summary>Parquet output.</summary>
-    Parquet
+    Parquet,
+
+    /// <summary>Apache Arrow IPC stream output.</summary>
+    Arrow
 }
 
 /// <summary>

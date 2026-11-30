@@ -346,6 +346,11 @@ jobs:
             src: src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj
             tests:
               - tests/Honua.Sdk.Coverages.Tests/Honua.Sdk.Coverages.Tests.csproj
+          # Opt-in Apache Arrow columnar streaming extensions.
+          - label: Arrow
+            src: src/Honua.Sdk.Arrow/Honua.Sdk.Arrow.csproj
+            tests:
+              - tests/Honua.Sdk.Arrow.Tests/Honua.Sdk.Arrow.Tests.csproj
           # Schema-pinned support-safe `honua doctor` .NET tool.
           - label: Cli
             src: src/Honua.Sdk.Cli/Honua.Sdk.Cli.csproj

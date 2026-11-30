@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Honua.Sdk.GeoServices" />
+    <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes.Tests" />
     <InternalsVisibleTo Include="Honua.Sdk.Abstractions.Tests" />

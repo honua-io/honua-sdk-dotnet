@@ -36,6 +36,7 @@ namespace Honua.Sdk.Processes;
 [JsonSerializable(typeof(HonuaProcessResults))]
 [JsonSerializable(typeof(HonuaProcessProblem))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
+[JsonSerializable(typeof(string))]
 internal sealed partial class ProcessesJsonContext : JsonSerializerContext
 {
 }

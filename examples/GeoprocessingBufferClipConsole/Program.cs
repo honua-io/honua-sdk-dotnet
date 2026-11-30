@@ -1,8 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Processes.Exceptions;
 using Honua.Sdk.Processes.Extensions;
@@ -35,53 +35,38 @@ Console.CancelKeyPress += cancelHandler;
 
 try
 {
-    // EPSG:4326 buffer distances are degrees, not meters. This is a planar 0.01-degree example.
-    using var bufferInputs = JsonDocument.Parse("""
-        {"wkb":{"type":"Point","coordinates":[-157.86,21.31]},"srid":4326,"distance":0.01}
-        """);
-    var buffer = await processes.ExecuteSyncAsync("geometry.buffer", RawRequest(bufferInputs.RootElement),
-        TimeSpan.FromMinutes(2), cancellationToken: cancellation.Token);
-    using var bufferJson = JsonDocument.Parse(buffer.RawContent);
-    var bufferFeature = bufferJson.RootElement;
-    if (bufferFeature.GetProperty("type").GetString() != "Feature"
-        || bufferFeature.GetProperty("geometry").GetProperty("type").GetString() != "Polygon")
-    {
-        throw new InvalidDataException("The buffer process did not return a GeoJSON polygon Feature.");
-    }
-
-    // overlay.clip preserves target-layer attributes and clips to the actual buffer polygon.
-    // geometry.clip instead uses the clipping geometry's bounding envelope.
-    using var clipLayer = JsonDocument.Parse($$"""
-        {"type":"FeatureCollection","features":[{{bufferFeature.GetRawText()}}]}
-        """);
-    const string inputLayer = """
+    var wgs84 = HonuaCrsReference.FromEpsg(4326);
+    var seedPoints = HonuaLayerReference.FromGeoJson("""
         {"type":"FeatureCollection","features":[
-          {"type":"Feature","properties":{"name":"Honolulu example area"},"geometry":
+          {"type":"Feature","properties":{"name":"Honolulu seed point"},"geometry":
+            {"type":"Point","coordinates":[-157.86,21.31]}}
+        ]}
+        """, wgs84);
+
+    var clipBoundary = HonuaLayerReference.FromGeoJson("""
+        {"type":"FeatureCollection","features":[
+          {"type":"Feature","properties":{"name":"Honolulu study area"},"geometry":
             {"type":"Polygon","coordinates":[[[-157.88,21.29],[-157.84,21.29],[-157.84,21.33],[-157.88,21.33],[-157.88,21.29]]]}}
         ]}
-        """;
-    var clipRequest = new HonuaProcessExecuteRequest
+        """, wgs84);
+
+    var chainOptions = new HonuaGeoprocessingChainOptions
     {
-        Response = "raw",
-        Inputs = HonuaProcessExecuteInputs.FromDirectInputs(new Dictionary<string, JsonElement>
-        {
-            ["input"] = JsonSerializer.SerializeToElement(DataUri(inputLayer)),
-            ["clip"] = JsonSerializer.SerializeToElement(DataUri(clipLayer.RootElement.GetRawText()))
-        })
+        Crs = wgs84,
+        IdempotencyPrefix = $"buffer-clip-{Guid.NewGuid():N}",
+        Execution = new HonuaGeoprocessingExecutionOptions { Timeout = TimeSpan.FromMinutes(2) }
     };
-    var clipped = await processes.ExecuteSyncAsync("overlay.clip", clipRequest,
-        TimeSpan.FromMinutes(2), cancellationToken: cancellation.Token);
-    using var clipJson = JsonDocument.Parse(clipped.RawContent);
-    if (clipJson.RootElement.GetProperty("type").GetString() != "FeatureCollection"
-        || clipJson.RootElement.GetProperty("features").GetArrayLength() == 0)
-    {
-        throw new InvalidDataException("The clip process did not return a nonempty GeoJSON FeatureCollection.");
-    }
+
+    var run = await processes
+        .Chain(seedPoints, chainOptions)
+        .Buffer(1000, new HonuaBufferOptions { Unit = "meters" })
+        .Clip(clipBoundary)
+        .RunAsync(cancellation.Token);
 
     var outputDirectory = Path.Combine(Environment.CurrentDirectory, $"buffer-clip-{Guid.NewGuid():N}");
     Directory.CreateDirectory(outputDirectory);
-    await SaveOutputAsync("buffer", buffer, outputDirectory, cancellation.Token);
-    await SaveOutputAsync("clip", clipped, outputDirectory, cancellation.Token);
+    await SaveStepOutputAsync("buffer", run.Steps[0], outputDirectory, cancellation.Token);
+    await SaveStepOutputAsync("clip", run.Steps[1], outputDirectory, cancellation.Token);
     return 0;
 }
 catch (HonuaProcessesException ex)
@@ -99,20 +84,22 @@ finally
     Console.CancelKeyPress -= cancelHandler;
 }
 
-static HonuaProcessExecuteRequest RawRequest(JsonElement inputs) => new()
+static async Task SaveStepOutputAsync(
+    string name,
+    HonuaGeoprocessingChainStepResult step,
+    string directory,
+    CancellationToken cancellationToken)
 {
-    Response = "raw",
-    Inputs = HonuaProcessExecuteInputs.FromDirectInputs(
-        inputs.EnumerateObject().ToDictionary(property => property.Name, property => property.Value))
-};
-
-static string DataUri(string geoJson)
-    => "data:application/geo+json;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(geoJson));
-
-static async Task SaveOutputAsync(string name, HonuaProcessExecutionResponse result, string directory, CancellationToken cancellationToken)
-{
-    var path = Path.Combine(directory, name + ".geojson");
-    await File.WriteAllBytesAsync(path, result.RawContent.ToArray(), cancellationToken);
+    var path = Path.Combine(directory, name + ".json");
+    var json = JsonSerializer.Serialize(step.Results, SampleJsonContext.Default.HonuaProcessResults);
+    await File.WriteAllTextAsync(path, json, cancellationToken);
     await Console.Out.WriteLineAsync(
-        $"{name}: {new Uri(path).AbsoluteUri} ({result.MediaType}); server job: {result.Job?.JobId ?? "synchronous response"}".AsMemory(), cancellationToken);
+        $"{name} ({step.ProcessId}): {new Uri(path).AbsoluteUri}; job: {step.Job.JobId}; key: {step.IdempotencyKey ?? "none"}".AsMemory(),
+        cancellationToken);
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(HonuaProcessResults))]
+internal sealed partial class SampleJsonContext : JsonSerializerContext
+{
 }

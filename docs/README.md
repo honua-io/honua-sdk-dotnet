@@ -16,7 +16,7 @@ An index of the public documentation that ships alongside the
 
 ## Get started
 
-- [Architecture overview](architecture.md) — a one-page map of the 16 packages (meta plus 15 sub-packages) and the separate CLI tool, how they compose, and which one to depend on.
+- [Architecture overview](architecture.md) — a one-page map of the 17 packages (meta plus 16 sub-packages) and the separate CLI tool, how they compose, and which one to depend on.
 - [Quickstart](quickstart.md) — build a console app that talks gRPC + REST in 5 minutes.
 - [API reference](api-reference.md) — how to browse the full XML-doc API surface (IDE hover, local DocFX site, or GitHub source).
 - [INSTALL.md](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/INSTALL.md) — NuGet, GitHub Packages, version policy, server compatibility baseline.
