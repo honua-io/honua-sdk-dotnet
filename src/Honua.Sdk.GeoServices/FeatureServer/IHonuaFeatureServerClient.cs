@@ -148,6 +148,19 @@ public interface IHonuaFeatureServerClient
     /// <returns>The raw HTTP response message.</returns>
     Task<HttpResponseMessage> QueryRawAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
+    /// <summary>Executes a query and returns a validated raw stream for columnar formats such as Arrow or Parquet; the returned stream owns response disposal.</summary>
+    async Task<Stream> QueryStreamAsync(
+        string serviceId,
+        int layerId,
+        FeatureServerQueryParams query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(serviceId);
+        ArgumentNullException.ThrowIfNull(query);
+        var response = await QueryRawAsync(serviceId, layerId, query, cancellationToken).ConfigureAwait(false);
+        return await HonuaFeatureServerClient.OpenValidatedStreamAsync(response, query.Format, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Retrieves every matching feature once by object-ID batches instead of <c>resultOffset</c> paging; keep <c>batchSize</c> at or below the source's <c>maxRecordCount</c>.</summary>
     async IAsyncEnumerable<FeatureServerQueryResponse> QueryAllFeaturesByObjectIdBatchesAsync(
         string serviceId,
