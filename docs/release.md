@@ -22,6 +22,7 @@ The publish workflow builds and packs:
 - `Honua.Sdk.Catalogs`
 - `Honua.Sdk.Offline`
 - `Honua.Sdk.ConsoleShare`
+- `Honua.Sdk.Coverages`
 - `Honua.Sdk.Cli` (.NET tool package)
 - `Honua.Sdk`
 
@@ -150,6 +151,7 @@ for project in \
   src/Honua.Sdk.Catalogs/Honua.Sdk.Catalogs.csproj \
   src/Honua.Sdk.Offline/Honua.Sdk.Offline.csproj \
   src/Honua.Sdk.ConsoleShare/Honua.Sdk.ConsoleShare.csproj \
+  src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj \
   src/Honua.Sdk.Cli/Honua.Sdk.Cli.csproj \
   src/Honua.Sdk/Honua.Sdk.csproj
 do

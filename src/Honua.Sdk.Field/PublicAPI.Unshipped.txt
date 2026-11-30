@@ -88,6 +88,8 @@ Honua.Sdk.Field.Tasks.WorkTask.Form.get -> Honua.Sdk.Field.Tasks.WorkTaskFormRef
 Honua.Sdk.Field.Tasks.WorkTask.Form.init -> void
 Honua.Sdk.Field.Tasks.WorkTask.Geometry.get -> System.Text.Json.JsonElement?
 Honua.Sdk.Field.Tasks.WorkTask.Geometry.init -> void
+Honua.Sdk.Field.Tasks.WorkTask.Notes.get -> string?
+Honua.Sdk.Field.Tasks.WorkTask.Notes.init -> void
 Honua.Sdk.Field.Tasks.WorkTask.PermittedActions.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Honua.Sdk.Field.Tasks.WorkTask.PermittedActions.init -> void
 Honua.Sdk.Field.Tasks.WorkTask.Priority.get -> string?
@@ -115,6 +117,8 @@ Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.AssetId.init -> void
 Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.CommandId.get -> System.Guid
 Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.CommandId.init -> void
 Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.Equals(Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? other) -> bool
+Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.Notes.get -> string?
+Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.Notes.init -> void
 Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.ProfileId.get -> System.Guid
 Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.ProfileId.init -> void
 Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.ServiceId.get -> string!

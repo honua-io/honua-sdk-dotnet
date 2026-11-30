@@ -433,8 +433,10 @@ public class HonuaGrpcClientTests
         Assert.Same(client, source.Protocol<HonuaGrpcClient>());
     }
 
-    [Fact]
-    public async Task ApplyEditsAsync_SharedAbstraction_DelegatesToGrpcApplyEdits()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("outbox-42")]
+    public async Task SharedEdits_DelegateToGrpcApplyEdits(string? replayKey)
     {
         Proto.ApplyEditsRequest? capturedRequest = null;
         var protoResponse = new Proto.ApplyEditsResponse
@@ -463,7 +465,7 @@ public class HonuaGrpcClientTests
 
         var client = new HonuaGrpcClient(mockClient.Object);
 
-        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        var request = new FeatureEditRequest
         {
             Source = new FeatureSource { ServiceId = "parks", LayerId = 2 },
             Adds =
@@ -494,9 +496,13 @@ public class HonuaGrpcClientTests
             DeleteIds = ["89"],
             RollbackOnFailure = true,
             ForceWrite = true,
-        });
+        };
+        var response = replayKey is null
+            ? await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(request)
+            : await client.ApplyIdempotentEditsAsync(request, replayKey);
 
         Assert.NotNull(capturedRequest);
+        Assert.Equal(replayKey ?? string.Empty, capturedRequest.IdempotencyKey);
         Assert.Equal("parks", capturedRequest.ServiceId);
         Assert.Equal(2, capturedRequest.LayerId);
         Assert.True(capturedRequest.RollbackOnFailure);

@@ -10,6 +10,7 @@ namespace Honua.Sdk.Geometry;
 /// <summary>
 /// Converts between Geospatial gRPC geometry messages and NetTopologySuite geometries.
 /// </summary>
+[Obsolete("Use Honua.Sdk.Grpc.GrpcGeometryConverter instead. This type and the Geospatial.Grpc dependency on Honua.Sdk.Geometry will be removed in 6.0.0.")]
 public static class GrpcGeometryConverter
 {
     private static readonly GeometryFactory DefaultGeometryFactory =

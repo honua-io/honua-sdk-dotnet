@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -18,7 +19,7 @@ namespace Honua.Sdk.OgcFeatures;
 /// <summary>
 /// HTTP client implementation for the Honua OGC API Features read/query API.
 /// </summary>
-public sealed class HonuaOgcFeaturesClient :
+public sealed partial class HonuaOgcFeaturesClient :
     IHonuaOgcFeaturesClient,
     IHonuaOgcFeaturesEditClient,
     IHonuaOgcFeaturesPatchClient,
@@ -370,11 +371,21 @@ public sealed class HonuaOgcFeaturesClient :
     {
         ArgumentNullException.ThrowIfNull(collectionId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
+        var requestUri = CreateRequestUri(url);
+        var acceptMediaType = GetAcceptMediaType(query?.Format);
 
         // ResponseHeadersRead: return the response without buffering the body so the caller can
-        // stream large export payloads (PBF/FlatGeobuf/Parquet). The caller owns disposal.
+        // stream large export payloads (PBF/FlatGeobuf/Parquet/Arrow). The caller owns disposal.
+        if (acceptMediaType is not null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptMediaType));
+            return await _http.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        }
+
         return await _http.GetAsync(
-            CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            requestUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -578,6 +589,7 @@ public sealed class HonuaOgcFeaturesClient :
         OgcFeaturesFormat.Csv => "csv",
         OgcFeaturesFormat.FlatGeobuf => "flatgeobuf",
         OgcFeaturesFormat.Parquet => "parquet",
+        OgcFeaturesFormat.Arrow => "arrow",
         _ => "json",
     };
 

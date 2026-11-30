@@ -1545,16 +1545,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         return envelope is not null ? envelope.Data : default;
     }
 
-    private async Task<T?> GetRawAsync<T>(
-        string url,
-        JsonTypeInfo<T> typeInfo,
-        CancellationToken cancellationToken)
+    private async Task<T?> GetRawAsync<T>(string url, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
-
-        return JsonSerializer.Deserialize(body, typeInfo);
+        using var request = new HttpRequestMessage(HttpMethod.Get, CreateRequestUri(url));
+        return await SendRawJsonAsync(request, typeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<T?> PostAsync<T>(
@@ -1596,12 +1590,11 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<TResponse> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var content = JsonContent.Create(requestBody, requestTypeInfo);
-        using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
-
-        return JsonSerializer.Deserialize(body, responseTypeInfo);
+        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(url))
+        {
+            Content = JsonContent.Create(requestBody, requestTypeInfo)
+        };
+        return await SendRawJsonAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<TResponse?> PostRawAsync<TResponse>(
@@ -1609,8 +1602,19 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<TResponse> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
-        using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(url))
+        {
+            Content = new StringContent(string.Empty, Encoding.UTF8, "application/json")
+        };
+        return await SendRawJsonAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<TResponse?> SendRawJsonAsync<TResponse>(
+        HttpRequestMessage request,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        CancellationToken cancellationToken)
+    {
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
 

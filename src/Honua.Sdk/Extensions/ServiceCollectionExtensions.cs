@@ -5,6 +5,8 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Extensions;
+using Honua.Sdk.Coverages;
+using Honua.Sdk.Coverages.Extensions;
 using Honua.Sdk.GeoServices;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.Grpc;
@@ -76,7 +78,7 @@ public static class ServiceCollectionExtensions
                 "Configure at least one Honua module via AddHonua(...) before resolving clients. " +
                 "Every Use* flag (UseGrpc, UseAdmin, UseGeocoding, UseOgcFeatures, UseOgcTiles, UseWfs, UseGeoServices, " +
                 "UseProcesses, UseRouting, UseImageServer, UseScenes, UseSpec, UseStac, UseOgcRecords, UseStudio, UseConsoleShare, " +
-                "UseGeoprocessingProfile) is currently false.");
+                "UseCoverages, UseWcs, UseGeoprocessingProfile) is currently false.");
         }
 
         if (snapshot.UseGrpc)
@@ -170,7 +172,39 @@ public static class ServiceCollectionExtensions
             services.AddHonuaConsoleShare(options => ApplyConsoleShare(options, snapshot));
         }
 
+        AddCoverageModules(services, snapshot);
+
         return services;
+    }
+
+    private static void AddCoverageModules(IServiceCollection services, HonuaSdkOptions snapshot)
+    {
+        if (snapshot.UseCoverages)
+        {
+            services.AddHonuaCoverages(options => ApplyCoverages(options, snapshot));
+        }
+
+        if (snapshot.UseWcs)
+        {
+            services.AddHonuaWcs(options => ApplyCoverages(options, snapshot));
+        }
+    }
+
+    private static void ApplyCoverages(HonuaCoverageClientOptionsBase target, HonuaSdkOptions source)
+    {
+        target.BaseAddress = source.BaseAddress;
+        target.ApiKey = source.ApiKey;
+        target.ApiKeyProvider = source.ApiKeyProvider;
+        target.BearerToken = source.BearerToken;
+        target.BearerTokenProvider = source.BearerTokenProvider;
+        target.AccessTokenProvider = source.AccessTokenProvider;
+        target.AuthenticationScopes = source.AuthenticationScopes;
+        target.AuthenticationAudience = source.AuthenticationAudience;
+        target.AuthenticationDiagnostics = source.AuthenticationDiagnostics;
+        target.PrimaryHttpMessageHandlerFactory = source.PrimaryHttpMessageHandlerFactory;
+        target.EnableRetry = source.EnableRetry;
+        target.MaxRetryAttempts = source.MaxRetryAttempts;
+        target.Timeout = source.Timeout;
     }
 
     private static void ApplyGrpc(HonuaGrpcClientOptions target, HonuaSdkOptions source)

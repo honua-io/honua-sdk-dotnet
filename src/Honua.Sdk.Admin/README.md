@@ -194,6 +194,7 @@ Blazor Web and MAUI hosts:
 | Alert zones and alert rules | `IHonuaAdminAlertsClient` |
 | Feature-change replay pages | `IHonuaAdminFeatureEventsClient` |
 | Streaming subscriber list and disconnect | `IHonuaAdminStreamingOperationsClient` |
+| Operate status, ops health, findings, autonomy, proposals, and timeline events | `IHonuaAdminOpsClient` |
 
 Most Admin endpoints use the server's `ApiResponse<T>` envelope and are
 unwrapped before returning typed SDK models. Table discovery returns raw
@@ -307,3 +308,37 @@ var created = await apiKeys.CreateApiKeyAsync(new CreateAdminApiKeyRequest
 // Deliver created.Key through your application's secure secret handoff.
 await apiKeys.RevokeApiKeyAsync(created.ApiKey.Id, cancellationToken);
 ```
+
+### Operational control plane (`IHonuaAdminOpsClient`)
+
+Use `IHonuaAdminOpsClient` (registered by `AddHonuaAdmin` and inherited by
+`IHonuaAdminClient`) to read server-authoritative operational status, ops-health
+snapshots and history, deterministic findings, graduated autonomy policies and
+kill-switch settings, governed operation proposals, and operational timeline
+events. Every endpoint on this surface binds directly to the server's raw JSON
+wire payloads (no `ApiResponse<T>` envelope) using the source-generated
+`HonuaAdminJsonContext`.
+
+```csharp
+var ops = provider.GetRequiredService<IHonuaAdminOpsClient>();
+
+var status = await ops.GetOperateStatusAsync(cancellationToken);
+var health = await ops.GetOpsHealthAsync(cancellationToken);
+var history = await ops.GetOpsHealthHistoryAsync(
+    new OpsHealthHistoryQuery { Window = "6h", Resolution = "5m", PerReplica = false },
+    cancellationToken);
+
+var findings = await ops.ListFindingsAsync(cancellationToken);
+var proposed = await ops.ProposeFindingActionAsync("finding-1", cancellationToken: cancellationToken);
+
+var review = await ops.GetProposalApprovalReviewAsync(proposed.ProposalId!, cancellationToken);
+var approved = await ops.ApproveProposalAsync(
+    proposed.ProposalId!,
+    review.Review.Capability,
+    cancellationToken);
+```
+
+Cross-SDK scope decision: this operational control-plane client ships in
+`Honua.Sdk.Admin` (.NET) first because `honua-console` is the primary consumer
+retiring its local Operate route shims. Parity clients for `honua-sdk-js` and
+`honua-sdk-python` are scheduled as follow-up work for 2026.2.

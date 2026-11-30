@@ -180,6 +180,50 @@ var formats = await adminClient.GetSupportedRasterFormatsAsync();
 
 ## Documentation
 
+### Portal facade repoint (`Honua.Sdk.GeoServices.Portal`)
+
+`IHonuaPortalClient` / `HonuaPortalClient` connects to a Honua `/sharing/rest` Portal facade so
+migrated workflows can authenticate with `generateToken`, inspect `/sharing/rest/info` and
+`/sharing/rest/portals/self`, page through `/sharing/rest/search`, look up entries under
+`/sharing/rest/content/items/{id}`, and open resolved FeatureServer URLs with the Portal token
+propagated automatically as `Authorization: Bearer`.
+
+`BaseAddress` accepts either a Honua root URL (`https://your-honua-server`, with an optional path
+prefix) or a `/sharing/rest` URL and normalizes it via `PortalAddress`.
+
+```csharp
+using Honua.Sdk.GeoServices.Extensions;
+using Honua.Sdk.GeoServices.FeatureServer.Models;
+using Honua.Sdk.GeoServices.Portal;
+using Honua.Sdk.GeoServices.Portal.Models;
+using Microsoft.Extensions.DependencyInjection;
+
+var services = new ServiceCollection();
+services.AddHonuaPortal(o => o.BaseAddress = new Uri("https://your-honua-server"));
+var provider = services.BuildServiceProvider();
+
+var portal = provider.GetRequiredService<IHonuaPortalClient>();
+var credential = await portal.GenerateTokenAsync(
+    new PortalGenerateTokenRequest { Username = "analyst", Password = "secret" },
+    cancellationToken);
+// credential.Expires preserves the server contract in Unix milliseconds; credential.ExpiresAt converts to UTC.
+
+await foreach (var page in portal.SearchPagesAsync(new PortalSearchRequest { Num = 25 }, cancellationToken))
+{
+    foreach (var entry in page.Results.Where(r => r.Type == "Feature Service"))
+    {
+        using var handle = portal.OpenFeatureService(entry);
+        var info = await handle.FeatureServerClient.GetServiceInfoAsync(handle.ServiceId, cancellationToken);
+        var layerId = handle.LayerId ?? info.Layers![0].Id;
+        var features = await handle.FeatureServerClient.QueryAsync(
+            handle.ServiceId,
+            layerId,
+            new FeatureServerQueryParams { Where = "1=1" },
+            cancellationToken);
+    }
+}
+```
+
 - [Quickstart](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/quickstart.md)
 - [Authentication](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/authentication.md)
 - [Troubleshooting](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/troubleshooting.md)

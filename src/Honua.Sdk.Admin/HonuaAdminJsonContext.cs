@@ -172,6 +172,22 @@ namespace Honua.Sdk.Admin;
 [JsonSerializable(typeof(MigrationRunListResponse))]
 [JsonSerializable(typeof(MigrationRunCancelApiRequest))]
 [JsonSerializable(typeof(MigrationReconciliationScorecard))]
+[JsonSerializable(typeof(OperateStatusResponse))]
+[JsonSerializable(typeof(OpsHealthSnapshotResponse))]
+[JsonSerializable(typeof(OpsHealthHistoryResponse))]
+[JsonSerializable(typeof(OpsFindingsListResponse))]
+[JsonSerializable(typeof(OpsFindingProposeRequest))]
+[JsonSerializable(typeof(OpsFindingProposeResponse))]
+[JsonSerializable(typeof(OpsAutonomyPolicyListResponse))]
+[JsonSerializable(typeof(OpsAutonomyPolicyResponse))]
+[JsonSerializable(typeof(OpsAutonomyPolicyUpdateRequest))]
+[JsonSerializable(typeof(OpsAutonomySettingsResponse))]
+[JsonSerializable(typeof(OpsAutonomySettingsUpdateRequest))]
+[JsonSerializable(typeof(OpsProposalListResponse))]
+[JsonSerializable(typeof(OpsProposalDetailResponse))]
+[JsonSerializable(typeof(OpsProposalHumanReviewResponse))]
+[JsonSerializable(typeof(OpsProposalRejectRequest))]
+[JsonSerializable(typeof(OperateEventPageResponse))]
 internal sealed partial class HonuaAdminJsonContext : JsonSerializerContext
 {
 }

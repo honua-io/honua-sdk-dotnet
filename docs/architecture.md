@@ -15,7 +15,7 @@ to reason about how data flows through the SDK.
 
 ## The layers
 
-`Honua.Sdk` is a meta / umbrella package that fans out across the 14
+`Honua.Sdk` is a meta / umbrella package that fans out across the 15
 sub-packages below. Installing it brings in every other `Honua.Sdk.*` package
 and exposes a single `AddHonua(o => o.BaseAddress = ...)` DI extension. The
 per-package `AddHonua*` extensions remain available unchanged.
@@ -25,7 +25,7 @@ per-package `AddHonua*` extensions remain available unchanged.
                                    │
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│  Honua.Sdk  (meta / umbrella; fans out across the 14 sub-packages)  │
+│  Honua.Sdk  (meta / umbrella; fans out across the 15 sub-packages)  │
 └─────────────────────────────────────────────────────────────────────┘
                                    │
                                    ▼
@@ -58,6 +58,7 @@ per-package `AddHonua*` extensions remain available unchanged.
 │  Honua.Sdk.ConsoleShare (share access / link / embed / export /   │
 │                          traffic / open-data DCAT+STAC)           │
 │  Honua.Sdk.Scenes    (scene metadata, render endpoints)           │
+│  Honua.Sdk.Coverages (OGC API Coverages + WCS 2.0 raster client)  │
 └───────────────────────────────────────────────────────────────────┘
 
            ┌──────────────────────────────┬──────────────────────────┐
@@ -86,6 +87,7 @@ per-package `AddHonua*` extensions remain available unchanged.
 | Retrieve structured analysis reports or render them to Markdown/HTML | `Honua.Sdk.Studio` |
 | Read Console Share detail, update access, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, or publish open-data (DCAT / STAC) | `Honua.Sdk.ConsoleShare` |
 | Discover or resolve scenes / offline scene packages | `Honua.Sdk.Scenes` |
+| Read raster coverages over OGC API Coverages or WCS 2.0.1 | `Honua.Sdk.Coverages` |
 | Perform CRS transforms, planar predicates, geofence evaluation | `Honua.Sdk.Geometry` |
 | Build offline sync (push/pull, conflicts, manifests) | `Honua.Sdk.Offline` (offline contracts ship in `Honua.Sdk.Abstractions`) |
 | Define / validate field forms, run record workflows | `Honua.Sdk.Field` |
@@ -97,13 +99,23 @@ per-package `AddHonua*` extensions remain available unchanged.
 
 ### Protocol dependency boundary
 
-`Honua.Sdk.Geometry` currently retains the public `GrpcGeometryConverter` and
-therefore a transitive `Geospatial.Grpc` dependency throughout the 1.x line.
-Removing or relocating that public type would be a binary breaking change. For
-2.0, move the converter to `Honua.Sdk.Grpc` or a dedicated Geometry.Grpc adapter
-so the base Geometry package remains protocol-neutral. Applications should
-avoid introducing new direct dependencies on `GrpcGeometryConverter` when a
-transport-specific adapter can own the conversion instead.
+`Honua.Sdk.Grpc` is the canonical home for gRPC geometry conversion:
+`Honua.Sdk.Grpc.GrpcGeometryConverter`, `HonuaGrpcCoordinateEncoding`,
+`HonuaGrpcGeometryReadOptions`, and `HonuaGrpcGeometryWriteOptions`.
+
+For 5.x binary compatibility, `Honua.Sdk.Geometry` temporarily retains its
+legacy copies of those types marked `[Obsolete]` alongside its transitive
+`Geospatial.Grpc` package reference. Removing them inside a 5.x minor release
+would fail binary API compatibility.
+
+**6.0.0 removal plan:** In the `6.0.0` major release, remove the obsolete
+`Honua.Sdk.Geometry.GrpcGeometryConverter`, `HonuaGrpcCoordinateEncoding`,
+`HonuaGrpcGeometryReadOptions`, and `HonuaGrpcGeometryWriteOptions` types and
+drop the `Geospatial.Grpc` package reference from `Honua.Sdk.Geometry` so the
+base geometry package is completely protocol-neutral (see
+[migration-2.0.md](migration-2.0.md#grpc-geometry-converter-boundary-600)).
+Applications and SDK callers should use `Honua.Sdk.Grpc.GrpcGeometryConverter`
+exclusively.
 
 - Feature protocol clients also implement the shared
   `IHonuaFeatureQueryClient` / `IHonuaFeatureEditClient` /

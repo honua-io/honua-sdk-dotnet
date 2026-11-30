@@ -1,0 +1,160 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Authentication;
+using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.Portal.Exceptions;
+using Honua.Sdk.GeoServices.Portal.Models;
+
+namespace Honua.Sdk.GeoServices.Portal;
+
+public sealed partial class HonuaPortalClient
+{
+    /// <summary>Parses a Feature Service entry URL into its normalized GeoServices FeatureServer target.</summary>
+    public PortalFeatureServiceResolution ResolveFeatureService(PortalSharingItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (string.IsNullOrWhiteSpace(item.Url))
+        {
+            throw new HonuaPortalException(
+                HttpStatusCode.BadRequest,
+                $"Sharing entry '{item.Id}' does not advertise a service URL.");
+        }
+
+        if (!PortalFeatureServiceResolution.TryParseString(item.Url, Address.RootAddress, out var resolution))
+        {
+            throw new HonuaPortalException(
+                HttpStatusCode.BadRequest,
+                $"Sharing entry '{item.Id}' URL does not target a GeoServices FeatureServer endpoint.");
+        }
+
+        return resolution;
+    }
+
+    /// <summary>Opens a resolved Feature Service entry as an authenticated <see cref="PortalFeatureServiceHandle"/> carrying the Portal token.</summary>
+    public PortalFeatureServiceHandle OpenFeatureService(
+        PortalSharingItem item,
+        PortalFeatureServiceOpenOptions? options = null)
+    {
+        var resolution = ResolveFeatureService(item);
+        var maxResponseBytes = ValidateOpenOptions(resolution, options);
+        var effectiveToken = !string.IsNullOrWhiteSpace(options?.Token) ? options.Token : CurrentToken;
+
+        var featureHttpClient = BuildFeatureServerHttpClient(resolution, effectiveToken, options);
+        try
+        {
+            var featureServerClient = new HonuaFeatureServerClient(
+                featureHttpClient,
+                resolution.ServiceRoot.ToClientOptions(maxResponseBytes));
+            return new PortalFeatureServiceHandle(
+                item,
+                resolution,
+                options?.LayerId ?? resolution.LayerId,
+                featureServerClient,
+                featureHttpClient);
+        }
+        catch
+        {
+            featureHttpClient.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Fetches an entry by identifier and opens its Feature Service URL as an authenticated <see cref="PortalFeatureServiceHandle"/> carrying the Portal token.</summary>
+    public async Task<PortalFeatureServiceHandle> OpenFeatureServiceAsync(
+        string itemId,
+        PortalFeatureServiceOpenOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        var item = await GetItemAsync(itemId, options?.Token, cancellationToken).ConfigureAwait(false);
+        return OpenFeatureService(item, options);
+    }
+
+    private long ValidateOpenOptions(
+        PortalFeatureServiceResolution resolution,
+        PortalFeatureServiceOpenOptions? options)
+    {
+        if (options?.LayerId is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.LayerId, "LayerId must be non-negative.");
+        }
+
+        var maxResponseBytes = options?.MaxResponseBytes ?? _options.MaxResponseBytes;
+        if (maxResponseBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), maxResponseBytes, "MaxResponseBytes must be greater than zero.");
+        }
+
+        if (!NextLinkOriginValidator.IsSameOrigin(resolution.ServiceUrl.AbsoluteUri, Address.RootAddress))
+        {
+            throw new HonuaPortalException(
+                HttpStatusCode.BadRequest,
+                $"Refusing to open cross-origin FeatureServer URL '{resolution.ServiceUrl.Authority}' from Portal '{Address.RootAddress.Authority}'.");
+        }
+
+        return maxResponseBytes;
+    }
+
+    private HttpClient BuildFeatureServerHttpClient(
+        PortalFeatureServiceResolution resolution,
+        string? effectiveToken,
+        PortalFeatureServiceOpenOptions? options)
+    {
+        if (!string.IsNullOrWhiteSpace(effectiveToken) || HonuaAuthenticationSupport.HasCredentialSource(_options))
+        {
+            EnsureSecureTransport(resolution.ServiceUrl);
+        }
+
+        HttpMessageHandler? primaryHandler = null;
+        HttpMessageHandler? pipelineHandler = null;
+        try
+        {
+            // Ownership transfers to the returned HttpClient (disposeHandler: true) and is released by PortalFeatureServiceHandle.Dispose; finally cleans up on exception.
+#pragma warning disable CA2000
+            primaryHandler = options?.PrimaryHttpMessageHandlerFactory?.Invoke()
+                ?? _options.PrimaryHttpMessageHandlerFactory?.Invoke()
+                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+            pipelineHandler = WrapFeatureServerHandler(resolution, effectiveToken, primaryHandler);
+            primaryHandler = null;
+#pragma warning restore CA2000
+
+            var client = new HttpClient(pipelineHandler, disposeHandler: true)
+            {
+                BaseAddress = resolution.ServiceRoot.RootAddress,
+                Timeout = _options.Timeout,
+            };
+            pipelineHandler = null;
+            return client;
+        }
+        finally
+        {
+            pipelineHandler?.Dispose();
+            primaryHandler?.Dispose();
+        }
+    }
+
+    private HttpMessageHandler WrapFeatureServerHandler(
+        PortalFeatureServiceResolution resolution,
+        string? effectiveToken,
+        HttpMessageHandler primaryHandler)
+    {
+        if (!string.IsNullOrWhiteSpace(effectiveToken))
+        {
+            return new GeoServicesSourceCredentialHandler(
+                new GeoServicesSourceCredential
+                {
+                    Mode = GeoServicesCredentialMode.Bearer,
+                    BearerToken = effectiveToken,
+                    SourceBaseAddress = resolution.ServiceRoot.RootAddress,
+                },
+                primaryHandler);
+        }
+
+        return HonuaAuthenticationSupport.HasCredentialSource(_options)
+            ? new HonuaPortalAuthHandler(_options, resolution.ServiceRoot.RootAddress, primaryHandler)
+            : primaryHandler;
+    }
+}

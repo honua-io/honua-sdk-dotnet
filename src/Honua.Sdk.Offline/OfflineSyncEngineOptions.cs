@@ -10,6 +10,9 @@ namespace Honua.Sdk.Offline;
 /// </summary>
 public sealed record OfflineSyncEngineOptions
 {
+    /// <summary>Requires stable package and operation identities and a key from the first dispatch of each pending edit.</summary>
+    public bool RequireIdempotentEdits { get; init; }
+
     /// <summary>Maximum number of local edit operations to upload in one push run.</summary>
     public int BatchSize { get; init; } = 50;
 

@@ -9,7 +9,8 @@ public enum ProtocolIntegrationRequiredFixture
     Spec,
     Scene,
     SpecAndScene,
-    FeatureServerEditEntitlement
+    FeatureServerEditEntitlement,
+    Portal
 }
 
 [AttributeUsage(AttributeTargets.Method)]
@@ -46,6 +47,8 @@ public sealed class ProtocolIntegrationFactAttribute : FactAttribute
                 "Set HONUA_PROTOCOL_SCENE_ID to run Scenes protocol integration tests.",
             ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement when !options.FeatureServerEditsSupported =>
                 "The pinned candidate has no governed FeatureServer edit entitlement; see honua-sdk-dotnet#308.",
+            ProtocolIntegrationRequiredFixture.Portal when !options.HasPortalFixture =>
+                "Set HONUA_PROTOCOL_PORTAL_ENABLED=true (or HONUA_PROTOCOL_PORTAL_URL) against a server seeded with tests/seed/portal-compat.yaml to run Portal facade live tests.",
             _ => null
         };
     }

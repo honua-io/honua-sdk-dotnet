@@ -74,8 +74,25 @@ public sealed record ProtocolIntegrationOptions
 
     public string? FeatureServerEditGeometryJson { get; init; }
 
+    public bool PortalEnabled { get; init; }
+
+    public bool PortalRequired { get; init; }
+
+    public Uri? PortalBaseUri { get; init; }
+
+    public string? PortalUsername { get; init; }
+
+    public string? PortalPassword { get; init; }
+
+    public string? PortalAdminUsername { get; init; }
+
+    public string? PortalAdminPassword { get; init; }
+
     public bool HasServerTarget =>
         ExternalBaseUri is not null || !string.IsNullOrWhiteSpace(ServerImage);
+
+    public bool HasPortalFixture =>
+        PortalEnabled || PortalBaseUri is not null;
 
     public bool HasRoutingFixture =>
         !string.IsNullOrWhiteSpace(RouteServiceId) &&
@@ -138,7 +155,14 @@ public sealed record ProtocolIntegrationOptions
             SeedProfile = ReadString("HONUA_PROTOCOL_SEED_PROFILE"),
             FeatureServerEditAddAttributesJson = ReadString("HONUA_PROTOCOL_FEATURESERVER_EDIT_ADD_ATTRIBUTES_JSON"),
             FeatureServerEditUpdateAttributesJson = ReadString("HONUA_PROTOCOL_FEATURESERVER_EDIT_UPDATE_ATTRIBUTES_JSON"),
-            FeatureServerEditGeometryJson = ReadString("HONUA_PROTOCOL_FEATURESERVER_EDIT_GEOMETRY_JSON")
+            FeatureServerEditGeometryJson = ReadString("HONUA_PROTOCOL_FEATURESERVER_EDIT_GEOMETRY_JSON"),
+            PortalEnabled = ReadBoolean("HONUA_PROTOCOL_PORTAL_ENABLED"),
+            PortalRequired = ReadBoolean("HONUA_PROTOCOL_PORTAL_REQUIRED"),
+            PortalBaseUri = ReadUri("HONUA_PROTOCOL_PORTAL_URL"),
+            PortalUsername = ReadString("HONUA_PROTOCOL_PORTAL_USERNAME"),
+            PortalPassword = ReadString("HONUA_PROTOCOL_PORTAL_PASSWORD"),
+            PortalAdminUsername = ReadString("HONUA_PROTOCOL_PORTAL_ADMIN_USERNAME"),
+            PortalAdminPassword = ReadString("HONUA_PROTOCOL_PORTAL_ADMIN_PASSWORD")
         };
     }
 
@@ -190,6 +214,7 @@ public sealed record ProtocolIntegrationOptions
                 $"routing={(HasRoutingFixture ? RouteServiceId : "none")}",
                 $"geocoding={(HasGeocodingFixture ? "configured" : "none")}",
                 $"destructive={DestructiveEnabled}",
+                $"portal={(HasPortalFixture ? "configured" : "none")}",
                 $"apiKey={(string.IsNullOrWhiteSpace(ApiKey) ? "none" : "configured")}",
                 $"bearer={(string.IsNullOrWhiteSpace(BearerToken) ? "none" : "configured")}"
             ]);

@@ -52,6 +52,9 @@ public sealed record WorkTask
     /// <summary>Task title.</summary>
     public required string Title { get; init; }
 
+    /// <summary>Original notes supplied when the task was created.</summary>
+    public string? Notes { get; init; }
+
     /// <summary>Assigned user handle.</summary>
     public string? Assignee { get; init; }
 
@@ -107,6 +110,9 @@ public sealed record WorkTaskAssetRequest
 
     /// <summary>Title of the request.</summary>
     public required string Title { get; init; }
+
+    /// <summary>Optional notes to record with the asset request.</summary>
+    public string? Notes { get; init; }
 }
 
 /// <summary>A compare-and-set task transition.</summary>
