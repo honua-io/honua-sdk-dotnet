@@ -722,3 +722,49 @@ static Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.operator !=(Honua.Sd
 static Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest? left, Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest? right) -> bool
 static Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.operator !=(Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? left, Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? right) -> bool
 static Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? left, Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? right) -> bool
+override Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Coverages.Exceptions.HonuaWcsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Code.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Code.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Dimension.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Dimension.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ExceptionCode.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ExceptionCode.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Limit.get -> long?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Limit.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Operation.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Operation.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Promotion.get -> Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Promotion.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Requested.get -> long?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Requested.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.RetryAfter.get -> System.TimeSpan?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.RetryAfter.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Surface.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Surface.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Code.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Dimension.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.ExceptionCode.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Limit.get -> long?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Operation.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Promotion.get -> Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Requested.get -> long?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Surface.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.<Clone>$() -> Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint!
+const Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.DefaultProcessId = "raster.resample" -> string!
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.Equals(Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? other) -> bool
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.Guidance.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.Guidance.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.HonuaRasterPromotionHint() -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ProcessId.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ProcessId.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.SubmitUrl.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.SubmitUrl.init -> void
+static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.TryExtractProcessId(string? submitUrl) -> string?
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.GetHashCode() -> int
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ToString() -> string!
+static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.operator !=(Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.operator ==(Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? right) -> bool

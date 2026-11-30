@@ -30,6 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\HonuaTelemetry.cs" Link="Diagnostics\HonuaTelemetry.cs" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 

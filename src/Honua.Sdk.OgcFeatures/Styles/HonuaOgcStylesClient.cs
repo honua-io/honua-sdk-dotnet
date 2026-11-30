@@ -137,6 +137,7 @@ public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
         var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
             body, response.ReasonPhrase ?? "OGC API Styles request failed", out var problem);
         throw new HonuaOgcFeaturesException(
-            response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail);
+            response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
+            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 }

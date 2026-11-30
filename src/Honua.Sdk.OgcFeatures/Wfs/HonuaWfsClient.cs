@@ -425,7 +425,9 @@ public sealed class HonuaWfsClient :
                 response.StatusCode,
                 exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
                 body,
-                exceptionReport.ExceptionCode);
+                exceptionReport.ExceptionCode)
+                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
+                    response, body, exceptionReport.ExceptionCode));
         }
 
         if (!response.IsSuccessStatusCode)
@@ -433,7 +435,8 @@ public sealed class HonuaWfsClient :
             throw new HonuaWfsException(
                 response.StatusCode,
                 $"WFS request failed with status {(int)response.StatusCode}.",
-                body);
+                body)
+                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
         }
 
         return Task.CompletedTask;
@@ -461,7 +464,9 @@ public sealed class HonuaWfsClient :
                     response.StatusCode,
                     exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
                     body,
-                    exceptionReport.ExceptionCode);
+                    exceptionReport.ExceptionCode)
+                    .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
+                        response, body, exceptionReport.ExceptionCode));
             }
 
             if (unexpectedXml)
@@ -469,7 +474,8 @@ public sealed class HonuaWfsClient :
                 throw new HonuaWfsException(
                     response.StatusCode,
                     $"Expected content type '{requestedMediaType}' but received '{contentType}'.",
-                    body);
+                    body)
+                    .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
             }
 
             if (!response.IsSuccessStatusCode)
@@ -477,7 +483,8 @@ public sealed class HonuaWfsClient :
                 throw new HonuaWfsException(
                     response.StatusCode,
                     $"WFS request failed with status {(int)response.StatusCode}.",
-                    body);
+                    body)
+                    .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
             }
         }
 
@@ -513,7 +520,9 @@ public sealed class HonuaWfsClient :
                     response.StatusCode,
                     exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
                     body,
-                    exceptionReport.ExceptionCode);
+                    exceptionReport.ExceptionCode)
+                    .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
+                        response, body, exceptionReport.ExceptionCode));
             }
 
             return new MemoryStream(fullBuffer.ToArray(), writable: false);

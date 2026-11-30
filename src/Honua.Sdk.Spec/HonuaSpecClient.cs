@@ -249,7 +249,8 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             ?? problem?.Title
             ?? response.ReasonPhrase
             ?? "Spec request failed.";
-        throw new HonuaSpecException(response.StatusCode, message, body, problem);
+        throw new HonuaSpecException(response.StatusCode, message, body, problem)
+            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 
     private static string? TryGetHeader(HttpResponseMessage response, string name)

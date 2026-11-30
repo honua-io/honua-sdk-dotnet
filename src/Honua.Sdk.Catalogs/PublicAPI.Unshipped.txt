@@ -1,1 +1,3 @@
 #nullable enable
+override Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

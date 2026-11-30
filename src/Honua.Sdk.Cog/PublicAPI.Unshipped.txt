@@ -24,15 +24,8 @@ Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.RetryAfterSeconds.init -> voi
 Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Surface.get -> string?
 Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Surface.init -> void
 Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException
-Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.Code.get -> string!
-Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.Dimension.get -> string?
 Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.HonuaCogBudgetException(System.Net.HttpStatusCode statusCode, string! message, Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics? diagnostics = null) -> void
-Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.Limit.get -> long?
-Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.Operation.get -> string?
-Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.Promotion.get -> Honua.Sdk.Cog.Models.CogPromotionHint?
-Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.Requested.get -> long?
 Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.RetryAfterSeconds.get -> int?
-Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.Surface.get -> string?
 Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails
 Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.<Clone>$() -> Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails!
 Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.Equals(Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails? other) -> bool

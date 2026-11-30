@@ -57,3 +57,5 @@ Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.Links.init -> void
 Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.OgcTileSetsList() -> void
 Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.Tilesets.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem!>!
 Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.Tilesets.init -> void
+override Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

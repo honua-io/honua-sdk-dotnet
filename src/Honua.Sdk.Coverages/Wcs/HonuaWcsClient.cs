@@ -223,7 +223,7 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode))
+        if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode, body))
         {
             throw CoverageErrorHelper.CreateBudgetException(response, body);
         }
@@ -231,7 +231,7 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
         var report = WcsXmlParser.TryParseExceptionReport(body);
         if (report is not null)
         {
-            throw CreateWcsException(response.StatusCode, report, body);
+            throw CreateWcsException(response, report, body);
         }
 
         if (!response.IsSuccessStatusCode)
@@ -239,7 +239,11 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
             throw new HonuaWcsException(
                 response.StatusCode,
                 $"WCS request failed with status {(int)response.StatusCode}.",
-                new HonuaWcsErrorDetails { ResponseBody = body });
+                new HonuaWcsErrorDetails
+                {
+                    ResponseBody = body,
+                    FailureReceipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body),
+                });
         }
 
         return body;
@@ -247,7 +251,7 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
 
     private static void ThrowForFailure(HttpResponseMessage response, string body, string? expectedFormat)
     {
-        if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode))
+        if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode, body))
         {
             throw CoverageErrorHelper.CreateBudgetException(response, body);
         }
@@ -255,36 +259,38 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
         var report = WcsXmlParser.TryParseExceptionReport(body);
         if (report is not null)
         {
-            throw CreateWcsException(response.StatusCode, report, body);
+            throw CreateWcsException(response, report, body);
         }
 
+        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
         if (expectedFormat is not null)
         {
             var actual = response.Content.Headers.ContentType?.MediaType ?? "unknown";
             throw new HonuaWcsException(
                 response.StatusCode,
                 $"Expected coverage format '{expectedFormat}' but received '{actual}'.",
-                new HonuaWcsErrorDetails { ResponseBody = body });
+                new HonuaWcsErrorDetails { ResponseBody = body, FailureReceipt = receipt });
         }
 
         throw new HonuaWcsException(
             response.StatusCode,
             $"WCS request failed with status {(int)response.StatusCode}.",
-            new HonuaWcsErrorDetails { ResponseBody = body });
+            new HonuaWcsErrorDetails { ResponseBody = body, FailureReceipt = receipt });
     }
 
     private static HonuaWcsException CreateWcsException(
-        HttpStatusCode statusCode,
+        HttpResponseMessage response,
         WcsExceptionReport report,
         string body)
         => new(
-            statusCode,
+            response.StatusCode,
             report.ExceptionText ?? $"WCS exception: {report.ExceptionCode}",
             new HonuaWcsErrorDetails
             {
                 ResponseBody = body,
                 ExceptionCode = report.ExceptionCode,
                 Locator = report.Locator,
+                FailureReceipt = HonuaFailureReceiptFactory.FromOwsResponse(response, body, report.ExceptionCode),
             });
 
     private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);

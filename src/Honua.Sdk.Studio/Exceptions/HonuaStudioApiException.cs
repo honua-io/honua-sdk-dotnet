@@ -27,6 +27,8 @@ public sealed class HonuaStudioApiException : Honua.Sdk.Abstractions.HonuaExcept
     {
     }
 
+    private Honua.Sdk.Abstractions.HonuaFailureReceipt _failureReceipt;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioApiException"/> class with an inner exception.
     /// </summary>
@@ -36,6 +38,7 @@ public sealed class HonuaStudioApiException : Honua.Sdk.Abstractions.HonuaExcept
         : base(message, innerException)
     {
         StatusCode = HttpStatusCode.InternalServerError;
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)StatusCode);
     }
 
     /// <summary>
@@ -46,16 +49,12 @@ public sealed class HonuaStudioApiException : Honua.Sdk.Abstractions.HonuaExcept
     /// <inheritdoc />
     public override int? HttpStatus => (int)StatusCode;
 
+    /// <summary>Normalized machine failure receipt captured from the Studio API response.</summary>
+    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt => _failureReceipt;
+
     /// <inheritdoc />
     public override Honua.Sdk.Abstractions.HonuaProblemDetails? ProblemDetails =>
-        ProblemTitle is null && ProblemDetail is null
-            ? null
-            : new Honua.Sdk.Abstractions.HonuaProblemDetails
-            {
-                Status = (int)StatusCode,
-                Title = ProblemTitle,
-                Detail = ProblemDetail,
-            };
+        Honua.Sdk.Abstractions.HonuaProblemDetails.CreateIfPresent((int)StatusCode, ProblemTitle, ProblemDetail);
 
     /// <summary>
     /// Problem detail title, when the server returned a problem-details document.
@@ -92,5 +91,12 @@ public sealed class HonuaStudioApiException : Honua.Sdk.Abstractions.HonuaExcept
         ResponseBody = responseBody;
         ProblemTitle = problemTitle;
         ProblemDetail = problemDetail;
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, responseBody);
+    }
+
+    internal HonuaStudioApiException WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceipt receipt)
+    {
+        _failureReceipt = receipt;
+        return this;
     }
 }

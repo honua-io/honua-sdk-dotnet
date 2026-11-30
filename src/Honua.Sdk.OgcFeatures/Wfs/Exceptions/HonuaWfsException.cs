@@ -61,6 +61,11 @@ public sealed class HonuaWfsException : Honua.Sdk.Abstractions.HonuaException
     /// </summary>
     public string? ExceptionCode { get; }
 
+    private Honua.Sdk.Abstractions.HonuaFailureReceipt _failureReceipt;
+
+    /// <summary>Normalized machine failure receipt captured from the WFS response.</summary>
+    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt => _failureReceipt;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaWfsException"/> class.
     /// </summary>
@@ -70,6 +75,8 @@ public sealed class HonuaWfsException : Honua.Sdk.Abstractions.HonuaException
         StatusCode = statusCode;
         ResponseBody = responseBody;
         ExceptionCode = exceptionCode;
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsStatus(
+            (int)statusCode, responseBody, exceptionCode);
     }
 
     /// <summary>
@@ -81,5 +88,13 @@ public sealed class HonuaWfsException : Honua.Sdk.Abstractions.HonuaException
         StatusCode = statusCode;
         ResponseBody = responseBody;
         ExceptionCode = exceptionCode;
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsStatus(
+            (int)statusCode, responseBody, exceptionCode);
+    }
+
+    internal HonuaWfsException WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceipt receipt)
+    {
+        _failureReceipt = receipt;
+        return this;
     }
 }

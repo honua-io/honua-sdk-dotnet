@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using Honua.Sdk.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,6 +61,9 @@ internal static class HonuaRestHttpClientRegistration
             httpBuilder.ConfigurePrimaryHttpMessageHandler(
                 HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler);
         }
+
+        // Emit OpenTelemetry traces and metrics for each logical SDK HTTP call.
+        httpBuilder.AddHttpMessageHandler(() => new HonuaTelemetryHandler());
 
         // Normalize failures without an HTTP response so callers can use the documented
         // catch (HonuaException) boundary. Register this before the resilience pipeline
@@ -145,6 +150,66 @@ internal static class HonuaRestHttpClientRegistration
         }
 
         return null;
+    }
+
+    private sealed class HonuaTelemetryHandler : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            long start = Stopwatch.GetTimestamp();
+            using Activity? activity = StartHttpActivity(request);
+
+            try
+            {
+                HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                RecordHttpResponse(start, activity, response);
+                return response;
+            }
+            catch (Exception ex)
+            {
+                HonuaTelemetry.RecordRequestDuration(Stopwatch.GetElapsedTime(start).TotalSeconds, "http");
+                if (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    string errorType = ex.GetType().Name;
+                    HonuaTelemetry.RecordActivityError(activity, errorType, ex.Message);
+                    HonuaTelemetry.RecordRequestError("http", errorType);
+                }
+
+                throw;
+            }
+        }
+
+        private static Activity? StartHttpActivity(HttpRequestMessage request)
+        {
+            string method = request.Method.Method;
+            Activity? activity = HonuaTelemetry.StartClientActivity($"honua.http {method}", "http");
+            if (activity is not null)
+            {
+                activity.SetTag("http.request.method", method);
+                if (!string.IsNullOrWhiteSpace(request.RequestUri?.Host))
+                {
+                    activity.SetTag("server.address", request.RequestUri.Host);
+                }
+            }
+
+            return activity;
+        }
+
+        private static void RecordHttpResponse(long start, Activity? activity, HttpResponseMessage response)
+        {
+            int status = (int)response.StatusCode;
+            string statusText = status.ToString(CultureInfo.InvariantCulture);
+            activity?.SetTag("http.response.status_code", status);
+            HonuaTelemetry.RecordRequestDuration(Stopwatch.GetElapsedTime(start).TotalSeconds, "http", statusText);
+
+            if (status >= 400)
+            {
+                HonuaTelemetry.RecordActivityError(activity, statusText, response.ReasonPhrase);
+                HonuaTelemetry.RecordRequestError("http", statusText, statusText);
+            }
+        }
     }
 
     private sealed class HonuaTransportExceptionHandler : DelegatingHandler

@@ -222,7 +222,8 @@ public sealed class HonuaConsoleShareOpenDataClient : IHonuaConsoleShareOpenData
 
         if (!response.IsSuccessStatusCode)
         {
-            throw CreateApiException(response.StatusCode, body);
+            throw new Internal.ConsoleShareHttpTransport(_http, "Console Share open-data API request failed.")
+                .CreateApiException(response, body);
         }
 
         ApiResponseEnvelope<T>? envelope;
@@ -246,75 +247,24 @@ public sealed class HonuaConsoleShareOpenDataClient : IHonuaConsoleShareOpenData
                 body);
     }
 
-    private async Task<T> SendForJsonAsync<T>(
+    private Task<T> SendForJsonAsync<T>(
         HttpRequestMessage message,
         JsonTypeInfo<T> typeInfo,
         string operation,
         CancellationToken cancellationToken)
         where T : class
-    {
-        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw CreateApiException(response.StatusCode, body);
-        }
-
-        T? value;
-        try
-        {
-            value = JsonSerializer.Deserialize(body, typeInfo);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaConsoleShareContractException(
-                $"Failed to deserialize the {operation} response document.",
-                operation,
-                body,
-                ex);
-        }
-
-        return value
-            ?? throw new HonuaConsoleShareContractException(
-                $"Server returned an empty {operation} response document.",
-                operation,
-                body);
-    }
+        => new Internal.ConsoleShareHttpTransport(_http, "Console Share open-data API request failed.").SendForJsonAsync(
+            new Internal.ConsoleShareJsonRequest<T>
+            {
+                Message = message,
+                TypeInfo = typeInfo,
+                Operation = operation,
+                PayloadLabel = "response document",
+            },
+            cancellationToken);
 
     private static StringContent JsonContent<T>(T value, JsonTypeInfo<T> typeInfo)
-    {
-        var json = JsonSerializer.Serialize(value, typeInfo);
-        return new StringContent(json, Encoding.UTF8, "application/json");
-    }
-
-    private static HonuaConsoleShareApiException CreateApiException(HttpStatusCode statusCode, string body)
-    {
-        if (TryParseProblem(body, out var problem) && problem is not null)
-        {
-            var message = problem.Detail ?? problem.Title ?? "Console Share open-data API request failed.";
-            return new HonuaConsoleShareApiException(statusCode, message, body, problem.Title, problem.Detail);
-        }
-
-        return new HonuaConsoleShareApiException(statusCode, "Console Share open-data API request failed.", body);
-    }
-
-    private static bool TryParseProblem(string body, out ConsoleShareProblem? problem)
-    {
-        try
-        {
-            problem = JsonSerializer.Deserialize(body, ConsoleShareJsonContext.Default.ConsoleShareProblem);
-            return problem is not null;
-        }
-        catch (JsonException)
-        {
-            // Body is not a parseable problem-details document; the caller falls back to a generic message.
-            problem = null;
-            return false;
-        }
-    }
+        => Internal.ConsoleShareHttpTransport.JsonContent(value, typeInfo);
 
     private static Uri OpenDataPath(string itemId, string? suffix = null)
     {

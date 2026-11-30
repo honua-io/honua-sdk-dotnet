@@ -189,31 +189,54 @@ public sealed record HonuaCogBudgetDiagnostics
     Justification = "COG budget failures carry structured server budget diagnostics and promotion hints.")]
 public sealed class HonuaCogBudgetException : HonuaRasterBudgetException
 {
+    private readonly HonuaFailureReceipt? _cogFailureReceipt;
+
     /// <summary>Initializes a new <see cref="HonuaCogBudgetException"/> with HTTP status, message, and typed diagnostics.</summary>
     public HonuaCogBudgetException(
         HttpStatusCode statusCode,
         string message,
         HonuaCogBudgetDiagnostics? diagnostics = null)
-        : base(statusCode, message, diagnostics?.BaseDetails)
+        : base(statusCode, message, BuildBaseDetails(statusCode, diagnostics))
     {
-        Code = diagnostics?.Code
-            ?? (statusCode == HttpStatusCode.TooManyRequests ? "RASTER_CONCURRENCY_EXCEEDED" : "RASTER_BUDGET_EXCEEDED");
-        Surface = diagnostics?.Surface;
-        Operation = diagnostics?.Operation;
-        Dimension = diagnostics?.Dimension;
-        Requested = diagnostics?.Requested;
-        Limit = diagnostics?.Limit;
         RetryAfterSeconds = diagnostics?.RetryAfterSeconds;
-        Promotion = diagnostics?.Promotion;
-        var baseReceipt = diagnostics?.FailureReceipt ?? new HonuaFailureReceipt
+        _cogFailureReceipt = diagnostics?.FailureReceipt is { } customReceipt
+            ? ApplyRetryAfter(customReceipt, RetryAfterSeconds)
+            : null;
+    }
+
+    /// <summary>Retry delay in seconds when rate-limited (HTTP 429).</summary>
+    public int? RetryAfterSeconds { get; }
+
+    /// <summary>Normalized machine failure receipt for this budget or concurrency rejection.</summary>
+    public override HonuaFailureReceipt? FailureReceipt => _cogFailureReceipt ?? base.FailureReceipt;
+
+    private static HonuaRasterBudgetDetails BuildBaseDetails(
+        HttpStatusCode statusCode,
+        HonuaCogBudgetDiagnostics? diagnostics)
+    {
+        var baseDetails = diagnostics?.BaseDetails ?? new HonuaRasterBudgetDetails();
+        var promotion = diagnostics?.Promotion is { } p
+            ? new HonuaRasterPromotionHint
+            {
+                ProcessId = p.ProcessId,
+                SubmitUrl = p.SubmitUrl,
+                Guidance = p.Guidance,
+            }
+            : baseDetails.Promotion;
+        var code = diagnostics?.Code
+            ?? baseDetails.Code
+            ?? (statusCode == HttpStatusCode.TooManyRequests ? "RASTER_CONCURRENCY_EXCEEDED" : "RASTER_BUDGET_EXCEEDED");
+        return baseDetails with
         {
-            TransportStatus = (int)statusCode,
-            Kind = statusCode == HttpStatusCode.TooManyRequests ? HonuaFailureKind.Throttled : HonuaFailureKind.Validation,
-            Code = Code,
-            Retryable = statusCode == HttpStatusCode.TooManyRequests,
-            RetryAfter = RetryAfterSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
+            Code = code,
+            Surface = diagnostics?.Surface ?? baseDetails.Surface,
+            Operation = diagnostics?.Operation ?? baseDetails.Operation,
+            Dimension = diagnostics?.Dimension ?? baseDetails.Dimension,
+            Requested = diagnostics?.Requested ?? baseDetails.Requested,
+            Limit = diagnostics?.Limit ?? baseDetails.Limit,
+            RetryAfter = diagnostics?.RetryAfterSeconds is { } sec ? TimeSpan.FromSeconds(sec) : baseDetails.RetryAfter,
+            Promotion = promotion,
         };
-        FailureReceipt = ApplyRetryAfter(baseReceipt, RetryAfterSeconds);
     }
 
     private static HonuaFailureReceipt ApplyRetryAfter(HonuaFailureReceipt receipt, int? retryAfterSeconds)
@@ -236,31 +259,4 @@ public sealed class HonuaCogBudgetException : HonuaRasterBudgetException
             ProtocolMetadata = receipt.ProtocolMetadata,
         };
     }
-
-    /// <summary>Stable server budget or concurrency machine code.</summary>
-    public string Code { get; }
-
-    /// <summary>Server raster surface name.</summary>
-    public string? Surface { get; }
-
-    /// <summary>Server operation name.</summary>
-    public string? Operation { get; }
-
-    /// <summary>Budget dimension exceeded, when reported.</summary>
-    public string? Dimension { get; }
-
-    /// <summary>Requested work units along <see cref="Dimension"/>, when reported.</summary>
-    public long? Requested { get; }
-
-    /// <summary>Configured server limit along <see cref="Dimension"/>, when reported.</summary>
-    public long? Limit { get; }
-
-    /// <summary>Retry delay in seconds when rate-limited (HTTP 429).</summary>
-    public int? RetryAfterSeconds { get; }
-
-    /// <summary>Structured asynchronous promotion hint (such as <c>raster.resample</c>), when supplied.</summary>
-    public CogPromotionHint? Promotion { get; }
-
-    /// <summary>Normalized machine failure receipt for this budget or concurrency rejection.</summary>
-    public override HonuaFailureReceipt? FailureReceipt { get; }
 }

@@ -4,6 +4,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Grpc.Core;
+using Grpc.Core.Interceptors;
 using Grpc.Net.Client;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Geometry;
@@ -100,7 +101,7 @@ public sealed partial class HonuaGrpcClient :
         }
 
         _ownedChannel = GrpcChannel.ForAddress(address, channelOptions);
-        _client = new Proto.FeatureService.FeatureServiceClient(_ownedChannel);
+        _client = new Proto.FeatureService.FeatureServiceClient(_ownedChannel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
     }
 
@@ -120,7 +121,7 @@ public sealed partial class HonuaGrpcClient :
             HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, HonuaGrpcClientSupport.ResolveChannelAddress(channel));
         }
 
-        _client = new Proto.FeatureService.FeatureServiceClient(channel);
+        _client = new Proto.FeatureService.FeatureServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
     }
 

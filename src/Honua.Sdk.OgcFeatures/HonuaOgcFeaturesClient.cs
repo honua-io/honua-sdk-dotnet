@@ -506,7 +506,8 @@ public sealed partial class HonuaOgcFeaturesClient :
         var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
             body, response.ReasonPhrase ?? "OGC Features request failed", out var problem);
         throw new HonuaOgcFeaturesException(
-            response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail);
+            response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
+            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 
     private void ValidateNextLinkOrigin(string nextUrl)

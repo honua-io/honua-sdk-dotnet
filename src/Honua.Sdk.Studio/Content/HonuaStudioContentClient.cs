@@ -124,7 +124,7 @@ public sealed class HonuaStudioContentClient : IHonuaStudioContentClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            throw StudioHttpResponseReader.CreateApiException(response.StatusCode, body);
+            throw StudioHttpResponseReader.CreateApiException(response, body);
         }
     }
 

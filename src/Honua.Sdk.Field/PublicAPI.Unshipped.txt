@@ -386,3 +386,5 @@ Honua.Sdk.Field.Tasks.FieldActorSessionClient.GetOutcomeAsync(Honua.Sdk.Abstract
 Honua.Sdk.Field.Tasks.FieldActorSessionClient.ResolveAsync(string! accessToken, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession?>!
 Honua.Sdk.Field.Tasks.WorkTaskClient.GetActorSessionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession!>!
 Honua.Sdk.Field.Tasks.WorkTaskClient.WorkTaskClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient! actorSessionClient) -> void
+override Honua.Sdk.Field.Tasks.WorkTaskApiException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Field.Tasks.WorkTaskVersionConflictException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

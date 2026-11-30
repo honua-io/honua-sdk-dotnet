@@ -35,4 +35,8 @@ public sealed class HonuaConfigurationException : HonuaException
     public HonuaConfigurationException(string message, Exception innerException) : base(message, innerException)
     {
     }
+
+    /// <summary>Normalized failure receipt classifying this configuration validation error.</summary>
+    public override HonuaFailureReceipt? FailureReceipt { get; } =
+        HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Validation, "invalid_configuration");
 }
