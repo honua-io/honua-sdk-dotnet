@@ -1,4 +1,6 @@
 #nullable enable
+const Honua.Sdk.Offline.ReplicaSyncClient.DefaultMaxResponseBytes = 67108864 -> long
+Honua.Sdk.Offline.ReplicaSyncClient.ReplicaSyncClient(System.Net.Http.HttpClient! httpClient, long maxResponseBytes) -> void
 Honua.Sdk.Offline.ReplicaSyncClient.SynchronizeReplicaAsync(string! serviceId, string! replicaId, long receivedServerGen, string! syncDirection = "download", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.SynchronizeResult!>!
 Honua.Sdk.Offline.OfflineSyncEngineOptions.RequireIdempotentEdits.get -> bool
 Honua.Sdk.Offline.OfflineSyncEngineOptions.RequireIdempotentEdits.init -> void

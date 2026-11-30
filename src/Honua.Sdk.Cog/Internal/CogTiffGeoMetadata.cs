@@ -28,6 +28,10 @@ internal static class CogTiffGeoMetadata
     internal const int TagGeoKeyDirectory = 34735;
     internal const int TagGdalNoData = 42113;
 
+    internal const int MaxImageDimension = 1 << 29;
+    internal const int MaxTileDimension = 65_536;
+    internal const int MaxBandCount = 4_096;
+
     internal static (int Bits, int SampleFormat, string PixelType) ResolvePixelType(
         TiffHeader header,
         Dictionary<int, TiffTagValue> primary)
@@ -152,8 +156,8 @@ internal static class CogTiffGeoMetadata
         for (var i = 0; i < ifds.Count; i++)
         {
             var tags = ifds[i];
-            var tw = FirstInt(tags, TagTileWidth, 0);
-            var th = FirstInt(tags, TagTileLength, 0);
+            var tw = ReadBoundedDimension(tags, TagTileWidth, MaxTileDimension, "tile width");
+            var th = ReadBoundedDimension(tags, TagTileLength, MaxTileDimension, "tile height");
             if (tw <= 0 || th <= 0)
             {
                 continue;
@@ -162,8 +166,8 @@ internal static class CogTiffGeoMetadata
             levels.Add(new CogOverviewLevel
             {
                 Index = i,
-                Width = FirstInt(tags, TagImageWidth, 0),
-                Height = FirstInt(tags, TagImageLength, 0),
+                Width = ReadBoundedDimension(tags, TagImageWidth, MaxImageDimension, "image width"),
+                Height = ReadBoundedDimension(tags, TagImageLength, MaxImageDimension, "image height"),
                 TileWidth = tw,
                 TileHeight = th,
                 TileOffsets = tags.TryGetValue(TagTileOffsets, out var off) && off.Integers is not null ? off.Integers : [],
@@ -174,8 +178,39 @@ internal static class CogTiffGeoMetadata
         return [.. levels];
     }
 
+    internal static int ReadBoundedDimension(Dictionary<int, TiffTagValue> tags, int tag, int maxValue, string name)
+    {
+        if (!tags.TryGetValue(tag, out var value) || value.Integers is not { Length: > 0 } ints)
+        {
+            return 0;
+        }
+
+        var raw = ints[0];
+        if (raw < 0 || raw > maxValue)
+        {
+            throw new HonuaCogException(
+                "invalid-metadata",
+                $"COG {name} ({raw}) exceeds the supported dimension ceiling ({maxValue}).");
+        }
+
+        return (int)raw;
+    }
+
     internal static int FirstInt(Dictionary<int, TiffTagValue> tags, int tag, int fallback)
-        => tags.TryGetValue(tag, out var value) && value.Integers is { Length: > 0 } ints ? (int)ints[0] : fallback;
+    {
+        if (!tags.TryGetValue(tag, out var value) || value.Integers is not { Length: > 0 } ints)
+        {
+            return fallback;
+        }
+
+        var raw = ints[0];
+        if (raw is < int.MinValue or > int.MaxValue)
+        {
+            throw new HonuaCogException("invalid-metadata", $"COG tag {tag} value ({raw}) is out of Int32 range.");
+        }
+
+        return (int)raw;
+    }
 
     internal static string MapCompressionName(int code) => code switch
     {

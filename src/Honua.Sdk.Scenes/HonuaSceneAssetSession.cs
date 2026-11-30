@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes.Exceptions;
 
@@ -19,7 +20,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession
     private readonly HonuaSceneAssetSessionOptions _options;
     private readonly HonuaSceneAssetDispatcher _dispatcher;
     private readonly TimeProvider _timeProvider;
-    private readonly SocketsHttpHandler? _ownedHandler;
+    private readonly HttpMessageHandler? _ownedHandler;
     private readonly HttpMessageInvoker _defaultInvoker;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private readonly Lock _stateLock = new();
@@ -54,11 +55,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession
             return;
         }
 
-        _ownedHandler = new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-        };
+        _ownedHandler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
         _defaultInvoker = new HttpMessageInvoker(_ownedHandler, disposeHandler: false);
     }
 

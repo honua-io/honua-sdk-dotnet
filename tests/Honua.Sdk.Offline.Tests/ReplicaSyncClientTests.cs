@@ -749,6 +749,43 @@ public sealed class ReplicaSyncClientTests
         Assert.Throws<ArgumentNullException>(() => new ReplicaSyncClient(null!));
     }
 
+    [Fact]
+    public void Constructor_NonPositiveMaxResponseBytes_ThrowsArgumentOutOfRangeException()
+    {
+        using var http = new HttpClient();
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReplicaSyncClient(http, maxResponseBytes: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReplicaSyncClient(http, maxResponseBytes: -1));
+    }
+
+    [Fact]
+    public async Task CreateReplicaAsync_ResponseExceedingMaxBytes_ThrowsReplicaSyncException()
+    {
+        var payload = """{"replicaID":"r1","serverGen":1,"padding":"01234567890123456789"}""";
+        var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(JsonResponse(payload)));
+        var client = new ReplicaSyncClient(
+            new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") },
+            maxResponseBytes: 32);
+
+        var ex = await Assert.ThrowsAsync<ReplicaSyncException>(() => client.CreateReplicaAsync("assets", "rep"));
+        Assert.Contains("32-byte limit", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExtractChangesAsync_StreamedBodyWithoutContentLengthExceedingMaxBytes_ThrowsReplicaSyncException()
+    {
+        var payloadBytes = Encoding.UTF8.GetBytes("""{"serverGen":1,"layerChanges":[{"id":0,"deleteIds":[1,2,3,4,5,6,7,8,9,10]}]}""");
+        var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new MemoryStream(payloadBytes)),
+        }));
+        var client = new ReplicaSyncClient(
+            new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") },
+            maxResponseBytes: 24);
+
+        var ex = await Assert.ThrowsAsync<ReplicaSyncException>(() => client.ExtractChangesAsync("assets", "rep"));
+        Assert.Contains("24-byte limit", ex.Message, StringComparison.Ordinal);
+    }
+
     private static (long ObjectId, string Name) ReadFeatureName(string featureJson)
     {
         using var feature = JsonDocument.Parse(featureJson);

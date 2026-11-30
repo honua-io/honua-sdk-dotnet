@@ -96,11 +96,18 @@ internal static class CogWindowReader
 
     internal static void ValidateDecodedBudget(CogWindowPlan plan, CogMetadata metadata, HonuaCogTransferLimits limits)
     {
-        var elemBytes = CogTileCodec.PixelByteWidth(metadata.PixelType);
-        var outputBytes = (long)plan.OutputWidth * plan.OutputHeight * metadata.BandCount * elemBytes;
-        var tileBytes = (long)plan.Overview.TileWidth * plan.Overview.TileHeight * metadata.BandCount * elemBytes;
-        var totalDecoded = outputBytes + (plan.Tiles.Count * tileBytes);
-        if (totalDecoded > limits.MaxDecodedBytes)
+        if (plan.OutputWidth <= 0 || plan.OutputHeight <= 0 ||
+            plan.Overview.TileWidth <= 0 || plan.Overview.TileHeight <= 0 ||
+            metadata.BandCount <= 0)
+        {
+            throw new HonuaCogException("invalid-metadata", "COG window and tile dimensions must be positive.");
+        }
+
+        Int128 elemBytes = CogTileCodec.PixelByteWidth(metadata.PixelType);
+        Int128 outputBytes = (Int128)plan.OutputWidth * plan.OutputHeight * metadata.BandCount * elemBytes;
+        Int128 tileBytes = (Int128)plan.Overview.TileWidth * plan.Overview.TileHeight * metadata.BandCount * elemBytes;
+        Int128 totalDecoded = outputBytes + ((Int128)plan.Tiles.Count * tileBytes);
+        if (outputBytes > int.MaxValue || tileBytes > int.MaxValue || totalDecoded > limits.MaxDecodedBytes)
         {
             throw new HonuaCogException(
                 "byte-limit-exceeded",
@@ -108,8 +115,12 @@ internal static class CogWindowReader
         }
     }
 
-    internal static byte[] DecodeTileBytes(byte[] compressed, CogMetadata metadata, CogOverviewLevel level)
-        => CogTileCodec.DecodeTileBytes(compressed, metadata, level);
+    internal static byte[] DecodeTileBytes(
+        byte[] compressed,
+        CogMetadata metadata,
+        CogOverviewLevel level,
+        long maxDecodedBytes = int.MaxValue)
+        => CogTileCodec.DecodeTileBytes(compressed, metadata, level, maxDecodedBytes);
 
     internal static byte[] AssembleWindow(
         CogWindowPlan plan,
@@ -120,9 +131,9 @@ internal static class CogWindowReader
         var outH = plan.OutputHeight;
         var bands = metadata.BandCount;
         var elemBytes = CogTileCodec.PixelByteWidth(metadata.PixelType);
-        var pixelStride = bands * elemBytes;
-        var planeSize = outW * outH * elemBytes;
-        var output = new byte[bands * planeSize];
+        var pixelStride = checked(bands * elemBytes);
+        var planeSize = checked(outW * outH * elemBytes);
+        var output = new byte[checked(bands * planeSize)];
         var colStep = (plan.ColMax - plan.ColMin) / outW;
         var rowStep = (plan.RowMax - plan.RowMin) / outH;
 
@@ -202,20 +213,21 @@ internal static class CogWindowReader
         {
             for (var tx = txStart; tx <= txEnd; tx++)
             {
-                var idx = (ty * tilesAcross) + tx;
-                if (idx >= overview.TileOffsets.Count || idx >= overview.TileByteCounts.Count)
+                var idx = ((long)ty * tilesAcross) + tx;
+                if (idx < 0 || idx >= overview.TileOffsets.Count || idx >= overview.TileByteCounts.Count)
                 {
                     continue;
                 }
 
-                var byteLen = overview.TileByteCounts[idx];
+                var tileIndex = (int)idx;
+                var byteLen = overview.TileByteCounts[tileIndex];
                 if (byteLen > 0)
                 {
                     targets.Add(new CogTileSliceTarget
                     {
                         TileCol = tx,
                         TileRow = ty,
-                        Offset = overview.TileOffsets[idx],
+                        Offset = overview.TileOffsets[tileIndex],
                         Length = byteLen,
                     });
                 }

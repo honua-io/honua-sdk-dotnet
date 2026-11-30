@@ -21,15 +21,36 @@ public sealed record HonuaProcessWaitOptions
 /// <summary>Streaming replica pagination and bounded process job wait helpers for gRPC clients.</summary>
 public static class ReplicaPageExtensions
 {
-    /// <summary>Streams all replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty.</summary>
-    public static async IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesAsync(
+    /// <summary>Default maximum number of pages streamed by <see cref="DownloadReplicaPagesAsync(IFeatureReplicaPageClient, DownloadReplicaPageRequest, CancellationToken)"/>.</summary>
+    public const int DefaultMaxPages = 10_000;
+
+    /// <summary>Streams all replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, up to <see cref="DefaultMaxPages"/> pages.</summary>
+    public static IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesAsync(
         this IFeatureReplicaPageClient client,
         DownloadReplicaPageRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
+        => DownloadReplicaPagesAsync(client, request, DefaultMaxPages, cancellationToken);
+
+    /// <summary>Streams replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, failing if more than <paramref name="maxPages"/> pages are returned.</summary>
+    public static IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesAsync(
+        this IFeatureReplicaPageClient client,
+        DownloadReplicaPageRequest request,
+        int maxPages,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxPages, 0);
 
+        return DownloadReplicaPagesCoreAsync(client, request, maxPages, cancellationToken);
+    }
+
+    private static async IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesCoreAsync(
+        IFeatureReplicaPageClient client,
+        DownloadReplicaPageRequest request,
+        int maxPages,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
         var seenTokens = new HashSet<string>(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(request.PageToken))
         {
@@ -37,10 +58,12 @@ public static class ReplicaPageExtensions
         }
 
         var current = request;
+        var pageCount = 0;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var page = await client.DownloadReplicaPageAsync(current, cancellationToken).ConfigureAwait(false);
+            pageCount++;
             yield return page;
 
             if (string.IsNullOrEmpty(page.NextPageToken))
@@ -48,11 +71,17 @@ public static class ReplicaPageExtensions
                 yield break;
             }
 
-            if (!seenTokens.Add(page.NextPageToken))
+            if (seenTokens.Contains(page.NextPageToken))
             {
                 throw new InvalidOperationException($"Replica page pagination repeated page token '{page.NextPageToken}'.");
             }
 
+            if (pageCount >= maxPages)
+            {
+                throw new InvalidOperationException($"Replica page pagination exceeded the maximum page limit of {maxPages}.");
+            }
+
+            seenTokens.Add(page.NextPageToken);
             current = CreateNextPageRequest(request, page.NextPageToken);
         }
     }

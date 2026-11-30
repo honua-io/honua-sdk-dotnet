@@ -61,6 +61,8 @@ public static class HonuaHttpHandlerDefaults
         return new System.Net.Http.SocketsHttpHandler
         {
             AllowAutoRedirect = false,
+            UseCookies = false,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
         };
     }
 }

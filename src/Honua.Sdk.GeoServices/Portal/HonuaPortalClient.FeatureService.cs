@@ -122,10 +122,13 @@ public sealed partial class HonuaPortalClient
             primaryHandler = null;
 #pragma warning restore CA2000
 
+            var usesDiResilience = options?.PrimaryHttpMessageHandlerFactory is null && _handlerFactory is not null;
             var client = new HttpClient(pipelineHandler, disposeHandler: true)
             {
                 BaseAddress = resolution.ServiceRoot.RootAddress,
-                Timeout = _options.Timeout,
+                Timeout = usesDiResilience
+                    ? HonuaResilienceTimeouts.HttpClientTimeout(_options.Timeout, _options.EnableRetry)
+                    : _options.Timeout,
             };
             pipelineHandler = null;
             return client;
@@ -141,7 +144,7 @@ public sealed partial class HonuaPortalClient
     {
         if (options?.PrimaryHttpMessageHandlerFactory is { } overrideFactory)
         {
-            return overrideFactory();
+            return CreateValidatedFeatureServerPrimaryHandler(overrideFactory);
         }
 
         if (_handlerFactory is not null)
@@ -151,10 +154,50 @@ public sealed partial class HonuaPortalClient
 
         if (_options.PrimaryHttpMessageHandlerFactory is { } configuredFactory)
         {
-            return configuredFactory();
+            return CreateValidatedFeatureServerPrimaryHandler(configuredFactory);
         }
 
         return new SharedInvokerHandler(SharedFeatureServerInvoker.Value);
+    }
+
+    internal static HttpMessageHandler CreateValidatedFeatureServerPrimaryHandler(Func<HttpMessageHandler>? factory)
+    {
+        if (factory is null)
+        {
+            return HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        }
+
+        var handler = factory();
+        try
+        {
+            ValidateNoAutoRedirect(handler);
+            return handler;
+        }
+        catch
+        {
+            handler.Dispose();
+            throw;
+        }
+    }
+
+    private static void ValidateNoAutoRedirect(HttpMessageHandler handler)
+    {
+        if (OperatingSystem.IsBrowser())
+        {
+            return;
+        }
+
+        HttpMessageHandler? current = handler;
+        while (current is not null)
+        {
+            if (current is SocketsHttpHandler { AllowAutoRedirect: true } or HttpClientHandler { AllowAutoRedirect: true })
+            {
+                throw new InvalidOperationException(
+                    "Portal FeatureServer primary HTTP message handlers must disable AllowAutoRedirect so Portal credentials cannot be forwarded across redirects.");
+            }
+
+            current = current is DelegatingHandler delegating ? delegating.InnerHandler : null;
+        }
     }
 
     private static HttpMessageInvoker CreateSharedInvoker()
@@ -162,11 +205,6 @@ public sealed partial class HonuaPortalClient
         // Ownership transfers to the process-lifetime HttpMessageInvoker (disposeHandler: true).
 #pragma warning disable CA2000
         var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
-        if (handler is SocketsHttpHandler socketsHandler)
-        {
-            socketsHandler.PooledConnectionLifetime = TimeSpan.FromMinutes(2);
-        }
-
         return new HttpMessageInvoker(handler, disposeHandler: true);
 #pragma warning restore CA2000
     }

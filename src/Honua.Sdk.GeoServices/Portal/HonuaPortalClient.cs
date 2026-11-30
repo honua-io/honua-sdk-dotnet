@@ -24,61 +24,53 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
     private readonly HonuaPortalClientOptions _options;
     private readonly PortalHttpTransport _transport;
     private readonly IHttpMessageHandlerFactory? _handlerFactory;
-    private string? _currentToken;
-    private PortalTokenCredential? _currentCredential;
+    private readonly PortalTokenStore _tokenStore;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class using <paramref name="httpClient"/> and its base address.</summary>
     public HonuaPortalClient(HttpClient httpClient)
-        : this(httpClient, new HonuaPortalClientOptions(), handlerFactory: null)
+        : this(httpClient, new HonuaPortalClientOptions(), handlerFactory: null, tokenStore: null)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class with dependency-injected options.</summary>
     [ActivatorUtilitiesConstructor]
     public HonuaPortalClient(HttpClient httpClient, IOptions<HonuaPortalClientOptions> options)
-        : this(httpClient, GetOptionsValue(options), handlerFactory: null)
+        : this(httpClient, GetOptionsValue(options), handlerFactory: null, tokenStore: null)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class with explicit options.</summary>
     public HonuaPortalClient(HttpClient httpClient, HonuaPortalClientOptions options)
-        : this(httpClient, options, handlerFactory: null)
+        : this(httpClient, options, handlerFactory: null, tokenStore: null)
     {
     }
 
     internal HonuaPortalClient(
         HttpClient httpClient,
         HonuaPortalClientOptions options,
-        IHttpMessageHandlerFactory? handlerFactory)
+        IHttpMessageHandlerFactory? handlerFactory,
+        PortalTokenStore? tokenStore = null)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _handlerFactory = handlerFactory;
+        _tokenStore = tokenStore ?? new PortalTokenStore(_options.Token);
 
         Address = _options.ValidateAndResolveAddress(httpClient.BaseAddress);
         _transport = new PortalHttpTransport(httpClient, _options);
-        if (!string.IsNullOrWhiteSpace(_options.Token))
-        {
-            _currentToken = _options.Token;
-        }
     }
 
     /// <summary>Normalized Honua root and <c>/sharing/rest</c> addresses for this client.</summary>
     public PortalAddress Address { get; }
 
     /// <summary>Currently held Portal token, or <see langword="null"/> when unauthenticated.</summary>
-    public string? CurrentToken => Volatile.Read(ref _currentToken);
+    public string? CurrentToken => _tokenStore.CurrentToken;
 
     /// <summary>Most recent credential returned by <see cref="GenerateTokenAsync"/>, or <see langword="null"/>.</summary>
-    public PortalTokenCredential? CurrentCredential => Volatile.Read(ref _currentCredential);
+    public PortalTokenCredential? CurrentCredential => _tokenStore.CurrentCredential;
 
     /// <summary>Sets or clears the Portal token attached to subsequent authenticated requests.</summary>
-    public void SetToken(string? token)
-    {
-        var normalized = string.IsNullOrWhiteSpace(token) ? null : token;
-        Volatile.Write(ref _currentToken, normalized);
-        Volatile.Write(ref _currentCredential, null);
-    }
+    public void SetToken(string? token) => _tokenStore.SetToken(token);
 
     /// <summary>Exchanges username and password at <c>POST /sharing/rest/generateToken</c>, stores the issued token, and returns the credential with <see cref="PortalTokenCredential.Expires"/> in Unix milliseconds.</summary>
     public async Task<PortalTokenCredential> GenerateTokenAsync(
@@ -97,8 +89,7 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         var credential = PortalHttpTransport.ParseTokenCredential(body);
-        Volatile.Write(ref _currentCredential, credential);
-        Volatile.Write(ref _currentToken, credential.Token);
+        _tokenStore.SetCredential(credential);
         return credential;
     }
 

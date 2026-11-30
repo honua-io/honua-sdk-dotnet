@@ -33,20 +33,12 @@ public static class ServiceCollectionExtensions
 
         var snapshot = CaptureSnapshot(configure);
 
-        // TryAdd: if a sibling Admin extension (AddHonuaAdmin / AddHonuaCatalog /
-        // AddHonuaGeocoding) already registered IOptions<HonuaAdminClientOptions>,
-        // share that snapshot rather than silently overwriting it with this call's
-        // snapshot. The first AddHonua* wins; subsequent ones must use compatible
-        // BaseAddress / auth configuration.
-        services.TryAddSingleton<IOptions<HonuaAdminClientOptions>>(Options.Create(snapshot));
-        services.TryAddTransient<HonuaAdminAuthHandler>();
-        var httpBuilder = services.AddHttpClient<IHonuaAdminClient, HonuaAdminClient>((sp, client) =>
+        TryAddAdminOptions(services, snapshot);
+        var httpBuilder = services.AddHttpClient<IHonuaAdminClient, HonuaAdminClient>(client =>
         {
-            var options = sp.GetRequiredService<IOptions<HonuaAdminClientOptions>>().Value;
-            client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
+            ConfigureClientFromSnapshot(client, snapshot);
         })
-        .AddHttpMessageHandler<HonuaAdminAuthHandler>();
+        .AddHttpMessageHandler(_ => new HonuaAdminAuthHandler(Options.Create(snapshot)));
         httpBuilder.AddTypedClient<IHonuaCatalogClient>(httpClient => new HonuaCatalogClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaAdminApiKeysClient>(httpClient => new HonuaAdminClient(httpClient));
 
@@ -54,6 +46,14 @@ public static class ServiceCollectionExtensions
         // IHonuaAdminClient so consumers can inject the narrowest contract they
         // need (Services, Connections, Deploy, etc.) without taking a dependency
         // on the full aggregate surface.
+        RegisterAdminFacetAliases(services);
+
+        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        return services;
+    }
+
+    private static void RegisterAdminFacetAliases(IServiceCollection services)
+    {
         services.AddTransient<IHonuaAdminFoldersClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminServicesClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminMetadataClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
@@ -74,9 +74,6 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IHonuaAdminStreamingOperationsClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminDeployClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminRasterImportClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
-
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
-        return services;
     }
 
     /// <summary>
@@ -97,20 +94,12 @@ public static class ServiceCollectionExtensions
 
         var snapshot = CaptureSnapshot(configure);
 
-        // TryAdd: if a sibling Admin extension (AddHonuaAdmin / AddHonuaCatalog /
-        // AddHonuaGeocoding) already registered IOptions<HonuaAdminClientOptions>,
-        // share that snapshot rather than silently overwriting it with this call's
-        // snapshot. The first AddHonua* wins; subsequent ones must use compatible
-        // BaseAddress / auth configuration.
-        services.TryAddSingleton<IOptions<HonuaAdminClientOptions>>(Options.Create(snapshot));
-        services.TryAddTransient<HonuaAdminAuthHandler>();
-        var httpBuilder = services.AddHttpClient<IHonuaCatalogClient, HonuaCatalogClient>((sp, client) =>
+        TryAddAdminOptions(services, snapshot);
+        var httpBuilder = services.AddHttpClient<IHonuaCatalogClient, HonuaCatalogClient>(client =>
         {
-            var options = sp.GetRequiredService<IOptions<HonuaAdminClientOptions>>().Value;
-            client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
+            ConfigureClientFromSnapshot(client, snapshot);
         })
-        .AddHttpMessageHandler<HonuaAdminAuthHandler>();
+        .AddHttpMessageHandler(_ => new HonuaAdminAuthHandler(Options.Create(snapshot)));
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
         return services;
@@ -118,13 +107,12 @@ public static class ServiceCollectionExtensions
 
     /// <summary>
     /// Registers the Honua Geocoding client and related services with the DI container.
-    /// Uses the same <see cref="HonuaAdminClientOptions"/> and <see cref="HonuaAdminAuthHandler"/>
-    /// as the Admin client for authentication and base address configuration.
-    /// The supplied <paramref name="configure"/> delegate is invoked exactly once.
+    /// The supplied <paramref name="configure"/> delegate is invoked exactly once to capture
+    /// options; HTTP client settings, authentication, primary handler, and resilience pipeline
+    /// configuration are derived consistently from that snapshot.
     /// </summary>
     /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options. If <see cref="AddHonuaAdmin"/>
-    /// has already been called, options and the auth handler are shared.</param>
+    /// <param name="configure">Configuration delegate for client options.</param>
     /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddHonuaGeocoding(
         this IServiceCollection services,
@@ -135,25 +123,33 @@ public static class ServiceCollectionExtensions
 
         var snapshot = CaptureSnapshot(configure);
 
-        // TryAdd: if a sibling Admin extension (AddHonuaAdmin / AddHonuaCatalog /
-        // AddHonuaGeocoding) already registered IOptions<HonuaAdminClientOptions>,
-        // share that snapshot rather than silently overwriting it with this call's
-        // snapshot. The first AddHonua* wins; subsequent ones must use compatible
-        // BaseAddress / auth configuration.
-        services.TryAddSingleton<IOptions<HonuaAdminClientOptions>>(Options.Create(snapshot));
-        services.TryAddTransient<HonuaAdminAuthHandler>();
-        var httpBuilder = services.AddHttpClient(nameof(HonuaGeocodingClient), (sp, client) =>
+        TryAddAdminOptions(services, snapshot);
+        var httpBuilder = services.AddHttpClient(nameof(HonuaGeocodingClient), client =>
         {
-            var options = sp.GetRequiredService<IOptions<HonuaAdminClientOptions>>().Value;
-            client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
+            ConfigureClientFromSnapshot(client, snapshot);
         })
-        .AddHttpMessageHandler<HonuaAdminAuthHandler>();
+        .AddHttpMessageHandler(_ => new HonuaAdminAuthHandler(Options.Create(snapshot)));
         httpBuilder.AddTypedClient<IHonuaGeocodingClient>(httpClient => new HonuaGeocodingClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaBatchGeocodingClient>(httpClient => new HonuaGeocodingClient(httpClient));
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
         return services;
+    }
+
+    private static void TryAddAdminOptions(IServiceCollection services, HonuaAdminClientOptions snapshot)
+    {
+        // Keep a first-registration IOptions<T> fallback for consumers that resolve
+        // options directly; typed Admin/Catalog/Geocoding clients close over their own snapshot.
+        services.TryAddSingleton<IOptions<HonuaAdminClientOptions>>(Options.Create(snapshot));
+        services.TryAddTransient<HonuaAdminAuthHandler>();
+    }
+
+    private static void ConfigureClientFromSnapshot(HttpClient client, HonuaAdminClientOptions snapshot)
+    {
+        client.BaseAddress = snapshot.BaseAddress;
+        client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(
+            snapshot.Timeout,
+            snapshot.EnableRetry);
     }
 
     private static HonuaAdminClientOptions CaptureSnapshot(Action<HonuaAdminClientOptions> configure)
