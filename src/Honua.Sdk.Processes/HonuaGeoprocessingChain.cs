@@ -100,14 +100,14 @@ public sealed class HonuaGeoprocessingChain
             : input with { Crs = resolvedCrs };
     }
 
-    /// <summary>Appends a vector buffer step (<c>analytics.buffer-aggregate</c>).</summary>
+    /// <summary>Appends a vector buffer step dispatched by input layer kind.</summary>
     public HonuaGeoprocessingChain Buffer(double distance, HonuaBufferOptions? options = null)
     {
         var parameters = HonuaGeoprocessingFluentExtensions.BuildBufferParams(distance, options);
         return Append(new PlannedStep
         {
             Kind = "buffer",
-            ProcessId = HonuaGeoprocessingFluentExtensions.BufferProcessId,
+            Dispatch = StepDispatchKind.Buffer,
             Parameters = parameters,
             Execution = options?.Execution
         });
@@ -117,15 +117,15 @@ public sealed class HonuaGeoprocessingChain
     public HonuaGeoprocessingChain Clip(HonuaLayerReference clipLayer, HonuaGeoprocessingExecutionOptions? execution = null)
         => AppendOverlay(new OverlayStepSpec("clip", HonuaGeoprocessingFluentExtensions.ClipProcessId, "clip"), clipLayer, execution);
 
-    /// <summary>Appends a vector dissolve step (<c>analytics.buffer-aggregate-managed</c>).</summary>
+    /// <summary>Appends a vector dissolve step dispatched by input layer kind.</summary>
     public HonuaGeoprocessingChain Dissolve(HonuaDissolveOptions? options = null)
     {
-        var parameters = HonuaGeoprocessingFluentExtensions.BuildDissolveParams(options);
         return Append(new PlannedStep
         {
             Kind = "dissolve",
-            ProcessId = HonuaGeoprocessingFluentExtensions.DissolveProcessId,
-            Parameters = parameters,
+            Dispatch = StepDispatchKind.Dissolve,
+            Parameters = EmptyParameters,
+            DissolveOptions = options,
             Execution = options?.Execution
         });
     }
@@ -155,6 +155,7 @@ public sealed class HonuaGeoprocessingChain
         return Append(new PlannedStep
         {
             Kind = "step",
+            Dispatch = StepDispatchKind.Custom,
             ProcessId = processId.Trim(),
             Parameters = copy,
             Execution = execution
@@ -170,6 +171,7 @@ public sealed class HonuaGeoprocessingChain
         return Append(new PlannedStep
         {
             Kind = "persist",
+            Dispatch = StepDispatchKind.Persist,
             ProcessId = HonuaGeoprocessingFluentExtensions.PersistLayerProcessId,
             Parameters = EmptyParameters,
             Destination = destination,
@@ -225,14 +227,14 @@ public sealed class HonuaGeoprocessingChain
         ArgumentNullException.ThrowIfNull(overlayLayer);
         var parameters = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
-            [spec.OverlayKey] = HonuaLayerDestination.SerializeString(overlayLayer.ToOverlayUri())
+            [spec.OverlayKey] = HonuaLayerDestination.SerializeString(overlayLayer.ToOverlayUri(spec.ProcessId))
         };
         return Append(new PlannedStep
         {
             Kind = spec.Kind,
+            Dispatch = StepDispatchKind.Overlay,
             ProcessId = spec.ProcessId,
             Parameters = parameters,
-            IsOverlay = true,
             Execution = execution
         });
     }
@@ -249,15 +251,15 @@ public sealed class HonuaGeoprocessingChain
         ChainStepExecutionContext context,
         CancellationToken cancellationToken)
     {
-        var inputs = BuildStepInputs(context.CurrentLayer, context.Step);
+        var (processId, inputs) = ResolveStepInvocation(context.CurrentLayer, context.Step);
         var (job, results) = await HonuaGeoprocessingFluentExtensions.ExecuteProcessStepAsync(
             _client,
-            new ProcessStepCall(context.Step.ProcessId, inputs, context.Execution),
+            new ProcessStepCall(processId, inputs, context.Execution),
             cancellationToken).ConfigureAwait(false);
 
         var stepResult = new HonuaGeoprocessingChainStepResult
         {
-            ProcessId = context.Step.ProcessId,
+            ProcessId = processId,
             Job = job,
             Results = results,
             IdempotencyKey = context.Execution.IdempotencyKey
@@ -269,20 +271,24 @@ public sealed class HonuaGeoprocessingChain
         return (stepResult, nextLayer);
     }
 
-    private static Dictionary<string, JsonElement> BuildStepInputs(
+    private static (string ProcessId, Dictionary<string, JsonElement> Inputs) ResolveStepInvocation(
         HonuaLayerReference currentLayer,
-        PlannedStep step)
+        PlannedStep step) => step.Dispatch switch
     {
-        if (step.Destination is not null)
-        {
-            return HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination);
-        }
-
-        var primary = step.IsOverlay
-            ? HonuaGeoprocessingFluentExtensions.BuildOverlayPrimaryInputs(currentLayer)
-            : currentLayer.ToInputs();
-        return HonuaGeoprocessingFluentExtensions.MergeInputs(primary, step.Parameters);
-    }
+        StepDispatchKind.Buffer => HonuaGeoprocessingFluentExtensions.ResolveBufferStep(currentLayer, step.Parameters),
+        StepDispatchKind.Dissolve => HonuaGeoprocessingFluentExtensions.ResolveDissolveStep(currentLayer, step.DissolveOptions),
+        StepDispatchKind.Overlay => (
+            step.ProcessId!,
+            HonuaGeoprocessingFluentExtensions.MergeInputs(
+                HonuaGeoprocessingFluentExtensions.BuildOverlayPrimaryInputs(currentLayer, step.ProcessId!),
+                step.Parameters)),
+        StepDispatchKind.Persist => (
+            step.ProcessId!,
+            HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination!)),
+        _ => (
+            step.ProcessId!,
+            HonuaGeoprocessingFluentExtensions.MergeInputs(currentLayer.ToInputs(), step.Parameters))
+    };
 
     private HonuaGeoprocessingExecutionOptions ResolveStepExecution(PlannedStep step, int stepIndex)
     {
@@ -339,12 +345,22 @@ public sealed class HonuaGeoprocessingChain
         public required List<PlannedStep> Steps { get; init; }
     }
 
+    private enum StepDispatchKind
+    {
+        Buffer,
+        Dissolve,
+        Overlay,
+        Persist,
+        Custom
+    }
+
     private sealed record PlannedStep
     {
         public required string Kind { get; init; }
-        public required string ProcessId { get; init; }
+        public required StepDispatchKind Dispatch { get; init; }
+        public string? ProcessId { get; init; }
         public required IReadOnlyDictionary<string, JsonElement> Parameters { get; init; }
-        public bool IsOverlay { get; init; }
+        public HonuaDissolveOptions? DissolveOptions { get; init; }
         public HonuaLayerDestination? Destination { get; init; }
         public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
     }
