@@ -26,6 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\conformance\FIXTURE_VERSION" Link="Fixtures\FIXTURE_VERSION" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\contracts\terminal-error-receipts.v1.json" Link="Fixtures\terminal-error-receipts.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

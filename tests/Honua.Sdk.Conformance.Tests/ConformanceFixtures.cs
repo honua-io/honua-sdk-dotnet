@@ -13,9 +13,6 @@ public static class ConformanceFixtures
     /// <summary>Environment variable naming the extracted fixtures directory.</summary>
     public const string FixturesDirEnv = "HONUA_CONFORMANCE_FIXTURES_DIR";
 
-    /// <summary>Pinned fixture version this suite expects by default (see conformance/FIXTURE_VERSION).</summary>
-    public const string PinnedVersion = "1.0.2";
-
     /// <summary>
     /// Resolves the directory that contains <c>fixtures/</c>, <c>golden/</c>, and
     /// <c>VERSION</c>. Returns <see langword="null"/> when the fixtures have not
@@ -35,7 +32,7 @@ public static class ConformanceFixtures
         if (!Directory.Exists(dir))
         {
             throw new DirectoryNotFoundException(
-                $"{FixturesDirEnv}={dir} does not exist. Run conformance/fetch-fixtures.sh --version {PinnedVersion}.");
+                $"{FixturesDirEnv}={dir} does not exist. Run conformance/fetch-fixtures.sh --version {GetExpectedVersion()}.");
         }
 
         var fixtures = Path.Combine(dir, "fixtures");
@@ -54,7 +51,7 @@ public static class ConformanceFixtures
             {
                 throw new InvalidOperationException(
                     $"Fixture VERSION ({version}) does not match the expected conformance version ({expectedVersion}). " +
-                    $"Keep {ExpectedVersionEnv}, conformance/FIXTURE_VERSION, and Directory.Build.props aligned for the selected lane.");
+                    $"Keep {ExpectedVersionEnv}, conformance/FIXTURE_VERSION, and Directory.Packages.props aligned for the selected lane.");
             }
         }
 
@@ -86,7 +83,7 @@ public static class ConformanceFixtures
     {
         var expectedVersion = Environment.GetEnvironmentVariable(ExpectedVersionEnv);
         return string.IsNullOrWhiteSpace(expectedVersion)
-            ? PinnedVersion
+            ? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "FIXTURE_VERSION")).Trim()
             : expectedVersion.Trim();
     }
 }
