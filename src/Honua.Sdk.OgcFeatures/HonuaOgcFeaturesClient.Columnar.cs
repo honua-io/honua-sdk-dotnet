@@ -70,7 +70,8 @@ public sealed partial class HonuaOgcFeaturesClient
             throw new HonuaOgcFeaturesException(
                 response.StatusCode,
                 $"Expected {expectedLabel} Content-Type for OGC Features format '{requested}', but received '{mediaType ?? "(none)"}'.",
-                snippet);
+                snippet)
+                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, snippet));
         }
     }
 

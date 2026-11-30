@@ -60,6 +60,13 @@ public sealed class HonuaFeatureServerResponseTooLargeException : Honua.Sdk.Abst
     /// <inheritdoc />
     public override int? HttpStatus => StatusCode == default ? null : (int)StatusCode;
 
+    /// <summary>Normalized failure receipt classifying this oversized response refusal.</summary>
+    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt =>
+        Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
+            Honua.Sdk.Abstractions.HonuaFailureKind.Validation,
+            "response_too_large",
+            HttpStatus);
+
     /// <summary>The request URI whose response was refused, when known.</summary>
     public Uri? RequestUri { get; }
 

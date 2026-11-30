@@ -1284,3 +1284,5 @@ static Honua.Sdk.Studio.Content.UpdateStudioContentDraftRequest.operator ==(Honu
 ~static Honua.Sdk.Studio.Content.StudioApiResponse<T>.operator !=(Honua.Sdk.Studio.Content.StudioApiResponse<T>? left, Honua.Sdk.Studio.Content.StudioApiResponse<T>? right) -> bool
 *REMOVED*~static Honua.Sdk.Studio.Packages.StudioApiResponse<T>.operator ==(Honua.Sdk.Studio.Packages.StudioApiResponse<T>? left, Honua.Sdk.Studio.Packages.StudioApiResponse<T>? right) -> bool
 ~static Honua.Sdk.Studio.Content.StudioApiResponse<T>.operator ==(Honua.Sdk.Studio.Content.StudioApiResponse<T>? left, Honua.Sdk.Studio.Content.StudioApiResponse<T>? right) -> bool
+override Honua.Sdk.Studio.Exceptions.HonuaStudioApiException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Studio.Exceptions.HonuaStudioContractException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

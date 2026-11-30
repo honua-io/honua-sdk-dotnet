@@ -11,11 +11,15 @@ namespace Honua.Sdk.Spec;
 /// </summary>
 public sealed class HonuaSpecException : Honua.Sdk.Abstractions.HonuaException
 {
+    private Honua.Sdk.Abstractions.HonuaFailureReceipt _failureReceipt;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSpecException"/> class.
     /// </summary>
     public HonuaSpecException()
     {
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
+            Honua.Sdk.Abstractions.HonuaFailureKind.Unknown, "spec_request_failed");
     }
 
     /// <summary>
@@ -25,6 +29,8 @@ public sealed class HonuaSpecException : Honua.Sdk.Abstractions.HonuaException
     public HonuaSpecException(string message)
         : base(message)
     {
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
+            Honua.Sdk.Abstractions.HonuaFailureKind.Unknown, "spec_request_failed");
     }
 
     /// <summary>
@@ -35,6 +41,8 @@ public sealed class HonuaSpecException : Honua.Sdk.Abstractions.HonuaException
     public HonuaSpecException(string message, Exception innerException)
         : base(message, innerException)
     {
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
+            Honua.Sdk.Abstractions.HonuaFailureKind.Unknown, "spec_request_failed");
     }
 
     /// <summary>
@@ -46,6 +54,7 @@ public sealed class HonuaSpecException : Honua.Sdk.Abstractions.HonuaException
         StatusCode = statusCode;
         ResponseBody = responseBody;
         Problem = problem;
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, responseBody);
     }
 
     /// <summary>HTTP status code.</summary>
@@ -53,6 +62,15 @@ public sealed class HonuaSpecException : Honua.Sdk.Abstractions.HonuaException
 
     /// <inheritdoc />
     public override int? HttpStatus => (int)StatusCode;
+
+    /// <summary>Normalized machine failure receipt captured from the spec response.</summary>
+    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt => _failureReceipt;
+
+    internal HonuaSpecException WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceipt receipt)
+    {
+        _failureReceipt = receipt;
+        return this;
+    }
 
     /// <inheritdoc />
     public override Honua.Sdk.Abstractions.HonuaProblemDetails? ProblemDetails =>

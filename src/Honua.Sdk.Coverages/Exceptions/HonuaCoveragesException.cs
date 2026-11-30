@@ -23,6 +23,8 @@ public sealed record HonuaCoveragesErrorDetails
 
     /// <summary>Inner exception that caused the failure, if any.</summary>
     public Exception? InnerException { get; init; }
+
+    internal HonuaFailureReceipt? FailureReceipt { get; init; }
 }
 
 /// <summary>Exception thrown when an OGC API Coverages request fails.</summary>
@@ -58,6 +60,8 @@ public sealed class HonuaCoveragesException : HonuaException
         ProblemType = details?.ProblemType;
         ProblemTitle = details?.ProblemTitle;
         ProblemDetail = details?.ProblemDetail;
+        FailureReceipt = details?.FailureReceipt
+            ?? HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, details?.ResponseBody);
     }
 
     /// <summary>HTTP status code returned by the server.</summary>
@@ -65,6 +69,9 @@ public sealed class HonuaCoveragesException : HonuaException
 
     /// <summary>Normalized HTTP status code for this failure.</summary>
     public override int? HttpStatus => (int)StatusCode;
+
+    /// <summary>Normalized machine failure receipt captured from the HTTP response.</summary>
+    public override HonuaFailureReceipt? FailureReceipt { get; }
 
     /// <summary>RFC 7807 problem details synthesized from this failure.</summary>
     public override HonuaProblemDetails? ProblemDetails =>

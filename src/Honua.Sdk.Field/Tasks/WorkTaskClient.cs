@@ -122,7 +122,8 @@ public sealed class WorkTaskClient
                 throw InvalidResponse(response, "The task conflict does not identify the submitted command and reason.");
             }
 
-            throw new WorkTaskVersionConflictException(conflict.CommandId, conflict.Reason, conflict.CurrentVersion);
+            throw new WorkTaskVersionConflictException(conflict.CommandId, conflict.Reason, conflict.CurrentVersion)
+                .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, body: null));
         }
 
         var receipt = await ReadSuccessAsync(response, WorkTaskJsonContext.Default.WorkTaskReceipt, cancellationToken).ConfigureAwait(false);
@@ -165,7 +166,8 @@ public sealed class WorkTaskClient
         }
         catch (HttpRequestException ex)
         {
-            throw new WorkTaskApiException("The task response could not be read.", (int)response.StatusCode, ex);
+            throw new WorkTaskApiException("The task response could not be read.", (int)response.StatusCode, ex)
+                .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, body: null));
         }
 
         return ReadBodyAsync(response, typeInfo, cancellationToken);
@@ -202,13 +204,27 @@ public sealed class WorkTaskClient
     Justification = "The protocol failure requires the underlying error and available HTTP status.")]
 public sealed class WorkTaskApiException : HonuaException
 {
+    private HonuaFailureReceipt _failureReceipt;
+
     internal WorkTaskApiException(string message, int? httpStatus, Exception innerException) : base(message, innerException)
     {
         HttpStatus = httpStatus;
+        _failureReceipt = httpStatus is > 0
+            ? HonuaFailureReceiptFactory.FromHttpStatus(httpStatus.Value)
+            : HonuaFailureReceiptFactory.FromTransportFailure();
     }
 
     /// <summary>HTTP status associated with the failure, when available.</summary>
     public override int? HttpStatus { get; }
+
+    /// <summary>Normalized machine failure receipt captured from the task request failure.</summary>
+    public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
+
+    internal WorkTaskApiException WithFailureReceipt(HonuaFailureReceipt receipt)
+    {
+        _failureReceipt = receipt;
+        return this;
+    }
 }
 
 /// <summary>The server rejected a task command with a version conflict.</summary>
@@ -216,10 +232,14 @@ public sealed class WorkTaskApiException : HonuaException
     Justification = "A version conflict requires its server command identifier and version context.")]
 public sealed class WorkTaskVersionConflictException : HonuaException
 {
+    private HonuaFailureReceipt _failureReceipt;
+
     internal WorkTaskVersionConflictException(Guid commandId, string reason, long? currentVersion) : base(reason)
     {
         CommandId = commandId;
         CurrentVersion = currentVersion;
+        _failureReceipt = HonuaFailureReceiptFactory.FromHttpStatus(
+            (int)HttpStatusCode.Conflict, protocolCode: "version_conflict");
     }
 
     /// <summary>Identifier of the rejected command.</summary>
@@ -230,6 +250,15 @@ public sealed class WorkTaskVersionConflictException : HonuaException
 
     /// <summary>HTTP status associated with the conflict.</summary>
     public override int? HttpStatus => (int)HttpStatusCode.Conflict;
+
+    /// <summary>Normalized machine failure receipt classifying this task version conflict.</summary>
+    public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
+
+    internal WorkTaskVersionConflictException WithFailureReceipt(HonuaFailureReceipt receipt)
+    {
+        _failureReceipt = receipt;
+        return this;
+    }
 }
 
 internal sealed record WorkTaskAssetRequestBody

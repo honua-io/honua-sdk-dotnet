@@ -1,29 +1,37 @@
 {
-  "schemaVersion": "1.0.0",
-  "generator": "src/Honua.Core/Features/Licensing/Domain/CapabilityKeyCatalog.cs",
+  "schemaVersion": "1.1.0",
+  "generator": "src/Honua.Core/Core/Features/Licensing/Domain/CapabilityKeyCatalog.cs",
   "trackingIssue": "#2893",
-  "description": "Canonical customer-facing capability key vocabulary (Community + Pro + Enterprise) and its crosswalks to the evidence vocabularies that don't otherwise join: readiness-assessment tool's verdict registry, client-interop certification envelopes (client_lane x protocol), the geoservices REST parity index, and geobench benchmark scenarios. Hard GeoServices lock-ins (Utility Network, Parcel Fabric, Linear Referencing) are intentionally absent from geoservicesAssess below -- see capability-no-go-allowlist.v1.json.",
+  "description": "Canonical customer-facing capability key vocabulary (Community + Pro + Enterprise) and its crosswalks to the evidence vocabularies that don't otherwise join: honua-esri-assess's verdict registry, client-interop certification envelopes (client_lane x protocol), the geoservices REST parity index, and geobench benchmark scenarios. Hard Esri lock-ins (Utility Network, Parcel Fabric, Linear Referencing) are intentionally absent from geoservicesAssess below -- see capability-no-go-allowlist.v1.json.",
   "capabilities": [
     {
       "key": "admin.control-plane",
       "displayName": "Admin Control Plane",
       "category": "ControlPlane",
       "edition": "Community",
-      "description": "General administrative CRUD surfaces (connections, metadata, services, tenants, users, roles, configuration) with no dedicated entitlement of their own."
+      "description": "General administrative CRUD surfaces (connections, metadata, services, users, roles, configuration) with no dedicated entitlement of their own. Isolation between administrative scopes remains mandatory."
+    },
+    {
+      "key": "admin.multi-tenancy",
+      "displayName": "Multi-Tenant Operation",
+      "category": "Internal",
+      "edition": "Enterprise",
+      "description": "Internal to Honua's own hosted operation; not part of the customer-deployable surface and not offered to licensees. Honua deployments are single-tenant. This has no path to general availability as a customer capability: the Fair Core License prohibits providing Honua to third parties as a hosted or managed service, so a licensee can never be the party operating it. Cross-tenant disclosure remains a full-severity security defect regardless.",
+      "status": "internal"
     },
     {
       "key": "ai.agent-operations",
       "displayName": "Agent Operations (Validation Layer)",
       "category": "AI",
       "edition": "Pro",
-      "description": "Agent-initiated changes run through a validation layer \u2014 planned, dry-run, validated, with a pre-change snapshot/backup gate before apply (spec apply, NL grounding mutations, workflow generation, and MCP execute tools)."
+      "description": "Agent-initiated changes run through a validation layer — planned, dry-run, validated, with a pre-change snapshot/backup gate before apply (spec apply, NL grounding mutations, workflow generation, and MCP execute tools)."
     },
     {
       "key": "ai.approval-workflows",
       "displayName": "Agent Approval Workflows",
       "category": "AI",
       "edition": "Enterprise",
-      "description": "Human-in-the-loop approval, policy-scoped agent permissions, and immutable audit for agent-initiated operations."
+      "description": "Enterprise organisational approval workflows and policy-scoped agent permissions. Essential authorization, isolation, and audit integrity remain baseline product obligations."
     },
     {
       "key": "ai.grounding",
@@ -54,17 +62,11 @@
       "description": "Read-only retrieval of executable spec artifacts by content hash. Applying a spec plan remains Pro-gated (ai.spec-apply)."
     },
     {
-      "key": "ai.workflow-generation",
-      "displayName": "AI Workflow and Content Generation",
-      "category": "AI",
-      "edition": "Pro",
-      "description": "Generate or refine workflows, maps, apps, forms, reports, dashboards, saved queries, and analysis packages from natural-language prompts."
-    },
-    {
       "key": "alerts.dwell",
       "displayName": "Dwell Trigger",
       "category": "Alerts",
       "edition": "Enterprise",
+      "status": "preview",
       "description": "Trigger alerts when features remain inside a zone for a configured duration."
     },
     {
@@ -72,6 +74,7 @@
       "displayName": "Enter/Exit Geofence Triggers",
       "category": "Alerts",
       "edition": "Pro",
+      "status": "preview",
       "description": "Trigger alerts when features enter or exit geofence zones."
     },
     {
@@ -79,6 +82,7 @@
       "displayName": "Alert Evaluation Engine",
       "category": "Alerts",
       "edition": "Pro",
+      "status": "preview",
       "description": "Background worker for evaluating geofence rules against feature changes."
     },
     {
@@ -86,6 +90,7 @@
       "displayName": "Threshold Trigger",
       "category": "Alerts",
       "edition": "Enterprise",
+      "status": "preview",
       "description": "Trigger alerts based on attribute threshold conditions."
     },
     {
@@ -115,6 +120,13 @@
       "category": "Analytics",
       "edition": "Pro",
       "description": "Hex or square grid density (heatmap) binning over a filtered subset."
+    },
+    {
+      "key": "analytics.h3",
+      "displayName": "H3 Aggregation",
+      "category": "Analytics",
+      "edition": "Pro",
+      "description": "Aggregate features into H3 cells and publish H3 vector tiles."
     },
     {
       "key": "analytics.line-of-sight",
@@ -166,17 +178,11 @@
       "description": "HTTP response caching with tag-based invalidation."
     },
     {
-      "key": "caching.redis",
-      "displayName": "Redis Distributed Cache",
-      "category": "Caching",
-      "edition": "Pro",
-      "description": "Redis-backed distributed cache for multi-node deployments."
-    },
-    {
       "key": "channels.aws-sns",
       "displayName": "AWS SNS Delivery",
       "category": "Channels",
       "edition": "Enterprise",
+      "status": "preview",
       "description": "Deliver alert notifications via AWS Simple Notification Service."
     },
     {
@@ -184,6 +190,7 @@
       "displayName": "Azure Event Grid Delivery",
       "category": "Channels",
       "edition": "Enterprise",
+      "status": "preview",
       "description": "Deliver alert notifications via Azure Event Grid."
     },
     {
@@ -191,6 +198,7 @@
       "displayName": "Digest Delivery",
       "category": "Channels",
       "edition": "Enterprise",
+      "status": "preview",
       "description": "Aggregate and deliver batched alert summaries."
     },
     {
@@ -198,6 +206,7 @@
       "displayName": "Email Delivery",
       "category": "Channels",
       "edition": "Enterprise",
+      "status": "preview",
       "description": "Deliver alert notifications via email."
     },
     {
@@ -205,6 +214,7 @@
       "displayName": "Slack Delivery",
       "category": "Channels",
       "edition": "Enterprise",
+      "status": "preview",
       "description": "Deliver alert notifications to Slack channels."
     },
     {
@@ -212,6 +222,7 @@
       "displayName": "Microsoft Teams Delivery",
       "category": "Channels",
       "edition": "Enterprise",
+      "status": "preview",
       "description": "Deliver alert notifications to Microsoft Teams."
     },
     {
@@ -219,6 +230,7 @@
       "displayName": "Webhook Delivery",
       "category": "Channels",
       "edition": "Pro",
+      "status": "preview",
       "description": "Deliver alert notifications via webhook HTTP callbacks."
     },
     {
@@ -226,7 +238,8 @@
       "displayName": "Map Collaboration Sessions",
       "category": "Collaboration",
       "edition": "Community",
-      "description": "Collaborative saved-map session operations (comments, activity, shared editing coordination)."
+      "description": "Collaborative saved-map session operations (comments, activity, shared editing coordination).",
+      "status": "experimental"
     },
     {
       "key": "demo.showcase",
@@ -247,63 +260,81 @@
       "displayName": "Backup Automation",
       "category": "DisasterRecovery",
       "edition": "Enterprise",
-      "description": "Scheduled PostgreSQL base backups plus WAL archiving enabling point-in-time recovery."
+      "description": "Enterprise scheduling and orchestration of PostgreSQL base backups and WAL archiving. Essential backup, restore, and recoverability remain baseline obligations in every edition."
     },
     {
       "key": "dr.cache-backup",
       "displayName": "Cache State Backup",
       "category": "DisasterRecovery",
       "edition": "Enterprise",
-      "description": "Backup and restore Redis cache state so warm cache contents survive a regional failover."
+      "description": "Enterprise automation for warm-cache recovery during regional failover. Recovery of enabled durable PostgreSQL job/workflow state remains a baseline obligation in every edition."
     },
     {
       "key": "dr.failover",
       "displayName": "Failover Playbooks",
       "category": "DisasterRecovery",
       "edition": "Enterprise",
-      "description": "Active-passive failover playbooks driven by automated health checks against the primary serving surface."
+      "description": "Enterprise automated active-passive failover playbooks driven by health checks. Essential recovery procedures remain baseline obligations in every edition."
     },
     {
       "key": "dr.rto-rpo-reporting",
       "displayName": "RTO/RPO Reporting",
       "category": "DisasterRecovery",
       "edition": "Enterprise",
-      "description": "Track recovery time and recovery point objectives and report recovery readiness, last successful backup, and restorable point."
+      "description": "Enterprise automated RTO/RPO reporting and recovery-readiness dashboards. Documented recovery expectations and verified restores remain baseline obligations in every edition."
     },
     {
       "key": "editing.branch-versioning",
       "displayName": "Branch Versioning",
       "category": "Editing",
-      "edition": "Enterprise",
-      "description": "Named gdb versions with isolated edits, reconcile/post back to DEFAULT, and gdbVersion-scoped editing/querying over the GeoServices VersionManagementServer."
+      "edition": "Pro",
+      "description": "Core branch versioning (Pro): named gdb versions, isolated edits, reconcile/post, and gdbVersion-scoped editing/querying. Organisational approval and policy controls remain Enterprise. Experimental and off by default in 2026.1; enable with Capabilities:Experimental:versioning.branch:Enabled=true.",
+      "status": "experimental"
     },
     {
       "key": "editing.featureserver-edits",
       "displayName": "FeatureServer Editing",
       "category": "Editing",
       "edition": "Pro",
-      "description": "Create, update, and delete features through the GeoServices REST FeatureServer write surface \u2014 applyEdits, addFeatures, updateFeatures, deleteFeatures, and calculate."
+      "description": "Create, update, and delete features through the Esri GeoServices FeatureServer write surface — applyEdits, addFeatures, updateFeatures, deleteFeatures, and calculate."
     },
     {
       "key": "enrichment.datasets",
       "displayName": "Data Enrichment Datasets",
       "category": "Enrichment",
-      "edition": "Community",
-      "description": "Register and manage third-party data-enrichment dataset sources."
+      "edition": "Pro",
+      "description": "Register, discover and run enrichment against third-party data-enrichment dataset sources. Every enrichment route is gated by the analytics.spatial-join entitlement."
     },
     {
       "key": "fieldops.forms",
       "displayName": "Field Collection Forms",
       "category": "FieldOps",
       "edition": "Community",
-      "description": "Read and submit online form packages. Disconnected/offline sync is Pro-gated separately by fieldops.offline-sync."
+      "description": "Read and submit online Forms. Disconnected/offline sync is Pro-gated separately by fieldops.offline-sync."
     },
     {
       "key": "fieldops.offline-sync",
       "displayName": "Offline/Field Sync",
       "category": "FieldOps",
       "edition": "Pro",
-      "description": "Use disconnected field sync, form offline policy discovery, GeoServices replica/GeoPackage delta sync, and FieldCollection cursor/change exchange."
+      "status": "preview",
+      "description": "Use disconnected field sync, form offline policy discovery, GeoServices replica delta sync delivered as Esri JSON, and FieldCollection cursor/change exchange."
+    },
+    {
+      "key": "format.geoarrow",
+      "displayName": "GeoArrow Response Format",
+      "category": "Format",
+      "edition": "Community",
+      "description": "Return FeatureServer query results as Arrow IPC with GeoArrow extension metadata through the shared provider-neutral response formatter.",
+      "status": "live"
+    },
+    {
+      "key": "format.geoparquet",
+      "displayName": "GeoParquet Format",
+      "category": "Format",
+      "edition": "Community",
+      "description": "Import, export, and query features as GeoParquet 1.1.0 with WKB geometry and spatial covering metadata through the shared provider-neutral writer.",
+      "status": "live"
     },
     {
       "key": "geocoding.batch",
@@ -338,21 +369,22 @@
       "displayName": "Claims Mapping",
       "category": "Identity",
       "edition": "Enterprise",
-      "description": "Custom claim-to-role mapping and identity governance for OIDC providers."
+      "description": "Arbitrary custom claim mappings and tenant mapping for OIDC providers. Choosing which claim carries roles is part of identity.oidc."
     },
     {
       "key": "identity.mtls-client-certificate",
       "displayName": "mTLS Client-Certificate Authentication",
       "category": "Identity",
       "edition": "Enterprise",
-      "description": "Native client-certificate (mTLS) authentication: trust profiles, issuer/chain validation with CRL/OCSP revocation, and certificate-to-principal mapping."
+      "description": "Native client-certificate (mTLS) authentication: trust profiles, issuer/chain validation with CRL/OCSP revocation, and certificate-to-principal mapping.",
+      "status": "experimental"
     },
     {
       "key": "identity.oidc",
       "displayName": "OIDC Authentication",
       "category": "Identity",
       "edition": "Pro",
-      "description": "Single-provider OpenID Connect authentication with Azure AD, Google, Okta, Auth0, or generic OIDC."
+      "description": "Single-provider OpenID Connect authentication with Azure AD, Google, Okta, Auth0, or generic OIDC, including the choice of which claims carry roles."
     },
     {
       "key": "identity.oidc-multi-provider",
@@ -363,17 +395,17 @@
     },
     {
       "key": "identity.portal-sharing",
-      "displayName": "GeoServices REST Portal Sharing Read Surface",
+      "displayName": "ArcGIS Portal Sharing Read Surface",
       "category": "Identity",
       "edition": "Community",
-      "description": "Expose the read-only /sharing/rest Portal facade (info, portals/self, search, content/items) so GeoServices clients can discover Honua content as portal items."
+      "description": "Expose the read-only /sharing/rest Portal facade (info, portals/self, search, content/items) so Esri clients can discover Honua content as portal items."
     },
     {
       "key": "identity.portal-token",
-      "displayName": "GeoServices REST Portal Token Issuance",
+      "displayName": "ArcGIS Portal Token Issuance",
       "category": "Identity",
       "edition": "Community",
-      "description": "Expose POST/GET /sharing/rest/generateToken so GeoServices clients can authenticate against Honua-secured /rest/services."
+      "description": "Expose POST/GET /sharing/rest/generateToken so Esri clients can authenticate against Honua-secured /rest/services."
     },
     {
       "key": "identity.saml",
@@ -408,7 +440,21 @@
       "displayName": "GeoServices Import",
       "category": "Import",
       "edition": "Enterprise",
-      "description": "Import layers from GeoServices REST services."
+      "description": "Import layers from ArcGIS REST services."
+    },
+    {
+      "key": "jobs.durable-runtime",
+      "displayName": "Durable Job Runtime",
+      "category": "Jobs",
+      "edition": "Community",
+      "description": "The durable job substrate behind imports, tile operations, geoprocessing and workflow orchestration. Advertised as jobs.runner on the honua.capability_manifest.v1 wire and named by typed dependency-unavailable refusals, so a client receiving one can resolve the id. The runtime is Community and persists jobs in the PostgreSQL system database, so they survive restarts and move between nodes."
+    },
+    {
+      "key": "operations.proposals",
+      "displayName": "Governed Operation Proposals",
+      "category": "ControlPlane",
+      "edition": "Community",
+      "description": "The governed operation proposal and approval control plane behind approval-gated honua_admin_* tools, /api/v1/admin/proposals and Studio drafts. Advertised as operations.proposals on the honua.capability_manifest.v1 wire. The control plane is Community and persists proposals in the PostgreSQL system database; a host without one advertises the governed tools but refuses proposal-requiring calls with a typed capability-unavailable receipt."
     },
     {
       "key": "ops.health",
@@ -450,14 +496,40 @@
       "displayName": "Geoprocessing Task Execution",
       "category": "Process",
       "edition": "Community",
-      "description": "Submit and poll geoprocessing tasks through the GeoServices REST GPServer surface. Print/export-specific tasks are gated by printing.* entitlement keys."
+      "description": "Submit and poll geoprocessing tasks through the Esri GeoServices GPServer surface. Print/export-specific tasks are gated by printing.* entitlement keys.",
+      "status": "preview"
     },
     {
       "key": "process.ogc-api-processes",
       "displayName": "OGC API Processes",
       "category": "Process",
       "edition": "Community",
-      "description": "Submit and poll jobs through OGC API - Processes."
+      "description": "Submit and poll jobs through OGC API - Processes.",
+      "status": "preview"
+    },
+    {
+      "key": "provider.databricks",
+      "displayName": "Databricks SQL Provider",
+      "category": "DataProviders",
+      "edition": "Enterprise",
+      "description": "Experimental, off-by-default Databricks SQL feature provider; enabling the capability key alone does not enable the provider.",
+      "status": "experimental"
+    },
+    {
+      "key": "provider.redshift",
+      "displayName": "Amazon Redshift Provider",
+      "category": "DataProviders",
+      "edition": "Enterprise",
+      "description": "Experimental, off-by-default Amazon Redshift feature provider; enabling the capability key alone does not enable the provider.",
+      "status": "experimental"
+    },
+    {
+      "key": "provider.snowflake",
+      "displayName": "Snowflake Provider",
+      "category": "DataProviders",
+      "edition": "Enterprise",
+      "description": "Experimental, off-by-default Snowflake feature provider; enabling the capability key alone does not enable the provider.",
+      "status": "experimental"
     },
     {
       "key": "raster.cloud-cog-serving",
@@ -506,28 +578,32 @@
       "displayName": "CityGML/BIM Scene Ingest",
       "category": "Scene",
       "edition": "Enterprise",
-      "description": "Ingest CityGML building models into a servable Building Scene Layer 3D Tiles tileset with per-feature discipline / sub-layer semantics."
+      "description": "Ingest CityGML building models into a servable Building Scene Layer 3D Tiles tileset with per-feature discipline / sub-layer semantics.",
+      "status": "experimental"
     },
     {
       "key": "scene.catalog",
       "displayName": "Scene Catalog",
       "category": "Scene",
       "edition": "Community",
-      "description": "Discover published 3D scene layers through the scene catalog surface."
+      "description": "Discover published 3D scene layers through the scene catalog surface.",
+      "status": "experimental"
     },
     {
       "key": "scene.pointcloud-ingest",
       "displayName": "Point Cloud Scene Ingest",
       "category": "Scene",
       "edition": "Enterprise",
-      "description": "Ingest LAS point clouds into a servable 3D Tiles point tileset preserving per-point classification, intensity, and RGB."
+      "description": "Ingest LAS point clouds into a servable 3D Tiles point tileset preserving per-point classification, intensity, and RGB.",
+      "status": "experimental"
     },
     {
       "key": "serve.3d-tiles-scene",
       "displayName": "3D Tiles Scene Serving",
       "category": "Serve",
       "edition": "Community",
-      "description": "Serve published 3D Tiles scene layers through the SceneServer surface. Scene ingest (CityGML/point cloud) is Enterprise-gated separately."
+      "description": "Serve published 3D Tiles scene layers through the SceneServer surface. Scene ingest (CityGML/point cloud) is Enterprise-gated separately.",
+      "status": "experimental"
     },
     {
       "key": "serve.elevation",
@@ -541,7 +617,7 @@
       "displayName": "FeatureServer Query",
       "category": "Serve",
       "edition": "Community",
-      "description": "Query and read features through the GeoServices REST FeatureServer surface (query, metadata, related records, domains, shared templates)."
+      "description": "Query and read features through the Esri GeoServices FeatureServer surface (query, metadata, related records, domains, shared templates)."
     },
     {
       "key": "serve.geoservices-geocodeserver",
@@ -555,21 +631,21 @@
       "displayName": "Geometry Service",
       "category": "Serve",
       "edition": "Community",
-      "description": "Server-side geometry operations (project, buffer, simplify, union, and related utilities) through the GeoServices GeometryServer surface."
+      "description": "Server-side geometry operations (project, buffer, simplify, union, and related utilities) through the Esri GeometryServer surface."
     },
     {
       "key": "serve.geoservices-imageserver",
       "displayName": "ImageServer",
       "category": "Serve",
       "edition": "Community",
-      "description": "Serve raster imagery and coverage metadata through the GeoServices REST ImageServer surface."
+      "description": "Serve raster imagery and coverage metadata through the Esri GeoServices ImageServer surface."
     },
     {
       "key": "serve.geoservices-mapserver",
       "displayName": "MapServer",
       "category": "Serve",
       "edition": "Community",
-      "description": "Serve map images, identify, and export through the GeoServices REST MapServer surface."
+      "description": "Serve map images, identify, and export through the Esri GeoServices MapServer surface."
     },
     {
       "key": "serve.geoservices-root",
@@ -583,14 +659,22 @@
       "displayName": "VectorTileServer",
       "category": "Serve",
       "edition": "Community",
-      "description": "Serve GeoServices vector tile services through the GeoServices VectorTileServer surface."
+      "description": "Serve Esri vector tile services through the GeoServices VectorTileServer surface."
+    },
+    {
+      "key": "serve.grpc",
+      "displayName": "gRPC (geospatial.v1)",
+      "category": "Serve",
+      "edition": "Community",
+      "description": "The geospatial.v1 gRPC surface — FeatureService, ProcessService, SpecService, SceneService, TileService and ElevationService — served natively over h2c on port 8081 and as gRPC-Web on 8080. Advertised as transport.grpc, transport.grpc-web and transport.native-grpc on the capability manifest, which are wire framings of this one capability."
     },
     {
       "key": "serve.i3s-scene",
       "displayName": "I3S Scene Serving",
       "category": "Serve",
-      "edition": "Community",
-      "description": "Serve published I3S scene layers GeoServices clients consume directly."
+      "edition": "Enterprise",
+      "description": "Serve I3S metadata previews through Enterprise-gated SceneServer handlers. Off by default: the routes return HTTP 404 until Capabilities:Experimental:serve.i3s-scene:Enabled=true; once enabled, unlicensed requests return HTTP 402.",
+      "status": "experimental"
     },
     {
       "key": "serve.odata",
@@ -604,14 +688,16 @@
       "displayName": "OGC API Coverages",
       "category": "Serve",
       "edition": "Community",
-      "description": "Serve coverage data through OGC API - Coverages."
+      "description": "Serve coverage data through OGC API - Coverages.",
+      "status": "preview"
     },
     {
       "key": "serve.ogc-api-edr",
       "displayName": "OGC API - EDR",
       "category": "Serve",
       "edition": "Community",
-      "description": "Query environmental data resources through OGC API - Environmental Data Retrieval."
+      "description": "Query environmental data resources through OGC API - Environmental Data Retrieval.",
+      "status": "preview"
     },
     {
       "key": "serve.ogc-api-features",
@@ -646,7 +732,8 @@
       "displayName": "OGC SensorThings API",
       "category": "Serve",
       "edition": "Community",
-      "description": "Query sensor observation data through OGC SensorThings API v1.1."
+      "description": "Query sensor observation data through OGC SensorThings API v1.1.",
+      "status": "preview"
     },
     {
       "key": "serve.stac",
@@ -654,6 +741,13 @@
       "category": "Serve",
       "edition": "Community",
       "description": "Search and browse spatiotemporal asset catalogs through the STAC API."
+    },
+    {
+      "key": "serve.terrain-quantized-mesh",
+      "displayName": "Quantized-Mesh Terrain",
+      "category": "Serve",
+      "edition": "Community",
+      "description": "Serve Cesium quantized-mesh-1.0 terrain tiles and layer.json metadata from elevation rasters."
     },
     {
       "key": "serve.vector-tiles",
@@ -688,7 +782,16 @@
       "displayName": "WMTS 1.0",
       "category": "Serve",
       "edition": "Community",
-      "description": "Serve pre-rendered tile pyramids through WMTS 1.0."
+      "description": "Serve pre-rendered tile pyramids through WMTS 1.0.",
+      "status": "preview"
+    },
+    {
+      "key": "serve.wps",
+      "displayName": "WPS 2.0",
+      "category": "Serve",
+      "edition": "Community",
+      "description": "Submit and poll processes through OGC WPS 2.0 (GetCapabilities, DescribeProcess, Execute, GetStatus, GetResult).",
+      "status": "preview"
     },
     {
       "key": "staticmap.high-dpi",
@@ -716,7 +819,8 @@
       "displayName": "Real-Time Feature Streams",
       "category": "Streaming",
       "edition": "Pro",
-      "description": "Subscribe to WebSocket and SSE feature-change streams with filters and replay cursors."
+      "description": "Subscribe to WebSocket and SSE feature-change streams with filters and replay cursors.",
+      "status": "experimental"
     },
     {
       "key": "styling.auto-suggest",
@@ -805,7 +909,7 @@
       {
         "assessKey": "scene-service",
         "capability": "serve.i3s-scene",
-        "note": "GeoServices SceneServer/Scene Layer Package fidelity maps to Honua's I3S scene serving; 3D Tiles (serve.3d-tiles-scene) is the OGC-native alternative."
+        "note": "Esri SceneServer/Scene Layer Package fidelity maps to Honua's I3S scene serving; 3D Tiles (serve.3d-tiles-scene) is the OGC-native alternative."
       },
       {
         "assessKey": "survey123",
@@ -828,6 +932,11 @@
       }
     ],
     "interop": [
+      {
+        "clientLane": "cli",
+        "protocol": "wcs",
+        "capability": "serve.wcs"
+      },
       {
         "clientLane": "js",
         "protocol": "featureserver",
@@ -889,6 +998,16 @@
         "capability": "serve.ogc-api-maps"
       },
       {
+        "clientLane": "js-cesium",
+        "protocol": "elevation",
+        "capability": "serve.elevation"
+      },
+      {
+        "clientLane": "js-cesium",
+        "protocol": "quantized-mesh",
+        "capability": "serve.terrain-quantized-mesh"
+      },
+      {
         "clientLane": "desktop-qgis",
         "protocol": "ogc-features",
         "capability": "serve.ogc-api-features"
@@ -909,12 +1028,12 @@
         "capability": "serve.wmts"
       },
       {
-        "clientLane": "desktop-gis",
+        "clientLane": "desktop-arcgis",
         "protocol": "featureserver",
         "capability": "serve.geoservices-featureserver"
       },
       {
-        "clientLane": "desktop-gis",
+        "clientLane": "desktop-arcgis",
         "protocol": "mapserver",
         "capability": "serve.geoservices-mapserver"
       },
@@ -927,11 +1046,46 @@
         "clientLane": "geoservices-rest-stub",
         "protocol": "mapserver",
         "capability": "serve.geoservices-mapserver"
+      },
+      {
+        "clientLane": "geoservices-rest-stub",
+        "protocol": "geocode-server",
+        "capability": "serve.geoservices-geocodeserver"
+      },
+      {
+        "clientLane": "geoservices-rest-stub",
+        "protocol": "geometry-service",
+        "capability": "serve.geoservices-geometry-service"
+      },
+      {
+        "clientLane": "geoservices-rest-stub",
+        "protocol": "image-server",
+        "capability": "serve.geoservices-imageserver"
+      },
+      {
+        "clientLane": "geoservices-rest-stub",
+        "protocol": "geoservices-root",
+        "capability": "serve.geoservices-root"
+      },
+      {
+        "clientLane": "geoservices-rest-stub",
+        "protocol": "vector-tile-server",
+        "capability": "serve.geoservices-vectortileserver"
+      },
+      {
+        "clientLane": "geoservices-rest-stub",
+        "protocol": "i3s",
+        "capability": "serve.i3s-scene"
       },
       {
         "clientLane": "cli",
         "protocol": "featureserver",
         "capability": "serve.geoservices-featureserver"
+      },
+      {
+        "clientLane": "cli",
+        "protocol": "mapserver",
+        "capability": "serve.geoservices-mapserver"
       },
       {
         "clientLane": "cli",
@@ -982,6 +1136,16 @@
         "clientLane": "bi-excel",
         "protocol": "odata",
         "capability": "serve.odata"
+      },
+      {
+        "clientLane": "py-owslib",
+        "protocol": "ogc-api-records",
+        "capability": "serve.ogc-api-records"
+      },
+      {
+        "clientLane": "py-pystac",
+        "protocol": "stac",
+        "capability": "serve.stac"
       }
     ],
     "geoservicesCompatMatrix": [

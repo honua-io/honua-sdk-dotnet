@@ -48,6 +48,11 @@ public sealed class HonuaConsoleShareContractException : Honua.Sdk.Abstractions.
     /// </summary>
     public string? ResponseBody { get; }
 
+    /// <summary>Normalized failure receipt classifying this Console Share contract failure.</summary>
+    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt =>
+        Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
+            Honua.Sdk.Abstractions.HonuaFailureKind.Unknown, "console_share_contract_violation");
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareContractException"/> class.
     /// </summary>

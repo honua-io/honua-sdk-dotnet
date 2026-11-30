@@ -55,7 +55,11 @@ public sealed class HonuaPortalException : Honua.Sdk.Abstractions.HonuaException
         PortalErrorCode = errorDetails?.PortalErrorCode;
         Details = errorDetails?.Details;
         ResponseBody = errorDetails?.ResponseBody;
-        FailureReceipt = errorDetails?.FailureReceipt;
+        FailureReceipt = errorDetails?.FailureReceipt
+            ?? Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus(
+                (int)statusCode,
+                errorDetails?.ResponseBody,
+                errorDetails?.PortalErrorCode?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         RetryAfter = errorDetails?.RetryAfter;
     }
 
@@ -67,6 +71,7 @@ public sealed class HonuaPortalException : Honua.Sdk.Abstractions.HonuaException
         : base(message, innerException)
     {
         StatusCode = statusCode;
+        FailureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode);
     }
 
     /// <summary>HTTP status code returned by the server, or the protocol error code mapped to an HTTP status.</summary>

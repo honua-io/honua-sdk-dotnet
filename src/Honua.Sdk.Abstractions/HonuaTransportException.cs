@@ -37,8 +37,13 @@ public sealed class HonuaTransportException : HonuaException
         : base(message, innerException)
     {
         HttpStatus = httpStatus;
+        FailureReceipt = HonuaFailureReceiptFactory.FromTransportFailure(httpStatus);
     }
 
     /// <inheritdoc />
     public override int? HttpStatus { get; }
+
+    /// <summary>Normalized failure receipt classifying this transport failure.</summary>
+    public override HonuaFailureReceipt? FailureReceipt { get; } =
+        HonuaFailureReceiptFactory.FromTransportFailure();
 }

@@ -2419,3 +2419,4 @@ static Honua.Sdk.Admin.Models.OpsServingLatencyProtocol.operator ==(Honua.Sdk.Ad
 virtual Honua.Sdk.Admin.Models.OpsProposalBase.EqualityContract.get -> System.Type!
 virtual Honua.Sdk.Admin.Models.OpsProposalBase.Equals(Honua.Sdk.Admin.Models.OpsProposalBase? other) -> bool
 virtual Honua.Sdk.Admin.Models.OpsProposalBase.PrintMembers(System.Text.StringBuilder! builder) -> bool
+override Honua.Sdk.Admin.Exceptions.HonuaAdminOperationException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

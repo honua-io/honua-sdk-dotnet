@@ -84,7 +84,7 @@ SOURCE_REPOSITORY = "honua-io/honua-sdk-dotnet"
 # Package availability is independent of this source inventory's per-capability
 # release history. Verified on nuget.org; keep the last verified version rather
 # than inferring publication from the working tree's version or release tags.
-PUBLISHED_VERSION = "2.2.0"
+PUBLISHED_VERSION = "5.3.0"
 # This inventory has not established each capability's first published version.
 # Retain the existing schema marker until that history is verified individually.
 UNRELEASED = "unreleased"
@@ -257,6 +257,16 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         ],
     },
     {
+        "key": "serve.grpc",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.Grpc.IHonuaGrpcClient",
+            "Honua.Sdk.Grpc.IHonuaGrpcFeatureClient",
+            "Honua.Sdk.Grpc.IFeatureReplicaPageClient",
+            "Honua.Sdk.Grpc.IHonuaProcessGrpcClient",
+        ],
+    },
+    {
         "key": "serve.ogc-api-coverages",
         "status": "covered",
         "entrypoints": [
@@ -275,10 +285,15 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
     },
     {
         "key": "serve.ogc-api-tiles",
-        "status": "covered",
+        "status": "partial",
         "entrypoints": [
             "Honua.Sdk.OgcFeatures.Tiles.IHonuaOgcTilesClient",
         ],
+        "note": (
+            "IHonuaOgcTilesClient ships in source under Honua.Sdk.OgcFeatures, "
+            "but OGC API Tiles is not supported or certified in the .NET SDK for "
+            "the 2026.1 release line (see README.md and docs/compatibility.md)."
+        ),
     },
     {
         "key": "serve.ogc-api-records",
@@ -296,14 +311,6 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": [
             "Honua.Sdk.Coverages.Wcs.IHonuaWcsClient",
             "Honua.Sdk.Coverages.Wcs.HonuaWcsClient",
-        ],
-    },
-    {
-        "key": "streaming.feature-subscriptions",
-        "status": "covered",
-        "entrypoints": [
-            "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient.SubscribeAsync",
-            "Honua.Sdk.Admin.IHonuaAdminStreamingOperationsClient",
         ],
     },
     {

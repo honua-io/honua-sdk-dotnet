@@ -81,7 +81,7 @@ public sealed class HonuaFailureReceipt
 }
 
 /// <summary>Creates normalized receipts at HTTP and gRPC terminal boundaries.</summary>
-public static class HonuaFailureReceiptFactory
+public static partial class HonuaFailureReceiptFactory
 {
     private static readonly HashSet<string> SensitiveMetadata =
         new(StringComparer.OrdinalIgnoreCase) { "authorization", "cookie", "set-cookie", "x-api-key" };
@@ -116,7 +116,7 @@ public static class HonuaFailureReceiptFactory
                 ?? (IsHttpRetryable(classificationStatus) || IsHttpRetryable((int)response.StatusCode)));
         TimeSpan? retryAfter = GetSeconds(source, "retryAfterSeconds") ?? ParseRetryAfter(response.Headers.RetryAfter);
         string? correlationId = GetString(source, "correlationId") ?? GetString(root, "correlationId") ??
-            FirstHeader(response.Headers, "X-Correlation-ID", "Honua-Request-Id", "X-Request-Id");
+            FirstHeader(response.Headers, "X-Correlation-ID", "Honua-Request-Id", "X-Request-Id", "Honua-Correlation-Id");
 
         return new HonuaFailureReceipt
         {

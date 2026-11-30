@@ -486,3 +486,4 @@ static Honua.Sdk.GeoServices.Portal.PortalAddress.TryParse(System.Uri? portalUrl
 static Honua.Sdk.GeoServices.Portal.PortalAddress.TryParse(string? portalUrl, out Honua.Sdk.GeoServices.Portal.PortalAddress? address) -> bool
 static Honua.Sdk.GeoServices.Portal.PortalAddress.operator !=(Honua.Sdk.GeoServices.Portal.PortalAddress? left, Honua.Sdk.GeoServices.Portal.PortalAddress? right) -> bool
 static Honua.Sdk.GeoServices.Portal.PortalAddress.operator ==(Honua.Sdk.GeoServices.Portal.PortalAddress? left, Honua.Sdk.GeoServices.Portal.PortalAddress? right) -> bool
+override Honua.Sdk.GeoServices.FeatureServer.Exceptions.HonuaFeatureServerResponseTooLargeException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

@@ -149,7 +149,7 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            throw CreateException(response.StatusCode, body);
+            throw CreateException(response, body);
         }
 
         try
@@ -163,18 +163,19 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
         }
     }
 
-    private static HonuaProcessesException CreateException(HttpStatusCode statusCode, string body)
+    private static HonuaProcessesException CreateException(HttpResponseMessage response, string body)
     {
         // RFC 7807 problem details via the shared Abstractions parser.
         var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
             body, "OGC API Processes request failed.", out var problem);
         return new HonuaProcessesException(
-            statusCode,
+            response.StatusCode,
             message,
             body,
             problem?.Type,
             problem?.Title,
-            problem?.Detail);
+            problem?.Detail)
+            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 
     private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);

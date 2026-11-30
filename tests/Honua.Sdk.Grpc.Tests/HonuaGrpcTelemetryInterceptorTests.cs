@@ -1,0 +1,192 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
+using Grpc.Core;
+using Grpc.Core.Interceptors;
+using Honua.Sdk.Abstractions;
+
+namespace Honua.Sdk.Grpc.Tests;
+
+public sealed class HonuaGrpcTelemetryInterceptorTests
+{
+    private static readonly Method<string, string> UnaryMethod = new(
+        MethodType.Unary,
+        "geospatial.v1.FeatureService",
+        "QueryFeatures",
+        Marshallers.StringMarshaller,
+        Marshallers.StringMarshaller);
+
+    private static readonly Method<string, string> StreamMethod = new(
+        MethodType.ServerStreaming,
+        "geospatial.v1.FeatureService",
+        "QueryFeaturesStream",
+        Marshallers.StringMarshaller,
+        Marshallers.StringMarshaller);
+
+    [Fact]
+    public async Task AsyncUnaryCall_Success_EmitsSpanAndDurationMetric()
+    {
+        List<Activity> activities = [];
+        List<double> durations = [];
+        using ActivityListener activityListener = CreateActivityListener(activities);
+        using MeterListener meterListener = CreateMeterListener(durations, []);
+
+        ClientInterceptorContext<string, string> context = new(UnaryMethod, "localhost", new CallOptions());
+        using AsyncUnaryCall<string> call = HonuaGrpcTelemetryInterceptor.Instance.AsyncUnaryCall(
+            "req",
+            context,
+            (_, _) => new AsyncUnaryCall<string>(
+                Task.FromResult("ok"),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        string result = await call.ResponseAsync;
+        Assert.Equal("ok", result);
+
+        Activity span = Assert.Single(activities, a => a.OperationName == "honua.grpc /geospatial.v1.FeatureService/QueryFeatures");
+        Assert.Equal("grpc", span.GetTagItem("rpc.system"));
+        Assert.Equal("geospatial.v1.FeatureService", span.GetTagItem("rpc.service"));
+        Assert.Equal("QueryFeatures", span.GetTagItem("rpc.method"));
+        Assert.Equal(0, span.GetTagItem("rpc.grpc.status_code"));
+        Assert.NotEmpty(durations);
+    }
+
+    [Fact]
+    public async Task AsyncUnaryCall_RpcError_MarksSpanErrorAndIncrementsErrorCounter()
+    {
+        List<Activity> activities = [];
+        List<string> errors = [];
+        using ActivityListener activityListener = CreateActivityListener(activities);
+        using MeterListener meterListener = CreateMeterListener([], errors);
+
+        ClientInterceptorContext<string, string> context = new(UnaryMethod, "localhost", new CallOptions());
+        using AsyncUnaryCall<string> call = HonuaGrpcTelemetryInterceptor.Instance.AsyncUnaryCall(
+            "req",
+            context,
+            (_, _) => new AsyncUnaryCall<string>(
+                Task.FromException<string>(new RpcException(new Status(StatusCode.Unavailable, "down"))),
+                Task.FromResult(new Metadata()),
+                () => new Status(StatusCode.Unavailable, "down"),
+                () => new Metadata(),
+                () => { }));
+
+        await Assert.ThrowsAsync<RpcException>(() => call.ResponseAsync);
+
+        Activity span = Assert.Single(activities, a => a.OperationName == "honua.grpc /geospatial.v1.FeatureService/QueryFeatures");
+        Assert.Equal(ActivityStatusCode.Error, span.Status);
+        Assert.Equal("Unavailable", span.GetTagItem("error.type"));
+        Assert.Contains("Unavailable", errors);
+    }
+
+    [Fact]
+    public async Task AsyncServerStreamingCall_EmitsSpanAcrossStreamLifecycle()
+    {
+        List<Activity> activities = [];
+        List<double> durations = [];
+        using ActivityListener activityListener = CreateActivityListener(activities);
+        using MeterListener meterListener = CreateMeterListener(durations, []);
+
+        ClientInterceptorContext<string, string> context = new(StreamMethod, "localhost", new CallOptions());
+        using AsyncServerStreamingCall<string> call = HonuaGrpcTelemetryInterceptor.Instance.AsyncServerStreamingCall(
+            "req",
+            context,
+            (_, _) => new AsyncServerStreamingCall<string>(
+                new SingleItemStreamReader("page-1"),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        Assert.True(await call.ResponseStream.MoveNext(CancellationToken.None));
+        Assert.Equal("page-1", call.ResponseStream.Current);
+        Assert.False(await call.ResponseStream.MoveNext(CancellationToken.None));
+
+        Activity span = Assert.Single(activities, a => a.OperationName == "honua.grpc /geospatial.v1.FeatureService/QueryFeaturesStream");
+        Assert.Equal(0, span.GetTagItem("rpc.grpc.status_code"));
+        Assert.NotEmpty(durations);
+    }
+
+    private static ActivityListener CreateActivityListener(List<Activity> activities)
+    {
+        ActivityListener listener = new()
+        {
+            ShouldListenTo = source => source.Name == HonuaTelemetry.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activities.Add,
+        };
+        ActivitySource.AddActivityListener(listener);
+        return listener;
+    }
+
+    private static MeterListener CreateMeterListener(List<double> durations, List<string> errors)
+    {
+        MeterListener listener = new()
+        {
+            InstrumentPublished = (instrument, meterListener) =>
+            {
+                if (instrument.Meter.Name == HonuaTelemetry.MeterName)
+                {
+                    meterListener.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<double>((inst, value, tags, _) =>
+        {
+            if (inst.Name == HonuaTelemetry.RequestDurationMetricName && HasTag(tags, "honua.sdk.protocol", "grpc"))
+            {
+                durations.Add(value);
+            }
+        });
+        listener.SetMeasurementEventCallback<long>((inst, _, tags, _) =>
+        {
+            if (inst.Name == HonuaTelemetry.RequestErrorsMetricName && HasTag(tags, "honua.sdk.protocol", "grpc"))
+            {
+                foreach (KeyValuePair<string, object?> tag in tags)
+                {
+                    if (tag.Key == "error.type" && tag.Value is string errorType)
+                    {
+                        errors.Add(errorType);
+                    }
+                }
+            }
+        });
+        listener.Start();
+        return listener;
+    }
+
+    private static bool HasTag(ReadOnlySpan<KeyValuePair<string, object?>> tags, string key, string expected)
+    {
+        foreach (KeyValuePair<string, object?> tag in tags)
+        {
+            if (tag.Key == key && string.Equals(tag.Value as string, expected, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private sealed class SingleItemStreamReader(string item) : IAsyncStreamReader<string>
+    {
+        private bool _yielded;
+
+        public string Current { get; private set; } = string.Empty;
+
+        public Task<bool> MoveNext(CancellationToken cancellationToken)
+        {
+            if (_yielded)
+            {
+                return Task.FromResult(false);
+            }
+
+            _yielded = true;
+            Current = item;
+            return Task.FromResult(true);
+        }
+    }
+}

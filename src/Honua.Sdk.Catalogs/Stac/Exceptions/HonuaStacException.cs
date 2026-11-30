@@ -77,6 +77,11 @@ public sealed class HonuaStacException : Honua.Sdk.Abstractions.HonuaException
     /// </summary>
     public string? ResponseBody { get; }
 
+    private Honua.Sdk.Abstractions.HonuaFailureReceipt _failureReceipt;
+
+    /// <summary>Normalized machine failure receipt captured from the HTTP response.</summary>
+    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt => _failureReceipt;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStacException"/> class.
     /// </summary>
@@ -94,6 +99,7 @@ public sealed class HonuaStacException : Honua.Sdk.Abstractions.HonuaException
         ProblemType = problemType;
         ProblemTitle = problemTitle;
         ProblemDetail = problemDetail;
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, responseBody);
     }
 
     /// <summary>
@@ -108,5 +114,12 @@ public sealed class HonuaStacException : Honua.Sdk.Abstractions.HonuaException
     {
         StatusCode = statusCode;
         ResponseBody = responseBody;
+        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, responseBody);
+    }
+
+    internal HonuaStacException WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceipt receipt)
+    {
+        _failureReceipt = receipt;
+        return this;
     }
 }

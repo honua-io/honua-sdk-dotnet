@@ -54,7 +54,7 @@
       href: release.md
     - name: Public API approval
       href: public-api-approval.md
-    - name: Planned 2.0 API cleanup
+    - name: Planned 6.0.0 API cleanup
       href: migration-2.0.md
     - name: Compatibility
       href: compatibility.md

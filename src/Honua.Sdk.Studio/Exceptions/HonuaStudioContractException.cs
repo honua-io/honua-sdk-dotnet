@@ -48,6 +48,11 @@ public sealed class HonuaStudioContractException : Honua.Sdk.Abstractions.HonuaE
     /// </summary>
     public string? ResponseBody { get; }
 
+    /// <summary>Normalized failure receipt classifying this Studio contract failure.</summary>
+    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt =>
+        Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
+            Honua.Sdk.Abstractions.HonuaFailureKind.Unknown, "studio_contract_violation");
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioContractException"/> class.
     /// </summary>

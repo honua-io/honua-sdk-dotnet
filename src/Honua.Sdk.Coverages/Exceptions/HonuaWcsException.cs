@@ -20,6 +20,8 @@ public sealed record HonuaWcsErrorDetails
 
     /// <summary>Inner exception that caused the failure, if any.</summary>
     public Exception? InnerException { get; init; }
+
+    internal HonuaFailureReceipt? FailureReceipt { get; init; }
 }
 
 /// <summary>Exception thrown when an OGC WCS 2.0 request fails.</summary>
@@ -54,6 +56,8 @@ public sealed class HonuaWcsException : HonuaException
         ResponseBody = details?.ResponseBody;
         ExceptionCode = details?.ExceptionCode;
         Locator = details?.Locator;
+        FailureReceipt = details?.FailureReceipt
+            ?? HonuaFailureReceiptFactory.FromOwsStatus((int)statusCode, details?.ResponseBody, details?.ExceptionCode);
     }
 
     /// <summary>HTTP status code returned by the server.</summary>
@@ -61,6 +65,9 @@ public sealed class HonuaWcsException : HonuaException
 
     /// <summary>Normalized HTTP status code for this failure.</summary>
     public override int? HttpStatus => (int)StatusCode;
+
+    /// <summary>Normalized machine failure receipt captured from the WCS response.</summary>
+    public override HonuaFailureReceipt? FailureReceipt { get; }
 
     /// <summary>RFC 7807 problem details synthesized from this failure.</summary>
     public override HonuaProblemDetails? ProblemDetails =>

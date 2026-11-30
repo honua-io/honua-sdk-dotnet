@@ -70,7 +70,7 @@ public sealed partial class HonuaProcessesClient
 
             if (!response.IsSuccessStatusCode)
             {
-                throw CreateException(response.StatusCode,
+                throw CreateException(response,
                     await response.Content.ReadAsStringAsync(deadline.Token).ConfigureAwait(false));
             }
 
@@ -181,7 +181,7 @@ public sealed partial class HonuaProcessesClient
     {
         if (!response.IsSuccessStatusCode)
         {
-            throw CreateException(response.StatusCode,
+            throw CreateException(response,
                 await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
         }
 

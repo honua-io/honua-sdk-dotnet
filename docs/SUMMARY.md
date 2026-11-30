@@ -35,7 +35,7 @@
 * [Compatibility policy](compatibility.md)
 * [Contracts Honua Console depends on](console-client-contracts.md)
 * [Metadata and catalog parity](metadata-catalog-parity.md)
-* [Compatibility debt carried into 2.0](migration-2.0.md)
+* [Compatibility debt carried into 6.0](migration-2.0.md)
 * [Plugin contracts](plugin-contracts.md)
 * [Source facade](source-facade.md)
 * [Spec and workspace contracts](spec-workspace-contracts.md)

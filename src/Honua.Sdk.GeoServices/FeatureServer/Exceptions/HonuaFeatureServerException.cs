@@ -104,7 +104,11 @@ public sealed class HonuaFeatureServerException : Honua.Sdk.Abstractions.HonuaEx
         ResponseBody = responseBody;
         GeoServicesErrorCode = geoServicesErrorCode;
         Details = details;
-        FailureReceipt = failureReceipt;
+        FailureReceipt = failureReceipt
+            ?? Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus(
+                (int)statusCode,
+                responseBody,
+                geoServicesErrorCode?.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -119,5 +123,6 @@ public sealed class HonuaFeatureServerException : Honua.Sdk.Abstractions.HonuaEx
     {
         StatusCode = statusCode;
         ResponseBody = responseBody;
+        FailureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, responseBody);
     }
 }

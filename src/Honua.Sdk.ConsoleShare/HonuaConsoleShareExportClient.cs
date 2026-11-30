@@ -265,7 +265,7 @@ public sealed class HonuaConsoleShareExportClient : IHonuaConsoleShareExportClie
 
         if (!response.IsSuccessStatusCode)
         {
-            throw CreateApiException(response.StatusCode, body);
+            throw CreateApiException(response, body);
         }
 
         T? value;
@@ -295,7 +295,7 @@ public sealed class HonuaConsoleShareExportClient : IHonuaConsoleShareExportClie
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            throw CreateApiException(response.StatusCode, body);
+            throw CreateApiException(response, body);
         }
     }
 
@@ -305,15 +305,18 @@ public sealed class HonuaConsoleShareExportClient : IHonuaConsoleShareExportClie
         return new StringContent(json, Encoding.UTF8, "application/json");
     }
 
-    private static HonuaConsoleShareApiException CreateApiException(HttpStatusCode statusCode, string body)
+    private static HonuaConsoleShareApiException CreateApiException(HttpResponseMessage response, string body)
     {
+        var receipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body);
         if (TryParseProblem(body, out var problem) && problem is not null)
         {
             var message = problem.Detail ?? problem.Title ?? "Console Share export API request failed.";
-            return new HonuaConsoleShareApiException(statusCode, message, body, problem.Title, problem.Detail);
+            return new HonuaConsoleShareApiException(response.StatusCode, message, body, problem.Title, problem.Detail)
+                .WithFailureReceipt(receipt);
         }
 
-        return new HonuaConsoleShareApiException(statusCode, "Console Share export API request failed.", body);
+        return new HonuaConsoleShareApiException(response.StatusCode, "Console Share export API request failed.", body)
+            .WithFailureReceipt(receipt);
     }
 
     private static bool TryParseProblem(string body, out ConsoleShareProblem? problem)

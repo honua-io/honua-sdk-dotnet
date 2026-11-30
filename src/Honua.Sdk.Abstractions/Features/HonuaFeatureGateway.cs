@@ -9,10 +9,11 @@ namespace Honua.Sdk.Abstractions.Features;
 /// that advertises support for it.
 /// </summary>
 /// <remarks>
-/// Attachment operations resolve over the first attachment-capable provider (for
-/// example the GeoServices FeatureServer client) even when the primary feature
-/// transport is gRPC, which exposes no attachment RPCs (native gRPC parity is
-/// tracked in geospatial-grpc#43). Query operations run on the
+/// Attachment operations resolve over the first attachment-capable provider that
+/// advertises the requested operation — for example, gRPC <c>FeatureService</c>
+/// exposes list, add, update, and delete attachment RPCs, while operations it does
+/// not advertise (such as direct attachment download) route to the next capable
+/// provider such as GeoServices FeatureServer. Query operations run on the
 /// primary provider unless the request needs a facet — a provider-neutral time
 /// filter or a grouped-statistics <c>having</c> clause — the primary provider does
 /// not advertise, in which case the gateway transparently routes the query to a
