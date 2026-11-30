@@ -71,6 +71,45 @@ await foreach (var page in client.GetItemsPagesAsync(
 }
 ```
 
+### Columnar results
+
+**Design decision (stream-only):** `Honua.Sdk.OgcFeatures` delivers GeoParquet (`OgcFeaturesFormat.Parquet`, `f=parquet`) and GeoArrow IPC (`OgcFeaturesFormat.Arrow`, `f=arrow`) as validated raw streams via `GetItemsStreamAsync(...)` (or raw `HttpResponseMessage` via `GetItemsRawAsync(...)`) rather than decoding them into `Apache.Arrow.RecordBatch` inside the SDK. Decoding is intentionally left to the caller's chosen analytics reader (`Apache.Arrow`, `ParquetSharp`, `Parquet.Net`, `DuckDB.NET`, or direct file/object-storage streaming).
+
+**Rationale:**
+- **AOT & trim safety:** `Honua.Sdk.OgcFeatures` ships with `IsAotCompatible=true` and `IsTrimmable=true` and is gated in CI by trimmed Blazor WebAssembly publish checks (`browser-trim.yml`). `Parquet.Net` relies on runtime reflection/expression compilation that breaks trimming/AOT, while `ParquetSharp` ships glibc native C++ binaries (`ParquetSharpNative`) that cannot run in Blazor WebAssembly, musl/Alpine, or mobile runtimes.
+- **Dependency weight & API stability:** Taking `Apache.Arrow` + a Parquet codec directly on `Honua.Sdk.OgcFeatures` would add multi-megabyte managed/native dependencies to every OGC Features and `Honua.Sdk` umbrella consumer and couple the SDK's SemVer public surface to third-party Arrow package major versions.
+- **Zero-copy warehouse pipelines:** Callers exporting or querying warehouse tables (Snowflake, Databricks, Redshift, PostGIS) can pipe the response-owning `Stream` straight to disk, DuckDB, or their preferred Arrow/Parquet decoder without extra buffering.
+
+`GetItemsStreamAsync` negotiates both `f=parquet`/`f=arrow` and the matching `Accept` header, maps non-2xx responses (including RFC 7807 Problem Details) to `HonuaOgcFeaturesException`, and verifies that the response `Content-Type` is a Parquet or Arrow media type before returning a response-owning `Stream`.
+
+```csharp
+using Honua.Sdk.OgcFeatures;
+using Honua.Sdk.OgcFeatures.Models;
+
+// Stream a filtered warehouse collection as GeoParquet without buffering in memory.
+await using var parquetStream = await client.GetItemsStreamAsync(
+    "warehouse_parcels",
+    new OgcItemsParams
+    {
+        Format = OgcFeaturesFormat.Parquet,
+        Bbox = [-105.3, 39.9, -105.1, 40.1],
+        Filter = "assessed_value > 500000",
+        FilterLang = "cql2-text",
+        Properties = "parcel_id,assessed_value,geometry",
+    },
+    cancellationToken);
+
+await using var outputFile = File.Create("warehouse_parcels.parquet");
+await parquetStream.CopyToAsync(outputFile, cancellationToken);
+
+// Or request an Arrow IPC stream (GeoArrow) and hand it directly to Apache.Arrow / DuckDB.
+await using var arrowStream = await client.GetItemsStreamAsync(
+    "warehouse_parcels",
+    OgcFeaturesFormat.Arrow,
+    cancellationToken);
+// Pass arrowStream to your Arrow IPC reader (for example Apache.Arrow.Ipc.ArrowStreamReader).
+```
+
 ### WFS 2.0
 
 ```csharp
