@@ -21,7 +21,9 @@
             "src/Honua.Sdk.OgcFeatures/Honua.Sdk.OgcFeatures.csproj",
             "src/Honua.Sdk.Catalogs/Honua.Sdk.Catalogs.csproj",
             "src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj",
-            "src/Honua.Sdk.Arrow/Honua.Sdk.Arrow.csproj"
+            "src/Honua.Sdk.Arrow/Honua.Sdk.Arrow.csproj",
+            "src/Honua.Sdk.Cog/Honua.Sdk.Cog.csproj",
+            "src/Honua.Sdk.AI/Honua.Sdk.AI.csproj"
           ]
         }
       ],

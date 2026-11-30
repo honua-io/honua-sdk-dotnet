@@ -59,6 +59,8 @@ per-package `AddHonua*` extensions remain available unchanged.
 │                          traffic / open-data DCAT+STAC)           │
 │  Honua.Sdk.Scenes    (scene metadata, render endpoints)           │
 │  Honua.Sdk.Coverages (OGC API Coverages + WCS 2.0 raster client)  │
+│  Honua.Sdk.Cog       (managed COG tiles + bounded Range session)  │
+│  Honua.Sdk.AI        (M.E.AI AIFunction + MCP tools & safety)     │
 └───────────────────────────────────────────────────────────────────┘
 
            ┌──────────────────────────────┬──────────────────────────┐
@@ -89,6 +91,8 @@ per-package `AddHonua*` extensions remain available unchanged.
 | Discover or resolve scenes / offline scene packages | `Honua.Sdk.Scenes` |
 | Read raster coverages over OGC API Coverages or WCS 2.0.1 | `Honua.Sdk.Coverages` |
 | Stream Apache Arrow record batches from OGC Features or GeoServices | `Honua.Sdk.Arrow` (opt-in) |
+| Read Cloud-Optimized GeoTIFF (COG) tiles or bounded HTTP Range windows | `Honua.Sdk.Cog` |
+| Expose Honua tools to `Microsoft.Extensions.AI` or MCP hosts with safety guardrails | `Honua.Sdk.AI` |
 | Perform CRS transforms, planar predicates, geofence evaluation | `Honua.Sdk.Geometry` |
 | Build offline sync (push/pull, conflicts, manifests) | `Honua.Sdk.Offline` (offline contracts ship in `Honua.Sdk.Abstractions`) |
 | Define / validate field forms, run record workflows | `Honua.Sdk.Field` |

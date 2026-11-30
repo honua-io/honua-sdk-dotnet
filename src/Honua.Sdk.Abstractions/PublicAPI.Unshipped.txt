@@ -164,6 +164,72 @@ Honua.Sdk.Abstractions.Console.Share.HonuaOpenDataEligibility.ItemType.get -> Ho
 Honua.Sdk.Offline.Abstractions.IOfflineChangeJournal.MarkUploadedAsync(string! operationId, Honua.Sdk.Abstractions.Features.FeatureEditResponse! response, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Honua.Sdk.Abstractions.Features.IHonuaIdempotentFeatureEditClient
 Honua.Sdk.Abstractions.Features.IHonuaIdempotentFeatureEditClient.ApplyIdempotentEditsAsync(Honua.Sdk.Abstractions.Features.FeatureEditRequest! request, string! idempotencyKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Features.FeatureEditResponse!>!
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionApiException
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionApiException.HonuaActorSessionApiException(Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome! outcome, System.Exception? innerException = null) -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionApiException.Status.get -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient.GetSessionAsync(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession!>!
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient.HonuaActorSessionClient(System.Net.Http.HttpClient! httpClient) -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient.TryGetSessionAsync(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome!>!
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.<Clone>$() -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome!
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.Equals(Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome? other) -> bool
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.FailureReceipt.init -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.HonuaActorSessionOutcome() -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.HttpStatus.get -> int?
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.HttpStatus.init -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.IsVerified.get -> bool
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.Message.get -> string?
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.Message.init -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.Session.get -> Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession?
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.Session.init -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.Status.get -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.Status.init -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.<Clone>$() -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest!
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.AccessToken.get -> string?
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.AccessToken.init -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.Equals(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? other) -> bool
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.HonuaActorSessionRequest() -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.TokenScheme.get -> string!
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.TokenScheme.init -> void
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus.Forbidden = 2 -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus.MalformedResponse = 4 -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus.Unauthorized = 1 -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus.Unavailable = 3 -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus
+Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus.Verified = 0 -> Honua.Sdk.Abstractions.Auth.HonuaActorSessionStatus
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.<Clone>$() -> Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession!
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.ActorId.get -> string!
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.ActorId.init -> void
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.Equals(Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? other) -> bool
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.HasPersonalActor.get -> bool
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.HonuaAuthenticatedActorSession() -> void
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.PersonalActorId.get -> string?
+Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.PersonalActorId.init -> void
+Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient
+Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient.GetSessionAsync(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession!>!
+Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient.TryGetSessionAsync(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome!>!
+override Honua.Sdk.Abstractions.Auth.HonuaActorSessionApiException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Abstractions.Auth.HonuaActorSessionApiException.HttpStatus.get -> int?
+override Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.Equals(object? obj) -> bool
+override Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.GetHashCode() -> int
+override Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.ToString() -> string!
+override Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.GetHashCode() -> int
+override Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.ToString() -> string!
+override Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.Equals(object? obj) -> bool
+override Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.GetHashCode() -> int
+override Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.ToString() -> string!
+static Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient.ResolveSessionUri(System.Uri! baseAddress) -> System.Uri!
+static Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.operator !=(Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome? left, Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome? right) -> bool
+static Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome.operator ==(Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome? left, Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome? right) -> bool
+static Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.operator !=(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? left, Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? right) -> bool
+static Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.operator ==(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? left, Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? right) -> bool
+static Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.operator !=(Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? left, Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? right) -> bool
+static Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.operator ==(Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? left, Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? right) -> bool
 override Honua.Sdk.Abstractions.HonuaConfigurationException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Abstractions.HonuaTransportException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 static Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(Honua.Sdk.Abstractions.HonuaFailureKind kind, string? code = null, int? transportStatus = null) -> Honua.Sdk.Abstractions.HonuaFailureReceipt!

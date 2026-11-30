@@ -1,0 +1,214 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Buffers.Binary;
+using Honua.Sdk.Cog.Exceptions;
+using Honua.Sdk.Cog.Models;
+
+namespace Honua.Sdk.Cog.Internal;
+
+internal static class CogTiffGeoMetadata
+{
+    internal const int TagImageWidth = 256;
+    internal const int TagImageLength = 257;
+    internal const int TagBitsPerSample = 258;
+    internal const int TagCompression = 259;
+    internal const int TagPhotometric = 262;
+    internal const int TagSamplesPerPixel = 277;
+    internal const int TagPlanarConfiguration = 284;
+    internal const int TagPredictor = 317;
+    internal const int TagTileWidth = 322;
+    internal const int TagTileLength = 323;
+    internal const int TagTileOffsets = 324;
+    internal const int TagTileByteCounts = 325;
+    internal const int TagSampleFormat = 339;
+    internal const int TagModelPixelScale = 33550;
+    internal const int TagModelTiepoint = 33922;
+    internal const int TagModelTransformation = 34264;
+    internal const int TagGeoKeyDirectory = 34735;
+    internal const int TagGdalNoData = 42113;
+
+    internal static (int Bits, int SampleFormat, string PixelType) ResolvePixelType(
+        TiffHeader header,
+        Dictionary<int, TiffTagValue> primary)
+    {
+        var bits = FirstInt(primary, TagBitsPerSample, 8);
+        var sampleFormat = FirstInt(primary, TagSampleFormat, 1);
+        var pixelType = (sampleFormat, bits) switch
+        {
+            (1, 8) => "uint8",
+            (2, 8) => "int8",
+            (1, 16) => "uint16",
+            (2, 16) => "int16",
+            (1, 32) => "uint32",
+            (2, 32) => "int32",
+            (3, 32) => "float32",
+            (3, 64) => "float64",
+            _ => throw new HonuaCogException(
+                "unsupported-sample-type",
+                $"Unsupported TIFF sample layout (sampleFormat={sampleFormat}, bitsPerSample={bits})."),
+        };
+
+        if (header.Order == ByteOrder.BigEndian && bits > 8)
+        {
+            throw new HonuaCogException(
+                "unsupported-sample-type",
+                "Big-endian multi-byte COG samples are not supported for direct client-side decoding.");
+        }
+
+        return (bits, sampleFormat, pixelType);
+    }
+
+    internal static int? ParseSrid(Dictionary<int, TiffTagValue> tags)
+    {
+        if (!tags.TryGetValue(TagGeoKeyDirectory, out var val) || val.Integers is not { Length: >= 4 } keys)
+        {
+            return null;
+        }
+
+        int? projected = null;
+        int? geographic = null;
+        var count = (int)keys[3];
+        for (var i = 0; i < count; i++)
+        {
+            var idx = 4 + (i * 4);
+            if (idx + 3 >= keys.Length)
+            {
+                break;
+            }
+
+            if (keys[idx + 1] != 0 || keys[idx + 3] == 32767)
+            {
+                continue;
+            }
+
+            if (keys[idx] == 3072)
+            {
+                projected = (int)keys[idx + 3];
+            }
+            else if (keys[idx] == 2048)
+            {
+                geographic = (int)keys[idx + 3];
+            }
+        }
+
+        return projected ?? geographic;
+    }
+
+    internal static CogGeoTransform? ParseGeoTransform(Dictionary<int, TiffTagValue> tags)
+    {
+        if (tags.TryGetValue(TagModelTransformation, out var matrixVal) && matrixVal.Doubles is { Length: >= 16 } m)
+        {
+            return new CogGeoTransform
+            {
+                OriginX = m[3],
+                PixelWidth = m[0],
+                RotationX = m[1],
+                OriginY = m[7],
+                RotationY = m[4],
+                PixelHeight = m[5],
+            };
+        }
+
+        if (tags.TryGetValue(TagModelPixelScale, out var scaleVal) && scaleVal.Doubles is { Length: >= 2 } s &&
+            tags.TryGetValue(TagModelTiepoint, out var tieVal) && tieVal.Doubles is { Length: >= 6 } t &&
+            s[0] > 0 && s[1] > 0)
+        {
+            return new CogGeoTransform
+            {
+                OriginX = t[3] - (t[0] * s[0]),
+                PixelWidth = s[0],
+                RotationX = 0.0,
+                OriginY = t[4] + (t[1] * s[1]),
+                RotationY = 0.0,
+                PixelHeight = -s[1],
+            };
+        }
+
+        return null;
+    }
+
+    internal static CogBounds? ComputeBounds(CogGeoTransform? gt, int width, int height)
+    {
+        if (gt is null || width <= 0 || height <= 0)
+        {
+            return null;
+        }
+
+        var x2 = gt.OriginX + (gt.PixelWidth * width);
+        var y2 = gt.OriginY + (gt.PixelHeight * height);
+        return new CogBounds
+        {
+            MinX = Math.Min(gt.OriginX, x2),
+            MinY = Math.Min(gt.OriginY, y2),
+            MaxX = Math.Max(gt.OriginX, x2),
+            MaxY = Math.Max(gt.OriginY, y2),
+        };
+    }
+
+    internal static CogOverviewLevel[] BuildOverviews(List<Dictionary<int, TiffTagValue>> ifds)
+    {
+        var levels = new List<CogOverviewLevel>(ifds.Count);
+        for (var i = 0; i < ifds.Count; i++)
+        {
+            var tags = ifds[i];
+            var tw = FirstInt(tags, TagTileWidth, 0);
+            var th = FirstInt(tags, TagTileLength, 0);
+            if (tw <= 0 || th <= 0)
+            {
+                continue;
+            }
+
+            levels.Add(new CogOverviewLevel
+            {
+                Index = i,
+                Width = FirstInt(tags, TagImageWidth, 0),
+                Height = FirstInt(tags, TagImageLength, 0),
+                TileWidth = tw,
+                TileHeight = th,
+                TileOffsets = tags.TryGetValue(TagTileOffsets, out var off) && off.Integers is not null ? off.Integers : [],
+                TileByteCounts = tags.TryGetValue(TagTileByteCounts, out var cnt) && cnt.Integers is not null ? cnt.Integers : [],
+            });
+        }
+
+        return [.. levels];
+    }
+
+    internal static int FirstInt(Dictionary<int, TiffTagValue> tags, int tag, int fallback)
+        => tags.TryGetValue(tag, out var value) && value.Integers is { Length: > 0 } ints ? (int)ints[0] : fallback;
+
+    internal static string MapCompressionName(int code) => code switch
+    {
+        1 => "NONE",
+        5 => "LZW",
+        6 or 7 => "JPEG",
+        8 or 32946 => "DEFLATE",
+        50000 => "ZSTD",
+        50001 => "WEBP",
+        _ => $"UNKNOWN({code})",
+    };
+
+    internal static ushort ReadUInt16(ReadOnlySpan<byte> s, ByteOrder order)
+        => order == ByteOrder.LittleEndian ? BinaryPrimitives.ReadUInt16LittleEndian(s) : BinaryPrimitives.ReadUInt16BigEndian(s);
+
+    internal static short ReadInt16(ReadOnlySpan<byte> s, ByteOrder order)
+        => order == ByteOrder.LittleEndian ? BinaryPrimitives.ReadInt16LittleEndian(s) : BinaryPrimitives.ReadInt16BigEndian(s);
+
+    internal static uint ReadUInt32(ReadOnlySpan<byte> s, ByteOrder order)
+        => order == ByteOrder.LittleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(s) : BinaryPrimitives.ReadUInt32BigEndian(s);
+
+    internal static int ReadInt32(ReadOnlySpan<byte> s, ByteOrder order)
+        => order == ByteOrder.LittleEndian ? BinaryPrimitives.ReadInt32LittleEndian(s) : BinaryPrimitives.ReadInt32BigEndian(s);
+
+    internal static ulong ReadUInt64(ReadOnlySpan<byte> s, ByteOrder order)
+        => order == ByteOrder.LittleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(s) : BinaryPrimitives.ReadUInt64BigEndian(s);
+
+    internal static long ReadInt64(ReadOnlySpan<byte> s, ByteOrder order)
+        => order == ByteOrder.LittleEndian ? BinaryPrimitives.ReadInt64LittleEndian(s) : BinaryPrimitives.ReadInt64BigEndian(s);
+
+    internal static float ReadSingle(ReadOnlySpan<byte> s, ByteOrder order)
+        => order == ByteOrder.LittleEndian ? BinaryPrimitives.ReadSingleLittleEndian(s) : BinaryPrimitives.ReadSingleBigEndian(s);
+
+    internal static double ReadDouble(ReadOnlySpan<byte> s, ByteOrder order)
+        => order == ByteOrder.LittleEndian ? BinaryPrimitives.ReadDoubleLittleEndian(s) : BinaryPrimitives.ReadDoubleBigEndian(s);
+}

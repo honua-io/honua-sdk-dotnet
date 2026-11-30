@@ -1,0 +1,347 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Text.Json;
+using Honua.Sdk.Abstractions.Scenes;
+using Honua.Sdk.GeoServices.FeatureServer.Models;
+using Honua.Sdk.GeoServices.Portal.Models;
+
+namespace Honua.Sdk.AI.Internal;
+
+internal readonly record struct DispatchOutcome
+{
+    public required JsonElement Data { get; init; }
+
+    public bool Truncated { get; init; }
+}
+
+internal sealed record DispatchContext(HonuaAgentClients Clients, int MaxFeatures);
+
+internal static class HonuaToolDispatch
+{
+    private const int DefaultSearchNum = 25;
+    private const double DefaultGpTimeoutSeconds = 120.0;
+
+    internal static Task<DispatchOutcome> DispatchAsync(
+        DispatchContext ctx,
+        (string ToolName, IReadOnlyDictionary<string, JsonElement> Arguments) call,
+        CancellationToken cancellationToken) => call.ToolName switch
+        {
+            "honua_query_features" => QueryFeaturesAsync(ctx, call.Arguments, cancellationToken),
+            "honua_describe_layer" => DescribeLayerAsync(ctx, call.Arguments, cancellationToken),
+            "honua_list_scenes" => ListScenesAsync(ctx, call.Arguments, cancellationToken),
+            "honua_resolve_scene" => ResolveSceneAsync(ctx, call.Arguments, cancellationToken),
+            "honua_portal_search" => PortalSearchAsync(ctx, call.Arguments, cancellationToken),
+            "honua_gp_list_processes" => ListProcessesAsync(ctx, cancellationToken),
+            "honua_gp_execute" => ExecuteProcessAsync(ctx, call.Arguments, cancellationToken),
+            "honua_admin_diagnostics" => AdminDiagnosticsAsync(ctx, call.Arguments, cancellationToken),
+            _ => throw new KeyNotFoundException($"Unknown tool: {call.ToolName}"),
+        };
+
+    private static async Task<DispatchOutcome> QueryFeaturesAsync(
+        DispatchContext ctx,
+        IReadOnlyDictionary<string, JsonElement> args,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.FeatureServerClient
+            ?? throw new InvalidOperationException("FeatureServerClient is not configured on HonuaAgentClients.");
+        var serviceId = HonuaToolArgParser.RequireString(args, "service_id");
+        var layerId = HonuaToolArgParser.RequireNonNegativeInt(args, "layer_id");
+        var response = await client.QueryAsync(serviceId, layerId, BuildQueryParams(args, ctx.MaxFeatures), cancellationToken)
+            .ConfigureAwait(false);
+        var features = response.Features ?? [];
+        var truncated = features.Count > ctx.MaxFeatures;
+        var bounded = features.Take(ctx.MaxFeatures)
+            .Select(static f => new FeatureItemPayload { Attributes = f.Attributes, Geometry = f.Geometry })
+            .ToArray();
+
+        var payload = new QueryFeaturesPayload
+        {
+            ObjectIdFieldName = response.ObjectIdFieldName,
+            Count = bounded.Length,
+            ExceededTransferLimit = response.ExceededTransferLimit || truncated,
+            Features = bounded,
+        };
+        return new DispatchOutcome
+        {
+            Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.QueryFeaturesPayload),
+            Truncated = truncated,
+        };
+    }
+
+    private static FeatureServerQueryParams BuildQueryParams(IReadOnlyDictionary<string, JsonElement> args, int maxFeatures)
+    {
+        var outFields = HonuaToolArgParser.OptionalStringList(args, "out_fields");
+        var limit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "limit", maxFeatures), maxFeatures);
+        return new FeatureServerQueryParams
+        {
+            Where = HonuaToolArgParser.OptionalString(args, "where") ?? "1=1",
+            OutFields = outFields is { Count: > 0 } ? string.Join(",", outFields) : "*",
+            ReturnGeometry = HonuaToolArgParser.OptionalBool(args, "return_geometry") ?? false,
+            ResultRecordCount = limit,
+            ResultOffset = HonuaToolArgParser.OptionalNonNegativeInt(args, "offset"),
+            OutSR = HonuaToolArgParser.OptionalPositiveIntNullable(args, "out_sr"),
+        };
+    }
+
+    private static async Task<DispatchOutcome> DescribeLayerAsync(
+        DispatchContext ctx,
+        IReadOnlyDictionary<string, JsonElement> args,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.FeatureServerClient
+            ?? throw new InvalidOperationException("FeatureServerClient is not configured on HonuaAgentClients.");
+        var info = await client.GetLayerInfoAsync(
+            HonuaToolArgParser.RequireString(args, "service_id"),
+            HonuaToolArgParser.RequireNonNegativeInt(args, "layer_id"),
+            cancellationToken).ConfigureAwait(false);
+
+        var payload = new LayerInfoPayload
+        {
+            Id = info.Id,
+            Name = info.Name,
+            Description = info.Description,
+            GeometryType = info.GeometryType,
+            ObjectIdField = info.ObjectIdField,
+            MaxRecordCount = info.MaxRecordCount,
+            Capabilities = info.Capabilities,
+            Fields = (info.Fields ?? []).Select(static f => new LayerFieldPayload
+            {
+                Name = f.Name,
+                Type = f.Type,
+                Alias = f.Alias,
+                Nullable = f.Nullable,
+            }).ToArray(),
+        };
+        return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.LayerInfoPayload) };
+    }
+
+    private static async Task<DispatchOutcome> ListScenesAsync(
+        DispatchContext ctx,
+        IReadOnlyDictionary<string, JsonElement> args,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.SceneClient
+            ?? throw new InvalidOperationException("SceneClient is not configured on HonuaAgentClients.");
+        var scenes = await client.ListScenesAsync(
+            new HonuaSceneListRequest { Capabilities = HonuaToolArgParser.OptionalStringList(args, "capabilities") },
+            cancellationToken).ConfigureAwait(false);
+
+        var payload = new SceneListPayload
+        {
+            Scenes = scenes.Select(static s => new SceneSummaryPayload
+            {
+                Id = s.Id,
+                Name = s.Name,
+                Description = s.Description,
+                Capabilities = s.Capabilities,
+                Attribution = s.Attribution,
+                UpdatedAt = s.UpdatedAt,
+            }).ToArray(),
+        };
+        return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.SceneListPayload) };
+    }
+
+    private static async Task<DispatchOutcome> ResolveSceneAsync(
+        DispatchContext ctx,
+        IReadOnlyDictionary<string, JsonElement> args,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.SceneClient
+            ?? throw new InvalidOperationException("SceneClient is not configured on HonuaAgentClients.");
+        var resolution = await client.ResolveSceneAsync(
+            HonuaToolArgParser.RequireString(args, "scene_id"),
+            new HonuaSceneResolveRequest
+            {
+                RequiredCapabilities = HonuaToolArgParser.OptionalStringList(args, "required_capabilities"),
+                IncludeTerrain = HonuaToolArgParser.OptionalBool(args, "include_terrain") ?? true,
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        var payload = new SceneResolutionPayload
+        {
+            SceneId = resolution.SceneId,
+            TilesetUrl = resolution.TilesetUrl?.AbsoluteUri,
+            TerrainUrl = resolution.TerrainUrl?.AbsoluteUri,
+            Capabilities = resolution.Capabilities,
+            Endpoints = resolution.Endpoints.Select(static ep => new SceneEndpointPayload
+            {
+                Kind = ep.Kind,
+                Format = ep.Format,
+                Url = ep.Url?.AbsoluteUri,
+                MediaType = ep.MediaType,
+                RequiresAuthentication = ep.RequiresAuthentication,
+            }).ToArray(),
+        };
+        return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.SceneResolutionPayload) };
+    }
+
+    private static async Task<DispatchOutcome> PortalSearchAsync(
+        DispatchContext ctx,
+        IReadOnlyDictionary<string, JsonElement> args,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.PortalClient
+            ?? throw new InvalidOperationException("PortalClient is not configured on HonuaAgentClients.");
+        var start = HonuaToolArgParser.OptionalPositiveInt(args, "start", 1);
+        var num = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "num", DefaultSearchNum), ctx.MaxFeatures);
+        var page = await client.SearchAsync(
+            new PortalSearchRequest { Query = HonuaToolArgParser.RequireString(args, "query"), Start = start, Num = num },
+            cancellationToken).ConfigureAwait(false);
+
+        var truncated = page.Results.Count > ctx.MaxFeatures;
+        var bounded = page.Results.Take(ctx.MaxFeatures).Select(static item => new PortalSearchEntryPayload
+        {
+            Id = item.Id,
+            Title = item.Title,
+            Type = item.Type,
+            Owner = item.Owner,
+            Access = item.Access,
+            Url = item.Url,
+            Snippet = item.Snippet,
+            Tags = item.Tags,
+        }).ToArray();
+
+        var payload = new PortalSearchPayload
+        {
+            Query = page.Query,
+            Total = page.Total,
+            Start = page.Start,
+            Num = bounded.Length,
+            NextStart = page.NextStart,
+            Results = bounded,
+        };
+        return new DispatchOutcome
+        {
+            Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.PortalSearchPayload),
+            Truncated = truncated,
+        };
+    }
+
+    private static async Task<DispatchOutcome> ListProcessesAsync(
+        DispatchContext ctx,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.ProcessesClient
+            ?? throw new InvalidOperationException("ProcessesClient is not configured on HonuaAgentClients.");
+        var list = await client.ListProcessesAsync(cancellationToken).ConfigureAwait(false);
+        var payload = new ProcessListPayload
+        {
+            Processes = list.Processes.Select(static p => new ProcessSummaryPayload
+            {
+                Id = p.Id,
+                Title = p.Title,
+                Description = p.Description,
+                Version = p.Version,
+            }).ToArray(),
+        };
+        return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.ProcessListPayload) };
+    }
+
+    private static async Task<DispatchOutcome> ExecuteProcessAsync(
+        DispatchContext ctx,
+        IReadOnlyDictionary<string, JsonElement> args,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.ProcessesClient
+            ?? throw new InvalidOperationException("ProcessesClient is not configured on HonuaAgentClients.");
+        var processId = HonuaToolArgParser.RequireString(args, "process_id");
+        var inputs = HonuaToolArgParser.RequireObjectMap(args, "inputs");
+        var timeoutSeconds = HonuaToolArgParser.OptionalPositiveDouble(args, "timeout_seconds", DefaultGpTimeoutSeconds);
+
+        var result = await client
+            .ExecuteSyncAsync(processId, inputs, TimeSpan.FromSeconds(timeoutSeconds), null, cancellationToken)
+            .ConfigureAwait(false);
+
+        var payload = new ProcessExecutePayload
+        {
+            ProcessId = result.Job?.ProcessId ?? processId,
+            JobId = result.Job?.JobId,
+            Status = result.Job?.Status ?? "successful",
+            MediaType = result.MediaType,
+            Outputs = result.Document?.Outputs,
+            RawContentBytes = result.RawContent.IsEmpty ? null : result.RawContent.Length,
+        };
+        return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.ProcessExecutePayload) };
+    }
+
+    private static async Task<DispatchOutcome> AdminDiagnosticsAsync(
+        DispatchContext ctx,
+        IReadOnlyDictionary<string, JsonElement> args,
+        CancellationToken cancellationToken)
+    {
+        if (ctx.Clients.AdminOpsClient is null && ctx.Clients.AdminObservabilityClient is null)
+        {
+            throw new InvalidOperationException("AdminOpsClient or AdminObservabilityClient must be configured on HonuaAgentClients.");
+        }
+
+        var opsSummary = ctx.Clients.AdminOpsClient is { } ops
+            ? await ReadAdminOpsAsync(ops, ctx.MaxFeatures, cancellationToken).ConfigureAwait(false)
+            : null;
+        var errorLimit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "limit", DefaultSearchNum), ctx.MaxFeatures);
+        var recentErrors = ctx.Clients.AdminObservabilityClient is { } obs
+            ? await ReadRecentErrorsAsync(obs, errorLimit, cancellationToken).ConfigureAwait(false)
+            : null;
+
+        var payload = new AdminDiagnosticsPayload
+        {
+            OperateStatus = opsSummary?.OperateStatus,
+            OperateReasons = opsSummary?.OperateReasons,
+            OverallHealthStatus = opsSummary?.OverallHealth,
+            ActiveFindingsCount = opsSummary?.Findings.Length,
+            Findings = opsSummary?.Findings,
+            RecentErrors = recentErrors,
+        };
+        return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.AdminDiagnosticsPayload) };
+    }
+
+    private sealed record AdminOpsSummary
+    {
+        public required string OperateStatus { get; init; }
+
+        public required IReadOnlyList<string> OperateReasons { get; init; }
+
+        public required string OverallHealth { get; init; }
+
+        public required AdminFindingSummaryPayload[] Findings { get; init; }
+    }
+
+    private static async Task<AdminOpsSummary> ReadAdminOpsAsync(
+        Admin.IHonuaAdminOpsClient ops,
+        int maxFeatures,
+        CancellationToken cancellationToken)
+    {
+        var status = await ops.GetOperateStatusAsync(cancellationToken).ConfigureAwait(false);
+        var health = await ops.GetOpsHealthAsync(cancellationToken).ConfigureAwait(false);
+        var findingList = await ops.ListFindingsAsync(cancellationToken).ConfigureAwait(false);
+        var findings = findingList.Findings.Take(maxFeatures).Select(static f => new AdminFindingSummaryPayload
+        {
+            Id = f.Id,
+            Rule = f.Rule,
+            Severity = f.Severity,
+            Title = f.Title,
+        }).ToArray();
+        return new AdminOpsSummary
+        {
+            OperateStatus = status.Status,
+            OperateReasons = status.Reasons,
+            OverallHealth = health.OverallStatus,
+            Findings = findings,
+        };
+    }
+
+    private static async Task<AdminRecentErrorPayload[]> ReadRecentErrorsAsync(
+        Admin.IHonuaAdminObservabilityClient obs,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var errors = await obs.GetRecentErrorsAsync(limit, cancellationToken).ConfigureAwait(false);
+        return errors.Take(limit).Select(static e => new AdminRecentErrorPayload
+        {
+            Timestamp = e.Timestamp,
+            CorrelationId = e.CorrelationId,
+            Path = e.Path,
+            StatusCode = e.StatusCode,
+        }).ToArray();
+    }
+}

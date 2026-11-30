@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Auth;
 
 namespace Honua.Sdk.Field.Tasks;
 
@@ -17,12 +18,24 @@ public sealed class WorkTaskClient
 {
     private const string TaskRoute = "api/v1/tasks";
     private readonly HttpClient _httpClient;
+    private readonly IHonuaActorSessionClient _actorSessionClient;
 
     /// <summary>Uses a caller-configured authenticated Honua Server HTTP client.</summary>
     public WorkTaskClient(HttpClient httpClient)
+        : this(httpClient, new HonuaActorSessionClient(httpClient))
+    {
+    }
+
+    /// <summary>Uses a caller-configured Honua HTTP client and shared authenticated actor session client.</summary>
+    public WorkTaskClient(HttpClient httpClient, IHonuaActorSessionClient actorSessionClient)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        _actorSessionClient = actorSessionClient ?? throw new ArgumentNullException(nameof(actorSessionClient));
     }
+
+    /// <summary>Reads the authenticated workflow actor session from <c>GET api/v1/auth/session</c>.</summary>
+    public Task<HonuaAuthenticatedActorSession> GetActorSessionAsync(CancellationToken cancellationToken = default)
+        => _actorSessionClient.GetSessionAsync(null, cancellationToken);
 
     /// <summary>Reads a page for an explicit service and assignee handle, verified against the returned records.</summary>
     public async Task<WorkTaskPage> ListAssignedAsync(AssignedWorkTaskQuery query, CancellationToken cancellationToken = default)

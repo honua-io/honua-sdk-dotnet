@@ -1,0 +1,134 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Text.Json;
+
+namespace Honua.Sdk.AI.Internal;
+
+internal static class HonuaToolArgParser
+{
+    internal static string RequireString(IReadOnlyDictionary<string, JsonElement> args, string key)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(elem.GetString()))
+        {
+            throw new ArgumentException($"Argument '{key}' must be a non-empty string.");
+        }
+
+        return elem.GetString()!.Trim();
+    }
+
+    internal static string? OptionalString(IReadOnlyDictionary<string, JsonElement> args, string key)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        return elem.ValueKind == JsonValueKind.String
+            ? elem.GetString()
+            : throw new ArgumentException($"Argument '{key}' must be a string.");
+    }
+
+    internal static int RequireNonNegativeInt(IReadOnlyDictionary<string, JsonElement> args, string key)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind != JsonValueKind.Number || !elem.TryGetInt32(out var value) || value < 0)
+        {
+            throw new ArgumentException($"Argument '{key}' must be a non-negative integer.");
+        }
+
+        return value;
+    }
+
+    internal static int? OptionalNonNegativeInt(IReadOnlyDictionary<string, JsonElement> args, string key)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        return elem.ValueKind == JsonValueKind.Number && elem.TryGetInt32(out var value) && value >= 0
+            ? value
+            : throw new ArgumentException($"Argument '{key}' must be a non-negative integer.");
+    }
+
+    internal static int OptionalPositiveInt(IReadOnlyDictionary<string, JsonElement> args, string key, int fallback)
+        => OptionalPositiveIntNullable(args, key) ?? fallback;
+
+    internal static int? OptionalPositiveIntNullable(IReadOnlyDictionary<string, JsonElement> args, string key)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        return elem.ValueKind == JsonValueKind.Number && elem.TryGetInt32(out var value) && value >= 1
+            ? value
+            : throw new ArgumentException($"Argument '{key}' must be an integer >= 1.");
+    }
+
+    internal static double OptionalPositiveDouble(IReadOnlyDictionary<string, JsonElement> args, string key, double fallback)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind == JsonValueKind.Null)
+        {
+            return fallback;
+        }
+
+        return elem.ValueKind == JsonValueKind.Number && elem.TryGetDouble(out var value) && double.IsFinite(value) && value > 0
+            ? value
+            : throw new ArgumentException($"Argument '{key}' must be a positive finite number.");
+    }
+
+    internal static bool? OptionalBool(IReadOnlyDictionary<string, JsonElement> args, string key)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        return elem.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? elem.GetBoolean()
+            : throw new ArgumentException($"Argument '{key}' must be a boolean.");
+    }
+
+    internal static IReadOnlyList<string>? OptionalStringList(IReadOnlyDictionary<string, JsonElement> args, string key)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (elem.ValueKind != JsonValueKind.Array)
+        {
+            throw new ArgumentException($"Argument '{key}' must be an array of strings.");
+        }
+
+        var list = new List<string>();
+        foreach (var item in elem.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                throw new ArgumentException($"Argument '{key}' must contain only strings.");
+            }
+
+            list.Add(item.GetString()!);
+        }
+
+        return list;
+    }
+
+    internal static Dictionary<string, JsonElement> RequireObjectMap(IReadOnlyDictionary<string, JsonElement> args, string key)
+    {
+        if (!args.TryGetValue(key, out var elem) || elem.ValueKind != JsonValueKind.Object)
+        {
+            throw new ArgumentException($"Argument '{key}' must be a JSON object.");
+        }
+
+        var map = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var prop in elem.EnumerateObject())
+        {
+            map[prop.Name] = prop.Value.Clone();
+        }
+
+        return map;
+    }
+}

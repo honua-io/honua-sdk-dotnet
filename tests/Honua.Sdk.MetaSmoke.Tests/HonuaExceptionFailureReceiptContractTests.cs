@@ -4,6 +4,7 @@
 using System.Net;
 using System.Reflection;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Auth;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Catalogs.Records.Exceptions;
 using Honua.Sdk.Catalogs.Stac.Exceptions;
@@ -141,6 +142,16 @@ public sealed class HonuaExceptionFailureReceiptContractTests
         if (parameterless is not null)
         {
             return (HonuaException)parameterless.Invoke(null);
+        }
+
+        if (type == typeof(HonuaActorSessionApiException))
+        {
+            return new HonuaActorSessionApiException(new HonuaActorSessionOutcome
+            {
+                Status = HonuaActorSessionStatus.Unauthorized,
+                HttpStatus = 401,
+                Message = "unauthorized",
+            });
         }
 
         if (type == typeof(WorkTaskApiException))

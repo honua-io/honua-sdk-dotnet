@@ -379,5 +379,12 @@ override Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.GetHashCode() -> int
 override Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.Equals(object? obj) -> bool
 static Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.operator ==(Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? left, Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? right) -> bool
 static Honua.Sdk.Field.Tasks.WorkTaskAssetRequest.operator !=(Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? left, Honua.Sdk.Field.Tasks.WorkTaskAssetRequest? right) -> bool
+Honua.Sdk.Field.Tasks.FieldActorSessionClient
+Honua.Sdk.Field.Tasks.FieldActorSessionClient.FieldActorSessionClient(Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient! sessionClient) -> void
+Honua.Sdk.Field.Tasks.FieldActorSessionClient.FieldActorSessionClient(System.Net.Http.HttpClient! httpClient) -> void
+Honua.Sdk.Field.Tasks.FieldActorSessionClient.GetOutcomeAsync(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaActorSessionOutcome!>!
+Honua.Sdk.Field.Tasks.FieldActorSessionClient.ResolveAsync(string! accessToken, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession?>!
+Honua.Sdk.Field.Tasks.WorkTaskClient.GetActorSessionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession!>!
+Honua.Sdk.Field.Tasks.WorkTaskClient.WorkTaskClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient! actorSessionClient) -> void
 override Honua.Sdk.Field.Tasks.WorkTaskApiException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Field.Tasks.WorkTaskVersionConflictException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
