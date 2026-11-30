@@ -74,6 +74,7 @@ public sealed class WorkTaskClient
             ProfileId = request.ProfileId,
             AssetId = request.AssetId.Trim(),
             Title = request.Title.Trim(),
+            Notes = request.Notes,
         };
         return await PostAsync((body.TaskId, body.CommandId, TaskRoute, body),
             JsonContent.Create(body, WorkTaskJsonContext.Default.WorkTaskAssetRequestBody),
@@ -133,7 +134,8 @@ public sealed class WorkTaskClient
 
         if (command.AssetRequest is { } assetRequest
             && (receipt.Task.ServiceId != assetRequest.ServiceId || receipt.Task.ProfileId != assetRequest.ProfileId
-                || receipt.Task.AssetId != assetRequest.AssetId || receipt.Task.Type != assetRequest.Type))
+                || receipt.Task.AssetId != assetRequest.AssetId || receipt.Task.Type != assetRequest.Type
+                || (assetRequest.Notes is not null && receipt.Task.Notes != assetRequest.Notes)))
         {
             throw InvalidResponse(response, "The task receipt does not match the asset-linked request.");
         }
@@ -238,6 +240,7 @@ internal sealed record WorkTaskAssetRequestBody
     public required Guid ProfileId { get; init; }
     public required string AssetId { get; init; }
     public required string Title { get; init; }
+    public string? Notes { get; init; }
     public string Type { get; } = "request";
 }
 
