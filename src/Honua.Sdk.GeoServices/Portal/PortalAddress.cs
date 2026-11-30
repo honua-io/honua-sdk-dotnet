@@ -158,17 +158,10 @@ public sealed record PortalAddress
             path = path[..stopIndex];
         }
 
-        foreach (var segment in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var decoded = Uri.UnescapeDataString(segment);
-            if (decoded is "." or ".." ||
+        return path.Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(Uri.UnescapeDataString)
+            .Any(static decoded => decoded is "." or ".." ||
                 decoded.Contains('/', StringComparison.Ordinal) ||
-                decoded.Contains('\\', StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
+                decoded.Contains('\\', StringComparison.Ordinal));
     }
 }

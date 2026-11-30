@@ -72,8 +72,9 @@ public sealed class HonuaPortalSearchAndItemTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
-            await foreach (var _ in client.SearchPagesAsync(new PortalSearchRequest { Num = 1 }))
+            await foreach (var page in client.SearchPagesAsync(new PortalSearchRequest { Num = 1 }))
             {
+                Assert.NotNull(page);
             }
         });
     }

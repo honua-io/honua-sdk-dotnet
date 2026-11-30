@@ -124,12 +124,13 @@ public sealed class PortalProtocolIntegrationTests(ProtocolIntegrationFixture fi
     {
         using var handle = portal.OpenFeatureService(item);
         var serviceInfo = await handle.FeatureServerClient.GetServiceInfoAsync(handle.ServiceId, cancellationToken);
-        var layerId = handle.LayerId ?? serviceInfo.Layers?.FirstOrDefault()?.Id;
-        Assert.NotNull(layerId);
+        var resolvedLayerId = handle.LayerId
+            ?? serviceInfo.Layers?.FirstOrDefault()?.Id
+            ?? throw new InvalidOperationException("FeatureServer metadata did not advertise a queryable layer.");
 
         var response = await handle.FeatureServerClient.QueryAsync(
             handle.ServiceId,
-            layerId.Value,
+            resolvedLayerId,
             new FeatureServerQueryParams { Where = "1=1" },
             cancellationToken);
 
