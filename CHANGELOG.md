@@ -2,6 +2,17 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [5.4.1](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.4.0...dotnet-sdk-v5.4.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **ai:** fail closed on null TargetOrigin, block RFC 6890 IPs, and add value redaction ([#631](https://github.com/honua-io/honua-sdk-dotnet/issues/631)) ([74a814c](https://github.com/honua-io/honua-sdk-dotnet/commit/74a814c2783b19dfdcdafd5314dd20d907b08060))
+* **cli,contracts:** multi-target CLI with AOT JSON, refresh 5.4.0 coverage and PublicAPI baselines ([#634](https://github.com/honua-io/honua-sdk-dotnet/issues/634)) ([498cb97](https://github.com/honua-io/honua-sdk-dotnet/commit/498cb9766a8b0310b31a4eac1ac8492d1a300ccf))
+* **cog,arrow,offline,grpc,geoservices,admin:** enforce stream/tile bounds, raster budget parity, DI safety, and WASM handler defaults ([#633](https://github.com/honua-io/honua-sdk-dotnet/issues/633)) ([b467e3f](https://github.com/honua-io/honua-sdk-dotnet/commit/b467e3f2d96e4ecfb0ba44650e4fe060bee3277e))
+* **http,offline,scenes,spec,grpc:** harden transport catches, SSE timeout, bounds, OTel, and receipts ([#630](https://github.com/honua-io/honua-sdk-dotnet/issues/630)) ([2eb66f1](https://github.com/honua-io/honua-sdk-dotnet/commit/2eb66f113167831427f61a7646d7fcc13d4dde23))
+* **processes:** align fluent GP buffer, dissolve, and overlay wire dispatch with server catalog ([#629](https://github.com/honua-io/honua-sdk-dotnet/issues/629)) ([bc8d90d](https://github.com/honua-io/honua-sdk-dotnet/commit/bc8d90d222bed130a71be38192f88511e424efca))
+
 ## [5.4.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.3.0...dotnet-sdk-v5.4.0) (2026-11-30)
 
 
