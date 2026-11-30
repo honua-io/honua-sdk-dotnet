@@ -248,17 +248,7 @@ public sealed class HonuaPortalFeatureServiceTests
             o.PrimaryHttpMessageHandlerFactory = () =>
             {
                 Interlocked.Increment(ref handlerCreations);
-                return new MockHttpHandler(req =>
-                {
-                    if (req.RequestUri!.AbsolutePath.EndsWith("/query", StringComparison.Ordinal))
-                    {
-                        seenAuthorizations.Add(req.Headers.Authorization?.ToString());
-                        return Task.FromResult(HonuaPortalClientTests.JsonResponse(
-                            """{"objectIdFieldName":"objectid","features":[{"attributes":{"objectid":42,"name":"parcel-a"}}]}"""));
-                    }
-
-                    return Task.FromResult(HonuaPortalClientTests.JsonResponse("""{"layers":[{"id":0,"name":"Parcels"}]}"""));
-                });
+                return CreatePooledFeatureServerMockHandler(seenAuthorizations);
             };
         });
 
@@ -282,27 +272,31 @@ public sealed class HonuaPortalFeatureServiceTests
             var result = await source.QueryAsync(new SourceQuery { Where = "1=1" });
             Assert.Single(result.Features);
             Assert.Equal("parcel-a", result.Features[0].Attributes["name"].GetString());
-
-            var explicitLayerSource = firstHandle.AsSource(3);
-            Assert.Equal(3, explicitLayerSource.Descriptor.Locator.LayerId);
+            Assert.Equal(3, firstHandle.AsSource(3).Descriptor.Locator.LayerId);
         }
 
-        // Opening additional handles through IHttpMessageHandlerFactory reuses the pooled primary handler.
-        using (var secondHandle = portal.OpenFeatureService(item))
+        for (var i = 0; i < 2; i++)
         {
-            var result = await secondHandle.AsSource(0).QueryAsync(new SourceQuery { Where = "1=1" });
-            Assert.Single(result.Features);
-        }
-
-        using (var thirdHandle = portal.OpenFeatureService(item))
-        {
-            var result = await thirdHandle.AsSource(0).QueryAsync(new SourceQuery { Where = "1=1" });
+            using var nextHandle = portal.OpenFeatureService(item);
+            var result = await nextHandle.AsSource(0).QueryAsync(new SourceQuery { Where = "1=1" });
             Assert.Single(result.Features);
         }
 
         Assert.Equal(["Bearer di-portal-token", "Bearer di-portal-token", "Bearer di-portal-token"], seenAuthorizations);
         Assert.Equal(2, handlerCreations);
     }
+
+    private static MockHttpHandler CreatePooledFeatureServerMockHandler(List<string?> seenAuthorizations) => new(req =>
+    {
+        if (req.RequestUri!.AbsolutePath.EndsWith("/query", StringComparison.Ordinal))
+        {
+            seenAuthorizations.Add(req.Headers.Authorization?.ToString());
+            return Task.FromResult(HonuaPortalClientTests.JsonResponse(
+                """{"objectIdFieldName":"objectid","features":[{"attributes":{"objectid":42,"name":"parcel-a"}}]}"""));
+        }
+
+        return Task.FromResult(HonuaPortalClientTests.JsonResponse("""{"layers":[{"id":0,"name":"Parcels"}]}"""));
+    });
 
     [Fact]
     public void PortalFeatureServiceHandle_AsSource_ValidatesLayerIdAndDisposal()
@@ -319,7 +313,7 @@ public sealed class HonuaPortalFeatureServiceTests
             Url = "https://honua.example/rest/services/Parcels/FeatureServer",
         };
 
-        var handle = client.OpenFeatureService(rootItem);
+        using var handle = client.OpenFeatureService(rootItem);
         Assert.Throws<InvalidOperationException>(() => handle.AsSource());
         Assert.Throws<ArgumentOutOfRangeException>(() => handle.AsSource(-1));
 

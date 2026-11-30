@@ -161,14 +161,13 @@ public sealed partial class HonuaPortalClient
     {
         // Ownership transfers to the process-lifetime HttpMessageInvoker (disposeHandler: true).
 #pragma warning disable CA2000
-        return new HttpMessageInvoker(
-            new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                UseCookies = false,
-                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-            },
-            disposeHandler: true);
+        var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        if (handler is SocketsHttpHandler socketsHandler)
+        {
+            socketsHandler.PooledConnectionLifetime = TimeSpan.FromMinutes(2);
+        }
+
+        return new HttpMessageInvoker(handler, disposeHandler: true);
 #pragma warning restore CA2000
     }
 

@@ -23,10 +23,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Honua.Sdk;
 
-/// <summary>
-/// Umbrella extension methods that register every Honua SDK client enabled by
-/// a single <see cref="HonuaSdkOptions"/> snapshot.
-/// </summary>
+/// <summary>Umbrella extension methods that register Honua SDK clients enabled by <see cref="HonuaSdkOptions"/>.</summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>Registers every Honua SDK client enabled on the supplied <see cref="HonuaSdkOptions"/> snapshot.</summary>
