@@ -11,24 +11,25 @@ internal static class HonuaToolErrorSerializer
 {
     internal static HonuaToolErrorDetail Serialize(Exception exception)
     {
-        if (exception is HonuaAgentSafetyViolation safety)
+        var detail = exception switch
         {
-            return new HonuaToolErrorDetail
+            HonuaAgentSafetyViolation safety => new HonuaToolErrorDetail
             {
                 Code = safety.Code,
                 Kind = "safety",
                 Message = safety.Message,
                 Retryable = safety.Retryable,
                 Guidance = safety.Guidance,
-            };
-        }
+            },
+            HonuaException { FailureReceipt: { } receipt } honuaEx => FromReceipt(receipt, honuaEx.Message),
+            _ => SerializeNonReceipt(exception),
+        };
 
-        if (exception is HonuaException honuaEx && honuaEx.FailureReceipt is { } receipt)
+        return detail with
         {
-            return FromReceipt(receipt, honuaEx.Message);
-        }
-
-        return SerializeNonReceipt(exception);
+            Message = HonuaJsonSanitizer.ScrubStringValue(detail.Message),
+            Guidance = HonuaJsonSanitizer.ScrubStringValue(detail.Guidance),
+        };
     }
 
     private static HonuaToolErrorDetail FromReceipt(HonuaFailureReceipt receipt, string message)
@@ -41,7 +42,7 @@ internal static class HonuaToolErrorSerializer
                 Path = f.Path,
                 FieldId = f.FieldId,
                 ItemIndex = f.ItemIndex,
-                Message = f.Message,
+                Message = f.Message is null ? null : HonuaJsonSanitizer.ScrubStringValue(f.Message),
             }).ToArray()
             : null;
 

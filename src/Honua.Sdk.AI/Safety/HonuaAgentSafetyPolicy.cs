@@ -5,13 +5,14 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.AI.Internal;
 using Honua.Sdk.AI.Models;
 
 namespace Honua.Sdk.AI.Safety;
 
 /// <summary>Guardrails applied before and after every Honua AI agent tool invocation; read-only by default.</summary>
-public sealed class HonuaAgentSafetyPolicy
+public sealed partial class HonuaAgentSafetyPolicy
 {
     /// <summary>Default maximum feature or search rows returned per tool call (1,000).</summary>
     public const int DefaultMaxFeatures = 1000;
@@ -69,6 +70,9 @@ public sealed class HonuaAgentSafetyPolicy
     /// <summary>Permits private, loopback, or HTTP origins for local development when true; defaults to false.</summary>
     public bool AllowPrivateNetworks { get; init; }
 
+    /// <summary>Optional DNS resolver hook used to validate resolved IP addresses against SSRF rules.</summary>
+    public HonuaHostAddressResolver? HostAddressResolver { get; init; }
+
     /// <summary>Returns whether a tool specification is eligible to be advertised under this policy.</summary>
     public bool IsToolPermitted(HonuaToolSpec spec)
     {
@@ -84,55 +88,6 @@ public sealed class HonuaAgentSafetyPolicy
         }
 
         return !IsMutating(spec) || AllowMutations;
-    }
-
-    /// <summary>Validates a target URI against scheme, embedded-credential, SSRF, and origin-allowlist rules.</summary>
-    public string ValidateOrigin(Uri targetUri, string toolName = "")
-    {
-        ArgumentNullException.ThrowIfNull(targetUri);
-        CheckUriStructure(targetUri, toolName);
-
-        var origin = HonuaOriginGuard.NormalizeOrigin(targetUri);
-        var normalizedAllowed = NormalizeAllowedOrigins();
-        var explicitlyAllowed = normalizedAllowed is not null && normalizedAllowed.Contains(origin);
-        if (normalizedAllowed is not null && !explicitlyAllowed)
-        {
-            throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-            {
-                ViolationCode = HonuaSafetyViolationCode.OriginNotAllowed,
-                ToolName = toolName,
-                Message = $"Origin '{origin}' is not in HonuaAgentSafetyPolicy.AllowedOrigins.",
-                Guidance = "Use an approved Honua origin or add this origin explicitly to AllowedOrigins.",
-            });
-        }
-
-        CheckSchemeAndNetwork(new OriginValidationContext { Uri = targetUri, ToolName = toolName, ExplicitlyAllowed = explicitlyAllowed });
-        return origin;
-    }
-
-    private static void CheckUriStructure(Uri targetUri, string toolName)
-    {
-        if (!targetUri.IsAbsoluteUri || string.IsNullOrWhiteSpace(targetUri.Host))
-        {
-            throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-            {
-                ViolationCode = HonuaSafetyViolationCode.OriginNotAllowed,
-                ToolName = toolName,
-                Message = "Target URL must be an absolute URI with a host.",
-                Guidance = "Configure the Honua client with a valid https:// base URL.",
-            });
-        }
-
-        if (!string.IsNullOrEmpty(targetUri.UserInfo))
-        {
-            throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-            {
-                ViolationCode = HonuaSafetyViolationCode.SsrfBlocked,
-                ToolName = toolName,
-                Message = "Target URL must not embed userinfo credentials.",
-                Guidance = "Remove embedded credentials from the base URL and use SDK authentication options.",
-            });
-        }
     }
 
     /// <summary>Authorizes a tool invocation and returns sanitized, limit-clamped arguments.</summary>
@@ -200,60 +155,15 @@ public sealed class HonuaAgentSafetyPolicy
         return bytes;
     }
 
-    /// <summary>Recursively strips sensitive credential keys from a JSON element without reflection.</summary>
+    /// <summary>Recursively strips sensitive credential keys and scrubs embedded secrets from JSON string values.</summary>
     public static JsonElement SanitizeJsonElement(JsonElement value) => HonuaJsonSanitizer.SanitizeElement(value);
 
-    private readonly record struct OriginValidationContext
-    {
-        public required Uri Uri { get; init; }
-        public required string ToolName { get; init; }
-        public bool ExplicitlyAllowed { get; init; }
-    }
+    /// <summary>Creates a platform-safe primary HTTP handler with automatic redirects disabled for agent clients.</summary>
+    public static HttpMessageHandler CreateNoRedirectHttpHandler()
+        => HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
 
     private static bool IsMutating(HonuaToolSpec spec)
         => spec.IsMutating || spec.Effect != HonuaToolEffect.Read;
-
-    private HashSet<string>? NormalizeAllowedOrigins()
-    {
-        if (AllowedOrigins is null)
-        {
-            return null;
-        }
-
-        var normalized = AllowedOrigins
-            .Select(static raw => Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri) ? HonuaOriginGuard.NormalizeOrigin(uri) : null)
-            .Where(static origin => origin is not null)
-            .Select(static origin => origin!);
-        return new HashSet<string>(normalized, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private void CheckSchemeAndNetwork(OriginValidationContext ctx)
-    {
-        var isHttps = string.Equals(ctx.Uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
-        var isHttp = string.Equals(ctx.Uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase);
-        var httpBlocked = !isHttps && !AllowPrivateNetworks && !ctx.ExplicitlyAllowed;
-        if ((!isHttps && !isHttp) || httpBlocked)
-        {
-            throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-            {
-                ViolationCode = HonuaSafetyViolationCode.SsrfBlocked,
-                ToolName = ctx.ToolName,
-                Message = $"Scheme '{ctx.Uri.Scheme}' is blocked by HonuaAgentSafetyPolicy.",
-                Guidance = "Use an https:// Honua server URL or explicitly allow the origin in AllowedOrigins.",
-            });
-        }
-
-        if (!AllowPrivateNetworks && !ctx.ExplicitlyAllowed && HonuaOriginGuard.IsPrivateOrReservedHost(ctx.Uri.Host))
-        {
-            throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-            {
-                ViolationCode = HonuaSafetyViolationCode.SsrfBlocked,
-                ToolName = ctx.ToolName,
-                Message = $"Host '{ctx.Uri.Host}' targets a private, loopback, or reserved network address.",
-                Guidance = "Use a public Honua origin or set AllowPrivateNetworks = true for local development.",
-            });
-        }
-    }
 
     private void CheckToolLists(HonuaToolSpec spec)
     {
