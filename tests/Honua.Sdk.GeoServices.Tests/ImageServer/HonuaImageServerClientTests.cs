@@ -2,8 +2,10 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.ImageServer;
@@ -217,6 +219,106 @@ public sealed class HonuaImageServerClientTests
         Assert.Equal("Unable to complete operation.", exception.Message);
         Assert.Equal(["Invalid bounding box."], exception.Details!);
     }
+
+    [Fact]
+    public async Task ExportImageAsync_Http413BudgetExceeded_ThrowsHonuaRasterBudgetExceptionWithHeaders()
+    {
+        const string payload = """
+        {
+          "error": {
+            "code": 413,
+            "message": "Raster export exceeded output cell budget.",
+            "details": [
+              "dimension=outputCells; requested=5000000; limit=1000000",
+              "promotion=/ogc/processes/processes/raster.resample/execution",
+              "Submit via OGC API Processes for async execution."
+            ]
+          }
+        }
+        """;
+        var client = CreateClient((_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+            };
+            response.Headers.Add("X-Request-Id", "req-413-img");
+            return Task.FromResult(response);
+        });
+
+        var ex = await Assert.ThrowsAsync<HonuaRasterBudgetException>(() =>
+            client.ExportImageAsync(CreateSampleExportRequest(4096, 4096)));
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, ex.StatusCode);
+        Assert.Equal("outputCells", ex.Dimension);
+        Assert.Equal(5_000_000L, ex.Requested);
+        Assert.Equal(1_000_000L, ex.Limit);
+        Assert.Equal("imageserver", ex.Surface);
+        Assert.Equal("raster.resample", ex.Promotion?.ProcessId);
+        Assert.Equal("req-413-img", ex.CorrelationId);
+    }
+
+    [Fact]
+    public async Task ExportImageAsync_Http429RasterConcurrency_PreservesRetryAfterAndRequestId()
+    {
+        const string payload = """
+        {
+          "type": "https://honua.io/problems/raster-concurrency-exceeded",
+          "title": "Too Many Requests",
+          "status": 429,
+          "detail": "Raster concurrency limit reached.",
+          "code": "RASTER_CONCURRENCY_EXCEEDED",
+          "surface": "imageserver"
+        }
+        """;
+        var client = CreateClient((_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/problem+json"),
+            };
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(12));
+            response.Headers.Add("X-Request-Id", "req-429-img");
+            return Task.FromResult(response);
+        });
+
+        var ex = await Assert.ThrowsAsync<HonuaRasterBudgetException>(() =>
+            client.ExportImageAsync(CreateSampleExportRequest(256, 256)));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, ex.StatusCode);
+        Assert.Equal("RASTER_CONCURRENCY_EXCEEDED", ex.Code);
+        Assert.Equal(TimeSpan.FromSeconds(12), ex.RetryAfter);
+        Assert.Equal("req-429-img", ex.CorrelationId);
+    }
+
+    [Fact]
+    public async Task ExportImageAsync_NonRasterHttp429_PreservesRetryAfterAndRequestIdOnFeatureServerException()
+    {
+        var client = CreateClient((_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            {
+                Content = new StringContent("""{"error":{"code":429,"message":"Rate limit exceeded"}}""", Encoding.UTF8, "application/json"),
+            };
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(19));
+            response.Headers.Add("X-Request-Id", "req-rate-429");
+            return Task.FromResult(response);
+        });
+
+        var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
+            client.ExportImageAsync(CreateSampleExportRequest(256, 256)));
+
+        Assert.Equal(TimeSpan.FromSeconds(19), ex.RetryAfter);
+        Assert.Equal("req-rate-429", ex.CorrelationId);
+    }
+
+    private static ExportImageRequest CreateSampleExportRequest(int width, int height) => new()
+    {
+        ServiceId = "Elevation",
+        BoundingBox = new ImageServerExtent { XMin = 0, YMin = 0, XMax = 1, YMax = 1 },
+        Width = width,
+        Height = height,
+    };
 
     [Fact]
     public void AddHonuaImageServer_RegistersImageServerClient()

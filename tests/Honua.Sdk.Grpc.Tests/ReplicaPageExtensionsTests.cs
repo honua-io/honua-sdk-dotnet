@@ -79,6 +79,58 @@ public sealed class ReplicaPageExtensionsTests
     }
 
     [Fact]
+    public async Task DownloadReplicaPagesAsync_ExceedingMaxPages_ThrowsInvalidOperationException()
+    {
+        var next = 0;
+        var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse
+        {
+            NextPageToken = $"page-{++next}"
+        });
+
+        var count = 0;
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await foreach (var _ in client.DownloadReplicaPagesAsync(
+                new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 3 }))
+            {
+                count++;
+            }
+        });
+
+        Assert.Equal(3, count);
+        Assert.Contains("maximum page limit of 3", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DownloadReplicaPagesAsync_ExactMaxPagesCompleting_Succeeds()
+    {
+        var next = 0;
+        var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse
+        {
+            NextPageToken = ++next < 2 ? $"page-{next}" : string.Empty
+        });
+
+        var pages = new List<DownloadReplicaPageResponse>();
+        await foreach (var page in client.DownloadReplicaPagesAsync(
+            new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 2 }))
+        {
+            pages.Add(page);
+        }
+
+        Assert.Equal(2, pages.Count);
+    }
+
+    [Fact]
+    public void DownloadReplicaPagesAsync_NonPositiveMaxPages_ThrowsArgumentOutOfRangeException()
+    {
+        var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse());
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = -5 }));
+    }
+
+    [Fact]
     public async Task WaitForTerminalAsync_PollsUntilSuccessful()
     {
         var states = new Queue<HonuaProcessJobStatus>(

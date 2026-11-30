@@ -220,11 +220,33 @@ internal static class CogErrorParser
 
     private static int? ParseRetryAfterSeconds(HttpResponseMessage response)
     {
-        if (response.Headers.RetryAfter?.Delta is { } delta)
+        var retryAfter = response.Headers.RetryAfter;
+        if (retryAfter is null)
         {
-            return Math.Max(0, (int)Math.Ceiling(delta.TotalSeconds));
+            return null;
+        }
+
+        if (retryAfter.Delta is { } delta)
+        {
+            return ClampRetryAfterSeconds(delta);
+        }
+
+        if (retryAfter.Date is { } date)
+        {
+            return ClampRetryAfterSeconds(date - DateTimeOffset.UtcNow);
         }
 
         return null;
+    }
+
+    private static int ClampRetryAfterSeconds(TimeSpan remaining)
+    {
+        var seconds = Math.Ceiling(remaining.TotalSeconds);
+        if (seconds <= 0)
+        {
+            return 0;
+        }
+
+        return seconds >= int.MaxValue ? int.MaxValue : (int)seconds;
     }
 }

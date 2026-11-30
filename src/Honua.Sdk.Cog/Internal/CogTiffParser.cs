@@ -39,6 +39,7 @@ internal static class CogTiffParser
 {
     private const ushort MagicClassic = 42;
     private const ushort MagicBigTiff = 43;
+    private const long MaxIfdEntries = 65_536;
 
     internal static TiffHeader ParseHeader(ReadOnlySpan<byte> buf)
     {
@@ -106,15 +107,16 @@ internal static class CogTiffParser
         var header = ParseHeader(buf);
         var ifds = CollectIfds(buf, header);
         var primary = ifds[0];
-        var width = CogTiffGeoMetadata.FirstInt(primary, CogTiffGeoMetadata.TagImageWidth, 0);
-        var height = CogTiffGeoMetadata.FirstInt(primary, CogTiffGeoMetadata.TagImageLength, 0);
-        var tileWidth = CogTiffGeoMetadata.FirstInt(primary, CogTiffGeoMetadata.TagTileWidth, 0);
-        var tileHeight = CogTiffGeoMetadata.FirstInt(primary, CogTiffGeoMetadata.TagTileLength, 0);
+        var width = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagImageWidth, CogTiffGeoMetadata.MaxImageDimension);
+        var height = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagImageLength, CogTiffGeoMetadata.MaxImageDimension);
+        var tileWidth = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagTileWidth, CogTiffGeoMetadata.MaxTileDimension);
+        var tileHeight = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagTileLength, CogTiffGeoMetadata.MaxTileDimension);
         if (width <= 0 || height <= 0 || tileWidth <= 0 || tileHeight <= 0)
         {
             throw new HonuaCogException("unsupported-format", "Source GeoTIFF is not internally tiled (missing tile dimensions).");
         }
 
+        var bandCount = Math.Max(1, CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagSamplesPerPixel, CogTiffGeoMetadata.MaxBandCount));
         var (bits, sampleFormat, pixelType) = CogTiffGeoMetadata.ResolvePixelType(header, primary);
         var geoTransform = CogTiffGeoMetadata.ParseGeoTransform(primary);
         return new CogMetadata
@@ -123,7 +125,7 @@ internal static class CogTiffParser
             Height = height,
             TileWidth = tileWidth,
             TileHeight = tileHeight,
-            BandCount = Math.Max(1, CogTiffGeoMetadata.FirstInt(primary, CogTiffGeoMetadata.TagSamplesPerPixel, 1)),
+            BandCount = bandCount,
             BitsPerSample = bits,
             SampleFormat = sampleFormat,
             PixelType = pixelType,
@@ -174,26 +176,53 @@ internal static class CogTiffParser
         var countSize = header.IsBigTiff ? 8 : 2;
         var entrySize = header.IsBigTiff ? 20 : 12;
         var nextSize = header.IsBigTiff ? 8 : 4;
-        if (offset + countSize > buf.Length)
+        if (offset < 0)
         {
-            return ([], 0, offset + countSize + 4096);
+            throw new HonuaCogException("invalid-metadata", "COG IFD offset cannot be negative.");
         }
 
-        var entryCount = header.IsBigTiff
-            ? (long)CogTiffGeoMetadata.ReadUInt64(buf.Slice((int)offset, 8), header.Order)
-            : CogTiffGeoMetadata.ReadUInt16(buf.Slice((int)offset, 2), header.Order);
-        var ifdEnd = offset + countSize + (entryCount * entrySize) + nextSize;
+        if ((Int128)offset + countSize > buf.Length)
+        {
+            return ([], 0, ComputeNeededOffset(offset, countSize + 4096));
+        }
+
+        var entryCount = ReadIfdEntryCount(buf, header, (int)offset);
+        var ifdEnd = checked(offset + countSize + (entryCount * entrySize) + nextSize);
         if (ifdEnd > buf.Length)
         {
             return ([], 0, ifdEnd);
         }
 
-        var (tags, maxNeeded) = ReadIfdEntries(buf, header, new IfdSpan((int)(offset + countSize), entryCount, entrySize));
-        var nextPos = (int)(offset + countSize + (entryCount * entrySize));
+        var (tags, maxNeeded) = ReadIfdEntries(buf, header, new IfdSpan(checked((int)(offset + countSize)), entryCount, entrySize));
+        var nextPos = checked((int)(offset + countSize + (entryCount * entrySize)));
         var nextIfd = header.IsBigTiff
             ? (long)CogTiffGeoMetadata.ReadUInt64(buf.Slice(nextPos, 8), header.Order)
             : CogTiffGeoMetadata.ReadUInt32(buf.Slice(nextPos, 4), header.Order);
         return (tags, nextIfd, maxNeeded);
+    }
+
+    private static long ComputeNeededOffset(long offset, long delta)
+    {
+        var needed = (Int128)offset + delta;
+        if (needed > long.MaxValue)
+        {
+            throw new HonuaCogException("invalid-metadata", "COG IFD offset overflows supported bounds.");
+        }
+
+        return (long)needed;
+    }
+
+    private static long ReadIfdEntryCount(ReadOnlySpan<byte> buf, TiffHeader header, int offset)
+    {
+        var entryCount = header.IsBigTiff
+            ? (long)CogTiffGeoMetadata.ReadUInt64(buf.Slice(offset, 8), header.Order)
+            : CogTiffGeoMetadata.ReadUInt16(buf.Slice(offset, 2), header.Order);
+        if (entryCount < 0 || entryCount > MaxIfdEntries)
+        {
+            throw new HonuaCogException("invalid-metadata", $"COG IFD entry count ({entryCount}) exceeds supported ceiling ({MaxIfdEntries}).");
+        }
+
+        return entryCount;
     }
 
     private readonly record struct IfdSpan(int StartPos, long EntryCount, int EntrySize);
@@ -259,27 +288,44 @@ internal static class CogTiffParser
             return (null, null);
         }
 
-        var totalBytes = unitSize * entry.Count;
+        var totalBytes = ComputeTagByteLength(entry, unitSize);
         var inlineCap = header.IsBigTiff ? 8 : 4;
-        ReadOnlySpan<byte> data;
         if (totalBytes <= inlineCap)
         {
-            data = entry.RawValue[..(int)totalBytes];
+            return (DecodeValues(entry.RawValue[..totalBytes], entry, header.Order), null);
         }
-        else
+
+        var valueOffset = ReadValueOffset(header, entry, totalBytes);
+        if (valueOffset + totalBytes > buf.Length)
         {
-            var valueOffset = header.IsBigTiff
-                ? (long)CogTiffGeoMetadata.ReadUInt64(entry.RawValue, header.Order)
-                : CogTiffGeoMetadata.ReadUInt32(entry.RawValue, header.Order);
-            if (valueOffset + totalBytes > buf.Length)
-            {
-                return (null, valueOffset + totalBytes);
-            }
-
-            data = buf.Slice((int)valueOffset, (int)totalBytes);
+            return (null, valueOffset + totalBytes);
         }
 
-        return (DecodeValues(data, entry, header.Order), null);
+        return (DecodeValues(buf.Slice((int)valueOffset, totalBytes), entry, header.Order), null);
+    }
+
+    private static int ComputeTagByteLength(TiffIfdEntry entry, int unitSize)
+    {
+        var totalBytes128 = (Int128)unitSize * entry.Count;
+        if (entry.Count > int.MaxValue || totalBytes128 > int.MaxValue)
+        {
+            throw new HonuaCogException("invalid-metadata", $"COG tag {entry.Tag} byte length overflows supported bounds.");
+        }
+
+        return (int)totalBytes128;
+    }
+
+    private static long ReadValueOffset(TiffHeader header, TiffIfdEntry entry, int totalBytes)
+    {
+        var valueOffset = header.IsBigTiff
+            ? (long)CogTiffGeoMetadata.ReadUInt64(entry.RawValue, header.Order)
+            : CogTiffGeoMetadata.ReadUInt32(entry.RawValue, header.Order);
+        if (valueOffset < 0 || (Int128)valueOffset + totalBytes > long.MaxValue)
+        {
+            throw new HonuaCogException("invalid-metadata", $"COG tag {entry.Tag} value offset is out of range.");
+        }
+
+        return valueOffset;
     }
 
     private static TiffTagValue DecodeValues(ReadOnlySpan<byte> data, TiffIfdEntry entry, ByteOrder order)

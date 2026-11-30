@@ -191,4 +191,60 @@ public sealed class AddHonuaFrontDoorTests
         Assert.Equal(FeatureProtocolIds.GeoServicesFeatureService, layer.Descriptor.CanonicalProtocol);
         Assert.NotNull(layer.Protocol<IHonuaFeatureServerClient>());
     }
+
+    [Fact]
+    public void SourceFactory_ReusesResolvedTransientClientWithoutRedundantAllocations()
+    {
+        var allocations = 0;
+        var services = new ServiceCollection();
+        services.AddTransient(_ =>
+        {
+            Interlocked.Increment(ref allocations);
+            return new CountingGeoServicesClient();
+        });
+        services.AddKeyedTransient<IHonuaFeatureQueryClient>(
+            FeatureProtocolIds.GeoServicesFeatureService,
+            (sp, _) => sp.GetRequiredService<CountingGeoServicesClient>());
+        services.AddKeyedTransient<IHonuaFeatureEditClient>(
+            FeatureProtocolIds.GeoServicesFeatureService,
+            (sp, _) => sp.GetRequiredService<CountingGeoServicesClient>());
+        services.AddKeyedTransient<IHonuaFeatureDescriptorClient>(
+            FeatureProtocolIds.GeoServicesFeatureService,
+            (sp, _) => sp.GetRequiredService<CountingGeoServicesClient>());
+        services.AddSingleton<IHonuaSourceFactory>(sp => new HonuaSourceFactory(sp));
+
+        using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IHonuaSourceFactory>();
+
+        var layer = factory.Layer("parcels", 0);
+        Assert.Equal(1, allocations);
+        Assert.Equal(FeatureProtocolIds.GeoServicesFeatureService, layer.Descriptor.CanonicalProtocol);
+        Assert.NotNull(layer.Protocol<CountingGeoServicesClient>());
+
+        var explicitLayer = factory.Layer("parcels", 1, FeatureProtocolIds.GeoServicesFeatureService);
+        Assert.Equal(2, allocations);
+        Assert.NotNull(explicitLayer.Protocol<CountingGeoServicesClient>());
+    }
+
+    private sealed class CountingGeoServicesClient :
+        IHonuaFeatureQueryClient,
+        IHonuaFeatureEditClient,
+        IHonuaFeatureDescriptorClient
+    {
+        public string ProviderName => FeatureProtocolIds.GeoServicesFeatureService;
+
+        public FeatureEditCapabilities EditCapabilities => new();
+
+        public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<SourceDescriptor> GetDescriptorAsync(SourceDescriptor descriptor, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+    }
 }

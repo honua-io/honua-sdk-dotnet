@@ -4,7 +4,7 @@
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.Coverages.Internal;
+using Honua.Sdk.Abstractions.Raster;
 
 namespace Honua.Sdk.Coverages.Exceptions;
 
@@ -89,7 +89,7 @@ public class HonuaRasterBudgetException : HonuaException
         HonuaRasterBudgetDetails? details = null)
         : base(message, details?.InnerException)
     {
-        HonuaRasterBudgetDetails resolved = CoverageErrorHelper.ResolveBudgetDetails(statusCode, details);
+        HonuaRasterBudgetDetails resolved = HonuaRasterBudgetParser.ResolveBudgetDetails(statusCode, details);
         StatusCode = statusCode;
         ResponseBody = resolved.ResponseBody;
         ProblemType = resolved.ProblemType;

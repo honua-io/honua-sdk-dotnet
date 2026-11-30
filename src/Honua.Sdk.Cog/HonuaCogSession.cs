@@ -191,8 +191,7 @@ public sealed class HonuaCogSession : IDisposable
                 .ConfigureAwait(false);
             decodedTiles[(target.TileCol, target.TileRow)] = CogWindowReader.DecodeTileBytes(
                 compressed,
-                metadata,
-                plan.Overview);
+                new CogTileDecodeSpec(metadata, plan.Overview, _tracker.Limits.MaxDecodedBytes));
         }
 
         var rawSamples = CogWindowReader.AssembleWindow(plan, decodedTiles, metadata);
@@ -307,10 +306,10 @@ public sealed class HonuaCogSession : IDisposable
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
-        Justification = "Ownership of the HttpClient and its SocketsHttpHandler transfers to HonuaCogSession.Dispose().")]
+        Justification = "Ownership of the HttpClient and its primary handler transfers to HonuaCogSession.Dispose().")]
     private static HttpClient CreateOwnedHttpClient(TimeSpan timeout)
     {
-        var handler = new SocketsHttpHandler { AllowAutoRedirect = false };
+        var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
         try
         {
             return new HttpClient(handler, disposeHandler: true) { Timeout = timeout };

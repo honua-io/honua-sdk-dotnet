@@ -180,6 +180,56 @@ public sealed class HonuaCogClientTests
     }
 
     [Fact]
+    public async Task GetTileAsync_Http429WithHttpDateRetryAfter_PopulatesRetryAfterSeconds()
+    {
+        const string problemJson = """
+        {
+          "code": "RASTER_CONCURRENCY_EXCEEDED",
+          "surface": "cog"
+        }
+        """;
+        var retryAt = DateTimeOffset.UtcNow.AddSeconds(45);
+        using var handler = new DelegateHandler(_ =>
+        {
+            var resp = ProblemResponse(HttpStatusCode.TooManyRequests, problemJson);
+            resp.Headers.RetryAfter = new RetryConditionHeaderValue(retryAt);
+            return resp;
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example.com") };
+        var client = CreateClient(http);
+
+        var ex = await Assert.ThrowsAsync<HonuaCogBudgetException>(() =>
+            client.GetTileAsync(7, new CogTileRequest { Z = 2, X = 1, Y = 1 }));
+
+        Assert.NotNull(ex.RetryAfterSeconds);
+        Assert.InRange(ex.RetryAfterSeconds!.Value, 30, 50);
+    }
+
+    [Fact]
+    public async Task GetTileAsync_Http429WithPastHttpDateRetryAfter_ClampsToZero()
+    {
+        const string problemJson = """
+        {
+          "code": "RASTER_CONCURRENCY_EXCEEDED",
+          "surface": "cog"
+        }
+        """;
+        using var handler = new DelegateHandler(_ =>
+        {
+            var resp = ProblemResponse(HttpStatusCode.TooManyRequests, problemJson);
+            resp.Headers.RetryAfter = new RetryConditionHeaderValue(DateTimeOffset.UtcNow.AddMinutes(-5));
+            return resp;
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example.com") };
+        var client = CreateClient(http);
+
+        var ex = await Assert.ThrowsAsync<HonuaCogBudgetException>(() =>
+            client.GetTileAsync(7, new CogTileRequest { Z = 2, X = 1, Y = 1 }));
+
+        Assert.Equal(0, ex.RetryAfterSeconds);
+    }
+
+    [Fact]
     public async Task GetTileAsync_UnsupportedTileMatrixSet_FailsFastWithPromotionHint()
     {
         using var handler = new DelegateHandler(_ => throw new InvalidOperationException("Should not call server."));

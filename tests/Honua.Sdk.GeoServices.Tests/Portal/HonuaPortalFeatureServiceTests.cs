@@ -323,4 +323,110 @@ public sealed class HonuaPortalFeatureServiceTests
         handle.Dispose();
         Assert.Throws<ObjectDisposedException>(() => handle.AsSource(0));
     }
+
+    [Fact]
+    public void AddHonuaPortal_SharesTokenWithinScopeAndIsolatesAcrossScopes()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaPortal(o =>
+        {
+            o.BaseAddress = new Uri("https://honua.example/sharing/rest");
+            o.EnableRetry = false;
+            o.PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler(_ => Task.FromResult(HonuaPortalClientTests.JsonResponse("{}")));
+        });
+
+        using var provider = services.BuildServiceProvider();
+        using var scopeA = provider.CreateScope();
+        using var scopeB = provider.CreateScope();
+
+        var portalA1 = scopeA.ServiceProvider.GetRequiredService<IHonuaPortalClient>();
+        portalA1.SetToken("scope-a-token");
+
+        var portalA2 = scopeA.ServiceProvider.GetRequiredService<IHonuaPortalClient>();
+        var portalB = scopeB.ServiceProvider.GetRequiredService<IHonuaPortalClient>();
+
+        Assert.Equal("scope-a-token", portalA2.CurrentToken);
+        Assert.Null(portalB.CurrentToken);
+    }
+
+    [Fact]
+    public async Task AddHonuaPortal_FeatureServerPrimaryHandler_AppliesGeoServicesRetryResilience()
+    {
+        var attempts = 0;
+        var services = new ServiceCollection();
+        services.AddHonuaPortal(o =>
+        {
+            o.BaseAddress = new Uri("https://honua.example/gis/sharing/rest");
+            o.EnableRetry = true;
+            o.MaxRetryAttempts = 2;
+            o.PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler(req => HandleRetryQueryRequest(req, ref attempts));
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var portal = provider.GetRequiredService<IHonuaPortalClient>();
+        portal.SetToken("retry-token");
+
+        var item = new PortalSharingItem
+        {
+            Id = "svc-retry",
+            Type = "Feature Service",
+            Url = "https://honua.example/gis/rest/services/Parcels/FeatureServer/0",
+        };
+        using var handle = portal.OpenFeatureService(item);
+        var result = await handle.AsSource().QueryAsync(new SourceQuery { Where = "1=1" });
+
+        Assert.Single(result.Features);
+        Assert.Equal(2, attempts);
+    }
+
+    private static Task<HttpResponseMessage> HandleRetryQueryRequest(HttpRequestMessage req, ref int attempts)
+    {
+        if (!req.RequestUri!.AbsolutePath.EndsWith("/query", StringComparison.Ordinal))
+        {
+            return Task.FromResult(HonuaPortalClientTests.JsonResponse("""{"layers":[{"id":0,"name":"L0"}]}"""));
+        }
+
+        if (Interlocked.Increment(ref attempts) == 1)
+        {
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        }
+
+        return Task.FromResult(HonuaPortalClientTests.JsonResponse(
+            """{"objectIdFieldName":"objectid","features":[{"attributes":{"objectid":1,"name":"ok"}}]}"""));
+    }
+
+    [Fact]
+    public void OpenFeatureService_RejectsPrimaryHandlerWithAllowAutoRedirectEnabled()
+    {
+        var item = new PortalSharingItem
+        {
+            Id = "svc-redir",
+            Type = "Feature Service",
+            Url = "https://honua.example/rest/services/Parcels/FeatureServer/0",
+        };
+
+        using var http = new HttpClient(new MockHttpHandler(_ => Task.FromResult(HonuaPortalClientTests.JsonResponse("{}"))))
+        {
+            BaseAddress = new Uri("https://honua.example"),
+        };
+        var client = new HonuaPortalClient(http);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            client.OpenFeatureService(item, new PortalFeatureServiceOpenOptions
+            {
+                PrimaryHttpMessageHandlerFactory = () => new SocketsHttpHandler { AllowAutoRedirect = true },
+            }));
+
+        var services = new ServiceCollection();
+        services.AddHonuaPortal(o =>
+        {
+            o.BaseAddress = new Uri("https://honua.example/sharing/rest");
+            o.EnableRetry = false;
+            o.PrimaryHttpMessageHandlerFactory = () => new SocketsHttpHandler { AllowAutoRedirect = true };
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var diClient = provider.GetRequiredService<IHonuaPortalClient>();
+        Assert.Throws<InvalidOperationException>(() => diClient.OpenFeatureService(item));
+    }
 }

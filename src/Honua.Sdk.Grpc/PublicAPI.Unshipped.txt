@@ -835,6 +835,9 @@ override Honua.Sdk.Grpc.HonuaProcessWaitOptions.GetHashCode() -> int
 override Honua.Sdk.Grpc.HonuaProcessWaitOptions.ToString() -> string!
 static Honua.Sdk.Grpc.HonuaProcessWaitOptions.operator !=(Honua.Sdk.Grpc.HonuaProcessWaitOptions? left, Honua.Sdk.Grpc.HonuaProcessWaitOptions? right) -> bool
 static Honua.Sdk.Grpc.HonuaProcessWaitOptions.operator ==(Honua.Sdk.Grpc.HonuaProcessWaitOptions? left, Honua.Sdk.Grpc.HonuaProcessWaitOptions? right) -> bool
+const Honua.Sdk.Grpc.ReplicaPageExtensions.DefaultMaxPages = 10000 -> int
+Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.MaxPages.get -> int?
+Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.MaxPages.init -> void
 static Honua.Sdk.Grpc.ReplicaPageExtensions.DownloadReplicaPagesAsync(this Honua.Sdk.Grpc.IFeatureReplicaPageClient! client, Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.Grpc.Models.DownloadReplicaPageResponse!>!
 static Honua.Sdk.Grpc.ReplicaPageExtensions.WaitForTerminalAsync(this Honua.Sdk.Grpc.IHonuaProcessGrpcClient! client, string! jobId, Honua.Sdk.Grpc.HonuaProcessWaitOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 static Honua.Sdk.Grpc.ReplicaPageExtensions.WaitForTerminalAsync(this Honua.Sdk.Grpc.IHonuaProcessGrpcClient! client, string! jobId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!

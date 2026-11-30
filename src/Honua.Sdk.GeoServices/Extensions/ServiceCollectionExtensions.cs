@@ -165,7 +165,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client with the DI container.</summary>
+    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client with a scoped token holder and resilient FeatureServer handler.</summary>
     public static IServiceCollection AddHonuaPortal(
         this IServiceCollection services,
         Action<HonuaPortalClientOptions> configure)
@@ -178,6 +178,7 @@ public static class ServiceCollectionExtensions
         var address = snapshot.ValidateAndResolveAddress();
 
         services.TryAddSingleton<IOptions<HonuaPortalClientOptions>>(Options.Create(snapshot));
+        services.AddScoped(_ => new PortalTokenStore(snapshot.Token));
         var httpBuilder = services.AddHttpClient(PortalHttpClientName, client =>
         {
             client.BaseAddress = address.SharingRestAddress;
@@ -187,19 +188,57 @@ public static class ServiceCollectionExtensions
         })
         .AddHttpMessageHandler(_ => new HonuaPortalAuthHandler(snapshot, address.RootAddress));
 
+        var featureServerOptions = new PortalFeatureServerRestOptions(
+            snapshot,
+            () => HonuaPortalClient.CreateValidatedFeatureServerPrimaryHandler(snapshot.PrimaryHttpMessageHandlerFactory));
         services.AddHttpClient(PortalFeatureServerPrimaryHttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(() =>
-                snapshot.PrimaryHttpMessageHandlerFactory?.Invoke()
-                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler());
+            .ConfigureHonuaRestHttpClient(featureServerOptions, ConfigureGeoServicesRetry);
 
         services.AddTransient(sp => new HonuaPortalClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),
             snapshot,
-            sp.GetRequiredService<IHttpMessageHandlerFactory>()));
+            new PortalClientServices(
+                sp.GetRequiredService<IHttpMessageHandlerFactory>(),
+                sp.GetRequiredService<PortalTokenStore>())));
         services.AddTransient<IHonuaPortalClient>(sp => sp.GetRequiredService<HonuaPortalClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
         return services;
+    }
+
+    private sealed class PortalFeatureServerRestOptions(
+        HonuaPortalClientOptions inner,
+        Func<HttpMessageHandler> primaryHandlerFactory) : IHonuaClientOptions
+    {
+        public Uri? BaseAddress
+        {
+            get => inner.BaseAddress;
+            set => inner.BaseAddress = value;
+        }
+
+        public TimeSpan Timeout
+        {
+            get => inner.Timeout;
+            set => inner.Timeout = value;
+        }
+
+        public bool EnableRetry
+        {
+            get => inner.EnableRetry;
+            set => inner.EnableRetry = value;
+        }
+
+        public int MaxRetryAttempts
+        {
+            get => inner.MaxRetryAttempts;
+            set => inner.MaxRetryAttempts = value;
+        }
+
+        public Func<HttpMessageHandler>? PrimaryHttpMessageHandlerFactory
+        {
+            get => primaryHandlerFactory;
+            set => _ = value;
+        }
     }
 
     private static void ConfigureGeoServicesRetry(HttpRetryStrategyOptions retry)

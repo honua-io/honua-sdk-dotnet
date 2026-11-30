@@ -22,7 +22,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Honua.Sdk.Arrow" />
+    <InternalsVisibleTo Include="Honua.Sdk.Coverages" />
     <InternalsVisibleTo Include="Honua.Sdk.GeoServices" />
+    <InternalsVisibleTo Include="Honua.Sdk.Offline" />
     <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes.Tests" />

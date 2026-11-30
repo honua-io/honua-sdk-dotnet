@@ -20,6 +20,9 @@ public sealed class DownloadReplicaPageRequest
 
     /// <summary>Requested maximum number of changes. Zero uses the server default.</summary>
     public int PageSize { get; init; }
+
+    /// <summary>Maximum number of pages streamed by <see cref="ReplicaPageExtensions.DownloadReplicaPagesAsync"/>. Null uses <see cref="ReplicaPageExtensions.DefaultMaxPages"/>.</summary>
+    public int? MaxPages { get; init; }
 }
 
 /// <summary>Complete feature upserts and tombstones to apply atomically with the returned token.</summary>

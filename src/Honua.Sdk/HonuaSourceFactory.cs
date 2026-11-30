@@ -17,7 +17,7 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
         ArgumentOutOfRangeException.ThrowIfNegative(layerId);
 
-        var resolvedProtocol = ResolveLayerProtocol(protocol);
+        var (resolvedProtocol, resolvedClient) = ResolveLayerProtocolAndClient(protocol);
         var descriptor = new SourceDescriptor
         {
             Id = $"{serviceId}/{layerId}",
@@ -29,7 +29,7 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
             },
         };
 
-        return FromDescriptor(descriptor);
+        return CreateSource(descriptor, resolvedClient);
     }
 
     public IHonuaSource Collection(string collectionId)
@@ -52,9 +52,14 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
     public IHonuaSource FromDescriptor(SourceDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
+        return CreateSource(descriptor, preResolvedQueryClient: null);
+    }
 
+    private HonuaSource CreateSource(SourceDescriptor descriptor, IHonuaFeatureQueryClient? preResolvedQueryClient)
+    {
         var canonical = descriptor.CanonicalProtocol;
-        var queryClient = ResolveQueryClient(canonical)
+        var queryClient = preResolvedQueryClient
+            ?? ResolveQueryClient(canonical)
             ?? throw new HonuaConfigurationException(
                 $"No IHonuaFeatureQueryClient is registered for protocol '{canonical}'. " +
                 "Enable the matching module in AddHonua(...) or register the protocol package directly.");
@@ -70,21 +75,21 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
             descriptorClient: descriptorClient);
     }
 
-    private string ResolveLayerProtocol(string? protocol)
+    private (string Protocol, IHonuaFeatureQueryClient? QueryClient) ResolveLayerProtocolAndClient(string? protocol)
     {
         if (!string.IsNullOrWhiteSpace(protocol))
         {
-            return FeatureProtocolIds.Normalize(protocol);
+            return (FeatureProtocolIds.Normalize(protocol), null);
         }
 
-        if (ResolveQueryClient(FeatureProtocolIds.Grpc) is not null)
+        if (ResolveQueryClient(FeatureProtocolIds.Grpc) is { } grpcClient)
         {
-            return FeatureProtocolIds.Grpc;
+            return (FeatureProtocolIds.Grpc, grpcClient);
         }
 
-        if (ResolveQueryClient(FeatureProtocolIds.GeoServicesFeatureService) is not null)
+        if (ResolveQueryClient(FeatureProtocolIds.GeoServicesFeatureService) is { } geoServicesClient)
         {
-            return FeatureProtocolIds.GeoServicesFeatureService;
+            return (FeatureProtocolIds.GeoServicesFeatureService, geoServicesClient);
         }
 
         throw new HonuaConfigurationException(
@@ -110,6 +115,11 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
 
     private IHonuaFeatureEditClient? ResolveEditClient(string canonicalProtocol, IHonuaFeatureQueryClient queryClient)
     {
+        if (queryClient is IHonuaFeatureEditClient direct)
+        {
+            return direct;
+        }
+
         if (_serviceProvider is IKeyedServiceProvider keyed)
         {
             var resolved = keyed.GetKeyedService<IHonuaFeatureEditClient>(canonicalProtocol);
@@ -119,11 +129,6 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
             }
         }
 
-        if (queryClient is IHonuaFeatureEditClient direct)
-        {
-            return direct;
-        }
-
         return _serviceProvider
             .GetServices<IHonuaFeatureEditClient>()
             .FirstOrDefault(client => FeatureProtocolIds.Matches(client.ProviderName, canonicalProtocol));
@@ -131,6 +136,11 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
 
     private IHonuaFeatureDescriptorClient? ResolveDescriptorClient(string canonicalProtocol, IHonuaFeatureQueryClient queryClient)
     {
+        if (queryClient is IHonuaFeatureDescriptorClient direct)
+        {
+            return direct;
+        }
+
         if (_serviceProvider is IKeyedServiceProvider keyed)
         {
             var resolved = keyed.GetKeyedService<IHonuaFeatureDescriptorClient>(canonicalProtocol);
@@ -138,11 +148,6 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
             {
                 return resolved;
             }
-        }
-
-        if (queryClient is IHonuaFeatureDescriptorClient direct)
-        {
-            return direct;
         }
 
         return _serviceProvider

@@ -278,6 +278,100 @@ public sealed class HonuaCogSessionTests
         Assert.Contains("timed out", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void CogTileCodec_OverflowingTileDimensions_ThrowsByteLimitExceeded()
+    {
+        var level = CreateOverflowOverview(65_536);
+        var metadata = CreateOverflowMetadata(level, bandCount: 1, pixelType: "uint8");
+
+        var ex = Assert.Throws<HonuaCogException>(() =>
+            Internal.CogTileCodec.DecodeTileBytes([], new Internal.CogTileDecodeSpec(metadata, level)));
+        Assert.Equal("byte-limit-exceeded", ex.ErrorCode);
+    }
+
+    [Fact]
+    public void CogWindowReader_OverflowingDecodedBudget_ThrowsByteLimitExceeded()
+    {
+        var level = CreateOverflowOverview(65_536);
+        var metadata = CreateOverflowMetadata(level, bandCount: 4_096, pixelType: "float64");
+        var plan = new Internal.CogWindowPlan
+        {
+            Overview = level,
+            Bounds = new CogBounds { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 },
+            OutputWidth = 65_536,
+            OutputHeight = 65_536,
+            ColMin = 0,
+            ColMax = 65_536,
+            RowMin = 0,
+            RowMax = 65_536,
+            Tiles = Enumerable.Range(0, 64)
+                .Select(i => new Internal.CogTileSliceTarget { TileCol = i, TileRow = 0, Offset = 0, Length = 1 })
+                .ToArray(),
+        };
+
+        var ex = Assert.Throws<HonuaCogException>(() =>
+            Internal.CogWindowReader.ValidateDecodedBudget(plan, metadata, new HonuaCogTransferLimits()));
+        Assert.Equal("byte-limit-exceeded", ex.ErrorCode);
+    }
+
+    private static CogOverviewLevel CreateOverflowOverview(int dim) => new()
+    {
+        Index = 0,
+        Width = dim,
+        Height = dim,
+        TileWidth = dim,
+        TileHeight = dim,
+        TileOffsets = [],
+        TileByteCounts = [],
+    };
+
+    private static CogMetadata CreateOverflowMetadata(CogOverviewLevel level, int bandCount, string pixelType) => new()
+    {
+        Width = level.Width,
+        Height = level.Height,
+        TileWidth = level.TileWidth,
+        TileHeight = level.TileHeight,
+        BandCount = bandCount,
+        BitsPerSample = pixelType == "float64" ? 64 : 8,
+        SampleFormat = pixelType == "float64" ? 3 : 1,
+        PixelType = pixelType,
+        Compression = pixelType == "float64" ? "NONE" : "DEFLATE",
+        Predictor = 1,
+        PhotometricInterpretation = 1,
+        PlanarConfiguration = 1,
+        Overviews = [level],
+    };
+
+    [Fact]
+    public void CogTiffParser_ExcessiveTileDimension_ThrowsInvalidMetadata()
+    {
+        var cogBytes = SyntheticCogBuilder.Build(new SyntheticCogSpec
+        {
+            Width = 100_000,
+            Height = 100_000,
+            TileWidth = 100_000,
+            TileHeight = 100_000,
+            Tiles = [new byte[4]],
+        });
+
+        var ex = Assert.Throws<HonuaCogException>(() =>
+            Internal.CogTiffParser.ParseIfdChain(cogBytes, cogBytes.Length, "\"v1\""));
+        Assert.Equal("invalid-metadata", ex.ErrorCode);
+    }
+
+    [Fact]
+    public void DefaultPrimaryHandler_ConfiguresNoRedirectNoCookiesAndPooledLifetime()
+    {
+        using var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        if (!OperatingSystem.IsBrowser())
+        {
+            var sockets = Assert.IsType<SocketsHttpHandler>(handler);
+            Assert.False(sockets.AllowAutoRedirect);
+            Assert.False(sockets.UseCookies);
+            Assert.Equal(TimeSpan.FromMinutes(2), sockets.PooledConnectionLifetime);
+        }
+    }
+
     private sealed class StallingStream : Stream
     {
         public override bool CanRead => true;

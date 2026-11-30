@@ -8,14 +8,22 @@ using Honua.Sdk.Cog.Models;
 
 namespace Honua.Sdk.Cog.Internal;
 
+internal readonly record struct CogTileDecodeSpec(
+    CogMetadata Metadata,
+    CogOverviewLevel Level,
+    long MaxDecodedBytes = int.MaxValue);
+
 internal static class CogTileCodec
 {
     private const int ChunkyPlanarConfig = 1;
     private const int HorizontalPredictor = 2;
     private const int FloatingPointPredictor = 3;
+    private const int MaxInitialStreamCapacity = 65_536;
 
-    internal static byte[] DecodeTileBytes(byte[] compressed, CogMetadata metadata, CogOverviewLevel level)
+    internal static byte[] DecodeTileBytes(byte[] compressed, CogTileDecodeSpec spec)
     {
+        var metadata = spec.Metadata;
+        var level = spec.Level;
         if (metadata.PlanarConfiguration != ChunkyPlanarConfig)
         {
             throw new HonuaCogException(
@@ -30,7 +38,7 @@ internal static class CogTileCodec
                 $"Direct client-side COG decoding supports predictors 1, 2, and 3 only; got {metadata.Predictor}.");
         }
 
-        var expected = level.TileWidth * level.TileHeight * metadata.BandCount * PixelByteWidth(metadata.PixelType);
+        var expected = ComputeExpectedTileBytes(spec);
         var raw = Decompress(compressed, metadata.Compression, expected);
         if (raw.Length < expected)
         {
@@ -49,6 +57,34 @@ internal static class CogTileCodec
         }
 
         return raw;
+    }
+
+    internal static int ComputeExpectedTileBytes(CogTileDecodeSpec spec)
+    {
+        var metadata = spec.Metadata;
+        var level = spec.Level;
+        if (level.TileWidth <= 0 || level.TileHeight <= 0 || metadata.BandCount <= 0)
+        {
+            throw new HonuaCogException(
+                "invalid-metadata",
+                $"COG tile dimensions ({level.TileWidth}x{level.TileHeight}x{metadata.BandCount}) must be positive.");
+        }
+
+        if (spec.MaxDecodedBytes <= 0)
+        {
+            throw new HonuaCogException("byte-limit-exceeded", "COG decoded byte limit must be positive.");
+        }
+
+        var expected = (Int128)level.TileWidth * level.TileHeight * metadata.BandCount * PixelByteWidth(metadata.PixelType);
+        var effectiveLimit = Math.Min(spec.MaxDecodedBytes, int.MaxValue);
+        if (expected > effectiveLimit)
+        {
+            throw new HonuaCogException(
+                "byte-limit-exceeded",
+                $"Expected decoded COG tile size ({expected} bytes) exceeds limit ({effectiveLimit} bytes).");
+        }
+
+        return (int)expected;
     }
 
     internal static int PixelByteWidth(string pixelType) => pixelType switch
@@ -83,7 +119,7 @@ internal static class CogTileCodec
         {
             using var input = new MemoryStream(compressed, writable: false);
             using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-            using var output = new MemoryStream(maxBytes);
+            using var output = new MemoryStream(Math.Min(maxBytes, MaxInitialStreamCapacity));
             var buffer = new byte[Math.Min(16_384, Math.Max(1024, maxBytes))];
             long total = 0;
             int read;
@@ -115,7 +151,7 @@ internal static class CogTileCodec
     {
         var sampleBytes = PixelByteWidth(metadata.PixelType);
         var stride = metadata.BandCount;
-        var rowBytes = tileWidth * stride * sampleBytes;
+        var rowBytes = checked(tileWidth * stride * sampleBytes);
         if (sampleBytes == 1)
         {
             for (var rowStart = 0; rowStart < raw.Length; rowStart += rowBytes)
@@ -141,8 +177,8 @@ internal static class CogTileCodec
 
     private static void UndoMultiByteHorizontalPredictor(byte[] raw, PredictorLayout layout)
     {
-        var rowBytes = layout.TileWidth * layout.Stride * layout.SampleBytes;
-        var stepBytes = layout.Stride * layout.SampleBytes;
+        var rowBytes = checked(layout.TileWidth * layout.Stride * layout.SampleBytes);
+        var stepBytes = checked(layout.Stride * layout.SampleBytes);
         for (var rowStart = 0; rowStart < raw.Length; rowStart += rowBytes)
         {
             var rowEnd = Math.Min(rowStart + rowBytes, raw.Length);
@@ -172,8 +208,8 @@ internal static class CogTileCodec
             throw new HonuaCogException("unsupported-format", $"Floating-point predictor is only valid for float32/float64, not {metadata.PixelType}.");
         }
 
-        var samplesPerRow = tileWidth * metadata.BandCount;
-        var rowBytes = samplesPerRow * elemBytes;
+        var samplesPerRow = checked(tileWidth * metadata.BandCount);
+        var rowBytes = checked(samplesPerRow * elemBytes);
         var result = new byte[raw.Length];
         for (var rowStart = 0; rowStart + rowBytes <= raw.Length; rowStart += rowBytes)
         {

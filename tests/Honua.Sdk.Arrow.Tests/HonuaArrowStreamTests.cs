@@ -56,6 +56,35 @@ public sealed class HonuaArrowStreamTests
     }
 
     [Fact]
+    public async Task ReadArrowBatchesAsync_NonSeekableIpcFileExceedingMaxBytes_ThrowsInvalidDataException()
+    {
+        var bytes = await BuildArrowIpcFileBytesAsync();
+        using var nonSeekable = new NonSeekableMemoryStream(bytes);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            HonuaArrowStreamReader.ReadAllArrowBatchesAsync(nonSeekable, maxBytes: bytes.Length - 1));
+    }
+
+    [Fact]
+    public async Task ReadArrowBatchesAsync_NonSeekableIpcFileAtExactMaxBytes_Succeeds()
+    {
+        var bytes = await BuildArrowIpcFileBytesAsync();
+        using var nonSeekable = new NonSeekableMemoryStream(bytes);
+
+        var batches = await HonuaArrowStreamReader.ReadAllArrowBatchesAsync(nonSeekable, maxBytes: bytes.Length);
+        Assert.Single(batches);
+        batches[0].Dispose();
+    }
+
+    [Fact]
+    public void ReadArrowBatchesAsync_NonPositiveMaxBytes_ThrowsArgumentOutOfRangeException()
+    {
+        using var stream = new MemoryStream();
+        Assert.Throws<ArgumentOutOfRangeException>(() => HonuaArrowStreamReader.ReadArrowBatchesAsync(stream, maxBytes: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => HonuaArrowStreamReader.ReadArrowBatchesAsync(stream, maxBytes: -10));
+    }
+
+    [Fact]
     public async Task GetItemsArrowBatchesAsync_StreamsOgcArrowEndpoint()
     {
         var payload = await BuildArrowIpcStreamBytesAsync();
