@@ -2,6 +2,16 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [5.4.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.3.0...dotnet-sdk-v5.4.0) (2026-11-30)
+
+
+### Features
+
+* **cog,ai,auth:** add Honua.Sdk.Cog, Honua.Sdk.AI, and shared actor session client ([#622](https://github.com/honua-io/honua-sdk-dotnet/issues/622)) ([20779ae](https://github.com/honua-io/honua-sdk-dotnet/commit/20779ae2f85b11f90bfb40ecaa43dcd9da21dab9))
+* **sdk:** add AOT-safe QueryAsync&lt;T&gt;, Honua.Sdk.Arrow, fluent typed GP chains, and replica streaming ([#620](https://github.com/honua-io/honua-sdk-dotnet/issues/620)) ([5831bff](https://github.com/honua-io/honua-sdk-dotnet/commit/5831bfff5f7e4681a067794a44cc4b3dfddb7764))
+* **sdk:** multi-target net10.0 LTS, keyed DI front door, and scene/portal fixes ([#621](https://github.com/honua-io/honua-sdk-dotnet/issues/621)) ([9d276e0](https://github.com/honua-io/honua-sdk-dotnet/commit/9d276e0312ef8dfb3296501a78c556ef5a9cafa2))
+* uniform FailureReceipt, raster promotion hints, OTel instrumentation, and coverage honesty ([#619](https://github.com/honua-io/honua-sdk-dotnet/issues/619)) ([340d7ee](https://github.com/honua-io/honua-sdk-dotnet/commit/340d7eeb0522e3f914d49ad46a0602e40440e75b))
+
 ## [5.3.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.2.0...dotnet-sdk-v5.3.0) (2026-11-30)
 
 
