@@ -266,17 +266,19 @@ internal static class HonuaCli
     private static async Task WriteJsonSummaryAsync(TextWriter output, DoctorRunSummary run)
     {
         string version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown";
-        DoctorSummary summary = new(
-            "honua.doctor-result.v1",
-            run.Outcome,
-            true,
-            run.EnvelopeCount,
-            run.CapabilityProbe ? "attempted" : "not-configured",
-            new DoctorRuntimeInfo(RuntimeInformation.FrameworkDescription, TargetFrameworkMoniker, RuntimeInformation.OSDescription),
-            new DoctorSdkInfo("Honua.Sdk.Cli", version),
-            DiagnosticSchema.CanonicalUrl,
-            DiagnosticSchema.Sha256,
-            false);
+        DoctorSummary summary = new()
+        {
+            Format = "honua.doctor-result.v1",
+            Outcome = run.Outcome,
+            OutputWritten = true,
+            EnvelopeCount = run.EnvelopeCount,
+            CapabilityProbe = run.CapabilityProbe ? "attempted" : "not-configured",
+            Runtime = new DoctorRuntimeInfo(RuntimeInformation.FrameworkDescription, TargetFrameworkMoniker, RuntimeInformation.OSDescription),
+            Sdk = new DoctorSdkInfo("Honua.Sdk.Cli", version),
+            Schema = DiagnosticSchema.CanonicalUrl,
+            SchemaSha256 = DiagnosticSchema.Sha256,
+            Uploaded = false
+        };
         await output.WriteLineAsync(JsonSerializer.Serialize(summary, DiagnosticJsonContext.Default.DoctorSummary)).ConfigureAwait(false);
     }
 

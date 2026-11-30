@@ -61,17 +61,38 @@ internal sealed record DoctorSdkInfo(
     [property: JsonPropertyName("package")] string Package,
     [property: JsonPropertyName("version")] string Version);
 
-internal sealed record DoctorSummary(
-    [property: JsonPropertyName("format")] string Format,
-    [property: JsonPropertyName("outcome")] string Outcome,
-    [property: JsonPropertyName("outputWritten")] bool OutputWritten,
-    [property: JsonPropertyName("envelopeCount")] int EnvelopeCount,
-    [property: JsonPropertyName("capabilityProbe")] string CapabilityProbe,
-    [property: JsonPropertyName("runtime")] DoctorRuntimeInfo Runtime,
-    [property: JsonPropertyName("sdk")] DoctorSdkInfo Sdk,
-    [property: JsonPropertyName("schema")] string Schema,
-    [property: JsonPropertyName("schemaSha256")] string SchemaSha256,
-    [property: JsonPropertyName("uploaded")] bool Uploaded);
+internal sealed record DoctorSummary
+{
+    [JsonPropertyName("format")]
+    public required string Format { get; init; }
+
+    [JsonPropertyName("outcome")]
+    public required string Outcome { get; init; }
+
+    [JsonPropertyName("outputWritten")]
+    public required bool OutputWritten { get; init; }
+
+    [JsonPropertyName("envelopeCount")]
+    public required int EnvelopeCount { get; init; }
+
+    [JsonPropertyName("capabilityProbe")]
+    public required string CapabilityProbe { get; init; }
+
+    [JsonPropertyName("runtime")]
+    public required DoctorRuntimeInfo Runtime { get; init; }
+
+    [JsonPropertyName("sdk")]
+    public required DoctorSdkInfo Sdk { get; init; }
+
+    [JsonPropertyName("schema")]
+    public required string Schema { get; init; }
+
+    [JsonPropertyName("schemaSha256")]
+    public required string SchemaSha256 { get; init; }
+
+    [JsonPropertyName("uploaded")]
+    public required bool Uploaded { get; init; }
+}
 
 [JsonSourceGenerationOptions(
     JsonSerializerDefaults.Web,
