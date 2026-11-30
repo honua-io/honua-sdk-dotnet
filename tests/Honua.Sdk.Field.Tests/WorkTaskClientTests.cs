@@ -31,12 +31,15 @@ public sealed class WorkTaskClientTests
         Title = "Check valve",
     };
 
-    [Fact]
-    public async Task CreateAssetRequestAsync_ReplaysSameBodyAndReadsDuplicateReceipt()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  Replace valve\nCôté nord  ")]
+    public async Task CreateAssetRequestAsync_ReplaysSameBodyAndReadsDuplicateReceipt(string? notes)
     {
         var bodies = new List<string>();
         using var http = CreateHttp(_ => Response(
-            AssetReceipt(bodies.Count == 1 ? "accepted" : "duplicate", "hydrant-1"), HttpStatusCode.Created),
+            AssetReceipt(bodies.Count == 1 ? "accepted" : "duplicate", "hydrant-1", notes), HttpStatusCode.Created),
             async request =>
             {
                 Assert.Equal(HttpMethod.Post, request.Method);
@@ -45,17 +48,25 @@ public sealed class WorkTaskClientTests
             });
 
         var client = new WorkTaskClient(http);
-        var first = await client.CreateAssetRequestAsync(AssetRequest);
-        var replay = await client.CreateAssetRequestAsync(AssetRequest);
+        var request = AssetRequest with { Notes = notes };
+        var first = await client.CreateAssetRequestAsync(request);
+        var replay = await client.CreateAssetRequestAsync(request);
 
         Assert.Equal("accepted", first.Outcome);
         Assert.Equal("duplicate", replay.Outcome);
+        Assert.Equal(notes, first.Task.Notes);
         Assert.Equal(first.Task, replay.Task);
         Assert.Equal(2, bodies.Count);
         Assert.Equal(bodies[0], bodies[1]);
         using var json = JsonDocument.Parse(bodies[0]);
         var body = json.RootElement;
-        Assert.Equal(7, body.EnumerateObject().Count());
+        Assert.Equal(notes is null ? 7 : 8, body.EnumerateObject().Count());
+        Assert.Equal(notes is not null, body.TryGetProperty("notes", out var sentNotes));
+        if (notes is not null)
+        {
+            Assert.Equal(notes, sentNotes.GetString());
+        }
+
         Assert.Equal(TaskId, body.GetProperty("taskId").GetGuid());
         Assert.Equal(CommandId, body.GetProperty("commandId").GetGuid());
         Assert.Equal(ProfileId, body.GetProperty("profileId").GetGuid());
@@ -97,12 +108,28 @@ public sealed class WorkTaskClientTests
             () => client.CreateAssetRequestAsync(AssetRequest with { TaskId = Guid.Empty }));
     }
 
-    private static string AssetReceipt(string outcome, string assetId) => $$"""
-        {"commandId":"{{CommandId:D}}","outcome":"{{outcome}}","task":{
-           "taskId":"{{TaskId:D}}","serviceId":"inspection","title":"Check valve","type":"request",
-           "status":"unassigned","version":1,"profileId":"{{ProfileId:D}}","assetId":"{{assetId}}"}
-        }
-        """;
+    [Theory]
+    [InlineData("accepted", null)]
+    [InlineData("duplicate", "different notes")]
+    public async Task CreateAssetRequestAsync_RejectsUnconfirmedNotes(string outcome, string? returnedNotes)
+    {
+        using var http = CreateHttp(_ => Response(AssetReceipt(outcome, "hydrant-1", returnedNotes), HttpStatusCode.Created));
+        var client = new WorkTaskClient(http);
+
+        await Assert.ThrowsAsync<WorkTaskApiException>(() => client.CreateAssetRequestAsync(
+            AssetRequest with { Notes = "Original notes" }));
+    }
+
+    private static string AssetReceipt(string outcome, string assetId, string? notes = null)
+    {
+        var notesProperty = notes is null ? string.Empty : ",\"notes\":" + JsonSerializer.Serialize(notes);
+        return $$"""
+            {"commandId":"{{CommandId:D}}","outcome":"{{outcome}}","task":{
+               "taskId":"{{TaskId:D}}","serviceId":"inspection","title":"Check valve","type":"request",
+               "status":"unassigned","version":1,"profileId":"{{ProfileId:D}}","assetId":"{{assetId}}"{{notesProperty}}}
+            }
+            """;
+    }
 
     [Fact]
     public async Task ListAssignedAsync_ReadsExactScopeAndCursor()

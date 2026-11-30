@@ -178,6 +178,14 @@ server. Supply the current viewer's exact assignee handle and service ID to
 Keep local assignment data partitioned by server, service, and signed-in
 account. If the viewer's assignee handle is unavailable, skip the listing.
 
+Use `CreateAssetRequestAsync` to request work for a known asset. Persist the
+client-generated task ID, command ID, and original request before sending.
+Supply `WorkTaskAssetRequest.Notes` when the server supports request notes.
+The SDK checks the notes returned in accepted and duplicate receipts. If a
+server accepts the task but omits or changes the supplied notes, the call
+throws `WorkTaskApiException`. Keep the original IDs when reconciling that
+request to avoid creating a second task.
+
 Persist each transition or completion with its command ID, expected version,
 and request payload before attempting offline replay. Reuse those values on
 retries. The server decides which actions are permitted and returns an
