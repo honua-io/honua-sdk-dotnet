@@ -258,7 +258,7 @@ internal static class HonuaRestHttpClientRegistration
 
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (!ShouldEnforce(_attemptTimeout) || ShouldBypassForRequest(request))
+            if (!ShouldEnforce(_attemptTimeout))
             {
                 return base.Send(request, cancellationToken);
             }
@@ -269,7 +269,7 @@ internal static class HonuaRestHttpClientRegistration
             var deadline = new CancellationTokenSource(_attemptTimeout);
             try
             {
-                return WithBodyDeadline(base.Send(request, cancellationToken), deadline);
+                return WithBodyDeadline(request, base.Send(request, cancellationToken), deadline);
             }
             catch
             {
@@ -282,7 +282,7 @@ internal static class HonuaRestHttpClientRegistration
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            if (!ShouldEnforce(_attemptTimeout) || ShouldBypassForRequest(request))
+            if (!ShouldEnforce(_attemptTimeout))
             {
                 return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
@@ -294,7 +294,7 @@ internal static class HonuaRestHttpClientRegistration
             try
             {
                 var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-                return WithBodyDeadline(response, deadline);
+                return WithBodyDeadline(request, response, deadline);
             }
             catch
             {
@@ -303,9 +303,12 @@ internal static class HonuaRestHttpClientRegistration
             }
         }
 
-        private static HttpResponseMessage WithBodyDeadline(HttpResponseMessage response, CancellationTokenSource deadline)
+        private static HttpResponseMessage WithBodyDeadline(
+            HttpRequestMessage request,
+            HttpResponseMessage response,
+            CancellationTokenSource deadline)
         {
-            if (response.Content is null || IsEventStreamResponse(response))
+            if (response.Content is null || IsBypassedStreamingResponse(request, response))
             {
                 deadline.Dispose();
                 return response;
@@ -322,6 +325,10 @@ internal static class HonuaRestHttpClientRegistration
                 throw;
             }
         }
+
+        private static bool IsBypassedStreamingResponse(HttpRequestMessage request, HttpResponseMessage response)
+            => response.IsSuccessStatusCode
+                && (IsEventStreamResponse(response) || ShouldBypassForRequest(request));
 
         private static bool ShouldBypassForRequest(HttpRequestMessage request)
             => request.Options.TryGetValue(BypassAttemptResponseTimeoutKey, out var bypass) && bypass;

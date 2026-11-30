@@ -197,6 +197,24 @@ public sealed class HonuaSpecClientTests
     }
 
     [Fact]
+    public async Task ApplyAsync_ViaDiPipeline_ErrorResponseWithStalledBody_EnforcesAttemptTimeout()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaSpec(options =>
+        {
+            options.BaseAddress = new Uri("https://server.example");
+            options.Timeout = TimeSpan.FromSeconds(1);
+            options.EnableRetry = true;
+            options.PrimaryHttpMessageHandlerFactory = () => new StalledErrorApplyHandler();
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IHonuaSpecClient>();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ApplyAsync(CreateDocument()));
+    }
+
+    [Fact]
     public async Task CancelAsync_PostsApplyToken()
     {
         string? capturedBody = null;
@@ -370,6 +388,41 @@ public sealed class HonuaSpecClientTests
         }
 
         return response;
+    }
+
+    private sealed class StalledErrorApplyHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.InternalServerError)
+            {
+                Content = new StreamContent(new StalledApplyErrorStream()),
+            };
+            response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/problem+json");
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class StalledApplyErrorStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
     }
 
     private sealed class DelayedSseApplyHandler(TimeSpan delayBeforeCompletion) : HttpMessageHandler

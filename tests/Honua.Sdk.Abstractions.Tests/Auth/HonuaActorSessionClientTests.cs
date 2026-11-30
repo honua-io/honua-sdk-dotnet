@@ -266,6 +266,23 @@ public sealed class HonuaActorSessionClientTests
     }
 
     [Fact]
+    public async Task TryGetSessionAsync_StalledBodyBelowLimit_HonorsHttpClientTimeoutAndReturnsUnavailable()
+    {
+        using var handler = new DelegateHandler((_, _) => Task.FromResult(CreateStalledBodyResponse()));
+        using var http = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://gis.example.com"),
+            Timeout = TimeSpan.FromMilliseconds(150),
+        };
+        var client = new HonuaActorSessionClient(http);
+
+        var outcome = await client.TryGetSessionAsync();
+
+        Assert.False(outcome.IsVerified);
+        Assert.Equal(HonuaActorSessionStatus.Unavailable, outcome.Status);
+    }
+
+    [Fact]
     public void SourceGeneratedContext_RoundTripsActorSession()
     {
         var session = new HonuaAuthenticatedActorSession
@@ -290,6 +307,36 @@ public sealed class HonuaActorSessionClientTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => send(request, cancellationToken);
+    }
+
+    private static HttpResponseMessage CreateStalledBodyResponse()
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new StalledReadStream()),
+        };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        return response;
+    }
+
+    private sealed class StalledReadStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
     }
 
     private static HttpResponseMessage CreateUtf8BytesResponse(byte[] payload)
