@@ -158,17 +158,9 @@ public sealed class HonuaSceneCatalogResolution
     public HonuaSceneResolvedEndpoint? SelectEndpoint(IReadOnlyList<string> supportedEndpointFormats)
     {
         ArgumentNullException.ThrowIfNull(supportedEndpointFormats);
-
-        foreach (var format in supportedEndpointFormats)
-        {
-            var match = FindEndpointByFormat(format);
-            if (match is not null)
-            {
-                return match;
-            }
-        }
-
-        return null;
+        return supportedEndpointFormats
+            .Select(FindEndpointByFormat)
+            .FirstOrDefault(match => match is not null);
     }
 
     private HonuaSceneResolvedEndpoint? FindEndpointByFormat(string? format)

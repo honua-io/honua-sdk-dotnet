@@ -110,22 +110,17 @@ internal static class HonuaSceneAccessEnvelopeParser
             throw new InvalidOperationException("Scene access envelope must include a non-empty 'allowedMethods' array.");
         }
 
-        var methods = new List<string>();
-        foreach (var item in methodsElement.EnumerateArray())
-        {
-            var normalized = ParseHttpMethodToken(item);
-            if (!methods.Contains(normalized, StringComparer.Ordinal))
-            {
-                methods.Add(normalized);
-            }
-        }
+        var methods = methodsElement.EnumerateArray()
+            .Select(ParseHttpMethodToken)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
 
-        if (methods.Count == 0)
+        if (methods.Length == 0)
         {
             throw new InvalidOperationException("Scene access envelope 'allowedMethods' must contain at least one method.");
         }
 
-        return methods.ToArray();
+        return methods;
     }
 
     private static string ParseHttpMethodToken(JsonElement item)
@@ -249,9 +244,8 @@ internal static class HonuaSceneAccessEnvelopeParser
         HashSet<string> queryNames)
     {
         var supported = new List<SceneCredentialTransportDescriptor>();
-        foreach (var item in transportsElement.EnumerateArray())
+        foreach (var descriptor in transportsElement.EnumerateArray().Select(TryParseTransport))
         {
-            var descriptor = TryParseTransport(item);
             if (descriptor is null)
             {
                 continue;

@@ -122,25 +122,18 @@ internal static class HonuaSceneUriSecurity
             return uri;
         }
 
-        var rawQuery = uri.Query.AsSpan(1);
         var kept = new List<string>();
         var removedAny = false;
 
-        foreach (var partRange in rawQuery.Split('&'))
+        foreach (var part in uri.Query[1..].Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
-            var part = rawQuery[partRange];
-            if (part.IsEmpty)
-            {
-                continue;
-            }
-
-            if (MatchesAnyQueryName(part, parameterNames))
+            if (MatchesAnyQueryName(part.AsSpan(), parameterNames))
             {
                 removedAny = true;
             }
             else
             {
-                kept.Add(part.ToString());
+                kept.Add(part);
             }
         }
 

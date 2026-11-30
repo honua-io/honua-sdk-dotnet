@@ -118,7 +118,9 @@ public sealed class HonuaSceneAssetSessionTests
 
         Assert.Equal(HttpStatusCode.OK, headResp.StatusCode);
         Assert.Equal(HttpStatusCode.PartialContent, rangeResp.StatusCode);
-        Assert.Equal((HttpMethod.Head, (string?)null, "secret-copc-token-1234"), seen[0]);
+        Assert.Equal(HttpMethod.Head, seen[0].Method);
+        Assert.Null(seen[0].Range);
+        Assert.Equal("secret-copc-token-1234", seen[0].Token);
         Assert.Equal((HttpMethod.Get, "bytes=0-374", "secret-copc-token-1234"), seen[1]);
     }
 

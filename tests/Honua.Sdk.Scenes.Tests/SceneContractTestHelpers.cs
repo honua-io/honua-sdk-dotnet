@@ -75,7 +75,7 @@ internal static class SceneContractTestHelpers
     };
 
     public static string ReadContractFixture(string name)
-        => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scenes", "Contracts", name));
+        => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "Scenes", "Contracts", name));
 
     internal sealed class MutableTimeProvider(DateTimeOffset initial) : TimeProvider
     {

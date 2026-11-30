@@ -35,6 +35,7 @@ public interface IHonuaAdminClient :
     IHonuaAdminUsersClient,
     IHonuaAdminLicenseClient,
     IHonuaAdminObservabilityClient,
+    IHonuaAdminOpsClient,
     IHonuaAdminAlertsClient,
     IHonuaAdminFeatureEventsClient,
     IHonuaAdminStreamingOperationsClient,

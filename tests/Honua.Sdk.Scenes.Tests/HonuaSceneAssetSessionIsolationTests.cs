@@ -112,7 +112,7 @@ public sealed class HonuaSceneAssetSessionIsolationTests
 
     private static void AssertOfflineManifestCredentialFree()
     {
-        var offlineFixture = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scenes", "offline-scene-package-manifest.json"));
+        var offlineFixture = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "Scenes", "offline-scene-package-manifest.json"));
         var manifest = HonuaScenePackageManifest.ParseJson(offlineFixture);
         Assert.DoesNotContain(SecretToken, offlineFixture, StringComparison.Ordinal);
         Assert.DoesNotContain("token=", offlineFixture, StringComparison.OrdinalIgnoreCase);
