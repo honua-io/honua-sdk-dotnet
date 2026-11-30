@@ -23,27 +23,37 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
 
     private readonly HonuaPortalClientOptions _options;
     private readonly PortalHttpTransport _transport;
+    private readonly IHttpMessageHandlerFactory? _handlerFactory;
     private string? _currentToken;
     private PortalTokenCredential? _currentCredential;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class using <paramref name="httpClient"/> and its base address.</summary>
     public HonuaPortalClient(HttpClient httpClient)
-        : this(httpClient, new HonuaPortalClientOptions())
+        : this(httpClient, new HonuaPortalClientOptions(), handlerFactory: null)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class with dependency-injected options.</summary>
     [ActivatorUtilitiesConstructor]
     public HonuaPortalClient(HttpClient httpClient, IOptions<HonuaPortalClientOptions> options)
-        : this(httpClient, GetOptionsValue(options))
+        : this(httpClient, GetOptionsValue(options), handlerFactory: null)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class with explicit options.</summary>
     public HonuaPortalClient(HttpClient httpClient, HonuaPortalClientOptions options)
+        : this(httpClient, options, handlerFactory: null)
+    {
+    }
+
+    internal HonuaPortalClient(
+        HttpClient httpClient,
+        HonuaPortalClientOptions options,
+        IHttpMessageHandlerFactory? handlerFactory)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _handlerFactory = handlerFactory;
 
         Address = _options.ValidateAndResolveAddress(httpClient.BaseAddress);
         _transport = new PortalHttpTransport(httpClient, _options);

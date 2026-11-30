@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
@@ -26,6 +27,12 @@ public sealed partial class HonuaSceneClient
         using var response = await SendJsonAsync(ScenePath(), query, cancellationToken).ConfigureAwait(false);
         return HonuaSceneCatalogJsonParser.ParseSceneCatalogList(response);
     }
+
+    /// <summary>Fetches canonical, credential-free scene metadata from <c>GET /api/scenes/{sceneId}</c>.</summary>
+    public Task<HonuaSceneCatalogMetadata> GetSceneCatalogAsync(
+        string sceneId,
+        CancellationToken cancellationToken = default)
+        => GetSceneCatalogMetadataAsync(sceneId, cancellationToken);
 
     /// <summary>Fetches canonical, credential-free scene metadata from <c>GET /api/scenes/{sceneId}</c>.</summary>
     public async Task<HonuaSceneCatalogMetadata> GetSceneCatalogMetadataAsync(
@@ -106,6 +113,30 @@ public sealed partial class HonuaSceneClient
         HonuaSceneResolvedEndpoint endpoint,
         CancellationToken cancellationToken = default)
         => OpenSessionCoreAsync(CreateAssetSession(resolution, endpoint), cancellationToken);
+
+    IHonuaSceneAssetSession IHonuaSceneClient.CreateAssetSession(
+        string sceneId,
+        HonuaSceneResolvedEndpoint endpoint,
+        HonuaSceneAssetSessionOptions? options)
+        => CreateAssetSession(sceneId, endpoint, options);
+
+    IHonuaSceneAssetSession IHonuaSceneClient.CreateAssetSession(
+        HonuaSceneCatalogResolution resolution,
+        HonuaSceneResolvedEndpoint endpoint,
+        HonuaSceneAssetSessionOptions? options)
+        => CreateAssetSession(resolution, endpoint, options);
+
+    async Task<IHonuaSceneAssetSession> IHonuaSceneClient.OpenAssetSessionAsync(
+        string sceneId,
+        HonuaSceneResolvedEndpoint endpoint,
+        CancellationToken cancellationToken)
+        => await OpenAssetSessionAsync(sceneId, endpoint, cancellationToken).ConfigureAwait(false);
+
+    async Task<IHonuaSceneAssetSession> IHonuaSceneClient.OpenAssetSessionAsync(
+        HonuaSceneCatalogResolution resolution,
+        HonuaSceneResolvedEndpoint endpoint,
+        CancellationToken cancellationToken)
+        => await OpenAssetSessionAsync(resolution, endpoint, cancellationToken).ConfigureAwait(false);
 
     private static async Task<HonuaSceneAssetSession> OpenSessionCoreAsync(
         HonuaSceneAssetSession session,

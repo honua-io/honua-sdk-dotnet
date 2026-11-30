@@ -21,7 +21,10 @@ public static class ServiceCollectionExtensions
         => AddCoverageClient<HonuaOgcCoveragesClient, IHonuaOgcCoveragesClient, HonuaCoveragesClientOptions, HonuaCoveragesAuthHandler>(
             services,
             configure,
-            HonuaCoveragesClientOptions.Validate);
+            new CoverageRegistration<HonuaCoveragesClientOptions>(
+                HonuaCoveragesClientOptions.Validate,
+                HonuaRasterProviderKeys.Coverages,
+                "honua.ogc.coverages"));
 
     /// <summary>Registers <see cref="IHonuaWcsClient"/> and <see cref="IHonuaRasterDataClient"/> with the DI container.</summary>
     public static IServiceCollection AddHonuaWcs(
@@ -30,7 +33,10 @@ public static class ServiceCollectionExtensions
         => AddCoverageClient<HonuaWcsClient, IHonuaWcsClient, HonuaWcsClientOptions, HonuaWcsAuthHandler>(
             services,
             configure,
-            HonuaWcsClientOptions.Validate);
+            new CoverageRegistration<HonuaWcsClientOptions>(
+                HonuaWcsClientOptions.Validate,
+                HonuaRasterProviderKeys.Wcs,
+                "honua.wcs"));
 
     private static IServiceCollection AddCoverageClient<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TClient,
@@ -39,7 +45,7 @@ public static class ServiceCollectionExtensions
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TAuthHandler>(
         IServiceCollection services,
         Action<TOptions> configure,
-        Action<TOptions> validate)
+        CoverageRegistration<TOptions> registration)
         where TClient : class, TInterface, IHonuaRasterDataClient
         where TInterface : class
         where TOptions : HonuaClientOptionsBase, new()
@@ -50,7 +56,7 @@ public static class ServiceCollectionExtensions
 
         var snapshot = new TOptions();
         configure(snapshot);
-        validate(snapshot);
+        registration.Validate(snapshot);
 
         services.AddSingleton<IOptions<TOptions>>(Options.Create(snapshot));
         services.AddTransient<TAuthHandler>();
@@ -64,9 +70,16 @@ public static class ServiceCollectionExtensions
 
         services.AddTransient<TInterface>(sp => sp.GetRequiredService<TClient>());
         services.AddTransient<IHonuaRasterDataClient>(sp => sp.GetRequiredService<TClient>());
+        services.AddKeyedTransient<IHonuaRasterDataClient>(registration.ServiceKey, (sp, _) => sp.GetRequiredService<TClient>());
+        services.AddKeyedTransient<IHonuaRasterDataClient>(registration.ProviderKey, (sp, _) => sp.GetRequiredService<TClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
 
         return services;
     }
+
+    private readonly record struct CoverageRegistration<TOptions>(
+        Action<TOptions> Validate,
+        string ServiceKey,
+        string ProviderKey);
 }

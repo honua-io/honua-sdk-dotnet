@@ -7,7 +7,7 @@ namespace Honua.Sdk;
 
 /// <summary>
 /// Aggregate configuration for the <c>Honua.Sdk</c> umbrella / meta package.
-/// <see cref="ServiceCollectionExtensions.AddHonua"/> captures a single instance
+/// <see cref="ServiceCollectionExtensions"/> captures a single instance
 /// of this type and fans the shared cross-cutting values (base address, auth,
 /// retry / timeout, primary HTTP handler) out into every enabled sub-package's
 /// own <c>AddHonua*</c> registration.
@@ -44,6 +44,9 @@ public sealed class HonuaSdkOptions
     /// validation at registration time.
     /// </summary>
     public Uri? BaseAddress { get; set; }
+
+    /// <summary>Optional dedicated gRPC endpoint base address; defaults to <see cref="BaseAddress"/> when unset.</summary>
+    public Uri? GrpcBaseAddress { get; set; }
 
     /// <summary>
     /// API key forwarded to every enabled client. Sub-packages send it as an
@@ -170,9 +173,9 @@ public sealed class HonuaSdkOptions
     /// When <c>true</c>, registers the OGC API Tiles client
     /// (<c>IHonuaOgcTilesClient</c>). Independent of <see cref="UseOgcFeatures"/>:
     /// the tiles client shares the OGC features options and auth handler, and
-    /// <c>AddHonua</c> registers it on its own when this flag is set. Defaults to <c>true</c>.
+    /// <c>AddHonua</c> registers it on its own when this flag is set. Defaults to <c>false</c>.
     /// </summary>
-    public bool UseOgcTiles { get; set; } = true;
+    public bool UseOgcTiles { get; set; }
 
     /// <summary>
     /// When <c>true</c>, registers the OGC API Processes REST client
@@ -192,6 +195,9 @@ public sealed class HonuaSdkOptions
     /// (<c>IHonuaFeatureServerClient</c>). Defaults to <c>false</c>.
     /// </summary>
     public bool UseGeoServices { get; set; }
+
+    /// <summary>Registers the Honua Portal <c>/sharing/rest</c> client (<c>IHonuaPortalClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UsePortal { get; set; }
 
     /// <summary>
     /// When <c>true</c>, registers the GeoServices NAServer Routing client
@@ -283,6 +289,7 @@ public sealed class HonuaSdkOptions
         UseProcesses ||
         UseWfs ||
         UseGeoServices ||
+        UsePortal ||
         UseRouting ||
         UseImageServer ||
         UseScenes ||

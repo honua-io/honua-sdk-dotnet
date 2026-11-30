@@ -247,6 +247,8 @@ Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.PortalAuthInfo() -> void
 Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.TokenServicesUrl.get -> string?
 Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.TokenServicesUrl.init -> void
 Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.AsSource() -> Honua.Sdk.Abstractions.Features.IHonuaSource!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.AsSource(int layerId) -> Honua.Sdk.Abstractions.Features.IHonuaSource!
 Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.BaseAddress.get -> System.Uri!
 Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.Dispose() -> void
 Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.FeatureServerClient.get -> Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient!

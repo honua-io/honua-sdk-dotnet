@@ -45,7 +45,13 @@ public static class ServiceCollectionExtensions
         .AddHttpMessageHandler<HonuaWfsAuthHandler>();
         services.AddTransient<IHonuaWfsClient>(sp => sp.GetRequiredService<HonuaWfsClient>());
         services.AddTransient<IHonuaFeatureQueryClient>(sp => sp.GetRequiredService<HonuaWfsClient>());
+        services.AddKeyedTransient<IHonuaFeatureQueryClient>(
+            FeatureProtocolIds.Wfs,
+            (sp, _) => sp.GetRequiredService<HonuaWfsClient>());
         services.AddTransient<IHonuaFeatureEditClient>(sp => sp.GetRequiredService<HonuaWfsClient>());
+        services.AddKeyedTransient<IHonuaFeatureEditClient>(
+            FeatureProtocolIds.Wfs,
+            (sp, _) => sp.GetRequiredService<HonuaWfsClient>());
         services.AddTransient<IHonuaFeatureAttachmentClient>(sp => sp.GetRequiredService<HonuaWfsClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
