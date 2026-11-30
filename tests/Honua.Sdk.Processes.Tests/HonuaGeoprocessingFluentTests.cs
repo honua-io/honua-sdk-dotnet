@@ -235,6 +235,53 @@ public sealed class HonuaGeoprocessingFluentTests
     }
 
     [Fact]
+    public async Task Clip_And_ChainFirstStepClip_SerializeInlinePrimaryLayerAsInputDataUri()
+    {
+        var recorded = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
+        using var http = new HttpClient(CreateChainHandler(recorded)) { BaseAddress = new Uri("https://example.test") };
+        var client = new HonuaProcessesClient(http);
+        var primary = HonuaLayerReference.FromGeoJson(SampleFeatureCollection, HonuaCrsReference.FromEpsg(4326));
+        var mask = HonuaLayerReference.FromGeoJson(SampleFeatureCollection);
+
+        _ = await client.ClipAsync(primary, mask);
+        _ = await client.Chain(primary).Clip(mask).RunAsync();
+
+        Assert.Equal(2, recorded.Count);
+        foreach (var call in recorded)
+        {
+            Assert.Equal("overlay.clip", call.ProcessId);
+            Assert.StartsWith("data:application/geo+json;base64,", call.Inputs.GetProperty("input").GetString(), StringComparison.Ordinal);
+            Assert.StartsWith("data:application/geo+json;base64,", call.Inputs.GetProperty("clip").GetString(), StringComparison.Ordinal);
+            Assert.False(call.Inputs.TryGetProperty("inputGeoJson", out _));
+            Assert.Equal("EPSG:4326", call.Inputs.GetProperty("sourceCrs").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Chain_FinalCustomStepReturningScalarMetrics_DoesNotFailLayerExtraction()
+    {
+        var handler = new RecordingProcessesHandler((request, _) =>
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                return JsonResponse(HttpStatusCode.Created, """{"jobID":"job-metrics","status":"successful"}""");
+            }
+
+            return JsonResponse(HttpStatusCode.OK, """{"areaSqm":42.5,"count":3}""");
+        });
+
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };
+        var client = new HonuaProcessesClient(http);
+        var input = HonuaLayerReference.FromArtifact("honua-feature-stream:parcels");
+
+        var run = await client.Chain(input).Step("custom.area-summary").RunAsync();
+
+        Assert.Single(run.Steps);
+        Assert.Equal(42.5, run.Results.Outputs["areaSqm"].GetDouble());
+        Assert.Equal(3, run.Results.Outputs["count"].GetInt32());
+    }
+
+    [Fact]
     public async Task FluentBinaryOverlays_IntersectUnionErase_SendExpectedProcessIdsAndKeys()
     {
         var calls = new List<(string ProcessId, JsonElement Inputs)>();

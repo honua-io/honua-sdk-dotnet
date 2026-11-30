@@ -98,12 +98,19 @@ public static class ReplicaPageExtensions
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
         {
-            throw new HonuaGrpcException(
-                StatusCode.DeadlineExceeded,
-                $"Process job '{jobId}' exceeded the elapsed timeout. The server job may still be running.",
-                ex);
+            throw CreateWaitTimeoutException(jobId, ex);
+        }
+        catch (HonuaGrpcException ex) when (ex.StatusCode == StatusCode.Cancelled && !cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw CreateWaitTimeoutException(jobId, ex);
         }
     }
+
+    private static HonuaGrpcException CreateWaitTimeoutException(string jobId, Exception innerException)
+        => new(
+            StatusCode.DeadlineExceeded,
+            $"Process job '{jobId}' exceeded the elapsed timeout. The server job may still be running.",
+            innerException);
 
     private static async Task<HonuaProcessJobStatus> PollUntilTerminalAsync(
         IHonuaProcessGrpcClient client,

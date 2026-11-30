@@ -197,8 +197,14 @@ public sealed class HonuaGeoprocessingChain
         for (var i = 0; i < _state.Steps.Count; i++)
         {
             var step = _state.Steps[i];
-            var execution = ResolveStepExecution(step, i + 1);
-            var (stepResult, nextLayer) = await ExecuteStepAsync(currentLayer, step, execution, cancellationToken).ConfigureAwait(false);
+            var context = new ChainStepExecutionContext
+            {
+                CurrentLayer = currentLayer,
+                Step = step,
+                Execution = ResolveStepExecution(step, i + 1),
+                HasNextStep = i + 1 < _state.Steps.Count
+            };
+            var (stepResult, nextLayer) = await ExecuteStepAsync(context, cancellationToken).ConfigureAwait(false);
             completed.Add(stepResult);
             currentLayer = nextLayer;
         }
@@ -226,6 +232,7 @@ public sealed class HonuaGeoprocessingChain
             Kind = spec.Kind,
             ProcessId = spec.ProcessId,
             Parameters = parameters,
+            IsOverlay = true,
             Execution = execution
         });
     }
@@ -239,32 +246,42 @@ public sealed class HonuaGeoprocessingChain
     }
 
     private async Task<(HonuaGeoprocessingChainStepResult StepResult, HonuaLayerReference NextLayer)> ExecuteStepAsync(
-        HonuaLayerReference currentLayer,
-        PlannedStep step,
-        HonuaGeoprocessingExecutionOptions execution,
+        ChainStepExecutionContext context,
         CancellationToken cancellationToken)
     {
-        var inputs = step.Destination is not null
-            ? HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination)
-            : HonuaGeoprocessingFluentExtensions.MergeInputs(currentLayer.ToInputs(), step.Parameters);
-
+        var inputs = BuildStepInputs(context.CurrentLayer, context.Step);
         var (job, results) = await HonuaGeoprocessingFluentExtensions.ExecuteProcessStepAsync(
             _client,
-            new ProcessStepCall(step.ProcessId, inputs, execution),
+            new ProcessStepCall(context.Step.ProcessId, inputs, context.Execution),
             cancellationToken).ConfigureAwait(false);
 
         var stepResult = new HonuaGeoprocessingChainStepResult
         {
-            ProcessId = step.ProcessId,
+            ProcessId = context.Step.ProcessId,
             Job = job,
             Results = results,
-            IdempotencyKey = execution.IdempotencyKey
+            IdempotencyKey = context.Execution.IdempotencyKey
         };
 
-        var nextLayer = step.Destination is not null
-            ? currentLayer
+        var nextLayer = !context.HasNextStep || context.Step.Destination is not null
+            ? context.CurrentLayer
             : HonuaLayerReference.FromResult(results, null, _state.Crs);
         return (stepResult, nextLayer);
+    }
+
+    private static Dictionary<string, JsonElement> BuildStepInputs(
+        HonuaLayerReference currentLayer,
+        PlannedStep step)
+    {
+        if (step.Destination is not null)
+        {
+            return HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination);
+        }
+
+        var primary = step.IsOverlay
+            ? HonuaGeoprocessingFluentExtensions.BuildOverlayPrimaryInputs(currentLayer)
+            : currentLayer.ToInputs();
+        return HonuaGeoprocessingFluentExtensions.MergeInputs(primary, step.Parameters);
     }
 
     private HonuaGeoprocessingExecutionOptions ResolveStepExecution(PlannedStep step, int stepIndex)
@@ -327,7 +344,16 @@ public sealed class HonuaGeoprocessingChain
         public required string Kind { get; init; }
         public required string ProcessId { get; init; }
         public required IReadOnlyDictionary<string, JsonElement> Parameters { get; init; }
+        public bool IsOverlay { get; init; }
         public HonuaLayerDestination? Destination { get; init; }
         public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
+    }
+
+    private sealed record ChainStepExecutionContext
+    {
+        public required HonuaLayerReference CurrentLayer { get; init; }
+        public required PlannedStep Step { get; init; }
+        public required HonuaGeoprocessingExecutionOptions Execution { get; init; }
+        public bool HasNextStep { get; init; }
     }
 }

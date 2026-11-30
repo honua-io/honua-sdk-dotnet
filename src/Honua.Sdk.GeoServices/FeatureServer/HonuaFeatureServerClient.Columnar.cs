@@ -3,7 +3,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http.Headers;
-using System.Text;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
@@ -12,23 +11,6 @@ namespace Honua.Sdk.GeoServices.FeatureServer;
 
 public sealed partial class HonuaFeatureServerClient
 {
-    private static readonly HashSet<string> ParquetMediaTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "application/vnd.apache.parquet",
-        "application/x-parquet",
-        "application/parquet",
-        "application/geoparquet"
-    };
-
-    private static readonly HashSet<string> ArrowMediaTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "application/vnd.apache.arrow.stream",
-        "application/vnd.apache.arrow.file",
-        "application/x-arrow",
-        "application/arrow",
-        "application/geoarrow"
-    };
-
     /// <summary>Executes a query and returns a validated raw stream for columnar formats such as Arrow or Parquet; the returned stream owns response disposal.</summary>
     public async Task<Stream> QueryStreamAsync(
         string serviceId,
@@ -117,7 +99,7 @@ public sealed partial class HonuaFeatureServerClient
 
         if (format is FeatureServerFormat requested && !MatchesColumnarMediaType(requested, mediaType))
         {
-            var snippet = await ReadErrorSnippetAsync(response, cancellationToken).ConfigureAwait(false);
+            var snippet = await ColumnarStreamValidation.ReadDiagnosticSnippetAsync(response, cancellationToken).ConfigureAwait(false);
             var expected = requested == FeatureServerFormat.Parquet ? "a Parquet" : "an Apache Arrow";
             throw new HonuaFeatureServerException(
                 response.StatusCode,
@@ -128,8 +110,8 @@ public sealed partial class HonuaFeatureServerClient
 
     private static string? GetColumnarAcceptHeader(FeatureServerFormat? format) => format switch
     {
-        FeatureServerFormat.Parquet => "application/vnd.apache.parquet",
-        FeatureServerFormat.Arrow => "application/vnd.apache.arrow.stream",
+        FeatureServerFormat.Parquet => ColumnarStreamValidation.ParquetAcceptMediaType,
+        FeatureServerFormat.Arrow => ColumnarStreamValidation.ArrowAcceptMediaType,
         _ => null
     };
 
@@ -138,18 +120,8 @@ public sealed partial class HonuaFeatureServerClient
 
     private static bool MatchesColumnarMediaType(FeatureServerFormat format, string? mediaType) => format switch
     {
-        FeatureServerFormat.Parquet => mediaType is not null && ParquetMediaTypes.Contains(mediaType),
-        FeatureServerFormat.Arrow => mediaType is not null && ArrowMediaTypes.Contains(mediaType),
+        FeatureServerFormat.Parquet => ColumnarStreamValidation.IsParquetMediaType(mediaType),
+        FeatureServerFormat.Arrow => ColumnarStreamValidation.IsArrowMediaType(mediaType),
         _ => true
     };
-
-    private static async Task<string?> ReadErrorSnippetAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        const int maxChars = 4096;
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: false);
-        var buffer = new char[maxChars];
-        var read = await reader.ReadAsync(buffer.AsMemory(0, maxChars), cancellationToken).ConfigureAwait(false);
-        return read > 0 ? new string(buffer, 0, read) : null;
-    }
 }

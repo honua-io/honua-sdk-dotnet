@@ -62,6 +62,7 @@ public sealed class ReplicaPageExtensionsTests
             NextPageToken = "stuck-token"
         });
 
+        var count = 0;
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
             await foreach (var _ in client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest
@@ -70,8 +71,11 @@ public sealed class ReplicaPageExtensionsTests
                 LayerId = 0
             }))
             {
+                count++;
             }
         });
+
+        Assert.Equal(2, count);
     }
 
     [Fact]
@@ -127,6 +131,70 @@ public sealed class ReplicaPageExtensionsTests
                     PollingInterval = TimeSpan.FromMilliseconds(15)
                 }));
         Assert.Equal(StatusCode.DeadlineExceeded, timeoutEx.StatusCode);
+    }
+
+    [Fact]
+    public async Task WaitForTerminalAsync_NormalizesInFlightGrpcCancelledOnDeadline_AndPreservesCallerCancellation()
+    {
+        var deadlineClient = new CancellingProcessGrpcClient();
+        var deadlineEx = await Assert.ThrowsAsync<HonuaGrpcException>(
+            () => deadlineClient.WaitForTerminalAsync(
+                "job-inflight",
+                new HonuaProcessWaitOptions
+                {
+                    Timeout = TimeSpan.FromMilliseconds(35),
+                    PollingInterval = TimeSpan.FromMilliseconds(10)
+                }));
+        Assert.Equal(StatusCode.DeadlineExceeded, deadlineEx.StatusCode);
+
+        using var callerCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(35));
+        var callerEx = await Assert.ThrowsAsync<HonuaGrpcException>(
+            () => deadlineClient.WaitForTerminalAsync(
+                "job-caller",
+                new HonuaProcessWaitOptions
+                {
+                    Timeout = TimeSpan.FromSeconds(5),
+                    PollingInterval = TimeSpan.FromMilliseconds(10)
+                },
+                callerCts.Token));
+        Assert.Equal(StatusCode.Cancelled, callerEx.StatusCode);
+    }
+
+    private sealed class CancellingProcessGrpcClient : IHonuaProcessGrpcClient
+    {
+        public Task<HonuaProcessPlanValidationResult> ValidatePlanAsync(HonuaAnalysisPlan plan, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessDryRunResult> DryRunPlanAsync(HonuaAnalysisPlan plan, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessExecutionOutcome> ExecutePlanAsync(HonuaAnalysisPlan plan, HonuaProcessExecutionContext? context = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public IAsyncEnumerable<HonuaProcessExecutionEvent> ExecutePlanStreamAsync(HonuaAnalysisPlan plan, HonuaProcessExecutionContext? context = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessJobStatus> SubmitJobAsync(HonuaAnalysisPlan plan, HonuaProcessExecutionContext? context = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public async Task<HonuaProcessJobStatus> GetJobAsync(string jobId, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                throw new InvalidOperationException("Unreachable");
+            }
+            catch (OperationCanceledException ex)
+            {
+                throw new HonuaGrpcException(StatusCode.Cancelled, "Call cancelled", ex);
+            }
+        }
+
+        public Task<HonuaProcessExecutionOutcome> GetJobResultAsync(string jobId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessJobStatus> CancelJobAsync(string jobId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
     }
 
     private sealed class StubReplicaClient(

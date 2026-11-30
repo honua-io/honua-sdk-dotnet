@@ -275,6 +275,33 @@ public static class HonuaGeoprocessingFluentExtensions
         return (terminal, results);
     }
 
+    internal static Dictionary<string, JsonElement> BuildOverlayPrimaryInputs(HonuaLayerReference input)
+    {
+        if (input.Kind != HonuaLayerReferenceKind.InlineGeoJson)
+        {
+            return MergeInputs(input.ToInputs(), EmptyOverlayInputs);
+        }
+
+        var inputs = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+        {
+            ["input"] = HonuaLayerDestination.SerializeString(input.ToOverlayUri())
+        };
+        if (input.Crs is not null)
+        {
+            inputs["sourceCrs"] = HonuaLayerDestination.SerializeString(input.Crs.Code);
+        }
+
+        if (input.OutputCrs is not null)
+        {
+            inputs["outSrid"] = HonuaLayerDestination.SerializeString(input.OutputCrs.ToSridString());
+        }
+
+        return inputs;
+    }
+
+    private static readonly IReadOnlyDictionary<string, JsonElement> EmptyOverlayInputs =
+        new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
     private static async Task<HonuaProcessResults> RunOverlayAsync(
         IHonuaProcessesClient client,
         OverlayCall call,
@@ -289,7 +316,7 @@ public static class HonuaGeoprocessingFluentExtensions
         {
             [call.OverlayKey] = HonuaLayerDestination.SerializeString(call.Request.Overlay.ToOverlayUri())
         };
-        var inputs = MergeInputs(call.Input.ToInputs(), overlayParams);
+        var inputs = MergeInputs(BuildOverlayPrimaryInputs(call.Input), overlayParams);
         var (_, results) = await ExecuteProcessStepAsync(
             client,
             new ProcessStepCall(call.ProcessId, inputs, call.Request.Execution),
