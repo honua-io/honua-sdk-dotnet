@@ -4,10 +4,12 @@
 # Keep entries sorted by package ID. CI verifies that every packable project is
 # represented here and that both CI and release workflows reference every path.
 src/Honua.Sdk/Honua.Sdk.csproj|Honua.Sdk
+src/Honua.Sdk.AI/Honua.Sdk.AI.csproj|Honua.Sdk.AI
 src/Honua.Sdk.Abstractions/Honua.Sdk.Abstractions.csproj|Honua.Sdk.Abstractions
 src/Honua.Sdk.Admin/Honua.Sdk.Admin.csproj|Honua.Sdk.Admin
 src/Honua.Sdk.Catalogs/Honua.Sdk.Catalogs.csproj|Honua.Sdk.Catalogs
 src/Honua.Sdk.Cli/Honua.Sdk.Cli.csproj|Honua.Sdk.Cli
+src/Honua.Sdk.Cog/Honua.Sdk.Cog.csproj|Honua.Sdk.Cog
 src/Honua.Sdk.ConsoleShare/Honua.Sdk.ConsoleShare.csproj|Honua.Sdk.ConsoleShare
 src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj|Honua.Sdk.Coverages
 src/Honua.Sdk.Field/Honua.Sdk.Field.csproj|Honua.Sdk.Field

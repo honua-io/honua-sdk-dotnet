@@ -123,6 +123,7 @@ def _certification_protocol_context(operation: dict[str, Any]) -> tuple[str, str
         "abstractions": "provider-neutral SDK contract",
         "admin": "Honua Admin REST",
         "catalogs": "catalog REST",
+        "cog": "Honua COG REST",
         "consoleshare": "Honua Console Share REST",
         "coverages": "OGC API - Coverages core",
         "field": "Honua Field REST",
@@ -293,6 +294,7 @@ def _certification_request_url(
     else:
         prefixes = {
             "catalogs": "/stac",
+            "cog": "/api/v1/cloud-rasters",
             "consoleshare": "/api/v1/console",
             "processes": "/ogc/processes",
             "studio": "/api/v1/studio",

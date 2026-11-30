@@ -5,18 +5,74 @@
   "trackingIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
   "complete": false,
   "summary": {
-    "total": 401,
+    "total": 407,
     "exercised": 60,
-    "gap": 323,
+    "gap": 329,
     "non-addressable": 18
   },
   "releaseProfile": {
     "id": "honua-sdk-dotnet-2026.1",
     "policy": "All concrete public client operations except the explicitly enumerated 2026.1 candidate-fixture exclusions below. Exclusions are unsupported by this release profile, remain owned gaps, and are not passing evidence.",
-    "denominator": 383,
+    "denominator": 389,
     "excluded": []
   },
   "operations": [
+    {
+      "id": "Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient.GetSessionAsync(HonuaActorSessionRequest?,CancellationToken)",
+      "surface": "abstractions",
+      "client": "Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient",
+      "operation": "GetSessionAsync",
+      "signature": "GetSessionAsync(HonuaActorSessionRequest?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient.TryGetSessionAsync(HonuaActorSessionRequest?,CancellationToken)",
+      "surface": "abstractions",
+      "client": "Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient",
+      "operation": "TryGetSessionAsync",
+      "signature": "TryGetSessionAsync(HonuaActorSessionRequest?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Abstractions.Auth.HonuaActorSessionClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
     {
       "id": "Honua.Sdk.Abstractions.Data.IHonuaElevationDataClient.SampleElevationAsync(ElevationSamplingRequest,CancellationToken)",
       "surface": "abstractions",
@@ -87,17 +143,20 @@
       ],
       "tests": [],
       "implementations": [
+        "Honua.Sdk.Cog.HonuaCogClient",
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient",
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient",
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient"
       ],
       "implementationTests": {
+        "Honua.Sdk.Cog.HonuaCogClient": [],
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient": [],
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient": [],
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient": []
       },
       "releaseDenominator": "included",
       "missingImplementations": [
+        "Honua.Sdk.Cog.HonuaCogClient",
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient",
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient",
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient"
@@ -121,17 +180,20 @@
       ],
       "tests": [],
       "implementations": [
+        "Honua.Sdk.Cog.HonuaCogClient",
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient",
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient",
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient"
       ],
       "implementationTests": {
+        "Honua.Sdk.Cog.HonuaCogClient": [],
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient": [],
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient": [],
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient": []
       },
       "releaseDenominator": "included",
       "missingImplementations": [
+        "Honua.Sdk.Cog.HonuaCogClient",
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient",
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient",
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient"
@@ -155,17 +217,20 @@
       ],
       "tests": [],
       "implementations": [
+        "Honua.Sdk.Cog.HonuaCogClient",
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient",
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient",
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient"
       ],
       "implementationTests": {
+        "Honua.Sdk.Cog.HonuaCogClient": [],
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient": [],
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient": [],
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient": []
       },
       "releaseDenominator": "included",
       "missingImplementations": [
+        "Honua.Sdk.Cog.HonuaCogClient",
         "Honua.Sdk.Coverages.HonuaOgcCoveragesClient",
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient",
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient"
@@ -5755,6 +5820,34 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
+      "id": "Honua.Sdk.Cog.IHonuaCogClient.GetTileAsync(long,CogTileRequest,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.IHonuaCogClient",
+      "operation": "GetTileAsync",
+      "signature": "GetTileAsync(long,CogTileRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.HonuaCogClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.HonuaCogClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.HonuaCogClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
       "id": "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync(string,HonuaEmbedTokenRequest,CancellationToken)",
       "surface": "consoleshare",
       "client": "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient",
@@ -7015,6 +7108,62 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
+      "id": "Honua.Sdk.Field.Tasks.FieldActorSessionClient.GetOutcomeAsync(HonuaActorSessionRequest?,CancellationToken)",
+      "surface": "field",
+      "client": "Honua.Sdk.Field.Tasks.FieldActorSessionClient",
+      "operation": "GetOutcomeAsync",
+      "signature": "GetOutcomeAsync(HonuaActorSessionRequest?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Field.Tasks.FieldActorSessionClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Field.Tasks.FieldActorSessionClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Field.Tasks.FieldActorSessionClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Field.Tasks.FieldActorSessionClient.ResolveAsync(string,CancellationToken)",
+      "surface": "field",
+      "client": "Honua.Sdk.Field.Tasks.FieldActorSessionClient",
+      "operation": "ResolveAsync",
+      "signature": "ResolveAsync(string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Field.Tasks.FieldActorSessionClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Field.Tasks.FieldActorSessionClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Field.Tasks.FieldActorSessionClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
       "id": "Honua.Sdk.Field.Tasks.WorkTaskClient.CompleteAsync(Guid,WorkTaskCompletionRequest,CancellationToken)",
       "surface": "field",
       "client": "Honua.Sdk.Field.Tasks.WorkTaskClient",
@@ -7055,6 +7204,34 @@
       ],
       "scenarioFacets": [
         "mutation"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Field.Tasks.WorkTaskClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Field.Tasks.WorkTaskClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Field.Tasks.WorkTaskClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Field.Tasks.WorkTaskClient.GetActorSessionAsync(CancellationToken)",
+      "surface": "field",
+      "client": "Honua.Sdk.Field.Tasks.WorkTaskClient",
+      "operation": "GetActorSessionAsync",
+      "signature": "GetActorSessionAsync(CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
       ],
       "tests": [],
       "implementations": [

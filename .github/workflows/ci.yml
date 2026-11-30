@@ -344,6 +344,16 @@ jobs:
             src: src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj
             tests:
               - tests/Honua.Sdk.Coverages.Tests/Honua.Sdk.Coverages.Tests.csproj
+          # Cloud-Optimized GeoTIFF managed tile client and bounded Range session.
+          - label: Cog
+            src: src/Honua.Sdk.Cog/Honua.Sdk.Cog.csproj
+            tests:
+              - tests/Honua.Sdk.Cog.Tests/Honua.Sdk.Cog.Tests.csproj
+          # Opt-in Microsoft.Extensions.AI and MCP tool adapters with safety policy.
+          - label: AI
+            src: src/Honua.Sdk.AI/Honua.Sdk.AI.csproj
+            tests:
+              - tests/Honua.Sdk.AI.Tests/Honua.Sdk.AI.Tests.csproj
           # Schema-pinned support-safe `honua doctor` .NET tool.
           - label: Cli
             src: src/Honua.Sdk.Cli/Honua.Sdk.Cli.csproj

@@ -15,7 +15,7 @@ to reason about how data flows through the SDK.
 
 ## The layers
 
-`Honua.Sdk` is a meta / umbrella package that fans out across the 15
+`Honua.Sdk` is a meta / umbrella package that fans out across the 17
 sub-packages below. Installing it brings in every other `Honua.Sdk.*` package
 and exposes a single `AddHonua(o => o.BaseAddress = ...)` DI extension. The
 per-package `AddHonua*` extensions remain available unchanged.
@@ -25,7 +25,7 @@ per-package `AddHonua*` extensions remain available unchanged.
                                    │
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│  Honua.Sdk  (meta / umbrella; fans out across the 15 sub-packages)  │
+│  Honua.Sdk  (meta / umbrella; fans out across the 17 sub-packages)  │
 └─────────────────────────────────────────────────────────────────────┘
                                    │
                                    ▼
@@ -59,6 +59,8 @@ per-package `AddHonua*` extensions remain available unchanged.
 │                          traffic / open-data DCAT+STAC)           │
 │  Honua.Sdk.Scenes    (scene metadata, render endpoints)           │
 │  Honua.Sdk.Coverages (OGC API Coverages + WCS 2.0 raster client)  │
+│  Honua.Sdk.Cog       (managed COG tiles + bounded Range session)  │
+│  Honua.Sdk.AI        (M.E.AI AIFunction + MCP tools & safety)     │
 └───────────────────────────────────────────────────────────────────┘
 
            ┌──────────────────────────────┬──────────────────────────┐
@@ -88,6 +90,8 @@ per-package `AddHonua*` extensions remain available unchanged.
 | Read Console Share detail, update access, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, or publish open-data (DCAT / STAC) | `Honua.Sdk.ConsoleShare` |
 | Discover or resolve scenes / offline scene packages | `Honua.Sdk.Scenes` |
 | Read raster coverages over OGC API Coverages or WCS 2.0.1 | `Honua.Sdk.Coverages` |
+| Read Cloud-Optimized GeoTIFF (COG) tiles or bounded HTTP Range windows | `Honua.Sdk.Cog` |
+| Expose Honua tools to `Microsoft.Extensions.AI` or MCP hosts with safety guardrails | `Honua.Sdk.AI` |
 | Perform CRS transforms, planar predicates, geofence evaluation | `Honua.Sdk.Geometry` |
 | Build offline sync (push/pull, conflicts, manifests) | `Honua.Sdk.Offline` (offline contracts ship in `Honua.Sdk.Abstractions`) |
 | Define / validate field forms, run record workflows | `Honua.Sdk.Field` |
