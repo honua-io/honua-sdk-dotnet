@@ -375,7 +375,7 @@
       "honua.sdk.geometry": {
         "type": "Project",
         "dependencies": {
-          "Geospatial.Grpc": "[1.5.0, )",
+          "Geospatial.Grpc": "[1.6.0, )",
           "Honua.Sdk.Abstractions": "[5.2.0, )",
           "NetTopologySuite": "[2.6.0, )",
           "NetTopologySuite.IO.GeoJSON4STJ": "[4.0.0, )",
@@ -440,9 +440,9 @@
       },
       "Geospatial.Grpc": {
         "type": "CentralTransitive",
-        "requested": "[1.5.0, )",
-        "resolved": "1.5.0",
-        "contentHash": "sggyeiKXrOwEfMfM+EwSbwBMoPr0ir9oLKPOp0ZYco7hlp+H4TjUhHOeXZybEOd36uDWRIrK3PYZQmTOGMte+w==",
+        "requested": "[1.6.0, )",
+        "resolved": "1.6.0",
+        "contentHash": "4QweEKJ8G5nKYvlItSnC8TYHs1ziPvSFFAAOdxFFJDoK4+QXBhmjXMQhstDTzbfIs9GaFDJSBWZ5n5Wtey/T+w==",
         "dependencies": {
           "Google.Protobuf": "3.36.2",
           "Grpc.Core.Api": "2.85.0"
