@@ -148,27 +148,18 @@ internal static class CoverageQueryHelpers
 
     public static IReadOnlyList<string> FormatBandNames(IReadOnlyList<int> bandIndexes, string prefix)
     {
-        var zeroBased = false;
-        for (var i = 0; i < bandIndexes.Count; i++)
-        {
-            if (bandIndexes[i] < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(bandIndexes),
-                    "Band indexes must be non-negative.");
-            }
-
-            if (bandIndexes[i] == 0)
-            {
-                zeroBased = true;
-            }
-        }
-
         var names = new string[bandIndexes.Count];
         for (var i = 0; i < bandIndexes.Count; i++)
         {
-            var number = zeroBased ? bandIndexes[i] + 1 : bandIndexes[i];
-            names[i] = prefix + number.ToString(CultureInfo.InvariantCulture);
+            var index = bandIndexes[i];
+            if (index < 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(bandIndexes),
+                    "Band indexes for OGC Coverages and WCS must be 1-based (greater than or equal to 1).");
+            }
+
+            names[i] = prefix + index.ToString(CultureInfo.InvariantCulture);
         }
 
         return names;

@@ -7,6 +7,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.Coverages.Wcs.Models;
+using Honua.Sdk.Internal.Ogc;
 
 namespace Honua.Sdk.Coverages.Wcs.Parsing;
 
@@ -16,7 +17,17 @@ internal static class WcsXmlParser
 
     public static WcsExceptionReport? TryParseExceptionReport(string? body)
     {
-        if (string.IsNullOrWhiteSpace(body) || !body.Contains("ExceptionReport", StringComparison.Ordinal))
+        if (OwsExceptionReportParser.TryParse(body) is { } ows)
+        {
+            return new WcsExceptionReport
+            {
+                ExceptionCode = ows.ExceptionCode,
+                ExceptionText = ows.ExceptionText,
+                Locator = ows.Locator,
+            };
+        }
+
+        if (string.IsNullOrWhiteSpace(body) || !body.Contains("ServiceExceptionReport", StringComparison.Ordinal))
         {
             return null;
         }
@@ -24,12 +35,7 @@ internal static class WcsXmlParser
         try
         {
             var root = XDocument.Parse(body).Root;
-            return root?.Name.LocalName switch
-            {
-                "ExceptionReport" => ParseOwsException(root),
-                "ServiceExceptionReport" => ParseServiceException(root),
-                _ => null,
-            };
+            return root?.Name.LocalName == "ServiceExceptionReport" ? ParseServiceException(root) : null;
         }
         catch (XmlException)
         {
@@ -65,22 +71,6 @@ internal static class WcsXmlParser
             : root.Elements().Where(static e => e.Name.LocalName == "CoverageDescription").ToList();
 
         return elements.Select(ParseCoverageDescription).ToList();
-    }
-
-    private static WcsExceptionReport? ParseOwsException(XElement root)
-    {
-        var exception = FindChild(root, "Exception");
-        if (exception is null)
-        {
-            return null;
-        }
-
-        return new WcsExceptionReport
-        {
-            ExceptionCode = exception.Attribute("exceptionCode")?.Value ?? "NoApplicableCode",
-            ExceptionText = FindChildValue(exception, "ExceptionText"),
-            Locator = exception.Attribute("locator")?.Value,
-        };
     }
 
     private static WcsExceptionReport? ParseServiceException(XElement root)
@@ -153,7 +143,9 @@ internal static class WcsXmlParser
             ?? element.Attributes().FirstOrDefault(static a => a.Name.LocalName == "id")?.Value
             ?? string.Empty;
         var envelope = FindChild(FindChild(element, "boundedBy"), "Envelope");
-        var boundedBy = ParseCornerBox(envelope, "lowerCorner", "upperCorner");
+        var boundedBy = envelope is not null && ParseCornerBox(envelope, "lowerCorner", "upperCorner") is { } box
+            ? box with { Crs = envelope.Attribute("srsName")?.Value }
+            : null;
         var grid = FindGridElement(element);
         var gridEnvelope = grid is null ? null : FindDescendant(grid, "GridEnvelope");
         var serviceParams = FindChild(element, "ServiceParameters");
@@ -163,7 +155,7 @@ internal static class WcsXmlParser
             CoverageId = coverageId,
             CoverageSubtype = FindChildValue(serviceParams, "CoverageSubtype"),
             NativeFormat = FindChildValue(serviceParams, "nativeFormat"),
-            BoundedBy = boundedBy is null ? null : boundedBy with { Crs = envelope?.Attribute("srsName")?.Value },
+            BoundedBy = boundedBy,
             AxisLabels = SplitWhitespace(FindChildValue(grid, "axisLabels") ?? envelope?.Attribute("axisLabels")?.Value),
             GridLow = ParseIntList(FindChildValue(gridEnvelope, "low")),
             GridHigh = ParseIntList(FindChildValue(gridEnvelope, "high")),
@@ -288,33 +280,21 @@ internal static class WcsXmlParser
             : value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToList();
 
     private static List<int> ParseIntList(string? value)
-    {
-        var tokens = SplitWhitespace(value);
-        var values = new List<int>(tokens.Count);
-        foreach (var token in tokens)
-        {
-            if (int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
-            {
-                values.Add(parsed);
-            }
-        }
-
-        return values;
-    }
+        => SplitWhitespace(value)
+            .Select(static token => int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                ? (int?)parsed
+                : null)
+            .Where(static parsed => parsed.HasValue)
+            .Select(static parsed => parsed!.Value)
+            .ToList();
 
     private static List<double> ParseDoubleList(string? value)
-    {
-        var tokens = SplitWhitespace(value);
-        var values = new List<double>(tokens.Count);
-        foreach (var token in tokens)
-        {
-            if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
-                double.IsFinite(parsed))
-            {
-                values.Add(parsed);
-            }
-        }
-
-        return values;
-    }
+        => SplitWhitespace(value)
+            .Select(static token => double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
+                double.IsFinite(parsed)
+                ? (double?)parsed
+                : null)
+            .Where(static parsed => parsed.HasValue)
+            .Select(static parsed => parsed!.Value)
+            .ToList();
 }

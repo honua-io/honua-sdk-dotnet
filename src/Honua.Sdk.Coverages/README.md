@@ -12,9 +12,16 @@ OGC API - Coverages and OGC WCS 2.0.1 client library for [Honua Server](https://
 - **OGC WCS 2.0.1 (`IHonuaWcsClient` / `HonuaWcsClient`)**:
   - `GetCapabilities`, `DescribeCoverage`, and streaming `GetCoverage` over Honua's `/ogc/wcs/{serviceId}`, `/ogc/services/{serviceId}/wcs`, and `/rest/services/{serviceId}/ImageServer/WCS` endpoints
   - OWS 2.0 `ExceptionReport` parsing into `HonuaWcsException`
-- **Provider-neutral raster contract**: both clients implement `IHonuaRasterDataClient` (`GetRasterMetadataAsync` and `ReadWindowAsync`)
+- **Provider-neutral raster contract**: both clients implement `IHonuaRasterDataClient` (`GetRasterMetadataAsync` and `ReadWindowAsync`), using 1-based band indexes (`1..N`) matching OGC `x-ogc-propertySeq` and WCS `band1..bandN`
 - **Budget enforcement**: HTTP 413 responses throw `HonuaRasterBudgetException` (deriving from `HonuaException`)
 - **AOT & trim-compatible**: source-generated JSON serialization (`IsAotCompatible=true`, `IsTrimmable=true`)
+
+## Server capabilities
+
+`Honua.Sdk.Coverages` is opt-in (`HonuaSdkOptions.UseCoverages` and `HonuaSdkOptions.UseWcs` both default to `false`), so it does not expand the default SDK server-capability baseline. When enabled, the target Honua Server must advertise:
+
+- `serve.ogc-api-coverages` for `IHonuaOgcCoveragesClient`
+- `serve.wcs` for `IHonuaWcsClient`
 
 ## Install
 

@@ -141,10 +141,11 @@ public sealed class CoveragesRegistrationAndUtilitiesTests
     }
 
     [Fact]
-    public void FormatBandNames_HandlesZeroAndOneBasedAndRejectsNegative()
+    public void FormatBandNames_EnforcesOneBasedIndexesAndRejectsZeroOrNegative()
     {
-        Assert.Equal(["band_1", "band_3"], CoverageQueryHelpers.FormatBandNames([0, 2], "band_"));
-        Assert.Equal(["band1", "band2"], CoverageQueryHelpers.FormatBandNames([1, 2], "band"));
+        Assert.Equal(["band_1", "band_3"], CoverageQueryHelpers.FormatBandNames([1, 3], "band_"));
+        Assert.Equal(["band2"], CoverageQueryHelpers.FormatBandNames([2], "band"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CoverageQueryHelpers.FormatBandNames([0], "band_"));
         Assert.Throws<ArgumentOutOfRangeException>(() => CoverageQueryHelpers.FormatBandNames([-1], "band_"));
     }
 }

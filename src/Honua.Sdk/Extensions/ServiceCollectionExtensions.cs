@@ -172,6 +172,13 @@ public static class ServiceCollectionExtensions
             services.AddHonuaConsoleShare(options => ApplyConsoleShare(options, snapshot));
         }
 
+        AddCoverageModules(services, snapshot);
+
+        return services;
+    }
+
+    private static void AddCoverageModules(IServiceCollection services, HonuaSdkOptions snapshot)
+    {
         if (snapshot.UseCoverages)
         {
             services.AddHonuaCoverages(options => ApplyCoverages(options, snapshot));
@@ -181,8 +188,6 @@ public static class ServiceCollectionExtensions
         {
             services.AddHonuaWcs(options => ApplyCoverages(options, snapshot));
         }
-
-        return services;
     }
 
     private static void ApplyCoverages(HonuaCoverageClientOptionsBase target, HonuaSdkOptions source)

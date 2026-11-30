@@ -146,6 +146,20 @@ _PROCESS_METADATA_PATHS = {
 }
 
 
+def _coverages_request_path(
+    operation: dict[str, Any], service: str, collection: str
+) -> str:
+    if ".Wcs." in operation["client"]:
+        return f"/ogc/wcs/{service}"
+    return {
+        "GetLandingPageAsync": "/ogc/coverages",
+        "GetConformanceAsync": "/ogc/coverages/conformance",
+        "ListCollectionsAsync": "/ogc/coverages/collections",
+        "GetCollectionAsync": f"/ogc/coverages/collections/{collection}",
+        "GetSchemaAsync": f"/ogc/coverages/collections/{collection}/schema",
+    }.get(operation["operation"], f"/ogc/coverages/collections/{collection}/coverage")
+
+
 def _certification_request_url(
     operation: dict[str, Any], identity: dict[str, Any]
 ) -> str | None:
@@ -241,16 +255,8 @@ def _certification_request_url(
             path = f"/rest/services/{service}/FeatureServer{action}"
     elif ".Wfs." in client:
         path = "/wfs"
-    elif ".Wcs." in client:
-        path = f"/ogc/wcs/{service}"
     elif operation["surface"] == "coverages":
-        path = {
-            "GetLandingPageAsync": "/ogc/coverages",
-            "GetConformanceAsync": "/ogc/coverages/conformance",
-            "ListCollectionsAsync": "/ogc/coverages/collections",
-            "GetCollectionAsync": f"/ogc/coverages/collections/{collection}",
-            "GetSchemaAsync": f"/ogc/coverages/collections/{collection}/schema",
-        }.get(method, f"/ogc/coverages/collections/{collection}/coverage")
+        path = _coverages_request_path(operation, service, collection)
     elif ".Styles." in client:
         path = "/ogc/styles"
     elif ".Tiles." in client:

@@ -40,6 +40,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\Http\HonuaRestHttpClientRegistration.cs" Link="Http\HonuaRestHttpClientRegistration.cs" />
+    <Compile Include="..\Shared\Ogc\OwsExceptionReportParser.cs" Link="Ogc\OwsExceptionReportParser.cs" />
   </ItemGroup>
 
 </Project>
