@@ -11,6 +11,8 @@ public sealed class ProtocolIntegrationConfigurationTests
         Assert.False(string.IsNullOrWhiteSpace(options.WfsTypeName));
         Assert.False(string.IsNullOrWhiteSpace(options.OgcCollectionId));
         Assert.False(options.FeatureServerEditsSupported);
+        Assert.False(options.PortalEnabled);
+        Assert.Contains("portal=", options.ToRedactedSummary(), StringComparison.Ordinal);
         Assert.Contains("apiKey=", options.ToRedactedSummary(), StringComparison.Ordinal);
         Assert.DoesNotContain(options.ApiKey ?? "not-present-api-key", options.ToRedactedSummary(), StringComparison.Ordinal);
         Assert.DoesNotContain(options.BearerToken ?? "not-present-bearer-token", options.ToRedactedSummary(), StringComparison.Ordinal);

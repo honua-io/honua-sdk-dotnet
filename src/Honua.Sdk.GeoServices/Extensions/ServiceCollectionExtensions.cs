@@ -6,6 +6,7 @@ using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.GeometryServer;
 using Honua.Sdk.GeoServices.ImageServer;
+using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.GeoServices.Routing;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,7 @@ public static class ServiceCollectionExtensions
     private const string RoutingHttpClientName = "Honua.Sdk.GeoServices.Routing";
     private const string ImageServerHttpClientName = "Honua.Sdk.GeoServices.ImageServer";
     private const string GeometryServerHttpClientName = "Honua.Sdk.GeoServices.GeometryServer";
+    private const string PortalHttpClientName = "Honua.Sdk.GeoServices.Portal";
 
     /// <summary>
     /// Registers the Honua FeatureServer client and related services with the DI container.
@@ -139,6 +141,36 @@ public static class ServiceCollectionExtensions
                 snapshot));
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
+        return services;
+    }
+
+    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client with the DI container.</summary>
+    public static IServiceCollection AddHonuaPortal(
+        this IServiceCollection services,
+        Action<HonuaPortalClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = new HonuaPortalClientOptions();
+        configure(snapshot);
+        var address = snapshot.ValidateAndResolveAddress();
+
+        services.TryAddSingleton<IOptions<HonuaPortalClientOptions>>(Options.Create(snapshot));
+        var httpBuilder = services.AddHttpClient(PortalHttpClientName, client =>
+        {
+            client.BaseAddress = address.SharingRestAddress;
+            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(
+                snapshot.Timeout,
+                snapshot.EnableRetry);
+        })
+        .AddHttpMessageHandler(_ => new HonuaPortalAuthHandler(snapshot, address.RootAddress));
+
+        services.AddTransient(sp =>
+            new HonuaPortalClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName), snapshot));
+        services.AddTransient<IHonuaPortalClient>(sp => sp.GetRequiredService<HonuaPortalClient>());
+
+        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
         return services;
     }
 
