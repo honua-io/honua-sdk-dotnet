@@ -2,6 +2,22 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [5.3.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.2.0...dotnet-sdk-v5.3.0) (2026-11-30)
+
+
+### Features
+
+* **admin:** add ops client for operate status, findings, autonomy, proposals, and events ([#611](https://github.com/honua-io/honua-sdk-dotnet/issues/611)) ([a96b06d](https://github.com/honua-io/honua-sdk-dotnet/commit/a96b06d4aed357949b1ff494061edfccd9f804ee))
+* **coverages:** add Honua.Sdk.Coverages OGC API Coverages and WCS 2.0 client ([#616](https://github.com/honua-io/honua-sdk-dotnet/issues/616)) ([04e61ac](https://github.com/honua-io/honua-sdk-dotnet/commit/04e61ac1073189077eb05549be902a507886297a))
+* **field:** verify asset request notes on submission and replay ([#617](https://github.com/honua-io/honua-sdk-dotnet/issues/617)) ([863f540](https://github.com/honua-io/honua-sdk-dotnet/commit/863f5404ef198de85f486245b79163dcd93cb34a))
+* **geoservices:** add Portal facade repoint client ([#614](https://github.com/honua-io/honua-sdk-dotnet/issues/614)) ([497e14c](https://github.com/honua-io/honua-sdk-dotnet/commit/497e14cbdcf907d8b9870bbd9a5ed69fa57129ad))
+* **grpc:** add typed checkpointed replica page clients ([#610](https://github.com/honua-io/honua-sdk-dotnet/issues/610)) ([bfa1336](https://github.com/honua-io/honua-sdk-dotnet/commit/bfa1336aa90617aaba710db1ae42f479b96785e5))
+* **grpc:** carry durable replay keys on typed feature edits ([99b995d](https://github.com/honua-io/honua-sdk-dotnet/commit/99b995d35dbe93997868d63239f9a1aa4e31897a))
+* **grpc:** move GrpcGeometryConverter into Honua.Sdk.Grpc and deprecate Geometry copy ([#613](https://github.com/honua-io/honua-sdk-dotnet/issues/613)) ([d04d6f5](https://github.com/honua-io/honua-sdk-dotnet/commit/d04d6f5247bf8c3494140de14c0e48cae11d48da))
+* **offline:** replay journaled feature edits through keyed Geo gRPC ([be3c6bc](https://github.com/honua-io/honua-sdk-dotnet/commit/be3c6bc51a62c49961e8a5bf0d564ff534bb7f41))
+* **ogc-features:** add documented stream-only Parquet and Arrow support ([#612](https://github.com/honua-io/honua-sdk-dotnet/issues/612)) ([a12e102](https://github.com/honua-io/honua-sdk-dotnet/commit/a12e1021cc8ff9edce0ceae9bb7148a346c5c037))
+* **scenes:** consume canonical discovery and access-session contracts ([#615](https://github.com/honua-io/honua-sdk-dotnet/issues/615)) ([e4f533b](https://github.com/honua-io/honua-sdk-dotnet/commit/e4f533bb268d9668bc91b575d6655f048d8f9796))
+
 ## [5.2.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.1.0...dotnet-sdk-v5.2.0) (2026-11-27)
 
 
