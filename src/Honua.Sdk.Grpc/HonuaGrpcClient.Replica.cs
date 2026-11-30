@@ -8,7 +8,7 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
-    /// <inheritdoc />
+    /// <summary>Downloads a native replica page from a completed checkpoint or page continuation.</summary>
     public Task<Models.DownloadReplicaPageResponse> DownloadReplicaPageAsync(
         Models.DownloadReplicaPageRequest request, CancellationToken cancellationToken = default)
     {
