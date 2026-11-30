@@ -55,6 +55,12 @@ Common fixture identifiers:
 - `HONUA_PROTOCOL_REVERSE_GEOCODE_LONGITUDE`
 - `HONUA_PROTOCOL_GEOCODE_LOCATOR`, optional locator name when the server's
   `Geocoding:LocatorName` is not the SDK default `World`
+- `HONUA_PROTOCOL_PORTAL_ENABLED=true` (or `HONUA_PROTOCOL_PORTAL_URL`), opt-in live proof for the
+  Portal `/sharing/rest` facade against a Honua Server seeded with `tests/seed/portal-compat.yaml`
+  (see `honua-server` `docs/gis/PORTAL_FACADE_SEED_CONTRACT.md`); optional
+  `HONUA_PROTOCOL_PORTAL_USERNAME` / `HONUA_PROTOCOL_PORTAL_PASSWORD` (org tier),
+  `HONUA_PROTOCOL_PORTAL_ADMIN_USERNAME` / `HONUA_PROTOCOL_PORTAL_ADMIN_PASSWORD` (private tier),
+  and `HONUA_PROTOCOL_PORTAL_REQUIRED=true` to fail instead of skipping when the read surface returns 404
 
 Destructive/write tests require:
 
@@ -97,6 +103,7 @@ reason.
 | OGC edits | Planned destructive lane after fixture advertises writable OGC collection |
 | Scenes | List, metadata get, resolve 3D Tiles-capable scene |
 | Routing/NAServer | Metadata, directions, optional service area, optional closest facility |
+| GeoServices Portal facade | Opt-in live proof against `tests/seed/portal-compat.yaml`: `info`, `portals/self`, `generateToken` (Unix ms), paged `search` across `public`/`org`/`private` tiers, item lookup, and authenticated FeatureServer query |
 | Realtime | Placeholder skipped until server realtime fixture exists |
 | Source facade | Equivalent bounded query across gRPC, FeatureServer, WFS, and OGC |
 

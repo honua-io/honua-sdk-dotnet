@@ -215,7 +215,7 @@ internal static class GeoServicesHttp
         };
     }
 
-    private static TimeSpan? TryGetRetryAfter(HttpResponseMessage response)
+    internal static TimeSpan? TryGetRetryAfter(HttpResponseMessage response)
     {
         var retryAfter = response.Headers.RetryAfter;
         if (retryAfter is null)
@@ -237,59 +237,57 @@ internal static class GeoServicesHttp
         return null;
     }
 
-    internal static HonuaFeatureServerException? TryExtractGeoServicesError(string body, HttpResponseMessage response)
+    internal static GeoServicesErrorEnvelope? TryParseErrorEnvelope(string body, HttpResponseMessage response)
     {
         try
         {
             using var doc = JsonDocument.Parse(body);
-            if (!doc.RootElement.TryGetProperty("error", out var errorElement) ||
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.TryGetProperty("error", out var errorElement) ||
                 errorElement.ValueKind != JsonValueKind.Object)
             {
                 return null;
             }
 
             var message = "GeoServices returned an error.";
-            int? geoServicesCode = null;
-            IReadOnlyList<string>? details = null;
-            var httpCode = response.StatusCode;
+            int? errorCode = null;
+            List<string>? details = null;
+            var statusCode = response.StatusCode;
+
             if (errorElement.TryGetProperty("message", out var msgProp) &&
-                msgProp.ValueKind == JsonValueKind.String)
+                msgProp.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(msgProp.GetString()))
             {
-                message = msgProp.GetString() ?? message;
+                message = msgProp.GetString()!;
             }
 
             if (errorElement.TryGetProperty("code", out var codeProp) &&
-                codeProp.TryGetInt32(out var errorCode))
+                codeProp.TryGetInt32(out var parsedCode))
             {
-                geoServicesCode = errorCode;
-                httpCode = MapErrorCodeToStatus(errorCode, response.StatusCode);
+                errorCode = parsedCode;
+                statusCode = MapErrorCodeToStatus(parsedCode, response.StatusCode);
             }
 
             if (errorElement.TryGetProperty("details", out var detailsProp) &&
                 detailsProp.ValueKind == JsonValueKind.Array)
             {
-                var detailList = new List<string>();
+                details = [];
                 foreach (var item in detailsProp.EnumerateArray())
                 {
                     if (item.ValueKind == JsonValueKind.String)
                     {
-                        detailList.Add(item.GetString()!);
+                        details.Add(item.GetString()!);
                     }
                 }
-
-                details = detailList;
             }
 
-            return new HonuaFeatureServerException(
-                httpCode,
+            return new GeoServicesErrorEnvelope(
+                statusCode,
                 message,
-                body,
-                geoServicesCode,
+                errorCode,
                 details,
-                Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body, geoServicesCode))
-            {
-                RetryAfter = TryGetRetryAfter(response)
-            };
+                Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body, errorCode),
+                TryGetRetryAfter(response));
         }
         catch (JsonException)
         {
@@ -297,11 +295,30 @@ internal static class GeoServicesHttp
         }
     }
 
+    internal static HonuaFeatureServerException? TryExtractGeoServicesError(string body, HttpResponseMessage response)
+    {
+        if (TryParseErrorEnvelope(body, response) is not { } envelope)
+        {
+            return null;
+        }
+
+        return new HonuaFeatureServerException(
+            envelope.StatusCode,
+            envelope.Message,
+            body,
+            envelope.ErrorCode,
+            envelope.Details,
+            envelope.FailureReceipt)
+        {
+            RetryAfter = envelope.RetryAfter
+        };
+    }
+
     // GeoServices error codes are their own code space (e.g. 4001); only 100-599 maps to an HTTP status.
     internal static HttpStatusCode MapErrorCodeToStatus(int errorCode, HttpStatusCode transportStatus)
         => errorCode is >= 100 and <= 599 ? (HttpStatusCode)errorCode : transportStatus;
 
-    private static string? TryExtractErrorMessage(string body)
+    internal static string? TryExtractErrorMessage(string body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
@@ -333,3 +350,11 @@ internal static class GeoServicesHttp
         return null;
     }
 }
+
+internal readonly record struct GeoServicesErrorEnvelope(
+    HttpStatusCode StatusCode,
+    string Message,
+    int? ErrorCode,
+    IReadOnlyList<string>? Details,
+    Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt,
+    TimeSpan? RetryAfter);
