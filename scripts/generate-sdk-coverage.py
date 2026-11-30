@@ -84,7 +84,7 @@ SOURCE_REPOSITORY = "honua-io/honua-sdk-dotnet"
 # Package availability is independent of this source inventory's per-capability
 # release history. Verified on nuget.org; keep the last verified version rather
 # than inferring publication from the working tree's version or release tags.
-PUBLISHED_VERSION = "5.3.0"
+PUBLISHED_VERSION = "5.4.0"
 # This inventory has not established each capability's first published version.
 # Retain the existing schema marker until that history is verified individually.
 UNRELEASED = "unreleased"
@@ -112,6 +112,11 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         ],
     },
     {
+        "key": "ai.mcp-discovery",
+        "status": "covered",
+        "entrypoints": ["Honua.Sdk.AI.HonuaAgentToolkit", "Honua.Sdk.AI.Tools.HonuaAgentToolRegistry"],
+    },
+    {
         "key": "ai.spec-apply",
         "status": "covered",
         "entrypoints": [
@@ -123,6 +128,11 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "key": "ai.spec-artifacts",
         "status": "covered",
         "entrypoints": ["Honua.Sdk.Spec.IHonuaSpecClient.GetArtifactAsync"],
+    },
+    {
+        "key": "analytics.buffer-aggregate",
+        "status": "covered",
+        "entrypoints": ["Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.BufferAsync"],
     },
     {
         "key": "discovery.capability-manifest",
@@ -157,6 +167,21 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
             "Honua.Sdk.Offline.OfflineDownloadPlanner",
             "Honua.Sdk.Offline.ReplicaSyncClient",
         ],
+    },
+    {
+        "key": "format.geoarrow",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.Arrow.HonuaArrowStreamReader",
+            "Honua.Sdk.Arrow.FeatureServerArrowExtensions",
+            "Honua.Sdk.Arrow.OgcFeaturesArrowExtensions",
+        ],
+    },
+    {
+        "key": "format.geoparquet",
+        "status": "partial",
+        "entrypoints": ["Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync"],
+        "note": "Stream-only raw GeoParquet download via OGC API Features (OgcFeaturesFormat.Parquet); this SDK does not include a GeoParquet decoder or write/import client.",
     },
     {
         "key": "geocoding.batch",
@@ -206,6 +231,17 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": [
             "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync",
             "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.RevokeEmbedTokenAsync",
+            "Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GenerateTokenAsync",
+        ],
+    },
+    {
+        "key": "operations.proposals",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.Admin.IHonuaAdminOpsClient.ListProposalsAsync",
+            "Honua.Sdk.Admin.IHonuaAdminOpsClient.GetProposalAsync",
+            "Honua.Sdk.Admin.IHonuaAdminOpsClient.ApproveProposalAsync",
+            "Honua.Sdk.Admin.IHonuaAdminOpsClient.RejectProposalAsync",
         ],
     },
     {
@@ -222,6 +258,11 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "key": "process.ogc-api-processes",
         "status": "covered",
         "entrypoints": ["Honua.Sdk.Processes.IHonuaProcessesClient"],
+    },
+    {
+        "key": "raster.cloud-cog-serving",
+        "status": "covered",
+        "entrypoints": ["Honua.Sdk.Cog.IHonuaCogClient", "Honua.Sdk.Cog.HonuaCogClient", "Honua.Sdk.Cog.HonuaCogSession"],
     },
     {
         "key": "routing.solve",
@@ -459,16 +500,17 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "status": "partial",
         "entrypoints": [
             "Honua.Sdk.Processes.IHonuaProcessesClient.SubmitJobAsync",
+            "Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions",
             "Honua.Sdk.Grpc.IHonuaProcessGrpcClient.SubmitJobAsync",
         ],
         "note": (
             "Generic job submission/poll/cancel by processId works against any "
-            "registered geoprocessing tool -- this is also the only path this SDK "
-            "offers for GP-backed analytics.* operations; it has no typed "
-            "per-tool wrappers. IHonuaProcessGrpcClient's own doc comments flag "
-            "that its synchronous ExecutePlanAsync/ExecutePlanStreamAsync methods "
-            "may return Unimplemented on current Honua Server deployments -- the "
-            "reliable path is async submit-then-poll."
+            "registered geoprocessing tool, and HonuaGeoprocessingFluentExtensions "
+            "adds typed fluent helpers for buffer, dissolve, and overlay transforms; "
+            "other GP-backed analytics.* operations remain generic job submission. "
+            "IHonuaProcessGrpcClient's own doc comments flag that its synchronous "
+            "ExecutePlanAsync/ExecutePlanStreamAsync methods may return Unimplemented "
+            "on current Honua Server deployments -- the reliable path is async submit-then-poll."
         ),
     },
 ]

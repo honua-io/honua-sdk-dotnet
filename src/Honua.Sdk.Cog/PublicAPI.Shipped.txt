@@ -1,1 +1,491 @@
 #nullable enable
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.<Clone>$() -> Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics!
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.BaseDetails.get -> Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.BaseDetails.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Code.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Code.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Dimension.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Dimension.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Equals(Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics? other) -> bool
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.FailureReceipt.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.HonuaCogBudgetDiagnostics() -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Limit.get -> long?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Limit.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Operation.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Operation.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Promotion.get -> Honua.Sdk.Cog.Models.CogPromotionHint?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Promotion.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Requested.get -> long?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Requested.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.RetryAfterSeconds.get -> int?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.RetryAfterSeconds.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Surface.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Surface.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.HonuaCogBudgetException(System.Net.HttpStatusCode statusCode, string! message, Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics? diagnostics = null) -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.RetryAfterSeconds.get -> int?
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.<Clone>$() -> Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails!
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.Equals(Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails? other) -> bool
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.FailureReceipt.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.HonuaCogErrorDetails() -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.InnerException.get -> System.Exception?
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.InnerException.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ProblemDetail.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ProblemDetail.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ProblemTitle.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ProblemTitle.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ProblemType.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ProblemType.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ResponseBody.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ResponseBody.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.StatusCode.get -> System.Net.HttpStatusCode?
+Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.StatusCode.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogException
+Honua.Sdk.Cog.Exceptions.HonuaCogException.ErrorCode.get -> string!
+Honua.Sdk.Cog.Exceptions.HonuaCogException.HonuaCogException(string! errorCode, string! message, Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails? details = null) -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogException.ProblemDetail.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogException.ProblemTitle.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogException.ProblemType.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogException.ResponseBody.get -> string?
+Honua.Sdk.Cog.Exceptions.HonuaCogException.StatusCode.get -> System.Net.HttpStatusCode?
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedCapabilityException
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedCapabilityException.Disposition.get -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedCapabilityException.HonuaCogUnsupportedCapabilityException(string! errorCode, string! message, Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails! details) -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedCapabilityException.Promotion.get -> Honua.Sdk.Cog.Models.CogPromotionHint?
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.<Clone>$() -> Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails!
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.Disposition.get -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.Disposition.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.Equals(Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails? other) -> bool
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.ErrorDetails.get -> Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails?
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.ErrorDetails.init -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.HonuaCogUnsupportedDetails() -> void
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.Promotion.get -> Honua.Sdk.Cog.Models.CogPromotionHint?
+Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.Promotion.init -> void
+Honua.Sdk.Cog.Extensions.ServiceCollectionExtensions
+Honua.Sdk.Cog.HonuaCogClient
+Honua.Sdk.Cog.HonuaCogClient.CheckSupport(Honua.Sdk.Cog.Models.CogMetadata! metadata, Honua.Sdk.Cog.Models.CogTileOutputFormat format = Honua.Sdk.Cog.Models.CogTileOutputFormat.Png) -> Honua.Sdk.Cog.Models.CogSupportEvaluation!
+Honua.Sdk.Cog.HonuaCogClient.GetCoverageStatisticsAsync(Honua.Sdk.Abstractions.Data.RasterCoverageStatisticsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterCoverageStatisticsResponse!>!
+Honua.Sdk.Cog.HonuaCogClient.GetRasterMetadataAsync(Honua.Sdk.Abstractions.Data.RasterMetadataRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterDatasetMetadata!>!
+Honua.Sdk.Cog.HonuaCogClient.GetTileAsync(long cloudRasterId, Honua.Sdk.Cog.Models.CogTileRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Cog.Models.CogTileResponse!>!
+Honua.Sdk.Cog.HonuaCogClient.HonuaCogClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.Cog.HonuaCogClientOptions!>! options) -> void
+Honua.Sdk.Cog.HonuaCogClient.OpenCloudRasterSession(long cloudRasterId, Honua.Sdk.Cog.Models.HonuaCogSessionOptions? options = null) -> Honua.Sdk.Cog.HonuaCogSession!
+Honua.Sdk.Cog.HonuaCogClient.OpenSession(System.Uri! cogUri, Honua.Sdk.Cog.Models.HonuaCogSessionOptions? options = null) -> Honua.Sdk.Cog.HonuaCogSession!
+Honua.Sdk.Cog.HonuaCogClient.ProviderName.get -> string!
+Honua.Sdk.Cog.HonuaCogClient.RasterCapabilities.get -> Honua.Sdk.Abstractions.Data.RasterDataCapabilities!
+Honua.Sdk.Cog.HonuaCogClient.ReadWindowAsync(Honua.Sdk.Abstractions.Data.RasterWindowReadRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterWindowReadResult!>!
+Honua.Sdk.Cog.HonuaCogClientOptions
+Honua.Sdk.Cog.HonuaCogClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+Honua.Sdk.Cog.HonuaCogClientOptions.AccessTokenProvider.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.ApiKey.get -> string?
+Honua.Sdk.Cog.HonuaCogClientOptions.ApiKey.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.Cog.HonuaCogClientOptions.ApiKeyProvider.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationAudience.get -> string?
+Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationAudience.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationDiagnostics.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationScopes.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.BearerToken.get -> string?
+Honua.Sdk.Cog.HonuaCogClientOptions.BearerToken.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.Cog.HonuaCogClientOptions.BearerTokenProvider.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.CloudRastersApiPath.get -> string!
+Honua.Sdk.Cog.HonuaCogClientOptions.CloudRastersApiPath.set -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.HonuaCogClientOptions() -> void
+Honua.Sdk.Cog.HonuaCogClientOptions.TransferLimits.get -> Honua.Sdk.Cog.Models.HonuaCogTransferLimits!
+Honua.Sdk.Cog.HonuaCogClientOptions.TransferLimits.set -> void
+Honua.Sdk.Cog.HonuaCogSession
+Honua.Sdk.Cog.HonuaCogSession.CheckSupportAsync(Honua.Sdk.Cog.Models.CogTileOutputFormat format = Honua.Sdk.Cog.Models.CogTileOutputFormat.Png, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Cog.Models.CogSupportEvaluation!>!
+Honua.Sdk.Cog.HonuaCogSession.Dispose() -> void
+Honua.Sdk.Cog.HonuaCogSession.GetTileAsync(Honua.Sdk.Cog.Models.CogTileRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Cog.Models.CogTileResponse!>!
+Honua.Sdk.Cog.HonuaCogSession.GetTransferLedger() -> Honua.Sdk.Cog.Models.CogTransferLedger!
+Honua.Sdk.Cog.HonuaCogSession.InspectAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Cog.Models.CogMetadata!>!
+Honua.Sdk.Cog.HonuaCogSession.ReadWindowAsync(Honua.Sdk.Cog.Models.CogWindowRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Cog.Models.CogWindowData!>!
+Honua.Sdk.Cog.IHonuaCogClient
+Honua.Sdk.Cog.IHonuaCogClient.CheckSupport(Honua.Sdk.Cog.Models.CogMetadata! metadata, Honua.Sdk.Cog.Models.CogTileOutputFormat format = Honua.Sdk.Cog.Models.CogTileOutputFormat.Png) -> Honua.Sdk.Cog.Models.CogSupportEvaluation!
+Honua.Sdk.Cog.IHonuaCogClient.GetTileAsync(long cloudRasterId, Honua.Sdk.Cog.Models.CogTileRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Cog.Models.CogTileResponse!>!
+Honua.Sdk.Cog.IHonuaCogClient.OpenCloudRasterSession(long cloudRasterId, Honua.Sdk.Cog.Models.HonuaCogSessionOptions? options = null) -> Honua.Sdk.Cog.HonuaCogSession!
+Honua.Sdk.Cog.IHonuaCogClient.OpenSession(System.Uri! cogUri, Honua.Sdk.Cog.Models.HonuaCogSessionOptions? options = null) -> Honua.Sdk.Cog.HonuaCogSession!
+Honua.Sdk.Cog.Models.CogBounds
+Honua.Sdk.Cog.Models.CogBounds.<Clone>$() -> Honua.Sdk.Cog.Models.CogBounds!
+Honua.Sdk.Cog.Models.CogBounds.CogBounds() -> void
+Honua.Sdk.Cog.Models.CogBounds.Equals(Honua.Sdk.Cog.Models.CogBounds? other) -> bool
+Honua.Sdk.Cog.Models.CogBounds.MaxX.get -> double
+Honua.Sdk.Cog.Models.CogBounds.MaxX.init -> void
+Honua.Sdk.Cog.Models.CogBounds.MaxY.get -> double
+Honua.Sdk.Cog.Models.CogBounds.MaxY.init -> void
+Honua.Sdk.Cog.Models.CogBounds.MinX.get -> double
+Honua.Sdk.Cog.Models.CogBounds.MinX.init -> void
+Honua.Sdk.Cog.Models.CogBounds.MinY.get -> double
+Honua.Sdk.Cog.Models.CogBounds.MinY.init -> void
+Honua.Sdk.Cog.Models.CogGeoTransform
+Honua.Sdk.Cog.Models.CogGeoTransform.<Clone>$() -> Honua.Sdk.Cog.Models.CogGeoTransform!
+Honua.Sdk.Cog.Models.CogGeoTransform.CogGeoTransform() -> void
+Honua.Sdk.Cog.Models.CogGeoTransform.Equals(Honua.Sdk.Cog.Models.CogGeoTransform? other) -> bool
+Honua.Sdk.Cog.Models.CogGeoTransform.OriginX.get -> double
+Honua.Sdk.Cog.Models.CogGeoTransform.OriginX.init -> void
+Honua.Sdk.Cog.Models.CogGeoTransform.OriginY.get -> double
+Honua.Sdk.Cog.Models.CogGeoTransform.OriginY.init -> void
+Honua.Sdk.Cog.Models.CogGeoTransform.PixelHeight.get -> double
+Honua.Sdk.Cog.Models.CogGeoTransform.PixelHeight.init -> void
+Honua.Sdk.Cog.Models.CogGeoTransform.PixelWidth.get -> double
+Honua.Sdk.Cog.Models.CogGeoTransform.PixelWidth.init -> void
+Honua.Sdk.Cog.Models.CogGeoTransform.RotationX.get -> double
+Honua.Sdk.Cog.Models.CogGeoTransform.RotationX.init -> void
+Honua.Sdk.Cog.Models.CogGeoTransform.RotationY.get -> double
+Honua.Sdk.Cog.Models.CogGeoTransform.RotationY.init -> void
+Honua.Sdk.Cog.Models.CogMetadata
+Honua.Sdk.Cog.Models.CogMetadata.<Clone>$() -> Honua.Sdk.Cog.Models.CogMetadata!
+Honua.Sdk.Cog.Models.CogMetadata.BandCount.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.BandCount.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.BitsPerSample.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.BitsPerSample.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.Bounds.get -> Honua.Sdk.Cog.Models.CogBounds?
+Honua.Sdk.Cog.Models.CogMetadata.Bounds.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.CogMetadata() -> void
+Honua.Sdk.Cog.Models.CogMetadata.Compression.get -> string!
+Honua.Sdk.Cog.Models.CogMetadata.Compression.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.ETag.get -> string?
+Honua.Sdk.Cog.Models.CogMetadata.ETag.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.Equals(Honua.Sdk.Cog.Models.CogMetadata? other) -> bool
+Honua.Sdk.Cog.Models.CogMetadata.GeoTransform.get -> Honua.Sdk.Cog.Models.CogGeoTransform?
+Honua.Sdk.Cog.Models.CogMetadata.GeoTransform.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.Height.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.Height.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.NoData.get -> string?
+Honua.Sdk.Cog.Models.CogMetadata.NoData.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.Overviews.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Cog.Models.CogOverviewLevel!>!
+Honua.Sdk.Cog.Models.CogMetadata.Overviews.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.PhotometricInterpretation.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.PhotometricInterpretation.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.PixelType.get -> string!
+Honua.Sdk.Cog.Models.CogMetadata.PixelType.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.PlanarConfiguration.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.PlanarConfiguration.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.Predictor.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.Predictor.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.SampleFormat.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.SampleFormat.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.SizeBytes.get -> long?
+Honua.Sdk.Cog.Models.CogMetadata.SizeBytes.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.Srid.get -> int?
+Honua.Sdk.Cog.Models.CogMetadata.Srid.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.TileHeight.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.TileHeight.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.TileWidth.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.TileWidth.init -> void
+Honua.Sdk.Cog.Models.CogMetadata.Width.get -> int
+Honua.Sdk.Cog.Models.CogMetadata.Width.init -> void
+Honua.Sdk.Cog.Models.CogOverviewLevel
+Honua.Sdk.Cog.Models.CogOverviewLevel.<Clone>$() -> Honua.Sdk.Cog.Models.CogOverviewLevel!
+Honua.Sdk.Cog.Models.CogOverviewLevel.CogOverviewLevel() -> void
+Honua.Sdk.Cog.Models.CogOverviewLevel.Equals(Honua.Sdk.Cog.Models.CogOverviewLevel? other) -> bool
+Honua.Sdk.Cog.Models.CogOverviewLevel.Height.get -> int
+Honua.Sdk.Cog.Models.CogOverviewLevel.Height.init -> void
+Honua.Sdk.Cog.Models.CogOverviewLevel.Index.get -> int
+Honua.Sdk.Cog.Models.CogOverviewLevel.Index.init -> void
+Honua.Sdk.Cog.Models.CogOverviewLevel.TileByteCounts.get -> System.Collections.Generic.IReadOnlyList<long>!
+Honua.Sdk.Cog.Models.CogOverviewLevel.TileByteCounts.init -> void
+Honua.Sdk.Cog.Models.CogOverviewLevel.TileHeight.get -> int
+Honua.Sdk.Cog.Models.CogOverviewLevel.TileHeight.init -> void
+Honua.Sdk.Cog.Models.CogOverviewLevel.TileOffsets.get -> System.Collections.Generic.IReadOnlyList<long>!
+Honua.Sdk.Cog.Models.CogOverviewLevel.TileOffsets.init -> void
+Honua.Sdk.Cog.Models.CogOverviewLevel.TileWidth.get -> int
+Honua.Sdk.Cog.Models.CogOverviewLevel.TileWidth.init -> void
+Honua.Sdk.Cog.Models.CogOverviewLevel.Width.get -> int
+Honua.Sdk.Cog.Models.CogOverviewLevel.Width.init -> void
+Honua.Sdk.Cog.Models.CogPromotionHint
+Honua.Sdk.Cog.Models.CogPromotionHint.<Clone>$() -> Honua.Sdk.Cog.Models.CogPromotionHint!
+Honua.Sdk.Cog.Models.CogPromotionHint.CogPromotionHint() -> void
+Honua.Sdk.Cog.Models.CogPromotionHint.Equals(Honua.Sdk.Cog.Models.CogPromotionHint? other) -> bool
+Honua.Sdk.Cog.Models.CogPromotionHint.Guidance.get -> string!
+Honua.Sdk.Cog.Models.CogPromotionHint.Guidance.init -> void
+Honua.Sdk.Cog.Models.CogPromotionHint.ProcessId.get -> string!
+Honua.Sdk.Cog.Models.CogPromotionHint.ProcessId.init -> void
+Honua.Sdk.Cog.Models.CogPromotionHint.SubmitUrl.get -> string!
+Honua.Sdk.Cog.Models.CogPromotionHint.SubmitUrl.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord
+Honua.Sdk.Cog.Models.CogRangeRecord.<Clone>$() -> Honua.Sdk.Cog.Models.CogRangeRecord!
+Honua.Sdk.Cog.Models.CogRangeRecord.BytesReceived.get -> long
+Honua.Sdk.Cog.Models.CogRangeRecord.BytesReceived.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.CogRangeRecord() -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.ContentRange.get -> string?
+Honua.Sdk.Cog.Models.CogRangeRecord.ContentRange.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.Equals(Honua.Sdk.Cog.Models.CogRangeRecord? other) -> bool
+Honua.Sdk.Cog.Models.CogRangeRecord.ErrorCode.get -> string?
+Honua.Sdk.Cog.Models.CogRangeRecord.ErrorCode.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.Length.get -> long
+Honua.Sdk.Cog.Models.CogRangeRecord.Length.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.Offset.get -> long
+Honua.Sdk.Cog.Models.CogRangeRecord.Offset.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.Outcome.get -> string!
+Honua.Sdk.Cog.Models.CogRangeRecord.Outcome.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.Purpose.get -> string!
+Honua.Sdk.Cog.Models.CogRangeRecord.Purpose.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.Sequence.get -> int
+Honua.Sdk.Cog.Models.CogRangeRecord.Sequence.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.StatusCode.get -> int?
+Honua.Sdk.Cog.Models.CogRangeRecord.StatusCode.init -> void
+Honua.Sdk.Cog.Models.CogRangeRecord.Validator.get -> string?
+Honua.Sdk.Cog.Models.CogRangeRecord.Validator.init -> void
+Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.DirectServe = 0 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.MisalignedGrid = 8 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.UnsupportedCompression = 3 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.UnsupportedCrs = 1 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.UnsupportedOutputFormat = 7 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.UnsupportedPredictor = 4 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.UnsupportedSampleLayout = 6 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.UnsupportedTileMatrixSet = 2 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportDisposition.UntiledSource = 5 -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportEvaluation
+Honua.Sdk.Cog.Models.CogSupportEvaluation.<Clone>$() -> Honua.Sdk.Cog.Models.CogSupportEvaluation!
+Honua.Sdk.Cog.Models.CogSupportEvaluation.Code.get -> string!
+Honua.Sdk.Cog.Models.CogSupportEvaluation.Code.init -> void
+Honua.Sdk.Cog.Models.CogSupportEvaluation.CogSupportEvaluation() -> void
+Honua.Sdk.Cog.Models.CogSupportEvaluation.Disposition.get -> Honua.Sdk.Cog.Models.CogSupportDisposition
+Honua.Sdk.Cog.Models.CogSupportEvaluation.Disposition.init -> void
+Honua.Sdk.Cog.Models.CogSupportEvaluation.Equals(Honua.Sdk.Cog.Models.CogSupportEvaluation? other) -> bool
+Honua.Sdk.Cog.Models.CogSupportEvaluation.IsSupported.get -> bool
+Honua.Sdk.Cog.Models.CogSupportEvaluation.IsSupported.init -> void
+Honua.Sdk.Cog.Models.CogSupportEvaluation.PromotionProcessId.get -> string?
+Honua.Sdk.Cog.Models.CogSupportEvaluation.PromotionProcessId.init -> void
+Honua.Sdk.Cog.Models.CogSupportEvaluation.Reason.get -> string!
+Honua.Sdk.Cog.Models.CogSupportEvaluation.Reason.init -> void
+Honua.Sdk.Cog.Models.CogSupportMatrix
+Honua.Sdk.Cog.Models.CogTileOutputFormat
+Honua.Sdk.Cog.Models.CogTileOutputFormat.Cog = 4 -> Honua.Sdk.Cog.Models.CogTileOutputFormat
+Honua.Sdk.Cog.Models.CogTileOutputFormat.Jpeg = 1 -> Honua.Sdk.Cog.Models.CogTileOutputFormat
+Honua.Sdk.Cog.Models.CogTileOutputFormat.Png = 0 -> Honua.Sdk.Cog.Models.CogTileOutputFormat
+Honua.Sdk.Cog.Models.CogTileOutputFormat.Raw = 5 -> Honua.Sdk.Cog.Models.CogTileOutputFormat
+Honua.Sdk.Cog.Models.CogTileOutputFormat.Tiff = 3 -> Honua.Sdk.Cog.Models.CogTileOutputFormat
+Honua.Sdk.Cog.Models.CogTileOutputFormat.WebP = 2 -> Honua.Sdk.Cog.Models.CogTileOutputFormat
+Honua.Sdk.Cog.Models.CogTileRequest
+Honua.Sdk.Cog.Models.CogTileRequest.<Clone>$() -> Honua.Sdk.Cog.Models.CogTileRequest!
+Honua.Sdk.Cog.Models.CogTileRequest.AdditionalParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string?>?
+Honua.Sdk.Cog.Models.CogTileRequest.AdditionalParameters.init -> void
+Honua.Sdk.Cog.Models.CogTileRequest.CogTileRequest() -> void
+Honua.Sdk.Cog.Models.CogTileRequest.Equals(Honua.Sdk.Cog.Models.CogTileRequest? other) -> bool
+Honua.Sdk.Cog.Models.CogTileRequest.OutputFormat.get -> string!
+Honua.Sdk.Cog.Models.CogTileRequest.OutputFormat.init -> void
+Honua.Sdk.Cog.Models.CogTileRequest.RequestAsyncPromotion.get -> bool
+Honua.Sdk.Cog.Models.CogTileRequest.RequestAsyncPromotion.init -> void
+Honua.Sdk.Cog.Models.CogTileRequest.TileMatrixSet.get -> string!
+Honua.Sdk.Cog.Models.CogTileRequest.TileMatrixSet.init -> void
+Honua.Sdk.Cog.Models.CogTileRequest.X.get -> int
+Honua.Sdk.Cog.Models.CogTileRequest.X.init -> void
+Honua.Sdk.Cog.Models.CogTileRequest.Y.get -> int
+Honua.Sdk.Cog.Models.CogTileRequest.Y.init -> void
+Honua.Sdk.Cog.Models.CogTileRequest.Z.get -> int
+Honua.Sdk.Cog.Models.CogTileRequest.Z.init -> void
+Honua.Sdk.Cog.Models.CogTileResponse
+Honua.Sdk.Cog.Models.CogTileResponse.<Clone>$() -> Honua.Sdk.Cog.Models.CogTileResponse!
+Honua.Sdk.Cog.Models.CogTileResponse.CloudRasterId.get -> long
+Honua.Sdk.Cog.Models.CogTileResponse.CloudRasterId.init -> void
+Honua.Sdk.Cog.Models.CogTileResponse.CogTileResponse() -> void
+Honua.Sdk.Cog.Models.CogTileResponse.Content.get -> System.ReadOnlyMemory<byte>
+Honua.Sdk.Cog.Models.CogTileResponse.Content.init -> void
+Honua.Sdk.Cog.Models.CogTileResponse.ContentType.get -> string!
+Honua.Sdk.Cog.Models.CogTileResponse.ContentType.init -> void
+Honua.Sdk.Cog.Models.CogTileResponse.ETag.get -> string?
+Honua.Sdk.Cog.Models.CogTileResponse.ETag.init -> void
+Honua.Sdk.Cog.Models.CogTileResponse.Equals(Honua.Sdk.Cog.Models.CogTileResponse? other) -> bool
+Honua.Sdk.Cog.Models.CogTileResponse.TileMatrixSet.get -> string!
+Honua.Sdk.Cog.Models.CogTileResponse.TileMatrixSet.init -> void
+Honua.Sdk.Cog.Models.CogTileResponse.X.get -> int
+Honua.Sdk.Cog.Models.CogTileResponse.X.init -> void
+Honua.Sdk.Cog.Models.CogTileResponse.Y.get -> int
+Honua.Sdk.Cog.Models.CogTileResponse.Y.init -> void
+Honua.Sdk.Cog.Models.CogTileResponse.Z.get -> int
+Honua.Sdk.Cog.Models.CogTileResponse.Z.init -> void
+Honua.Sdk.Cog.Models.CogTransferLedger
+Honua.Sdk.Cog.Models.CogTransferLedger.<Clone>$() -> Honua.Sdk.Cog.Models.CogTransferLedger!
+Honua.Sdk.Cog.Models.CogTransferLedger.BytesFetched.get -> long
+Honua.Sdk.Cog.Models.CogTransferLedger.BytesFetched.init -> void
+Honua.Sdk.Cog.Models.CogTransferLedger.CogTransferLedger() -> void
+Honua.Sdk.Cog.Models.CogTransferLedger.Equals(Honua.Sdk.Cog.Models.CogTransferLedger? other) -> bool
+Honua.Sdk.Cog.Models.CogTransferLedger.MetadataBytes.get -> long
+Honua.Sdk.Cog.Models.CogTransferLedger.MetadataBytes.init -> void
+Honua.Sdk.Cog.Models.CogTransferLedger.MetadataRequests.get -> int
+Honua.Sdk.Cog.Models.CogTransferLedger.MetadataRequests.init -> void
+Honua.Sdk.Cog.Models.CogTransferLedger.Ranges.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Cog.Models.CogRangeRecord!>!
+Honua.Sdk.Cog.Models.CogTransferLedger.Ranges.init -> void
+Honua.Sdk.Cog.Models.CogTransferLedger.Requests.get -> int
+Honua.Sdk.Cog.Models.CogTransferLedger.Requests.init -> void
+Honua.Sdk.Cog.Models.CogTransferLedger.WindowBytes.get -> long
+Honua.Sdk.Cog.Models.CogTransferLedger.WindowBytes.init -> void
+Honua.Sdk.Cog.Models.CogTransferLedger.WindowRequests.get -> int
+Honua.Sdk.Cog.Models.CogTransferLedger.WindowRequests.init -> void
+Honua.Sdk.Cog.Models.CogWindowData
+Honua.Sdk.Cog.Models.CogWindowData.<Clone>$() -> Honua.Sdk.Cog.Models.CogWindowData!
+Honua.Sdk.Cog.Models.CogWindowData.BandCount.get -> int
+Honua.Sdk.Cog.Models.CogWindowData.BandCount.init -> void
+Honua.Sdk.Cog.Models.CogWindowData.Bounds.get -> Honua.Sdk.Cog.Models.CogBounds!
+Honua.Sdk.Cog.Models.CogWindowData.Bounds.init -> void
+Honua.Sdk.Cog.Models.CogWindowData.CogWindowData() -> void
+Honua.Sdk.Cog.Models.CogWindowData.Crs.get -> string?
+Honua.Sdk.Cog.Models.CogWindowData.Crs.init -> void
+Honua.Sdk.Cog.Models.CogWindowData.Equals(Honua.Sdk.Cog.Models.CogWindowData? other) -> bool
+Honua.Sdk.Cog.Models.CogWindowData.Height.get -> int
+Honua.Sdk.Cog.Models.CogWindowData.Height.init -> void
+Honua.Sdk.Cog.Models.CogWindowData.PixelType.get -> string!
+Honua.Sdk.Cog.Models.CogWindowData.PixelType.init -> void
+Honua.Sdk.Cog.Models.CogWindowData.RawSamples.get -> System.ReadOnlyMemory<byte>
+Honua.Sdk.Cog.Models.CogWindowData.RawSamples.init -> void
+Honua.Sdk.Cog.Models.CogWindowData.Transfer.get -> Honua.Sdk.Cog.Models.CogTransferLedger!
+Honua.Sdk.Cog.Models.CogWindowData.Transfer.init -> void
+Honua.Sdk.Cog.Models.CogWindowData.Width.get -> int
+Honua.Sdk.Cog.Models.CogWindowData.Width.init -> void
+Honua.Sdk.Cog.Models.CogWindowRequest
+Honua.Sdk.Cog.Models.CogWindowRequest.<Clone>$() -> Honua.Sdk.Cog.Models.CogWindowRequest!
+Honua.Sdk.Cog.Models.CogWindowRequest.Bounds.get -> Honua.Sdk.Cog.Models.CogBounds!
+Honua.Sdk.Cog.Models.CogWindowRequest.Bounds.init -> void
+Honua.Sdk.Cog.Models.CogWindowRequest.CogWindowRequest() -> void
+Honua.Sdk.Cog.Models.CogWindowRequest.Equals(Honua.Sdk.Cog.Models.CogWindowRequest? other) -> bool
+Honua.Sdk.Cog.Models.CogWindowRequest.Height.get -> int
+Honua.Sdk.Cog.Models.CogWindowRequest.Height.init -> void
+Honua.Sdk.Cog.Models.CogWindowRequest.Width.get -> int
+Honua.Sdk.Cog.Models.CogWindowRequest.Width.init -> void
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.<Clone>$() -> Honua.Sdk.Cog.Models.HonuaCogSessionOptions!
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.Equals(Honua.Sdk.Cog.Models.HonuaCogSessionOptions? other) -> bool
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.Headers.init -> void
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.HonuaCogSessionOptions() -> void
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.HttpClient.get -> System.Net.Http.HttpClient?
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.HttpClient.init -> void
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.Limits.get -> Honua.Sdk.Cog.Models.HonuaCogTransferLimits!
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.Limits.init -> void
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.TileMatrixSet.get -> string!
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.TileMatrixSet.init -> void
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.Timeout.get -> System.TimeSpan
+Honua.Sdk.Cog.Models.HonuaCogSessionOptions.Timeout.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.<Clone>$() -> Honua.Sdk.Cog.Models.HonuaCogTransferLimits!
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.Equals(Honua.Sdk.Cog.Models.HonuaCogTransferLimits? other) -> bool
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.HonuaCogTransferLimits() -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.InitialHeaderBytes.get -> int
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.InitialHeaderBytes.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxDecodedBytes.get -> long
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxDecodedBytes.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxMetadataBytes.get -> long
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxMetadataBytes.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxMetadataRequests.get -> int
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxMetadataRequests.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxRangeBytes.get -> long
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxRangeBytes.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxTotalBytes.get -> long
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxTotalBytes.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxWindowBytes.get -> long
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxWindowBytes.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxWindowPixels.get -> long
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxWindowPixels.init -> void
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxWindowRequests.get -> int
+Honua.Sdk.Cog.Models.HonuaCogTransferLimits.MaxWindowRequests.init -> void
+const Honua.Sdk.Cog.Models.CogSupportMatrix.DefaultPromotionProcessId = "raster.resample" -> string!
+override Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.GetHashCode() -> int
+override Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.ToString() -> string!
+override Honua.Sdk.Cog.Exceptions.HonuaCogBudgetException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.GetHashCode() -> int
+override Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.ToString() -> string!
+override Honua.Sdk.Cog.Exceptions.HonuaCogException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Cog.Exceptions.HonuaCogException.HttpStatus.get -> int?
+override Honua.Sdk.Cog.Exceptions.HonuaCogException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+override Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.GetHashCode() -> int
+override Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogBounds.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogBounds.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogBounds.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogGeoTransform.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogGeoTransform.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogGeoTransform.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogMetadata.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogMetadata.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogMetadata.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogOverviewLevel.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogOverviewLevel.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogOverviewLevel.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogPromotionHint.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogPromotionHint.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogPromotionHint.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogRangeRecord.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogRangeRecord.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogRangeRecord.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogSupportEvaluation.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogSupportEvaluation.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogSupportEvaluation.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogTileRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogTileRequest.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogTileRequest.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogTileResponse.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogTileResponse.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogTileResponse.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogTransferLedger.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogTransferLedger.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogTransferLedger.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogWindowData.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogWindowData.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogWindowData.ToString() -> string!
+override Honua.Sdk.Cog.Models.CogWindowRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.CogWindowRequest.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.CogWindowRequest.ToString() -> string!
+override Honua.Sdk.Cog.Models.HonuaCogSessionOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.HonuaCogSessionOptions.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.HonuaCogSessionOptions.ToString() -> string!
+override Honua.Sdk.Cog.Models.HonuaCogTransferLimits.Equals(object? obj) -> bool
+override Honua.Sdk.Cog.Models.HonuaCogTransferLimits.GetHashCode() -> int
+override Honua.Sdk.Cog.Models.HonuaCogTransferLimits.ToString() -> string!
+static Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.operator !=(Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics? left, Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics? right) -> bool
+static Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics.operator ==(Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics? left, Honua.Sdk.Cog.Exceptions.HonuaCogBudgetDiagnostics? right) -> bool
+static Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.operator !=(Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails? left, Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails? right) -> bool
+static Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails.operator ==(Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails? left, Honua.Sdk.Cog.Exceptions.HonuaCogErrorDetails? right) -> bool
+static Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.operator !=(Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails? left, Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails? right) -> bool
+static Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails.operator ==(Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails? left, Honua.Sdk.Cog.Exceptions.HonuaCogUnsupportedDetails? right) -> bool
+static Honua.Sdk.Cog.Extensions.ServiceCollectionExtensions.AddHonuaCog(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Cog.HonuaCogClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.Cog.HonuaCogSession.FromCloudRaster(Honua.Sdk.Cog.IHonuaCogClient! client, long cloudRasterId, Honua.Sdk.Cog.Models.HonuaCogSessionOptions? options = null) -> Honua.Sdk.Cog.HonuaCogSession!
+static Honua.Sdk.Cog.HonuaCogSession.Open(System.Uri! cogUri, Honua.Sdk.Cog.Models.HonuaCogSessionOptions? options = null) -> Honua.Sdk.Cog.HonuaCogSession!
+static Honua.Sdk.Cog.Models.CogBounds.operator !=(Honua.Sdk.Cog.Models.CogBounds? left, Honua.Sdk.Cog.Models.CogBounds? right) -> bool
+static Honua.Sdk.Cog.Models.CogBounds.operator ==(Honua.Sdk.Cog.Models.CogBounds? left, Honua.Sdk.Cog.Models.CogBounds? right) -> bool
+static Honua.Sdk.Cog.Models.CogGeoTransform.operator !=(Honua.Sdk.Cog.Models.CogGeoTransform? left, Honua.Sdk.Cog.Models.CogGeoTransform? right) -> bool
+static Honua.Sdk.Cog.Models.CogGeoTransform.operator ==(Honua.Sdk.Cog.Models.CogGeoTransform? left, Honua.Sdk.Cog.Models.CogGeoTransform? right) -> bool
+static Honua.Sdk.Cog.Models.CogMetadata.operator !=(Honua.Sdk.Cog.Models.CogMetadata? left, Honua.Sdk.Cog.Models.CogMetadata? right) -> bool
+static Honua.Sdk.Cog.Models.CogMetadata.operator ==(Honua.Sdk.Cog.Models.CogMetadata? left, Honua.Sdk.Cog.Models.CogMetadata? right) -> bool
+static Honua.Sdk.Cog.Models.CogOverviewLevel.operator !=(Honua.Sdk.Cog.Models.CogOverviewLevel? left, Honua.Sdk.Cog.Models.CogOverviewLevel? right) -> bool
+static Honua.Sdk.Cog.Models.CogOverviewLevel.operator ==(Honua.Sdk.Cog.Models.CogOverviewLevel? left, Honua.Sdk.Cog.Models.CogOverviewLevel? right) -> bool
+static Honua.Sdk.Cog.Models.CogPromotionHint.BuildExecutionUrl(string! processId) -> string!
+static Honua.Sdk.Cog.Models.CogPromotionHint.operator !=(Honua.Sdk.Cog.Models.CogPromotionHint? left, Honua.Sdk.Cog.Models.CogPromotionHint? right) -> bool
+static Honua.Sdk.Cog.Models.CogPromotionHint.operator ==(Honua.Sdk.Cog.Models.CogPromotionHint? left, Honua.Sdk.Cog.Models.CogPromotionHint? right) -> bool
+static Honua.Sdk.Cog.Models.CogRangeRecord.operator !=(Honua.Sdk.Cog.Models.CogRangeRecord? left, Honua.Sdk.Cog.Models.CogRangeRecord? right) -> bool
+static Honua.Sdk.Cog.Models.CogRangeRecord.operator ==(Honua.Sdk.Cog.Models.CogRangeRecord? left, Honua.Sdk.Cog.Models.CogRangeRecord? right) -> bool
+static Honua.Sdk.Cog.Models.CogSupportEvaluation.operator !=(Honua.Sdk.Cog.Models.CogSupportEvaluation? left, Honua.Sdk.Cog.Models.CogSupportEvaluation? right) -> bool
+static Honua.Sdk.Cog.Models.CogSupportEvaluation.operator ==(Honua.Sdk.Cog.Models.CogSupportEvaluation? left, Honua.Sdk.Cog.Models.CogSupportEvaluation? right) -> bool
+static Honua.Sdk.Cog.Models.CogSupportMatrix.Evaluate(Honua.Sdk.Cog.Models.CogMetadata! metadata, Honua.Sdk.Cog.Models.CogTileOutputFormat format = Honua.Sdk.Cog.Models.CogTileOutputFormat.Png) -> Honua.Sdk.Cog.Models.CogSupportEvaluation!
+static Honua.Sdk.Cog.Models.CogSupportMatrix.EvaluateTileMatrixSet(string? tileMatrixSetId) -> Honua.Sdk.Cog.Models.CogSupportEvaluation!
+static Honua.Sdk.Cog.Models.CogSupportMatrix.IsSupportedTileMatrixSet(string? tileMatrixSetId) -> bool
+static Honua.Sdk.Cog.Models.CogSupportMatrix.SupportedCompressions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Honua.Sdk.Cog.Models.CogSupportMatrix.SupportedPredictors.get -> System.Collections.Generic.IReadOnlyList<int>!
+static Honua.Sdk.Cog.Models.CogSupportMatrix.SupportedPublicTileFormats.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Honua.Sdk.Cog.Models.CogSupportMatrix.SupportedTileMatrixSets.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Honua.Sdk.Cog.Models.CogTileRequest.operator !=(Honua.Sdk.Cog.Models.CogTileRequest? left, Honua.Sdk.Cog.Models.CogTileRequest? right) -> bool
+static Honua.Sdk.Cog.Models.CogTileRequest.operator ==(Honua.Sdk.Cog.Models.CogTileRequest? left, Honua.Sdk.Cog.Models.CogTileRequest? right) -> bool
+static Honua.Sdk.Cog.Models.CogTileResponse.operator !=(Honua.Sdk.Cog.Models.CogTileResponse? left, Honua.Sdk.Cog.Models.CogTileResponse? right) -> bool
+static Honua.Sdk.Cog.Models.CogTileResponse.operator ==(Honua.Sdk.Cog.Models.CogTileResponse? left, Honua.Sdk.Cog.Models.CogTileResponse? right) -> bool
+static Honua.Sdk.Cog.Models.CogTransferLedger.operator !=(Honua.Sdk.Cog.Models.CogTransferLedger? left, Honua.Sdk.Cog.Models.CogTransferLedger? right) -> bool
+static Honua.Sdk.Cog.Models.CogTransferLedger.operator ==(Honua.Sdk.Cog.Models.CogTransferLedger? left, Honua.Sdk.Cog.Models.CogTransferLedger? right) -> bool
+static Honua.Sdk.Cog.Models.CogWindowData.operator !=(Honua.Sdk.Cog.Models.CogWindowData? left, Honua.Sdk.Cog.Models.CogWindowData? right) -> bool
+static Honua.Sdk.Cog.Models.CogWindowData.operator ==(Honua.Sdk.Cog.Models.CogWindowData? left, Honua.Sdk.Cog.Models.CogWindowData? right) -> bool
+static Honua.Sdk.Cog.Models.CogWindowRequest.operator !=(Honua.Sdk.Cog.Models.CogWindowRequest? left, Honua.Sdk.Cog.Models.CogWindowRequest? right) -> bool
+static Honua.Sdk.Cog.Models.CogWindowRequest.operator ==(Honua.Sdk.Cog.Models.CogWindowRequest? left, Honua.Sdk.Cog.Models.CogWindowRequest? right) -> bool
+static Honua.Sdk.Cog.Models.HonuaCogSessionOptions.operator !=(Honua.Sdk.Cog.Models.HonuaCogSessionOptions? left, Honua.Sdk.Cog.Models.HonuaCogSessionOptions? right) -> bool
+static Honua.Sdk.Cog.Models.HonuaCogSessionOptions.operator ==(Honua.Sdk.Cog.Models.HonuaCogSessionOptions? left, Honua.Sdk.Cog.Models.HonuaCogSessionOptions? right) -> bool
+static Honua.Sdk.Cog.Models.HonuaCogTransferLimits.operator !=(Honua.Sdk.Cog.Models.HonuaCogTransferLimits? left, Honua.Sdk.Cog.Models.HonuaCogTransferLimits? right) -> bool
+static Honua.Sdk.Cog.Models.HonuaCogTransferLimits.operator ==(Honua.Sdk.Cog.Models.HonuaCogTransferLimits? left, Honua.Sdk.Cog.Models.HonuaCogTransferLimits? right) -> bool

@@ -47,7 +47,7 @@ internal static class HonuaCli
         {
             if (args.Length == 0 || args[0] is "--help" or "-h")
             {
-                await output.WriteLineAsync(Usage(), cancellationToken).ConfigureAwait(false);
+                await output.WriteLineAsync(Usage().AsMemory(), cancellationToken).ConfigureAwait(false);
                 return args.Length == 0 ? 2 : 0;
             }
             if (args[0].Equals(FormsCommand.Name, StringComparison.Ordinal))
@@ -58,49 +58,60 @@ internal static class HonuaCli
             if (!args[0].Equals("doctor", StringComparison.Ordinal))
                 throw new CliArgumentException("Unknown command. Use 'honua doctor' or 'honua forms'.");
 
-            Dictionary<string, string> options = ParseOptions(args[1..]);
-            if (options.ContainsKey("help"))
-            {
-                await output.WriteLineAsync(Usage(), cancellationToken).ConfigureAwait(false);
-                return 0;
-            }
-
-            string destination = CliOptions.Require(options, "output", "honua doctor requires --output <bundle.json>.");
-            DoctorRun doctor = new(options, client, ReadDoctorLimits(options));
-            (DiagnosticBundle bundle, string outcome, bool capabilityProbe) =
-                await BuildDoctorBundleAsync(doctor, cancellationToken).ConfigureAwait(false);
-            WriteValidatedBundle(destination, bundle);
-            await WriteSummaryAsync(output, options.ContainsKey("json"), outcome, bundle.Envelopes.Count, capabilityProbe)
-                .ConfigureAwait(false);
-            return 0;
+            return await RunDoctorAsync(args[1..], new DoctorCommandContext(output, client), cancellationToken).ConfigureAwait(false);
         }
         catch (CliArgumentException exception)
         {
-            await error.WriteLineAsync(exception.Message, CancellationToken.None).ConfigureAwait(false);
+            await error.WriteLineAsync(exception.Message.AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 2;
         }
-        catch (Exception exception) when (exception is DiagnosticSafetyException
-            or HttpRequestException
-            or IOException
-            or UnauthorizedAccessException
-            or OperationCanceledException
-            or JsonException)
+        catch (Exception exception) when (IsHandledDoctorFailure(exception))
         {
-            await error.WriteLineAsync("honua doctor failed safely; no diagnostic artifact was written.", CancellationToken.None).ConfigureAwait(false);
+            await error.WriteLineAsync("honua doctor failed safely; no diagnostic artifact was written.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 1;
         }
 #pragma warning disable CA1031 // CLI safety boundary: never leak an unexpected exception or raw input to process streams.
         catch (Exception)
         {
-            await error.WriteLineAsync("honua doctor failed safely; no diagnostic artifact was written.", CancellationToken.None).ConfigureAwait(false);
+            await error.WriteLineAsync("honua doctor failed safely; no diagnostic artifact was written.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 1;
         }
 #pragma warning restore CA1031
     }
 
+    private readonly record struct DoctorCommandContext(TextWriter Output, HttpClient Client);
+
+    private static bool IsHandledDoctorFailure(Exception exception)
+        => exception is DiagnosticSafetyException or HttpRequestException or IOException
+            or UnauthorizedAccessException or OperationCanceledException or JsonException;
+
+    private static async Task<int> RunDoctorAsync(
+        string[] args,
+        DoctorCommandContext context,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<string, string> options = ParseOptions(args);
+        if (options.ContainsKey("help"))
+        {
+            await context.Output.WriteLineAsync(Usage().AsMemory(), cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
+
+        string destination = CliOptions.Require(options, "output", "honua doctor requires --output <bundle.json>.");
+        DoctorRun doctor = new(options, context.Client, ReadDoctorLimits(options));
+        (DiagnosticBundle bundle, string outcome, bool capabilityProbe) =
+            await BuildDoctorBundleAsync(doctor, cancellationToken).ConfigureAwait(false);
+        WriteValidatedBundle(destination, bundle);
+        Task report = options.ContainsKey("json")
+            ? WriteJsonSummaryAsync(context.Output, new DoctorRunSummary(outcome, bundle.Envelopes.Count, capabilityProbe))
+            : WriteTextSummaryAsync(context.Output, outcome);
+        await report.ConfigureAwait(false);
+        return 0;
+    }
+
     internal static void WriteValidatedBundle(string path, DiagnosticBundle bundle)
     {
-        byte[] serialized = JsonSerializer.SerializeToUtf8Bytes(bundle, DiagnosticJson.Options);
+        byte[] serialized = JsonSerializer.SerializeToUtf8Bytes(bundle, DiagnosticJsonContext.Default.DiagnosticBundle);
         using (JsonDocument document = JsonDocument.Parse(serialized))
             DiagnosticSchema.Instance.AssertValid(document.RootElement);
 
@@ -109,6 +120,14 @@ internal static class HonuaCli
         payload[^1] = (byte)'\n';
         CliFiles.WriteAtomically(path, payload, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
+
+#if NET11_0_OR_GREATER
+    private const string TargetFrameworkMoniker = "net11.0";
+#else
+    private const string TargetFrameworkMoniker = "net10.0";
+#endif
+
+    private readonly record struct DoctorRunSummary(string Outcome, int EnvelopeCount, bool CapabilityProbe);
 
     private readonly record struct DoctorLimits(TimeSpan Timeout, int PreviewBytes);
 
@@ -236,37 +255,31 @@ internal static class HonuaCli
             throw new CliArgumentException("Replay options cannot be combined with capture options.");
     }
 
-    private static async Task WriteSummaryAsync(
-        TextWriter output,
-        bool json,
-        string outcome,
-        int envelopeCount,
-        bool capabilityProbe)
+    private static async Task WriteTextSummaryAsync(TextWriter output, string outcome)
+    {
+        await output.WriteLineAsync($"doctorOutcome={outcome}").ConfigureAwait(false);
+        await output.WriteLineAsync("output=written").ConfigureAwait(false);
+        await output.WriteLineAsync($"schema={DiagnosticSchema.CanonicalUrl}").ConfigureAwait(false);
+        await output.WriteLineAsync($"schemaSha256={DiagnosticSchema.Sha256}").ConfigureAwait(false);
+    }
+
+    private static async Task WriteJsonSummaryAsync(TextWriter output, DoctorRunSummary run)
     {
         string version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown";
-        if (!json)
+        DoctorSummary summary = new()
         {
-            await output.WriteLineAsync($"doctorOutcome={outcome}").ConfigureAwait(false);
-            await output.WriteLineAsync("output=written").ConfigureAwait(false);
-            await output.WriteLineAsync($"schema={DiagnosticSchema.CanonicalUrl}").ConfigureAwait(false);
-            await output.WriteLineAsync($"schemaSha256={DiagnosticSchema.Sha256}").ConfigureAwait(false);
-            return;
-        }
-
-        var summary = new
-        {
-            format = "honua.doctor-result.v1",
-            outcome,
-            outputWritten = true,
-            envelopeCount,
-            capabilityProbe = capabilityProbe ? "attempted" : "not-configured",
-            runtime = new { framework = RuntimeInformation.FrameworkDescription, target = "net11.0", os = RuntimeInformation.OSDescription },
-            sdk = new { package = "Honua.Sdk.Cli", version },
-            schema = DiagnosticSchema.CanonicalUrl,
-            schemaSha256 = DiagnosticSchema.Sha256,
-            uploaded = false
+            Format = "honua.doctor-result.v1",
+            Outcome = run.Outcome,
+            OutputWritten = true,
+            EnvelopeCount = run.EnvelopeCount,
+            CapabilityProbe = run.CapabilityProbe ? "attempted" : "not-configured",
+            Runtime = new DoctorRuntimeInfo(RuntimeInformation.FrameworkDescription, TargetFrameworkMoniker, RuntimeInformation.OSDescription),
+            Sdk = new DoctorSdkInfo("Honua.Sdk.Cli", version),
+            Schema = DiagnosticSchema.CanonicalUrl,
+            SchemaSha256 = DiagnosticSchema.Sha256,
+            Uploaded = false
         };
-        await output.WriteLineAsync(JsonSerializer.Serialize(summary, DiagnosticJson.Options)).ConfigureAwait(false);
+        await output.WriteLineAsync(JsonSerializer.Serialize(summary, DiagnosticJsonContext.Default.DoctorSummary)).ConfigureAwait(false);
     }
 
     private static string Usage() => """

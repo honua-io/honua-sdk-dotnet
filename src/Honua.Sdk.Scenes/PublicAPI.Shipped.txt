@@ -1,19 +1,175 @@
 #nullable enable
 Honua.Sdk.Scenes.Exceptions.HonuaSceneException
 Honua.Sdk.Scenes.Exceptions.HonuaSceneException.HonuaSceneException() -> void
-Honua.Sdk.Scenes.Exceptions.HonuaSceneException.HonuaSceneException(string! message) -> void
-Honua.Sdk.Scenes.Exceptions.HonuaSceneException.HonuaSceneException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.Scenes.Exceptions.HonuaSceneException.HonuaSceneException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null) -> void
 Honua.Sdk.Scenes.Exceptions.HonuaSceneException.HonuaSceneException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody, System.Exception! innerException) -> void
+Honua.Sdk.Scenes.Exceptions.HonuaSceneException.HonuaSceneException(string! message) -> void
+Honua.Sdk.Scenes.Exceptions.HonuaSceneException.HonuaSceneException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.Scenes.Exceptions.HonuaSceneException.ResponseBody.get -> string?
 Honua.Sdk.Scenes.Exceptions.HonuaSceneException.StatusCode.get -> System.Net.HttpStatusCode
 Honua.Sdk.Scenes.Extensions.ServiceCollectionExtensions
+Honua.Sdk.Scenes.HonuaSceneAccessSessionAffordance (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAccessSessionAffordance.HonuaSceneAccessSessionAffordance() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAccessSessionAffordance.Href.get -> System.Uri! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAccessSessionAffordance.Href.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAccessSessionAffordance.Method.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAccessSessionAffordance.Method.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAccessSessionContractVersions
+Honua.Sdk.Scenes.HonuaSceneAssetScope (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.<Clone>$() -> Honua.Sdk.Scenes.HonuaSceneAssetScope! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.Equals(Honua.Sdk.Scenes.HonuaSceneAssetScope? other) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.HonuaSceneAssetScope() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.Host.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.Host.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.Matches(System.Uri! targetUri) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.PathPrefix.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.PathPrefix.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.Port.get -> int (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.Port.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.Scheme.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetScope.Scheme.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSession
+Honua.Sdk.Scenes.HonuaSceneAssetSession.CreateMessageHandler(System.Net.Http.HttpMessageHandler? innerHandler = null) -> System.Net.Http.HttpMessageHandler!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.Dispose() -> void
+Honua.Sdk.Scenes.HonuaSceneAssetSession.EndpointUrl.get -> System.Uri!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.EnsureAccessAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot!>!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.FetchAssetAsync(System.Uri! assetUri, System.Net.Http.HttpMethod? method = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.FetchAssetAsync(string! relativeAssetPath, System.Net.Http.HttpMethod? method = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.GetSnapshot() -> Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.IsUriInScope(System.Uri! targetUri) -> bool
+Honua.Sdk.Scenes.HonuaSceneAssetSession.RefreshAccessAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot!>!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.ResolveAssetUri(string! relativeAssetPath) -> System.Uri!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.SceneId.get -> string!
+Honua.Sdk.Scenes.HonuaSceneAssetSession.SendAsync(System.Net.Http.HttpRequestMessage! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.AllowQueryTransportFallback.get -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.AllowQueryTransportFallback.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.AllowUnauthenticatedOutOfScopeRequests.get -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.AllowUnauthenticatedOutOfScopeRequests.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.AssetInnerHandler.get -> System.Net.Http.HttpMessageHandler? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.AssetInnerHandler.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.HonuaSceneAssetSessionOptions() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.MaxRedirects.get -> int (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.MaxRedirects.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.OnSnapshotChanged.get -> System.Action<Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot!>? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.OnSnapshotChanged.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.PreferredTransport.get -> Honua.Sdk.Scenes.HonuaSceneCredentialTransportKind? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.PreferredTransport.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.TimeProvider.get -> System.TimeProvider? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions.TimeProvider.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.<Clone>$() -> Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.AllowedMethods.get -> System.Collections.Generic.IReadOnlyList<string!>! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.AllowedMethods.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.AssetScopes.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Scenes.HonuaSceneAssetScope!>! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.AssetScopes.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.ContractVersion.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.ContractVersion.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.Equals(Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot? other) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.ExpiresAt.get -> System.DateTimeOffset? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.ExpiresAt.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.Generation.get -> int (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.Generation.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.HonuaSceneAssetSessionSnapshot() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.RefreshAfter.get -> System.DateTimeOffset? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.RefreshAfter.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.RefreshCount.get -> int (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.RefreshCount.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.SceneId.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.SceneId.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.Status.get -> Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.Status.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.TransportKind.get -> Honua.Sdk.Scenes.HonuaSceneCredentialTransportKind? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.TransportKind.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus.Active = 1 -> Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus.Disposed = 4 -> Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus.Expired = 3 -> Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus.Idle = 0 -> Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus.Refreshing = 2 -> Honua.Sdk.Scenes.HonuaSceneAssetSessionStatus (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Attribution.get -> System.Collections.Generic.IReadOnlyList<string!>! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Attribution.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Auth.get -> Honua.Sdk.Abstractions.Scenes.HonuaSceneAuthRequirements! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Auth.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Bounds.get -> Honua.Sdk.Abstractions.Scenes.HonuaSceneBounds? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Bounds.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Capabilities.get -> System.Collections.Generic.IReadOnlyList<string!>! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Capabilities.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.ContentKind.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.ContentKind.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Description.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Description.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.HonuaSceneCatalogItem() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Id.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Id.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Name.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.Name.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.ServingFormat.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.ServingFormat.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.UpdatedAt.get -> System.DateTimeOffset? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogItem.UpdatedAt.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.<Clone>$() -> Honua.Sdk.Scenes.HonuaSceneCatalogListRequest! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.AdditionalParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string?>? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.AdditionalParameters.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.Capabilities.get -> System.Collections.Generic.IReadOnlyList<string!>? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.Capabilities.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.ContentKind.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.ContentKind.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.Equals(Honua.Sdk.Scenes.HonuaSceneCatalogListRequest? other) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.HonuaSceneCatalogListRequest() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.IncludeDisabled.get -> bool? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.IncludeDisabled.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.ServingFormat.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.ServingFormat.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogMetadata (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogMetadata.Center.get -> Honua.Sdk.Abstractions.Scenes.HonuaSceneCoordinate? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogMetadata.Center.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogMetadata.FindLink(string! rel) -> Honua.Sdk.Abstractions.Scenes.HonuaSceneLink? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogMetadata.HonuaSceneCatalogMetadata() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogMetadata.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Scenes.HonuaSceneLink!>! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogMetadata.Links.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.Auth.get -> Honua.Sdk.Abstractions.Scenes.HonuaSceneAuthRequirements! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.Auth.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.Capabilities.get -> System.Collections.Generic.IReadOnlyList<string!>! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.Capabilities.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.ContentKind.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.ContentKind.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.Endpoints.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint!>! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.Endpoints.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.HonuaSceneCatalogResolution() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.SceneId.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.SceneId.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.SelectEndpoint(System.Collections.Generic.IReadOnlyList<string!>! supportedEndpointFormats) -> Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.SelectEndpoint(params string![]! supportedEndpointFormats) -> Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.ServingFormat.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolution.ServingFormat.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.<Clone>$() -> Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.AdditionalParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string?>? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.AdditionalParameters.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.Equals(Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? other) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.HonuaSceneCatalogResolveRequest() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.RequiredCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.RequiredCapabilities.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogSummary (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCatalogSummary.HonuaSceneCatalogSummary() -> void (forwarded, contained in Honua.Sdk.Abstractions)
 Honua.Sdk.Scenes.HonuaSceneClient
+Honua.Sdk.Scenes.HonuaSceneClient.CreateAssetSession(Honua.Sdk.Scenes.HonuaSceneCatalogResolution! resolution, Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint! endpoint, Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions? options = null) -> Honua.Sdk.Scenes.HonuaSceneAssetSession!
+Honua.Sdk.Scenes.HonuaSceneClient.CreateAssetSession(string! sceneId, Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint! endpoint, Honua.Sdk.Scenes.HonuaSceneAssetSessionOptions? options = null) -> Honua.Sdk.Scenes.HonuaSceneAssetSession!
 Honua.Sdk.Scenes.HonuaSceneClient.GetSceneAsync(string! sceneId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Scenes.HonuaSceneMetadata!>!
+Honua.Sdk.Scenes.HonuaSceneClient.GetSceneCatalogAsync(string! sceneId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Scenes.HonuaSceneCatalogMetadata!>!
+Honua.Sdk.Scenes.HonuaSceneClient.GetSceneCatalogMetadataAsync(string! sceneId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Scenes.HonuaSceneCatalogMetadata!>!
 Honua.Sdk.Scenes.HonuaSceneClient.HonuaSceneClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.Scenes.HonuaSceneClientOptions! options) -> void
 Honua.Sdk.Scenes.HonuaSceneClient.HonuaSceneClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.Scenes.HonuaSceneClientOptions!>! options) -> void
+Honua.Sdk.Scenes.HonuaSceneClient.ListSceneCatalogAsync(Honua.Sdk.Scenes.HonuaSceneCatalogListRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Scenes.HonuaSceneCatalogSummary!>!>!
 Honua.Sdk.Scenes.HonuaSceneClient.ListScenesAsync(Honua.Sdk.Abstractions.Scenes.HonuaSceneListRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Scenes.HonuaSceneSummary!>!>!
+Honua.Sdk.Scenes.HonuaSceneClient.OpenAssetSessionAsync(Honua.Sdk.Scenes.HonuaSceneCatalogResolution! resolution, Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint! endpoint, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Scenes.HonuaSceneAssetSession!>!
+Honua.Sdk.Scenes.HonuaSceneClient.OpenAssetSessionAsync(string! sceneId, Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint! endpoint, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Scenes.HonuaSceneAssetSession!>!
 Honua.Sdk.Scenes.HonuaSceneClient.ResolveSceneAsync(string! sceneId, Honua.Sdk.Abstractions.Scenes.HonuaSceneResolveRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Scenes.HonuaSceneResolution!>!
+Honua.Sdk.Scenes.HonuaSceneClient.ResolveSceneCatalogAsync(string! sceneId, Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Scenes.HonuaSceneCatalogResolution!>!
 Honua.Sdk.Scenes.HonuaSceneClientOptions
 Honua.Sdk.Scenes.HonuaSceneClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
 Honua.Sdk.Scenes.HonuaSceneClientOptions.AccessTokenProvider.set -> void
@@ -34,6 +190,66 @@ Honua.Sdk.Scenes.HonuaSceneClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Scenes.HonuaSceneClientOptions.HonuaSceneClientOptions() -> void
 Honua.Sdk.Scenes.HonuaSceneClientOptions.SceneApiPath.get -> string!
 Honua.Sdk.Scenes.HonuaSceneClientOptions.SceneApiPath.set -> void
+Honua.Sdk.Scenes.HonuaSceneContentKinds
+Honua.Sdk.Scenes.HonuaSceneCredentialTransportKind (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCredentialTransportKind.Header = 0 -> Honua.Sdk.Scenes.HonuaSceneCredentialTransportKind (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneCredentialTransportKind.Query = 1 -> Honua.Sdk.Scenes.HonuaSceneCredentialTransportKind (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneEndpointFormats
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.AccessSession.get -> Honua.Sdk.Scenes.HonuaSceneAccessSessionAffordance? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.AccessSession.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.EndpointFormat.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.EndpointFormat.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.Format.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.Format.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.HonuaSceneResolvedEndpoint() -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.Kind.get -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.Kind.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.MediaType.get -> string? (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.MediaType.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.RequiresAuthentication.get -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.RequiresAuthentication.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.Url.get -> System.Uri! (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneResolvedEndpoint.Url.init -> void (forwarded, contained in Honua.Sdk.Abstractions)
+Honua.Sdk.Scenes.HonuaSceneServingFormats
+const Honua.Sdk.Scenes.HonuaSceneAccessSessionContractVersions.V202608V1 = "2026-08-v1" -> string!
+const Honua.Sdk.Scenes.HonuaSceneContentKinds.Buildings = "buildings" -> string!
+const Honua.Sdk.Scenes.HonuaSceneContentKinds.Mesh = "mesh" -> string!
+const Honua.Sdk.Scenes.HonuaSceneContentKinds.PointCloud = "point-cloud" -> string!
+const Honua.Sdk.Scenes.HonuaSceneContentKinds.Terrain = "terrain" -> string!
+const Honua.Sdk.Scenes.HonuaSceneContentKinds.Unclassified = "unclassified" -> string!
+const Honua.Sdk.Scenes.HonuaSceneContentKinds.Vector3D = "vector-3d" -> string!
+const Honua.Sdk.Scenes.HonuaSceneEndpointFormats.Copc = "copc" -> string!
+const Honua.Sdk.Scenes.HonuaSceneEndpointFormats.I3s = "i3s" -> string!
+const Honua.Sdk.Scenes.HonuaSceneEndpointFormats.QuantizedMesh = "quantized-mesh" -> string!
+const Honua.Sdk.Scenes.HonuaSceneEndpointFormats.ThreeDTiles = "3d-tiles" -> string!
+const Honua.Sdk.Scenes.HonuaSceneServingFormats.Copc = "copc" -> string!
+const Honua.Sdk.Scenes.HonuaSceneServingFormats.I3s = "i3s" -> string!
+const Honua.Sdk.Scenes.HonuaSceneServingFormats.QuantizedMesh = "quantized-mesh" -> string!
+const Honua.Sdk.Scenes.HonuaSceneServingFormats.TerrainRgb = "terrain-rgb" -> string!
+const Honua.Sdk.Scenes.HonuaSceneServingFormats.ThreeDTiles = "3d-tiles" -> string!
+override Honua.Sdk.Scenes.Exceptions.HonuaSceneException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Scenes.Exceptions.HonuaSceneException.HttpStatus.get -> int?
 override Honua.Sdk.Scenes.Exceptions.HonuaSceneException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+override Honua.Sdk.Scenes.HonuaSceneAssetScope.Equals(object? obj) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneAssetScope.GetHashCode() -> int (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneAssetScope.ToString() -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneAssetSession.ToString() -> string!
+override Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.Equals(object? obj) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.GetHashCode() -> int (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.ToString() -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.Equals(object? obj) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.GetHashCode() -> int (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.ToString() -> string! (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.Equals(object? obj) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.GetHashCode() -> int (forwarded, contained in Honua.Sdk.Abstractions)
+override Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.ToString() -> string! (forwarded, contained in Honua.Sdk.Abstractions)
 static Honua.Sdk.Scenes.Extensions.ServiceCollectionExtensions.AddHonuaScenes(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Scenes.HonuaSceneClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.Scenes.HonuaSceneAssetScope.operator !=(Honua.Sdk.Scenes.HonuaSceneAssetScope? left, Honua.Sdk.Scenes.HonuaSceneAssetScope? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+static Honua.Sdk.Scenes.HonuaSceneAssetScope.operator ==(Honua.Sdk.Scenes.HonuaSceneAssetScope? left, Honua.Sdk.Scenes.HonuaSceneAssetScope? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+static Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.operator !=(Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot? left, Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+static Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot.operator ==(Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot? left, Honua.Sdk.Scenes.HonuaSceneAssetSessionSnapshot? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+static Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.operator !=(Honua.Sdk.Scenes.HonuaSceneCatalogListRequest? left, Honua.Sdk.Scenes.HonuaSceneCatalogListRequest? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+static Honua.Sdk.Scenes.HonuaSceneCatalogListRequest.operator ==(Honua.Sdk.Scenes.HonuaSceneCatalogListRequest? left, Honua.Sdk.Scenes.HonuaSceneCatalogListRequest? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+static Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.operator !=(Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? left, Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)
+static Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest.operator ==(Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? left, Honua.Sdk.Scenes.HonuaSceneCatalogResolveRequest? right) -> bool (forwarded, contained in Honua.Sdk.Abstractions)

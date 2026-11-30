@@ -59,7 +59,7 @@ internal static partial class DiagnosticSanitizer
             consent,
             exchanges.Select(exchange => SanitizeExchange(exchange, previewBytes)).ToArray(),
             bundleId);
-        using JsonDocument document = JsonSerializer.SerializeToDocument(bundle, DiagnosticJson.Options);
+        using JsonDocument document = JsonSerializer.SerializeToDocument(bundle, DiagnosticJsonContext.Default.DiagnosticBundle);
         DiagnosticSchema.Instance.AssertValid(document.RootElement);
         return bundle;
     }
@@ -293,8 +293,7 @@ internal static partial class DiagnosticSanitizer
     {
         string trimmed = decoded.TrimStart();
         return mediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true
-            || trimmed.StartsWith('{', StringComparison.Ordinal)
-            || trimmed.StartsWith('[', StringComparison.Ordinal);
+            || trimmed is ['{' or '[', ..];
     }
 
     private static string DecodeForRedaction(string input)

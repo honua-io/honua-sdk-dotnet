@@ -52,11 +52,54 @@ internal sealed record DiagnosticExchangeInput(
     byte[]? RequestBody = null,
     byte[]? ResponseBody = null);
 
-internal static class DiagnosticJson
+internal sealed record DoctorRuntimeInfo(
+    [property: JsonPropertyName("framework")] string Framework,
+    [property: JsonPropertyName("target")] string Target,
+    [property: JsonPropertyName("os")] string Os);
+
+internal sealed record DoctorSdkInfo(
+    [property: JsonPropertyName("package")] string Package,
+    [property: JsonPropertyName("version")] string Version);
+
+internal sealed record DoctorSummary
 {
-    internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        WriteIndented = true
-    };
+    [JsonPropertyName("format")]
+    public required string Format { get; init; }
+
+    [JsonPropertyName("outcome")]
+    public required string Outcome { get; init; }
+
+    [JsonPropertyName("outputWritten")]
+    public required bool OutputWritten { get; init; }
+
+    [JsonPropertyName("envelopeCount")]
+    public required int EnvelopeCount { get; init; }
+
+    [JsonPropertyName("capabilityProbe")]
+    public required string CapabilityProbe { get; init; }
+
+    [JsonPropertyName("runtime")]
+    public required DoctorRuntimeInfo Runtime { get; init; }
+
+    [JsonPropertyName("sdk")]
+    public required DoctorSdkInfo Sdk { get; init; }
+
+    [JsonPropertyName("schema")]
+    public required string Schema { get; init; }
+
+    [JsonPropertyName("schemaSha256")]
+    public required string SchemaSha256 { get; init; }
+
+    [JsonPropertyName("uploaded")]
+    public required bool Uploaded { get; init; }
+}
+
+[JsonSourceGenerationOptions(
+    JsonSerializerDefaults.Web,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    WriteIndented = true)]
+[JsonSerializable(typeof(DiagnosticBundle))]
+[JsonSerializable(typeof(DoctorSummary))]
+internal sealed partial class DiagnosticJsonContext : JsonSerializerContext
+{
 }

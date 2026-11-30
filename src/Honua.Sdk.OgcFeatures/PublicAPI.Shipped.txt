@@ -1,16 +1,11 @@
 #nullable enable
-const Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleEncodingExtensions.MapboxStyleEncodingId = "mapbox-style" -> string!
-const Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleEncodingExtensions.Sld10EncodingId = "sld-1.0.0" -> string!
-const Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleEncodingExtensions.Sld11EncodingId = "sld-1.1.0" -> string!
-const Honua.Sdk.OgcFeatures.Wfs.WfsVectorFormats.GeoJsonOutputFormat = "application/geo+json" -> string!
-const Honua.Sdk.OgcFeatures.Wfs.WfsVectorFormats.GmlOutputFormat = "application/gml+xml; version=3.2" -> string!
 Honua.Sdk.OgcFeatures.Conversion.RequestConverters
 Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException
 Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.HonuaOgcFeaturesException() -> void
-Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.HonuaOgcFeaturesException(string! message) -> void
-Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.HonuaOgcFeaturesException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.HonuaOgcFeaturesException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, string? problemType = null, string? problemTitle = null, string? problemDetail = null) -> void
 Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.HonuaOgcFeaturesException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody, System.Exception! innerException) -> void
+Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.HonuaOgcFeaturesException(string! message) -> void
+Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.HonuaOgcFeaturesException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.ProblemDetail.get -> string?
 Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.ProblemTitle.get -> string?
 Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.ProblemType.get -> string?
@@ -33,6 +28,8 @@ Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetItemAsync(string! collectionId, 
 Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetItemsAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
 Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetItemsPagesAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
 Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetItemsRawAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!
+Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetItemsStreamAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat format, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IO.Stream!>!
+Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetItemsStreamAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IO.Stream!>!
 Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetItemsVectorAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, Honua.Sdk.Geometry.Vector.VectorPayloadFormat? format = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Geometry.Vector.VectorPayloadFeatureSet!>!
 Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetLandingPageAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcLandingPage!>!
 Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.GetQueryablesAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcQueryables!>!
@@ -71,6 +68,8 @@ Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemAsync(string! collectionId,
 Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
 Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsPagesAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
 Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsRawAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!
+Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat format, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IO.Stream!>!
+Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IO.Stream!>!
 Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetLandingPageAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcLandingPage!>!
 Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetQueryablesAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcQueryables!>!
 Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.ListCollectionsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Models.OgcCollection!>!>!
@@ -131,6 +130,7 @@ Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection.OgcFeatureCollection() -> void
 Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection.Type.get -> string!
 Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection.Type.init -> void
 Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat
+Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat.Arrow = 7 -> Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat
 Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat.Csv = 4 -> Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat
 Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat.FlatGeobuf = 5 -> Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat
 Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat.GeoJson = 0 -> Honua.Sdk.OgcFeatures.Models.OgcFeaturesFormat
@@ -252,6 +252,14 @@ Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleMetadata.Title.get -> string?
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleMetadata.Title.init -> void
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleMetadata.Version.get -> string?
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleMetadata.Version.init -> void
+Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList
+Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Default.get -> string?
+Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Default.init -> void
+Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Models.OgcLink!>?
+Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Links.init -> void
+Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.OgcStylesList() -> void
+Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Styles.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleEntry!>!
+Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Styles.init -> void
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesheet
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesheet.Content.get -> string!
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesheet.Content.init -> void
@@ -262,21 +270,65 @@ Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesheet.MediaType.init -> void
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesheet.OgcStylesheet() -> void
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesheet.StyleId.get -> string!
 Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesheet.StyleId.init -> void
-Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList
-Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Default.get -> string?
-Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Default.init -> void
-Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Models.OgcLink!>?
-Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Links.init -> void
-Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.OgcStylesList() -> void
-Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Styles.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleEntry!>!
-Honua.Sdk.OgcFeatures.Styles.Models.OgcStylesList.Styles.init -> void
+Honua.Sdk.OgcFeatures.Tiles.HonuaOgcTilesClient
+Honua.Sdk.OgcFeatures.Tiles.HonuaOgcTilesClient.GetTileAsync(string! collectionId, string! tileMatrixSetId, int tileMatrix, int tileRow, int tileCol, Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat format = Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat.Vector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile!>!
+Honua.Sdk.OgcFeatures.Tiles.HonuaOgcTilesClient.HonuaOgcTilesClient(System.Net.Http.HttpClient! httpClient) -> void
+Honua.Sdk.OgcFeatures.Tiles.HonuaOgcTilesClient.ListCollectionTilesetsAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList!>!
+Honua.Sdk.OgcFeatures.Tiles.IHonuaOgcTilesClient
+Honua.Sdk.OgcFeatures.Tiles.IHonuaOgcTilesClient.GetTileAsync(string! collectionId, string! tileMatrixSetId, int tileMatrix, int tileRow, int tileCol, Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat format = Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat.Vector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile!>!
+Honua.Sdk.OgcFeatures.Tiles.IHonuaOgcTilesClient.ListCollectionTilesetsAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList!>!
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile.Content.get -> System.ReadOnlyMemory<byte>
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile.Content.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile.IsEmpty.get -> bool
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile.IsEmpty.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile.MediaType.get -> string?
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile.MediaType.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTile.OgcTile() -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat.Png = 1 -> Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat.Vector = 0 -> Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileFormat
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.MaxTileCol.get -> int
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.MaxTileCol.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.MaxTileRow.get -> int
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.MaxTileRow.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.MinTileCol.get -> int
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.MinTileCol.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.MinTileRow.get -> int
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.MinTileRow.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.OgcTileMatrixSetLimit() -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.TileMatrix.get -> string!
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit.TileMatrix.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.Crs.get -> string!
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.Crs.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.DataType.get -> string!
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.DataType.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Models.OgcLink!>!
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.Links.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.OgcTileSetItem() -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.TileMatrixSetId.get -> string!
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.TileMatrixSetId.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.TileMatrixSetLimits.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileMatrixSetLimit!>?
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.TileMatrixSetLimits.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.TileMatrixSetUri.get -> string?
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.TileMatrixSetUri.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.Title.get -> string?
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem.Title.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Models.OgcLink!>?
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.Links.init -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.OgcTileSetsList() -> void
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.Tilesets.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetItem!>!
+Honua.Sdk.OgcFeatures.Tiles.Models.OgcTileSetsList.Tilesets.init -> void
 Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException
 Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.ExceptionCode.get -> string?
 Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.HonuaWfsException() -> void
-Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.HonuaWfsException(string! message) -> void
-Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.HonuaWfsException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.HonuaWfsException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, string? exceptionCode = null) -> void
 Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.HonuaWfsException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody, string? exceptionCode, System.Exception! innerException) -> void
+Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.HonuaWfsException(string! message) -> void
+Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.HonuaWfsException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.ResponseBody.get -> string?
 Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.StatusCode.get -> System.Net.HttpStatusCode
 Honua.Sdk.OgcFeatures.Wfs.Exceptions.WfsExceptionReport
@@ -468,11 +520,18 @@ Honua.Sdk.OgcFeatures.Wfs.Models.WfsSchemaProperty.Type.init -> void
 Honua.Sdk.OgcFeatures.Wfs.Models.WfsSchemaProperty.WfsSchemaProperty() -> void
 Honua.Sdk.OgcFeatures.Wfs.WfsVectorClientExtensions
 Honua.Sdk.OgcFeatures.Wfs.WfsVectorFormats
+const Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleEncodingExtensions.MapboxStyleEncodingId = "mapbox-style" -> string!
+const Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleEncodingExtensions.Sld10EncodingId = "sld-1.0.0" -> string!
+const Honua.Sdk.OgcFeatures.Styles.Models.OgcStyleEncodingExtensions.Sld11EncodingId = "sld-1.1.0" -> string!
+const Honua.Sdk.OgcFeatures.Wfs.WfsVectorFormats.GeoJsonOutputFormat = "application/geo+json" -> string!
+const Honua.Sdk.OgcFeatures.Wfs.WfsVectorFormats.GmlOutputFormat = "application/gml+xml; version=3.2" -> string!
+override Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.HttpStatus.get -> int?
 override Honua.Sdk.OgcFeatures.Exceptions.HonuaOgcFeaturesException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
 override Honua.Sdk.OgcFeatures.Models.OgcItemsParams.Equals(object? obj) -> bool
 override Honua.Sdk.OgcFeatures.Models.OgcItemsParams.GetHashCode() -> int
 override Honua.Sdk.OgcFeatures.Models.OgcItemsParams.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.HttpStatus.get -> int?
 override Honua.Sdk.OgcFeatures.Wfs.Exceptions.HonuaWfsException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
 override Honua.Sdk.OgcFeatures.Wfs.Models.GetFeaturesRequest.Equals(object? obj) -> bool
@@ -487,6 +546,7 @@ static Honua.Sdk.OgcFeatures.Conversion.RequestConverters.ToOgcFeature(object! f
 static Honua.Sdk.OgcFeatures.Conversion.RequestConverters.ToOgcFeatureId(long objectId) -> string!
 static Honua.Sdk.OgcFeatures.Conversion.RequestConverters.ToOgcItemsParams(Honua.Sdk.Abstractions.Features.OgcItemsRequest! request) -> Honua.Sdk.OgcFeatures.Models.OgcItemsParams!
 static Honua.Sdk.OgcFeatures.Extensions.ServiceCollectionExtensions.AddHonuaOgcFeatures(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.OgcFeatures.Extensions.ServiceCollectionExtensions.AddHonuaOgcTiles(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.OgcFeatures.Models.OgcItemsParams.operator !=(Honua.Sdk.OgcFeatures.Models.OgcItemsParams? left, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? right) -> bool
 static Honua.Sdk.OgcFeatures.Models.OgcItemsParams.operator ==(Honua.Sdk.OgcFeatures.Models.OgcItemsParams? left, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? right) -> bool
 static Honua.Sdk.OgcFeatures.OgcFeaturesVectorClientExtensions.GetItemsVectorAsync(this Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient! client, string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query = null, Honua.Sdk.Geometry.Vector.VectorPayloadFormat? format = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Geometry.Vector.VectorPayloadFeatureSet!>!

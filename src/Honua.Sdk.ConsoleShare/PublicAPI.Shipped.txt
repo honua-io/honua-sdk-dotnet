@@ -1,9 +1,9 @@
 #nullable enable
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.HonuaConsoleShareApiException() -> void
+Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.HonuaConsoleShareApiException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, string? problemTitle = null, string? problemDetail = null) -> void
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.HonuaConsoleShareApiException(string! message) -> void
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.HonuaConsoleShareApiException(string! message, System.Exception! innerException) -> void
-Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.HonuaConsoleShareApiException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, string? problemTitle = null, string? problemDetail = null) -> void
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.ProblemDetail.get -> string?
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.ProblemTitle.get -> string?
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.ResponseBody.get -> string?
@@ -11,9 +11,9 @@ Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.StatusCode.get -
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.HonuaConsoleShareContractException() -> void
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.HonuaConsoleShareContractException(string! message) -> void
+Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.HonuaConsoleShareContractException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.HonuaConsoleShareContractException(string! message, string? operation, string? responseBody = null) -> void
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.HonuaConsoleShareContractException(string! message, string? operation, string? responseBody, System.Exception! innerException) -> void
-Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.HonuaConsoleShareContractException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.Operation.get -> string?
 Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.ResponseBody.get -> string?
 Honua.Sdk.ConsoleShare.Extensions.ServiceCollectionExtensions
@@ -112,8 +112,10 @@ Honua.Sdk.ConsoleShare.IHonuaConsoleShareOpenDataClient.PreviewDcatAsync(string!
 Honua.Sdk.ConsoleShare.IHonuaConsoleShareOpenDataClient.PublishStacAsync(string! itemId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaConsoleStacPublicationState!>!
 Honua.Sdk.ConsoleShare.IHonuaConsoleShareOpenDataClient.UnpublishStacAsync(string! itemId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaConsoleStacPublicationState!>!
 Honua.Sdk.ConsoleShare.IHonuaConsoleShareOpenDataClient.UpdatePageAsync(string! itemId, Honua.Sdk.Abstractions.Console.Share.HonuaUpdateOpenDataPageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaOpenDataPageResponse!>!
+override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.HttpStatus.get -> int?
 override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 static Honua.Sdk.ConsoleShare.Extensions.ServiceCollectionExtensions.AddHonuaConsoleShare(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.ConsoleShare.Extensions.ServiceCollectionExtensions.AddHonuaConsoleShareExport(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.ConsoleShare.Extensions.ServiceCollectionExtensions.AddHonuaConsoleShareOpenData(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

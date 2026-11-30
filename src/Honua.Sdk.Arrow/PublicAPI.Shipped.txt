@@ -1,1 +1,25 @@
 #nullable enable
+Honua.Sdk.Arrow.FeatureServerArrowExtensions
+Honua.Sdk.Arrow.FeatureServerArrowQuery
+Honua.Sdk.Arrow.FeatureServerArrowQuery.<Clone>$() -> Honua.Sdk.Arrow.FeatureServerArrowQuery!
+Honua.Sdk.Arrow.FeatureServerArrowQuery.Equals(Honua.Sdk.Arrow.FeatureServerArrowQuery? other) -> bool
+Honua.Sdk.Arrow.FeatureServerArrowQuery.FeatureServerArrowQuery() -> void
+Honua.Sdk.Arrow.FeatureServerArrowQuery.LayerId.get -> int
+Honua.Sdk.Arrow.FeatureServerArrowQuery.LayerId.init -> void
+Honua.Sdk.Arrow.FeatureServerArrowQuery.Query.get -> Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerQueryParams?
+Honua.Sdk.Arrow.FeatureServerArrowQuery.Query.init -> void
+Honua.Sdk.Arrow.FeatureServerArrowQuery.ServiceId.get -> string!
+Honua.Sdk.Arrow.FeatureServerArrowQuery.ServiceId.init -> void
+Honua.Sdk.Arrow.HonuaArrowStreamReader
+Honua.Sdk.Arrow.OgcFeaturesArrowExtensions
+override Honua.Sdk.Arrow.FeatureServerArrowQuery.Equals(object? obj) -> bool
+override Honua.Sdk.Arrow.FeatureServerArrowQuery.GetHashCode() -> int
+override Honua.Sdk.Arrow.FeatureServerArrowQuery.ToString() -> string!
+static Honua.Sdk.Arrow.FeatureServerArrowExtensions.QueryArrowBatchesAsync(this Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient! client, Honua.Sdk.Arrow.FeatureServerArrowQuery! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Apache.Arrow.RecordBatch!>!
+static Honua.Sdk.Arrow.FeatureServerArrowExtensions.QueryArrowBatchesAsync(this Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient! client, string! serviceId, int layerId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Apache.Arrow.RecordBatch!>!
+static Honua.Sdk.Arrow.FeatureServerArrowQuery.operator !=(Honua.Sdk.Arrow.FeatureServerArrowQuery? left, Honua.Sdk.Arrow.FeatureServerArrowQuery? right) -> bool
+static Honua.Sdk.Arrow.FeatureServerArrowQuery.operator ==(Honua.Sdk.Arrow.FeatureServerArrowQuery? left, Honua.Sdk.Arrow.FeatureServerArrowQuery? right) -> bool
+static Honua.Sdk.Arrow.HonuaArrowStreamReader.ReadAllArrowBatchesAsync(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Apache.Arrow.RecordBatch!>!>!
+static Honua.Sdk.Arrow.HonuaArrowStreamReader.ReadArrowBatchesAsync(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Apache.Arrow.RecordBatch!>!
+static Honua.Sdk.Arrow.OgcFeaturesArrowExtensions.GetItemsArrowBatchesAsync(this Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient! client, string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcItemsParams? query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Apache.Arrow.RecordBatch!>!
+static Honua.Sdk.Arrow.OgcFeaturesArrowExtensions.GetItemsArrowBatchesAsync(this Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient! client, string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Apache.Arrow.RecordBatch!>!

@@ -40,7 +40,7 @@ internal static class FormsCommand
         (TextWriter output, TextWriter error) = context.Streams;
         if (args.Length == 0 || args[0] is "--help" or "-h")
         {
-            await output.WriteLineAsync(Usage, cancellationToken).ConfigureAwait(false);
+            await output.WriteLineAsync(Usage.AsMemory(), cancellationToken).ConfigureAwait(false);
             return args.Length == 0 ? 2 : 0;
         }
 
@@ -56,29 +56,27 @@ internal static class FormsCommand
         }
         catch (CliArgumentException exception)
         {
-            await error.WriteLineAsync(exception.Message, CancellationToken.None).ConfigureAwait(false);
+            await error.WriteLineAsync(exception.Message.AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 2;
         }
-        catch (Exception exception) when (exception is HttpRequestException
-            or IOException
-            or UnauthorizedAccessException
-            or OperationCanceledException
-            or JsonException
-            or InvalidDataException
-            or ArgumentException
-            or NotSupportedException)
+        catch (Exception exception) when (IsHandledFormsFailure(exception))
         {
-            await error.WriteLineAsync("honua forms failed: " + Describe(exception), CancellationToken.None).ConfigureAwait(false);
+            await error.WriteLineAsync(("honua forms failed: " + Describe(exception)).AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 1;
         }
 #pragma warning disable CA1031 // The CLI boundary must not fall through to the doctor command's catch-all.
         catch (Exception)
         {
-            await error.WriteLineAsync("honua forms failed.", CancellationToken.None).ConfigureAwait(false);
+            await error.WriteLineAsync("honua forms failed.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 1;
         }
 #pragma warning restore CA1031
     }
+
+    private static bool IsHandledFormsFailure(Exception exception)
+        => exception is HttpRequestException or IOException or UnauthorizedAccessException
+            or OperationCanceledException or JsonException or InvalidDataException
+            or ArgumentException or NotSupportedException;
 
     private static async Task<FormsResult> ExecuteAsync(
         FormsInvocation invocation,

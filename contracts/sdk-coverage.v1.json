@@ -6,8 +6,8 @@
   "description": "Per-capability coverage snapshot for the cross-repo capability matrix (honua-io/honua-server#2892). Each entry maps a canonical capability key (consumed, never copied, from honua-server#2893's published capability-keys.v1.json) to what this SDK's source actually implements. Capabilities this SDK does not touch are absent from 'coverage' -- never padded.",
   "sdkAvailability": {
     "status": "published",
-    "publishedVersion": "5.3.0",
-    "note": "Honua.Sdk 5.3.0 is published on nuget.org. This snapshot describes current source coverage, not installed-package certification. Per-capability first-published versions have not been verified; sinceVersion retains the schema marker \"unreleased\" without implying that the SDK package is unavailable."
+    "publishedVersion": "5.4.0",
+    "note": "Honua.Sdk 5.4.0 is published on nuget.org. This snapshot describes current source coverage, not installed-package certification. Per-capability first-published versions have not been verified; sinceVersion retains the schema marker \"unreleased\" without implying that the SDK package is unavailable."
   },
   "capabilityKeyList": {
     "canonicalUrl": "https://raw.githubusercontent.com/honua-io/honua-server/trunk/docs/gis/data/capability-keys.v1.json",
@@ -26,6 +26,15 @@
         "Honua.Sdk.Admin.IHonuaAdminRolesClient",
         "Honua.Sdk.Admin.IHonuaAdminConfigClient",
         "Honua.Sdk.Admin.IHonuaAdminMetadataClient"
+      ]
+    },
+    {
+      "key": "ai.mcp-discovery",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.AI.HonuaAgentToolkit",
+        "Honua.Sdk.AI.Tools.HonuaAgentToolRegistry"
       ]
     },
     {
@@ -71,6 +80,14 @@
         "Honua.Sdk.Admin.IHonuaAdminAlertsClient"
       ],
       "note": "Generic alert-rule CRUD (CreateAlertRuleAsync/UpdateAlertRuleAsync) passes AlertRuleRequest.TriggerType and Channels through as opaque strings. The SDK ships no typed threshold-specific request/response shape and does not validate threshold semantics client-side."
+    },
+    {
+      "key": "analytics.buffer-aggregate",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.BufferAsync"
+      ]
     },
     {
       "key": "analytics.reporting",
@@ -130,6 +147,25 @@
       ]
     },
     {
+      "key": "format.geoarrow",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Arrow.HonuaArrowStreamReader",
+        "Honua.Sdk.Arrow.FeatureServerArrowExtensions",
+        "Honua.Sdk.Arrow.OgcFeaturesArrowExtensions"
+      ]
+    },
+    {
+      "key": "format.geoparquet",
+      "status": "partial",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync"
+      ],
+      "note": "Stream-only raw GeoParquet download via OGC API Features (OgcFeaturesFormat.Parquet); this SDK does not include a GeoParquet decoder or write/import client."
+    },
+    {
       "key": "geocoding.batch",
       "status": "covered",
       "sinceVersion": "unreleased",
@@ -187,7 +223,8 @@
       "sinceVersion": "unreleased",
       "entrypoints": [
         "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync",
-        "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.RevokeEmbedTokenAsync"
+        "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.RevokeEmbedTokenAsync",
+        "Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GenerateTokenAsync"
       ]
     },
     {
@@ -207,6 +244,17 @@
         "Honua.Sdk.Admin.HonuaAdminMigrationClientExtensions.ScanMigrationSourceAsync"
       ],
       "note": "Same as import.geoserver: scan/manifest/parity-evidence/readiness-attestation generation only (sourceKind: \"geoservices\"), no apply/execute call."
+    },
+    {
+      "key": "operations.proposals",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Admin.IHonuaAdminOpsClient.ListProposalsAsync",
+        "Honua.Sdk.Admin.IHonuaAdminOpsClient.GetProposalAsync",
+        "Honua.Sdk.Admin.IHonuaAdminOpsClient.ApproveProposalAsync",
+        "Honua.Sdk.Admin.IHonuaAdminOpsClient.RejectProposalAsync"
+      ]
     },
     {
       "key": "ops.observability",
@@ -230,9 +278,10 @@
       "sinceVersion": "unreleased",
       "entrypoints": [
         "Honua.Sdk.Processes.IHonuaProcessesClient.SubmitJobAsync",
+        "Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions",
         "Honua.Sdk.Grpc.IHonuaProcessGrpcClient.SubmitJobAsync"
       ],
-      "note": "Generic job submission/poll/cancel by processId works against any registered geoprocessing tool -- this is also the only path this SDK offers for GP-backed analytics.* operations; it has no typed per-tool wrappers. IHonuaProcessGrpcClient's own doc comments flag that its synchronous ExecutePlanAsync/ExecutePlanStreamAsync methods may return Unimplemented on current Honua Server deployments -- the reliable path is async submit-then-poll."
+      "note": "Generic job submission/poll/cancel by processId works against any registered geoprocessing tool, and HonuaGeoprocessingFluentExtensions adds typed fluent helpers for buffer, dissolve, and overlay transforms; other GP-backed analytics.* operations remain generic job submission. IHonuaProcessGrpcClient's own doc comments flag that its synchronous ExecutePlanAsync/ExecutePlanStreamAsync methods may return Unimplemented on current Honua Server deployments -- the reliable path is async submit-then-poll."
     },
     {
       "key": "process.ogc-api-processes",
@@ -240,6 +289,16 @@
       "sinceVersion": "unreleased",
       "entrypoints": [
         "Honua.Sdk.Processes.IHonuaProcessesClient"
+      ]
+    },
+    {
+      "key": "raster.cloud-cog-serving",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Cog.IHonuaCogClient",
+        "Honua.Sdk.Cog.HonuaCogClient",
+        "Honua.Sdk.Cog.HonuaCogSession"
       ]
     },
     {

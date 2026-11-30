@@ -10,12 +10,15 @@ namespace Honua.Sdk.OgcFeatures.Styles.Models;
 // (geospatial.v1, available from Geospatial.Grpc 0.1.0-alpha.2):
 //
 // These types intentionally stay separate from the generated proto messages and
-// the OgcFeatures package does NOT take a dependency on Geospatial.Grpc:
+// the OgcFeatures package does NOT take a direct dependency on Geospatial.Grpc:
 //
 //   * Layering. OgcFeatures is the REST-over-HttpClient surface and ships to
-//     browser/WASM consumers that deliberately exclude the gRPC/proto stack.
-//     Referencing Geospatial.Grpc here would force Google.Protobuf onto that
-//     subset for no shared serialization benefit.
+//     browser/WASM consumers that avoid the gRPC/proto stack. While
+//     Honua.Sdk.Geometry temporarily retains a transitive Geospatial.Grpc
+//     reference through the 5.x line for binary compatibility (scheduled for
+//     removal in 6.0.0; see docs/architecture.md), OgcFeatures must not couple
+//     its public REST DTOs to Geospatial.Grpc / Google.Protobuf so dropping
+//     that transitive reference in 6.0.0 remains clean.
 //   * Different wire shapes. The OGC API - Styles responses below are
 //     link-driven (HATEOAS) projections: a styles list / metadata document plus
 //     `links` that enumerate the available stylesheet encodings. StyleRef is a
@@ -27,7 +30,8 @@ namespace Honua.Sdk.OgcFeatures.Styles.Models;
 //     REST DTO to be deduped against; StyleRef is consumed only inside
 //     Honua.Sdk.Grpc (the transport package that exposes the generated protocol
 //     client). Honua.Sdk.Geometry retains its legacy gRPC converter dependency
-//     through the 1.x line for binary compatibility; see docs/architecture.md.
+//     through the 5.x line for binary compatibility (scheduled for removal in
+//     6.0.0); see docs/architecture.md.
 //
 // The one concept the two layers genuinely share is the *encoding identifier*
 // vocabulary. To keep that aligned without coupling packages, the
