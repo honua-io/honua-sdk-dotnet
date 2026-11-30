@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 
@@ -160,4 +161,9 @@ public sealed record HonuaConfirmationRequest
 /// <summary>Delegate invoked to approve or reject a mutating agent tool call.</summary>
 public delegate ValueTask<bool> HonuaConfirmationHandler(
     HonuaConfirmationRequest request,
+    CancellationToken cancellationToken);
+
+/// <summary>Delegate resolving a DNS hostname to IP addresses for SSRF validation.</summary>
+public delegate ValueTask<IReadOnlyList<IPAddress>> HonuaHostAddressResolver(
+    string host,
     CancellationToken cancellationToken);

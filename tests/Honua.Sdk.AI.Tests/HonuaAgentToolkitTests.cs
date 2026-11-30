@@ -193,7 +193,11 @@ public sealed class HonuaAgentToolkitTests
                 FieldErrors = [new HonuaFieldFailure { Path = "/layerId", Message = "Rate limit exceeded." }],
             }));
 
-        var toolkit = new HonuaAgentToolkit(new HonuaAgentClients { FeatureServerClient = fs.Object });
+        var toolkit = new HonuaAgentToolkit(new HonuaAgentClients
+        {
+            TargetOrigin = new Uri("https://gis.example.com"),
+            FeatureServerClient = fs.Object,
+        });
         var result = await toolkit.InvokeAsync("honua_describe_layer", ParseArgs("""{"service_id":"parcels","layer_id":99}"""));
 
         Assert.False(result.Ok);

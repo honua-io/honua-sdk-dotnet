@@ -49,7 +49,9 @@ internal static class HonuaToolErrorSerializer
         {
             Code = receipt.Code ?? "honua_error",
             Kind = FormatKind(receipt.Kind),
-            Message = string.IsNullOrWhiteSpace(message) ? "Honua server returned an error." : message,
+            Message = string.IsNullOrWhiteSpace(message)
+                ? "Honua server returned an error."
+                : HonuaJsonSanitizer.ScrubStringValue(message),
             Retryable = receipt.Retryable,
             Guidance = GuidanceForKind(receipt.Kind),
             TransportStatus = receipt.TransportStatus,
@@ -59,66 +61,70 @@ internal static class HonuaToolErrorSerializer
         };
     }
 
-    private static HonuaToolErrorDetail SerializeNonReceipt(Exception ex) => ex switch
+    private static HonuaToolErrorDetail SerializeNonReceipt(Exception ex)
     {
-        TimeoutException => new HonuaToolErrorDetail
+        var scrubbed = HonuaJsonSanitizer.ScrubStringValue(ex.Message);
+        return ex switch
         {
-            Code = "request_timeout",
-            Kind = "unavailable",
-            Message = string.IsNullOrWhiteSpace(ex.Message) ? "Request timed out." : ex.Message,
-            Retryable = true,
-            Guidance = "Retry with a smaller limit, narrower filter, or longer timeout_seconds.",
-        },
-        KeyNotFoundException => new HonuaToolErrorDetail
-        {
-            Code = "unknown_tool",
-            Kind = "not_found",
-            Message = ex.Message,
-            Retryable = false,
-            Guidance = "Call ListTools() to inspect registered tool names.",
-        },
-        ArgumentException => new HonuaToolErrorDetail
-        {
-            Code = "invalid_arguments",
-            Kind = "validation",
-            Message = ex.Message,
-            Retryable = false,
-            Guidance = "Check required arguments and value types against the tool JSON Schema.",
-        },
-        InvalidOperationException or NotSupportedException => new HonuaToolErrorDetail
-        {
-            Code = "capability_not_configured",
-            Kind = "validation",
-            Message = ex.Message,
-            Retryable = false,
-            Guidance = "Configure the required Honua SDK client on HonuaAgentClients before invoking this tool.",
-        },
-        HttpRequestException => new HonuaToolErrorDetail
-        {
-            Code = "transport_error",
-            Kind = "unavailable",
-            Message = string.IsNullOrWhiteSpace(ex.Message) ? "Network transport failure." : ex.Message,
-            Retryable = true,
-            Guidance = "Check server connectivity and retry with backoff.",
-        },
-        HonuaException honua => new HonuaToolErrorDetail
-        {
-            Code = "honua_error",
-            Kind = FormatKind(honua.FailureKind),
-            Message = string.IsNullOrWhiteSpace(honua.Message) ? "Honua SDK operation failed." : honua.Message,
-            Retryable = honua.Retryable,
-            Guidance = GuidanceForKind(honua.FailureKind),
-            TransportStatus = honua.HttpStatus,
-        },
-        _ => new HonuaToolErrorDetail
-        {
-            Code = "internal_error",
-            Kind = "unknown",
-            Message = "Tool execution failed.",
-            Retryable = false,
-            Guidance = GuidanceForKind(HonuaFailureKind.Unknown),
-        },
-    };
+            TimeoutException => new HonuaToolErrorDetail
+            {
+                Code = "request_timeout",
+                Kind = "unavailable",
+                Message = string.IsNullOrWhiteSpace(scrubbed) ? "Request timed out." : scrubbed,
+                Retryable = true,
+                Guidance = "Retry with a smaller limit, narrower filter, or longer timeout_seconds.",
+            },
+            KeyNotFoundException => new HonuaToolErrorDetail
+            {
+                Code = "unknown_tool",
+                Kind = "not_found",
+                Message = scrubbed,
+                Retryable = false,
+                Guidance = "Call ListTools() to inspect registered tool names.",
+            },
+            ArgumentException => new HonuaToolErrorDetail
+            {
+                Code = "invalid_arguments",
+                Kind = "validation",
+                Message = scrubbed,
+                Retryable = false,
+                Guidance = "Check required arguments and value types against the tool JSON Schema.",
+            },
+            InvalidOperationException or NotSupportedException => new HonuaToolErrorDetail
+            {
+                Code = "capability_not_configured",
+                Kind = "validation",
+                Message = scrubbed,
+                Retryable = false,
+                Guidance = "Configure the required Honua SDK client on HonuaAgentClients before invoking this tool.",
+            },
+            HttpRequestException => new HonuaToolErrorDetail
+            {
+                Code = "transport_error",
+                Kind = "unavailable",
+                Message = string.IsNullOrWhiteSpace(scrubbed) ? "Network transport failure." : scrubbed,
+                Retryable = true,
+                Guidance = "Check server connectivity and retry with backoff.",
+            },
+            HonuaException honua => new HonuaToolErrorDetail
+            {
+                Code = "honua_error",
+                Kind = FormatKind(honua.FailureKind),
+                Message = string.IsNullOrWhiteSpace(scrubbed) ? "Honua SDK operation failed." : scrubbed,
+                Retryable = honua.Retryable,
+                Guidance = GuidanceForKind(honua.FailureKind),
+                TransportStatus = honua.HttpStatus,
+            },
+            _ => new HonuaToolErrorDetail
+            {
+                Code = "internal_error",
+                Kind = "unknown",
+                Message = "Tool execution failed.",
+                Retryable = false,
+                Guidance = GuidanceForKind(HonuaFailureKind.Unknown),
+            },
+        };
+    }
 
     private static string FormatKind(HonuaFailureKind kind) => kind switch
     {

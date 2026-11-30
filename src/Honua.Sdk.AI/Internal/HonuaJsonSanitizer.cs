@@ -8,6 +8,8 @@ namespace Honua.Sdk.AI.Internal;
 
 internal static partial class HonuaJsonSanitizer
 {
+    private const string RedactedPlaceholder = "[REDACTED]";
+
     internal static JsonElement SanitizeElement(JsonElement value)
     {
         using var stream = new MemoryStream();
@@ -34,6 +36,19 @@ internal static partial class HonuaJsonSanitizer
         }
 
         return result;
+    }
+
+    internal static string ScrubStringValue(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
+
+        var scrubbed = CredentialedUriRegex().Replace(value, "$1" + RedactedPlaceholder + "@");
+        scrubbed = QuerySecretRegex().Replace(scrubbed, "$1" + RedactedPlaceholder);
+        scrubbed = AuthSchemeTokenRegex().Replace(scrubbed, "$1 " + RedactedPlaceholder);
+        return scrubbed;
     }
 
     internal static int MeasureJsonBytes(JsonElement payload)
@@ -77,6 +92,10 @@ internal static partial class HonuaJsonSanitizer
                 writer.WriteEndArray();
                 break;
 
+            case JsonValueKind.String:
+                writer.WriteStringValue(ScrubStringValue(element.GetString() ?? string.Empty));
+                break;
+
             default:
                 element.WriteTo(writer);
                 break;
@@ -87,4 +106,19 @@ internal static partial class HonuaJsonSanitizer
         @"token|secret|password|passphrase|credential|apikey|api[-_ ]?key|proxy[-_ ]?authorization|authorization|auth[-_ ]?(?:token|header|secret|key|password|credential)|bearer|cookie|private[-_ ]?key|connection[-_ ]?(?:string|uri)|dsn",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SensitiveKeyRegex();
+
+    [GeneratedRegex(
+        @"([?&](?:token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret|password|passwd|sig|signature|sas|key)=)([^&#\s""']+)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex QuerySecretRegex();
+
+    [GeneratedRegex(
+        @"\b(Bearer|Basic)\s+([A-Za-z0-9\-._~+/=]{6,})",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AuthSchemeTokenRegex();
+
+    [GeneratedRegex(
+        @"(\b[a-zA-Z][a-zA-Z0-9+.-]*://)([^/@\s""'<>]+)@",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex CredentialedUriRegex();
 }
