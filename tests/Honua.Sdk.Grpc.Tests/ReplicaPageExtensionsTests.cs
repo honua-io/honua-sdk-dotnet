@@ -91,8 +91,7 @@ public sealed class ReplicaPageExtensionsTests
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
             await foreach (var _ in client.DownloadReplicaPagesAsync(
-                new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0 },
-                maxPages: 3))
+                new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 3 }))
             {
                 count++;
             }
@@ -113,8 +112,7 @@ public sealed class ReplicaPageExtensionsTests
 
         var pages = new List<DownloadReplicaPageResponse>();
         await foreach (var page in client.DownloadReplicaPagesAsync(
-            new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0 },
-            maxPages: 2))
+            new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 2 }))
         {
             pages.Add(page);
         }
@@ -126,9 +124,10 @@ public sealed class ReplicaPageExtensionsTests
     public void DownloadReplicaPagesAsync_NonPositiveMaxPages_ThrowsArgumentOutOfRangeException()
     {
         var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse());
-        var request = new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0 };
-        Assert.Throws<ArgumentOutOfRangeException>(() => client.DownloadReplicaPagesAsync(request, maxPages: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => client.DownloadReplicaPagesAsync(request, maxPages: -5));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = -5 }));
     }
 
     [Fact]

@@ -21,36 +21,29 @@ public sealed record HonuaProcessWaitOptions
 /// <summary>Streaming replica pagination and bounded process job wait helpers for gRPC clients.</summary>
 public static class ReplicaPageExtensions
 {
-    /// <summary>Default maximum number of pages streamed by <see cref="DownloadReplicaPagesAsync(IFeatureReplicaPageClient, DownloadReplicaPageRequest, CancellationToken)"/>.</summary>
+    /// <summary>Default maximum number of pages streamed by <see cref="DownloadReplicaPagesAsync"/>.</summary>
     public const int DefaultMaxPages = 10_000;
 
-    /// <summary>Streams all replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, up to <see cref="DefaultMaxPages"/> pages.</summary>
+    /// <summary>Streams replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, up to <see cref="DownloadReplicaPageRequest.MaxPages"/> or <see cref="DefaultMaxPages"/>.</summary>
     public static IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesAsync(
         this IFeatureReplicaPageClient client,
         DownloadReplicaPageRequest request,
-        CancellationToken cancellationToken = default)
-        => DownloadReplicaPagesAsync(client, request, DefaultMaxPages, cancellationToken);
-
-    /// <summary>Streams replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, failing if more than <paramref name="maxPages"/> pages are returned.</summary>
-    public static IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesAsync(
-        this IFeatureReplicaPageClient client,
-        DownloadReplicaPageRequest request,
-        int maxPages,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxPages, 0);
+        var maxPages = request.MaxPages ?? DefaultMaxPages;
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxPages, 0, nameof(request));
 
-        return DownloadReplicaPagesCoreAsync(client, request, maxPages, cancellationToken);
+        return DownloadReplicaPagesCoreAsync(client, request, cancellationToken);
     }
 
     private static async IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesCoreAsync(
         IFeatureReplicaPageClient client,
         DownloadReplicaPageRequest request,
-        int maxPages,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var maxPages = request.MaxPages ?? DefaultMaxPages;
         var seenTokens = new HashSet<string>(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(request.PageToken))
         {

@@ -105,15 +105,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>
-    /// Registers the Honua Geocoding client and related services with the DI container.
-    /// The supplied <paramref name="configure"/> delegate is invoked exactly once to capture
-    /// options; HTTP client settings, authentication, primary handler, and resilience pipeline
-    /// configuration are derived consistently from that snapshot.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
+    /// <summary>Registers the Honua Geocoding client and related services with the DI container using the captured options snapshot.</summary>
     public static IServiceCollection AddHonuaGeocoding(
         this IServiceCollection services,
         Action<HonuaAdminClientOptions> configure)

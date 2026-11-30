@@ -62,7 +62,7 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
     {
         var endpoint = ResolveAndValidateEndpoint(request);
         using var message = BuildRequest(endpoint, request);
-        using var timeoutCts = CreateReadTimeoutSource(_httpClient.Timeout, cancellationToken);
+        using var timeoutCts = BoundedHttpContentReader.CreateReadTimeoutSource(_httpClient.Timeout, cancellationToken);
         var effectiveToken = timeoutCts?.Token ?? cancellationToken;
         try
         {
@@ -122,18 +122,6 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
         }
 
         return message;
-    }
-
-    private static CancellationTokenSource? CreateReadTimeoutSource(TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        if (timeout <= TimeSpan.Zero || timeout == Timeout.InfiniteTimeSpan)
-        {
-            return null;
-        }
-
-        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(timeout);
-        return linked;
     }
 
     private static async Task<HonuaActorSessionOutcome> ProcessResponseAsync(

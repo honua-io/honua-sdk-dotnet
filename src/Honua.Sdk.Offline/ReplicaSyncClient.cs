@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Offline.Abstractions;
 
 namespace Honua.Sdk.Offline;
@@ -32,13 +32,7 @@ public sealed class ReplicaSyncClient : IReplicaSyncClient
     {
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ReplicaSyncClient"/> class with a custom response size ceiling.
-    /// </summary>
-    /// <param name="httpClient">An <see cref="HttpClient"/> configured with the base address of the feature server.</param>
-    /// <param name="maxResponseBytes">Maximum response payload size in bytes.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="httpClient"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maxResponseBytes"/> is not positive.</exception>
+    /// <summary>Initializes a new instance of the <see cref="ReplicaSyncClient"/> class with a custom response size ceiling.</summary>
     public ReplicaSyncClient(HttpClient httpClient, long maxResponseBytes)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
@@ -204,8 +198,10 @@ public sealed class ReplicaSyncClient : IReplicaSyncClient
         {
             Content = new FormUrlEncodedContent(parameters),
         };
+        using var timeoutCts = BoundedHttpContentReader.CreateReadTimeoutSource(_httpClient.Timeout, cancellationToken);
+        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
         using var response = await _httpClient
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
             .ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
@@ -216,7 +212,7 @@ public sealed class ReplicaSyncClient : IReplicaSyncClient
                 serverErrorCode: null);
         }
 
-        using var buffered = await ReadBoundedResponseAsync(response, url, cancellationToken).ConfigureAwait(false);
+        using var buffered = await ReadBoundedResponseAsync(response, url, effectiveToken).ConfigureAwait(false);
         var doc = JsonDocument.Parse(buffered.GetBuffer().AsMemory(0, (int)buffered.Length));
         try
         {
@@ -235,63 +231,21 @@ public sealed class ReplicaSyncClient : IReplicaSyncClient
         string url,
         CancellationToken cancellationToken)
     {
-        if (response.Content.Headers.ContentLength is { } declared && declared > _maxResponseBytes)
+        var readResult = await BoundedHttpContentReader
+            .TryReadBytesAsync(response.Content, _maxResponseBytes, cancellationToken)
+            .ConfigureAwait(false);
+        if (!readResult.Exceeded)
         {
-            throw new ReplicaSyncException(
-                $"Replica sync HTTP response from '{url}' declared {declared} bytes, exceeding the {_maxResponseBytes}-byte limit.",
-                response.StatusCode,
-                serverErrorCode: null);
+            return readResult.Buffer!;
         }
 
-        var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
-        {
-            var buffered = new MemoryStream();
-            try
-            {
-                if (!await TryCopyBoundedBodyAsync(stream, buffered, cancellationToken).ConfigureAwait(false))
-                {
-                    throw new ReplicaSyncException(
-                        $"Replica sync HTTP response from '{url}' exceeded the {_maxResponseBytes}-byte limit.",
-                        response.StatusCode,
-                        serverErrorCode: null);
-                }
-
-                return buffered;
-            }
-            catch
-            {
-                await buffered.DisposeAsync().ConfigureAwait(false);
-                throw;
-            }
-        }
-    }
-
-    private async Task<bool> TryCopyBoundedBodyAsync(
-        Stream source,
-        MemoryStream destination,
-        CancellationToken cancellationToken)
-    {
-        var chunk = ArrayPool<byte>.Shared.Rent(64 * 1024);
-        try
-        {
-            int read;
-            while ((read = await source.ReadAsync(chunk.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
-            {
-                if (destination.Length + read > _maxResponseBytes)
-                {
-                    return false;
-                }
-
-                await destination.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-            }
-
-            return true;
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(chunk);
-        }
+        var detail = readResult.DeclaredContentLength is { } declared
+            ? $"declared {declared} bytes, exceeding the {_maxResponseBytes}-byte limit."
+            : $"exceeded the {_maxResponseBytes}-byte limit.";
+        throw new ReplicaSyncException(
+            $"Replica sync HTTP response from '{url}' {detail}",
+            response.StatusCode,
+            serverErrorCode: null);
     }
 
     private static bool HasExceededTransferLimit(JsonElement root)

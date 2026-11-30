@@ -165,12 +165,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>
-    /// Registers the Honua <c>/sharing/rest</c> Portal facade client with the DI container.
-    /// Mutable Portal token state acquired via <see cref="IHonuaPortalClient.GenerateTokenAsync"/>
-    /// or <see cref="IHonuaPortalClient.SetToken"/> is stored in a scoped token holder so it is
-    /// shared across resolutions within the same DI scope without leaking across user scopes.
-    /// </summary>
+    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client with a scoped token holder and resilient FeatureServer handler.</summary>
     public static IServiceCollection AddHonuaPortal(
         this IServiceCollection services,
         Action<HonuaPortalClientOptions> configure)

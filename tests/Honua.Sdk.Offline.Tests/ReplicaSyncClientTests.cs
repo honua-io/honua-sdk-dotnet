@@ -786,6 +786,43 @@ public sealed class ReplicaSyncClientTests
         Assert.Contains("24-byte limit", ex.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ExtractChangesAsync_StalledBody_HonorsHttpClientTimeout()
+    {
+        var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new StallingStream()),
+        }));
+        using var http = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://api.honua.test"),
+            Timeout = TimeSpan.FromMilliseconds(100),
+        };
+        var client = new ReplicaSyncClient(http);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ExtractChangesAsync("assets", "rep"));
+    }
+
+    private sealed class StallingStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
+    }
+
     private static (long ObjectId, string Name) ReadFeatureName(string featureJson)
     {
         using var feature = JsonDocument.Parse(featureJson);

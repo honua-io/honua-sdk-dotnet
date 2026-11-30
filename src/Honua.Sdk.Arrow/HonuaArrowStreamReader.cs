@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Buffers;
 using System.Runtime.CompilerServices;
 using Apache.Arrow;
 using Apache.Arrow.Ipc;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Arrow.Internal;
 
 namespace Honua.Sdk.Arrow;
@@ -85,7 +85,13 @@ public static class HonuaArrowStreamReader
 
         if (headerLength == ArrowFileMagic.Length && header.AsSpan().SequenceEqual(ArrowFileMagic))
         {
-            await foreach (var batch in ReadArrowFileBatchesAsync(stream, header, maxBytes, cancellationToken).ConfigureAwait(false))
+            using var prefixedFile = stream.CanSeek ? null : new PrefixedReadStream(stream, header, headerLength);
+            if (stream.CanSeek)
+            {
+                stream.Position -= header.Length;
+            }
+
+            await foreach (var batch in ReadArrowFileBatchesAsync(prefixedFile ?? stream, maxBytes, cancellationToken).ConfigureAwait(false))
             {
                 yield return batch;
             }
@@ -103,20 +109,20 @@ public static class HonuaArrowStreamReader
 
     private static async IAsyncEnumerable<RecordBatch> ReadArrowFileBatchesAsync(
         Stream stream,
-        byte[] header,
         long maxBytes,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        Stream seekable;
         MemoryStream? ownedBuffer = null;
+        Stream seekable;
         if (stream.CanSeek)
         {
-            stream.Position -= header.Length;
             seekable = stream;
         }
         else
         {
-            ownedBuffer = await BufferArrowFileAsync(stream, header, maxBytes, cancellationToken).ConfigureAwait(false);
+            ownedBuffer = await BoundedHttpContentReader.TryCopyToMemoryAsync(stream, maxBytes, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidDataException($"Arrow IPC file payload exceeded the configured {maxBytes}-byte buffering limit.");
             seekable = ownedBuffer;
         }
 
@@ -136,59 +142,6 @@ public static class HonuaArrowStreamReader
             {
                 await ownedBuffer.DisposeAsync().ConfigureAwait(false);
             }
-        }
-    }
-
-    private static async Task<MemoryStream> BufferArrowFileAsync(
-        Stream stream,
-        byte[] header,
-        long maxBytes,
-        CancellationToken cancellationToken)
-    {
-        if (header.Length > maxBytes)
-        {
-            throw new InvalidDataException($"Arrow IPC file payload exceeds the configured {maxBytes}-byte buffering limit.");
-        }
-
-        var buffered = new MemoryStream();
-        try
-        {
-            await buffered.WriteAsync(header, cancellationToken).ConfigureAwait(false);
-            await CopyBoundedAsync(stream, buffered, maxBytes, cancellationToken).ConfigureAwait(false);
-            buffered.Position = 0;
-            return buffered;
-        }
-        catch
-        {
-            await buffered.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-    }
-
-    private static async Task CopyBoundedAsync(
-        Stream source,
-        MemoryStream destination,
-        long maxBytes,
-        CancellationToken cancellationToken)
-    {
-        var chunk = ArrayPool<byte>.Shared.Rent(64 * 1024);
-        try
-        {
-            int read;
-            while ((read = await source.ReadAsync(chunk.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
-            {
-                if (destination.Length + read > maxBytes)
-                {
-                    throw new InvalidDataException(
-                        $"Arrow IPC file payload exceeded the configured {maxBytes}-byte buffering limit.");
-                }
-
-                await destination.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-            }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(chunk);
         }
     }
 
