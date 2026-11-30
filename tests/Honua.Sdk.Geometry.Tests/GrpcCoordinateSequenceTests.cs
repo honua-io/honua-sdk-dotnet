@@ -8,6 +8,7 @@ using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Geometry.Tests;
 
+#pragma warning disable CS0618 // Intentionally exercises deprecated Honua.Sdk.Geometry.GrpcGeometryConverter for 5.x backward compatibility until 6.0.0 removal.
 public class GrpcCoordinateSequenceTests
 {
     private static readonly GeometryFactory Factory =

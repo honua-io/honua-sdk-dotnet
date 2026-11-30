@@ -152,11 +152,13 @@ internal static class HonuaSceneAccessEnvelopeParser
             throw new InvalidOperationException("Scene access envelope must include a non-empty 'assetScopes' array.");
         }
 
-        var endpointIsHttps = endpointUrl.IsAbsoluteUri &&
-            string.Equals(endpointUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        var schemePolicy = endpointUrl.IsAbsoluteUri &&
+            string.Equals(endpointUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            ? ScopeSchemePolicy.RequireHttps
+            : ScopeSchemePolicy.AllowHttpOrHttps;
 
         var scopes = scopesElement.EnumerateArray()
-            .Select(item => ParseSingleScope(item, endpointIsHttps))
+            .Select(item => ParseSingleScope(item, schemePolicy))
             .ToArray();
 
         if (scopes.Length == 0)
@@ -167,7 +169,7 @@ internal static class HonuaSceneAccessEnvelopeParser
         return scopes;
     }
 
-    private static HonuaSceneAssetScope ParseSingleScope(JsonElement element, bool endpointIsHttps)
+    private static HonuaSceneAssetScope ParseSingleScope(JsonElement element, ScopeSchemePolicy schemePolicy)
     {
         var obj = HonuaSceneCatalogJsonParser.RequireObject(
             element,
@@ -180,7 +182,8 @@ internal static class HonuaSceneAccessEnvelopeParser
             throw new InvalidOperationException($"Unsupported asset scope scheme '{rawScheme}'.");
         }
 
-        if (endpointIsHttps && !string.Equals(scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+        if (schemePolicy == ScopeSchemePolicy.RequireHttps &&
+            !string.Equals(scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
         {
             throw new InvalidOperationException("Asset scope cannot downgrade an HTTPS scene endpoint to HTTP.");
         }
@@ -346,4 +349,10 @@ internal static class HonuaSceneAccessEnvelopeParser
     private static bool IsValidQueryParameterName(string name)
         => !string.IsNullOrEmpty(name) &&
             !name.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c is '=' or '&' or '?' or '#');
+
+    private enum ScopeSchemePolicy
+    {
+        AllowHttpOrHttps,
+        RequireHttps,
+    }
 }

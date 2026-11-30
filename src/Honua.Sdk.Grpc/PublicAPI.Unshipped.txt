@@ -1,4 +1,5 @@
 #nullable enable
+Honua.Sdk.Grpc.GrpcGeometryConverter
 Honua.Sdk.Grpc.HonuaGrpcClient.AbortAttachmentUploadAsync(Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.AbortAttachmentUploadResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.ApplyIdempotentEditsAsync(Honua.Sdk.Abstractions.Features.FeatureEditRequest! request, string! idempotencyKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Features.FeatureEditResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.ApplyServiceEditsAsync(Honua.Sdk.Grpc.Models.ApplyServiceEditsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.ApplyServiceEditsResponse!>!
@@ -12,6 +13,28 @@ Honua.Sdk.Grpc.HonuaGrpcClient.ListAttachmentsAsync(Honua.Sdk.Grpc.Models.ListAt
 Honua.Sdk.Grpc.HonuaGrpcClient.QueryRelatedRecordsAsync(Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.QueryRelatedRecordsResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.UploadAttachmentAsync(Honua.Sdk.Grpc.Models.UploadAttachmentRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.UploadAttachmentResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.UploadAttachmentChunkAsync(Honua.Sdk.Grpc.Models.UploadAttachmentChunkRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.UploadAttachmentChunkResponse!>!
+Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding
+Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding.CoordinateMessages = 0 -> Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding
+Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding.PackedOrdinates = 1 -> Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding
+Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding.QuantizedDelta = 2 -> Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.<Clone>$() -> Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions!
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.CoordinateTransform.get -> Geospatial.V1.CoordinateTransform?
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.CoordinateTransform.init -> void
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.Equals(Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions? other) -> bool
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.GeometryFactory.get -> NetTopologySuite.Geometries.GeometryFactory?
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.GeometryFactory.init -> void
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.HonuaGrpcGeometryReadOptions() -> void
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.SpatialReference.get -> Honua.Sdk.Geometry.HonuaSpatialReference?
+Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.SpatialReference.init -> void
+Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions
+Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.<Clone>$() -> Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions!
+Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.CoordinateEncoding.get -> Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding
+Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.CoordinateEncoding.init -> void
+Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.CoordinateTransform.get -> Geospatial.V1.CoordinateTransform?
+Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.CoordinateTransform.init -> void
+Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.Equals(Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions? other) -> bool
+Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.HonuaGrpcGeometryWriteOptions() -> void
 Honua.Sdk.Grpc.IHonuaGrpcFeatureClient
 Honua.Sdk.Grpc.IHonuaGrpcFeatureClient.AbortAttachmentUploadAsync(Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.AbortAttachmentUploadResponse!>!
 Honua.Sdk.Grpc.IHonuaGrpcFeatureClient.ApplyServiceEditsAsync(Honua.Sdk.Grpc.Models.ApplyServiceEditsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.ApplyServiceEditsResponse!>!
@@ -645,6 +668,12 @@ Honua.Sdk.Grpc.Models.UploadAttachmentResponse.Attachment.get -> Honua.Sdk.Grpc.
 Honua.Sdk.Grpc.Models.UploadAttachmentResponse.Attachment.init -> void
 Honua.Sdk.Grpc.Models.UploadAttachmentResponse.UploadAttachmentResponse() -> void
 override Honua.Sdk.Grpc.HonuaGrpcException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.GetHashCode() -> int
+override Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.ToString() -> string!
+override Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.GetHashCode() -> int
+override Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.ToString() -> string!
 override Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest.GetHashCode() -> int
 override Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest.ToString() -> string!
@@ -718,6 +747,16 @@ static Honua.Sdk.Grpc.Conversion.HonuaGrpcProtoConverter.ToProto(Honua.Sdk.Grpc.
 static Honua.Sdk.Grpc.Conversion.HonuaGrpcProtoConverter.ToProto(Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest! request) -> Geospatial.V1.QueryRelatedRecordsRequest!
 static Honua.Sdk.Grpc.Conversion.HonuaGrpcProtoConverter.ToProto(Honua.Sdk.Grpc.Models.UploadAttachmentChunkRequest! request) -> Geospatial.V1.UploadAttachmentChunkRequest!
 static Honua.Sdk.Grpc.Conversion.HonuaGrpcProtoConverter.ToProto(Honua.Sdk.Grpc.Models.UploadAttachmentRequest! request) -> Geospatial.V1.UploadAttachmentRequest!
+static Honua.Sdk.Grpc.GrpcGeometryConverter.ReadGeometry(Geospatial.V1.Geometry! geometry, Honua.Sdk.Geometry.HonuaSpatialReference? spatialReference = null, NetTopologySuite.Geometries.GeometryFactory? geometryFactory = null) -> NetTopologySuite.Geometries.Geometry!
+static Honua.Sdk.Grpc.GrpcGeometryConverter.ReadGeometry(Geospatial.V1.Geometry! geometry, Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions! options) -> NetTopologySuite.Geometries.Geometry!
+static Honua.Sdk.Grpc.GrpcGeometryConverter.ReadSpatialReference(Geospatial.V1.SpatialReference? spatialReference) -> Honua.Sdk.Geometry.HonuaSpatialReference?
+static Honua.Sdk.Grpc.GrpcGeometryConverter.WriteGeometry(NetTopologySuite.Geometries.Geometry! geometry) -> Geospatial.V1.Geometry!
+static Honua.Sdk.Grpc.GrpcGeometryConverter.WriteGeometry(NetTopologySuite.Geometries.Geometry! geometry, Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions! options) -> Geospatial.V1.Geometry!
+static Honua.Sdk.Grpc.GrpcGeometryConverter.WriteSpatialReference(Honua.Sdk.Geometry.HonuaSpatialReference? spatialReference) -> Geospatial.V1.SpatialReference?
+static Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.operator !=(Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions? left, Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions? right) -> bool
+static Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions.operator ==(Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions? left, Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions? right) -> bool
+static Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.operator !=(Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions? left, Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions? right) -> bool
+static Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.operator ==(Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions? left, Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions? right) -> bool
 static Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest.operator !=(Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest? left, Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest? right) -> bool
 static Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest.operator ==(Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest? left, Honua.Sdk.Grpc.Models.AbortAttachmentUploadRequest? right) -> bool
 static Honua.Sdk.Grpc.Models.ApplyServiceEditsRequest.operator !=(Honua.Sdk.Grpc.Models.ApplyServiceEditsRequest? left, Honua.Sdk.Grpc.Models.ApplyServiceEditsRequest? right) -> bool

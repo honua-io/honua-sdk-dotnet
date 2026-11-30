@@ -16,27 +16,8 @@ public sealed class HonuaSceneAssetSessionTests
     {
         var acquisitions = new List<(HttpMethod Method, Uri? Uri, string? AuthHeader)>();
         var assetCalls = new List<(HttpMethod Method, Uri? Uri, string? SceneToken, string? Range)>();
-
-        var discoveryHandler = new RecordingHandler((request, _) =>
-        {
-            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
-            if (request.Method == HttpMethod.Get && path == "/api/scenes/protected-campus/resolve")
-            {
-                return Task.FromResult(JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json")));
-            }
-
-            acquisitions.Add((request.Method, request.RequestUri, request.Headers.Authorization?.ToString()));
-            var envelope = ReadContractFixture("scene-access-envelope.v1.json")
-                .Replace("<opaque-token>", SecretToken, StringComparison.Ordinal);
-            return Task.FromResult(JsonResponse(envelope));
-        });
-
-        var assetHandler = new RecordingHandler((request, _) =>
-        {
-            request.Headers.TryGetValues("X-Honua-Token", out var tokens);
-            assetCalls.Add((request.Method, request.RequestUri, tokens?.FirstOrDefault(), request.Headers.Range?.ToString()));
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
-        });
+        var discoveryHandler = CreateProtectedDiscoveryHandler(acquisitions);
+        var assetHandler = CreateAssetRecordingHandler(assetCalls);
 
         var client = CreateClient(discoveryHandler, new HonuaSceneClientOptions
         {
@@ -46,26 +27,10 @@ public sealed class HonuaSceneAssetSessionTests
 
         var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
         var endpoint = resolution.SelectEndpoint(HonuaSceneEndpointFormats.ThreeDTiles)!;
-
-        using var session = client.CreateAssetSession(
-            resolution,
-            endpoint,
-            new HonuaSceneAssetSessionOptions
-            {
-                TimeProvider = new MutableTimeProvider(BaseNow),
-                AssetInnerHandler = assetHandler,
-            });
+        using var session = client.CreateAssetSession(resolution, endpoint, DefaultSessionOptions(assetHandler));
         var snapshot = await session.EnsureAccessAsync();
 
-        var acq = Assert.Single(acquisitions);
-        Assert.Equal(HttpMethod.Post, acq.Method);
-        Assert.Equal(new Uri("https://maps.example.test/scenes/protected-campus/access-envelope"), acq.Uri);
-        Assert.Equal("Bearer sdk-caller-bearer", acq.AuthHeader);
-
-        Assert.Equal(HonuaSceneAssetSessionStatus.Active, snapshot.Status);
-        Assert.Equal(HonuaSceneAccessSessionContractVersions.V202608V1, snapshot.ContractVersion);
-        Assert.Equal(HonuaSceneCredentialTransportKind.Header, snapshot.TransportKind);
-        Assert.Equal(["GET", "HEAD"], snapshot.AllowedMethods);
+        AssertAcquisitionAndSnapshot(acquisitions, snapshot);
 
         using var rootResp = await session.FetchAssetAsync(endpoint.Url);
         using var nestedResp = await session.FetchAssetAsync("nested/sub-tileset.json");
@@ -84,40 +49,10 @@ public sealed class HonuaSceneAssetSessionTests
     }
 
     [Fact]
-    public async Task OpenAssetSessionAsync_UsesCustomServerAffordanceUrl_AndQueryTransportStripsTokenFromReturnedRequest()
+    public async Task CreateAssetSession_UsesCustomServerAffordanceUrl_AndQueryTransportStripsTokenFromReturnedRequest()
     {
         Uri? actualPostUri = null;
-        const string customResolve = """
-            {
-              "sceneId": "protected-campus",
-              "servingFormat": "3d-tiles",
-              "contentKind": "mesh",
-              "endpoints": [
-                {
-                  "kind": "3d-tiles",
-                  "endpointFormat": "3d-tiles",
-                  "url": "https://maps.example.test/scenes/protected-campus/tileset.json",
-                  "requiresAuthentication": true,
-                  "accessSession": { "href": "https://maps.example.test/custom-auth/v2/issue?channel=native", "method": "POST" }
-                }
-              ],
-              "capabilities": ["3d-tiles"],
-              "auth": { "requiresAuthentication": true, "schemes": ["Bearer"] }
-            }
-            """;
-
-        var discoveryHandler = new RecordingHandler((request, _) =>
-        {
-            if (request.Method == HttpMethod.Get)
-            {
-                return Task.FromResult(JsonResponse(customResolve));
-            }
-
-            actualPostUri = request.RequestUri;
-            var envelope = ReadContractFixture("scene-access-envelope.v1.json")
-                .Replace("<opaque-token>", SecretToken, StringComparison.Ordinal);
-            return Task.FromResult(JsonResponse(envelope));
-        });
+        var discoveryHandler = CreateCustomAffordanceDiscoveryHandler(uri => actualPostUri = uri);
 
         Uri? wireUri = null;
         var assetHandler = new RecordingHandler((request, _) =>
@@ -153,24 +88,11 @@ public sealed class HonuaSceneAssetSessionTests
     [Fact]
     public async Task CopcProtectedEndpoint_AuthorizesHeadAndByteRangeRequestsThroughMessageHandler()
     {
-        const string copcEnvelope = """
-            {
-              "sceneId": "lidar-harbor",
-              "token": "secret-copc-token-1234",
-              "expiresAt": "2026-08-22T00:15:00+00:00",
-              "refreshAfter": "2026-08-22T00:07:30+00:00",
-              "allowedMethods": ["GET", "HEAD"],
-              "contractVersion": "2026-08-v1",
-              "transports": [{ "kind": "header", "name": "X-Honua-Token", "valueTemplate": "{token}", "preferred": true }],
-              "assetScopes": [{ "scheme": "https", "host": "maps.example.test", "port": 443, "pathPrefix": "/scenes/lidar-harbor/" }]
-            }
-            """;
-
         var seen = new List<(HttpMethod Method, string? Range, string? Token)>();
         var discoveryHandler = new RecordingHandler((request, _) =>
             Task.FromResult(JsonResponse(request.Method == HttpMethod.Get
                 ? ReadContractFixture("scene-resolve-copc.v1.json")
-                : copcEnvelope)));
+                : BuildEnvelopeJson("lidar-harbor", "secret-copc-token-1234", BaseNow, "/scenes/lidar-harbor/"))));
 
         var assetHandler = new RecordingHandler((request, _) =>
         {
@@ -184,14 +106,7 @@ public sealed class HonuaSceneAssetSessionTests
         var resolution = await client.ResolveSceneCatalogAsync("lidar-harbor");
         var copcEp = resolution.SelectEndpoint(HonuaSceneEndpointFormats.Copc)!;
 
-        using var session = client.CreateAssetSession(
-            resolution,
-            copcEp,
-            new HonuaSceneAssetSessionOptions
-            {
-                TimeProvider = new MutableTimeProvider(BaseNow),
-                AssetInnerHandler = assetHandler,
-            });
+        using var session = client.CreateAssetSession(resolution, copcEp, DefaultSessionOptions(assetHandler));
         await session.EnsureAccessAsync();
 
         using var httpClient = new HttpClient(session.CreateMessageHandler(assetHandler));
@@ -211,82 +126,164 @@ public sealed class HonuaSceneAssetSessionTests
     public async Task SingleFlightProactiveAndExplicitRefresh_DeduplicateAndHandleTransientVsUnauthorized()
     {
         var time = new MutableTimeProvider(BaseNow);
-        var mode = "ok";
-        var envelopeRequests = 0;
-        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        var handler = new RecordingHandler(async (request, ct) =>
-        {
-            if (request.Method == HttpMethod.Get)
-            {
-                return JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json"));
-            }
-
-            if (mode == "503")
-            {
-                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
-            }
-
-            if (mode == "401")
-            {
-                return new HttpResponseMessage(HttpStatusCode.Unauthorized)
-                {
-                    Content = new StringContent($$"""{"token":"{{SecretToken}}","title":"revoked"}""", Encoding.UTF8, "application/json"),
-                };
-            }
-
-            var call = Interlocked.Increment(ref envelopeRequests);
-            if (call == 2)
-            {
-                await gate.Task.WaitAsync(ct);
-            }
-
-            var expires = time.GetUtcNow().AddMinutes(15);
-            var refresh = time.GetUtcNow().AddMinutes(7);
-            var payload = $$"""
-                {
-                  "sceneId": "protected-campus",
-                  "token": "{{(call == 1 ? SecretToken : RotatedSecretToken)}}",
-                  "expiresAt": "{{expires:O}}",
-                  "refreshAfter": "{{refresh:O}}",
-                  "allowedMethods": ["GET", "HEAD"],
-                  "contractVersion": "2026-08-v1",
-                  "transports": [{ "kind": "header", "name": "X-Honua-Token", "valueTemplate": "{token}", "preferred": true }],
-                  "assetScopes": [{ "scheme": "https", "host": "maps.example.test", "port": 443, "pathPrefix": "/scenes/protected-campus/" }]
-                }
-                """;
-            return JsonResponse(payload);
-        });
-
-        var client = CreateClient(handler);
+        var state = new RefreshTestState();
+        var client = CreateClient(CreateRefreshHandler(time, state));
         var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+
         using var session = client.CreateAssetSession(
             resolution,
             resolution.Endpoints[0],
             new HonuaSceneAssetSessionOptions { TimeProvider = time });
         await session.EnsureAccessAsync();
 
-        // Advance past refreshAfter; concurrent callers share one in-flight refresh.
         time.Advance(TimeSpan.FromMinutes(8));
         var t1 = session.EnsureAccessAsync();
         var t2 = session.EnsureAccessAsync();
-        gate.SetResult();
+        state.Gate.SetResult();
         var results = await Task.WhenAll(t1, t2);
-        Assert.Equal(2, envelopeRequests);
+        Assert.Equal(2, state.EnvelopeRequests);
         Assert.All(results, snap => Assert.Equal(2, snap.Generation));
 
-        // Transient 503 during proactive refresh retains existing unexpired envelope.
         time.Advance(TimeSpan.FromMinutes(8));
-        mode = "503";
+        state.Mode = "503";
         var kept = await session.EnsureAccessAsync();
         Assert.Equal(HonuaSceneAssetSessionStatus.Active, kept.Status);
         Assert.Equal(2, kept.Generation);
 
-        // Unauthorized 401 invalidates active session and scrubs response body.
-        mode = "401";
+        state.Mode = "401";
         var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.RefreshAccessAsync());
         Assert.Equal(HttpStatusCode.Unauthorized, ex.StatusCode);
         Assert.Equal(HonuaSceneAssetSessionStatus.Expired, session.GetSnapshot().Status);
         Assert.DoesNotContain(SecretToken, ex.ResponseBody ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    private static HonuaSceneAssetSessionOptions DefaultSessionOptions(HttpMessageHandler assetHandler) => new()
+    {
+        TimeProvider = new MutableTimeProvider(BaseNow),
+        AssetInnerHandler = assetHandler,
+    };
+
+    private static RecordingHandler CreateProtectedDiscoveryHandler(
+        List<(HttpMethod Method, Uri? Uri, string? AuthHeader)> acquisitions) => new((request, _) =>
+    {
+        var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+        if (request.Method == HttpMethod.Get && path == "/api/scenes/protected-campus/resolve")
+        {
+            return Task.FromResult(JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json")));
+        }
+
+        acquisitions.Add((request.Method, request.RequestUri, request.Headers.Authorization?.ToString()));
+        var envelope = ReadContractFixture("scene-access-envelope.v1.json")
+            .Replace("<opaque-token>", SecretToken, StringComparison.Ordinal);
+        return Task.FromResult(JsonResponse(envelope));
+    });
+
+    private static RecordingHandler CreateAssetRecordingHandler(
+        List<(HttpMethod Method, Uri? Uri, string? SceneToken, string? Range)> assetCalls) => new((request, _) =>
+    {
+        request.Headers.TryGetValues("X-Honua-Token", out var tokens);
+        assetCalls.Add((request.Method, request.RequestUri, tokens?.FirstOrDefault(), request.Headers.Range?.ToString()));
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+    });
+
+    private static void AssertAcquisitionAndSnapshot(
+        List<(HttpMethod Method, Uri? Uri, string? AuthHeader)> acquisitions,
+        HonuaSceneAssetSessionSnapshot snapshot)
+    {
+        var acq = Assert.Single(acquisitions);
+        Assert.Equal(HttpMethod.Post, acq.Method);
+        Assert.Equal(new Uri("https://maps.example.test/scenes/protected-campus/access-envelope"), acq.Uri);
+        Assert.Equal("Bearer sdk-caller-bearer", acq.AuthHeader);
+        Assert.Equal(HonuaSceneAssetSessionStatus.Active, snapshot.Status);
+        Assert.Equal(HonuaSceneAccessSessionContractVersions.V202608V1, snapshot.ContractVersion);
+        Assert.Equal(HonuaSceneCredentialTransportKind.Header, snapshot.TransportKind);
+        Assert.Equal(["GET", "HEAD"], snapshot.AllowedMethods);
+    }
+
+    private static RecordingHandler CreateCustomAffordanceDiscoveryHandler(Action<Uri?> onPost)
+    {
+        const string customResolve = """
+            {
+              "sceneId": "protected-campus",
+              "servingFormat": "3d-tiles",
+              "contentKind": "mesh",
+              "endpoints": [
+                {
+                  "kind": "3d-tiles",
+                  "endpointFormat": "3d-tiles",
+                  "url": "https://maps.example.test/scenes/protected-campus/tileset.json",
+                  "requiresAuthentication": true,
+                  "accessSession": { "href": "https://maps.example.test/custom-auth/v2/issue?channel=native", "method": "POST" }
+                }
+              ],
+              "capabilities": ["3d-tiles"],
+              "auth": { "requiresAuthentication": true, "schemes": ["Bearer"] }
+            }
+            """;
+
+        return new RecordingHandler((request, _) =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return Task.FromResult(JsonResponse(customResolve));
+            }
+
+            onPost(request.RequestUri);
+            var envelope = ReadContractFixture("scene-access-envelope.v1.json")
+                .Replace("<opaque-token>", SecretToken, StringComparison.Ordinal);
+            return Task.FromResult(JsonResponse(envelope));
+        });
+    }
+
+    private static RecordingHandler CreateRefreshHandler(MutableTimeProvider time, RefreshTestState state) => new(async (request, ct) =>
+    {
+        if (request.Method == HttpMethod.Get)
+        {
+            return JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json"));
+        }
+
+        if (state.Mode == "503")
+        {
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }
+
+        if (state.Mode == "401")
+        {
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent($$"""{"token":"{{SecretToken}}","title":"revoked"}""", Encoding.UTF8, "application/json"),
+            };
+        }
+
+        var call = Interlocked.Increment(ref state.EnvelopeRequests);
+        if (call == 2)
+        {
+            await state.Gate.Task.WaitAsync(ct);
+        }
+
+        var token = call == 1 ? SecretToken : RotatedSecretToken;
+        return JsonResponse(BuildEnvelopeJson("protected-campus", token, time.GetUtcNow(), "/scenes/protected-campus/"));
+    });
+
+    private static string BuildEnvelopeJson(string sceneId, string token, DateTimeOffset now, string pathPrefix) => $$"""
+        {
+          "sceneId": "{{sceneId}}",
+          "token": "{{token}}",
+          "expiresAt": "{{now.AddMinutes(15):O}}",
+          "refreshAfter": "{{now.AddMinutes(7):O}}",
+          "allowedMethods": ["GET", "HEAD"],
+          "contractVersion": "2026-08-v1",
+          "transports": [{ "kind": "header", "name": "X-Honua-Token", "valueTemplate": "{token}", "preferred": true }],
+          "assetScopes": [{ "scheme": "https", "host": "maps.example.test", "port": 443, "pathPrefix": "{{pathPrefix}}" }]
+        }
+        """;
+
+    private sealed class RefreshTestState
+    {
+        public string Mode { get; set; } = "ok";
+
+        public int EnvelopeRequests;
+
+        public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

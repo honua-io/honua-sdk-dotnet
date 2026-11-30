@@ -48,6 +48,7 @@ public sealed partial class HonuaSceneAssetSession : IDisposable
 
         if (binding.Options.AssetInnerHandler is not null)
         {
+            ValidateInnerHandler(binding.Options.AssetInnerHandler);
             _defaultInvoker = new HttpMessageInvoker(binding.Options.AssetInnerHandler, disposeHandler: false);
             return;
         }
@@ -142,6 +143,11 @@ public sealed partial class HonuaSceneAssetSession : IDisposable
     public HttpMessageHandler CreateMessageHandler(HttpMessageHandler? innerHandler = null)
     {
         EnsureNotDisposed();
+        if (innerHandler is not null)
+        {
+            ValidateInnerHandler(innerHandler);
+        }
+
         return new HonuaSceneAssetMessageHandler(this, innerHandler);
     }
 
@@ -175,6 +181,15 @@ public sealed partial class HonuaSceneAssetSession : IDisposable
         _ownedHandler?.Dispose();
     }
 
+    internal async Task<HttpResponseMessage> SendWithHandlerAsync(
+        HttpRequestMessage request,
+        HttpMessageHandler innerHandler,
+        CancellationToken cancellationToken)
+    {
+        using var invoker = new HttpMessageInvoker(innerHandler, disposeHandler: false);
+        return await SendWithInvokerAsync(request, invoker, cancellationToken).ConfigureAwait(false);
+    }
+
     internal async Task<HttpResponseMessage> SendWithInvokerAsync(
         HttpRequestMessage request,
         HttpMessageInvoker invoker,
@@ -184,11 +199,13 @@ public sealed partial class HonuaSceneAssetSession : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
 
         var initialTarget = ResolveRequestUri(request.RequestUri);
+        var bufferedContent = await HonuaSceneAssetDispatcher.BufferContentAsync(request.Content, cancellationToken)
+            .ConfigureAwait(false);
         var envelope = await AcquireOrReuseEnvelopeAsync(RefreshMode.Proactive, expectedGeneration: null, cancellationToken)
             .ConfigureAwait(false);
 
         var firstAttempt = await _dispatcher.ExecuteWithRedirectsAsync(
-            new AssetDispatchContext(request, initialTarget, envelope, invoker),
+            new AssetDispatchContext(request, initialTarget, bufferedContent, envelope, invoker),
             EnsureNotDisposed,
             cancellationToken).ConfigureAwait(false);
 
@@ -202,39 +219,40 @@ public sealed partial class HonuaSceneAssetSession : IDisposable
         var refreshed = await AcquireOrReuseEnvelopeAsync(RefreshMode.Forced, envelope.Generation, cancellationToken)
             .ConfigureAwait(false);
         var retryAttempt = await _dispatcher.ExecuteWithRedirectsAsync(
-            new AssetDispatchContext(request, initialTarget, refreshed, invoker),
+            new AssetDispatchContext(request, initialTarget, bufferedContent, refreshed, invoker),
             EnsureNotDisposed,
             cancellationToken).ConfigureAwait(false);
 
         return retryAttempt.Response;
     }
 
+    private static void ValidateInnerHandler(HttpMessageHandler handler)
+    {
+        HttpMessageHandler? current = handler;
+        while (current is not null)
+        {
+            if (current is SocketsHttpHandler { AllowAutoRedirect: true } or HttpClientHandler { AllowAutoRedirect: true })
+            {
+                throw new HonuaSceneException(
+                    "Supplied scene asset HTTP handlers must disable AllowAutoRedirect so redirects cannot bypass credential scope validation.");
+            }
+
+            current = current is DelegatingHandler delegating ? delegating.InnerHandler : null;
+        }
+    }
+
     private sealed class HonuaSceneAssetMessageHandler(
         HonuaSceneAssetSession session,
         HttpMessageHandler? innerHandler) : HttpMessageHandler
     {
-        private readonly HttpMessageInvoker? _overrideInvoker = innerHandler is not null
-            ? new HttpMessageInvoker(innerHandler, disposeHandler: false)
-            : null;
-
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(request);
-            return _overrideInvoker is not null
-                ? session.SendWithInvokerAsync(request, _overrideInvoker, cancellationToken)
+            return innerHandler is not null
+                ? session.SendWithHandlerAsync(request, innerHandler, cancellationToken)
                 : session.SendAsync(request, cancellationToken);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                _overrideInvoker?.Dispose();
-            }
-
-            base.Dispose(disposing);
         }
     }
 }

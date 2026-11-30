@@ -7,6 +7,7 @@ using Proto = Geospatial.V1;
 namespace Honua.Sdk.Geometry;
 
 /// <summary>Coordinate sequence wire encodings supported by Geospatial gRPC.</summary>
+[Obsolete("Use Honua.Sdk.Grpc.HonuaGrpcCoordinateEncoding instead. This type and the Geospatial.Grpc dependency on Honua.Sdk.Geometry will be removed in 6.0.0.")]
 public enum HonuaGrpcCoordinateEncoding
 {
     /// <summary>Per-vertex Coordinate submessages.</summary>
@@ -20,6 +21,7 @@ public enum HonuaGrpcCoordinateEncoding
 }
 
 /// <summary>Options controlling how Geospatial gRPC geometry messages are decoded.</summary>
+[Obsolete("Use Honua.Sdk.Grpc.HonuaGrpcGeometryReadOptions instead. This type and the Geospatial.Grpc dependency on Honua.Sdk.Geometry will be removed in 6.0.0.")]
 public sealed record HonuaGrpcGeometryReadOptions
 {
     /// <summary>Optional spatial reference used to set the geometry SRID.</summary>
@@ -33,6 +35,7 @@ public sealed record HonuaGrpcGeometryReadOptions
 }
 
 /// <summary>Options controlling how NetTopologySuite geometries are encoded as Geospatial gRPC messages.</summary>
+[Obsolete("Use Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions instead. This type and the Geospatial.Grpc dependency on Honua.Sdk.Geometry will be removed in 6.0.0.")]
 public sealed record HonuaGrpcGeometryWriteOptions
 {
     /// <summary>Coordinate sequence wire encoding to emit for paths and rings.</summary>

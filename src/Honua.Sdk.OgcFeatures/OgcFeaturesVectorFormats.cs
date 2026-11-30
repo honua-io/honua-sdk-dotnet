@@ -40,7 +40,10 @@ public static class OgcFeaturesVectorFormats
         OgcFeaturesFormat.Html => throw new NotSupportedException("HTML item output is not a typed vector payload."),
         OgcFeaturesFormat.Csv => throw new NotSupportedException("CSV vector payload parsing is not implemented by this SDK."),
         OgcFeaturesFormat.FlatGeobuf => throw new NotSupportedException("FlatGeobuf vector payload parsing is not implemented by this SDK."),
-        OgcFeaturesFormat.Parquet => throw new NotSupportedException("Parquet vector payload parsing is not implemented by this SDK."),
+        OgcFeaturesFormat.Parquet => throw new NotSupportedException(
+            "GeoParquet payloads are stream-only in this SDK. Use IHonuaOgcFeaturesClient.GetItemsStreamAsync(..., OgcFeaturesFormat.Parquet) or GetItemsRawAsync and decode with your chosen Parquet/Arrow reader."),
+        OgcFeaturesFormat.Arrow => throw new NotSupportedException(
+            "Arrow IPC payloads are stream-only in this SDK. Use IHonuaOgcFeaturesClient.GetItemsStreamAsync(..., OgcFeaturesFormat.Arrow) or GetItemsRawAsync and decode with your chosen Arrow reader."),
         _ => throw new NotSupportedException($"OGC API Features format '{format}' is not supported by typed vector queries.")
     };
 }

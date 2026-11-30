@@ -78,7 +78,7 @@ internal static class HonuaSceneCatalogJsonParser
             }
 
             var endpoints = endpointsElement.EnumerateArray()
-                .Select(item => ParseResolvedEndpoint(item, auth.RequiresAuthentication))
+                .Select(item => ParseResolvedEndpoint(item, auth))
                 .ToArray();
 
             return new HonuaSceneCatalogResolution
@@ -115,7 +115,7 @@ internal static class HonuaSceneCatalogJsonParser
         };
     }
 
-    private static HonuaSceneResolvedEndpoint ParseResolvedEndpoint(JsonElement element, bool inheritedRequiresAuth)
+    private static HonuaSceneResolvedEndpoint ParseResolvedEndpoint(JsonElement element, HonuaSceneAuthRequirements inheritedAuth)
     {
         var obj = RequireObject(element, "Resolved scene endpoint entries must be JSON objects.");
         var kind = GetRequiredString(obj, "kind", "Resolved scene endpoint is missing 'kind'.");
@@ -129,7 +129,7 @@ internal static class HonuaSceneCatalogJsonParser
             Url = url,
             MediaType = GetOptionalString(obj, "mediaType"),
             Format = GetOptionalString(obj, "format"),
-            RequiresAuthentication = GetBool(obj, "requiresAuthentication") ?? inheritedRequiresAuth,
+            RequiresAuthentication = GetBool(obj, "requiresAuthentication") ?? inheritedAuth.RequiresAuthentication,
             AccessSession = ParseAccessSessionAffordance(obj),
         };
     }

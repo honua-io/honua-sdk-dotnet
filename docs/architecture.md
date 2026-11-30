@@ -97,13 +97,23 @@ per-package `AddHonua*` extensions remain available unchanged.
 
 ### Protocol dependency boundary
 
-`Honua.Sdk.Geometry` currently retains the public `GrpcGeometryConverter` and
-therefore a transitive `Geospatial.Grpc` dependency throughout the 1.x line.
-Removing or relocating that public type would be a binary breaking change. For
-2.0, move the converter to `Honua.Sdk.Grpc` or a dedicated Geometry.Grpc adapter
-so the base Geometry package remains protocol-neutral. Applications should
-avoid introducing new direct dependencies on `GrpcGeometryConverter` when a
-transport-specific adapter can own the conversion instead.
+`Honua.Sdk.Grpc` is the canonical home for gRPC geometry conversion:
+`Honua.Sdk.Grpc.GrpcGeometryConverter`, `HonuaGrpcCoordinateEncoding`,
+`HonuaGrpcGeometryReadOptions`, and `HonuaGrpcGeometryWriteOptions`.
+
+For 5.x binary compatibility, `Honua.Sdk.Geometry` temporarily retains its
+legacy copies of those types marked `[Obsolete]` alongside its transitive
+`Geospatial.Grpc` package reference. Removing them inside a 5.x minor release
+would fail binary API compatibility.
+
+**6.0.0 removal plan:** In the `6.0.0` major release, remove the obsolete
+`Honua.Sdk.Geometry.GrpcGeometryConverter`, `HonuaGrpcCoordinateEncoding`,
+`HonuaGrpcGeometryReadOptions`, and `HonuaGrpcGeometryWriteOptions` types and
+drop the `Geospatial.Grpc` package reference from `Honua.Sdk.Geometry` so the
+base geometry package is completely protocol-neutral (see
+[migration-2.0.md](migration-2.0.md#grpc-geometry-converter-boundary-600)).
+Applications and SDK callers should use `Honua.Sdk.Grpc.GrpcGeometryConverter`
+exclusively.
 
 - Feature protocol clients also implement the shared
   `IHonuaFeatureQueryClient` / `IHonuaFeatureEditClient` /

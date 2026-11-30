@@ -8,7 +8,7 @@ namespace Honua.Sdk.Scenes;
 
 internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetSessionOptions options)
 {
-    private static readonly string[] RedirectSensitiveHeaders =
+    private static readonly string[] AmbientSensitiveHeaders =
     [
         "Authorization",
         "X-API-Key",
@@ -16,6 +16,22 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
         "Cookie",
         "Proxy-Authorization",
     ];
+
+    public static async Task<BufferedRequestContent?> BufferContentAsync(
+        HttpContent? content,
+        CancellationToken cancellationToken)
+    {
+        if (content is null)
+        {
+            return null;
+        }
+
+        var payload = await content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var headers = content.Headers
+            .Select(header => new KeyValuePair<string, string[]>(header.Key, header.Value.ToArray()))
+            .ToArray();
+        return new BufferedRequestContent(payload, headers);
+    }
 
     public async Task<AssetHopOutcome> ExecuteWithRedirectsAsync(
         AssetDispatchContext context,
@@ -31,27 +47,25 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             cancellationToken.ThrowIfCancellationRequested();
 
             var hopRequest = new HopEvaluation(currentUri, currentMethod, hop);
-            var (cleanTarget, isInScope) = EvaluateHopTarget(hopRequest, context.Envelope);
+            var target = EvaluateHopTarget(hopRequest, context.Envelope);
 
-            using var wireRequest = BuildWireRequest(context.CallerRequest, hopRequest, cleanTarget, context.Envelope, isInScope);
+            using var wireRequest = BuildWireRequest(new WireRequestPlan(context, hopRequest, target));
             var response = await SendWireRequestAsync(context.Invoker, wireRequest, context.Envelope.Token, cancellationToken)
                 .ConfigureAwait(false);
 
             if (!IsRedirectStatus(response.StatusCode))
             {
-                response.RequestMessage = CreateSanitizedRequestMessage(wireRequest, cleanTarget, context.Envelope);
-                return new AssetHopOutcome(response, isInScope);
+                response.RequestMessage = CreateSanitizedRequestMessage(wireRequest, target.CleanTarget, context.Envelope);
+                return new AssetHopOutcome(response, target.IsInScope);
             }
 
-            (currentUri, currentMethod) = AdvanceRedirectHop(response, cleanTarget, hopRequest);
+            (currentUri, currentMethod) = AdvanceRedirectHop(response, target.CleanTarget, hopRequest);
         }
 
         throw new HonuaSceneException($"Scene '{sceneId}' exceeded the maximum redirect limit ({options.MaxRedirects}).");
     }
 
-    private (Uri CleanTarget, bool IsInScope) EvaluateHopTarget(
-        HopEvaluation hop,
-        SceneAccessEnvelopeState envelope)
+    private EvaluatedHopTarget EvaluateHopTarget(HopEvaluation hop, SceneAccessEnvelopeState envelope)
     {
         var isCanonical = HonuaSceneUriSecurity.TryCanonicalizeTargetUri(hop.TargetUri, out var canonical) && canonical is not null;
         var cleanTarget = isCanonical
@@ -67,7 +81,7 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
                     $"HTTP method '{hop.Method.Method}' is not permitted by the scene access envelope for scene '{sceneId}'.");
             }
 
-            return (cleanTarget!, true);
+            return new EvaluatedHopTarget(cleanTarget!, ScopeDecision.Authorized);
         }
 
         if (!options.AllowUnauthenticatedOutOfScopeRequests)
@@ -79,39 +93,64 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
         }
 
         return cleanTarget is not null
-            ? (cleanTarget, false)
+            ? new EvaluatedHopTarget(cleanTarget, ScopeDecision.UnauthenticatedOutOfScope)
             : throw new HonuaSceneException($"Target URI for scene '{sceneId}' is not a valid credential-free HTTP(S) asset URI.");
     }
 
-    private static HttpRequestMessage BuildWireRequest(
-        HttpRequestMessage callerRequest,
-        HopEvaluation hop,
-        Uri cleanTarget,
-        SceneAccessEnvelopeState envelope,
-        bool isInScope)
-    {
-        var dropContent = hop.IsRedirect && hop.Method == HttpMethod.Get && callerRequest.Method != HttpMethod.Get;
-        var wireRequest = new HttpRequestMessage(hop.Method, cleanTarget)
-        {
-            Version = callerRequest.Version,
-            VersionPolicy = callerRequest.VersionPolicy,
-            Content = dropContent ? null : callerRequest.Content,
-        };
+    private static HttpRequestMessage BuildWireRequest(WireRequestPlan plan)
+        => plan.Target.Decision == ScopeDecision.Authorized
+            ? BuildAuthorizedWireRequest(plan)
+            : BuildUnauthenticatedWireRequest(plan);
 
-        foreach (var header in callerRequest.Headers)
+    private static HttpRequestMessage BuildAuthorizedWireRequest(WireRequestPlan plan)
+    {
+        var wireRequest = CreateBaseWireRequest(plan);
+        var stripAmbient = plan.Hop.IsRedirect;
+        CopyFilteredHeaders(plan.Context.CallerRequest, wireRequest, plan.Context.Envelope, stripAmbient
+            ? HeaderFilterMode.StripAllCredentials
+            : HeaderFilterMode.StripSceneTransportsOnly);
+        AttachCredential(wireRequest, plan.Target.CleanTarget, plan.Context.Envelope);
+        return wireRequest;
+    }
+
+    private static HttpRequestMessage BuildUnauthenticatedWireRequest(WireRequestPlan plan)
+    {
+        var wireRequest = CreateBaseWireRequest(plan);
+        CopyFilteredHeaders(plan.Context.CallerRequest, wireRequest, plan.Context.Envelope, HeaderFilterMode.StripAllCredentials);
+        return wireRequest;
+    }
+
+    private static HttpRequestMessage CreateBaseWireRequest(WireRequestPlan plan)
+    {
+        var dropContent = plan.Hop.IsRedirect &&
+            plan.Hop.Method == HttpMethod.Get &&
+            plan.Context.CallerRequest.Method != HttpMethod.Get;
+
+        return new HttpRequestMessage(plan.Hop.Method, plan.Target.CleanTarget)
         {
-            if (!IsCredentialHeader(header.Key, envelope, hop.IsRedirect))
+            Version = plan.Context.CallerRequest.Version,
+            VersionPolicy = plan.Context.CallerRequest.VersionPolicy,
+            Content = dropContent ? null : plan.Context.BufferedContent?.CreateCopy(),
+        };
+    }
+
+    private static void CopyFilteredHeaders(
+        HttpRequestMessage source,
+        HttpRequestMessage destination,
+        SceneAccessEnvelopeState envelope,
+        HeaderFilterMode filterMode)
+    {
+        foreach (var header in source.Headers)
+        {
+            var excluded = filterMode == HeaderFilterMode.StripAllCredentials
+                ? IsAnySensitiveHeader(header.Key, envelope)
+                : IsSceneTransportHeader(header.Key, envelope);
+
+            if (!excluded)
             {
-                wireRequest.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                destination.Headers.TryAddWithoutValidation(header.Key, header.Value);
             }
         }
-
-        if (isInScope)
-        {
-            AttachCredential(wireRequest, cleanTarget, envelope);
-        }
-
-        return wireRequest;
     }
 
     private static async Task<HttpResponseMessage> SendWireRequestAsync(
@@ -198,30 +237,16 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             VersionPolicy = wireRequest.VersionPolicy,
         };
 
-        foreach (var header in wireRequest.Headers)
-        {
-            if (!IsCredentialHeader(header.Key, envelope, stripAmbientAuthHeaders: false))
-            {
-                sanitized.Headers.TryAddWithoutValidation(header.Key, header.Value);
-            }
-        }
-
+        CopyFilteredHeaders(wireRequest, sanitized, envelope, HeaderFilterMode.StripSceneTransportsOnly);
         return sanitized;
     }
 
-    private static bool IsCredentialHeader(
-        string headerName,
-        SceneAccessEnvelopeState envelope,
-        bool stripAmbientAuthHeaders)
-    {
-        if (envelope.AllTransportHeaderNames.Any(h => string.Equals(headerName, h, StringComparison.OrdinalIgnoreCase)))
-        {
-            return true;
-        }
+    private static bool IsSceneTransportHeader(string headerName, SceneAccessEnvelopeState envelope)
+        => envelope.AllTransportHeaderNames.Any(h => string.Equals(headerName, h, StringComparison.OrdinalIgnoreCase));
 
-        return stripAmbientAuthHeaders &&
-            RedirectSensitiveHeaders.Any(h => string.Equals(headerName, h, StringComparison.OrdinalIgnoreCase));
-    }
+    private static bool IsAnySensitiveHeader(string headerName, SceneAccessEnvelopeState envelope)
+        => IsSceneTransportHeader(headerName, envelope) ||
+            AmbientSensitiveHeaders.Any(h => string.Equals(headerName, h, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsRedirectStatus(HttpStatusCode statusCode)
         => statusCode is HttpStatusCode.MovedPermanently
@@ -244,9 +269,45 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             : currentMethod;
     }
 
+    private enum ScopeDecision
+    {
+        Authorized,
+        UnauthenticatedOutOfScope,
+    }
+
+    private enum HeaderFilterMode
+    {
+        StripSceneTransportsOnly,
+        StripAllCredentials,
+    }
+
     private readonly record struct HopEvaluation(Uri TargetUri, HttpMethod Method, int HopIndex)
     {
         public bool IsRedirect => HopIndex > 0;
+    }
+
+    private readonly record struct EvaluatedHopTarget(Uri CleanTarget, ScopeDecision Decision)
+    {
+        public bool IsInScope => Decision == ScopeDecision.Authorized;
+    }
+
+    private readonly record struct WireRequestPlan(
+        AssetDispatchContext Context,
+        HopEvaluation Hop,
+        EvaluatedHopTarget Target);
+}
+
+internal sealed class BufferedRequestContent(byte[] payload, KeyValuePair<string, string[]>[] headers)
+{
+    public HttpContent CreateCopy()
+    {
+        var copy = new ByteArrayContent(payload);
+        foreach (var (name, values) in headers)
+        {
+            copy.Headers.TryAddWithoutValidation(name, values);
+        }
+
+        return copy;
     }
 }
 
@@ -255,5 +316,6 @@ internal readonly record struct AssetHopOutcome(HttpResponseMessage Response, bo
 internal readonly record struct AssetDispatchContext(
     HttpRequestMessage CallerRequest,
     Uri InitialTarget,
+    BufferedRequestContent? BufferedContent,
     SceneAccessEnvelopeState Envelope,
     HttpMessageInvoker Invoker);

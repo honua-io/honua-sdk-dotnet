@@ -29,13 +29,14 @@ public sealed partial class HonuaSceneAssetSession
             cancellationToken.ThrowIfCancellationRequested();
 
             now = _timeProvider.GetUtcNow();
-            if (TryGetReusableEnvelopeUnderLock(mode, expectedGeneration, now, out var previous, out var refreshingSnapshot) is { } reusable)
+            var lookup = LookupReusableEnvelopeUnderLock(new RefreshLookup(mode, expectedGeneration, now));
+            if (lookup.Reusable is not null)
             {
-                return reusable;
+                return lookup.Reusable;
             }
 
-            NotifySnapshot(refreshingSnapshot!);
-            return await ExecuteEnvelopeAcquisitionAsync(mode, previous, now, cancellationToken).ConfigureAwait(false);
+            NotifySnapshot(lookup.RefreshingSnapshot!);
+            return await ExecuteEnvelopeAcquisitionAsync(mode, lookup.Previous, now, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -89,12 +90,7 @@ public sealed partial class HonuaSceneAssetSession
         RefreshMode mode,
         SceneAccessEnvelopeState? previousEnvelope)
     {
-        var statusCode = ex is HonuaSceneException sceneEx ? (HttpStatusCode?)sceneEx.StatusCode : null;
-        var isAuthFailure = statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
-        var isTransient = ex is HttpRequestException ||
-            statusCode == HttpStatusCode.TooManyRequests ||
-            (statusCode.HasValue && (int)statusCode.Value >= ServerErrorStatusThreshold);
-
+        var failureKind = ClassifyAcquisitionFailure(ex, mode);
         HonuaSceneAssetSessionSnapshot? snapshot = null;
         SceneAccessEnvelopeState? fallback = null;
 
@@ -102,7 +98,7 @@ public sealed partial class HonuaSceneAssetSession
         {
             if (!_disposed)
             {
-                fallback = UpdateFailureStateLocked(isAuthFailure, isTransient && mode == RefreshMode.Proactive, previousEnvelope);
+                fallback = UpdateFailureStateLocked(failureKind, previousEnvelope);
                 snapshot = BuildSnapshotLocked();
             }
         }
@@ -115,12 +111,28 @@ public sealed partial class HonuaSceneAssetSession
         return fallback;
     }
 
+    private static AcquisitionFailureKind ClassifyAcquisitionFailure(Exception ex, RefreshMode mode)
+    {
+        var statusCode = ex is HonuaSceneException sceneEx ? (HttpStatusCode?)sceneEx.StatusCode : null;
+        if (statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return AcquisitionFailureKind.AuthDenied;
+        }
+
+        var isTransient = ex is HttpRequestException ||
+            statusCode == HttpStatusCode.TooManyRequests ||
+            (statusCode.HasValue && (int)statusCode.Value >= ServerErrorStatusThreshold);
+
+        return isTransient && mode == RefreshMode.Proactive
+            ? AcquisitionFailureKind.TransientProactive
+            : AcquisitionFailureKind.Other;
+    }
+
     private SceneAccessEnvelopeState? UpdateFailureStateLocked(
-        bool isAuthFailure,
-        bool canFallbackToPrevious,
+        AcquisitionFailureKind failureKind,
         SceneAccessEnvelopeState? previousEnvelope)
     {
-        if (isAuthFailure)
+        if (failureKind == AcquisitionFailureKind.AuthDenied)
         {
             _activeEnvelope = null;
             _status = HonuaSceneAssetSessionStatus.Expired;
@@ -128,7 +140,9 @@ public sealed partial class HonuaSceneAssetSession
         }
 
         var utcNow = _timeProvider.GetUtcNow();
-        if (canFallbackToPrevious && previousEnvelope is not null && utcNow < previousEnvelope.ExpiresAt)
+        if (failureKind == AcquisitionFailureKind.TransientProactive &&
+            previousEnvelope is not null &&
+            utcNow < previousEnvelope.ExpiresAt)
         {
             _activeEnvelope = previousEnvelope;
             _status = HonuaSceneAssetSessionStatus.Active;
@@ -165,39 +179,32 @@ public sealed partial class HonuaSceneAssetSession
         }
     }
 
-    private SceneAccessEnvelopeState? TryGetReusableEnvelopeUnderLock(
-        RefreshMode mode,
-        int? expectedGeneration,
-        DateTimeOffset now,
-        out SceneAccessEnvelopeState? previous,
-        out HonuaSceneAssetSessionSnapshot? refreshingSnapshot)
+    private RefreshLookupResult LookupReusableEnvelopeUnderLock(RefreshLookup lookup)
     {
         lock (_stateLock)
         {
-            previous = _activeEnvelope;
-            if (expectedGeneration.HasValue &&
-                previous is not null &&
-                previous.Generation > expectedGeneration.Value &&
-                now < previous.ExpiresAt)
+            var previous = _activeEnvelope;
+            if (IsGenerationAlreadyAdvanced(previous, lookup) || IsProactiveEnvelopeStillFresh(previous, lookup))
             {
-                refreshingSnapshot = null;
-                return previous;
-            }
-
-            if (mode == RefreshMode.Proactive &&
-                previous is not null &&
-                now < previous.RefreshAfter &&
-                now < previous.ExpiresAt)
-            {
-                refreshingSnapshot = null;
-                return previous;
+                return new RefreshLookupResult(previous, previous, null);
             }
 
             _status = HonuaSceneAssetSessionStatus.Refreshing;
-            refreshingSnapshot = BuildSnapshotLocked();
-            return null;
+            return new RefreshLookupResult(null, previous, BuildSnapshotLocked());
         }
     }
+
+    private static bool IsGenerationAlreadyAdvanced(SceneAccessEnvelopeState? previous, RefreshLookup lookup)
+        => lookup.ExpectedGeneration.HasValue &&
+            previous is not null &&
+            previous.Generation > lookup.ExpectedGeneration.Value &&
+            lookup.Now < previous.ExpiresAt;
+
+    private static bool IsProactiveEnvelopeStillFresh(SceneAccessEnvelopeState? previous, RefreshLookup lookup)
+        => lookup.Mode == RefreshMode.Proactive &&
+            previous is not null &&
+            lookup.Now < previous.RefreshAfter &&
+            lookup.Now < previous.ExpiresAt;
 
     private async Task WaitForRefreshSlotAsync(CancellationToken cancellationToken)
     {
@@ -322,4 +329,18 @@ public sealed partial class HonuaSceneAssetSession
         Proactive,
         Forced,
     }
+
+    private enum AcquisitionFailureKind
+    {
+        AuthDenied,
+        TransientProactive,
+        Other,
+    }
+
+    private readonly record struct RefreshLookup(RefreshMode Mode, int? ExpectedGeneration, DateTimeOffset Now);
+
+    private readonly record struct RefreshLookupResult(
+        SceneAccessEnvelopeState? Reusable,
+        SceneAccessEnvelopeState? Previous,
+        HonuaSceneAssetSessionSnapshot? RefreshingSnapshot);
 }

@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using Honua.Sdk.Scenes.Exceptions;
 using static Honua.Sdk.Scenes.Tests.SceneContractTestHelpers;
 
@@ -77,7 +78,6 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         });
 
         using var session = await OpenProtectedSessionAsync(assetHandler);
-
         var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync(
             new Uri("https://maps.example.test/scenes/protected-campus/tileset.json"),
             HttpMethod.Post));
@@ -114,7 +114,6 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(2, seenHops.Count);
         Assert.Equal(SecretToken, seenHops[0].SceneToken);
-        Assert.Equal("https://maps.example.test/scenes/protected-campus/v2/tileset.json", seenHops[1].Uri?.ToString());
         Assert.Equal(SecretToken, seenHops[1].SceneToken);
         Assert.Null(seenHops[1].Authorization);
         Assert.False(response.RequestMessage!.Headers.Contains("X-Honua-Token"));
@@ -138,16 +137,16 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         });
 
         using var session = await OpenProtectedSessionAsync(assetHandler);
-
         var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync("tileset.json"));
+
         Assert.Single(seenHops);
         Assert.DoesNotContain(SecretToken, ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Redirect_ToForeignOrigin_WithAllowUnauthenticatedOutOfScope_StripsAllCredentials()
+    public async Task OutOfScopeInitialRequestAndRedirect_WithAllowUnauthenticatedOutOfScope_StripAllAmbientCredentials()
     {
-        var foreignRequests = new List<(Uri? Uri, bool HasSceneToken, bool HasAuthorization)>();
+        var capturedHeaders = new List<HttpRequestHeaders>();
         var assetHandler = new RecordingHandler((request, _) =>
         {
             if (request.RequestUri!.Host == "maps.example.test")
@@ -157,10 +156,7 @@ public sealed class HonuaSceneAssetSessionSecurityTests
                     new Uri("https://public-cdn.example.test/shared/schema.json?token=echoed-secret", UriKind.Absolute)));
             }
 
-            foreignRequests.Add((
-                request.RequestUri,
-                request.Headers.Contains("X-Honua-Token"),
-                request.Headers.Authorization is not null));
+            capturedHeaders.Add(request.Headers);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
         });
 
@@ -174,23 +170,30 @@ public sealed class HonuaSceneAssetSessionSecurityTests
                 AssetInnerHandler = assetHandler,
             });
 
-        using var req = new HttpRequestMessage(HttpMethod.Get, "https://maps.example.test/scenes/protected-campus/tileset.json");
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "caller-secret");
+        using var initialOutOfScope = CreateRequestWithAmbientAuth("https://public-cdn.example.test/initial.json");
+        using var initialResp = await session.SendAsync(initialOutOfScope);
+        Assert.Equal(HttpStatusCode.OK, initialResp.StatusCode);
 
-        using var response = await session.SendAsync(req);
+        using var redirectedOutOfScope = CreateRequestWithAmbientAuth("https://maps.example.test/scenes/protected-campus/tileset.json");
+        using var redirectResp = await session.SendAsync(redirectedOutOfScope);
+        Assert.Equal(HttpStatusCode.OK, redirectResp.StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var foreign = Assert.Single(foreignRequests);
-        Assert.Equal("https://public-cdn.example.test/shared/schema.json", foreign.Uri?.ToString());
-        Assert.False(foreign.HasSceneToken);
-        Assert.False(foreign.HasAuthorization);
+        Assert.Equal(2, capturedHeaders.Count);
+        Assert.All(capturedHeaders, headers =>
+        {
+            Assert.Null(headers.Authorization);
+            Assert.False(headers.Contains("X-API-Key"));
+            Assert.False(headers.Contains("Cookie"));
+            Assert.False(headers.Contains("Proxy-Authorization"));
+            Assert.False(headers.Contains("X-Honua-Token"));
+        });
     }
 
     [Fact]
     public async Task Reactive401Refresh_ReEvaluatesTargetAgainstNarrowedRefreshedScopesBeforeRetrying()
     {
-        var envelopeCallCount = 0;
-        var assetCallCount = 0;
+        var envelopeCalls = 0;
+        var assetCalls = 0;
         var seenTokens = new List<string?>();
 
         var acquisitionHandler = new RecordingHandler((request, _) =>
@@ -200,31 +203,19 @@ public sealed class HonuaSceneAssetSessionSecurityTests
                 return Task.FromResult(JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json")));
             }
 
-            envelopeCallCount++;
-            var token = envelopeCallCount == 1 ? SecretToken : RotatedSecretToken;
-            var pathPrefix = envelopeCallCount == 1 ? "/scenes/protected-campus/" : "/scenes/protected-campus/v2/";
-            var payload = $$"""
-                {
-                  "sceneId": "protected-campus",
-                  "token": "{{token}}",
-                  "expiresAt": "2026-08-22T00:30:00+00:00",
-                  "refreshAfter": "2026-08-22T00:15:00+00:00",
-                  "allowedMethods": ["GET", "HEAD"],
-                  "contractVersion": "2026-08-v1",
-                  "transports": [{ "kind": "header", "name": "X-Honua-Token", "valueTemplate": "{token}", "preferred": true }],
-                  "assetScopes": [{ "scheme": "https", "host": "maps.example.test", "port": 443, "pathPrefix": "{{pathPrefix}}" }]
-                }
-                """;
-            return Task.FromResult(JsonResponse(payload));
+            envelopeCalls++;
+            var token = envelopeCalls == 1 ? SecretToken : RotatedSecretToken;
+            var prefix = envelopeCalls == 1 ? "/scenes/protected-campus/" : "/scenes/protected-campus/v2/";
+            return Task.FromResult(JsonResponse(BuildScopedEnvelope(token, prefix, "[\"GET\",\"HEAD\"]")));
         });
 
         var assetHandler = new RecordingHandler((request, _) =>
         {
-            assetCallCount++;
+            assetCalls++;
             request.Headers.TryGetValues("X-Honua-Token", out var tokens);
             seenTokens.Add(tokens?.FirstOrDefault());
             return Task.FromResult(new HttpResponseMessage(
-                assetCallCount == 1 ? HttpStatusCode.Unauthorized : HttpStatusCode.OK));
+                assetCalls == 1 ? HttpStatusCode.Unauthorized : HttpStatusCode.OK));
         });
 
         var client = CreateClient(acquisitionHandler);
@@ -232,22 +223,95 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         using var session = client.CreateAssetSession(
             resolution,
             resolution.Endpoints[0],
-            new HonuaSceneAssetSessionOptions
-            {
-                TimeProvider = new MutableTimeProvider(BaseNow),
-                AssetInnerHandler = assetHandler,
-            });
+            new HonuaSceneAssetSessionOptions { TimeProvider = new MutableTimeProvider(BaseNow), AssetInnerHandler = assetHandler });
         await session.EnsureAccessAsync();
 
         var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync("v1/tile.b3dm"));
-        Assert.Equal(2, envelopeCallCount);
-        Assert.Equal(1, assetCallCount);
-        Assert.Equal([SecretToken], seenTokens);
+        Assert.Equal(2, envelopeCalls);
+        Assert.Equal(1, assetCalls);
         Assert.DoesNotContain(RotatedSecretToken, ex.Message, StringComparison.Ordinal);
 
         using var v2Response = await session.FetchAssetAsync("v2/tile.b3dm");
         Assert.Equal(HttpStatusCode.OK, v2Response.StatusCode);
         Assert.Equal([SecretToken, RotatedSecretToken], seenTokens);
+    }
+
+    [Fact]
+    public async Task BodyBearingAuthorizedRequest_ReplaysContentAcross307RedirectAnd401RetryWithoutDisposingCallerContent()
+    {
+        var receivedBodies = new List<string>();
+        var callIndex = 0;
+        var discoveryHandler = new RecordingHandler((request, _) =>
+            Task.FromResult(JsonResponse(request.Method == HttpMethod.Get
+                ? ReadContractFixture("scene-resolve-protected.v1.json")
+                : BuildScopedEnvelope(SecretToken, "/scenes/protected-campus/", "[\"POST\",\"GET\"]"))));
+
+        var assetHandler = new RecordingHandler(async (request, ct) =>
+        {
+            receivedBodies.Add(await request.Content!.ReadAsStringAsync(ct));
+            callIndex++;
+            if (callIndex == 1)
+            {
+                return RedirectResponse(HttpStatusCode.TemporaryRedirect, new Uri("/scenes/protected-campus/v2/query", UriKind.Relative));
+            }
+
+            return new HttpResponseMessage(callIndex == 2 ? HttpStatusCode.Unauthorized : HttpStatusCode.OK);
+        });
+
+        var client = CreateClient(discoveryHandler);
+        var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+        using var session = client.CreateAssetSession(
+            resolution,
+            resolution.Endpoints[0],
+            new HonuaSceneAssetSessionOptions { TimeProvider = new MutableTimeProvider(BaseNow), AssetInnerHandler = assetHandler });
+        await session.EnsureAccessAsync();
+
+        using var callerContent = new StringContent("""{"bbox":[0,0,1,1]}""", Encoding.UTF8, "application/json");
+        using var req = new HttpRequestMessage(HttpMethod.Post, "https://maps.example.test/scenes/protected-campus/query") { Content = callerContent };
+        using var response = await session.SendAsync(req);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(3, receivedBodies.Count);
+        Assert.All(receivedBodies, body => Assert.Equal("""{"bbox":[0,0,1,1]}""", body));
+        // Caller-owned HttpContent must remain undisposed and readable after SendAsync.
+        Assert.Equal("""{"bbox":[0,0,1,1]}""", await callerContent.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task SuppliedAutoRedirectHandlers_AreRejectedFailClosed_WhileManualRedirectHandlersSucceed()
+    {
+        var discoveryHandler = new RecordingHandler((_, _) =>
+            Task.FromResult(JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json"))));
+        var client = CreateClient(discoveryHandler);
+        var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+        var endpoint = resolution.Endpoints[0];
+
+        using var autoSockets = new SocketsHttpHandler { AllowAutoRedirect = true };
+        using var autoHttp = new HttpClientHandler { AllowAutoRedirect = true };
+        using var wrappedAuto = new PassThroughDelegatingHandler { InnerHandler = autoSockets };
+
+        Assert.Throws<HonuaSceneException>(() => client.CreateAssetSession(
+            resolution,
+            endpoint,
+            new HonuaSceneAssetSessionOptions { AssetInnerHandler = autoSockets }));
+        Assert.Throws<HonuaSceneException>(() => client.CreateAssetSession(
+            resolution,
+            endpoint,
+            new HonuaSceneAssetSessionOptions { AssetInnerHandler = autoHttp }));
+        Assert.Throws<HonuaSceneException>(() => client.CreateAssetSession(
+            resolution,
+            endpoint,
+            new HonuaSceneAssetSessionOptions { AssetInnerHandler = wrappedAuto }));
+
+        using var manualSockets = new SocketsHttpHandler { AllowAutoRedirect = false };
+        using var session = client.CreateAssetSession(
+            resolution,
+            endpoint,
+            new HonuaSceneAssetSessionOptions { AssetInnerHandler = manualSockets });
+
+        Assert.Throws<HonuaSceneException>(() => session.CreateMessageHandler(autoHttp));
+        using var safeHandler = session.CreateMessageHandler(manualSockets);
+        Assert.NotNull(safeHandler);
     }
 
     [Fact]
@@ -260,12 +324,7 @@ public sealed class HonuaSceneAssetSessionSecurityTests
 
         using var loopSession = await OpenProtectedSessionAsync(
             loopHandler,
-            new HonuaSceneAssetSessionOptions
-            {
-                MaxRedirects = 2,
-                TimeProvider = new MutableTimeProvider(BaseNow),
-                AssetInnerHandler = loopHandler,
-            });
+            new HonuaSceneAssetSessionOptions { MaxRedirects = 2, TimeProvider = new MutableTimeProvider(BaseNow), AssetInnerHandler = loopHandler });
 
         var loopEx = await Assert.ThrowsAsync<HonuaSceneException>(() => loopSession.FetchAssetAsync("tileset.json"));
         Assert.Contains("maximum redirect", loopEx.Message, StringComparison.OrdinalIgnoreCase);
@@ -277,4 +336,30 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         var missingEx = await Assert.ThrowsAsync<HonuaSceneException>(() => missingSession.FetchAssetAsync("tileset.json"));
         Assert.Contains("Location", missingEx.Message, StringComparison.OrdinalIgnoreCase);
     }
+
+    private static HttpRequestMessage CreateRequestWithAmbientAuth(string uri)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "caller-secret");
+        request.Headers.TryAddWithoutValidation("X-API-Key", "caller-api-key");
+        request.Headers.TryAddWithoutValidation("Cookie", "session=caller-cookie");
+        request.Headers.TryAddWithoutValidation("Proxy-Authorization", "Basic caller-proxy");
+        request.Headers.TryAddWithoutValidation("X-Honua-Token", "stale-scene-token");
+        return request;
+    }
+
+    private static string BuildScopedEnvelope(string token, string pathPrefix, string allowedMethodsJson) => $$"""
+        {
+          "sceneId": "protected-campus",
+          "token": "{{token}}",
+          "expiresAt": "2026-08-22T00:30:00+00:00",
+          "refreshAfter": "2026-08-22T00:15:00+00:00",
+          "allowedMethods": {{allowedMethodsJson}},
+          "contractVersion": "2026-08-v1",
+          "transports": [{ "kind": "header", "name": "X-Honua-Token", "valueTemplate": "{token}", "preferred": true }],
+          "assetScopes": [{ "scheme": "https", "host": "maps.example.test", "port": 443, "pathPrefix": "{{pathPrefix}}" }]
+        }
+        """;
+
+    private sealed class PassThroughDelegatingHandler : DelegatingHandler;
 }

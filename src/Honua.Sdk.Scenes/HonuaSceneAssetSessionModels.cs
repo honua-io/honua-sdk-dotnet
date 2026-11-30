@@ -31,7 +31,7 @@ public enum HonuaSceneAssetSessionStatus
     /// <summary>The last access envelope has expired or been invalidated.</summary>
     Expired = 3,
 
-    /// <summary>The session has been disposed and can no longer authorize requests.</summary>
+    /// <summary>The session is disposed and refuses authorization requests.</summary>
     Disposed = 4,
 }
 

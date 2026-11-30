@@ -90,6 +90,8 @@ public class RequestConvertersTests
     [InlineData("csv", OgcFeaturesFormat.Csv)]
     [InlineData("flatgeobuf", OgcFeaturesFormat.FlatGeobuf)]
     [InlineData("parquet", OgcFeaturesFormat.Parquet)]
+    [InlineData("arrow", OgcFeaturesFormat.Arrow)]
+    [InlineData("ARROW", OgcFeaturesFormat.Arrow)]
     public void ToOgcItemsParams_MapsFormat(string? format, OgcFeaturesFormat expected)
     {
         var request = new OgcItemsRequest
