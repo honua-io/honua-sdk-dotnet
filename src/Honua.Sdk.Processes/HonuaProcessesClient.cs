@@ -83,6 +83,7 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
             Content = JsonContent.Create(request, ProcessesJsonContext.Default.HonuaProcessExecuteRequest)
         };
         message.Headers.TryAddWithoutValidation("Prefer", "respond-async");
+        ApplyIdempotencyKey(message, request.IdempotencyKey);
 
         using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
         return await ReadAsync(
@@ -182,4 +183,31 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
 
     private static void EnsureId(string value, string parameterName)
         => _ = HonuaPathSegment.Escape(value, parameterName);
+
+    internal static void ApplyIdempotencyKey(HttpRequestMessage message, string? idempotencyKey)
+    {
+        if (idempotencyKey is null)
+        {
+            return;
+        }
+
+        var trimmed = ValidateIdempotencyKey(idempotencyKey);
+        message.Headers.TryAddWithoutValidation("Idempotency-Key", trimmed);
+    }
+
+    internal static string ValidateIdempotencyKey(string idempotencyKey)
+    {
+        var trimmed = idempotencyKey.Trim();
+        if (trimmed.Length == 0 || trimmed.Length > 512)
+        {
+            throw new ArgumentException("IdempotencyKey must be between 1 and 512 non-whitespace characters.", nameof(idempotencyKey));
+        }
+
+        if (trimmed.IndexOfAny(['\r', '\n']) >= 0)
+        {
+            throw new ArgumentException("IdempotencyKey must not contain CR or LF characters.", nameof(idempotencyKey));
+        }
+
+        return trimmed;
+    }
 }

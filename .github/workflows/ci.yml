@@ -161,7 +161,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          dotnet-version: |
+            10.0.x
+            ${{ env.DOTNET_VERSION }}
 
       - name: Pin and verify SDK workload tuple
         shell: bash
@@ -344,6 +346,11 @@ jobs:
             src: src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj
             tests:
               - tests/Honua.Sdk.Coverages.Tests/Honua.Sdk.Coverages.Tests.csproj
+          # Opt-in Apache Arrow columnar streaming extensions.
+          - label: Arrow
+            src: src/Honua.Sdk.Arrow/Honua.Sdk.Arrow.csproj
+            tests:
+              - tests/Honua.Sdk.Arrow.Tests/Honua.Sdk.Arrow.Tests.csproj
           # Schema-pinned support-safe `honua doctor` .NET tool.
           - label: Cli
             src: src/Honua.Sdk.Cli/Honua.Sdk.Cli.csproj

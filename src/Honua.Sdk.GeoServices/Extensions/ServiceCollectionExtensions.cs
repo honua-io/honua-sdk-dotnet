@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.GeoServices.FeatureServer;
@@ -27,6 +29,7 @@ public static class ServiceCollectionExtensions
     private const string ImageServerHttpClientName = "Honua.Sdk.GeoServices.ImageServer";
     private const string GeometryServerHttpClientName = "Honua.Sdk.GeoServices.GeometryServer";
     private const string PortalHttpClientName = "Honua.Sdk.GeoServices.Portal";
+    internal const string PortalFeatureServerPrimaryHttpClientName = "Honua.Sdk.GeoServices.Portal.FeatureServerPrimary";
 
     /// <summary>
     /// Registers the Honua FeatureServer client and related services with the DI container.
@@ -53,7 +56,19 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IHonuaFeatureServerClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
         services.AddTransient<IHonuaFeatureServerEditClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
         services.AddTransient<IHonuaFeatureQueryClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
+        services.AddKeyedTransient<IHonuaFeatureQueryClient>(
+            FeatureProtocolIds.GeoServicesFeatureService,
+            (sp, _) => sp.GetRequiredService<HonuaFeatureServerClient>());
+        services.AddKeyedTransient<IHonuaFeatureQueryClient>(
+            FeatureProtocolIds.GeoServicesFeatureServer,
+            (sp, _) => sp.GetRequiredService<HonuaFeatureServerClient>());
         services.AddTransient<IHonuaFeatureEditClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
+        services.AddKeyedTransient<IHonuaFeatureEditClient>(
+            FeatureProtocolIds.GeoServicesFeatureService,
+            (sp, _) => sp.GetRequiredService<HonuaFeatureServerClient>());
+        services.AddKeyedTransient<IHonuaFeatureEditClient>(
+            FeatureProtocolIds.GeoServicesFeatureServer,
+            (sp, _) => sp.GetRequiredService<HonuaFeatureServerClient>());
         services.AddTransient<IHonuaFeatureAttachmentClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
@@ -111,8 +126,14 @@ public static class ServiceCollectionExtensions
         // Provider-neutral raster data client (metadata, coverage statistics, windowed
         // reads) so a raster geoprocessing tool can resolve IHonuaRasterDataClient from DI.
         services.AddTransient<HonuaImageServerRasterDataClient>();
-        services.AddTransient<Honua.Sdk.Abstractions.Data.IHonuaRasterDataClient>(
+        services.AddTransient<IHonuaRasterDataClient>(
             sp => sp.GetRequiredService<HonuaImageServerRasterDataClient>());
+        services.AddKeyedTransient<IHonuaRasterDataClient>(
+            HonuaRasterProviderKeys.ImageServer,
+            (sp, _) => sp.GetRequiredService<HonuaImageServerRasterDataClient>());
+        services.AddKeyedTransient<IHonuaRasterDataClient>(
+            "honua.geoservices.imageserver",
+            (sp, _) => sp.GetRequiredService<HonuaImageServerRasterDataClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
         return services;
@@ -166,8 +187,15 @@ public static class ServiceCollectionExtensions
         })
         .AddHttpMessageHandler(_ => new HonuaPortalAuthHandler(snapshot, address.RootAddress));
 
-        services.AddTransient(sp =>
-            new HonuaPortalClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName), snapshot));
+        services.AddHttpClient(PortalFeatureServerPrimaryHttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                snapshot.PrimaryHttpMessageHandlerFactory?.Invoke()
+                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler());
+
+        services.AddTransient(sp => new HonuaPortalClient(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),
+            snapshot,
+            sp.GetRequiredService<IHttpMessageHandlerFactory>()));
         services.AddTransient<IHonuaPortalClient>(sp => sp.GetRequiredService<HonuaPortalClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);

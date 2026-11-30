@@ -3,6 +3,7 @@
 
 using System.Net;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Portal;
@@ -232,5 +233,94 @@ public sealed class HonuaPortalFeatureServiceTests
         await Assert.ThrowsAsync<HonuaPortalException>(() => client.GenerateTokenAsync(
             new PortalGenerateTokenRequest { Username = "alice", Password = "secret" }));
         Assert.Equal(1, tokenAttempts);
+    }
+
+    [Fact]
+    public async Task OpenFeatureService_ViaDI_UsesHttpMessageHandlerFactoryAndAsSourceQueriesFeatures()
+    {
+        var handlerCreations = 0;
+        var seenAuthorizations = new List<string?>();
+        var services = new ServiceCollection();
+        services.AddHonuaPortal(o =>
+        {
+            o.BaseAddress = new Uri("https://honua.example/gis/sharing/rest");
+            o.EnableRetry = false;
+            o.PrimaryHttpMessageHandlerFactory = () =>
+            {
+                Interlocked.Increment(ref handlerCreations);
+                return CreatePooledFeatureServerMockHandler(seenAuthorizations);
+            };
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var portal = provider.GetRequiredService<IHonuaPortalClient>();
+        portal.SetToken("di-portal-token");
+
+        var item = new PortalSharingItem
+        {
+            Id = "svc-parcels",
+            Type = "Feature Service",
+            Url = "https://honua.example/gis/rest/services/Parcels/FeatureServer/0",
+        };
+
+        using (var firstHandle = portal.OpenFeatureService(item))
+        {
+            var source = firstHandle.AsSource();
+            Assert.Equal("Parcels/0", source.Descriptor.Id);
+            Assert.Equal(FeatureProtocolIds.GeoServicesFeatureService, source.Descriptor.CanonicalProtocol);
+
+            var result = await source.QueryAsync(new SourceQuery { Where = "1=1" });
+            Assert.Single(result.Features);
+            Assert.Equal("parcel-a", result.Features[0].Attributes["name"].GetString());
+            Assert.Equal(3, firstHandle.AsSource(3).Descriptor.Locator.LayerId);
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            using var nextHandle = portal.OpenFeatureService(item);
+            var result = await nextHandle.AsSource(0).QueryAsync(new SourceQuery { Where = "1=1" });
+            Assert.Single(result.Features);
+        }
+
+        Assert.Equal(["Bearer di-portal-token", "Bearer di-portal-token", "Bearer di-portal-token"], seenAuthorizations);
+        Assert.Equal(2, handlerCreations);
+    }
+
+    private static MockHttpHandler CreatePooledFeatureServerMockHandler(List<string?> seenAuthorizations) => new(req =>
+    {
+        if (req.RequestUri!.AbsolutePath.EndsWith("/query", StringComparison.Ordinal))
+        {
+            seenAuthorizations.Add(req.Headers.Authorization?.ToString());
+            return Task.FromResult(HonuaPortalClientTests.JsonResponse(
+                """{"objectIdFieldName":"objectid","features":[{"attributes":{"objectid":42,"name":"parcel-a"}}]}"""));
+        }
+
+        return Task.FromResult(HonuaPortalClientTests.JsonResponse("""{"layers":[{"id":0,"name":"Parcels"}]}"""));
+    });
+
+    [Fact]
+    public void PortalFeatureServiceHandle_AsSource_ValidatesLayerIdAndDisposal()
+    {
+        using var http = new HttpClient(new MockHttpHandler(_ => Task.FromResult(HonuaPortalClientTests.JsonResponse("{}"))))
+        {
+            BaseAddress = new Uri("https://honua.example"),
+        };
+        var client = new HonuaPortalClient(http);
+        var rootItem = new PortalSharingItem
+        {
+            Id = "svc-root",
+            Type = "Feature Service",
+            Url = "https://honua.example/rest/services/Parcels/FeatureServer",
+        };
+
+        using var handle = client.OpenFeatureService(rootItem);
+        Assert.Throws<InvalidOperationException>(() => handle.AsSource());
+        Assert.Throws<ArgumentOutOfRangeException>(() => handle.AsSource(-1));
+
+        var source = handle.AsSource(0);
+        Assert.Equal("Parcels/0", source.Descriptor.Id);
+
+        handle.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => handle.AsSource(0));
     }
 }

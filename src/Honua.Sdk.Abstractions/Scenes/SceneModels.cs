@@ -30,32 +30,6 @@ public static class HonuaSceneCapabilities
 }
 
 /// <summary>
-/// Client contract for discovering Honua 3D scene metadata and render-ready endpoint URLs.
-/// </summary>
-public interface IHonuaSceneClient
-{
-    /// <summary>
-    /// Lists scenes visible to the current SDK credentials.
-    /// </summary>
-    Task<IReadOnlyList<HonuaSceneSummary>> ListScenesAsync(
-        HonuaSceneListRequest? request = null,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets metadata for a single scene.
-    /// </summary>
-    Task<HonuaSceneMetadata> GetSceneAsync(string sceneId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Resolves a scene into client-ready URLs for renderers such as CesiumJS or <c>&lt;honua-scene&gt;</c>.
-    /// </summary>
-    Task<HonuaSceneResolution> ResolveSceneAsync(
-        string sceneId,
-        HonuaSceneResolveRequest? request = null,
-        CancellationToken cancellationToken = default);
-}
-
-/// <summary>
 /// Filters used when listing scenes from the server.
 /// </summary>
 public sealed record HonuaSceneListRequest

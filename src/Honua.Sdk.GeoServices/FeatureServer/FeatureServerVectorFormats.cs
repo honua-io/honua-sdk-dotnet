@@ -39,7 +39,10 @@ public static class FeatureServerVectorFormats
         FeatureServerFormat.GeoJson => VectorPayloadFormat.GeoJson,
         FeatureServerFormat.Pbf => throw new NotSupportedException("PBF vector payload parsing is not implemented by this SDK."),
         FeatureServerFormat.FlatGeobuf => throw new NotSupportedException("FlatGeobuf vector payload parsing is not implemented by this SDK."),
-        FeatureServerFormat.Parquet => throw new NotSupportedException("Parquet vector payload parsing is not implemented by this SDK."),
+        FeatureServerFormat.Parquet => throw new NotSupportedException(
+            "GeoParquet payloads are stream-only in this package. Use IHonuaFeatureServerClient.QueryStreamAsync or QueryRawAsync to stream Parquet payloads."),
+        FeatureServerFormat.Arrow => throw new NotSupportedException(
+            "Arrow IPC payloads are stream-only in this package. Use IHonuaFeatureServerClient.QueryStreamAsync or Honua.Sdk.Arrow QueryArrowBatchesAsync."),
         _ => throw new NotSupportedException($"FeatureServer format '{format}' is not supported by typed vector queries.")
     };
 }

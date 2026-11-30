@@ -248,6 +248,10 @@ public sealed record HonuaProcessExecuteRequest
     /// </summary>
     [JsonPropertyName("response")]
     public string Response { get; init; } = "document";
+
+    /// <summary>Optional Idempotency-Key HTTP header value for deduplicating job submissions.</summary>
+    [JsonIgnore]
+    public string? IdempotencyKey { get; init; }
 }
 
 /// <summary>

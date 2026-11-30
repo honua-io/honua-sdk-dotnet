@@ -88,6 +88,7 @@ per-package `AddHonua*` extensions remain available unchanged.
 | Read Console Share detail, update access, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, or publish open-data (DCAT / STAC) | `Honua.Sdk.ConsoleShare` |
 | Discover or resolve scenes / offline scene packages | `Honua.Sdk.Scenes` |
 | Read raster coverages over OGC API Coverages or WCS 2.0.1 | `Honua.Sdk.Coverages` |
+| Stream Apache Arrow record batches from OGC Features or GeoServices | `Honua.Sdk.Arrow` (opt-in) |
 | Perform CRS transforms, planar predicates, geofence evaluation | `Honua.Sdk.Geometry` |
 | Build offline sync (push/pull, conflicts, manifests) | `Honua.Sdk.Offline` (offline contracts ship in `Honua.Sdk.Abstractions`) |
 | Define / validate field forms, run record workflows | `Honua.Sdk.Field` |

@@ -22,7 +22,7 @@ namespace Honua.Sdk.GeoServices.FeatureServer;
 /// <summary>
 /// HTTP client implementation for the Honua FeatureServer (GeoServices) read/query API.
 /// </summary>
-public sealed class HonuaFeatureServerClient :
+public sealed partial class HonuaFeatureServerClient :
     IHonuaFeatureServerClient,
     IHonuaFeatureServerEditClient,
     IHonuaFeatureQueryClient,
@@ -734,7 +734,7 @@ public sealed class HonuaFeatureServerClient :
         // ResponseHeadersRead: hand the caller a response whose body has NOT been buffered, so
         // they own streaming/disposal of large export payloads. The caller is responsible for
         // disposing the returned HttpResponseMessage.
-        return await SendQueryAsync(serviceId, layerId, BuildQueryParams(query), cancellationToken).ConfigureAwait(false);
+        return await SendRawQueryWithAcceptAsync(serviceId, layerId, query, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1089,6 +1089,7 @@ public sealed class HonuaFeatureServerClient :
         FeatureServerFormat.Pbf => "pbf",
         FeatureServerFormat.FlatGeobuf => "flatgeobuf",
         FeatureServerFormat.Parquet => "parquet",
+        FeatureServerFormat.Arrow => "arrow",
         _ => "json",
     };
 

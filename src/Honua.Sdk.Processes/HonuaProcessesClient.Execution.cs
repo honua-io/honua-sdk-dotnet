@@ -62,6 +62,8 @@ public sealed partial class HonuaProcessesClient
                 message.Headers.TryAddWithoutValidation("Prefer", "respond-async");
             }
 
+            ApplyIdempotencyKey(message, request.IdempotencyKey);
+
             using var response = await _http.SendAsync(message, deadline.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.OK)
             {

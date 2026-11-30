@@ -276,6 +276,11 @@ public static class RequestConverters
             return FeatureServerFormat.Parquet;
         }
 
+        if (trimmed.Equals("arrow", StringComparison.OrdinalIgnoreCase))
+        {
+            return FeatureServerFormat.Arrow;
+        }
+
         return null;
     }
 }
