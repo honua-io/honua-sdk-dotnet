@@ -246,7 +246,7 @@ public sealed class HonuaAgentToolkitTests
         return map;
     }
 
-    private sealed class FakeReceiptException : HonuaException
+    internal sealed class FakeReceiptException : HonuaException
     {
         public FakeReceiptException()
         {

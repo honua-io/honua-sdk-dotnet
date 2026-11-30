@@ -47,7 +47,9 @@ internal static partial class HonuaJsonSanitizer
 
         var scrubbed = CredentialedUriRegex().Replace(value, "$1" + RedactedPlaceholder + "@");
         scrubbed = QuerySecretRegex().Replace(scrubbed, "$1" + RedactedPlaceholder);
-        scrubbed = AuthSchemeTokenRegex().Replace(scrubbed, "$1 " + RedactedPlaceholder);
+        scrubbed = BearerTokenRegex().Replace(scrubbed, "$1 " + RedactedPlaceholder);
+        scrubbed = BasicHeaderTokenRegex().Replace(scrubbed, "$1 " + RedactedPlaceholder);
+        scrubbed = BasicBase64TokenRegex().Replace(scrubbed, "$1 " + RedactedPlaceholder);
         return scrubbed;
     }
 
@@ -113,9 +115,19 @@ internal static partial class HonuaJsonSanitizer
     private static partial Regex QuerySecretRegex();
 
     [GeneratedRegex(
-        @"\b(Bearer|Basic)\s+([A-Za-z0-9\-._~+/=]{6,})",
+        @"\b(Bearer)\s+([A-Za-z0-9\-._~+/=]{4,})",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex AuthSchemeTokenRegex();
+    private static partial Regex BearerTokenRegex();
+
+    [GeneratedRegex(
+        @"((?:Proxy-)?Authorization\s*[:=]\s*Basic)\s+([A-Za-z0-9+/=]{4,})",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BasicHeaderTokenRegex();
+
+    [GeneratedRegex(
+        @"\b(Basic)\s+((?=[A-Za-z0-9+/=]{8,}\b)(?:(?=[A-Za-z0-9+/=]*[0-9+/=])|(?=[A-Za-z0-9+/=]*[a-z][A-Za-z0-9+/=]*[A-Z])|(?=[A-Za-z0-9+/=]*[A-Z]{2}))[A-Za-z0-9+/=]+)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex BasicBase64TokenRegex();
 
     [GeneratedRegex(
         @"(\b[a-zA-Z][a-zA-Z0-9+.-]*://)([^/@\s""'<>]+)@",

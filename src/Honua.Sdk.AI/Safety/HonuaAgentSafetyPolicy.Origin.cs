@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Net.Sockets;
 using Honua.Sdk.AI.Internal;
 
 namespace Honua.Sdk.AI.Safety;
@@ -53,32 +54,47 @@ public sealed partial class HonuaAgentSafetyPolicy
         string toolName,
         CancellationToken cancellationToken)
     {
-        var addresses = await HostAddressResolver!(host, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<IPAddress> addresses;
+        try
+        {
+            addresses = await HostAddressResolver!(host, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SocketException)
+        {
+            throw SsrfViolation(
+                toolName,
+                $"DNS resolution failed for host '{host}'.",
+                "Verify DNS resolution for the Honua origin and configure HttpClients with AllowAutoRedirect = false.");
+        }
+
         if (addresses is null || addresses.Count == 0)
         {
-            throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-            {
-                ViolationCode = HonuaSafetyViolationCode.SsrfBlocked,
-                ToolName = toolName,
-                Message = $"Host '{host}' did not resolve to any IP addresses.",
-                Guidance = "Verify DNS resolution for the Honua origin and configure HttpClients with AllowAutoRedirect = false.",
-            });
+            throw SsrfViolation(
+                toolName,
+                $"Host '{host}' did not resolve to any IP addresses.",
+                "Verify DNS resolution for the Honua origin and configure HttpClients with AllowAutoRedirect = false.");
         }
 
         foreach (var address in addresses)
         {
             if (address is null || HonuaOriginGuard.IsPrivateOrReservedIp(address))
             {
-                throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-                {
-                    ViolationCode = HonuaSafetyViolationCode.SsrfBlocked,
-                    ToolName = toolName,
-                    Message = $"Host '{host}' resolved to a private, loopback, or reserved IP address.",
-                    Guidance = "Ensure the Honua server resolves only to public IP addresses and configure HttpClients with AllowAutoRedirect = false.",
-                });
+                throw SsrfViolation(
+                    toolName,
+                    $"Host '{host}' resolved to a private, loopback, or reserved IP address.",
+                    "Ensure the Honua server resolves only to public IP addresses and configure HttpClients with AllowAutoRedirect = false.");
             }
         }
     }
+
+    private static HonuaAgentSafetyViolation SsrfViolation(string toolName, string message, string guidance)
+        => new(new HonuaSafetyViolationInfo
+        {
+            ViolationCode = HonuaSafetyViolationCode.SsrfBlocked,
+            ToolName = toolName,
+            Message = message,
+            Guidance = guidance,
+        });
 
     private static void CheckUriStructure(Uri targetUri, string toolName)
     {

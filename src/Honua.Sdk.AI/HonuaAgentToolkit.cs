@@ -126,18 +126,8 @@ public sealed class HonuaAgentToolkit
         CancellationToken cancellationToken)
     {
         var spec = Registry.Get(toolName);
-        if (TargetOrigin is null)
-        {
-            throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-            {
-                ViolationCode = HonuaSafetyViolationCode.OriginNotAllowed,
-                ToolName = toolName,
-                Message = "TargetOrigin is required by HonuaAgentSafetyPolicy before invoking tools.",
-                Guidance = "Set TargetOrigin on HonuaAgentClients or HonuaAgentToolkitOptions (or register a single-origin Honua client in DI) and ensure AllowAutoRedirect = false.",
-            });
-        }
-
-        await Policy.ValidateOriginAsync(TargetOrigin, toolName, cancellationToken).ConfigureAwait(false);
+        var targetOrigin = RequireTargetOrigin(toolName);
+        await Policy.ValidateOriginAsync(targetOrigin, toolName, cancellationToken).ConfigureAwait(false);
 
         var boundedArgs = await Policy
             .AuthorizeAsync(spec, arguments ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal), cancellationToken)
@@ -160,4 +150,13 @@ public sealed class HonuaAgentToolkit
             },
         };
     }
+
+    private Uri RequireTargetOrigin(string toolName)
+        => TargetOrigin ?? throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
+        {
+            ViolationCode = HonuaSafetyViolationCode.OriginNotAllowed,
+            ToolName = toolName,
+            Message = "TargetOrigin is required by HonuaAgentSafetyPolicy before invoking tools.",
+            Guidance = "Set TargetOrigin on HonuaAgentClients or HonuaAgentToolkitOptions (or register a single-origin Honua client in DI) and ensure AllowAutoRedirect = false.",
+        });
 }

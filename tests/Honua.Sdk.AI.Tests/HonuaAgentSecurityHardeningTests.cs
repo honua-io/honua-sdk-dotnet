@@ -2,9 +2,12 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.AI.Extensions;
+using Honua.Sdk.AI.Internal;
 using Honua.Sdk.AI.Safety;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer;
@@ -139,6 +142,18 @@ public sealed class HonuaAgentSecurityHardeningTests
     }
 
     [Fact]
+    public async Task ValidateOriginAsync_FailsClosedWhenDnsResolverThrowsSocketException()
+    {
+        var failingDnsPolicy = new HonuaAgentSafetyPolicy
+        {
+            HostAddressResolver = (_, _) => ValueTask.FromException<IReadOnlyList<IPAddress>>(new SocketException()),
+        };
+        var dnsEx = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(async () =>
+            await failingDnsPolicy.ValidateOriginAsync(new Uri("https://gis.example.com"), "honua_query_features"));
+        Assert.Equal(HonuaSafetyViolationCode.SsrfBlocked, dnsEx.ViolationCode);
+    }
+
+    [Fact]
     public async Task ValidateOriginAsync_PermitsPublicDnsResolvedAddresses()
     {
         var publicPolicy = new HonuaAgentSafetyPolicy
@@ -166,6 +181,9 @@ public sealed class HonuaAgentSecurityHardeningTests
               "url": "https://gis.example.com/tiles?token=secret-jwt-123&layer=0&api_key=k999&access_token=at-456",
               "header": "Failed with Bearer eyJhbGciOiJIUzI1NiJ9.abc.def and Basic dXNlcjpwYXNz",
               "databaseEndpoint": "postgres://admin:s3cr3t@db.example.com:5432/honua",
+              "description": "Basic parcels layer",
+              "title": "Basic Overview",
+              "httpLine": "Authorization: Basic c2VjcmV0",
               "safeEmail": "alice@example.com",
               "safeUrl": "https://gis.example.com/scenes/maui/tileset.json"
             }
@@ -187,10 +205,40 @@ public sealed class HonuaAgentSecurityHardeningTests
         Assert.DoesNotContain("eyJhbGciOiJIUzI1NiJ9", header, StringComparison.Ordinal);
         Assert.DoesNotContain("dXNlcjpwYXNz", header, StringComparison.Ordinal);
 
-        var databaseEndpoint = sanitized.GetProperty("databaseEndpoint").GetString()!;
-        Assert.Equal("postgres://[REDACTED]@db.example.com:5432/honua", databaseEndpoint);
+        Assert.Equal("postgres://[REDACTED]@db.example.com:5432/honua", sanitized.GetProperty("databaseEndpoint").GetString());
+        Assert.Equal("Basic parcels layer", sanitized.GetProperty("description").GetString());
+        Assert.Equal("Basic Overview", sanitized.GetProperty("title").GetString());
+        Assert.Equal("Authorization: Basic [REDACTED]", sanitized.GetProperty("httpLine").GetString());
         Assert.Equal("alice@example.com", sanitized.GetProperty("safeEmail").GetString());
         Assert.Equal("https://gis.example.com/scenes/maui/tileset.json", sanitized.GetProperty("safeUrl").GetString());
+    }
+
+    [Fact]
+    public void ErrorSerializer_ScrubsSafetyAndReceiptFieldErrorMessages()
+    {
+        var safety = new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
+        {
+            ViolationCode = HonuaSafetyViolationCode.SsrfBlocked,
+            ToolName = "honua_query_features",
+            Message = "Blocked https://user:pw@gis.example.com?token=secret123",
+            Guidance = "Remove Bearer eyJsecretGuidance99 from request.",
+        });
+        var serializedSafety = HonuaToolErrorSerializer.Serialize(safety);
+        Assert.DoesNotContain("user:pw", serializedSafety.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret123", serializedSafety.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("eyJsecretGuidance99", serializedSafety.Guidance, StringComparison.Ordinal);
+
+        var receiptEx = new HonuaAgentToolkitTests.FakeReceiptException(new HonuaFailureReceipt
+        {
+            Kind = HonuaFailureKind.Validation,
+            Code = "INVALID_PARAM",
+            FieldErrors = [new HonuaFieldFailure { Path = "/url", Message = "Invalid https://u:p@host/p?api_key=k123" }],
+        });
+        var serializedReceipt = HonuaToolErrorSerializer.Serialize(receiptEx);
+        var fieldMsg = Assert.Single(serializedReceipt.FieldErrors!).Message!;
+        Assert.DoesNotContain("u:p", fieldMsg, StringComparison.Ordinal);
+        Assert.DoesNotContain("k123", fieldMsg, StringComparison.Ordinal);
+        Assert.Contains("[REDACTED]", fieldMsg, StringComparison.Ordinal);
     }
 
     [Fact]
