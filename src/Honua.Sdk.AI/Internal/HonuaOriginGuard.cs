@@ -137,31 +137,60 @@ internal static class HonuaOriginGuard
             return true;
         }
 
+        return IsIpv4EmbeddedIPv6(b)
+            || IsNat64IPv6(b)
+            || IsDiscardOrUniqueLocalIPv6(b)
+            || IsReserved2001Or6To4IPv6(b);
+    }
+
+    private static bool IsIpv4EmbeddedIPv6(ReadOnlySpan<byte> b)
+    {
         if (IsAllZero(b[..12]))
         {
             return true;
         }
 
-        if ((IsAllZero(b[..10]) && b[10] == 0xff && b[11] == 0xff)
-            || (IsAllZero(b[..8]) && b[8] == 0xff && b[9] == 0xff && b[10] == 0x00 && b[11] == 0x00))
+        if (IsAllZero(b[..10]) && b[10] == 0xff && b[11] == 0xff)
         {
             return true;
         }
 
-        if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b
-            && (IsAllZero(b[4..12]) || (b[4] == 0x00 && b[5] == 0x01)))
+        return IsAllZero(b[..8]) && b[8] == 0xff && b[9] == 0xff && b[10] == 0x00 && b[11] == 0x00;
+    }
+
+    private static bool IsNat64IPv6(ReadOnlySpan<byte> b)
+    {
+        if (b[0] != 0x00 || b[1] != 0x64 || b[2] != 0xff || b[3] != 0x9b)
+        {
+            return false;
+        }
+
+        return IsAllZero(b[4..12]) || (b[4] == 0x00 && b[5] == 0x01);
+    }
+
+    private static bool IsDiscardOrUniqueLocalIPv6(ReadOnlySpan<byte> b)
+    {
+        if ((b[0] & 0xfe) == 0xfc)
         {
             return true;
         }
 
-        if (b[0] == 0x01 && b[1] == 0x00 && IsAllZero(b[2..8]))
+        return b[0] == 0x01 && b[1] == 0x00 && IsAllZero(b[2..8]);
+    }
+
+    private static bool IsReserved2001Or6To4IPv6(ReadOnlySpan<byte> b)
+    {
+        if (b[0] == 0x20 && b[1] == 0x02)
         {
             return true;
         }
 
-        return (b[0] == 0x20 && b[1] == 0x01 && ((b[2] & 0xfe) == 0x00 || (b[2] == 0x0d && b[3] == 0xb8)))
-            || (b[0] == 0x20 && b[1] == 0x02)
-            || (b[0] & 0xfe) == 0xfc;
+        if (b[0] != 0x20 || b[1] != 0x01)
+        {
+            return false;
+        }
+
+        return (b[2] & 0xfe) == 0x00 || (b[2] == 0x0d && b[3] == 0xb8);
     }
 
     private static bool IsAllZero(ReadOnlySpan<byte> bytes)
