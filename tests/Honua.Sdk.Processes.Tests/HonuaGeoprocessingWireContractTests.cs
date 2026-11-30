@@ -1,10 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
-using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Processes;
+using static Honua.Sdk.Processes.Tests.RecordingProcessesTestFixture;
 
 namespace Honua.Sdk.Processes.Tests;
 
@@ -17,7 +16,7 @@ public sealed class HonuaGeoprocessingWireContractTests
     [Fact]
     public async Task BufferAsync_DispatchesByLayerReferenceKind_MatchingServerCatalog()
     {
-        var calls = new List<(string ProcessId, JsonElement Inputs)>();
+        var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
         var client = CreateRecordingClient(calls);
         var opts = new HonuaBufferOptions { Distance = 250, Unit = "meters", Dissolve = true, GroupByFields = ["zone"] };
 
@@ -49,7 +48,7 @@ public sealed class HonuaGeoprocessingWireContractTests
     [Fact]
     public async Task DissolveAsync_DispatchesByLayerReferenceKind_MatchingServerCatalog()
     {
-        var calls = new List<(string ProcessId, JsonElement Inputs)>();
+        var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
         var client = CreateRecordingClient(calls);
         var opts = new HonuaDissolveOptions { Unit = "kilometers", GroupByFields = ["district"] };
 
@@ -84,7 +83,7 @@ public sealed class HonuaGeoprocessingWireContractTests
     [Fact]
     public async Task Chain_InlineClipThenBuffer_AndCatalogDissolve_DispatchManagedAndCatalogProcesses()
     {
-        var calls = new List<(string ProcessId, JsonElement Inputs)>();
+        var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
         var client = CreateRecordingClient(calls);
         var inline = HonuaLayerReference.FromGeoJson(SampleFeatureCollection, HonuaCrsReference.FromEpsg(4326));
         var mask = HonuaLayerReference.FromGeoJson(SampleFeatureCollection);
@@ -152,49 +151,13 @@ public sealed class HonuaGeoprocessingWireContractTests
         Assert.Throws<ArgumentException>(() => client.Chain(primary).Clip(secondary));
     }
 
-    private static HonuaProcessesClient CreateRecordingClient(List<(string ProcessId, JsonElement Inputs)> calls)
-    {
-        var stepCounter = 0;
-        var handler = new DelegateHandler((request, body) =>
-        {
-            var path = request.RequestUri!.AbsolutePath;
-            if (request.Method == HttpMethod.Post && path.EndsWith("/execution", StringComparison.Ordinal))
-            {
-                stepCounter++;
-                var processId = path.Split('/', StringSplitOptions.RemoveEmptyEntries)[^2];
-                calls.Add((processId, JsonElement.Parse(body!).GetProperty("inputs")));
-                return JsonResponse(HttpStatusCode.Created, $$"""{"jobID":"job-{{stepCounter}}","status":"successful"}""");
-            }
-
-            if (request.Method == HttpMethod.Get && path.EndsWith("/results", StringComparison.Ordinal))
-            {
-                var jobId = path.Split('/', StringSplitOptions.RemoveEmptyEntries)[^2];
-                return JsonResponse(HttpStatusCode.OK, $$$"""{"output":{"href":"honua-feature-stream:{{{jobId}}}/layer"}}""");
-            }
-
-            return JsonResponse(HttpStatusCode.NotFound, """{"title":"Not Found"}""");
-        });
-
-        return new HonuaProcessesClient(new HttpClient(handler) { BaseAddress = new Uri("https://example.test") });
-    }
+    private static HonuaProcessesClient CreateRecordingClient(
+        List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)> calls)
+        => new(new HttpClient(CreateChainHandler(calls)) { BaseAddress = new Uri("https://example.test") });
 
     private static HonuaProcessesClient CreateThrowingClient()
     {
-        var handler = new DelegateHandler((_, _) => throw new InvalidOperationException("HTTP call must not be made."));
+        var handler = new RecordingProcessesHandler((_, _) => throw new InvalidOperationException("HTTP call must not be made."));
         return new HonuaProcessesClient(new HttpClient(handler) { BaseAddress = new Uri("https://example.test") });
-    }
-
-    private static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json)
-        => new(statusCode) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
-
-    private sealed class DelegateHandler(Func<HttpRequestMessage, string?, HttpResponseMessage> responder) : HttpMessageHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null
-                ? null
-                : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            return responder(request, body);
-        }
     }
 }
