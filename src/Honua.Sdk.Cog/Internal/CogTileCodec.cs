@@ -8,6 +8,11 @@ using Honua.Sdk.Cog.Models;
 
 namespace Honua.Sdk.Cog.Internal;
 
+internal readonly record struct CogTileDecodeSpec(
+    CogMetadata Metadata,
+    CogOverviewLevel Level,
+    long MaxDecodedBytes = int.MaxValue);
+
 internal static class CogTileCodec
 {
     private const int ChunkyPlanarConfig = 1;
@@ -15,12 +20,10 @@ internal static class CogTileCodec
     private const int FloatingPointPredictor = 3;
     private const int MaxInitialStreamCapacity = 65_536;
 
-    internal static byte[] DecodeTileBytes(
-        byte[] compressed,
-        CogMetadata metadata,
-        CogOverviewLevel level,
-        long maxDecodedBytes = int.MaxValue)
+    internal static byte[] DecodeTileBytes(byte[] compressed, CogTileDecodeSpec spec)
     {
+        var metadata = spec.Metadata;
+        var level = spec.Level;
         if (metadata.PlanarConfiguration != ChunkyPlanarConfig)
         {
             throw new HonuaCogException(
@@ -35,7 +38,7 @@ internal static class CogTileCodec
                 $"Direct client-side COG decoding supports predictors 1, 2, and 3 only; got {metadata.Predictor}.");
         }
 
-        var expected = ComputeExpectedTileBytes(metadata, level, maxDecodedBytes);
+        var expected = ComputeExpectedTileBytes(spec);
         var raw = Decompress(compressed, metadata.Compression, expected);
         if (raw.Length < expected)
         {
@@ -56,8 +59,10 @@ internal static class CogTileCodec
         return raw;
     }
 
-    internal static int ComputeExpectedTileBytes(CogMetadata metadata, CogOverviewLevel level, long maxDecodedBytes = int.MaxValue)
+    internal static int ComputeExpectedTileBytes(CogTileDecodeSpec spec)
     {
+        var metadata = spec.Metadata;
+        var level = spec.Level;
         if (level.TileWidth <= 0 || level.TileHeight <= 0 || metadata.BandCount <= 0)
         {
             throw new HonuaCogException(
@@ -65,13 +70,13 @@ internal static class CogTileCodec
                 $"COG tile dimensions ({level.TileWidth}x{level.TileHeight}x{metadata.BandCount}) must be positive.");
         }
 
-        if (maxDecodedBytes <= 0)
+        if (spec.MaxDecodedBytes <= 0)
         {
             throw new HonuaCogException("byte-limit-exceeded", "COG decoded byte limit must be positive.");
         }
 
         var expected = (Int128)level.TileWidth * level.TileHeight * metadata.BandCount * PixelByteWidth(metadata.PixelType);
-        var effectiveLimit = Math.Min(maxDecodedBytes, int.MaxValue);
+        var effectiveLimit = Math.Min(spec.MaxDecodedBytes, int.MaxValue);
         if (expected > effectiveLimit)
         {
             throw new HonuaCogException(

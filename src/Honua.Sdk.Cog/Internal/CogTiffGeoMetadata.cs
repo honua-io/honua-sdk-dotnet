@@ -156,8 +156,8 @@ internal static class CogTiffGeoMetadata
         for (var i = 0; i < ifds.Count; i++)
         {
             var tags = ifds[i];
-            var tw = ReadBoundedDimension(tags, TagTileWidth, MaxTileDimension, "tile width");
-            var th = ReadBoundedDimension(tags, TagTileLength, MaxTileDimension, "tile height");
+            var tw = ReadBoundedDimension(tags, TagTileWidth, MaxTileDimension);
+            var th = ReadBoundedDimension(tags, TagTileLength, MaxTileDimension);
             if (tw <= 0 || th <= 0)
             {
                 continue;
@@ -166,8 +166,8 @@ internal static class CogTiffGeoMetadata
             levels.Add(new CogOverviewLevel
             {
                 Index = i,
-                Width = ReadBoundedDimension(tags, TagImageWidth, MaxImageDimension, "image width"),
-                Height = ReadBoundedDimension(tags, TagImageLength, MaxImageDimension, "image height"),
+                Width = ReadBoundedDimension(tags, TagImageWidth, MaxImageDimension),
+                Height = ReadBoundedDimension(tags, TagImageLength, MaxImageDimension),
                 TileWidth = tw,
                 TileHeight = th,
                 TileOffsets = tags.TryGetValue(TagTileOffsets, out var off) && off.Integers is not null ? off.Integers : [],
@@ -178,7 +178,7 @@ internal static class CogTiffGeoMetadata
         return [.. levels];
     }
 
-    internal static int ReadBoundedDimension(Dictionary<int, TiffTagValue> tags, int tag, int maxValue, string name)
+    internal static int ReadBoundedDimension(Dictionary<int, TiffTagValue> tags, int tag, int maxValue)
     {
         if (!tags.TryGetValue(tag, out var value) || value.Integers is not { Length: > 0 } ints)
         {
@@ -190,11 +190,21 @@ internal static class CogTiffGeoMetadata
         {
             throw new HonuaCogException(
                 "invalid-metadata",
-                $"COG {name} ({raw}) exceeds the supported dimension ceiling ({maxValue}).");
+                $"COG {DimensionLabel(tag)} ({raw}) exceeds the supported dimension ceiling ({maxValue}).");
         }
 
         return (int)raw;
     }
+
+    private static string DimensionLabel(int tag) => tag switch
+    {
+        TagImageWidth => "image width",
+        TagImageLength => "image height",
+        TagTileWidth => "tile width",
+        TagTileLength => "tile height",
+        TagSamplesPerPixel => "band count",
+        _ => $"tag {tag}",
+    };
 
     internal static int FirstInt(Dictionary<int, TiffTagValue> tags, int tag, int fallback)
     {

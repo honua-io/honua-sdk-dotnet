@@ -282,10 +282,10 @@ public sealed class HonuaCogSessionTests
     public void CogTileCodec_OverflowingTileDimensions_ThrowsByteLimitExceeded()
     {
         var level = CreateOverflowOverview(65_536);
-        var metadata = CreateOverflowMetadata(bandCount: 1, bitsPerSample: 8, sampleFormat: 1, pixelType: "uint8", compression: "DEFLATE", level);
+        var metadata = CreateOverflowMetadata(level, bandCount: 1, pixelType: "uint8");
 
         var ex = Assert.Throws<HonuaCogException>(() =>
-            Internal.CogTileCodec.DecodeTileBytes([], metadata, level));
+            Internal.CogTileCodec.DecodeTileBytes([], new Internal.CogTileDecodeSpec(metadata, level)));
         Assert.Equal("byte-limit-exceeded", ex.ErrorCode);
     }
 
@@ -293,7 +293,7 @@ public sealed class HonuaCogSessionTests
     public void CogWindowReader_OverflowingDecodedBudget_ThrowsByteLimitExceeded()
     {
         var level = CreateOverflowOverview(65_536);
-        var metadata = CreateOverflowMetadata(bandCount: 4_096, bitsPerSample: 64, sampleFormat: 3, pixelType: "float64", compression: "NONE", level);
+        var metadata = CreateOverflowMetadata(level, bandCount: 4_096, pixelType: "float64");
         var plan = new Internal.CogWindowPlan
         {
             Overview = level,
@@ -325,23 +325,17 @@ public sealed class HonuaCogSessionTests
         TileByteCounts = [],
     };
 
-    private static CogMetadata CreateOverflowMetadata(
-        int bandCount,
-        int bitsPerSample,
-        int sampleFormat,
-        string pixelType,
-        string compression,
-        CogOverviewLevel level) => new()
+    private static CogMetadata CreateOverflowMetadata(CogOverviewLevel level, int bandCount, string pixelType) => new()
     {
         Width = level.Width,
         Height = level.Height,
         TileWidth = level.TileWidth,
         TileHeight = level.TileHeight,
         BandCount = bandCount,
-        BitsPerSample = bitsPerSample,
-        SampleFormat = sampleFormat,
+        BitsPerSample = pixelType == "float64" ? 64 : 8,
+        SampleFormat = pixelType == "float64" ? 3 : 1,
         PixelType = pixelType,
-        Compression = compression,
+        Compression = pixelType == "float64" ? "NONE" : "DEFLATE",
         Predictor = 1,
         PhotometricInterpretation = 1,
         PlanarConfiguration = 1,

@@ -249,8 +249,14 @@ public sealed class ReplicaSyncClient : IReplicaSyncClient
             var buffered = new MemoryStream();
             try
             {
-                await CopyBoundedBodyAsync(stream, buffered, response.StatusCode, url, cancellationToken)
-                    .ConfigureAwait(false);
+                if (!await TryCopyBoundedBodyAsync(stream, buffered, cancellationToken).ConfigureAwait(false))
+                {
+                    throw new ReplicaSyncException(
+                        $"Replica sync HTTP response from '{url}' exceeded the {_maxResponseBytes}-byte limit.",
+                        response.StatusCode,
+                        serverErrorCode: null);
+                }
+
                 return buffered;
             }
             catch
@@ -261,11 +267,9 @@ public sealed class ReplicaSyncClient : IReplicaSyncClient
         }
     }
 
-    private async Task CopyBoundedBodyAsync(
+    private async Task<bool> TryCopyBoundedBodyAsync(
         Stream source,
         MemoryStream destination,
-        System.Net.HttpStatusCode statusCode,
-        string url,
         CancellationToken cancellationToken)
     {
         var chunk = ArrayPool<byte>.Shared.Rent(64 * 1024);
@@ -276,14 +280,13 @@ public sealed class ReplicaSyncClient : IReplicaSyncClient
             {
                 if (destination.Length + read > _maxResponseBytes)
                 {
-                    throw new ReplicaSyncException(
-                        $"Replica sync HTTP response from '{url}' exceeded the {_maxResponseBytes}-byte limit.",
-                        statusCode,
-                        serverErrorCode: null);
+                    return false;
                 }
 
                 await destination.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             }
+
+            return true;
         }
         finally
         {

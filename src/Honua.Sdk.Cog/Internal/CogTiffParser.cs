@@ -107,16 +107,16 @@ internal static class CogTiffParser
         var header = ParseHeader(buf);
         var ifds = CollectIfds(buf, header);
         var primary = ifds[0];
-        var width = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagImageWidth, CogTiffGeoMetadata.MaxImageDimension, "image width");
-        var height = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagImageLength, CogTiffGeoMetadata.MaxImageDimension, "image height");
-        var tileWidth = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagTileWidth, CogTiffGeoMetadata.MaxTileDimension, "tile width");
-        var tileHeight = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagTileLength, CogTiffGeoMetadata.MaxTileDimension, "tile height");
+        var width = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagImageWidth, CogTiffGeoMetadata.MaxImageDimension);
+        var height = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagImageLength, CogTiffGeoMetadata.MaxImageDimension);
+        var tileWidth = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagTileWidth, CogTiffGeoMetadata.MaxTileDimension);
+        var tileHeight = CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagTileLength, CogTiffGeoMetadata.MaxTileDimension);
         if (width <= 0 || height <= 0 || tileWidth <= 0 || tileHeight <= 0)
         {
             throw new HonuaCogException("unsupported-format", "Source GeoTIFF is not internally tiled (missing tile dimensions).");
         }
 
-        var bandCount = Math.Max(1, CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagSamplesPerPixel, CogTiffGeoMetadata.MaxBandCount, "band count"));
+        var bandCount = Math.Max(1, CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagSamplesPerPixel, CogTiffGeoMetadata.MaxBandCount));
         var (bits, sampleFormat, pixelType) = CogTiffGeoMetadata.ResolvePixelType(header, primary);
         var geoTransform = CogTiffGeoMetadata.ParseGeoTransform(primary);
         return new CogMetadata

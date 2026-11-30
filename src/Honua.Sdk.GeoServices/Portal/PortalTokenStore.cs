@@ -5,6 +5,10 @@ using Honua.Sdk.GeoServices.Portal.Models;
 
 namespace Honua.Sdk.GeoServices.Portal;
 
+internal readonly record struct PortalClientServices(
+    IHttpMessageHandlerFactory? HandlerFactory = null,
+    PortalTokenStore? TokenStore = null);
+
 internal sealed class PortalTokenStore
 {
     private string? _currentToken;

@@ -28,33 +28,32 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class using <paramref name="httpClient"/> and its base address.</summary>
     public HonuaPortalClient(HttpClient httpClient)
-        : this(httpClient, new HonuaPortalClientOptions(), handlerFactory: null, tokenStore: null)
+        : this(httpClient, new HonuaPortalClientOptions(), default)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class with dependency-injected options.</summary>
     [ActivatorUtilitiesConstructor]
     public HonuaPortalClient(HttpClient httpClient, IOptions<HonuaPortalClientOptions> options)
-        : this(httpClient, GetOptionsValue(options), handlerFactory: null, tokenStore: null)
+        : this(httpClient, GetOptionsValue(options), default)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="HonuaPortalClient"/> class with explicit options.</summary>
     public HonuaPortalClient(HttpClient httpClient, HonuaPortalClientOptions options)
-        : this(httpClient, options, handlerFactory: null, tokenStore: null)
+        : this(httpClient, options, default)
     {
     }
 
     internal HonuaPortalClient(
         HttpClient httpClient,
         HonuaPortalClientOptions options,
-        IHttpMessageHandlerFactory? handlerFactory,
-        PortalTokenStore? tokenStore = null)
+        PortalClientServices services)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _handlerFactory = handlerFactory;
-        _tokenStore = tokenStore ?? new PortalTokenStore(_options.Token);
+        _handlerFactory = services.HandlerFactory;
+        _tokenStore = services.TokenStore ?? new PortalTokenStore(_options.Token);
 
         Address = _options.ValidateAndResolveAddress(httpClient.BaseAddress);
         _transport = new PortalHttpTransport(httpClient, _options);

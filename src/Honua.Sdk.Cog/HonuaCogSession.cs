@@ -191,9 +191,7 @@ public sealed class HonuaCogSession : IDisposable
                 .ConfigureAwait(false);
             decodedTiles[(target.TileCol, target.TileRow)] = CogWindowReader.DecodeTileBytes(
                 compressed,
-                metadata,
-                plan.Overview,
-                _tracker.Limits.MaxDecodedBytes);
+                new CogTileDecodeSpec(metadata, plan.Overview, _tracker.Limits.MaxDecodedBytes));
         }
 
         var rawSamples = CogWindowReader.AssembleWindow(plan, decodedTiles, metadata);

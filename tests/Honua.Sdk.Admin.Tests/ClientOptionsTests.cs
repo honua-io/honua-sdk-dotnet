@@ -134,8 +134,8 @@ public sealed class ClientOptionsTests
         string? geocodingApiKey = null;
         var services = new ServiceCollection();
         services.AddHonuaAdmin(o => { o.BaseAddress = new Uri("https://admin.honua.example"); o.ApiKey = "admin-key"; o.EnableRetry = true; });
-        services.AddHonuaCatalog(o => ConfigureSiblingOptions(o, "https://catalog.honua.example", "catalog-key", 15, key => catalogApiKey = key, () => TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage())));
-        services.AddHonuaGeocoding(o => ConfigureSiblingOptions(o, "https://geocoding.honua.example", "geocoding-key", 22, key => geocodingApiKey = key, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"candidates":[]}""", Encoding.UTF8, "application/json") }));
+        services.AddHonuaCatalog(o => ConfigureSiblingOptions(o, new SiblingRegistration("https://catalog.honua.example", "catalog-key", 15, key => catalogApiKey = key, () => TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage()))));
+        services.AddHonuaGeocoding(o => ConfigureSiblingOptions(o, new SiblingRegistration("https://geocoding.honua.example", "geocoding-key", 22, key => geocodingApiKey = key, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"candidates":[]}""", Encoding.UTF8, "application/json") })));
 
         await using var provider = services.BuildServiceProvider();
         var admin = provider.GetRequiredService<IHonuaAdminClient>();
@@ -154,22 +154,23 @@ public sealed class ClientOptionsTests
         Assert.Equal("geocoding-key", geocodingApiKey);
     }
 
-    private static void ConfigureSiblingOptions(
-        HonuaAdminClientOptions options,
-        string baseUrl,
-        string apiKey,
-        int timeoutSeconds,
-        Action<string?> onApiKey,
-        Func<HttpResponseMessage> responseFactory)
+    private sealed record SiblingRegistration(
+        string BaseUrl,
+        string ApiKey,
+        int TimeoutSeconds,
+        Action<string?> OnApiKey,
+        Func<HttpResponseMessage> ResponseFactory);
+
+    private static void ConfigureSiblingOptions(HonuaAdminClientOptions options, SiblingRegistration cfg)
     {
-        options.BaseAddress = new Uri(baseUrl);
-        options.ApiKey = apiKey;
+        options.BaseAddress = new Uri(cfg.BaseUrl);
+        options.ApiKey = cfg.ApiKey;
         options.EnableRetry = false;
-        options.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        options.Timeout = TimeSpan.FromSeconds(cfg.TimeoutSeconds);
         options.PrimaryHttpMessageHandlerFactory = () => new DelegateHandler(req =>
         {
-            onApiKey(req.Headers.TryGetValues("X-API-Key", out var values) ? values.FirstOrDefault() : null);
-            return Task.FromResult(responseFactory());
+            cfg.OnApiKey(req.Headers.TryGetValues("X-API-Key", out var values) ? values.FirstOrDefault() : null);
+            return Task.FromResult(cfg.ResponseFactory());
         });
     }
 

@@ -115,12 +115,8 @@ internal static class CogWindowReader
         }
     }
 
-    internal static byte[] DecodeTileBytes(
-        byte[] compressed,
-        CogMetadata metadata,
-        CogOverviewLevel level,
-        long maxDecodedBytes = int.MaxValue)
-        => CogTileCodec.DecodeTileBytes(compressed, metadata, level, maxDecodedBytes);
+    internal static byte[] DecodeTileBytes(byte[] compressed, CogTileDecodeSpec spec)
+        => CogTileCodec.DecodeTileBytes(compressed, spec);
 
     internal static byte[] AssembleWindow(
         CogWindowPlan plan,

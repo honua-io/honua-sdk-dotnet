@@ -202,8 +202,9 @@ public static class ServiceCollectionExtensions
         services.AddTransient(sp => new HonuaPortalClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),
             snapshot,
-            sp.GetRequiredService<IHttpMessageHandlerFactory>(),
-            sp.GetRequiredService<PortalTokenStore>()));
+            new PortalClientServices(
+                sp.GetRequiredService<IHttpMessageHandlerFactory>(),
+                sp.GetRequiredService<PortalTokenStore>())));
         services.AddTransient<IHonuaPortalClient>(sp => sp.GetRequiredService<HonuaPortalClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
