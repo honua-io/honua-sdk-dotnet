@@ -4,8 +4,6 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
@@ -276,18 +274,6 @@ public sealed partial class HonuaAdminClient
             ("from", query.From?.ToString("O", CultureInfo.InvariantCulture)),
             ("to", query.To?.ToString("O", CultureInfo.InvariantCulture)),
             ("pageSize", query.PageSize?.ToString(CultureInfo.InvariantCulture)));
-    }
-
-    private async Task<TResponse?> SendRawJsonAsync<TResponse>(
-        HttpRequestMessage request,
-        JsonTypeInfo<TResponse> responseTypeInfo,
-        CancellationToken cancellationToken)
-    {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
-
-        return JsonSerializer.Deserialize(body, responseTypeInfo);
     }
 
     private static string? TrimOrNull(string? value)
