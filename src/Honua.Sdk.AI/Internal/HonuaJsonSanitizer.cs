@@ -49,8 +49,35 @@ internal static partial class HonuaJsonSanitizer
         scrubbed = QuerySecretRegex().Replace(scrubbed, "$1" + RedactedPlaceholder);
         scrubbed = BearerTokenRegex().Replace(scrubbed, "$1 " + RedactedPlaceholder);
         scrubbed = BasicHeaderTokenRegex().Replace(scrubbed, "$1 " + RedactedPlaceholder);
-        scrubbed = BasicBase64TokenRegex().Replace(scrubbed, "$1 " + RedactedPlaceholder);
+        scrubbed = BasicCandidateTokenRegex().Replace(scrubbed, static match =>
+            LooksLikeBasicCredential(match.Groups[2].ValueSpan)
+                ? match.Groups[1].Value + " " + RedactedPlaceholder
+                : match.Value);
         return scrubbed;
+    }
+
+    private static bool LooksLikeBasicCredential(ReadOnlySpan<char> token)
+    {
+        var sawLower = false;
+        var prevUpper = false;
+        foreach (var ch in token)
+        {
+            if (char.IsAsciiDigit(ch) || ch is '+' or '/' or '=')
+            {
+                return true;
+            }
+
+            var isUpper = char.IsAsciiLetterUpper(ch);
+            if (isUpper && (sawLower || prevUpper))
+            {
+                return true;
+            }
+
+            sawLower |= char.IsAsciiLetterLower(ch);
+            prevUpper = isUpper;
+        }
+
+        return false;
     }
 
     internal static int MeasureJsonBytes(JsonElement payload)
@@ -125,9 +152,9 @@ internal static partial class HonuaJsonSanitizer
     private static partial Regex BasicHeaderTokenRegex();
 
     [GeneratedRegex(
-        @"\b(Basic)\s+((?=[A-Za-z0-9+/=]{8,}\b)(?:(?=[A-Za-z0-9+/=]*[0-9+/=])|(?=[A-Za-z0-9+/=]*[a-z][A-Za-z0-9+/=]*[A-Z])|(?=[A-Za-z0-9+/=]*[A-Z]{2}))[A-Za-z0-9+/=]+)",
+        @"\b(Basic)\s+([A-Za-z0-9+/=]{8,})\b",
         RegexOptions.CultureInvariant)]
-    private static partial Regex BasicBase64TokenRegex();
+    private static partial Regex BasicCandidateTokenRegex();
 
     [GeneratedRegex(
         @"(\b[a-zA-Z][a-zA-Z0-9+.-]*://)([^/@\s""'<>]+)@",

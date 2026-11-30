@@ -211,6 +211,9 @@ public sealed class HonuaAgentSecurityHardeningTests
         Assert.Equal("Authorization: Basic [REDACTED]", sanitized.GetProperty("httpLine").GetString());
         Assert.Equal("alice@example.com", sanitized.GetProperty("safeEmail").GetString());
         Assert.Equal("https://gis.example.com/scenes/maui/tileset.json", sanitized.GetProperty("safeUrl").GetString());
+
+        var longInput = "Basic " + new string('a', 30_000);
+        Assert.Equal(longInput, HonuaJsonSanitizer.ScrubStringValue(longInput));
     }
 
     [Fact]
