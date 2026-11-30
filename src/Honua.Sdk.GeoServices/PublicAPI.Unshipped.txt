@@ -159,3 +159,313 @@ Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerServiceInfo.CurrentVersi
 Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerServiceInfo.CurrentVersion.init -> void
 Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerServiceInfo.Description.get -> string?
 Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerServiceInfo.Description.init -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.Details.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException() -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, int? portalErrorCode = null, System.Collections.Generic.IReadOnlyList<string!>? details = null) -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody, System.Exception! innerException) -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(string! message) -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(string! message, System.Exception! innerException) -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.PortalErrorCode.get -> int?
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.ResponseBody.get -> string?
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.RetryAfter.get -> System.TimeSpan?
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.RetryAfter.init -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.Address.get -> Honua.Sdk.GeoServices.Portal.PortalAddress!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.CurrentCredential.get -> Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.CurrentToken.get -> string?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.GenerateTokenAsync(Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.GetInfoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalInfo!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.GetItemAsync(string! itemId, string? token = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.GetItemDataAsync(string! itemId, string? token = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Text.Json.JsonDocument!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.GetPortalSelfAsync(string? token = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalSelf!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.HonuaPortalClient(System.Net.Http.HttpClient! httpClient) -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.HonuaPortalClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions! options) -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.HonuaPortalClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions!>! options) -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.OpenFeatureService(Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem! item, Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? options = null) -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.OpenFeatureServiceAsync(string! itemId, Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.ResolveFeatureService(Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem! item) -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.SearchAsync(Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.SearchPagesAsync(Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClient.SetToken(string? token) -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AccessTokenProvider.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.ApiKey.get -> string?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.ApiKey.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.ApiKeyProvider.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationAudience.get -> string?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationAudience.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationDiagnostics.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationScopes.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerToken.get -> string?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerToken.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerTokenProvider.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.HonuaPortalClientOptions() -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.MaxResponseBytes.get -> long
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.MaxResponseBytes.set -> void
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.Token.get -> string?
+Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.Token.set -> void
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.Address.get -> Honua.Sdk.GeoServices.Portal.PortalAddress!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.CurrentCredential.get -> Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential?
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.CurrentToken.get -> string?
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GenerateTokenAsync(Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential!>!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GetInfoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalInfo!>!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GetItemAsync(string! itemId, string? token = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem!>!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GetItemDataAsync(string! itemId, string? token = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Text.Json.JsonDocument!>!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GetPortalSelfAsync(string? token = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalSelf!>!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.OpenFeatureService(Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem! item, Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? options = null) -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.OpenFeatureServiceAsync(string! itemId, Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle!>!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.ResolveFeatureService(Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem! item) -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.SearchAsync(Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse!>!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.SearchPagesAsync(Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse!>!
+Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.SetToken(string? token) -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo
+Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.AdditionalProperties.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.AdditionalProperties.set -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.IsTokenBasedSecurity.get -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.IsTokenBasedSecurity.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.PortalAuthInfo() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.TokenServicesUrl.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo.TokenServicesUrl.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.BaseAddress.get -> System.Uri!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.Dispose() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.FeatureServerClient.get -> Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.Item.get -> Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.LayerId.get -> int?
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.Resolution.get -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.ServiceId.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceHandle.ServiceUrl.get -> System.Uri!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.<Clone>$() -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.Equals(Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? other) -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.LayerId.get -> int?
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.LayerId.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.MaxResponseBytes.get -> long?
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.MaxResponseBytes.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.PortalFeatureServiceOpenOptions() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.PrimaryHttpMessageHandlerFactory.get -> System.Func<System.Net.Http.HttpMessageHandler!>?
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.PrimaryHttpMessageHandlerFactory.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.Token.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.Token.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.<Clone>$() -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.BaseAddress.get -> System.Uri!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.BaseAddress.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.Equals(Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution? other) -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.LayerId.get -> int?
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.LayerId.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.PortalFeatureServiceResolution() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ServiceId.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ServiceId.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ServiceRoot.get -> Honua.Sdk.GeoServices.FeatureServer.GeoServicesServiceRoot!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ServiceRoot.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ServiceUrl.get -> System.Uri!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ServiceUrl.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ServicesPath.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ServicesPath.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.<Clone>$() -> Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest!
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Client.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Client.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Equals(Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest? other) -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.ExpirationMinutes.get -> int?
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.ExpirationMinutes.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Password.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Password.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.PortalGenerateTokenRequest() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Referer.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Referer.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Username.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Username.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperService
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperService.PortalHelperService() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperService.Url.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperService.Url.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.AdditionalProperties.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.AdditionalProperties.set -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.ClosestFacility.get -> Honua.Sdk.GeoServices.Portal.Models.PortalHelperService?
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.ClosestFacility.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.OdCostMatrix.get -> Honua.Sdk.GeoServices.Portal.Models.PortalHelperService?
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.OdCostMatrix.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.PortalHelperServices() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.Route.get -> Honua.Sdk.GeoServices.Portal.Models.PortalHelperService?
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.Route.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.ServiceArea.get -> Honua.Sdk.GeoServices.Portal.Models.PortalHelperService?
+Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices.ServiceArea.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalInfo
+Honua.Sdk.GeoServices.Portal.Models.PortalInfo.AdditionalProperties.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.Portal.Models.PortalInfo.AdditionalProperties.set -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalInfo.AuthInfo.get -> Honua.Sdk.GeoServices.Portal.Models.PortalAuthInfo?
+Honua.Sdk.GeoServices.Portal.Models.PortalInfo.AuthInfo.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalInfo.OwningSystemUrl.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalInfo.OwningSystemUrl.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalInfo.PortalInfo() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.<Clone>$() -> Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest!
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Equals(Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? other) -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Num.get -> int
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Num.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.PortalSearchRequest() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Query.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Query.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.SortField.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.SortField.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.SortOrder.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.SortOrder.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Start.get -> int
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Start.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Token.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Token.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.AdditionalProperties.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.AdditionalProperties.set -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.HasMore.get -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.NextStart.get -> int
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.NextStart.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Num.get -> int
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Num.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.PortalSearchResponse() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Query.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Query.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Results.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem!>!
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Results.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Start.get -> int
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Start.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Total.get -> int
+Honua.Sdk.GeoServices.Portal.Models.PortalSearchResponse.Total.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.AdditionalProperties.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.AdditionalProperties.set -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.HelperServices.get -> Honua.Sdk.GeoServices.Portal.Models.PortalHelperServices?
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.HelperServices.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.Id.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.Id.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.IsPortal.get -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.IsPortal.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.Name.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.Name.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.PortalName.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.PortalName.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.PortalSelf() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.User.get -> Honua.Sdk.GeoServices.Portal.Models.PortalUser?
+Honua.Sdk.GeoServices.Portal.Models.PortalSelf.User.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Access.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Access.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.AdditionalProperties.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.AdditionalProperties.set -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Created.get -> long
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Created.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Culture.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Culture.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Description.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Description.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Extent.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<double>!>!
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Extent.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.GroupCategories.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.GroupCategories.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Id.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Id.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Modified.get -> long
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Modified.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.NumComments.get -> int
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.NumComments.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.NumViews.get -> int
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.NumViews.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Owner.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Owner.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.PortalSharingItem() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Snippet.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Snippet.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.SpatialReference.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.SpatialReference.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Tags.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Title.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Title.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Type.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Type.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.TypeKeywords.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.TypeKeywords.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Url.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalSharingItem.Url.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.<Clone>$() -> Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential!
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.Equals(Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential? other) -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.Expires.get -> long
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.Expires.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.ExpiresAt.get -> System.DateTimeOffset
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.PortalTokenCredential() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.Ssl.get -> bool
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.Ssl.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.Token.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.Token.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalUser
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.AdditionalProperties.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.AdditionalProperties.set -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.FullName.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.FullName.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.PortalUser() -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.Role.get -> string?
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.Role.init -> void
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.Username.get -> string!
+Honua.Sdk.GeoServices.Portal.Models.PortalUser.Username.init -> void
+Honua.Sdk.GeoServices.Portal.PortalAddress
+Honua.Sdk.GeoServices.Portal.PortalAddress.<Clone>$() -> Honua.Sdk.GeoServices.Portal.PortalAddress!
+Honua.Sdk.GeoServices.Portal.PortalAddress.Equals(Honua.Sdk.GeoServices.Portal.PortalAddress? other) -> bool
+Honua.Sdk.GeoServices.Portal.PortalAddress.PortalAddress() -> void
+Honua.Sdk.GeoServices.Portal.PortalAddress.RootAddress.get -> System.Uri!
+Honua.Sdk.GeoServices.Portal.PortalAddress.RootAddress.init -> void
+Honua.Sdk.GeoServices.Portal.PortalAddress.SharingRestAddress.get -> System.Uri!
+Honua.Sdk.GeoServices.Portal.PortalAddress.SharingRestAddress.init -> void
+override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HttpStatus.get -> int?
+override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.ToString() -> string!
+override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.ToString() -> string!
+override Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.ToString() -> string!
+override Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.ToString() -> string!
+override Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.ToString() -> string!
+override Honua.Sdk.GeoServices.Portal.PortalAddress.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Portal.PortalAddress.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Portal.PortalAddress.ToString() -> string!
+static Honua.Sdk.GeoServices.Extensions.ServiceCollectionExtensions.AddHonuaPortal(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.operator !=(Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? left, Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.operator ==(Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? left, Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.Parse(System.Uri! serviceUrl, System.Uri? portalRootAddress = null) -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution!
+static Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.Parse(string! serviceUrl, System.Uri? portalRootAddress = null) -> Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution!
+static Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.TryParse(System.Uri? serviceUrl, System.Uri? portalRootAddress, out Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution? resolution) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.TryParse(string? serviceUrl, System.Uri? portalRootAddress, out Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution? resolution) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.operator !=(Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution? left, Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution.operator ==(Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution? left, Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceResolution? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.operator !=(Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest? left, Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest.operator ==(Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest? left, Honua.Sdk.GeoServices.Portal.Models.PortalGenerateTokenRequest? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.operator !=(Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? left, Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest.operator ==(Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? left, Honua.Sdk.GeoServices.Portal.Models.PortalSearchRequest? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.operator !=(Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential? left, Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential.operator ==(Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential? left, Honua.Sdk.GeoServices.Portal.Models.PortalTokenCredential? right) -> bool
+static Honua.Sdk.GeoServices.Portal.PortalAddress.Parse(System.Uri! portalUrl) -> Honua.Sdk.GeoServices.Portal.PortalAddress!
+static Honua.Sdk.GeoServices.Portal.PortalAddress.Parse(string! portalUrl) -> Honua.Sdk.GeoServices.Portal.PortalAddress!
+static Honua.Sdk.GeoServices.Portal.PortalAddress.TryParse(System.Uri? portalUrl, out Honua.Sdk.GeoServices.Portal.PortalAddress? address) -> bool
+static Honua.Sdk.GeoServices.Portal.PortalAddress.TryParse(string? portalUrl, out Honua.Sdk.GeoServices.Portal.PortalAddress? address) -> bool
+static Honua.Sdk.GeoServices.Portal.PortalAddress.operator !=(Honua.Sdk.GeoServices.Portal.PortalAddress? left, Honua.Sdk.GeoServices.Portal.PortalAddress? right) -> bool
+static Honua.Sdk.GeoServices.Portal.PortalAddress.operator ==(Honua.Sdk.GeoServices.Portal.PortalAddress? left, Honua.Sdk.GeoServices.Portal.PortalAddress? right) -> bool
