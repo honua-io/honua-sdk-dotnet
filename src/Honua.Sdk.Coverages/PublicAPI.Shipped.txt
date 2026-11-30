@@ -1,1 +1,770 @@
 #nullable enable
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.<Clone>$() -> Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails!
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.Equals(Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails? other) -> bool
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.HonuaCoveragesErrorDetails() -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.InnerException.get -> System.Exception?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.InnerException.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ProblemDetail.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ProblemDetail.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ProblemTitle.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ProblemTitle.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ProblemType.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ProblemType.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ResponseBody.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ResponseBody.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.HonuaCoveragesException() -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.HonuaCoveragesException(System.Net.HttpStatusCode statusCode, string! message, Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails? details = null) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.HonuaCoveragesException(string! message) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.HonuaCoveragesException(string! message, System.Exception! innerException) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.ProblemDetail.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.ProblemTitle.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.ProblemType.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.ResponseBody.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.<Clone>$() -> Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails!
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Code.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Code.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Dimension.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Dimension.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Equals(Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? other) -> bool
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ExceptionCode.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ExceptionCode.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.HonuaRasterBudgetDetails() -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.InnerException.get -> System.Exception?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.InnerException.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Limit.get -> long?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Limit.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Operation.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Operation.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Payload.get -> System.Text.Json.JsonElement?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Payload.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ProblemDetail.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ProblemDetail.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ProblemTitle.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ProblemTitle.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ProblemType.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ProblemType.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Promotion.get -> Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Promotion.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Requested.get -> long?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Requested.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ResponseBody.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ResponseBody.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.RetryAfter.get -> System.TimeSpan?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.RetryAfter.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Surface.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Surface.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Code.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Details.get -> System.Text.Json.JsonElement?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Dimension.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.ExceptionCode.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.HonuaRasterBudgetException() -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.HonuaRasterBudgetException(System.Net.HttpStatusCode statusCode, string! message, Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? details = null) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.HonuaRasterBudgetException(string! message) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.HonuaRasterBudgetException(string! message, System.Exception! innerException) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Limit.get -> long?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Operation.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.ProblemDetail.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.ProblemTitle.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.ProblemType.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Promotion.get -> Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Requested.get -> long?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.ResponseBody.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.Surface.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.<Clone>$() -> Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint!
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.Equals(Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? other) -> bool
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.Guidance.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.Guidance.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.HonuaRasterPromotionHint() -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ProcessId.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ProcessId.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.SubmitUrl.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.SubmitUrl.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.<Clone>$() -> Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails!
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.Equals(Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails? other) -> bool
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.ExceptionCode.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.ExceptionCode.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.HonuaWcsErrorDetails() -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.InnerException.get -> System.Exception?
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.InnerException.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.Locator.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.Locator.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.ResponseBody.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.ResponseBody.init -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException.ExceptionCode.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException.HonuaWcsException() -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException.HonuaWcsException(System.Net.HttpStatusCode statusCode, string! message, Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails? details = null) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException.HonuaWcsException(string! message) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException.HonuaWcsException(string! message, System.Exception! innerException) -> void
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException.Locator.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException.ResponseBody.get -> string?
+Honua.Sdk.Coverages.Exceptions.HonuaWcsException.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.<Clone>$() -> Honua.Sdk.Coverages.Exceptions.WcsExceptionReport!
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.Equals(Honua.Sdk.Coverages.Exceptions.WcsExceptionReport? other) -> bool
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.ExceptionCode.get -> string!
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.ExceptionCode.init -> void
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.ExceptionText.get -> string?
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.ExceptionText.init -> void
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.Locator.get -> string?
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.Locator.init -> void
+Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.WcsExceptionReport() -> void
+Honua.Sdk.Coverages.Extensions.ServiceCollectionExtensions
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AccessTokenProvider.set -> void
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.ApiKey.get -> string?
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.ApiKey.set -> void
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.ApiKeyProvider.set -> void
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationAudience.get -> string?
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationAudience.set -> void
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationDiagnostics.set -> void
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationScopes.set -> void
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.BearerToken.get -> string?
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.BearerToken.set -> void
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.BearerTokenProvider.set -> void
+Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.HonuaCoverageClientOptionsBase() -> void
+Honua.Sdk.Coverages.HonuaCoveragesClientOptions
+Honua.Sdk.Coverages.HonuaCoveragesClientOptions.CoveragesApiPath.get -> string!
+Honua.Sdk.Coverages.HonuaCoveragesClientOptions.CoveragesApiPath.set -> void
+Honua.Sdk.Coverages.HonuaCoveragesClientOptions.HonuaCoveragesClientOptions() -> void
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.GetCollectionAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoverageCollection!>!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.GetConformanceAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoveragesConformance!>!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.GetCoverageAsync(string! collectionId, Honua.Sdk.Coverages.Models.OgcCoverageRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoverageResponse!>!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.GetCoverageStatisticsAsync(Honua.Sdk.Abstractions.Data.RasterCoverageStatisticsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterCoverageStatisticsResponse!>!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.GetLandingPageAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage!>!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.GetRasterMetadataAsync(Honua.Sdk.Abstractions.Data.RasterMetadataRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterDatasetMetadata!>!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.GetSchemaAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoverageSchema!>!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.HonuaOgcCoveragesClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.Coverages.HonuaCoveragesClientOptions! options) -> void
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.HonuaOgcCoveragesClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.Coverages.HonuaCoveragesClientOptions!>! options) -> void
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.ListCollectionsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Models.OgcCoverageCollection!>!>!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.ProviderName.get -> string!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.RasterCapabilities.get -> Honua.Sdk.Abstractions.Data.RasterDataCapabilities!
+Honua.Sdk.Coverages.HonuaOgcCoveragesClient.ReadWindowAsync(Honua.Sdk.Abstractions.Data.RasterWindowReadRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterWindowReadResult!>!
+Honua.Sdk.Coverages.IHonuaOgcCoveragesClient
+Honua.Sdk.Coverages.IHonuaOgcCoveragesClient.GetCollectionAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoverageCollection!>!
+Honua.Sdk.Coverages.IHonuaOgcCoveragesClient.GetConformanceAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoveragesConformance!>!
+Honua.Sdk.Coverages.IHonuaOgcCoveragesClient.GetCoverageAsync(string! collectionId, Honua.Sdk.Coverages.Models.OgcCoverageRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoverageResponse!>!
+Honua.Sdk.Coverages.IHonuaOgcCoveragesClient.GetLandingPageAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage!>!
+Honua.Sdk.Coverages.IHonuaOgcCoveragesClient.GetSchemaAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Models.OgcCoverageSchema!>!
+Honua.Sdk.Coverages.IHonuaOgcCoveragesClient.ListCollectionsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Models.OgcCoverageCollection!>!>!
+Honua.Sdk.Coverages.Models.OgcCoverageAxis
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageAxis!
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Count.get -> int
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Count.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Equals(Honua.Sdk.Coverages.Models.OgcCoverageAxis? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.OgcCoverageAxis() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Resolution.get -> double?
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Resolution.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Start.get -> double
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Start.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Stop.get -> double
+Honua.Sdk.Coverages.Models.OgcCoverageAxis.Stop.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageCollection!
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Crs.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Crs.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.DefaultFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.DefaultFields.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Description.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Description.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Domain.get -> Honua.Sdk.Coverages.Models.OgcCoverageDomain?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Domain.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.DomainSet.get -> Honua.Sdk.Coverages.Models.OgcCoverageDomainSet?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.DomainSet.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Equals(Honua.Sdk.Coverages.Models.OgcCoverageCollection? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Extent.get -> Honua.Sdk.Coverages.Models.OgcCoverageExtent?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Extent.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Grid.get -> Honua.Sdk.Coverages.Models.OgcCoverageGrid?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Grid.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Id.get -> string!
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Id.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.ItemType.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.ItemType.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Models.OgcCoverageLink!>!
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Links.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.OgcCoverageCollection() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.RangeType.get -> Honua.Sdk.Coverages.Models.OgcCoverageRangeType?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.RangeType.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.StorageCrs.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.StorageCrs.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Title.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageCollection.Title.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageDomain
+Honua.Sdk.Coverages.Models.OgcCoverageDomain.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageDomain!
+Honua.Sdk.Coverages.Models.OgcCoverageDomain.Axes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Honua.Sdk.Coverages.Models.OgcCoverageAxis!>?
+Honua.Sdk.Coverages.Models.OgcCoverageDomain.Axes.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageDomain.Equals(Honua.Sdk.Coverages.Models.OgcCoverageDomain? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageDomain.OgcCoverageDomain() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageDomain.Type.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageDomain.Type.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageDomainSet
+Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageDomainSet!
+Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.Equals(Honua.Sdk.Coverages.Models.OgcCoverageDomainSet? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.GeneralGrid.get -> Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid?
+Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.GeneralGrid.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.OgcCoverageDomainSet() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageExtent
+Honua.Sdk.Coverages.Models.OgcCoverageExtent.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageExtent!
+Honua.Sdk.Coverages.Models.OgcCoverageExtent.Equals(Honua.Sdk.Coverages.Models.OgcCoverageExtent? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageExtent.OgcCoverageExtent() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageExtent.Spatial.get -> Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent?
+Honua.Sdk.Coverages.Models.OgcCoverageExtent.Spatial.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageExtent.Temporal.get -> Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent?
+Honua.Sdk.Coverages.Models.OgcCoverageExtent.Temporal.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageFormat
+Honua.Sdk.Coverages.Models.OgcCoverageFormat.GeoTiff = 0 -> Honua.Sdk.Coverages.Models.OgcCoverageFormat
+Honua.Sdk.Coverages.Models.OgcCoverageFormat.Png = 1 -> Honua.Sdk.Coverages.Models.OgcCoverageFormat
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid!
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.Axes.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Models.OgcCoverageGridAxis!>?
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.Axes.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.AxisLabels.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.AxisLabels.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.Equals(Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.OgcCoverageGeneralGrid() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.SrsName.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.SrsName.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGrid
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageGrid!
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.AxisLabels.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.AxisLabels.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Equals(Honua.Sdk.Coverages.Models.OgcCoverageGrid? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Height.get -> int
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Height.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.OgcCoverageGrid() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Origin.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Origin.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Resolution.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Resolution.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Type.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Type.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Width.get -> int
+Honua.Sdk.Coverages.Models.OgcCoverageGrid.Width.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageGridAxis!
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.Equals(Honua.Sdk.Coverages.Models.OgcCoverageGridAxis? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.LowerBound.get -> double
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.LowerBound.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.OgcCoverageGridAxis() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.Resolution.get -> double
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.Resolution.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.UpperBound.get -> double
+Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.UpperBound.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageLink
+Honua.Sdk.Coverages.Models.OgcCoverageLink.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageLink!
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Equals(Honua.Sdk.Coverages.Models.OgcCoverageLink? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Href.get -> string!
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Href.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageLink.HrefLang.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageLink.HrefLang.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageLink.OgcCoverageLink() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Rel.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Rel.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Templated.get -> bool?
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Templated.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Title.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Title.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Type.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageLink.Type.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageMetadata!
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ContentBbox.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ContentBbox.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ContentCrs.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ContentCrs.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ContentLength.get -> long?
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ContentLength.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ContentType.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ContentType.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.Equals(Honua.Sdk.Coverages.Models.OgcCoverageMetadata? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.LinkHeader.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.LinkHeader.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageMetadata.OgcCoverageMetadata() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRangeField
+Honua.Sdk.Coverages.Models.OgcCoverageRangeField.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageRangeField!
+Honua.Sdk.Coverages.Models.OgcCoverageRangeField.Definition.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageRangeField.Definition.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRangeField.Equals(Honua.Sdk.Coverages.Models.OgcCoverageRangeField? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageRangeField.Name.get -> string!
+Honua.Sdk.Coverages.Models.OgcCoverageRangeField.Name.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRangeField.OgcCoverageRangeField() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRangeType
+Honua.Sdk.Coverages.Models.OgcCoverageRangeType.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageRangeType!
+Honua.Sdk.Coverages.Models.OgcCoverageRangeType.Equals(Honua.Sdk.Coverages.Models.OgcCoverageRangeType? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageRangeType.Fields.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Models.OgcCoverageRangeField!>?
+Honua.Sdk.Coverages.Models.OgcCoverageRangeType.Fields.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRangeType.OgcCoverageRangeType() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageRequest!
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.AdditionalParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string?>?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.AdditionalParameters.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Bbox.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Bbox.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.BboxCrs.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.BboxCrs.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Crs.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Crs.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.DateTime.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.DateTime.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Equals(Honua.Sdk.Coverages.Models.OgcCoverageRequest? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Format.get -> Honua.Sdk.Coverages.Models.OgcCoverageFormat?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Format.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.FormatOverride.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.FormatOverride.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.OgcCoverageRequest() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Properties.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Properties.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Resolution.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Resolution.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleAxes.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleAxes.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleFactor.get -> double?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleFactor.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleHeight.get -> int?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleHeight.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleSize.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleSize.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleWidth.get -> int?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.ScaleWidth.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Subsets.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Subsets.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Token.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageRequest.Token.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageResponse
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.Content.get -> System.IO.Stream!
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.ContentBbox.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.ContentCrs.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.ContentLength.get -> long?
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.ContentType.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.Dispose() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.LinkHeader.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageResponse.OgcCoverageResponse(System.IO.Stream! content, Honua.Sdk.Coverages.Models.OgcCoverageMetadata? metadata = null) -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchema
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageSchema!
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Description.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Description.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Equals(Honua.Sdk.Coverages.Models.OgcCoverageSchema? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.OgcCoverageSchema() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Properties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty!>!
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Properties.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Schema.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Schema.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Title.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Title.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Type.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchema.Type.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty!
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Description.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Description.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Equals(Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Maximum.get -> double?
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Maximum.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Minimum.get -> double?
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Minimum.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.NoDataValue.get -> double?
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.NoDataValue.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.OgcCoverageSchemaProperty() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.PixelType.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.PixelType.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.PropertySequence.get -> int
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.PropertySequence.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Title.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Title.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Type.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Type.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.VariableType.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.VariableType.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent!
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.Bbox.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<double>!>?
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.Bbox.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.Crs.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.Crs.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.Equals(Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.OgcCoverageSpatialExtent() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.StorageCrsBbox.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<double>!>?
+Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.StorageCrsBbox.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent
+Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent!
+Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.Equals(Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.Interval.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string?>!>?
+Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.Interval.init -> void
+Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.OgcCoverageTemporalExtent() -> void
+Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.Trs.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.Trs.init -> void
+Honua.Sdk.Coverages.Models.OgcCoveragesConformance
+Honua.Sdk.Coverages.Models.OgcCoveragesConformance.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoveragesConformance!
+Honua.Sdk.Coverages.Models.OgcCoveragesConformance.ConformsTo.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Models.OgcCoveragesConformance.ConformsTo.init -> void
+Honua.Sdk.Coverages.Models.OgcCoveragesConformance.Equals(Honua.Sdk.Coverages.Models.OgcCoveragesConformance? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoveragesConformance.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Models.OgcCoverageLink!>?
+Honua.Sdk.Coverages.Models.OgcCoveragesConformance.Links.init -> void
+Honua.Sdk.Coverages.Models.OgcCoveragesConformance.OgcCoveragesConformance() -> void
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.<Clone>$() -> Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage!
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.Description.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.Description.init -> void
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.Equals(Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage? other) -> bool
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Models.OgcCoverageLink!>!
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.Links.init -> void
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.OgcCoveragesLandingPage() -> void
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.Title.get -> string?
+Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.Title.init -> void
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.DescribeCoverageAsync(System.Collections.Generic.IReadOnlyList<string!>! coverageIds, string? serviceId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription!>!>!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.DescribeCoverageAsync(string! coverageId, string? serviceId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription!>!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.GetCapabilitiesAsync(string? serviceId = null, Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities!>!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.GetCoverageAsync(Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse!>!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.GetCoverageStatisticsAsync(Honua.Sdk.Abstractions.Data.RasterCoverageStatisticsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterCoverageStatisticsResponse!>!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.GetRasterMetadataAsync(Honua.Sdk.Abstractions.Data.RasterMetadataRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterDatasetMetadata!>!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.HonuaWcsClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions! options) -> void
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.HonuaWcsClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions!>! options) -> void
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.ProviderName.get -> string!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.RasterCapabilities.get -> Honua.Sdk.Abstractions.Data.RasterDataCapabilities!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClient.ReadWindowAsync(Honua.Sdk.Abstractions.Data.RasterWindowReadRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Data.RasterWindowReadResult!>!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions
+Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions.DefaultServiceId.get -> string?
+Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions.DefaultServiceId.set -> void
+Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions.EndpointPathTemplate.get -> string!
+Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions.EndpointPathTemplate.set -> void
+Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions.HonuaWcsClientOptions() -> void
+Honua.Sdk.Coverages.Wcs.IHonuaWcsClient
+Honua.Sdk.Coverages.Wcs.IHonuaWcsClient.DescribeCoverageAsync(System.Collections.Generic.IReadOnlyList<string!>! coverageIds, string? serviceId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription!>!>!
+Honua.Sdk.Coverages.Wcs.IHonuaWcsClient.DescribeCoverageAsync(string! coverageId, string? serviceId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription!>!
+Honua.Sdk.Coverages.Wcs.IHonuaWcsClient.GetCapabilitiesAsync(string? serviceId = null, Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities!>!
+Honua.Sdk.Coverages.Wcs.IHonuaWcsClient.GetCoverageAsync(Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse!>!
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.<Clone>$() -> Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox!
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.Crs.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.Crs.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.Equals(Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox? other) -> bool
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.MaxX.get -> double
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.MaxX.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.MaxY.get -> double
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.MaxY.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.MinX.get -> double
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.MinX.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.MinY.get -> double
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.MinY.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.WcsBoundingBox() -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.<Clone>$() -> Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities!
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Abstract.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Abstract.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Coverages.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary!>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Coverages.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Equals(Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities? other) -> bool
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.FormatsSupported.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.FormatsSupported.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Operations.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Operations.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.ProviderName.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.ProviderName.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.SupportedCrs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.SupportedCrs.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Title.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Title.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Version.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Version.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.WcsCapabilities() -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.<Clone>$() -> Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest!
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.AcceptFormats.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.AcceptFormats.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.AcceptVersions.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.AcceptVersions.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.Equals(Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest? other) -> bool
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.Sections.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.Sections.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.WcsCapabilitiesRequest() -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.<Clone>$() -> Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.AxisLabels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.AxisLabels.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.BoundedBy.get -> Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.BoundedBy.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.CoverageId.get -> string!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.CoverageId.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.CoverageSubtype.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.CoverageSubtype.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.Equals(Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription? other) -> bool
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.GridHigh.get -> System.Collections.Generic.IReadOnlyList<int>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.GridHigh.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.GridLow.get -> System.Collections.Generic.IReadOnlyList<int>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.GridLow.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.GridOrigin.get -> System.Collections.Generic.IReadOnlyList<double>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.GridOrigin.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.Height.get -> int?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.NativeFormat.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.NativeFormat.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.OffsetVectors.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<double>!>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.OffsetVectors.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.RangeFields.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Wcs.Models.WcsRangeField!>!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.RangeFields.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.WcsCoverageDescription() -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.Width.get -> int?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse.Content.get -> System.IO.Stream!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse.ContentLength.get -> long?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse.ContentType.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse.Dispose() -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageResponse.WcsCoverageResponse(System.IO.Stream! content, string? contentType, long? contentLength = null) -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.<Clone>$() -> Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.Abstract.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.Abstract.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.CoverageId.get -> string!
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.CoverageId.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.CoverageSubtype.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.CoverageSubtype.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.Equals(Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary? other) -> bool
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.Title.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.Title.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.WcsCoverageSummary() -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.Wgs84BoundingBox.get -> Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox?
+Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.Wgs84BoundingBox.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.<Clone>$() -> Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest!
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.AdditionalParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string?>?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.AdditionalParameters.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Bbox.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Bbox.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.BboxCrs.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.BboxCrs.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.CoverageId.get -> string!
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.CoverageId.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.DateTime.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.DateTime.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Equals(Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest? other) -> bool
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Format.get -> string!
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Format.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Interpolation.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Interpolation.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.OutputCrs.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.OutputCrs.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.RangeSubset.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.RangeSubset.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleAxes.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleAxes.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleExtent.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleExtent.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleFactor.get -> double?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleFactor.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleHeight.get -> int?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleHeight.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleSize.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleSize.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleWidth.get -> int?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ScaleWidth.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ServiceId.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ServiceId.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Subsets.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Subsets.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.SubsettingCrs.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.SubsettingCrs.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Time.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Time.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Token.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Token.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.WcsGetCoverageRequest() -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.<Clone>$() -> Honua.Sdk.Coverages.Wcs.Models.WcsRangeField!
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Definition.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Definition.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Description.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Description.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Equals(Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? other) -> bool
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Label.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Label.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Name.get -> string!
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Name.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.NoDataValue.get -> double?
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.NoDataValue.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.UnitOfMeasure.get -> string?
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.UnitOfMeasure.init -> void
+Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.WcsRangeField() -> void
+const Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.DefaultProcessId = "raster.resample" -> string!
+override Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.GetHashCode() -> int
+override Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.ToString() -> string!
+override Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.HttpStatus.get -> int?
+override Honua.Sdk.Coverages.Exceptions.HonuaCoveragesException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.GetHashCode() -> int
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ToString() -> string!
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.HttpStatus.get -> int?
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.GetHashCode() -> int
+override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ToString() -> string!
+override Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.GetHashCode() -> int
+override Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.ToString() -> string!
+override Honua.Sdk.Coverages.Exceptions.HonuaWcsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Coverages.Exceptions.HonuaWcsException.HttpStatus.get -> int?
+override Honua.Sdk.Coverages.Exceptions.HonuaWcsException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+override Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.GetHashCode() -> int
+override Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageAxis.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageAxis.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageAxis.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageCollection.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageCollection.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageCollection.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageDomain.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageDomain.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageDomain.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageExtent.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageExtent.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageExtent.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageGrid.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageGrid.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageGrid.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageLink.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageLink.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageLink.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageMetadata.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageMetadata.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageMetadata.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageRangeField.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageRangeField.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageRangeField.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageRangeType.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageRangeType.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageRangeType.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageRequest.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageRequest.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageSchema.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageSchema.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageSchema.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoveragesConformance.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoveragesConformance.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoveragesConformance.ToString() -> string!
+override Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.GetHashCode() -> int
+override Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.ToString() -> string!
+override Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.GetHashCode() -> int
+override Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.ToString() -> string!
+override Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.GetHashCode() -> int
+override Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.ToString() -> string!
+override Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.GetHashCode() -> int
+override Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.ToString() -> string!
+override Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.GetHashCode() -> int
+override Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.ToString() -> string!
+override Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.GetHashCode() -> int
+override Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.ToString() -> string!
+override Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.GetHashCode() -> int
+override Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.ToString() -> string!
+override Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.GetHashCode() -> int
+override Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.ToString() -> string!
+static Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.operator !=(Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails? left, Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails.operator ==(Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails? left, Honua.Sdk.Coverages.Exceptions.HonuaCoveragesErrorDetails? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.operator !=(Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.operator ==(Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.TryExtractProcessId(string? submitUrl) -> string?
+static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.operator !=(Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.operator ==(Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.operator !=(Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails? left, Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails.operator ==(Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails? left, Honua.Sdk.Coverages.Exceptions.HonuaWcsErrorDetails? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.operator !=(Honua.Sdk.Coverages.Exceptions.WcsExceptionReport? left, Honua.Sdk.Coverages.Exceptions.WcsExceptionReport? right) -> bool
+static Honua.Sdk.Coverages.Exceptions.WcsExceptionReport.operator ==(Honua.Sdk.Coverages.Exceptions.WcsExceptionReport? left, Honua.Sdk.Coverages.Exceptions.WcsExceptionReport? right) -> bool
+static Honua.Sdk.Coverages.Extensions.ServiceCollectionExtensions.AddHonuaCoverages(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Coverages.HonuaCoveragesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.Coverages.Extensions.ServiceCollectionExtensions.AddHonuaWcs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.Coverages.Models.OgcCoverageAxis.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageAxis? left, Honua.Sdk.Coverages.Models.OgcCoverageAxis? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageAxis.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageAxis? left, Honua.Sdk.Coverages.Models.OgcCoverageAxis? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageCollection.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageCollection? left, Honua.Sdk.Coverages.Models.OgcCoverageCollection? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageCollection.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageCollection? left, Honua.Sdk.Coverages.Models.OgcCoverageCollection? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageDomain.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageDomain? left, Honua.Sdk.Coverages.Models.OgcCoverageDomain? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageDomain.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageDomain? left, Honua.Sdk.Coverages.Models.OgcCoverageDomain? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageDomainSet? left, Honua.Sdk.Coverages.Models.OgcCoverageDomainSet? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageDomainSet.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageDomainSet? left, Honua.Sdk.Coverages.Models.OgcCoverageDomainSet? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageExtent.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageExtent? left, Honua.Sdk.Coverages.Models.OgcCoverageExtent? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageExtent.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageExtent? left, Honua.Sdk.Coverages.Models.OgcCoverageExtent? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid? left, Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid? left, Honua.Sdk.Coverages.Models.OgcCoverageGeneralGrid? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageGrid.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageGrid? left, Honua.Sdk.Coverages.Models.OgcCoverageGrid? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageGrid.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageGrid? left, Honua.Sdk.Coverages.Models.OgcCoverageGrid? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageGridAxis? left, Honua.Sdk.Coverages.Models.OgcCoverageGridAxis? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageGridAxis.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageGridAxis? left, Honua.Sdk.Coverages.Models.OgcCoverageGridAxis? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageLink.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageLink? left, Honua.Sdk.Coverages.Models.OgcCoverageLink? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageLink.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageLink? left, Honua.Sdk.Coverages.Models.OgcCoverageLink? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageMetadata.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageMetadata? left, Honua.Sdk.Coverages.Models.OgcCoverageMetadata? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageMetadata.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageMetadata? left, Honua.Sdk.Coverages.Models.OgcCoverageMetadata? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageRangeField.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageRangeField? left, Honua.Sdk.Coverages.Models.OgcCoverageRangeField? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageRangeField.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageRangeField? left, Honua.Sdk.Coverages.Models.OgcCoverageRangeField? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageRangeType.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageRangeType? left, Honua.Sdk.Coverages.Models.OgcCoverageRangeType? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageRangeType.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageRangeType? left, Honua.Sdk.Coverages.Models.OgcCoverageRangeType? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageRequest.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageRequest? left, Honua.Sdk.Coverages.Models.OgcCoverageRequest? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageRequest.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageRequest? left, Honua.Sdk.Coverages.Models.OgcCoverageRequest? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageSchema.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageSchema? left, Honua.Sdk.Coverages.Models.OgcCoverageSchema? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageSchema.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageSchema? left, Honua.Sdk.Coverages.Models.OgcCoverageSchema? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty? left, Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty? left, Honua.Sdk.Coverages.Models.OgcCoverageSchemaProperty? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent? left, Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent? left, Honua.Sdk.Coverages.Models.OgcCoverageSpatialExtent? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.operator !=(Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent? left, Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent.operator ==(Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent? left, Honua.Sdk.Coverages.Models.OgcCoverageTemporalExtent? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoveragesConformance.operator !=(Honua.Sdk.Coverages.Models.OgcCoveragesConformance? left, Honua.Sdk.Coverages.Models.OgcCoveragesConformance? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoveragesConformance.operator ==(Honua.Sdk.Coverages.Models.OgcCoveragesConformance? left, Honua.Sdk.Coverages.Models.OgcCoveragesConformance? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.operator !=(Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage? left, Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage? right) -> bool
+static Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage.operator ==(Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage? left, Honua.Sdk.Coverages.Models.OgcCoveragesLandingPage? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.operator !=(Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox? left, Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox? left, Honua.Sdk.Coverages.Wcs.Models.WcsBoundingBox? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.operator !=(Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities? left, Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities? left, Honua.Sdk.Coverages.Wcs.Models.WcsCapabilities? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.operator !=(Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest? left, Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest? left, Honua.Sdk.Coverages.Wcs.Models.WcsCapabilitiesRequest? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.operator !=(Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription? left, Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription? left, Honua.Sdk.Coverages.Wcs.Models.WcsCoverageDescription? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.operator !=(Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary? left, Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary? left, Honua.Sdk.Coverages.Wcs.Models.WcsCoverageSummary? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.operator !=(Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest? left, Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest? left, Honua.Sdk.Coverages.Wcs.Models.WcsGetCoverageRequest? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.operator !=(Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? left, Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? right) -> bool
+static Honua.Sdk.Coverages.Wcs.Models.WcsRangeField.operator ==(Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? left, Honua.Sdk.Coverages.Wcs.Models.WcsRangeField? right) -> bool

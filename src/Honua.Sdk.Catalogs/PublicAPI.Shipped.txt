@@ -1,10 +1,10 @@
 #nullable enable
 Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException
 Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HonuaOgcRecordsException() -> void
-Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HonuaOgcRecordsException(string! message) -> void
-Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HonuaOgcRecordsException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HonuaOgcRecordsException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, string? problemType = null, string? problemTitle = null, string? problemDetail = null) -> void
 Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HonuaOgcRecordsException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody, System.Exception! innerException) -> void
+Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HonuaOgcRecordsException(string! message) -> void
+Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HonuaOgcRecordsException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.ProblemDetail.get -> string?
 Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.ProblemTitle.get -> string?
 Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.ProblemType.get -> string?
@@ -180,10 +180,10 @@ Honua.Sdk.Catalogs.Records.Models.OgcRecordsTemporalExtent.Trs.get -> string?
 Honua.Sdk.Catalogs.Records.Models.OgcRecordsTemporalExtent.Trs.init -> void
 Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException
 Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.HonuaStacException() -> void
-Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.HonuaStacException(string! message) -> void
-Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.HonuaStacException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.HonuaStacException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, string? problemType = null, string? problemTitle = null, string? problemDetail = null) -> void
 Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.HonuaStacException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody, System.Exception! innerException) -> void
+Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.HonuaStacException(string! message) -> void
+Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.HonuaStacException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.ProblemDetail.get -> string?
 Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.ProblemTitle.get -> string?
 Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.ProblemType.get -> string?
@@ -491,11 +491,13 @@ Honua.Sdk.Catalogs.Stac.Models.StacTemporalExtent.Interval.init -> void
 Honua.Sdk.Catalogs.Stac.Models.StacTemporalExtent.StacTemporalExtent() -> void
 Honua.Sdk.Catalogs.Stac.Models.StacTemporalExtent.Trs.get -> string?
 Honua.Sdk.Catalogs.Stac.Models.StacTemporalExtent.Trs.init -> void
+override Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HttpStatus.get -> int?
 override Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
 override Honua.Sdk.Catalogs.Records.Models.OgcRecordsQuery.Equals(object? obj) -> bool
 override Honua.Sdk.Catalogs.Records.Models.OgcRecordsQuery.GetHashCode() -> int
 override Honua.Sdk.Catalogs.Records.Models.OgcRecordsQuery.ToString() -> string!
+override Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.HttpStatus.get -> int?
 override Honua.Sdk.Catalogs.Stac.Exceptions.HonuaStacException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
 override Honua.Sdk.Catalogs.Stac.Models.StacFields.Equals(object? obj) -> bool

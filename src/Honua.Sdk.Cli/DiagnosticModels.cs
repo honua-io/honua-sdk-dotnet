@@ -52,11 +52,33 @@ internal sealed record DiagnosticExchangeInput(
     byte[]? RequestBody = null,
     byte[]? ResponseBody = null);
 
-internal static class DiagnosticJson
+internal sealed record DoctorRuntimeInfo(
+    [property: JsonPropertyName("framework")] string Framework,
+    [property: JsonPropertyName("target")] string Target,
+    [property: JsonPropertyName("os")] string Os);
+
+internal sealed record DoctorSdkInfo(
+    [property: JsonPropertyName("package")] string Package,
+    [property: JsonPropertyName("version")] string Version);
+
+internal sealed record DoctorSummary(
+    [property: JsonPropertyName("format")] string Format,
+    [property: JsonPropertyName("outcome")] string Outcome,
+    [property: JsonPropertyName("outputWritten")] bool OutputWritten,
+    [property: JsonPropertyName("envelopeCount")] int EnvelopeCount,
+    [property: JsonPropertyName("capabilityProbe")] string CapabilityProbe,
+    [property: JsonPropertyName("runtime")] DoctorRuntimeInfo Runtime,
+    [property: JsonPropertyName("sdk")] DoctorSdkInfo Sdk,
+    [property: JsonPropertyName("schema")] string Schema,
+    [property: JsonPropertyName("schemaSha256")] string SchemaSha256,
+    [property: JsonPropertyName("uploaded")] bool Uploaded);
+
+[JsonSourceGenerationOptions(
+    JsonSerializerDefaults.Web,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    WriteIndented = true)]
+[JsonSerializable(typeof(DiagnosticBundle))]
+[JsonSerializable(typeof(DoctorSummary))]
+internal sealed partial class DiagnosticJsonContext : JsonSerializerContext
 {
-    internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        WriteIndented = true
-    };
 }

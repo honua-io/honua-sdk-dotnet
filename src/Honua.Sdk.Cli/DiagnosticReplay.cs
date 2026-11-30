@@ -31,7 +31,7 @@ internal static partial class DiagnosticReplay
 
         using JsonDocument document = ParseJson(bytes, "Replay bundle is not valid JSON.");
         DiagnosticSchema.Instance.AssertValid(document.RootElement);
-        DiagnosticBundle bundle = JsonSerializer.Deserialize<DiagnosticBundle>(document.RootElement, DiagnosticJson.Options)
+        DiagnosticBundle bundle = JsonSerializer.Deserialize(document.RootElement, DiagnosticJsonContext.Default.DiagnosticBundle)
             ?? throw new DiagnosticSafetyException("invalid-bundle", "Replay bundle did not contain an object.");
         AssertArtifactSafe(bundle, bytes);
         return bundle;
@@ -138,7 +138,7 @@ internal static partial class DiagnosticReplay
     private static string GetReplayPath(string normalizedPath)
     {
         if (normalizedPath.Length > 2048
-            || !normalizedPath.StartsWith('/', StringComparison.Ordinal)
+            || normalizedPath is not ['/', ..]
             || normalizedPath.StartsWith("//", StringComparison.Ordinal)
             || normalizedPath.Contains('\\', StringComparison.Ordinal)
             || normalizedPath.Any(character => character is <= '\u001f' or '\u007f'))

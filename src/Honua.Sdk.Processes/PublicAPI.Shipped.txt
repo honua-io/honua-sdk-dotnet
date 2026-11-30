@@ -9,8 +9,8 @@ Honua.Sdk.Processes.Authoring.HonuaAnalysisPlanBuilder.WithSpecVersion(string! s
 Honua.Sdk.Processes.Authoring.HonuaAnalysisPlanBuilder.WithWorkflowFamily(string! workflowFamily) -> Honua.Sdk.Processes.Authoring.HonuaAnalysisPlanBuilder!
 Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder
 Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder.DependsOn(params string![]! stepIds) -> Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder!
-Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder.WithInput(string! name, string! value) -> Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder!
 Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder.WithInput(string! name, System.IFormattable! value) -> Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder!
+Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder.WithInput(string! name, string! value) -> Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder!
 Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder.WithProcessId(string! processId) -> Honua.Sdk.Processes.Authoring.HonuaPlanStepBuilder!
 Honua.Sdk.Processes.Authoring.HonuaProcessArtifactKind
 Honua.Sdk.Processes.Authoring.HonuaProcessArtifactKind.AppBundle = 7 -> Honua.Sdk.Processes.Authoring.HonuaProcessArtifactKind
@@ -43,10 +43,10 @@ Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.Equals(Honua.Sdk.Processes.
 Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.HonuaProcessDefinition() -> void
 Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.JobControlOptions.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.JobControlOptions.init -> void
-Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.Outputs.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Processes.Authoring.HonuaProcessOutput!>!
-Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.Outputs.init -> void
 Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.OutputTransmission.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.OutputTransmission.init -> void
+Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.Outputs.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Processes.Authoring.HonuaProcessOutput!>!
+Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.Outputs.init -> void
 Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.Parameters.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Processes.Authoring.HonuaProcessParameter!>!
 Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.Parameters.init -> void
 Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.ProcessId.get -> string!
@@ -171,18 +171,196 @@ Honua.Sdk.Processes.Authoring.IHonuaProcessExecutor.ExecuteAsync(Honua.Sdk.Proce
 Honua.Sdk.Processes.Authoring.IHonuaProcessExecutor.ProcessId.get -> string!
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException.HonuaProcessesException() -> void
-Honua.Sdk.Processes.Exceptions.HonuaProcessesException.HonuaProcessesException(string! message) -> void
-Honua.Sdk.Processes.Exceptions.HonuaProcessesException.HonuaProcessesException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException.HonuaProcessesException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, string? problemType = null, string? problemTitle = null, string? problemDetail = null) -> void
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException.HonuaProcessesException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody, System.Exception! innerException) -> void
+Honua.Sdk.Processes.Exceptions.HonuaProcessesException.HonuaProcessesException(string! message) -> void
+Honua.Sdk.Processes.Exceptions.HonuaProcessesException.HonuaProcessesException(string! message, System.Exception! innerException) -> void
+Honua.Sdk.Processes.Exceptions.HonuaProcessesException.JobId.get -> string?
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException.ProblemDetail.get -> string?
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException.ProblemTitle.get -> string?
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException.ProblemType.get -> string?
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException.ResponseBody.get -> string?
 Honua.Sdk.Processes.Exceptions.HonuaProcessesException.StatusCode.get -> System.Net.HttpStatusCode
 Honua.Sdk.Processes.Extensions.ServiceCollectionExtensions
+Honua.Sdk.Processes.HonuaBufferOptions
+Honua.Sdk.Processes.HonuaBufferOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaBufferOptions!
+Honua.Sdk.Processes.HonuaBufferOptions.Dissolve.get -> bool
+Honua.Sdk.Processes.HonuaBufferOptions.Dissolve.init -> void
+Honua.Sdk.Processes.HonuaBufferOptions.Distance.get -> double
+Honua.Sdk.Processes.HonuaBufferOptions.Distance.init -> void
+Honua.Sdk.Processes.HonuaBufferOptions.Equals(Honua.Sdk.Processes.HonuaBufferOptions? other) -> bool
+Honua.Sdk.Processes.HonuaBufferOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaBufferOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaBufferOptions.GroupByFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Processes.HonuaBufferOptions.GroupByFields.init -> void
+Honua.Sdk.Processes.HonuaBufferOptions.HonuaBufferOptions() -> void
+Honua.Sdk.Processes.HonuaBufferOptions.Unit.get -> string!
+Honua.Sdk.Processes.HonuaBufferOptions.Unit.init -> void
+Honua.Sdk.Processes.HonuaCrsReference
+Honua.Sdk.Processes.HonuaCrsReference.<Clone>$() -> Honua.Sdk.Processes.HonuaCrsReference!
+Honua.Sdk.Processes.HonuaCrsReference.AuthorityCode.get -> string?
+Honua.Sdk.Processes.HonuaCrsReference.Code.get -> string!
+Honua.Sdk.Processes.HonuaCrsReference.Equals(Honua.Sdk.Processes.HonuaCrsReference? other) -> bool
+Honua.Sdk.Processes.HonuaCrsReference.Srid.get -> int?
+Honua.Sdk.Processes.HonuaCrsReference.ToSridString() -> string!
+Honua.Sdk.Processes.HonuaDissolveOptions
+Honua.Sdk.Processes.HonuaDissolveOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaDissolveOptions!
+Honua.Sdk.Processes.HonuaDissolveOptions.Equals(Honua.Sdk.Processes.HonuaDissolveOptions? other) -> bool
+Honua.Sdk.Processes.HonuaDissolveOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaDissolveOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaDissolveOptions.GroupByFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Processes.HonuaDissolveOptions.GroupByFields.init -> void
+Honua.Sdk.Processes.HonuaDissolveOptions.HonuaDissolveOptions() -> void
+Honua.Sdk.Processes.HonuaDissolveOptions.Unit.get -> string!
+Honua.Sdk.Processes.HonuaDissolveOptions.Unit.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChain
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Buffer(double distance, Honua.Sdk.Processes.HonuaBufferOptions? options = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Clip(Honua.Sdk.Processes.HonuaLayerReference! clipLayer, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Dissolve(Honua.Sdk.Processes.HonuaDissolveOptions? options = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Erase(Honua.Sdk.Processes.HonuaLayerReference! eraseLayer, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Intersect(Honua.Sdk.Processes.HonuaLayerReference! overlayLayer, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Persist(Honua.Sdk.Processes.HonuaLayerDestination! destination, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Persist(string! layer, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.RunAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.HonuaGeoprocessingChainResult!>!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Step(string! processId, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>? inputs = null, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Union(Honua.Sdk.Processes.HonuaLayerReference! overlayLayer, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaGeoprocessingChainOptions!
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.Crs.get -> Honua.Sdk.Processes.HonuaCrsReference?
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.Crs.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.Equals(Honua.Sdk.Processes.HonuaGeoprocessingChainOptions? other) -> bool
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.HonuaGeoprocessingChainOptions() -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.IdempotencyPrefix.get -> string?
+Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.IdempotencyPrefix.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.<Clone>$() -> Honua.Sdk.Processes.HonuaGeoprocessingChainResult!
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.Equals(Honua.Sdk.Processes.HonuaGeoprocessingChainResult? other) -> bool
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.HonuaGeoprocessingChainResult() -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.JobIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.JobIds.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.LastJob.get -> Honua.Sdk.Processes.Models.HonuaProcessJobStatus!
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.Results.get -> Honua.Sdk.Processes.Models.HonuaProcessResults!
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.Results.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.Steps.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult!>!
+Honua.Sdk.Processes.HonuaGeoprocessingChainResult.Steps.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.<Clone>$() -> Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult!
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.Equals(Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult? other) -> bool
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.HonuaGeoprocessingChainStepResult() -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.IdempotencyKey.get -> string?
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.IdempotencyKey.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.Job.get -> Honua.Sdk.Processes.Models.HonuaProcessJobStatus!
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.Job.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.ProcessId.get -> string!
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.ProcessId.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.Results.get -> Honua.Sdk.Processes.Models.HonuaProcessResults!
+Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.Results.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions!
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.Equals(Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? other) -> bool
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.HonuaGeoprocessingExecutionOptions() -> void
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.IdempotencyKey.get -> string?
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.IdempotencyKey.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.PollingInterval.get -> System.TimeSpan?
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.PollingInterval.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.ResponseMode.get -> string!
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.ResponseMode.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.Timeout.get -> System.TimeSpan
+Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.Timeout.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions
+Honua.Sdk.Processes.HonuaLayerDestination
+Honua.Sdk.Processes.HonuaLayerDestination.<Clone>$() -> Honua.Sdk.Processes.HonuaLayerDestination!
+Honua.Sdk.Processes.HonuaLayerDestination.BatchId.get -> string?
+Honua.Sdk.Processes.HonuaLayerDestination.Equals(Honua.Sdk.Processes.HonuaLayerDestination? other) -> bool
+Honua.Sdk.Processes.HonuaLayerDestination.GeometryColumn.get -> string!
+Honua.Sdk.Processes.HonuaLayerDestination.KeyFields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Processes.HonuaLayerDestination.Layer.get -> string!
+Honua.Sdk.Processes.HonuaLayerDestination.LoadMode.get -> Honua.Sdk.Processes.HonuaLayerLoadMode
+Honua.Sdk.Processes.HonuaLayerDestination.Schema.get -> string!
+Honua.Sdk.Processes.HonuaLayerDestination.TargetSrid.get -> int
+Honua.Sdk.Processes.HonuaLayerDestination.ToInputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Honua.Sdk.Processes.HonuaLayerDestinationOptions
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaLayerDestinationOptions!
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.BatchId.get -> string?
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.BatchId.init -> void
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.Equals(Honua.Sdk.Processes.HonuaLayerDestinationOptions? other) -> bool
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.GeometryColumn.get -> string!
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.GeometryColumn.init -> void
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.HonuaLayerDestinationOptions() -> void
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.KeyFields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.KeyFields.init -> void
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.LoadMode.get -> Honua.Sdk.Processes.HonuaLayerLoadMode
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.LoadMode.init -> void
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.Schema.get -> string!
+Honua.Sdk.Processes.HonuaLayerDestinationOptions.Schema.init -> void
+Honua.Sdk.Processes.HonuaLayerLoadMode
+Honua.Sdk.Processes.HonuaLayerLoadMode.Append = 0 -> Honua.Sdk.Processes.HonuaLayerLoadMode
+Honua.Sdk.Processes.HonuaLayerLoadMode.Replace = 1 -> Honua.Sdk.Processes.HonuaLayerLoadMode
+Honua.Sdk.Processes.HonuaLayerLoadMode.Upsert = 2 -> Honua.Sdk.Processes.HonuaLayerLoadMode
+Honua.Sdk.Processes.HonuaLayerReference
+Honua.Sdk.Processes.HonuaLayerReference.<Clone>$() -> Honua.Sdk.Processes.HonuaLayerReference!
+Honua.Sdk.Processes.HonuaLayerReference.ArtifactReference.get -> string?
+Honua.Sdk.Processes.HonuaLayerReference.ArtifactReference.init -> void
+Honua.Sdk.Processes.HonuaLayerReference.Crs.get -> Honua.Sdk.Processes.HonuaCrsReference?
+Honua.Sdk.Processes.HonuaLayerReference.Crs.init -> void
+Honua.Sdk.Processes.HonuaLayerReference.Equals(Honua.Sdk.Processes.HonuaLayerReference? other) -> bool
+Honua.Sdk.Processes.HonuaLayerReference.InlineGeoJson.get -> string?
+Honua.Sdk.Processes.HonuaLayerReference.InlineGeoJson.init -> void
+Honua.Sdk.Processes.HonuaLayerReference.InputKey.get -> string!
+Honua.Sdk.Processes.HonuaLayerReference.InputKey.init -> void
+Honua.Sdk.Processes.HonuaLayerReference.Kind.get -> Honua.Sdk.Processes.HonuaLayerReferenceKind
+Honua.Sdk.Processes.HonuaLayerReference.LayerId.get -> int?
+Honua.Sdk.Processes.HonuaLayerReference.LayerId.init -> void
+Honua.Sdk.Processes.HonuaLayerReference.OutputCrs.get -> Honua.Sdk.Processes.HonuaCrsReference?
+Honua.Sdk.Processes.HonuaLayerReference.OutputCrs.init -> void
+Honua.Sdk.Processes.HonuaLayerReference.QueryResultId.get -> string?
+Honua.Sdk.Processes.HonuaLayerReference.QueryResultId.init -> void
+Honua.Sdk.Processes.HonuaLayerReference.Selection.get -> Honua.Sdk.Processes.HonuaLayerSelection?
+Honua.Sdk.Processes.HonuaLayerReference.Selection.init -> void
+Honua.Sdk.Processes.HonuaLayerReference.ToInputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Honua.Sdk.Processes.HonuaLayerReference.Where.get -> string?
+Honua.Sdk.Processes.HonuaLayerReference.Where.init -> void
+Honua.Sdk.Processes.HonuaLayerReferenceKind
+Honua.Sdk.Processes.HonuaLayerReferenceKind.ArtifactRef = 3 -> Honua.Sdk.Processes.HonuaLayerReferenceKind
+Honua.Sdk.Processes.HonuaLayerReferenceKind.CatalogLayer = 2 -> Honua.Sdk.Processes.HonuaLayerReferenceKind
+Honua.Sdk.Processes.HonuaLayerReferenceKind.InlineGeoJson = 0 -> Honua.Sdk.Processes.HonuaLayerReferenceKind
+Honua.Sdk.Processes.HonuaLayerReferenceKind.QueryResult = 1 -> Honua.Sdk.Processes.HonuaLayerReferenceKind
+Honua.Sdk.Processes.HonuaLayerSelection
+Honua.Sdk.Processes.HonuaLayerSelection.<Clone>$() -> Honua.Sdk.Processes.HonuaLayerSelection!
+Honua.Sdk.Processes.HonuaLayerSelection.Bbox.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Processes.HonuaLayerSelection.Bbox.init -> void
+Honua.Sdk.Processes.HonuaLayerSelection.Equals(Honua.Sdk.Processes.HonuaLayerSelection? other) -> bool
+Honua.Sdk.Processes.HonuaLayerSelection.HonuaLayerSelection() -> void
+Honua.Sdk.Processes.HonuaLayerSelection.ObjectIds.get -> System.Collections.Generic.IReadOnlyList<long>?
+Honua.Sdk.Processes.HonuaLayerSelection.ObjectIds.init -> void
+Honua.Sdk.Processes.HonuaLayerSelection.OutFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Processes.HonuaLayerSelection.OutFields.init -> void
+Honua.Sdk.Processes.HonuaLayerSelection.Where.get -> string?
+Honua.Sdk.Processes.HonuaLayerSelection.Where.init -> void
+Honua.Sdk.Processes.HonuaOverlayRequest
+Honua.Sdk.Processes.HonuaOverlayRequest.<Clone>$() -> Honua.Sdk.Processes.HonuaOverlayRequest!
+Honua.Sdk.Processes.HonuaOverlayRequest.Equals(Honua.Sdk.Processes.HonuaOverlayRequest? other) -> bool
+Honua.Sdk.Processes.HonuaOverlayRequest.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaOverlayRequest.Execution.init -> void
+Honua.Sdk.Processes.HonuaOverlayRequest.HonuaOverlayRequest() -> void
+Honua.Sdk.Processes.HonuaOverlayRequest.Overlay.get -> Honua.Sdk.Processes.HonuaLayerReference!
+Honua.Sdk.Processes.HonuaOverlayRequest.Overlay.init -> void
+Honua.Sdk.Processes.HonuaPersistLayerRequest
+Honua.Sdk.Processes.HonuaPersistLayerRequest.<Clone>$() -> Honua.Sdk.Processes.HonuaPersistLayerRequest!
+Honua.Sdk.Processes.HonuaPersistLayerRequest.Destination.get -> Honua.Sdk.Processes.HonuaLayerDestination!
+Honua.Sdk.Processes.HonuaPersistLayerRequest.Destination.init -> void
+Honua.Sdk.Processes.HonuaPersistLayerRequest.Equals(Honua.Sdk.Processes.HonuaPersistLayerRequest? other) -> bool
+Honua.Sdk.Processes.HonuaPersistLayerRequest.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaPersistLayerRequest.Execution.init -> void
+Honua.Sdk.Processes.HonuaPersistLayerRequest.HonuaPersistLayerRequest() -> void
+Honua.Sdk.Processes.HonuaPersistLayerRequest.Source.get -> Honua.Sdk.Processes.HonuaLayerReference!
+Honua.Sdk.Processes.HonuaPersistLayerRequest.Source.init -> void
 Honua.Sdk.Processes.HonuaProcessesClient
 Honua.Sdk.Processes.HonuaProcessesClient.DismissJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
+Honua.Sdk.Processes.HonuaProcessesClient.ExecuteSyncAsync(string! processId, Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest! request, System.TimeSpan timeout, System.TimeSpan? pollingInterval = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse!>!
+Honua.Sdk.Processes.HonuaProcessesClient.ExecuteSyncAsync(string! processId, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! inputs, System.TimeSpan timeout, System.TimeSpan? pollingInterval = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse!>!
 Honua.Sdk.Processes.HonuaProcessesClient.GetConformanceAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessesConformance!>!
 Honua.Sdk.Processes.HonuaProcessesClient.GetJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 Honua.Sdk.Processes.HonuaProcessesClient.GetJobResultsAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
@@ -193,6 +371,7 @@ Honua.Sdk.Processes.HonuaProcessesClient.ListJobsAsync(int? limit = null, System
 Honua.Sdk.Processes.HonuaProcessesClient.ListProcessesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessList!>!
 Honua.Sdk.Processes.HonuaProcessesClient.SubmitJobAsync(string! processId, Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 Honua.Sdk.Processes.HonuaProcessesClient.SubmitJobAsync(string! processId, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! inputs, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
+Honua.Sdk.Processes.HonuaProcessesClient.WaitForTerminalAsync(string! jobId, System.TimeSpan timeout, System.TimeSpan? pollingInterval = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 Honua.Sdk.Processes.HonuaProcessesClientOptions
 Honua.Sdk.Processes.HonuaProcessesClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
 Honua.Sdk.Processes.HonuaProcessesClientOptions.AccessTokenProvider.set -> void
@@ -213,6 +392,8 @@ Honua.Sdk.Processes.HonuaProcessesClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Processes.HonuaProcessesClientOptions.HonuaProcessesClientOptions() -> void
 Honua.Sdk.Processes.IHonuaProcessesClient
 Honua.Sdk.Processes.IHonuaProcessesClient.DismissJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
+Honua.Sdk.Processes.IHonuaProcessesClient.ExecuteSyncAsync(string! processId, Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest! request, System.TimeSpan timeout, System.TimeSpan? pollingInterval = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse!>!
+Honua.Sdk.Processes.IHonuaProcessesClient.ExecuteSyncAsync(string! processId, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! inputs, System.TimeSpan timeout, System.TimeSpan? pollingInterval = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse!>!
 Honua.Sdk.Processes.IHonuaProcessesClient.GetConformanceAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessesConformance!>!
 Honua.Sdk.Processes.IHonuaProcessesClient.GetJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 Honua.Sdk.Processes.IHonuaProcessesClient.GetJobResultsAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
@@ -222,6 +403,7 @@ Honua.Sdk.Processes.IHonuaProcessesClient.ListJobsAsync(int? limit = null, Syste
 Honua.Sdk.Processes.IHonuaProcessesClient.ListProcessesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessList!>!
 Honua.Sdk.Processes.IHonuaProcessesClient.SubmitJobAsync(string! processId, Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 Honua.Sdk.Processes.IHonuaProcessesClient.SubmitJobAsync(string! processId, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! inputs, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
+Honua.Sdk.Processes.IHonuaProcessesClient.WaitForTerminalAsync(string! jobId, System.TimeSpan timeout, System.TimeSpan? pollingInterval = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 Honua.Sdk.Processes.Models.HonuaAnalysisPlan
 Honua.Sdk.Processes.Models.HonuaAnalysisPlan.<Clone>$() -> Honua.Sdk.Processes.Models.HonuaAnalysisPlan!
 Honua.Sdk.Processes.Models.HonuaAnalysisPlan.Equals(Honua.Sdk.Processes.Models.HonuaAnalysisPlan? other) -> bool
@@ -330,18 +512,6 @@ Honua.Sdk.Processes.Models.HonuaProcessError.Retryability.get -> string?
 Honua.Sdk.Processes.Models.HonuaProcessError.Retryability.init -> void
 Honua.Sdk.Processes.Models.HonuaProcessError.SuggestedAction.get -> string?
 Honua.Sdk.Processes.Models.HonuaProcessError.SuggestedAction.init -> void
-Honua.Sdk.Processes.Models.HonuaProcessesConformance
-Honua.Sdk.Processes.Models.HonuaProcessesConformance.ConformsTo.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.Processes.Models.HonuaProcessesConformance.ConformsTo.init -> void
-Honua.Sdk.Processes.Models.HonuaProcessesConformance.HonuaProcessesConformance() -> void
-Honua.Sdk.Processes.Models.HonuaProcessesLandingPage
-Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Description.get -> string?
-Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Description.init -> void
-Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.HonuaProcessesLandingPage() -> void
-Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Processes.Models.HonuaProcessLink!>!
-Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Links.init -> void
-Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Title.get -> string?
-Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Title.init -> void
 Honua.Sdk.Processes.Models.HonuaProcessEstimatedArtifact
 Honua.Sdk.Processes.Models.HonuaProcessEstimatedArtifact.<Clone>$() -> Honua.Sdk.Processes.Models.HonuaProcessEstimatedArtifact!
 Honua.Sdk.Processes.Models.HonuaProcessEstimatedArtifact.ArtifactClass.get -> string?
@@ -364,6 +534,8 @@ Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest
 Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest.<Clone>$() -> Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest!
 Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest.Equals(Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest? other) -> bool
 Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest.HonuaProcessExecuteRequest() -> void
+Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest.IdempotencyKey.get -> string?
+Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest.IdempotencyKey.init -> void
 Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest.Inputs.get -> Honua.Sdk.Processes.Models.HonuaProcessExecuteInputs!
 Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest.Inputs.init -> void
 Honua.Sdk.Processes.Models.HonuaProcessExecuteRequest.Response.get -> string!
@@ -402,6 +574,12 @@ Honua.Sdk.Processes.Models.HonuaProcessExecutionOutcome.JobId.get -> string?
 Honua.Sdk.Processes.Models.HonuaProcessExecutionOutcome.JobId.init -> void
 Honua.Sdk.Processes.Models.HonuaProcessExecutionOutcome.Result.get -> Honua.Sdk.Processes.Models.HonuaProcessExecutionResult?
 Honua.Sdk.Processes.Models.HonuaProcessExecutionOutcome.Result.init -> void
+Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse
+Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.Document.get -> Honua.Sdk.Processes.Models.HonuaProcessResults?
+Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.HonuaProcessExecutionResponse(Honua.Sdk.Processes.Models.HonuaProcessResults? document, System.ReadOnlyMemory<byte> rawContent, string? mediaType, Honua.Sdk.Processes.Models.HonuaProcessJobStatus? job) -> void
+Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.Job.get -> Honua.Sdk.Processes.Models.HonuaProcessJobStatus?
+Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.MediaType.get -> string?
+Honua.Sdk.Processes.Models.HonuaProcessExecutionResponse.RawContent.get -> System.ReadOnlyMemory<byte>
 Honua.Sdk.Processes.Models.HonuaProcessExecutionResult
 Honua.Sdk.Processes.Models.HonuaProcessExecutionResult.<Clone>$() -> Honua.Sdk.Processes.Models.HonuaProcessExecutionResult!
 Honua.Sdk.Processes.Models.HonuaProcessExecutionResult.Artifacts.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Processes.Models.HonuaProcessArtifactRef!>!
@@ -574,6 +752,18 @@ Honua.Sdk.Processes.Models.HonuaProcessValidationIssue.NodeId.get -> string?
 Honua.Sdk.Processes.Models.HonuaProcessValidationIssue.NodeId.init -> void
 Honua.Sdk.Processes.Models.HonuaProcessValidationIssue.Severity.get -> string?
 Honua.Sdk.Processes.Models.HonuaProcessValidationIssue.Severity.init -> void
+Honua.Sdk.Processes.Models.HonuaProcessesConformance
+Honua.Sdk.Processes.Models.HonuaProcessesConformance.ConformsTo.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Processes.Models.HonuaProcessesConformance.ConformsTo.init -> void
+Honua.Sdk.Processes.Models.HonuaProcessesConformance.HonuaProcessesConformance() -> void
+Honua.Sdk.Processes.Models.HonuaProcessesLandingPage
+Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Description.get -> string?
+Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Description.init -> void
+Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.HonuaProcessesLandingPage() -> void
+Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Processes.Models.HonuaProcessLink!>!
+Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Links.init -> void
+Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Title.get -> string?
+Honua.Sdk.Processes.Models.HonuaProcessesLandingPage.Title.init -> void
 override Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.Equals(object? obj) -> bool
 override Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.GetHashCode() -> int
 override Honua.Sdk.Processes.Authoring.HonuaProcessDefinition.ToString() -> string!
@@ -595,8 +785,48 @@ override Honua.Sdk.Processes.Authoring.HonuaProcessOutput.ToString() -> string!
 override Honua.Sdk.Processes.Authoring.HonuaProcessParameter.Equals(object? obj) -> bool
 override Honua.Sdk.Processes.Authoring.HonuaProcessParameter.GetHashCode() -> int
 override Honua.Sdk.Processes.Authoring.HonuaProcessParameter.ToString() -> string!
+override Honua.Sdk.Processes.Exceptions.HonuaProcessesException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Processes.Exceptions.HonuaProcessesException.HttpStatus.get -> int?
 override Honua.Sdk.Processes.Exceptions.HonuaProcessesException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+override Honua.Sdk.Processes.HonuaBufferOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaBufferOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaBufferOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaCrsReference.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaCrsReference.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaCrsReference.ToString() -> string!
+override Honua.Sdk.Processes.HonuaDissolveOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaDissolveOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaDissolveOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaGeoprocessingChainResult.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaGeoprocessingChainResult.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaGeoprocessingChainResult.ToString() -> string!
+override Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.ToString() -> string!
+override Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaLayerDestination.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaLayerDestination.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaLayerDestination.ToString() -> string!
+override Honua.Sdk.Processes.HonuaLayerDestinationOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaLayerDestinationOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaLayerDestinationOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaLayerReference.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaLayerReference.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaLayerReference.ToString() -> string!
+override Honua.Sdk.Processes.HonuaLayerSelection.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaLayerSelection.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaLayerSelection.ToString() -> string!
+override Honua.Sdk.Processes.HonuaOverlayRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaOverlayRequest.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaOverlayRequest.ToString() -> string!
+override Honua.Sdk.Processes.HonuaPersistLayerRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaPersistLayerRequest.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaPersistLayerRequest.ToString() -> string!
 override Honua.Sdk.Processes.Models.HonuaAnalysisPlan.Equals(object? obj) -> bool
 override Honua.Sdk.Processes.Models.HonuaAnalysisPlan.GetHashCode() -> int
 override Honua.Sdk.Processes.Models.HonuaAnalysisPlan.ToString() -> string!
@@ -668,14 +898,63 @@ static Honua.Sdk.Processes.Authoring.HonuaProcessHarnessRun.operator ==(Honua.Sd
 static Honua.Sdk.Processes.Authoring.HonuaProcessJobInput.operator !=(Honua.Sdk.Processes.Authoring.HonuaProcessJobInput? left, Honua.Sdk.Processes.Authoring.HonuaProcessJobInput? right) -> bool
 static Honua.Sdk.Processes.Authoring.HonuaProcessJobInput.operator ==(Honua.Sdk.Processes.Authoring.HonuaProcessJobInput? left, Honua.Sdk.Processes.Authoring.HonuaProcessJobInput? right) -> bool
 static Honua.Sdk.Processes.Authoring.HonuaProcessJobResult.Failure(string! errorMessage) -> Honua.Sdk.Processes.Authoring.HonuaProcessJobResult!
+static Honua.Sdk.Processes.Authoring.HonuaProcessJobResult.Success(System.Collections.Generic.IReadOnlyDictionary<string!, string!>? outputs = null) -> Honua.Sdk.Processes.Authoring.HonuaProcessJobResult!
 static Honua.Sdk.Processes.Authoring.HonuaProcessJobResult.operator !=(Honua.Sdk.Processes.Authoring.HonuaProcessJobResult? left, Honua.Sdk.Processes.Authoring.HonuaProcessJobResult? right) -> bool
 static Honua.Sdk.Processes.Authoring.HonuaProcessJobResult.operator ==(Honua.Sdk.Processes.Authoring.HonuaProcessJobResult? left, Honua.Sdk.Processes.Authoring.HonuaProcessJobResult? right) -> bool
-static Honua.Sdk.Processes.Authoring.HonuaProcessJobResult.Success(System.Collections.Generic.IReadOnlyDictionary<string!, string!>? outputs = null) -> Honua.Sdk.Processes.Authoring.HonuaProcessJobResult!
 static Honua.Sdk.Processes.Authoring.HonuaProcessOutput.operator !=(Honua.Sdk.Processes.Authoring.HonuaProcessOutput? left, Honua.Sdk.Processes.Authoring.HonuaProcessOutput? right) -> bool
 static Honua.Sdk.Processes.Authoring.HonuaProcessOutput.operator ==(Honua.Sdk.Processes.Authoring.HonuaProcessOutput? left, Honua.Sdk.Processes.Authoring.HonuaProcessOutput? right) -> bool
 static Honua.Sdk.Processes.Authoring.HonuaProcessParameter.operator !=(Honua.Sdk.Processes.Authoring.HonuaProcessParameter? left, Honua.Sdk.Processes.Authoring.HonuaProcessParameter? right) -> bool
 static Honua.Sdk.Processes.Authoring.HonuaProcessParameter.operator ==(Honua.Sdk.Processes.Authoring.HonuaProcessParameter? left, Honua.Sdk.Processes.Authoring.HonuaProcessParameter? right) -> bool
 static Honua.Sdk.Processes.Extensions.ServiceCollectionExtensions.AddHonuaProcesses(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Processes.HonuaProcessesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.Processes.HonuaBufferOptions.operator !=(Honua.Sdk.Processes.HonuaBufferOptions? left, Honua.Sdk.Processes.HonuaBufferOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaBufferOptions.operator ==(Honua.Sdk.Processes.HonuaBufferOptions? left, Honua.Sdk.Processes.HonuaBufferOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaCrsReference.FromCode(string! code) -> Honua.Sdk.Processes.HonuaCrsReference!
+static Honua.Sdk.Processes.HonuaCrsReference.FromEpsg(int code) -> Honua.Sdk.Processes.HonuaCrsReference!
+static Honua.Sdk.Processes.HonuaCrsReference.operator !=(Honua.Sdk.Processes.HonuaCrsReference? left, Honua.Sdk.Processes.HonuaCrsReference? right) -> bool
+static Honua.Sdk.Processes.HonuaCrsReference.operator ==(Honua.Sdk.Processes.HonuaCrsReference? left, Honua.Sdk.Processes.HonuaCrsReference? right) -> bool
+static Honua.Sdk.Processes.HonuaDissolveOptions.operator !=(Honua.Sdk.Processes.HonuaDissolveOptions? left, Honua.Sdk.Processes.HonuaDissolveOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaDissolveOptions.operator ==(Honua.Sdk.Processes.HonuaDissolveOptions? left, Honua.Sdk.Processes.HonuaDissolveOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.operator !=(Honua.Sdk.Processes.HonuaGeoprocessingChainOptions? left, Honua.Sdk.Processes.HonuaGeoprocessingChainOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingChainOptions.operator ==(Honua.Sdk.Processes.HonuaGeoprocessingChainOptions? left, Honua.Sdk.Processes.HonuaGeoprocessingChainOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingChainResult.operator !=(Honua.Sdk.Processes.HonuaGeoprocessingChainResult? left, Honua.Sdk.Processes.HonuaGeoprocessingChainResult? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingChainResult.operator ==(Honua.Sdk.Processes.HonuaGeoprocessingChainResult? left, Honua.Sdk.Processes.HonuaGeoprocessingChainResult? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.operator !=(Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult? left, Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult.operator ==(Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult? left, Honua.Sdk.Processes.HonuaGeoprocessingChainStepResult? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.operator !=(Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? left, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions.operator ==(Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? left, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.BufferAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaBufferOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.BufferAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, double distance, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.Chain(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaGeoprocessingChainOptions? options = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.ClipAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaLayerReference! clipLayer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.ClipAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaOverlayRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.DissolveAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaDissolveOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.EraseAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaLayerReference! eraseLayer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.EraseAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaOverlayRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.IntersectAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaLayerReference! overlayLayer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.IntersectAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaOverlayRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.PersistLayerAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! source, Honua.Sdk.Processes.HonuaLayerDestination! destination, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.PersistLayerAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaPersistLayerRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.UnionAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaLayerReference! overlayLayer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.UnionAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaOverlayRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaLayerDestination.Create(string! layer, int targetSrid, Honua.Sdk.Processes.HonuaLayerDestinationOptions? options = null) -> Honua.Sdk.Processes.HonuaLayerDestination!
+static Honua.Sdk.Processes.HonuaLayerDestination.operator !=(Honua.Sdk.Processes.HonuaLayerDestination? left, Honua.Sdk.Processes.HonuaLayerDestination? right) -> bool
+static Honua.Sdk.Processes.HonuaLayerDestination.operator ==(Honua.Sdk.Processes.HonuaLayerDestination? left, Honua.Sdk.Processes.HonuaLayerDestination? right) -> bool
+static Honua.Sdk.Processes.HonuaLayerDestinationOptions.operator !=(Honua.Sdk.Processes.HonuaLayerDestinationOptions? left, Honua.Sdk.Processes.HonuaLayerDestinationOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaLayerDestinationOptions.operator ==(Honua.Sdk.Processes.HonuaLayerDestinationOptions? left, Honua.Sdk.Processes.HonuaLayerDestinationOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaLayerReference.FromArtifact(string! artifactReference, string! inputKey = "input", Honua.Sdk.Processes.HonuaCrsReference? crs = null) -> Honua.Sdk.Processes.HonuaLayerReference!
+static Honua.Sdk.Processes.HonuaLayerReference.FromCatalogLayer(int layerId, Honua.Sdk.Processes.HonuaLayerSelection? selection = null, Honua.Sdk.Processes.HonuaCrsReference? outputCrs = null) -> Honua.Sdk.Processes.HonuaLayerReference!
+static Honua.Sdk.Processes.HonuaLayerReference.FromGeoJson(System.Text.Json.JsonElement featureCollection, Honua.Sdk.Processes.HonuaCrsReference? crs = null) -> Honua.Sdk.Processes.HonuaLayerReference!
+static Honua.Sdk.Processes.HonuaLayerReference.FromGeoJson(string! geoJsonFeatureCollection, Honua.Sdk.Processes.HonuaCrsReference? crs = null) -> Honua.Sdk.Processes.HonuaLayerReference!
+static Honua.Sdk.Processes.HonuaLayerReference.FromQueryResult(string! queryResultId, string? where = null) -> Honua.Sdk.Processes.HonuaLayerReference!
+static Honua.Sdk.Processes.HonuaLayerReference.FromResult(Honua.Sdk.Processes.Models.HonuaProcessResults! results, string? outputId = null, Honua.Sdk.Processes.HonuaCrsReference? crs = null) -> Honua.Sdk.Processes.HonuaLayerReference!
+static Honua.Sdk.Processes.HonuaLayerReference.operator !=(Honua.Sdk.Processes.HonuaLayerReference? left, Honua.Sdk.Processes.HonuaLayerReference? right) -> bool
+static Honua.Sdk.Processes.HonuaLayerReference.operator ==(Honua.Sdk.Processes.HonuaLayerReference? left, Honua.Sdk.Processes.HonuaLayerReference? right) -> bool
+static Honua.Sdk.Processes.HonuaLayerSelection.operator !=(Honua.Sdk.Processes.HonuaLayerSelection? left, Honua.Sdk.Processes.HonuaLayerSelection? right) -> bool
+static Honua.Sdk.Processes.HonuaLayerSelection.operator ==(Honua.Sdk.Processes.HonuaLayerSelection? left, Honua.Sdk.Processes.HonuaLayerSelection? right) -> bool
+static Honua.Sdk.Processes.HonuaOverlayRequest.operator !=(Honua.Sdk.Processes.HonuaOverlayRequest? left, Honua.Sdk.Processes.HonuaOverlayRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaOverlayRequest.operator ==(Honua.Sdk.Processes.HonuaOverlayRequest? left, Honua.Sdk.Processes.HonuaOverlayRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaPersistLayerRequest.operator !=(Honua.Sdk.Processes.HonuaPersistLayerRequest? left, Honua.Sdk.Processes.HonuaPersistLayerRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaPersistLayerRequest.operator ==(Honua.Sdk.Processes.HonuaPersistLayerRequest? left, Honua.Sdk.Processes.HonuaPersistLayerRequest? right) -> bool
 static Honua.Sdk.Processes.Models.HonuaAnalysisPlan.operator !=(Honua.Sdk.Processes.Models.HonuaAnalysisPlan? left, Honua.Sdk.Processes.Models.HonuaAnalysisPlan? right) -> bool
 static Honua.Sdk.Processes.Models.HonuaAnalysisPlan.operator ==(Honua.Sdk.Processes.Models.HonuaAnalysisPlan? left, Honua.Sdk.Processes.Models.HonuaAnalysisPlan? right) -> bool
 static Honua.Sdk.Processes.Models.HonuaPlanStep.operator !=(Honua.Sdk.Processes.Models.HonuaPlanStep? left, Honua.Sdk.Processes.Models.HonuaPlanStep? right) -> bool

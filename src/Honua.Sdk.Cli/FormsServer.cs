@@ -35,7 +35,7 @@ internal sealed class FormsServer
             invocation.Get("base-url"),
             "honua forms requires --base-url or HONUA_BASE_URL (or --local).");
         Uri baseUri = DiagnosticReplay.ValidateBaseUri(baseValue);
-        if (!baseUri.AbsolutePath.EndsWith('/', StringComparison.Ordinal))
+        if (baseUri.AbsolutePath is not [.., '/'])
             baseUri = new Uri(baseUri.AbsoluteUri + "/");
 
         int timeoutMs = CliOptions.ReadInteger(

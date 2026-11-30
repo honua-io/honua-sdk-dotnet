@@ -274,11 +274,19 @@ class RealInventoryTests(unittest.TestCase):
         # Availability must not regress to the pre-publication claim, nor may
         # package publication invent capability release boundaries below.
         self.assertEqual(document["sdkAvailability"]["status"], "published")
-        self.assertEqual(document["sdkAvailability"]["publishedVersion"], "5.3.0")
+        self.assertEqual(document["sdkAvailability"]["publishedVersion"], "5.4.0")
 
         by_key = {entry["key"]: entry for entry in document["coverage"]}
         self.assertIn("serve.grpc", by_key)
         self.assertEqual(by_key["serve.grpc"]["status"], "covered")
+        self.assertIn("raster.cloud-cog-serving", by_key)
+        self.assertEqual(by_key["raster.cloud-cog-serving"]["status"], "covered")
+        self.assertIn("format.geoarrow", by_key)
+        self.assertEqual(by_key["format.geoarrow"]["status"], "covered")
+        self.assertIn("ai.mcp-discovery", by_key)
+        self.assertEqual(by_key["ai.mcp-discovery"]["status"], "covered")
+        self.assertIn("operations.proposals", by_key)
+        self.assertEqual(by_key["operations.proposals"]["status"], "covered")
         self.assertIn("serve.ogc-api-tiles", by_key)
         self.assertEqual(by_key["serve.ogc-api-tiles"]["status"], "partial")
         self.assertNotIn("streaming.feature-subscriptions", by_key)

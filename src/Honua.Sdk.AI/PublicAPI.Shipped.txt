@@ -1,1 +1,259 @@
 #nullable enable
+Honua.Sdk.AI.Extensions.ServiceCollectionExtensions
+Honua.Sdk.AI.HonuaAgentClients
+Honua.Sdk.AI.HonuaAgentClients.<Clone>$() -> Honua.Sdk.AI.HonuaAgentClients!
+Honua.Sdk.AI.HonuaAgentClients.AdminObservabilityClient.get -> Honua.Sdk.Admin.IHonuaAdminObservabilityClient?
+Honua.Sdk.AI.HonuaAgentClients.AdminObservabilityClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.AdminOpsClient.get -> Honua.Sdk.Admin.IHonuaAdminOpsClient?
+Honua.Sdk.AI.HonuaAgentClients.AdminOpsClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.Equals(Honua.Sdk.AI.HonuaAgentClients? other) -> bool
+Honua.Sdk.AI.HonuaAgentClients.FeatureServerClient.get -> Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient?
+Honua.Sdk.AI.HonuaAgentClients.FeatureServerClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.HonuaAgentClients() -> void
+Honua.Sdk.AI.HonuaAgentClients.PortalClient.get -> Honua.Sdk.GeoServices.Portal.IHonuaPortalClient?
+Honua.Sdk.AI.HonuaAgentClients.PortalClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.ProcessesClient.get -> Honua.Sdk.Processes.IHonuaProcessesClient?
+Honua.Sdk.AI.HonuaAgentClients.ProcessesClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.SceneClient.get -> Honua.Sdk.Abstractions.Scenes.IHonuaSceneClient?
+Honua.Sdk.AI.HonuaAgentClients.SceneClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.TargetOrigin.get -> System.Uri?
+Honua.Sdk.AI.HonuaAgentClients.TargetOrigin.init -> void
+Honua.Sdk.AI.HonuaAgentToolkit
+Honua.Sdk.AI.HonuaAgentToolkit.GetAIFunctions() -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AIFunction!>!
+Honua.Sdk.AI.HonuaAgentToolkit.HonuaAgentToolkit(Honua.Sdk.AI.HonuaAgentClients! clients, Honua.Sdk.AI.HonuaAgentToolkitOptions? options = null) -> void
+Honua.Sdk.AI.HonuaAgentToolkit.InvokeAsync(string! toolName, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>? arguments = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.AI.Models.HonuaToolResult!>!
+Honua.Sdk.AI.HonuaAgentToolkit.ListTools() -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.AI.Models.HonuaToolSpec!>!
+Honua.Sdk.AI.HonuaAgentToolkit.Policy.get -> Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy!
+Honua.Sdk.AI.HonuaAgentToolkit.Registry.get -> Honua.Sdk.AI.Tools.HonuaAgentToolRegistry!
+Honua.Sdk.AI.HonuaAgentToolkit.TargetOrigin.get -> System.Uri?
+Honua.Sdk.AI.HonuaAgentToolkit.ToAnthropicTools() -> System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement>!
+Honua.Sdk.AI.HonuaAgentToolkit.ToMcpTools() -> System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement>!
+Honua.Sdk.AI.HonuaAgentToolkit.ToOpenAiTools() -> System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement>!
+Honua.Sdk.AI.HonuaAgentToolkitOptions
+Honua.Sdk.AI.HonuaAgentToolkitOptions.HonuaAgentToolkitOptions() -> void
+Honua.Sdk.AI.HonuaAgentToolkitOptions.Policy.get -> Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy!
+Honua.Sdk.AI.HonuaAgentToolkitOptions.Policy.set -> void
+Honua.Sdk.AI.HonuaAgentToolkitOptions.Registry.get -> Honua.Sdk.AI.Tools.HonuaAgentToolRegistry?
+Honua.Sdk.AI.HonuaAgentToolkitOptions.Registry.set -> void
+Honua.Sdk.AI.HonuaAgentToolkitOptions.TargetOrigin.get -> System.Uri?
+Honua.Sdk.AI.HonuaAgentToolkitOptions.TargetOrigin.set -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.<Clone>$() -> Honua.Sdk.AI.Models.HonuaToolErrorDetail!
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Code.get -> string!
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Code.init -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.CorrelationId.get -> string?
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.CorrelationId.init -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Equals(Honua.Sdk.AI.Models.HonuaToolErrorDetail? other) -> bool
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.FieldErrors.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.AI.Models.HonuaToolFieldError!>?
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.FieldErrors.init -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Guidance.get -> string!
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Guidance.init -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.HonuaToolErrorDetail() -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Kind.get -> string!
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Kind.init -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Message.get -> string!
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Message.init -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.RetryAfterSeconds.get -> double?
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.RetryAfterSeconds.init -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Retryable.get -> bool
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.Retryable.init -> void
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.TransportStatus.get -> int?
+Honua.Sdk.AI.Models.HonuaToolErrorDetail.TransportStatus.init -> void
+Honua.Sdk.AI.Models.HonuaToolFieldError
+Honua.Sdk.AI.Models.HonuaToolFieldError.<Clone>$() -> Honua.Sdk.AI.Models.HonuaToolFieldError!
+Honua.Sdk.AI.Models.HonuaToolFieldError.Code.get -> string?
+Honua.Sdk.AI.Models.HonuaToolFieldError.Code.init -> void
+Honua.Sdk.AI.Models.HonuaToolFieldError.Equals(Honua.Sdk.AI.Models.HonuaToolFieldError? other) -> bool
+Honua.Sdk.AI.Models.HonuaToolFieldError.FieldId.get -> string?
+Honua.Sdk.AI.Models.HonuaToolFieldError.FieldId.init -> void
+Honua.Sdk.AI.Models.HonuaToolFieldError.HonuaToolFieldError() -> void
+Honua.Sdk.AI.Models.HonuaToolFieldError.ItemIndex.get -> int?
+Honua.Sdk.AI.Models.HonuaToolFieldError.ItemIndex.init -> void
+Honua.Sdk.AI.Models.HonuaToolFieldError.Message.get -> string?
+Honua.Sdk.AI.Models.HonuaToolFieldError.Message.init -> void
+Honua.Sdk.AI.Models.HonuaToolFieldError.Path.get -> string?
+Honua.Sdk.AI.Models.HonuaToolFieldError.Path.init -> void
+Honua.Sdk.AI.Models.HonuaToolFieldError.Severity.get -> string?
+Honua.Sdk.AI.Models.HonuaToolFieldError.Severity.init -> void
+Honua.Sdk.AI.Models.HonuaToolResult
+Honua.Sdk.AI.Models.HonuaToolResult.<Clone>$() -> Honua.Sdk.AI.Models.HonuaToolResult!
+Honua.Sdk.AI.Models.HonuaToolResult.Data.get -> System.Text.Json.JsonElement?
+Honua.Sdk.AI.Models.HonuaToolResult.Data.init -> void
+Honua.Sdk.AI.Models.HonuaToolResult.Equals(Honua.Sdk.AI.Models.HonuaToolResult? other) -> bool
+Honua.Sdk.AI.Models.HonuaToolResult.Error.get -> Honua.Sdk.AI.Models.HonuaToolErrorDetail?
+Honua.Sdk.AI.Models.HonuaToolResult.Error.init -> void
+Honua.Sdk.AI.Models.HonuaToolResult.HonuaToolResult() -> void
+Honua.Sdk.AI.Models.HonuaToolResult.Metadata.get -> Honua.Sdk.AI.Models.HonuaToolResultMetadata?
+Honua.Sdk.AI.Models.HonuaToolResult.Metadata.init -> void
+Honua.Sdk.AI.Models.HonuaToolResult.Ok.get -> bool
+Honua.Sdk.AI.Models.HonuaToolResult.Ok.init -> void
+Honua.Sdk.AI.Models.HonuaToolResult.ToJson() -> string!
+Honua.Sdk.AI.Models.HonuaToolResult.ToJsonElement() -> System.Text.Json.JsonElement
+Honua.Sdk.AI.Models.HonuaToolResult.Tool.get -> string!
+Honua.Sdk.AI.Models.HonuaToolResult.Tool.init -> void
+Honua.Sdk.AI.Models.HonuaToolResultMetadata
+Honua.Sdk.AI.Models.HonuaToolResultMetadata.<Clone>$() -> Honua.Sdk.AI.Models.HonuaToolResultMetadata!
+Honua.Sdk.AI.Models.HonuaToolResultMetadata.Equals(Honua.Sdk.AI.Models.HonuaToolResultMetadata? other) -> bool
+Honua.Sdk.AI.Models.HonuaToolResultMetadata.HonuaToolResultMetadata() -> void
+Honua.Sdk.AI.Models.HonuaToolResultMetadata.ResponseBytes.get -> int
+Honua.Sdk.AI.Models.HonuaToolResultMetadata.ResponseBytes.init -> void
+Honua.Sdk.AI.Models.HonuaToolResultMetadata.Truncated.get -> bool?
+Honua.Sdk.AI.Models.HonuaToolResultMetadata.Truncated.init -> void
+Honua.Sdk.AI.Models.HonuaToolSpec
+Honua.Sdk.AI.Models.HonuaToolSpec.<Clone>$() -> Honua.Sdk.AI.Models.HonuaToolSpec!
+Honua.Sdk.AI.Models.HonuaToolSpec.Description.get -> string!
+Honua.Sdk.AI.Models.HonuaToolSpec.Description.init -> void
+Honua.Sdk.AI.Models.HonuaToolSpec.Effect.get -> Honua.Sdk.AI.Safety.HonuaToolEffect
+Honua.Sdk.AI.Models.HonuaToolSpec.Effect.init -> void
+Honua.Sdk.AI.Models.HonuaToolSpec.Equals(Honua.Sdk.AI.Models.HonuaToolSpec? other) -> bool
+Honua.Sdk.AI.Models.HonuaToolSpec.HonuaToolSpec() -> void
+Honua.Sdk.AI.Models.HonuaToolSpec.InputSchema.get -> System.Text.Json.JsonElement
+Honua.Sdk.AI.Models.HonuaToolSpec.InputSchema.init -> void
+Honua.Sdk.AI.Models.HonuaToolSpec.IsMutating.get -> bool
+Honua.Sdk.AI.Models.HonuaToolSpec.IsMutating.init -> void
+Honua.Sdk.AI.Models.HonuaToolSpec.Name.get -> string!
+Honua.Sdk.AI.Models.HonuaToolSpec.Name.init -> void
+Honua.Sdk.AI.Models.HonuaToolSpec.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.AI.Models.HonuaToolSpec.Tags.init -> void
+Honua.Sdk.AI.Models.HonuaToolSpec.Title.get -> string!
+Honua.Sdk.AI.Models.HonuaToolSpec.Title.init -> void
+Honua.Sdk.AI.Models.HonuaToolSpec.ToAnthropicTool() -> System.Text.Json.JsonElement
+Honua.Sdk.AI.Models.HonuaToolSpec.ToMcpTool() -> System.Text.Json.JsonElement
+Honua.Sdk.AI.Models.HonuaToolSpec.ToOpenAiTool() -> System.Text.Json.JsonElement
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AllowMutations.get -> bool
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AllowMutations.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AllowPrivateNetworks.get -> bool
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AllowPrivateNetworks.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AllowedOrigins.get -> System.Collections.Generic.IReadOnlySet<string!>?
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AllowedOrigins.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AllowedTools.get -> System.Collections.Generic.IReadOnlySet<string!>?
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AllowedTools.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.AuthorizeAsync(Honua.Sdk.AI.Models.HonuaToolSpec! spec, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! arguments, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!>
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.ConfirmationHandler.get -> Honua.Sdk.AI.Safety.HonuaConfirmationHandler?
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.ConfirmationHandler.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.ConfirmationToken.get -> string?
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.ConfirmationToken.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.DeniedTools.get -> System.Collections.Generic.IReadOnlySet<string!>!
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.DeniedTools.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.EnforceResponseBudget(string! toolName, System.Text.Json.JsonElement payload) -> int
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.HonuaAgentSafetyPolicy() -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.IsToolPermitted(Honua.Sdk.AI.Models.HonuaToolSpec! spec) -> bool
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.MaxFeatures.get -> int
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.MaxFeatures.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.MaxResponseBytes.get -> int
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.MaxResponseBytes.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.RequireConfirmationForMutations.get -> bool
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.RequireConfirmationForMutations.init -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.ValidateOrigin(System.Uri! targetUri, string! toolName = "") -> string!
+Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation
+Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation.Code.get -> string!
+Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation.Details.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation.Guidance.get -> string!
+Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation.HonuaAgentSafetyViolation(Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo! info) -> void
+Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation.Info.get -> Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo!
+Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation.ToolName.get -> string!
+Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation.ViolationCode.get -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaConfirmationHandler
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.<Clone>$() -> Honua.Sdk.AI.Safety.HonuaConfirmationRequest!
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.Arguments.init -> void
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.ConfirmationToken.get -> string?
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.ConfirmationToken.init -> void
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.Effect.get -> Honua.Sdk.AI.Safety.HonuaToolEffect
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.Effect.init -> void
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.Equals(Honua.Sdk.AI.Safety.HonuaConfirmationRequest? other) -> bool
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.HonuaConfirmationRequest() -> void
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.ToolName.get -> string!
+Honua.Sdk.AI.Safety.HonuaConfirmationRequest.ToolName.init -> void
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.ConfirmationRejected = 4 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.ConfirmationRequired = 3 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.InvalidArgument = 8 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.MutationDisabled = 0 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.OriginNotAllowed = 5 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.ResponseTooLarge = 7 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.SsrfBlocked = 6 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.ToolDenied = 1 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCode.ToolNotAllowed = 2 -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationCodeExtensions
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.<Clone>$() -> Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo!
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Details.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Details.init -> void
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Equals(Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo? other) -> bool
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Guidance.get -> string!
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Guidance.init -> void
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.HonuaSafetyViolationInfo() -> void
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Message.get -> string!
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Message.init -> void
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Retryable.get -> bool
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Retryable.init -> void
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.ToolName.get -> string!
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.ToolName.init -> void
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.ViolationCode.get -> Honua.Sdk.AI.Safety.HonuaSafetyViolationCode
+Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.ViolationCode.init -> void
+Honua.Sdk.AI.Safety.HonuaToolEffect
+Honua.Sdk.AI.Safety.HonuaToolEffect.Job = 2 -> Honua.Sdk.AI.Safety.HonuaToolEffect
+Honua.Sdk.AI.Safety.HonuaToolEffect.Mutation = 1 -> Honua.Sdk.AI.Safety.HonuaToolEffect
+Honua.Sdk.AI.Safety.HonuaToolEffect.Read = 0 -> Honua.Sdk.AI.Safety.HonuaToolEffect
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.Contains(string! name) -> bool
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.Get(string! name) -> Honua.Sdk.AI.Models.HonuaToolSpec!
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.HonuaAgentToolRegistry() -> void
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.HonuaAgentToolRegistry(System.Collections.Generic.IEnumerable<Honua.Sdk.AI.Models.HonuaToolSpec!>! specs) -> void
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.ListTools(Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy? policy = null) -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.AI.Models.HonuaToolSpec!>!
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.Register(Honua.Sdk.AI.Models.HonuaToolSpec! spec) -> void
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.RegisterRange(System.Collections.Generic.IEnumerable<Honua.Sdk.AI.Models.HonuaToolSpec!>! specs) -> void
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.ToAnthropicTools(Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy? policy = null) -> System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement>!
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.ToMcpTools(Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy? policy = null) -> System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement>!
+Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.ToOpenAiTools(Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy? policy = null) -> System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement>!
+const Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.DefaultMaxFeatures = 1000 -> int
+const Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.DefaultMaxResponseBytes = 1048576 -> int
+override Honua.Sdk.AI.HonuaAgentClients.Equals(object? obj) -> bool
+override Honua.Sdk.AI.HonuaAgentClients.GetHashCode() -> int
+override Honua.Sdk.AI.HonuaAgentClients.ToString() -> string!
+override Honua.Sdk.AI.Models.HonuaToolErrorDetail.Equals(object? obj) -> bool
+override Honua.Sdk.AI.Models.HonuaToolErrorDetail.GetHashCode() -> int
+override Honua.Sdk.AI.Models.HonuaToolErrorDetail.ToString() -> string!
+override Honua.Sdk.AI.Models.HonuaToolFieldError.Equals(object? obj) -> bool
+override Honua.Sdk.AI.Models.HonuaToolFieldError.GetHashCode() -> int
+override Honua.Sdk.AI.Models.HonuaToolFieldError.ToString() -> string!
+override Honua.Sdk.AI.Models.HonuaToolResult.Equals(object? obj) -> bool
+override Honua.Sdk.AI.Models.HonuaToolResult.GetHashCode() -> int
+override Honua.Sdk.AI.Models.HonuaToolResult.ToString() -> string!
+override Honua.Sdk.AI.Models.HonuaToolResultMetadata.Equals(object? obj) -> bool
+override Honua.Sdk.AI.Models.HonuaToolResultMetadata.GetHashCode() -> int
+override Honua.Sdk.AI.Models.HonuaToolResultMetadata.ToString() -> string!
+override Honua.Sdk.AI.Models.HonuaToolSpec.Equals(object? obj) -> bool
+override Honua.Sdk.AI.Models.HonuaToolSpec.GetHashCode() -> int
+override Honua.Sdk.AI.Models.HonuaToolSpec.ToString() -> string!
+override Honua.Sdk.AI.Safety.HonuaAgentSafetyViolation.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.AI.Safety.HonuaConfirmationRequest.Equals(object? obj) -> bool
+override Honua.Sdk.AI.Safety.HonuaConfirmationRequest.GetHashCode() -> int
+override Honua.Sdk.AI.Safety.HonuaConfirmationRequest.ToString() -> string!
+override Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.Equals(object? obj) -> bool
+override Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.GetHashCode() -> int
+override Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.ToString() -> string!
+static Honua.Sdk.AI.Extensions.ServiceCollectionExtensions.AddHonuaAI(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.AI.HonuaAgentToolkitOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.AI.HonuaAgentClients.operator !=(Honua.Sdk.AI.HonuaAgentClients? left, Honua.Sdk.AI.HonuaAgentClients? right) -> bool
+static Honua.Sdk.AI.HonuaAgentClients.operator ==(Honua.Sdk.AI.HonuaAgentClients? left, Honua.Sdk.AI.HonuaAgentClients? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolErrorDetail.operator !=(Honua.Sdk.AI.Models.HonuaToolErrorDetail? left, Honua.Sdk.AI.Models.HonuaToolErrorDetail? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolErrorDetail.operator ==(Honua.Sdk.AI.Models.HonuaToolErrorDetail? left, Honua.Sdk.AI.Models.HonuaToolErrorDetail? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolFieldError.operator !=(Honua.Sdk.AI.Models.HonuaToolFieldError? left, Honua.Sdk.AI.Models.HonuaToolFieldError? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolFieldError.operator ==(Honua.Sdk.AI.Models.HonuaToolFieldError? left, Honua.Sdk.AI.Models.HonuaToolFieldError? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolResult.operator !=(Honua.Sdk.AI.Models.HonuaToolResult? left, Honua.Sdk.AI.Models.HonuaToolResult? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolResult.operator ==(Honua.Sdk.AI.Models.HonuaToolResult? left, Honua.Sdk.AI.Models.HonuaToolResult? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolResultMetadata.operator !=(Honua.Sdk.AI.Models.HonuaToolResultMetadata? left, Honua.Sdk.AI.Models.HonuaToolResultMetadata? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolResultMetadata.operator ==(Honua.Sdk.AI.Models.HonuaToolResultMetadata? left, Honua.Sdk.AI.Models.HonuaToolResultMetadata? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolSpec.operator !=(Honua.Sdk.AI.Models.HonuaToolSpec? left, Honua.Sdk.AI.Models.HonuaToolSpec? right) -> bool
+static Honua.Sdk.AI.Models.HonuaToolSpec.operator ==(Honua.Sdk.AI.Models.HonuaToolSpec? left, Honua.Sdk.AI.Models.HonuaToolSpec? right) -> bool
+static Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.SanitizeJsonElement(System.Text.Json.JsonElement value) -> System.Text.Json.JsonElement
+static Honua.Sdk.AI.Safety.HonuaConfirmationRequest.operator !=(Honua.Sdk.AI.Safety.HonuaConfirmationRequest? left, Honua.Sdk.AI.Safety.HonuaConfirmationRequest? right) -> bool
+static Honua.Sdk.AI.Safety.HonuaConfirmationRequest.operator ==(Honua.Sdk.AI.Safety.HonuaConfirmationRequest? left, Honua.Sdk.AI.Safety.HonuaConfirmationRequest? right) -> bool
+static Honua.Sdk.AI.Safety.HonuaSafetyViolationCodeExtensions.ToCanonicalCode(this Honua.Sdk.AI.Safety.HonuaSafetyViolationCode code) -> string!
+static Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.operator !=(Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo? left, Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo? right) -> bool
+static Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo.operator ==(Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo? left, Honua.Sdk.AI.Safety.HonuaSafetyViolationInfo? right) -> bool
+static Honua.Sdk.AI.Tools.HonuaAgentToolRegistry.CreateDefault() -> Honua.Sdk.AI.Tools.HonuaAgentToolRegistry!
+virtual Honua.Sdk.AI.Safety.HonuaConfirmationHandler.Invoke(Honua.Sdk.AI.Safety.HonuaConfirmationRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

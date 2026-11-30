@@ -27,9 +27,9 @@ Honua.Sdk.Spec.HonuaSpecClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Spec.HonuaSpecClientOptions.HonuaSpecClientOptions() -> void
 Honua.Sdk.Spec.HonuaSpecException
 Honua.Sdk.Spec.HonuaSpecException.HonuaSpecException() -> void
+Honua.Sdk.Spec.HonuaSpecException.HonuaSpecException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, Honua.Sdk.Spec.Models.SpecProblem? problem = null) -> void
 Honua.Sdk.Spec.HonuaSpecException.HonuaSpecException(string! message) -> void
 Honua.Sdk.Spec.HonuaSpecException.HonuaSpecException(string! message, System.Exception! innerException) -> void
-Honua.Sdk.Spec.HonuaSpecException.HonuaSpecException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, Honua.Sdk.Spec.Models.SpecProblem? problem = null) -> void
 Honua.Sdk.Spec.HonuaSpecException.Problem.get -> Honua.Sdk.Spec.Models.SpecProblem?
 Honua.Sdk.Spec.HonuaSpecException.ResponseBody.get -> string?
 Honua.Sdk.Spec.HonuaSpecException.StatusCode.get -> System.Net.HttpStatusCode
@@ -304,6 +304,7 @@ Honua.Sdk.Spec.Models.SpecWarning.Remedy.init -> void
 Honua.Sdk.Spec.Models.SpecWarning.Severity.get -> Honua.Sdk.Spec.Models.SpecDiagnosticSeverity
 Honua.Sdk.Spec.Models.SpecWarning.Severity.init -> void
 Honua.Sdk.Spec.Models.SpecWarning.SpecWarning() -> void
+override Honua.Sdk.Spec.HonuaSpecException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Spec.HonuaSpecException.HttpStatus.get -> int?
 override Honua.Sdk.Spec.HonuaSpecException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
 override Honua.Sdk.Spec.Models.HonuaSpecArtifact.Equals(object? obj) -> bool

@@ -39,9 +39,8 @@ class DotnetToolchainTests(unittest.TestCase):
                 root_xml = ET.parse(project)
                 targets = [node.text for node in root_xml.iter()
                            if node.tag in {"TargetFramework", "TargetFrameworks"}]
-                is_tool = any(node.tag == "PackAsTool" and node.text == "true" for node in root_xml.iter())
                 expects_multi = (
-                    (rel.startswith("src/") and not is_tool)
+                    rel.startswith("src/")
                     or rel == "tests/Honua.Sdk.MetaSmoke.Tests/Honua.Sdk.MetaSmoke.Tests.csproj"
                 )
                 self.assertEqual([multi_target if expects_multi else pinned], targets)

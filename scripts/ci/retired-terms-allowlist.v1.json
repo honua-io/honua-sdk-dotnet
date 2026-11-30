@@ -116,42 +116,6 @@
       "reason": "Vocabulary guard test fixture proving the retired phrase is detected."
     },
     {
-      "path": "src/Honua.Sdk.Abstractions/PublicAPI.Unshipped.txt",
-      "rule": "app-envelope",
-      "line": "*REMOVED*Honua.Sdk.Abstractions.Studio.HonuaAnalysisResultPackage.AppPackageId.get -> string?",
-      "reason": "PublicAPI baseline recording the removal of the renamed shipped member."
-    },
-    {
-      "path": "src/Honua.Sdk.Abstractions/PublicAPI.Unshipped.txt",
-      "rule": "app-envelope",
-      "line": "*REMOVED*Honua.Sdk.Abstractions.Studio.HonuaAnalysisResultPackage.AppPackageId.init -> void",
-      "reason": "PublicAPI baseline recording the removal of the renamed shipped member."
-    },
-    {
-      "path": "src/Honua.Sdk.Abstractions/PublicAPI.Unshipped.txt",
-      "rule": "map-envelope",
-      "line": "*REMOVED*Honua.Sdk.Abstractions.Studio.HonuaAnalysisResultPackage.MapPackageId.get -> string?",
-      "reason": "PublicAPI baseline recording the removal of the renamed shipped member."
-    },
-    {
-      "path": "src/Honua.Sdk.Abstractions/PublicAPI.Unshipped.txt",
-      "rule": "map-envelope",
-      "line": "*REMOVED*Honua.Sdk.Abstractions.Studio.HonuaAnalysisResultPackage.MapPackageId.init -> void",
-      "reason": "PublicAPI baseline recording the removal of the renamed shipped member."
-    },
-    {
-      "path": "src/Honua.Sdk.Abstractions/PublicAPI.Unshipped.txt",
-      "rule": "map-envelope",
-      "line": "*REMOVED*Honua.Sdk.Abstractions.Studio.HonuaMapEmbedSection.MapPackageUri.get -> string!",
-      "reason": "PublicAPI baseline recording the removal of the renamed shipped member."
-    },
-    {
-      "path": "src/Honua.Sdk.Abstractions/PublicAPI.Unshipped.txt",
-      "rule": "map-envelope",
-      "line": "*REMOVED*Honua.Sdk.Abstractions.Studio.HonuaMapEmbedSection.MapPackageUri.init -> void",
-      "reason": "PublicAPI baseline recording the removal of the renamed shipped member."
-    },
-    {
       "path": "src/Honua.Sdk.Abstractions/Studio/HonuaAnalysisReportSection.cs",
       "rule": "map-envelope",
       "line": "    [JsonPropertyName(\"mapPackageUri\")]",

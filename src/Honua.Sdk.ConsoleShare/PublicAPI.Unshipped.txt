@@ -1,3 +1,1 @@
 #nullable enable
-override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
-override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?

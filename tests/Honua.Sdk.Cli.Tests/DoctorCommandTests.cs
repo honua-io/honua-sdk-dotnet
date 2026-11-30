@@ -209,6 +209,59 @@ public sealed class DoctorCommandTests
         Assert.False(File.Exists(output));
     }
 
+    [Fact]
+    public async Task Doctor_JsonSummary_UsesSourceGeneratedContractWithExpectedFields()
+    {
+        using TemporaryDirectory temporary = new();
+        string capture = Path.Combine(temporary.Path, "capture.json");
+        string output = Path.Combine(temporary.Path, "bundle.json");
+        File.WriteAllText(capture, "{\"request\":{\"method\":\"GET\",\"url\":\"https://example.test/healthz/ready\"},\"response\":{\"status\":200}}");
+        using HttpClient client = new(StubHandler.FromResult(_ => throw new InvalidOperationException()));
+        StringWriter stdout = new();
+        StringWriter stderr = new();
+
+        int exitCode = await HonuaCli.RunAsync(
+            [
+                "doctor", "--exchange", capture, "--classification", "public",
+                "--redaction-acknowledged=true", "--share-with-support=false",
+                "--output", output, "--json"
+            ],
+            stdout,
+            stderr,
+            client);
+
+        Assert.Equal(0, exitCode);
+        using JsonDocument summary = JsonDocument.Parse(stdout.ToString());
+        JsonElement root = summary.RootElement;
+        Assert.Equal("honua.doctor-result.v1", root.GetProperty("format").GetString());
+        Assert.Equal("emitted", root.GetProperty("outcome").GetString());
+        Assert.True(root.GetProperty("outputWritten").GetBoolean());
+        Assert.Equal(1, root.GetProperty("envelopeCount").GetInt32());
+        Assert.Equal("not-configured", root.GetProperty("capabilityProbe").GetString());
+        Assert.Equal("Honua.Sdk.Cli", root.GetProperty("sdk").GetProperty("package").GetString());
+        Assert.False(root.GetProperty("uploaded").GetBoolean());
+        Assert.Equal("net11.0", root.GetProperty("runtime").GetProperty("target").GetString());
+    }
+
+    [Fact]
+    public void DiagnosticJsonContext_RoundTripsBundleWithoutReflection()
+    {
+        DiagnosticBundle bundle = new(
+            "1.0",
+            "public",
+            new DiagnosticConsent(true, false),
+            [new DiagnosticEnvelope("GET", "/healthz/ready", 200)]);
+
+        byte[] utf8 = JsonSerializer.SerializeToUtf8Bytes(bundle, DiagnosticJsonContext.Default.DiagnosticBundle);
+        DiagnosticBundle? roundTripped = JsonSerializer.Deserialize(utf8, DiagnosticJsonContext.Default.DiagnosticBundle);
+
+        Assert.NotNull(roundTripped);
+        Assert.Equal("1.0", roundTripped.SchemaVersion);
+        Assert.Null(roundTripped.BundleId);
+        Assert.Single(roundTripped.Envelopes);
+        Assert.Equal("/healthz/ready", roundTripped.Envelopes[0].NormalizedPath);
+    }
+
 }
 
 internal sealed class TemporaryDirectory : IDisposable
