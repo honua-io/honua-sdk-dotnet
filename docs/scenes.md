@@ -46,8 +46,18 @@ The current recommendation is:
 
 ## Usage
 
+### Canonical discovery and opaque protected asset sessions
+
+Use `ListSceneCatalogAsync`, `GetSceneCatalogMetadataAsync`, and `ResolveSceneCatalogAsync`
+to consume the canonical versioned discovery contracts. `servingFormat` and `contentKind`
+(including exact `unclassified`) are preserved independently, and resolved `Endpoints` is
+the sole runtime selection authority. For protected endpoints, open an opaque,
+non-serializable `HonuaSceneAssetSession` so short-lived access-envelope tokens stay
+strictly inside the host-local HTTP pipeline and never enter serializable scene models,
+offline packages, diagnostics, or logs:
+
 ```csharp
-using Honua.Sdk.Abstractions.Scenes;
+using Honua.Sdk.Scenes;
 using Honua.Sdk.Scenes.Extensions;
 
 builder.Services.AddHonuaScenes(options =>
@@ -56,22 +66,26 @@ builder.Services.AddHonuaScenes(options =>
     options.BearerTokenProvider = ct => tokenProvider.GetTokenAsync(ct);
 });
 
-var scenes = await sceneClient.ListScenesAsync(new HonuaSceneListRequest
+var scenes = await sceneClient.ListSceneCatalogAsync(new HonuaSceneCatalogListRequest
 {
-    Capabilities = [HonuaSceneCapabilities.ThreeDimensionalTiles],
+    ServingFormat = HonuaSceneServingFormats.ThreeDTiles,
 });
 
-var resolution = await sceneClient.ResolveSceneAsync(
-    scenes[0].Id,
-    new HonuaSceneResolveRequest
-    {
-        RequiredCapabilities = [HonuaSceneCapabilities.ThreeDimensionalTiles],
-    });
+var resolution = await sceneClient.ResolveSceneCatalogAsync(scenes[0].Id);
+var endpoint = resolution.SelectEndpoint(
+    HonuaSceneEndpointFormats.ThreeDTiles,
+    HonuaSceneEndpointFormats.Copc);
+
+if (endpoint is { RequiresAuthentication: true })
+{
+    using var session = await sceneClient.OpenAssetSessionAsync(resolution, endpoint);
+    using var assetHttp = new HttpClient(session.CreateMessageHandler());
+    using var rootResponse = await assetHttp.GetAsync(endpoint.Url);
+}
 ```
 
-Adapters should pass `resolution.TilesetUrl`, `resolution.TerrainUrl`,
-`resolution.Endpoints`, and `resolution.Access` to the viewer layer without
-adding renderer dependencies to the SDK.
+Existing `IHonuaSceneClient` methods (`ListScenesAsync`, `GetSceneAsync`, `ResolveSceneAsync`)
+remain supported for backwards compatibility.
 
 ## Offline Manifests
 

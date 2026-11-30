@@ -124,6 +124,7 @@ def _certification_protocol_context(operation: dict[str, Any]) -> tuple[str, str
         "consoleshare": "Honua Console Share REST",
         "field": "Honua Field REST",
         "processes": "OGC API - Processes core",
+        "scenes": "Honua Scenes REST",
         "spec": "Honua Spec REST",
         "studio": "Honua Studio REST",
     }
@@ -172,16 +173,21 @@ def _certification_request_url(
         route_service = quote(targets["routeServiceId"], safe="")
         route_layer = quote(targets[layer_key], safe="")
         path = f"/rest/services/{route_service}/NAServer/{route_layer}{suffix}"
-    elif client.endswith(".IHonuaSceneClient"):
+    elif client.endswith((".IHonuaSceneClient", ".HonuaSceneClient")):
         path = "/api/scenes"
-        if method in {"GetSceneAsync", "ResolveSceneAsync"}:
+        if method in {
+            "GetSceneAsync",
+            "GetSceneCatalogMetadataAsync",
+            "ResolveSceneAsync",
+            "ResolveSceneCatalogAsync",
+        }:
             scene_id = identity.get("operationTargets", {}).get("sceneId")
             if not scene_id:
                 raise ValueError("scene request evidence requires the explicit live fixture scene identity")
             path += "/" + quote(scene_id, safe="")
-            if method == "ResolveSceneAsync":
+            if method in {"ResolveSceneAsync", "ResolveSceneCatalogAsync"}:
                 path += "/resolve"
-        elif method != "ListScenesAsync":
+        elif method not in {"ListScenesAsync", "ListSceneCatalogAsync"}:
             return None
     elif client.endswith((".IHonuaProcessesClient", ".HonuaProcessesClient")):
         path = _PROCESS_METADATA_PATHS.get(method)

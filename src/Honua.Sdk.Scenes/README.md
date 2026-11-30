@@ -19,7 +19,6 @@ dotnet add package Honua.Sdk.Scenes
 ## Quick usage
 
 ```csharp
-using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes;
 using Honua.Sdk.Scenes.Extensions;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,23 +27,27 @@ var services = new ServiceCollection();
 services.AddHonuaScenes(o => o.BaseAddress = new Uri("https://your-honua-server"));
 var provider = services.BuildServiceProvider();
 
-var client = provider.GetRequiredService<IHonuaSceneClient>();
+var client = provider.GetRequiredService<HonuaSceneClient>();
 
-var scenes = await client.ListScenesAsync(
-    new HonuaSceneListRequest
+var scenes = await client.ListSceneCatalogAsync(
+    new HonuaSceneCatalogListRequest
     {
-        Capabilities = [HonuaSceneCapabilities.ThreeDimensionalTiles],
+        ServingFormat = HonuaSceneServingFormats.ThreeDTiles,
     },
     cancellationToken);
 
-var resolution = await client.ResolveSceneAsync(
-    scenes[0].Id,
-    new HonuaSceneResolveRequest
-    {
-        RequiredCapabilities = [HonuaSceneCapabilities.ThreeDimensionalTiles],
-        IncludeTerrain = true,
-    },
-    cancellationToken);
+var resolution = await client.ResolveSceneCatalogAsync(scenes[0].Id, cancellationToken: cancellationToken);
+var endpoint = resolution.SelectEndpoint(
+    HonuaSceneEndpointFormats.ThreeDTiles,
+    HonuaSceneEndpointFormats.Copc);
+
+if (endpoint is { RequiresAuthentication: true })
+{
+    // Opaque, non-serializable host session bound to the server's exact origin/path scopes.
+    using var session = await client.OpenAssetSessionAsync(resolution, endpoint, cancellationToken: cancellationToken);
+    using var assetHttp = new HttpClient(session.CreateMessageHandler());
+    using var tileset = await assetHttp.GetAsync(endpoint.Url, cancellationToken);
+}
 ```
 
 ## Documentation
