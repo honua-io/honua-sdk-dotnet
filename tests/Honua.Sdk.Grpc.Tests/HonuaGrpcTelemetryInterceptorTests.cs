@@ -110,6 +110,27 @@ public sealed class HonuaGrpcTelemetryInterceptorTests
         Assert.NotEmpty(durations);
     }
 
+    [Fact]
+    public void AsyncUnaryCall_SynchronousContinuationThrow_DisposesActivityAndRecordsError()
+    {
+        List<Activity> stopped = [];
+        List<string> errors = [];
+        using ActivityListener activityListener = CreateActivityListener(stopped);
+        using MeterListener meterListener = CreateMeterListener([], errors);
+
+        ClientInterceptorContext<string, string> context = new(UnaryMethod, "localhost", new CallOptions());
+        Assert.Throws<ObjectDisposedException>(() =>
+            HonuaGrpcTelemetryInterceptor.Instance.AsyncUnaryCall(
+                "req",
+                context,
+                (_, _) => throw new ObjectDisposedException("GrpcChannel")));
+
+        Activity span = Assert.Single(stopped, a => a.OperationName == "honua.grpc /geospatial.v1.FeatureService/QueryFeatures");
+        Assert.Equal(ActivityStatusCode.Error, span.Status);
+        Assert.Equal(nameof(ObjectDisposedException), span.GetTagItem("error.type"));
+        Assert.Contains(nameof(ObjectDisposedException), errors);
+    }
+
     private static ActivityListener CreateActivityListener(List<Activity> activities)
     {
         ActivityListener listener = new()

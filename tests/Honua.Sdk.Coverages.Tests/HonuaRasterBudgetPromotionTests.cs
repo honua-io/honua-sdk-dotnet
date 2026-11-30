@@ -224,4 +224,34 @@ public sealed class HonuaRasterBudgetPromotionTests
         Assert.Equal("/ogc/processes/processes/raster.resample/execution", ex.Promotion.SubmitUrl);
         Assert.Equal("Submit via OGC API Processes for async execution.", ex.Promotion.Guidance);
     }
+
+    [Fact]
+    public async Task OgcCoverages_429WithoutRetryAfterHeader_PreservesBodyRetryAfterSeconds()
+    {
+        const string payload = """
+            {
+              "type": "https://honua.io/problems/raster-concurrency-exceeded",
+              "title": "Too Many Requests",
+              "status": 429,
+              "code": "RASTER_CONCURRENCY_EXCEEDED",
+              "surface": "ogc-coverages",
+              "retryable": true,
+              "retryAfterSeconds": 9
+            }
+            """;
+
+        using RecordingHttpMessageHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/problem+json"),
+        });
+
+        using HttpClient http = new(handler) { BaseAddress = new Uri("https://honua.example.com") };
+        HonuaOgcCoveragesClient client = new(http, Options.Create(new HonuaCoveragesClientOptions()));
+
+        HonuaRasterBudgetException ex = await Assert.ThrowsAsync<HonuaRasterBudgetException>(
+            () => client.GetCoverageAsync("dem", new OgcCoverageRequest()));
+
+        Assert.Equal(TimeSpan.FromSeconds(9), ex.RetryAfter);
+        Assert.Equal(TimeSpan.FromSeconds(9), ex.FailureReceipt?.RetryAfter);
+    }
 }

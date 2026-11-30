@@ -102,8 +102,9 @@ public class HonuaRasterBudgetException : HonuaException
         Code = resolved.Code;
         ExceptionCode = resolved.ExceptionCode;
         Promotion = resolved.Promotion;
-        FailureReceipt = resolved.FailureReceipt
-            ?? BuildFallbackReceipt(statusCode, resolved);
+        FailureReceipt = ApplyRetryAfter(
+            resolved.FailureReceipt ?? BuildFallbackReceipt(statusCode, resolved),
+            resolved.RetryAfter);
     }
 
     /// <summary>HTTP status code returned by the server (normally 413 or 429).</summary>
@@ -166,13 +167,16 @@ public class HonuaRasterBudgetException : HonuaException
 
     private static HonuaFailureReceipt BuildFallbackReceipt(
         HttpStatusCode statusCode,
-        HonuaRasterBudgetDetails resolved)
-    {
-        HonuaFailureReceipt receipt = resolved.ExceptionCode is not null
+        HonuaRasterBudgetDetails resolved) =>
+        resolved.ExceptionCode is not null
             ? HonuaFailureReceiptFactory.FromOwsStatus((int)statusCode, resolved.ResponseBody, resolved.ExceptionCode)
             : HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, resolved.ResponseBody, resolved.Code);
 
-        if (resolved.RetryAfter is null || receipt.RetryAfter is not null)
+    private static HonuaFailureReceipt ApplyRetryAfter(
+        HonuaFailureReceipt receipt,
+        TimeSpan? retryAfter)
+    {
+        if (retryAfter is null || receipt.RetryAfter is not null)
         {
             return receipt;
         }
@@ -184,7 +188,7 @@ public class HonuaRasterBudgetException : HonuaException
             Kind = receipt.Kind,
             Code = receipt.Code,
             Retryable = receipt.Retryable,
-            RetryAfter = resolved.RetryAfter,
+            RetryAfter = retryAfter,
             CorrelationId = receipt.CorrelationId,
             FieldErrors = receipt.FieldErrors,
             ProtocolMetadata = receipt.ProtocolMetadata,
