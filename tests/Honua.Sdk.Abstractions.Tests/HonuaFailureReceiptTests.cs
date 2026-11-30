@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Offline.Abstractions;
 
 namespace Honua.Sdk.Abstractions.Tests;
 
@@ -61,5 +62,51 @@ public sealed class HonuaFailureReceiptTests
         Assert.Equal(503, receipt.TransportStatus);
         Assert.Equal(HonuaFailureKind.Unavailable, receipt.Kind);
         Assert.False(receipt.Retryable);
+    }
+
+    [Fact]
+    public void FromHttpResponse_ClassifiesHttp413AsNonRetryableValidation()
+    {
+        const string body = """{"title":"Payload Too Large","status":413,"detail":"Budget exceeded"}""";
+        using var response = new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge)
+        {
+            Content = new StringContent(body)
+        };
+
+        var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
+
+        Assert.Equal(413, receipt.TransportStatus);
+        Assert.Equal(HonuaFailureKind.Validation, receipt.Kind);
+        Assert.Equal("validation_failed", receipt.Code);
+        Assert.False(receipt.Retryable);
+
+        var statusReceipt = HonuaFailureReceiptFactory.FromHttpStatus(413);
+        Assert.Equal(413, statusReceipt.TransportStatus);
+        Assert.Equal(HonuaFailureKind.Validation, statusReceipt.Kind);
+        Assert.False(statusReceipt.Retryable);
+    }
+
+    [Fact]
+    public void ReplicaSyncException_InheritsHonuaExceptionAndPopulatesFailureReceipt()
+    {
+        var serverError = new ReplicaSyncException("Replica error", HttpStatusCode.OK, serverErrorCode: 400);
+        Assert.IsAssignableFrom<HonuaException>(serverError);
+        Assert.Equal(200, serverError.HttpStatus);
+        Assert.NotNull(serverError.FailureReceipt);
+        Assert.Equal(HonuaFailureKind.Validation, serverError.FailureKind);
+        Assert.Equal("400", serverError.FailureReceipt!.ProtocolCode);
+        Assert.False(serverError.Retryable);
+
+        var unavailable = new ReplicaSyncException("Gateway timeout", HttpStatusCode.ServiceUnavailable, serverErrorCode: null);
+        Assert.Equal(503, unavailable.HttpStatus);
+        Assert.Equal(HonuaFailureKind.Unavailable, unavailable.FailureKind);
+        Assert.True(unavailable.Retryable);
+
+        var wrappedTransport = new ReplicaSyncException(
+            "Wrapped",
+            new HonuaTransportException("network down", new HttpRequestException("refused")));
+        Assert.Equal(HonuaFailureKind.Unavailable, wrappedTransport.FailureKind);
+        Assert.True(wrappedTransport.Retryable);
+        Assert.Equal("transport_failure", wrappedTransport.MachineCode);
     }
 }

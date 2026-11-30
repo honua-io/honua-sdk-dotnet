@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text;
+using Honua.Sdk.Abstractions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -169,6 +170,68 @@ internal static class HonuaSceneUriSecurity
         return string.Equals(escapedSecret, secret, StringComparison.Ordinal)
             ? scrubbed
             : scrubbed.Replace(escapedSecret, "[redacted]", StringComparison.Ordinal);
+    }
+
+    public static HonuaFailureReceipt ScrubReceipt(HonuaFailureReceipt receipt, string? secret)
+    {
+        if (string.IsNullOrEmpty(secret))
+        {
+            return receipt;
+        }
+
+        return new HonuaFailureReceipt
+        {
+            TransportStatus = receipt.TransportStatus,
+            ProtocolCode = ScrubSecret(receipt.ProtocolCode, secret),
+            Kind = receipt.Kind,
+            Code = ScrubSecret(receipt.Code, secret),
+            Retryable = receipt.Retryable,
+            RetryAfter = receipt.RetryAfter,
+            CorrelationId = ScrubSecret(receipt.CorrelationId, secret),
+            FieldErrors = ScrubFieldErrors(receipt.FieldErrors, secret),
+            ProtocolMetadata = new HonuaProtocolMetadata
+            {
+                Initial = ScrubMetadata(receipt.ProtocolMetadata.Initial, secret),
+                Trailing = ScrubMetadata(receipt.ProtocolMetadata.Trailing, secret),
+            },
+        };
+    }
+
+    private static IReadOnlyList<HonuaFieldFailure> ScrubFieldErrors(
+        IReadOnlyList<HonuaFieldFailure> fieldErrors,
+        string secret)
+    {
+        if (fieldErrors.Count == 0)
+        {
+            return fieldErrors;
+        }
+
+        return fieldErrors
+            .Select(error => new HonuaFieldFailure
+            {
+                Code = ScrubSecret(error.Code, secret),
+                Severity = error.Severity,
+                Path = ScrubSecret(error.Path, secret),
+                FieldId = ScrubSecret(error.FieldId, secret),
+                ItemIndex = error.ItemIndex,
+                Message = ScrubSecret(error.Message, secret),
+            })
+            .ToArray();
+    }
+
+    private static Dictionary<string, IReadOnlyList<string>> ScrubMetadata(
+        IReadOnlyDictionary<string, IReadOnlyList<string>> source,
+        string secret)
+    {
+        var result = new Dictionary<string, IReadOnlyList<string>>(source.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, values) in source)
+        {
+            result[key] = values
+                .Select(value => ScrubSecret(value, secret) ?? string.Empty)
+                .ToArray();
+        }
+
+        return result;
     }
 
     public static bool IsValidHttpToken(string value)

@@ -3,6 +3,7 @@
 
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -347,6 +348,95 @@ public sealed class OfflineSyncEngineTests
         Assert.Same(error, logEntry.Exception);
         Assert.Contains("field-area-1", logEntry.Message, StringComparison.Ordinal);
         Assert.Contains(nameof(OfflineSyncPhase.Pushing), logEntry.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PullAsync_HonuaTransportExceptionAndRetryableHonuaException_RecordedAsRetryableFailures()
+    {
+        var transportQuery = new FakeQueryClient
+        {
+            PagesError = new HonuaTransportException("network down", new HttpRequestException("connection refused")),
+        };
+        var transportEngine = CreateEngine(transportQuery, new FakeEditClient(), new FakeOfflineStore(), new FakeChangeJournal());
+
+        var transportResult = await transportEngine.PullAsync(CreateManifest());
+
+        var transportFailure = Assert.Single(transportResult.Failures);
+        Assert.Equal("parks", transportFailure.SourceId);
+        Assert.True(transportFailure.Retryable);
+        Assert.Contains(nameof(HonuaTransportException), transportFailure.Reason, StringComparison.Ordinal);
+
+        var retryableQuery = new FakeQueryClient
+        {
+            PagesError = new RetryableTestHonuaException("server overloaded"),
+        };
+        var retryableEngine = CreateEngine(retryableQuery, new FakeEditClient(), new FakeOfflineStore(), new FakeChangeJournal());
+
+        var retryableResult = await retryableEngine.PullAsync(CreateManifest());
+
+        var retryableFailure = Assert.Single(retryableResult.Failures);
+        Assert.Equal("parks", retryableFailure.SourceId);
+        Assert.True(retryableFailure.Retryable);
+    }
+
+    [Fact]
+    public async Task PushAsync_UnkeyedClient_CatchesHonuaTransportAndRetryableHonuaExceptionsAsRetries()
+    {
+        var transportEdit = new FakeEditClient
+        {
+            ApplyError = new HonuaTransportException("timeout", new TimeoutException("attempt timed out")),
+        };
+        var transportJournal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var transportEngine = CreateEngine(new FakeQueryClient(), transportEdit, new FakeOfflineStore(), transportJournal);
+
+        var transportResult = await transportEngine.PushAsync("field-area-1");
+
+        Assert.Equal(1, transportResult.RetryableFailures);
+        Assert.Equal(0, transportResult.FatalFailures);
+        var transportFailure = Assert.Single(transportResult.Failures);
+        Assert.True(transportFailure.Retryable);
+        Assert.Single(transportJournal.RetryCheckpoints);
+
+        var retryableEdit = new FakeEditClient
+        {
+            ApplyError = new RetryableTestHonuaException("503 service unavailable"),
+        };
+        var retryableJournal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Update)]);
+        var retryableEngine = CreateEngine(new FakeQueryClient(), retryableEdit, new FakeOfflineStore(), retryableJournal);
+
+        var retryableResult = await retryableEngine.PushAsync("field-area-1");
+
+        Assert.Equal(1, retryableResult.RetryableFailures);
+        Assert.Equal(0, retryableResult.FatalFailures);
+        Assert.True(Assert.Single(retryableResult.Failures).Retryable);
+        Assert.Single(retryableJournal.RetryCheckpoints);
+    }
+
+    private sealed class RetryableTestHonuaException : HonuaException
+    {
+        private static readonly HonuaFailureReceipt RetryableReceipt = new()
+        {
+            Kind = HonuaFailureKind.Unavailable,
+            Code = "service_unavailable",
+            Retryable = true,
+        };
+
+        public RetryableTestHonuaException()
+            : base("retryable test failure")
+        {
+        }
+
+        public RetryableTestHonuaException(string message)
+            : base(message)
+        {
+        }
+
+        public RetryableTestHonuaException(string message, Exception innerException)
+            : base(message, innerException)
+        {
+        }
+
+        public override HonuaFailureReceipt? FailureReceipt => RetryableReceipt;
     }
 
     private static OfflineSyncEngine CreateEngine(

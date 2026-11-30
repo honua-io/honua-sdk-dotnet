@@ -338,7 +338,7 @@ public static partial class HonuaFailureReceiptFactory
         401 or 498 or 499 => HonuaFailureKind.Authentication,
         403 => HonuaFailureKind.Authorization,
         404 => HonuaFailureKind.NotFound,
-        400 or 422 => HonuaFailureKind.Validation,
+        400 or 413 or 422 => HonuaFailureKind.Validation,
         409 or 412 or 428 => HonuaFailureKind.Conflict,
         429 => HonuaFailureKind.Throttled,
         _ when IsHttpRetryable(code) || transportStatus >= 500 => HonuaFailureKind.Unavailable,

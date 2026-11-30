@@ -23,6 +23,8 @@ namespace Honua.Sdk.Internal.Http;
 /// </summary>
 internal static class HonuaRestHttpClientRegistration
 {
+    internal static readonly HttpRequestOptionsKey<bool> BypassAttemptResponseTimeoutKey =
+        new("Honua.Sdk.BypassAttemptResponseTimeout");
     /// <summary>
     /// Configures the shared Honua REST transport on <paramref name="httpBuilder"/>:
     /// the primary HTTP message handler (the caller-supplied
@@ -173,7 +175,7 @@ internal static class HonuaRestHttpClientRegistration
                 if (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     string errorType = ex.GetType().Name;
-                    HonuaTelemetry.RecordActivityError(activity, errorType, ex.Message);
+                    HonuaTelemetry.RecordActivityError(activity, errorType, errorType);
                     HonuaTelemetry.RecordRequestError("http", errorType);
                 }
 
@@ -256,7 +258,7 @@ internal static class HonuaRestHttpClientRegistration
 
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (!ShouldEnforce(_attemptTimeout))
+            if (!ShouldEnforce(_attemptTimeout) || ShouldBypassForRequest(request))
             {
                 return base.Send(request, cancellationToken);
             }
@@ -280,7 +282,7 @@ internal static class HonuaRestHttpClientRegistration
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            if (!ShouldEnforce(_attemptTimeout))
+            if (!ShouldEnforce(_attemptTimeout) || ShouldBypassForRequest(request))
             {
                 return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
@@ -303,6 +305,12 @@ internal static class HonuaRestHttpClientRegistration
 
         private static HttpResponseMessage WithBodyDeadline(HttpResponseMessage response, CancellationTokenSource deadline)
         {
+            if (response.Content is null || IsEventStreamResponse(response))
+            {
+                deadline.Dispose();
+                return response;
+            }
+
             try
             {
                 response.Content = new AttemptDeadlineContent(response.Content, deadline);
@@ -314,6 +322,15 @@ internal static class HonuaRestHttpClientRegistration
                 throw;
             }
         }
+
+        private static bool ShouldBypassForRequest(HttpRequestMessage request)
+            => request.Options.TryGetValue(BypassAttemptResponseTimeoutKey, out var bypass) && bypass;
+
+        private static bool IsEventStreamResponse(HttpResponseMessage response)
+            => string.Equals(
+                response.Content?.Headers.ContentType?.MediaType,
+                "text/event-stream",
+                StringComparison.OrdinalIgnoreCase);
 
         private static bool ShouldEnforce(TimeSpan attemptTimeout)
             => attemptTimeout > TimeSpan.Zero && attemptTimeout != Timeout.InfiniteTimeSpan;
@@ -431,7 +448,26 @@ internal static class HonuaRestHttpClientRegistration
         public override void Flush() => _inner.Flush();
 
         public override int Read(byte[] buffer, int offset, int count)
-            => ReadAsync(buffer.AsMemory(offset, count), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        {
+            ValidateBufferArguments(buffer, offset, count);
+            return Read(buffer.AsSpan(offset, count));
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            _deadline.ThrowIfCancellationRequested();
+            using var registration = _deadline.Register(static state => ((Stream)state!).Dispose(), _inner);
+            try
+            {
+                var read = _inner.Read(buffer);
+                _deadline.ThrowIfCancellationRequested();
+                return read;
+            }
+            catch (Exception) when (_deadline.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(_deadline);
+            }
+        }
 
         public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
 

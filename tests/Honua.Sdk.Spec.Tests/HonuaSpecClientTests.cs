@@ -5,8 +5,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Internal.Http;
+using Honua.Sdk.Spec.Extensions;
 using Honua.Sdk.Spec.Models;
 using Honua.Sdk.Spec.Tests.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.Spec.Tests;
@@ -153,6 +156,9 @@ public sealed class HonuaSpecClientTests
 
         Assert.Equal("apply-1", stream.ApplyToken);
         Assert.Equal("text/event-stream", captured?.Headers.Accept.Single().MediaType);
+        Assert.True(
+            captured?.Options.TryGetValue(HonuaRestHttpClientRegistration.BypassAttemptResponseTimeoutKey, out var bypass) == true
+            && bypass);
         Assert.Collection(events,
             first => Assert.Equal(SpecApplyEventKind.ApplyStarted, first.Kind),
             second =>
@@ -160,6 +166,34 @@ public sealed class HonuaSpecClientTests
                 Assert.Equal(SpecApplyEventKind.ApplyCompleted, second.Kind);
                 Assert.False(second.Summary?.Cancelled);
             });
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ViaDiPipeline_StreamsEventsPastAttemptTimeoutWithoutCancellation()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaSpec(options =>
+        {
+            options.BaseAddress = new Uri("https://server.example");
+            options.Timeout = TimeSpan.FromSeconds(1);
+            options.EnableRetry = true;
+            options.PrimaryHttpMessageHandlerFactory = () => new DelayedSseApplyHandler(TimeSpan.FromMilliseconds(700));
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IHonuaSpecClient>();
+
+        await using var stream = await client.ApplyAsync(CreateDocument());
+        var events = new List<SpecApplyEvent>();
+        await foreach (var evt in stream.Events)
+        {
+            events.Add(evt);
+        }
+
+        Assert.Equal("apply-long-1", stream.ApplyToken);
+        Assert.Collection(events,
+            first => Assert.Equal(SpecApplyEventKind.ApplyStarted, first.Kind),
+            second => Assert.Equal(SpecApplyEventKind.ApplyCompleted, second.Kind));
     }
 
     [Fact]
@@ -336,5 +370,61 @@ public sealed class HonuaSpecClientTests
         }
 
         return response;
+    }
+
+    private sealed class DelayedSseApplyHandler(TimeSpan delayBeforeCompletion) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new DelayedSseStream(delayBeforeCompletion)),
+            };
+            response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/event-stream");
+            response.Headers.Add("X-Spec-Apply-Token", "apply-long-1");
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class DelayedSseStream(TimeSpan delay) : Stream
+    {
+        private static readonly byte[] FirstEvent = Encoding.UTF8.GetBytes(
+            "id: 1\nevent: ApplyStarted\ndata: {\"sequence\":1,\"kind\":\"ApplyStarted\",\"applyToken\":\"apply-long-1\",\"timestamp\":\"2026-04-29T07:00:00Z\"}\n\n");
+        private static readonly byte[] SecondEvent = Encoding.UTF8.GetBytes(
+            "id: 2\nevent: ApplyCompleted\ndata: {\"sequence\":2,\"kind\":\"ApplyCompleted\",\"applyToken\":\"apply-long-1\",\"timestamp\":\"2026-04-29T07:00:02Z\",\"summary\":{\"totalNodes\":1,\"cachedNodes\":0,\"ranNodes\":1,\"failedNodes\":0,\"skippedNodes\":0,\"totalDurationMs\":2000,\"cancelled\":false}}\n\n");
+        private int _stage;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_stage == 0)
+            {
+                _stage = 1;
+                FirstEvent.CopyTo(buffer.Span);
+                return FirstEvent.Length;
+            }
+
+            if (_stage == 1)
+            {
+                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                _stage = 2;
+                SecondEvent.CopyTo(buffer.Span);
+                return SecondEvent.Length;
+            }
+
+            return 0;
+        }
     }
 }

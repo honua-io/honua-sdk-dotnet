@@ -1,8 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Buffers;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Authentication;
 
@@ -12,6 +14,7 @@ namespace Honua.Sdk.Abstractions.Auth;
 public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
 {
     private const string SessionRoute = "api/v1/auth/session";
+    internal const int MaxResponseBodyBytes = 64 * 1024;
     private readonly HttpClient _httpClient;
 
     /// <summary>Initializes a new <see cref="HonuaActorSessionClient"/> using a configured Honua <see cref="HttpClient"/>.</summary>
@@ -62,21 +65,29 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
         using var message = BuildRequest(endpoint, request);
         try
         {
-            using var response = await _httpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
+            using var response = await _httpClient
+                .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
             return await ProcessResponseAsync(response, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
+        catch (Exception ex) when (ex is HonuaTransportException or HttpRequestException or IOException or OperationCanceledException)
         {
-            var httpStatus = ex is HttpRequestException httpEx ? (int?)httpEx.StatusCode : null;
+            var httpStatus = ex switch
+            {
+                HonuaTransportException transportEx => transportEx.HttpStatus,
+                HttpRequestException httpEx => (int?)httpEx.StatusCode,
+                _ => null,
+            };
             return new HonuaActorSessionOutcome
             {
                 Status = HonuaActorSessionStatus.Unavailable,
                 HttpStatus = httpStatus,
                 Message = "The authenticated actor session endpoint could not be reached.",
+                FailureReceipt = ex is HonuaTransportException transport ? transport.FailureReceipt : null,
             };
         }
     }
@@ -116,16 +127,102 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var readResult = await ReadBodyWithLimitAsync(response.Content, MaxResponseBodyBytes, cancellationToken)
+            .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            return CreateErrorOutcome(response, body);
+            return CreateErrorOutcome(response, readResult.Exceeded ? null : readResult.Body);
         }
 
-        return ParseSuccessBody(body, (int)response.StatusCode);
+        if (readResult.Exceeded)
+        {
+            return Malformed(
+                (int)response.StatusCode,
+                $"Actor session response body exceeded the maximum allowed size of {MaxResponseBodyBytes} bytes.");
+        }
+
+        return ParseSuccessBody(readResult.Body!, (int)response.StatusCode);
     }
 
-    private static HonuaActorSessionOutcome CreateErrorOutcome(HttpResponseMessage response, string body)
+    private static async Task<BoundedBodyRead> ReadBodyWithLimitAsync(
+        HttpContent content,
+        int maxBytes,
+        CancellationToken cancellationToken)
+    {
+        if (content.Headers.ContentLength is { } declared && declared > maxBytes)
+        {
+            return BoundedBodyRead.LimitExceeded;
+        }
+
+        var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            var bytes = await ReadStreamWithLimitAsync(stream, maxBytes, cancellationToken).ConfigureAwait(false);
+            return bytes is null
+                ? BoundedBodyRead.LimitExceeded
+                : new BoundedBodyRead(Exceeded: false, DecodeString(bytes, content.Headers.ContentType?.CharSet));
+        }
+    }
+
+    private static async Task<byte[]?> ReadStreamWithLimitAsync(
+        Stream stream,
+        int maxBytes,
+        CancellationToken cancellationToken)
+    {
+        using var buffered = new MemoryStream();
+        var buffer = ArrayPool<byte>.Shared.Rent(Math.Min(maxBytes, 8 * 1024));
+        try
+        {
+            while (true)
+            {
+                var toRead = Math.Min(buffer.Length, (maxBytes - (int)buffered.Length) + 1);
+                var read = await stream.ReadAsync(buffer.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                if (buffered.Length + read > maxBytes)
+                {
+                    return null;
+                }
+
+                await buffered.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        return buffered.ToArray();
+    }
+
+    private static string DecodeString(byte[] bytes, string? charSet)
+    {
+        var encoding = ResolveEncoding(charSet);
+        var text = encoding.GetString(bytes);
+        return text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;
+    }
+
+    private static Encoding ResolveEncoding(string? charSet)
+    {
+        if (string.IsNullOrWhiteSpace(charSet))
+        {
+            return Encoding.UTF8;
+        }
+
+        try
+        {
+            return Encoding.GetEncoding(charSet.Trim('"'));
+        }
+        catch (ArgumentException)
+        {
+            return Encoding.UTF8;
+        }
+    }
+
+    private static HonuaActorSessionOutcome CreateErrorOutcome(HttpResponseMessage response, string? body)
     {
         var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
         var status = response.StatusCode switch
@@ -207,4 +304,9 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
         HttpStatus = httpStatus,
         Message = message,
     };
+
+    private readonly record struct BoundedBodyRead(bool Exceeded, string? Body)
+    {
+        public static BoundedBodyRead LimitExceeded => new(Exceeded: true, Body: null);
+    }
 }

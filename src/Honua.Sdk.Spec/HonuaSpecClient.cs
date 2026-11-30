@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Internal.Http;
 using Honua.Sdk.Spec.Models;
 
 namespace Honua.Sdk.Spec;
@@ -73,6 +74,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             Content = content
         };
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+        message.Options.Set(HonuaRestHttpClientRegistration.BypassAttemptResponseTimeoutKey, true);
 
         var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var disposeResponse = true;

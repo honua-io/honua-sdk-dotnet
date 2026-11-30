@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
+using Honua.Sdk.Abstractions;
 
 namespace Honua.Sdk.Offline.Abstractions;
 
@@ -210,7 +212,7 @@ public sealed class LayerChangeSet
 /// Exception thrown when a replica sync request fails, including server-side error envelopes
 /// returned with an HTTP success status.
 /// </summary>
-public sealed class ReplicaSyncException : Exception
+public sealed class ReplicaSyncException : HonuaException
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ReplicaSyncException"/> class.
@@ -218,6 +220,7 @@ public sealed class ReplicaSyncException : Exception
     public ReplicaSyncException()
         : base("Replica sync request failed.")
     {
+        FailureReceipt = HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Unknown, "replica_sync_failed");
     }
 
     /// <summary>
@@ -227,6 +230,7 @@ public sealed class ReplicaSyncException : Exception
     public ReplicaSyncException(string message)
         : base(message)
     {
+        FailureReceipt = HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Unknown, "replica_sync_failed");
     }
 
     /// <summary>
@@ -237,6 +241,9 @@ public sealed class ReplicaSyncException : Exception
     public ReplicaSyncException(string message, Exception innerException)
         : base(message, innerException)
     {
+        FailureReceipt = innerException is HonuaException { FailureReceipt: { } innerReceipt }
+            ? innerReceipt
+            : HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Unknown, "replica_sync_failed");
     }
 
     /// <summary>
@@ -250,6 +257,7 @@ public sealed class ReplicaSyncException : Exception
     {
         StatusCode = statusCode;
         ServerErrorCode = serverErrorCode;
+        FailureReceipt = BuildFailureReceipt(statusCode, serverErrorCode);
     }
 
     /// <summary>
@@ -261,4 +269,26 @@ public sealed class ReplicaSyncException : Exception
     /// The server-reported error code from a GeoServices-style error envelope, if available.
     /// </summary>
     public int? ServerErrorCode { get; }
+
+    /// <summary>Normalized HTTP status code associated with this replica sync failure, if available.</summary>
+    public override int? HttpStatus => StatusCode.HasValue ? (int)StatusCode.Value : null;
+
+    /// <summary>Normalized machine failure receipt classifying this replica sync failure.</summary>
+    public override HonuaFailureReceipt? FailureReceipt { get; }
+
+    private static HonuaFailureReceipt BuildFailureReceipt(HttpStatusCode? statusCode, int? serverErrorCode)
+    {
+        if (statusCode.HasValue)
+        {
+            return HonuaFailureReceiptFactory.FromHttpStatus(
+                (int)statusCode.Value,
+                protocolCode: serverErrorCode?.ToString(CultureInfo.InvariantCulture));
+        }
+
+        return serverErrorCode.HasValue
+            ? HonuaFailureReceiptFactory.FromHttpStatus(
+                serverErrorCode.Value,
+                protocolCode: serverErrorCode.Value.ToString(CultureInfo.InvariantCulture))
+            : HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Unknown, "replica_sync_failed");
+    }
 }
