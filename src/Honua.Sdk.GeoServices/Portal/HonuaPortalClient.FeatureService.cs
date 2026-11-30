@@ -13,7 +13,7 @@ namespace Honua.Sdk.GeoServices.Portal;
 
 public sealed partial class HonuaPortalClient
 {
-    /// <inheritdoc />
+    /// <summary>Parses a Feature Service entry URL into its normalized GeoServices FeatureServer target.</summary>
     public PortalFeatureServiceResolution ResolveFeatureService(PortalSharingItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -34,7 +34,7 @@ public sealed partial class HonuaPortalClient
         return resolution;
     }
 
-    /// <inheritdoc />
+    /// <summary>Opens a resolved Feature Service entry as an authenticated <see cref="PortalFeatureServiceHandle"/> carrying the Portal token.</summary>
     public PortalFeatureServiceHandle OpenFeatureService(
         PortalSharingItem item,
         PortalFeatureServiceOpenOptions? options = null)
@@ -63,7 +63,7 @@ public sealed partial class HonuaPortalClient
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Fetches an entry by identifier and opens its Feature Service URL as an authenticated <see cref="PortalFeatureServiceHandle"/> carrying the Portal token.</summary>
     public async Task<PortalFeatureServiceHandle> OpenFeatureServiceAsync(
         string itemId,
         PortalFeatureServiceOpenOptions? options = null,

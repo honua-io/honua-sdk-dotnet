@@ -70,18 +70,20 @@ public sealed record PortalFeatureServiceResolution
         [NotNullWhen(true)] out PortalFeatureServiceResolution? resolution)
     {
         resolution = null;
-        if (!TryResolveCandidateUri(serviceUrl, portalRootAddress, out var candidate))
+        var candidate = ResolveCandidateUri(serviceUrl, portalRootAddress);
+        if (candidate is null)
         {
             return false;
         }
 
         var segments = candidate.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (!TrySplitFeatureServerPath(segments, out var rootSegmentCount, out var layerId))
+        var split = SplitFeatureServerPath(segments);
+        if (split is null)
         {
             return false;
         }
 
-        var canonicalPath = "/" + string.Join('/', segments[..rootSegmentCount]);
+        var canonicalPath = "/" + string.Join('/', segments[..split.Value.RootSegmentCount]);
         var serviceRootUri = new Uri(candidate.GetLeftPart(UriPartial.Authority) + canonicalPath, UriKind.Absolute);
         if (!GeoServicesServiceRoot.TryParse(serviceRootUri, out var serviceRoot) ||
             serviceRoot.ServiceType != GeoServicesServiceType.FeatureServer)
@@ -96,39 +98,36 @@ public sealed record PortalFeatureServiceResolution
             ServiceId = serviceRoot.ServiceId,
             ServiceUrl = serviceRootUri,
             ServiceRoot = serviceRoot,
-            LayerId = layerId,
+            LayerId = split.Value.LayerId,
         };
         return true;
     }
 
-    private static bool TryResolveCandidateUri(
-        string? serviceUrl,
-        Uri? portalRootAddress,
-        [NotNullWhen(true)] out Uri? candidate)
+    private static Uri? ResolveCandidateUri(string? serviceUrl, Uri? portalRootAddress)
     {
-        candidate = null;
         if (string.IsNullOrWhiteSpace(serviceUrl) || PortalAddress.ContainsControlCharacter(serviceUrl))
         {
-            return false;
+            return null;
         }
 
         var trimmed = serviceUrl.Trim();
         if (PortalAddress.HasTraversalSegment(trimmed))
         {
-            return false;
+            return null;
         }
 
+        Uri? candidate;
         if (trimmed[0] == '/' && !trimmed.StartsWith("//", StringComparison.Ordinal))
         {
             if (portalRootAddress is null || !portalRootAddress.IsAbsoluteUri ||
                 !Uri.TryCreate(portalRootAddress, trimmed, out candidate))
             {
-                return false;
+                return null;
             }
         }
         else if (!Uri.TryCreate(trimmed, UriKind.Absolute, out candidate))
         {
-            return false;
+            return null;
         }
 
         var isHttp = string.Equals(candidate.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
@@ -137,29 +136,31 @@ public sealed record PortalFeatureServiceResolution
             !string.IsNullOrEmpty(candidate.Host) &&
             string.IsNullOrEmpty(candidate.UserInfo) &&
             string.IsNullOrEmpty(candidate.Query) &&
-            string.IsNullOrEmpty(candidate.Fragment);
+            string.IsNullOrEmpty(candidate.Fragment)
+            ? candidate
+            : null;
     }
 
-    private static bool TrySplitFeatureServerPath(string[] segments, out int rootSegmentCount, out int? layerId)
+    private static FeatureServerPathSplit? SplitFeatureServerPath(string[] segments)
     {
-        rootSegmentCount = segments.Length;
-        layerId = null;
         if (segments.Length < 2)
         {
-            return false;
+            return null;
         }
 
         if (segments.Length >= 3 &&
             segments[^2].Equals(nameof(GeoServicesServiceType.FeatureServer), StringComparison.OrdinalIgnoreCase) &&
             int.TryParse(segments[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var parsedLayerId))
         {
-            layerId = parsedLayerId;
-            rootSegmentCount = segments.Length - 1;
-            return true;
+            return new FeatureServerPathSplit(segments.Length - 1, parsedLayerId);
         }
 
-        return segments[^1].Equals(nameof(GeoServicesServiceType.FeatureServer), StringComparison.OrdinalIgnoreCase);
+        return segments[^1].Equals(nameof(GeoServicesServiceType.FeatureServer), StringComparison.OrdinalIgnoreCase)
+            ? new FeatureServerPathSplit(segments.Length, null)
+            : null;
     }
+
+    private readonly record struct FeatureServerPathSplit(int RootSegmentCount, int? LayerId);
 }
 
 /// <summary>Options controlling how a resolved Feature Service client is constructed.</summary>

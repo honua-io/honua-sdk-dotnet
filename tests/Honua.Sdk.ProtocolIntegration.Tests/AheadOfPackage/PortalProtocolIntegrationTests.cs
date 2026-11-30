@@ -2,18 +2,19 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.GeoServices.Portal.Exceptions;
 using Honua.Sdk.GeoServices.Portal.Models;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.ProtocolIntegration.Tests;
 
-/// <summary>
-/// Opt-in live proof for the Portal facade client against a Honua server seeded with
-/// <c>tests/seed/portal-compat.yaml</c> (see <c>docs/gis/PORTAL_FACADE_SEED_CONTRACT.md</c> in honua-server).
-/// </summary>
+// Kept under AheadOfPackage because the installed-package certification consumer compiles only
+// top-level files in this project against the published NuGet package, which predates the Portal client.
 [Collection(ProtocolIntegrationCollection.Name)]
+[Trait("Category", "ProtocolIntegration")]
 public sealed class PortalProtocolIntegrationTests(ProtocolIntegrationFixture fixture)
 {
     private const long MinUnixMilliseconds = 1_000_000_000_000L;
@@ -22,14 +23,13 @@ public sealed class PortalProtocolIntegrationTests(ProtocolIntegrationFixture fi
     public async Task PortalFacade_DiscoversSeededTiersAndQueriesFeatureServerEndToEnd()
     {
         using var timeout = fixture.CreateTimeoutScope();
-        var portal = fixture.PortalClient;
+        await using var services = new ServiceCollection()
+            .AddHonuaPortal(options => options.BaseAddress = fixture.Options.PortalBaseUri ?? fixture.BaseUri)
+            .BuildServiceProvider();
+        var portal = services.GetRequiredService<IHonuaPortalClient>();
 
-        PortalInfo info;
-        try
-        {
-            info = await portal.GetInfoAsync(timeout.Token);
-        }
-        catch (HonuaPortalException ex) when (ex.StatusCode == HttpStatusCode.NotFound && !fixture.Options.PortalRequired)
+        var info = await TryGetInfoAsync(portal, timeout.Token);
+        if (info is null)
         {
             return;
         }
@@ -37,30 +37,49 @@ public sealed class PortalProtocolIntegrationTests(ProtocolIntegrationFixture fi
         Assert.NotNull(info.AuthInfo);
         Assert.False(string.IsNullOrWhiteSpace(info.AuthInfo.TokenServicesUrl));
 
-        var anonymousSelf = await portal.GetPortalSelfAsync(cancellationToken: timeout.Token);
+        await VerifyAnonymousTierAsync(portal, timeout.Token);
+        await VerifyConfiguredAuthenticatedTiersAsync(portal, timeout.Token);
+    }
+
+    private async Task<PortalInfo?> TryGetInfoAsync(IHonuaPortalClient portal, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await portal.GetInfoAsync(cancellationToken);
+        }
+        catch (HonuaPortalException ex) when (ex.StatusCode == HttpStatusCode.NotFound && !fixture.Options.PortalRequired)
+        {
+            return null;
+        }
+    }
+
+    private static async Task VerifyAnonymousTierAsync(IHonuaPortalClient portal, CancellationToken cancellationToken)
+    {
+        var anonymousSelf = await portal.GetPortalSelfAsync(cancellationToken: cancellationToken);
         Assert.True(anonymousSelf.IsPortal);
         Assert.Null(anonymousSelf.User);
 
-        var anonymousItems = await CollectAllItemsAsync(portal, timeout.Token);
+        var anonymousItems = await CollectAllItemsAsync(portal, cancellationToken);
         var publicItem = FindFeatureService(anonymousItems, "portal_public");
         Assert.NotNull(publicItem);
         Assert.Equal("public", publicItem.Access);
         Assert.Null(FindFeatureService(anonymousItems, "portal_org"));
         Assert.Null(FindFeatureService(anonymousItems, "portal_private"));
 
-        var fetchedPublic = await portal.GetItemAsync(publicItem.Id, cancellationToken: timeout.Token);
-        await VerifyFeatureServiceQueryAsync(portal, fetchedPublic, timeout.Token);
+        var fetchedPublic = await portal.GetItemAsync(publicItem.Id, cancellationToken: cancellationToken);
+        await VerifyFeatureServiceQueryAsync(portal, fetchedPublic, cancellationToken);
+    }
 
+    private async Task VerifyConfiguredAuthenticatedTiersAsync(IHonuaPortalClient portal, CancellationToken cancellationToken)
+    {
         if (!string.IsNullOrWhiteSpace(fixture.Options.PortalUsername) &&
             !string.IsNullOrWhiteSpace(fixture.Options.PortalPassword))
         {
             await VerifyAuthenticatedTierAsync(
                 portal,
-                fixture.Options.PortalUsername,
-                fixture.Options.PortalPassword,
-                "portal_org",
-                "org",
-                timeout.Token);
+                (fixture.Options.PortalUsername, fixture.Options.PortalPassword),
+                ("portal_org", "org"),
+                cancellationToken);
         }
 
         if (!string.IsNullOrWhiteSpace(fixture.Options.PortalAdminUsername) &&
@@ -68,28 +87,20 @@ public sealed class PortalProtocolIntegrationTests(ProtocolIntegrationFixture fi
         {
             await VerifyAuthenticatedTierAsync(
                 portal,
-                fixture.Options.PortalAdminUsername,
-                fixture.Options.PortalAdminPassword,
-                "portal_private",
-                "private",
-                timeout.Token);
+                (fixture.Options.PortalAdminUsername, fixture.Options.PortalAdminPassword),
+                ("portal_private", "private"),
+                cancellationToken);
         }
     }
 
     private static async Task VerifyAuthenticatedTierAsync(
         IHonuaPortalClient portal,
-        string username,
-        string password,
-        string serviceName,
-        string expectedAccess,
+        (string Username, string Password) credentials,
+        (string ServiceName, string ExpectedAccess) tier,
         CancellationToken cancellationToken)
     {
         var credential = await portal.GenerateTokenAsync(
-            new PortalGenerateTokenRequest
-            {
-                Username = username,
-                Password = password,
-            },
+            new PortalGenerateTokenRequest { Username = credentials.Username, Password = credentials.Password },
             cancellationToken);
 
         Assert.False(string.IsNullOrWhiteSpace(credential.Token));
@@ -99,9 +110,9 @@ public sealed class PortalProtocolIntegrationTests(ProtocolIntegrationFixture fi
         Assert.NotNull(self.User);
 
         var items = await CollectAllItemsAsync(portal, cancellationToken);
-        var discovered = FindFeatureService(items, serviceName);
+        var discovered = FindFeatureService(items, tier.ServiceName);
         Assert.NotNull(discovered);
-        Assert.Equal(expectedAccess, discovered.Access);
+        Assert.Equal(tier.ExpectedAccess, discovered.Access);
 
         await VerifyFeatureServiceQueryAsync(portal, discovered, cancellationToken);
     }

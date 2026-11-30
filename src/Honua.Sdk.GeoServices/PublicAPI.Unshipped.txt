@@ -159,11 +159,23 @@ Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerServiceInfo.CurrentVersi
 Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerServiceInfo.CurrentVersion.init -> void
 Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerServiceInfo.Description.get -> string?
 Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerServiceInfo.Description.init -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.<Clone>$() -> Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails!
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.Details.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.Details.init -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.Equals(Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails? other) -> bool
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.HonuaPortalErrorDetails() -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.PortalErrorCode.get -> int?
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.PortalErrorCode.init -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.ResponseBody.get -> string?
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.ResponseBody.init -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.RetryAfter.get -> System.TimeSpan?
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.RetryAfter.init -> void
 Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException
 Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.Details.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException() -> void
-Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, int? portalErrorCode = null, System.Collections.Generic.IReadOnlyList<string!>? details = null) -> void
-Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody, System.Exception! innerException) -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(System.Net.HttpStatusCode statusCode, string! message, Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails? errorDetails = null) -> void
+Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(System.Net.HttpStatusCode statusCode, string! message, System.Exception! innerException) -> void
 Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(string! message) -> void
 Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HonuaPortalException(string! message, System.Exception! innerException) -> void
 Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.PortalErrorCode.get -> int?
@@ -427,9 +439,14 @@ Honua.Sdk.GeoServices.Portal.PortalAddress.RootAddress.get -> System.Uri!
 Honua.Sdk.GeoServices.Portal.PortalAddress.RootAddress.init -> void
 Honua.Sdk.GeoServices.Portal.PortalAddress.SharingRestAddress.get -> System.Uri!
 Honua.Sdk.GeoServices.Portal.PortalAddress.SharingRestAddress.init -> void
+override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.ToString() -> string!
 override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.HttpStatus.get -> int?
 override Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+static Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.operator !=(Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails? left, Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails? right) -> bool
+static Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails.operator ==(Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails? left, Honua.Sdk.GeoServices.Portal.Exceptions.HonuaPortalErrorDetails? right) -> bool
 override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.Equals(object? obj) -> bool
 override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.GetHashCode() -> int
 override Honua.Sdk.GeoServices.Portal.Models.PortalFeatureServiceOpenOptions.ToString() -> string!

@@ -249,4 +249,94 @@ public sealed class HonuaPortalClientTests
             new PortalGenerateTokenRequest { Username = "u", Password = "p" },
             cts.Token));
     }
+
+    [Fact]
+    public async Task DirectlyConstructedClient_AppliesFallbackCredentialsToSharingReadsOnly()
+    {
+        var seenApiKeys = new List<(string Path, string? ApiKey)>();
+        using var handler = new MockHttpHandler(req =>
+        {
+            var apiKey = req.Headers.TryGetValues("X-API-Key", out var values) ? values.FirstOrDefault() : null;
+            seenApiKeys.Add((req.RequestUri!.AbsolutePath, apiKey));
+            var body = req.RequestUri.AbsolutePath.EndsWith("/generateToken", StringComparison.Ordinal)
+                ? $$"""{"token":"issued-tok","expires":{{SampleExpiresMs}},"ssl":true}"""
+                : req.RequestUri.AbsolutePath.EndsWith("/search", StringComparison.Ordinal)
+                    ? """{"query":"","total":0,"start":0,"num":0,"nextStart":-1,"results":[]}"""
+                    : """{"owningSystemUrl":"https://honua.example","isPortal":true}""";
+            return Task.FromResult(JsonResponse(body));
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example") };
+        var client = new HonuaPortalClient(http, new HonuaPortalClientOptions
+        {
+            BaseAddress = new Uri("https://honua.example"),
+            ApiKey = "direct-api-key",
+        });
+
+        _ = await client.GetInfoAsync();
+        _ = await client.GetPortalSelfAsync();
+        _ = await client.SearchAsync();
+        _ = await client.GenerateTokenAsync(new PortalGenerateTokenRequest { Username = "alice", Password = "secret" });
+
+        Assert.Equal(
+            [
+                ("/sharing/rest/info", null),
+                ("/sharing/rest/portals/self", "direct-api-key"),
+                ("/sharing/rest/search", "direct-api-key"),
+                ("/sharing/rest/generateToken", null),
+            ],
+            seenApiKeys);
+    }
+
+    [Fact]
+    public async Task DisableRetry_BoundsStalledResponseBodyReadByTimeout()
+    {
+        using var handler = new MockHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StalledBodyHttpContent(),
+        }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example") };
+        var client = new HonuaPortalClient(http, new HonuaPortalClientOptions
+        {
+            BaseAddress = new Uri("https://honua.example"),
+            EnableRetry = false,
+            Timeout = TimeSpan.FromMilliseconds(50),
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetInfoAsync());
+    }
+
+    private sealed class StalledBodyHttpContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => Task.CompletedTask;
+
+        protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
+            => Task.FromResult<Stream>(new NeverCompletingReadStream());
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = -1;
+            return false;
+        }
+    }
+
+    private sealed class NeverCompletingReadStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
+        }
+    }
 }

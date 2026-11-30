@@ -17,43 +17,7 @@ public sealed class HonuaPortalSearchAndItemTests
     public async Task SearchPagesAsync_TraversesNextStartUntilMinusOne()
     {
         var requestedUris = new List<Uri>();
-        var call = 0;
-
-        using var handler = new MockHttpHandler(req =>
-        {
-            requestedUris.Add(req.RequestUri!);
-            Assert.Equal("Bearer search-tok", req.Headers.Authorization?.ToString());
-            call++;
-            var json = call switch
-            {
-                1 => """
-                    {
-                      "query": "type:\"Feature Service\"",
-                      "total": 3,
-                      "start": 1,
-                      "num": 2,
-                      "nextStart": 3,
-                      "results": [
-                        {"id":"svc-a","owner":"honua","created":1700000000000,"modified":1700000001000,"type":"Feature Service","title":"A","url":"https://honua.example/rest/services/a/FeatureServer","access":"public"},
-                        {"id":"svc-b","owner":"honua","created":1700000000000,"modified":1700000001000,"type":"Feature Service","title":"B","url":"https://honua.example/rest/services/b/FeatureServer","access":"org"}
-                      ]
-                    }
-                    """,
-                _ => """
-                    {
-                      "query": "type:\"Feature Service\"",
-                      "total": 3,
-                      "start": 3,
-                      "num": 1,
-                      "nextStart": -1,
-                      "results": [
-                        {"id":"svc-c","owner":"honua","created":1700000000000,"modified":1700000001000,"type":"Feature Service","title":"C","url":"https://honua.example/rest/services/c/FeatureServer","access":"private"}
-                      ]
-                    }
-                    """,
-            };
-            return Task.FromResult(HonuaPortalClientTests.JsonResponse(json));
-        });
+        using var handler = CreatePagedSearchHandler(requestedUris);
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example") };
         var client = new HonuaPortalClient(http);
         client.SetToken("search-tok");
@@ -77,6 +41,21 @@ public sealed class HonuaPortalSearchAndItemTests
         Assert.Contains("start=1&num=2", requestedUris[0].Query, StringComparison.Ordinal);
         Assert.Contains("sortField=title&sortOrder=asc", requestedUris[0].Query, StringComparison.Ordinal);
         Assert.Contains("start=3&num=2", requestedUris[1].Query, StringComparison.Ordinal);
+    }
+
+    private static MockHttpHandler CreatePagedSearchHandler(List<Uri> requestedUris)
+    {
+        var call = 0;
+        return new MockHttpHandler(req =>
+        {
+            requestedUris.Add(req.RequestUri!);
+            Assert.Equal("Bearer search-tok", req.Headers.Authorization?.ToString());
+            call++;
+            var json = call == 1
+                ? """{"query":"type:\"Feature Service\"","total":3,"start":1,"num":2,"nextStart":3,"results":[{"id":"svc-a","owner":"honua","created":1700000000000,"modified":1700000001000,"type":"Feature Service","title":"A","url":"https://honua.example/rest/services/a/FeatureServer","access":"public"},{"id":"svc-b","owner":"honua","created":1700000000000,"modified":1700000001000,"type":"Feature Service","title":"B","url":"https://honua.example/rest/services/b/FeatureServer","access":"org"}]}"""
+                : """{"query":"type:\"Feature Service\"","total":3,"start":3,"num":1,"nextStart":-1,"results":[{"id":"svc-c","owner":"honua","created":1700000000000,"modified":1700000001000,"type":"Feature Service","title":"C","url":"https://honua.example/rest/services/c/FeatureServer","access":"private"}]}""";
+            return Task.FromResult(HonuaPortalClientTests.JsonResponse(json));
+        });
     }
 
     [Fact]

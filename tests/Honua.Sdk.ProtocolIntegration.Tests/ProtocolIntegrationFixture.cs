@@ -9,7 +9,6 @@ using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.GeometryServer;
-using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.Grpc.Extensions;
 using Honua.Sdk.OgcFeatures;
@@ -68,8 +67,6 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
     public IHonuaSceneClient SceneClient => Services.GetRequiredService<IHonuaSceneClient>();
 
     public IHonuaRoutingClient RoutingClient => Services.GetRequiredService<IHonuaRoutingClient>();
-
-    public IHonuaPortalClient PortalClient => Services.GetRequiredService<IHonuaPortalClient>();
 
     public async Task InitializeAsync()
     {
@@ -170,10 +167,6 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
             options.BaseAddress = baseUri;
             options.ApiKey = Options.ApiKey;
             options.BearerToken = Options.BearerToken;
-        });
-        services.AddHonuaPortal(options =>
-        {
-            options.BaseAddress = Options.PortalBaseUri ?? baseUri;
         });
         services.AddHonuaRouting(options =>
         {

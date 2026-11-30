@@ -19,61 +19,15 @@ public sealed class HonuaPortalFeatureServiceTests
     public async Task OpenFeatureServiceAsync_ResolvesFeatureServerAndPropagatesPortalToken()
     {
         var featureRequests = new List<(Uri Uri, string? Authorization)>();
-
-        using var portalHandler = new MockHttpHandler(req =>
-        {
-            if (req.RequestUri!.AbsolutePath.EndsWith("/generateToken", StringComparison.Ordinal))
-            {
-                return Task.FromResult(HonuaPortalClientTests.JsonResponse(
-                    $$"""{"token":"portal-secret-token","expires":{{HonuaPortalClientTests.SampleExpiresMs}},"ssl":true}"""));
-            }
-
-            if (req.RequestUri.AbsolutePath.EndsWith("/content/items/svc-org-feature", StringComparison.Ordinal))
-            {
-                Assert.Equal("Bearer portal-secret-token", req.Headers.Authorization?.ToString());
-                return Task.FromResult(HonuaPortalClientTests.JsonResponse("""
-                    {
-                      "id": "svc-org-feature",
-                      "owner": "honua",
-                      "created": 1700000000000,
-                      "modified": 1700000000000,
-                      "type": "Feature Service",
-                      "title": "Portal Org",
-                      "url": "https://honua.example/gis/rest/services/Utilities/portal_org/FeatureServer/0",
-                      "access": "org"
-                    }
-                    """));
-            }
-
-            return Task.FromResult(HonuaPortalClientTests.JsonResponse(
-                """{"error":{"code":404,"message":"Not found"}}""",
-                HttpStatusCode.NotFound));
-        });
-
-        Func<HttpMessageHandler> featureHandlerFactory = () => new MockHttpHandler(req =>
-        {
-            featureRequests.Add((req.RequestUri!, req.Headers.Authorization?.ToString()));
-            if (req.RequestUri!.AbsolutePath.EndsWith("/query", StringComparison.Ordinal))
-            {
-                return Task.FromResult(HonuaPortalClientTests.JsonResponse(
-                    """{"objectIdFieldName":"objectid","features":[{"attributes":{"objectid":1,"name":"org-alpha"}}]}"""));
-            }
-
-            return Task.FromResult(HonuaPortalClientTests.JsonResponse("""{"layers":[{"id":0,"name":"Portal Org Points"}]}"""));
-        });
-
+        using var portalHandler = CreatePortalAndItemHandler();
         using var portalHttp = new HttpClient(portalHandler) { BaseAddress = new Uri("https://honua.example/gis") };
         var portalClient = new HonuaPortalClient(portalHttp, new HonuaPortalClientOptions
         {
             BaseAddress = new Uri("https://honua.example/gis/sharing/rest"),
-            PrimaryHttpMessageHandlerFactory = featureHandlerFactory,
+            PrimaryHttpMessageHandlerFactory = () => CreateFeatureServerRecordingHandler(featureRequests),
         });
 
-        await portalClient.GenerateTokenAsync(new PortalGenerateTokenRequest
-        {
-            Username = "alice",
-            Password = "secret",
-        });
+        await portalClient.GenerateTokenAsync(new PortalGenerateTokenRequest { Username = "alice", Password = "secret" });
 
         using var handle = await portalClient.OpenFeatureServiceAsync("svc-org-feature");
         Assert.Equal("Utilities/portal_org", handle.ServiceId);
@@ -90,14 +44,39 @@ public sealed class HonuaPortalFeatureServiceTests
         Assert.Single(query.Features!);
         Assert.Equal(2, featureRequests.Count);
         Assert.All(featureRequests, request => Assert.Equal("Bearer portal-secret-token", request.Authorization));
-        Assert.Equal(
-            "https://honua.example/gis/rest/services/Utilities/portal_org/FeatureServer?f=json",
-            featureRequests[0].Uri.AbsoluteUri);
-        Assert.Contains(
-            "https://honua.example/gis/rest/services/Utilities/portal_org/FeatureServer/0/query?",
-            featureRequests[1].Uri.AbsoluteUri,
-            StringComparison.Ordinal);
+        Assert.Equal("https://honua.example/gis/rest/services/Utilities/portal_org/FeatureServer?f=json", featureRequests[0].Uri.AbsoluteUri);
+        Assert.Contains("https://honua.example/gis/rest/services/Utilities/portal_org/FeatureServer/0/query?", featureRequests[1].Uri.AbsoluteUri, StringComparison.Ordinal);
     }
+
+    private static MockHttpHandler CreatePortalAndItemHandler() => new(req =>
+    {
+        if (req.RequestUri!.AbsolutePath.EndsWith("/generateToken", StringComparison.Ordinal))
+        {
+            return Task.FromResult(HonuaPortalClientTests.JsonResponse(
+                $$"""{"token":"portal-secret-token","expires":{{HonuaPortalClientTests.SampleExpiresMs}},"ssl":true}"""));
+        }
+
+        if (req.RequestUri.AbsolutePath.EndsWith("/content/items/svc-org-feature", StringComparison.Ordinal))
+        {
+            Assert.Equal("Bearer portal-secret-token", req.Headers.Authorization?.ToString());
+            return Task.FromResult(HonuaPortalClientTests.JsonResponse("""
+                {"id":"svc-org-feature","owner":"honua","created":1700000000000,"modified":1700000000000,"type":"Feature Service","title":"Portal Org","url":"https://honua.example/gis/rest/services/Utilities/portal_org/FeatureServer/0","access":"org"}
+                """));
+        }
+
+        return Task.FromResult(HonuaPortalClientTests.JsonResponse(
+            """{"error":{"code":404,"message":"Not found"}}""",
+            HttpStatusCode.NotFound));
+    });
+
+    private static MockHttpHandler CreateFeatureServerRecordingHandler(List<(Uri Uri, string? Authorization)> recorded) => new(req =>
+    {
+        recorded.Add((req.RequestUri!, req.Headers.Authorization?.ToString()));
+        var payload = req.RequestUri!.AbsolutePath.EndsWith("/query", StringComparison.Ordinal)
+            ? """{"objectIdFieldName":"objectid","features":[{"attributes":{"objectid":1,"name":"org-alpha"}}]}"""
+            : """{"layers":[{"id":0,"name":"Portal Org Points"}]}""";
+        return Task.FromResult(HonuaPortalClientTests.JsonResponse(payload));
+    });
 
     [Fact]
     public async Task OpenFeatureService_RejectsCrossOriginAndNonFeatureServiceUrls()
