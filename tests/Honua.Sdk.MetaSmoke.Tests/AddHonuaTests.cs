@@ -12,6 +12,7 @@ using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.ImageServer;
+using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Tiles;
@@ -59,9 +60,10 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaCatalogClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaGeocodingClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaOgcFeaturesClient>());
-        Assert.NotNull(provider.GetRequiredService<IHonuaOgcTilesClient>());
+        Assert.Null(provider.GetService<IHonuaOgcTilesClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaProcessesClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaWfsClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaSourceFactory>());
     }
 
     [Fact]
@@ -81,6 +83,7 @@ public sealed class AddHonuaTests
             o.UseProcesses = true;
             o.UseWfs = true;
             o.UseGeoServices = true;
+            o.UsePortal = true;
             o.UseRouting = true;
             o.UseImageServer = true;
             o.UseScenes = true;
@@ -106,6 +109,7 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaProcessesClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaWfsClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaFeatureServerClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaPortalClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaRoutingClient>());
         Assert.NotNull(provider.GetRequiredService<HonuaImageServerClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaRasterDataClient>());
@@ -136,6 +140,7 @@ public sealed class AddHonuaTests
                 o.UseProcesses = false;
                 o.UseWfs = false;
                 o.UseGeoServices = false;
+                o.UsePortal = false;
                 o.UseRouting = false;
                 o.UseImageServer = false;
                 o.UseScenes = false;

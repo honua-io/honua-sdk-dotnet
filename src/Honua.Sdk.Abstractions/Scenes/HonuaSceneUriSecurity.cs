@@ -59,7 +59,7 @@ internal static class HonuaSceneUriSecurity
 
         var canonicalPath = rawUri.AbsolutePath;
         if (string.IsNullOrEmpty(canonicalPath) ||
-            !canonicalPath.StartsWith('/', StringComparison.Ordinal) ||
+            canonicalPath[0] != '/' ||
             ContainsForbiddenPathTokens(canonicalPath))
         {
             return false;
@@ -84,7 +84,7 @@ internal static class HonuaSceneUriSecurity
             return false;
         }
 
-        var probeHost = trimmed.Contains(':', StringComparison.Ordinal) && !trimmed.StartsWith('[', StringComparison.Ordinal)
+        var probeHost = trimmed.Contains(':', StringComparison.Ordinal) && trimmed[0] != '['
             ? $"[{trimmed}]"
             : trimmed;
 
@@ -103,7 +103,8 @@ internal static class HonuaSceneUriSecurity
     {
         normalizedPathPrefix = string.Empty;
         var trimmed = rawPathPrefix.Trim();
-        if (!trimmed.StartsWith('/', StringComparison.Ordinal) ||
+        if (trimmed.Length == 0 ||
+            trimmed[0] != '/' ||
             trimmed.Contains('?', StringComparison.Ordinal) ||
             trimmed.Contains('#', StringComparison.Ordinal) ||
             ContainsForbiddenPathTokens(trimmed))
@@ -111,7 +112,7 @@ internal static class HonuaSceneUriSecurity
             return false;
         }
 
-        normalizedPathPrefix = trimmed.EndsWith('/', StringComparison.Ordinal) ? trimmed : $"{trimmed}/";
+        normalizedPathPrefix = trimmed[^1] == '/' ? trimmed : $"{trimmed}/";
         return true;
     }
 
@@ -199,7 +200,7 @@ internal static class HonuaSceneUriSecurity
             (string.Equals(scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && rawUri.Port == DefaultHttpsPort) ||
             (string.Equals(scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && rawUri.Port == DefaultHttpPort);
 
-        var formattedHost = rawUri.HostNameType == UriHostNameType.IPv6 && !normalizedHost.StartsWith('[', StringComparison.Ordinal)
+        var formattedHost = rawUri.HostNameType == UriHostNameType.IPv6 && normalizedHost[0] != '['
             ? $"[{normalizedHost}]"
             : normalizedHost;
 
@@ -245,7 +246,8 @@ internal static class HonuaSceneUriSecurity
             return null;
         }
 
-        var pathStart = original.IndexOf('/', schemeSep + 3, StringComparison.Ordinal);
+        var relativePathStart = original.AsSpan(schemeSep + 3).IndexOf('/');
+        var pathStart = relativePathStart < 0 ? -1 : schemeSep + 3 + relativePathStart;
         if (pathStart < 0)
         {
             return null;

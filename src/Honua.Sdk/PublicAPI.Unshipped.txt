@@ -1,7 +1,12 @@
 #nullable enable
+Honua.Sdk.HonuaSdkOptions.GrpcBaseAddress.get -> System.Uri?
+Honua.Sdk.HonuaSdkOptions.GrpcBaseAddress.set -> void
 Honua.Sdk.HonuaSdkOptions.UseCoverages.get -> bool
 Honua.Sdk.HonuaSdkOptions.UseCoverages.set -> void
 Honua.Sdk.HonuaSdkOptions.UseOgcTiles.get -> bool
 Honua.Sdk.HonuaSdkOptions.UseOgcTiles.set -> void
+Honua.Sdk.HonuaSdkOptions.UsePortal.get -> bool
+Honua.Sdk.HonuaSdkOptions.UsePortal.set -> void
 Honua.Sdk.HonuaSdkOptions.UseWcs.get -> bool
 Honua.Sdk.HonuaSdkOptions.UseWcs.set -> void
+static Honua.Sdk.ServiceCollectionExtensions.AddHonua(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.HonuaSdkOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

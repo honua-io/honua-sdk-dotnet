@@ -3,13 +3,14 @@
 
 using System.Net;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
 /// <summary>Opaque, non-serializable host-local session for fetching protected Honua scene root and nested assets.</summary>
 [JsonConverter(typeof(HonuaSceneAssetSessionJsonConverter))]
-public sealed partial class HonuaSceneAssetSession : IDisposable
+public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession
 {
     private const int ServerErrorStatusThreshold = 500;
 
