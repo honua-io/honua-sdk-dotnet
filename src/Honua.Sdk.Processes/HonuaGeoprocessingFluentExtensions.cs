@@ -9,77 +9,6 @@ using Honua.Sdk.Processes.Models;
 
 namespace Honua.Sdk.Processes;
 
-/// <summary>Execution wait, polling, response-mode, and idempotency settings for fluent geoprocessing calls.</summary>
-public sealed record HonuaGeoprocessingExecutionOptions
-{
-    /// <summary>Elapsed wait timeout for job completion.</summary>
-    public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(2);
-
-    /// <summary>Optional polling interval between status requests.</summary>
-    public TimeSpan? PollingInterval { get; init; }
-
-    /// <summary>Optional Idempotency-Key HTTP header value.</summary>
-    public string? IdempotencyKey { get; init; }
-
-    /// <summary>OGC response mode (<c>document</c> or <c>raw</c>).</summary>
-    public string ResponseMode { get; init; } = "document";
-}
-
-/// <summary>Typed options for fluent vector buffer operations (<c>analytics.buffer-aggregate</c>).</summary>
-public sealed record HonuaBufferOptions
-{
-    /// <summary>Buffer distance in <see cref="Unit"/>.</summary>
-    public double Distance { get; init; }
-
-    /// <summary>Distance unit name; defaults to <c>meters</c>.</summary>
-    public string Unit { get; init; } = "meters";
-
-    /// <summary>Whether to dissolve overlapping output buffers.</summary>
-    public bool Dissolve { get; init; }
-
-    /// <summary>Optional attribute fields to group dissolved outputs by.</summary>
-    public IReadOnlyList<string>? GroupByFields { get; init; }
-
-    /// <summary>Optional execution timeout, polling, and idempotency settings.</summary>
-    public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
-}
-
-/// <summary>Typed options for fluent vector dissolve operations (<c>analytics.buffer-aggregate-managed</c>).</summary>
-public sealed record HonuaDissolveOptions
-{
-    /// <summary>Distance unit name; defaults to <c>meters</c>.</summary>
-    public string Unit { get; init; } = "meters";
-
-    /// <summary>Optional attribute fields to group dissolved features by.</summary>
-    public IReadOnlyList<string>? GroupByFields { get; init; }
-
-    /// <summary>Optional execution timeout, polling, and idempotency settings.</summary>
-    public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
-}
-
-/// <summary>Typed request for binary vector overlay operations with optional execution settings.</summary>
-public sealed record HonuaOverlayRequest
-{
-    /// <summary>Secondary overlay, clip, or erase layer reference.</summary>
-    public required HonuaLayerReference Overlay { get; init; }
-
-    /// <summary>Optional execution timeout, polling, and idempotency settings.</summary>
-    public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
-}
-
-/// <summary>Typed request for catalog layer persistence (<c>sink.honua-layer</c>) with optional execution settings.</summary>
-public sealed record HonuaPersistLayerRequest
-{
-    /// <summary>Source layer reference to persist.</summary>
-    public required HonuaLayerReference Source { get; init; }
-
-    /// <summary>Governed catalog destination.</summary>
-    public required HonuaLayerDestination Destination { get; init; }
-
-    /// <summary>Optional execution timeout, polling, and idempotency settings.</summary>
-    public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
-}
-
 internal readonly record struct ProcessStepCall(
     string ProcessId,
     IReadOnlyDictionary<string, JsonElement> Inputs,
@@ -137,7 +66,10 @@ public static class HonuaGeoprocessingFluentExtensions
         HonuaLayerReference input,
         HonuaOverlayRequest request,
         CancellationToken cancellationToken = default)
-        => RunOverlayAsync(client, new OverlayCall(input, ClipProcessId, "clip", request), cancellationToken);
+        => RunOverlayAsync(
+            client,
+            new OverlayCall { Input = input, ProcessId = ClipProcessId, OverlayKey = "clip", Request = request },
+            cancellationToken);
 
     /// <summary>Dissolves layer geometries with optional grouping fields via <c>analytics.buffer-aggregate-managed</c>.</summary>
     public static async Task<HonuaProcessResults> DissolveAsync(
@@ -172,7 +104,10 @@ public static class HonuaGeoprocessingFluentExtensions
         HonuaLayerReference input,
         HonuaOverlayRequest request,
         CancellationToken cancellationToken = default)
-        => RunOverlayAsync(client, new OverlayCall(input, IntersectProcessId, "overlay", request), cancellationToken);
+        => RunOverlayAsync(
+            client,
+            new OverlayCall { Input = input, ProcessId = IntersectProcessId, OverlayKey = "overlay", Request = request },
+            cancellationToken);
 
     /// <summary>Unions an input layer with an overlay layer via <c>overlay.union</c>.</summary>
     public static Task<HonuaProcessResults> UnionAsync(
@@ -188,7 +123,10 @@ public static class HonuaGeoprocessingFluentExtensions
         HonuaLayerReference input,
         HonuaOverlayRequest request,
         CancellationToken cancellationToken = default)
-        => RunOverlayAsync(client, new OverlayCall(input, UnionProcessId, "overlay", request), cancellationToken);
+        => RunOverlayAsync(
+            client,
+            new OverlayCall { Input = input, ProcessId = UnionProcessId, OverlayKey = "overlay", Request = request },
+            cancellationToken);
 
     /// <summary>Erases an erase layer from an input layer via <c>overlay.erase</c>.</summary>
     public static Task<HonuaProcessResults> EraseAsync(
@@ -204,7 +142,10 @@ public static class HonuaGeoprocessingFluentExtensions
         HonuaLayerReference input,
         HonuaOverlayRequest request,
         CancellationToken cancellationToken = default)
-        => RunOverlayAsync(client, new OverlayCall(input, EraseProcessId, "erase", request), cancellationToken);
+        => RunOverlayAsync(
+            client,
+            new OverlayCall { Input = input, ProcessId = EraseProcessId, OverlayKey = "erase", Request = request },
+            cancellationToken);
 
     /// <summary>Persists a layer reference to a governed catalog destination via <c>sink.honua-layer</c>.</summary>
     public static Task<HonuaProcessResults> PersistLayerAsync(
@@ -399,9 +340,11 @@ public static class HonuaGeoprocessingFluentExtensions
         return value.ToString("G17", CultureInfo.InvariantCulture);
     }
 
-    private readonly record struct OverlayCall(
-        HonuaLayerReference Input,
-        string ProcessId,
-        string OverlayKey,
-        HonuaOverlayRequest Request);
+    private sealed record OverlayCall
+    {
+        public required HonuaLayerReference Input { get; init; }
+        public required string ProcessId { get; init; }
+        public required string OverlayKey { get; init; }
+        public required HonuaOverlayRequest Request { get; init; }
+    }
 }

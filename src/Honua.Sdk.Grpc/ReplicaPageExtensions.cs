@@ -53,16 +53,21 @@ public static class ReplicaPageExtensions
                 throw new InvalidOperationException($"Replica page pagination repeated page token '{page.NextPageToken}'.");
             }
 
-            current = new DownloadReplicaPageRequest
-            {
-                ServiceId = request.ServiceId,
-                LayerId = request.LayerId,
-                Checkpoint = request.Checkpoint,
-                PageToken = page.NextPageToken,
-                PageSize = request.PageSize
-            };
+            current = CreateNextPageRequest(request, page.NextPageToken);
         }
     }
+
+    private static DownloadReplicaPageRequest CreateNextPageRequest(
+        DownloadReplicaPageRequest initial,
+        string nextPageToken)
+        => new()
+        {
+            ServiceId = initial.ServiceId,
+            LayerId = initial.LayerId,
+            Checkpoint = initial.Checkpoint,
+            PageToken = nextPageToken,
+            PageSize = initial.PageSize
+        };
 
     /// <summary>Waits for a gRPC process job to reach a terminal state within the specified timeout.</summary>
     public static Task<HonuaProcessJobStatus> WaitForTerminalAsync(

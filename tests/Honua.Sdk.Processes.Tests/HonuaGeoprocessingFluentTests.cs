@@ -211,6 +211,30 @@ public sealed class HonuaGeoprocessingFluentTests
     }
 
     [Fact]
+    public async Task Chain_PropagatesChainOptionsCrsToFirstStep_WhenInputHasNoCrs()
+    {
+        var recorded = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
+        using var http = new HttpClient(CreateChainHandler(recorded)) { BaseAddress = new Uri("https://example.test") };
+        var client = new HonuaProcessesClient(http);
+        var crs = HonuaCrsReference.FromEpsg(3857);
+
+        var geoJsonInput = HonuaLayerReference.FromGeoJson(SampleFeatureCollection);
+        await client
+            .Chain(geoJsonInput, new HonuaGeoprocessingChainOptions { Crs = crs })
+            .Buffer(100)
+            .RunAsync();
+
+        var catalogInput = HonuaLayerReference.FromCatalogLayer(9);
+        await client
+            .Chain(catalogInput, new HonuaGeoprocessingChainOptions { Crs = crs })
+            .Buffer(100)
+            .RunAsync();
+
+        Assert.Equal("EPSG:3857", recorded[0].Inputs.GetProperty("sourceCrs").GetString());
+        Assert.Equal("3857", recorded[1].Inputs.GetProperty("outSrid").GetString());
+    }
+
+    [Fact]
     public async Task FluentBinaryOverlays_IntersectUnionErase_SendExpectedProcessIdsAndKeys()
     {
         var calls = new List<(string ProcessId, JsonElement Inputs)>();

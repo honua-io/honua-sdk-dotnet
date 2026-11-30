@@ -78,13 +78,26 @@ public sealed class HonuaGeoprocessingChain
 
         var opts = options ?? new HonuaGeoprocessingChainOptions();
         var resolvedCrs = ValidateChainOptions(input, opts);
+        var resolvedInitial = ApplyInitialCrs(input, resolvedCrs);
         return new HonuaGeoprocessingChain(client, new ChainState
         {
-            Initial = input,
+            Initial = resolvedInitial,
             Crs = resolvedCrs,
             Options = opts,
             Steps = []
         });
+    }
+
+    private static HonuaLayerReference ApplyInitialCrs(HonuaLayerReference input, HonuaCrsReference? resolvedCrs)
+    {
+        if (resolvedCrs is null || input.Crs is not null || input.OutputCrs is not null)
+        {
+            return input;
+        }
+
+        return input.Kind == HonuaLayerReferenceKind.CatalogLayer
+            ? input with { OutputCrs = resolvedCrs }
+            : input with { Crs = resolvedCrs };
     }
 
     /// <summary>Appends a vector buffer step (<c>analytics.buffer-aggregate</c>).</summary>
