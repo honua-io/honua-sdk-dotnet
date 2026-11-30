@@ -379,21 +379,21 @@
       "honua.sdk": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
-          "Honua.Sdk.Admin": "[5.3.0, )",
-          "Honua.Sdk.Catalogs": "[5.3.0, )",
-          "Honua.Sdk.ConsoleShare": "[5.3.0, )",
-          "Honua.Sdk.Coverages": "[5.3.0, )",
-          "Honua.Sdk.Field": "[5.3.0, )",
-          "Honua.Sdk.GeoServices": "[5.3.0, )",
-          "Honua.Sdk.Geometry": "[5.3.0, )",
-          "Honua.Sdk.Grpc": "[5.3.0, )",
-          "Honua.Sdk.Offline": "[5.3.0, )",
-          "Honua.Sdk.OgcFeatures": "[5.3.0, )",
-          "Honua.Sdk.Processes": "[5.3.0, )",
-          "Honua.Sdk.Scenes": "[5.3.0, )",
-          "Honua.Sdk.Spec": "[5.3.0, )",
-          "Honua.Sdk.Studio": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
+          "Honua.Sdk.Admin": "[5.4.0, )",
+          "Honua.Sdk.Catalogs": "[5.4.0, )",
+          "Honua.Sdk.ConsoleShare": "[5.4.0, )",
+          "Honua.Sdk.Coverages": "[5.4.0, )",
+          "Honua.Sdk.Field": "[5.4.0, )",
+          "Honua.Sdk.GeoServices": "[5.4.0, )",
+          "Honua.Sdk.Geometry": "[5.4.0, )",
+          "Honua.Sdk.Grpc": "[5.4.0, )",
+          "Honua.Sdk.Offline": "[5.4.0, )",
+          "Honua.Sdk.OgcFeatures": "[5.4.0, )",
+          "Honua.Sdk.Processes": "[5.4.0, )",
+          "Honua.Sdk.Scenes": "[5.4.0, )",
+          "Honua.Sdk.Spec": "[5.4.0, )",
+          "Honua.Sdk.Studio": "[5.4.0, )",
           "Microsoft.Extensions.Configuration.Abstractions": "[10.0.7, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.7, )"
         }
@@ -404,7 +404,7 @@
       "honua.sdk.admin": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -412,7 +412,7 @@
       "honua.sdk.catalogs": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -420,7 +420,7 @@
       "honua.sdk.consoleshare": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -428,7 +428,7 @@
       "honua.sdk.coverages": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -436,14 +436,14 @@
       "honua.sdk.field": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )"
+          "Honua.Sdk.Abstractions": "[5.4.0, )"
         }
       },
       "honua.sdk.geometry": {
         "type": "Project",
         "dependencies": {
           "Geospatial.Grpc": "[1.6.0, )",
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "NetTopologySuite": "[2.6.0, )",
           "NetTopologySuite.IO.GeoJSON4STJ": "[4.0.0, )",
           "ProjNET": "[2.1.0, )"
@@ -452,8 +452,8 @@
       "honua.sdk.geoservices": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
-          "Honua.Sdk.Geometry": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
+          "Honua.Sdk.Geometry": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -464,23 +464,23 @@
           "Geospatial.Grpc": "[1.6.0, )",
           "Google.Protobuf": "[3.36.2, )",
           "Grpc.Net.Client": "[2.76.0, )",
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
-          "Honua.Sdk.Geometry": "[5.3.0, )",
-          "Honua.Sdk.Processes": "[5.3.0, )"
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
+          "Honua.Sdk.Geometry": "[5.4.0, )",
+          "Honua.Sdk.Processes": "[5.4.0, )"
         }
       },
       "honua.sdk.offline": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.7, )"
         }
       },
       "honua.sdk.ogcfeatures": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
-          "Honua.Sdk.Geometry": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
+          "Honua.Sdk.Geometry": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -488,7 +488,7 @@
       "honua.sdk.processes": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -496,7 +496,7 @@
       "honua.sdk.scenes": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -504,7 +504,7 @@
       "honua.sdk.spec": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -512,7 +512,7 @@
       "honua.sdk.studio": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -920,21 +920,21 @@
       "honua.sdk": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
-          "Honua.Sdk.Admin": "[5.3.0, )",
-          "Honua.Sdk.Catalogs": "[5.3.0, )",
-          "Honua.Sdk.ConsoleShare": "[5.3.0, )",
-          "Honua.Sdk.Coverages": "[5.3.0, )",
-          "Honua.Sdk.Field": "[5.3.0, )",
-          "Honua.Sdk.GeoServices": "[5.3.0, )",
-          "Honua.Sdk.Geometry": "[5.3.0, )",
-          "Honua.Sdk.Grpc": "[5.3.0, )",
-          "Honua.Sdk.Offline": "[5.3.0, )",
-          "Honua.Sdk.OgcFeatures": "[5.3.0, )",
-          "Honua.Sdk.Processes": "[5.3.0, )",
-          "Honua.Sdk.Scenes": "[5.3.0, )",
-          "Honua.Sdk.Spec": "[5.3.0, )",
-          "Honua.Sdk.Studio": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
+          "Honua.Sdk.Admin": "[5.4.0, )",
+          "Honua.Sdk.Catalogs": "[5.4.0, )",
+          "Honua.Sdk.ConsoleShare": "[5.4.0, )",
+          "Honua.Sdk.Coverages": "[5.4.0, )",
+          "Honua.Sdk.Field": "[5.4.0, )",
+          "Honua.Sdk.GeoServices": "[5.4.0, )",
+          "Honua.Sdk.Geometry": "[5.4.0, )",
+          "Honua.Sdk.Grpc": "[5.4.0, )",
+          "Honua.Sdk.Offline": "[5.4.0, )",
+          "Honua.Sdk.OgcFeatures": "[5.4.0, )",
+          "Honua.Sdk.Processes": "[5.4.0, )",
+          "Honua.Sdk.Scenes": "[5.4.0, )",
+          "Honua.Sdk.Spec": "[5.4.0, )",
+          "Honua.Sdk.Studio": "[5.4.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.7, )"
         }
       },
@@ -944,7 +944,7 @@
       "honua.sdk.admin": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -952,7 +952,7 @@
       "honua.sdk.catalogs": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -960,7 +960,7 @@
       "honua.sdk.consoleshare": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -968,7 +968,7 @@
       "honua.sdk.coverages": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -976,14 +976,14 @@
       "honua.sdk.field": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )"
+          "Honua.Sdk.Abstractions": "[5.4.0, )"
         }
       },
       "honua.sdk.geometry": {
         "type": "Project",
         "dependencies": {
           "Geospatial.Grpc": "[1.6.0, )",
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "NetTopologySuite": "[2.6.0, )",
           "NetTopologySuite.IO.GeoJSON4STJ": "[4.0.0, )",
           "ProjNET": "[2.1.0, )"
@@ -992,8 +992,8 @@
       "honua.sdk.geoservices": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
-          "Honua.Sdk.Geometry": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
+          "Honua.Sdk.Geometry": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -1004,22 +1004,22 @@
           "Geospatial.Grpc": "[1.6.0, )",
           "Google.Protobuf": "[3.36.2, )",
           "Grpc.Net.Client": "[2.76.0, )",
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
-          "Honua.Sdk.Geometry": "[5.3.0, )",
-          "Honua.Sdk.Processes": "[5.3.0, )"
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
+          "Honua.Sdk.Geometry": "[5.4.0, )",
+          "Honua.Sdk.Processes": "[5.4.0, )"
         }
       },
       "honua.sdk.offline": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )"
+          "Honua.Sdk.Abstractions": "[5.4.0, )"
         }
       },
       "honua.sdk.ogcfeatures": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
-          "Honua.Sdk.Geometry": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
+          "Honua.Sdk.Geometry": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -1027,7 +1027,7 @@
       "honua.sdk.processes": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -1035,7 +1035,7 @@
       "honua.sdk.scenes": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -1043,7 +1043,7 @@
       "honua.sdk.spec": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -1051,7 +1051,7 @@
       "honua.sdk.studio": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.3.0, )",
+          "Honua.Sdk.Abstractions": "[5.4.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
