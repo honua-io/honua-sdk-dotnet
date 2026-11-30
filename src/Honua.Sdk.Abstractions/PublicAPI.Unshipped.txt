@@ -230,3 +230,35 @@ static Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.operator !=(Honua.Sd
 static Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest.operator ==(Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? left, Honua.Sdk.Abstractions.Auth.HonuaActorSessionRequest? right) -> bool
 static Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.operator !=(Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? left, Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? right) -> bool
 static Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession.operator ==(Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? left, Honua.Sdk.Abstractions.Auth.HonuaAuthenticatedActorSession? right) -> bool
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.<Clone>$() -> Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>!
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.Equals(Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>? other) -> bool
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.Extent.get -> Honua.Sdk.Abstractions.Features.FeatureBoundingBox?
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.Extent.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.FeatureQueryResult() -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.Features.get -> System.Collections.Generic.IReadOnlyList<T>!
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.Features.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.HasMoreResults.get -> bool
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.HasMoreResults.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.NumberMatched.get -> long?
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.NumberMatched.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.NumberReturned.get -> int
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.NumberReturned.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.ObjectIdFieldName.get -> string?
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.ObjectIdFieldName.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.ProviderName.get -> string!
+Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.ProviderName.init -> void
+override Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.Equals(object? obj) -> bool
+override Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.GetHashCode() -> int
+override Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.ToString() -> string!
+static Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.operator !=(Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>? left, Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>? right) -> bool
+static Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>.operator ==(Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>? left, Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>? right) -> bool
+Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions
+static Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions.Deserialize<T>(this Honua.Sdk.Abstractions.Features.FeatureRecord! feature, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> T
+static Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions.Project<T>(this Honua.Sdk.Abstractions.Features.FeatureQueryResult! result, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>!
+static Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions.QueryAllAsync<T>(this Honua.Sdk.Abstractions.Features.IHonuaSource! source, Honua.Sdk.Abstractions.Features.SourceQuery? query, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>!>!
+static Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions.QueryAllAsync<T>(this Honua.Sdk.Abstractions.Features.IHonuaSource! source, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>!>!
+static Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions.QueryAsync<T>(this Honua.Sdk.Abstractions.Features.IHonuaSource! source, Honua.Sdk.Abstractions.Features.SourceQuery? query, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>!>!
+static Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions.QueryAsync<T>(this Honua.Sdk.Abstractions.Features.IHonuaSource! source, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>!>!
+static Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions.QueryPagesAsync<T>(this Honua.Sdk.Abstractions.Features.IHonuaSource! source, Honua.Sdk.Abstractions.Features.SourceQuery? query, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>!>!
+static Honua.Sdk.Abstractions.Features.HonuaFeatureProjectionExtensions.QueryPagesAsync<T>(this Honua.Sdk.Abstractions.Features.IHonuaSource! source, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.Abstractions.Features.FeatureQueryResult<T>!>!

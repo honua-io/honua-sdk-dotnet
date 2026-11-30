@@ -32,6 +32,10 @@
     <PackageVersion Include="ProjNET" Version="2.1.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Columnar / Arrow">
+    <PackageVersion Include="Apache.Arrow" Version="23.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="SourceLink (debug stepping)">
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.401" />
   </ItemGroup>

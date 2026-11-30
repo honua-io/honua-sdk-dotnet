@@ -18,7 +18,7 @@ sharing one options/auth/resilience pattern.
 
 > **New here? Pick your path:**
 > - Just want to call the server in 5 minutes → [docs/quickstart.md](docs/quickstart.md)
-> - Want a map of the 18 packages and the separate CLI tool before you choose → [docs/architecture.md](docs/architecture.md)
+> - Want a map of the 19 packages and the separate CLI tool before you choose → [docs/architecture.md](docs/architecture.md)
 > - Want to browse the public docs → [docs/README.md](docs/README.md)
 > - Want to install public stable packages or configure the prerelease feed → [INSTALL.md](INSTALL.md)
 > - Hit a problem → [docs/troubleshooting.md](docs/troubleshooting.md)
@@ -51,6 +51,7 @@ OGC API Tiles is not supported in the .NET SDK for 2026.1; see
 | **Honua.Sdk.Studio** | **Preview.** Console Studio analysis-report read client -- retrieve the structured report envelope and render Markdown/HTML for completed jobs. Studio is not a 2026.1 GA surface. |
 | **Honua.Sdk.ConsoleShare** | Console Share clients -- read share detail, update access, validate dependency closure, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, and publish open-data (DCAT / STAC) |
 | **Honua.Sdk.Coverages** | OGC API Coverages and WCS 2.0.1 raster coverage clients -- landing page, conformance, collections, schema, streaming GeoTIFF/PNG coverage subsetting & scaling, WCS GetCapabilities/DescribeCoverage/GetCoverage, and `IHonuaRasterDataClient` |
+| **Honua.Sdk.Arrow** | Opt-in Apache Arrow columnar streaming extensions over OGC API Features (`f=arrow`) and GeoServices FeatureServer (`f=arrow`) returning `IAsyncEnumerable<RecordBatch>` |
 | **Honua.Sdk.Cog** | Cloud-Optimized GeoTIFF (COG) managed tile client (`IHonuaCogClient`), bounded HTTP Range session (`HonuaCogSession`), support-matrix evaluator, promotion/budget exceptions, and `IHonuaRasterDataClient` |
 | **Honua.Sdk.AI** | Opt-in, NativeAOT-compatible `Microsoft.Extensions.AI` (`AIFunction`) and MCP tool adapters (`HonuaAgentToolkit`) with read-only-by-default `HonuaAgentSafetyPolicy` guardrails |
 | **Honua.Sdk.Field** | Field form, validation, calculated field, duplicate detection, and record workflow contracts |
@@ -91,6 +92,7 @@ dotnet add package Honua.Sdk.Spec
 dotnet add package Honua.Sdk.Studio
 dotnet add package Honua.Sdk.ConsoleShare
 dotnet add package Honua.Sdk.Coverages
+dotnet add package Honua.Sdk.Arrow
 dotnet add package Honua.Sdk.Cog
 dotnet add package Honua.Sdk.AI
 dotnet add package Honua.Sdk.Field
@@ -324,6 +326,7 @@ src/
   Honua.Sdk.Studio/              Console Studio analysis-report read client package
   Honua.Sdk.ConsoleShare/        Console Share access/public-link/embed-token, export/traffic, and open-data (DCAT/STAC) client package
   Honua.Sdk.Coverages/           OGC API Coverages and WCS 2.0.1 raster coverage client package
+  Honua.Sdk.Arrow/               Opt-in Apache Arrow columnar streaming extensions package
   Honua.Sdk.Cli/                 `honua doctor` support-safe diagnostic .NET tool
   Honua.Sdk.Field/               Field form, validation, and workflow contracts
   Honua.Sdk.GeoServices/         GeoServices FeatureServer + routing + ImageServer raster client package

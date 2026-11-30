@@ -15,6 +15,7 @@
 | `Honua.Sdk.Studio` | **Preview.** Console Studio analysis-report read client -- retrieve the structured report envelope and render Markdown/HTML for completed jobs. Studio is not a 2026.1 GA surface. |
 | `Honua.Sdk.ConsoleShare` | Console Share clients -- read share detail, update access, validate dependency closure, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, and publish open-data (DCAT / STAC) |
 | `Honua.Sdk.Coverages` | OGC API Coverages and WCS 2.0.1 raster coverage client (`IHonuaOgcCoveragesClient`, `IHonuaWcsClient`, `IHonuaRasterDataClient`) |
+| `Honua.Sdk.Arrow` | Opt-in Apache Arrow columnar streaming extensions (`HonuaArrowStreamReader`, `GetItemsArrowBatchesAsync`, `QueryArrowBatchesAsync`) |
 | `Honua.Sdk.Cog` | Cloud-Optimized GeoTIFF (COG) managed tile client and bounded HTTP Range session (`IHonuaCogClient`, `HonuaCogSession`, `IHonuaRasterDataClient`) |
 | `Honua.Sdk.AI` | Opt-in NativeAOT-compatible `Microsoft.Extensions.AI` (`AIFunction`) and MCP tool adapters with `HonuaAgentSafetyPolicy` |
 | `Honua.Sdk.Field` | Field form, validation, calculated field, duplicate detection, and record workflow contracts |
@@ -54,6 +55,7 @@ dotnet add package Honua.Sdk.Spec
 dotnet add package Honua.Sdk.Studio
 dotnet add package Honua.Sdk.ConsoleShare
 dotnet add package Honua.Sdk.Coverages
+dotnet add package Honua.Sdk.Arrow
 dotnet add package Honua.Sdk.Cog
 dotnet add package Honua.Sdk.AI
 dotnet add package Honua.Sdk.Field
