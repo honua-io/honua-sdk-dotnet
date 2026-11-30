@@ -21,44 +21,11 @@ public sealed class HttpTelemetryPipelineTests
         int httpDurations = 0;
         List<string> errorTypes = [];
 
-        using ActivityListener activityListener = new()
-        {
-            ShouldListenTo = source => source.Name == HonuaTelemetry.SourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activities.Add,
-        };
-        ActivitySource.AddActivityListener(activityListener);
+        using ActivityListener activityListener = CreateActivityListener(activities);
+        using MeterListener meterListener = CreateHttpMeterListener(() => httpDurations++, errorTypes.Add);
+        using ServiceProvider provider = BuildCoveragesProvider();
 
-        using MeterListener meterListener = new();
-        meterListener.InstrumentPublished = (inst, ml) =>
-        {
-            if (inst.Meter.Name == HonuaTelemetry.MeterName) ml.EnableMeasurementEvents(inst);
-        };
-        meterListener.SetMeasurementEventCallback<double>((inst, _, tags, _) =>
-        {
-            if (inst.Name == HonuaTelemetry.RequestDurationMetricName && IsHttp(tags)) httpDurations++;
-        });
-        meterListener.SetMeasurementEventCallback<long>((inst, _, tags, _) =>
-        {
-            if (inst.Name == HonuaTelemetry.RequestErrorsMetricName && IsHttp(tags) && TryGetErrorType(tags) is { } err) errorTypes.Add(err);
-        });
-        meterListener.Start();
-
-        int calls = 0;
-        ServiceCollection services = new();
-        services.AddHonuaCoverages(options =>
-        {
-            options.BaseAddress = new Uri("https://honua.example.com");
-            options.EnableRetry = false;
-            options.PrimaryHttpMessageHandlerFactory = () => new RecordingHttpMessageHandler(_ =>
-                ++calls == 1
-                    ? RecordingHttpMessageHandler.JsonResponse("""{"title":"Coverages","links":[]}""")
-                    : RecordingHttpMessageHandler.JsonResponse("""{"title":"Not Found"}""", HttpStatusCode.NotFound));
-        });
-
-        using ServiceProvider provider = services.BuildServiceProvider();
         IHonuaOgcCoveragesClient client = provider.GetRequiredService<IHonuaOgcCoveragesClient>();
-
         _ = await client.GetLandingPageAsync();
         await Assert.ThrowsAsync<HonuaCoveragesException>(() => client.GetLandingPageAsync());
 
@@ -75,6 +42,56 @@ public sealed class HttpTelemetryPipelineTests
 
         Assert.True(httpDurations >= 2);
         Assert.Contains("404", errorTypes);
+    }
+
+    private static ActivityListener CreateActivityListener(List<Activity> activities)
+    {
+        ActivityListener listener = new()
+        {
+            ShouldListenTo = source => source.Name == HonuaTelemetry.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activities.Add,
+        };
+        ActivitySource.AddActivityListener(listener);
+        return listener;
+    }
+
+    private static MeterListener CreateHttpMeterListener(Action onDuration, Action<string> onError)
+    {
+        MeterListener listener = new();
+        listener.InstrumentPublished = (inst, ml) =>
+        {
+            if (inst.Meter.Name == HonuaTelemetry.MeterName) ml.EnableMeasurementEvents(inst);
+        };
+        listener.SetMeasurementEventCallback<double>((inst, _, tags, _) =>
+        {
+            if (inst.Name == HonuaTelemetry.RequestDurationMetricName && IsHttp(tags)) onDuration();
+        });
+        listener.SetMeasurementEventCallback<long>((inst, _, tags, _) =>
+        {
+            if (inst.Name == HonuaTelemetry.RequestErrorsMetricName && IsHttp(tags) && TryGetErrorType(tags) is { } err)
+            {
+                onError(err);
+            }
+        });
+        listener.Start();
+        return listener;
+    }
+
+    private static ServiceProvider BuildCoveragesProvider()
+    {
+        int calls = 0;
+        ServiceCollection services = new();
+        services.AddHonuaCoverages(options =>
+        {
+            options.BaseAddress = new Uri("https://honua.example.com");
+            options.EnableRetry = false;
+            options.PrimaryHttpMessageHandlerFactory = () => new RecordingHttpMessageHandler(_ =>
+                ++calls == 1
+                    ? RecordingHttpMessageHandler.JsonResponse("""{"title":"Coverages","links":[]}""")
+                    : RecordingHttpMessageHandler.JsonResponse("""{"title":"Not Found"}""", HttpStatusCode.NotFound));
+        });
+        return services.BuildServiceProvider();
     }
 
     private static bool IsHttp(ReadOnlySpan<KeyValuePair<string, object?>> tags)

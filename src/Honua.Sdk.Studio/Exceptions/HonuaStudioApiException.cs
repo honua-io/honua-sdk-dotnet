@@ -54,14 +54,7 @@ public sealed class HonuaStudioApiException : Honua.Sdk.Abstractions.HonuaExcept
 
     /// <inheritdoc />
     public override Honua.Sdk.Abstractions.HonuaProblemDetails? ProblemDetails =>
-        ProblemTitle is null && ProblemDetail is null
-            ? null
-            : new Honua.Sdk.Abstractions.HonuaProblemDetails
-            {
-                Status = (int)StatusCode,
-                Title = ProblemTitle,
-                Detail = ProblemDetail,
-            };
+        Honua.Sdk.Abstractions.HonuaProblemDetails.CreateIfPresent((int)StatusCode, ProblemTitle, ProblemDetail);
 
     /// <summary>
     /// Problem detail title, when the server returned a problem-details document.

@@ -62,6 +62,8 @@ public sealed record HonuaRasterBudgetDetails
 /// <summary>Exception thrown when a raster coverage request exceeds synchronous output budgets (HTTP 413) or concurrency limits (HTTP 429).</summary>
 public class HonuaRasterBudgetException : HonuaException
 {
+    private readonly HonuaFailureReceipt _failureReceipt;
+
     /// <summary>Initializes a new instance of <see cref="HonuaRasterBudgetException"/>.</summary>
     public HonuaRasterBudgetException()
         : this(HttpStatusCode.RequestEntityTooLarge, "Raster coverage request exceeded the synchronous response budget.")
@@ -102,7 +104,7 @@ public class HonuaRasterBudgetException : HonuaException
         Code = resolved.Code;
         ExceptionCode = resolved.ExceptionCode;
         Promotion = resolved.Promotion;
-        FailureReceipt = ApplyRetryAfter(
+        _failureReceipt = ApplyRetryAfter(
             resolved.FailureReceipt ?? BuildFallbackReceipt(statusCode, resolved),
             resolved.RetryAfter);
     }
@@ -124,7 +126,7 @@ public class HonuaRasterBudgetException : HonuaException
         };
 
     /// <summary>Normalized machine failure receipt captured from the budget rejection response.</summary>
-    public override HonuaFailureReceipt? FailureReceipt { get; }
+    public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
 
     /// <summary>Raw response body, if available.</summary>
     public string? ResponseBody { get; }

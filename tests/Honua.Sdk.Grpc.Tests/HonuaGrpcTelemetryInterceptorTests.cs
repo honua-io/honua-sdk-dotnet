@@ -131,6 +131,43 @@ public sealed class HonuaGrpcTelemetryInterceptorTests
         Assert.Contains(nameof(ObjectDisposedException), errors);
     }
 
+    [Fact]
+    public async Task Interceptor_RestoresCallerAmbientActivityImmediatelyUponReturningCall()
+    {
+        using ActivityListener activityListener = CreateActivityListener([]);
+        using Activity caller = new Activity("caller-op").Start();
+        TaskCompletionSource<string> pending = new();
+
+        ClientInterceptorContext<string, string> unaryContext = new(UnaryMethod, "localhost", new CallOptions());
+        using AsyncUnaryCall<string> unaryCall = HonuaGrpcTelemetryInterceptor.Instance.AsyncUnaryCall(
+            "req",
+            unaryContext,
+            (_, _) => new AsyncUnaryCall<string>(
+                pending.Task,
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        Assert.Same(caller, Activity.Current);
+
+        ClientInterceptorContext<string, string> streamContext = new(StreamMethod, "localhost", new CallOptions());
+        using AsyncServerStreamingCall<string> streamCall = HonuaGrpcTelemetryInterceptor.Instance.AsyncServerStreamingCall(
+            "req",
+            streamContext,
+            (_, _) => new AsyncServerStreamingCall<string>(
+                new SingleItemStreamReader("page-1"),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        Assert.Same(caller, Activity.Current);
+
+        pending.SetResult("done");
+        Assert.Equal("done", await unaryCall.ResponseAsync);
+    }
+
     private static ActivityListener CreateActivityListener(List<Activity> activities)
     {
         ActivityListener listener = new()

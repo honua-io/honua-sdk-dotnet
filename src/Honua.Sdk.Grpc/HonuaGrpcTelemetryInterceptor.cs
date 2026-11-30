@@ -18,6 +18,7 @@ internal sealed class HonuaGrpcTelemetryInterceptor : Interceptor
         AsyncUnaryCallContinuation<TRequest, TResponse> continuation)
     {
         long start = Stopwatch.GetTimestamp();
+        Activity? previous = Activity.Current;
         Activity? activity = StartGrpcActivity(context.Method);
         AsyncUnaryCall<TResponse> call;
         try
@@ -28,6 +29,10 @@ internal sealed class HonuaGrpcTelemetryInterceptor : Interceptor
         {
             RecordFailure(start, activity, ex);
             throw;
+        }
+        finally
+        {
+            Activity.Current = previous;
         }
 
         return new AsyncUnaryCall<TResponse>(
@@ -44,6 +49,7 @@ internal sealed class HonuaGrpcTelemetryInterceptor : Interceptor
         AsyncServerStreamingCallContinuation<TRequest, TResponse> continuation)
     {
         long start = Stopwatch.GetTimestamp();
+        Activity? previous = Activity.Current;
         Activity? activity = StartGrpcActivity(context.Method);
         AsyncServerStreamingCall<TResponse> call;
         try
@@ -54,6 +60,10 @@ internal sealed class HonuaGrpcTelemetryInterceptor : Interceptor
         {
             RecordFailure(start, activity, ex);
             throw;
+        }
+        finally
+        {
+            Activity.Current = previous;
         }
 
         TelemetryStreamReader<TResponse> reader = new(call.ResponseStream, start, activity);

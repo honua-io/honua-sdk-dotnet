@@ -12,35 +12,13 @@ public static partial class HonuaFailureReceiptFactory
     public static HonuaFailureReceipt FromHttpStatus(
         int statusCode,
         string? body = null,
-        string? protocolCode = null)
-    {
-        JsonElement? root = TryParseObject(body);
-        JsonElement? source = UnwrapErrorObject(root);
-        int? numericProtocol = TryParseProtocolStatus(protocolCode);
-        int classificationStatus = numericProtocol ?? statusCode;
-        HonuaFailureKind kind = ParseKind(GetString(source, "kind"))
-            ?? ClassifyHttp(classificationStatus, statusCode);
-        string? normalizedProtocol = NormalizeNonEmpty(protocolCode);
-        string code = GetString(source, "machineCode")
-            ?? GetString(source, "code")
-            ?? (numericProtocol is null ? normalizedProtocol : null)
-            ?? DefaultCode(kind);
-        bool retryable = GetBoolean(source, "retryable")
-            ?? (IsHttpRetryable(classificationStatus) || IsHttpRetryable(statusCode));
-
-        return new HonuaFailureReceipt
+        string? protocolCode = null) =>
+        BuildHttpReceipt(new HttpReceiptInput
         {
-            TransportStatus = statusCode > 0 ? statusCode : null,
-            ProtocolCode = normalizedProtocol,
-            Kind = kind,
-            Code = code,
-            Retryable = retryable,
-            RetryAfter = GetSeconds(source, "retryAfterSeconds"),
-            CorrelationId = GetString(source, "correlationId") ?? GetString(root, "correlationId"),
-            FieldErrors = ParseFieldErrors(source, root),
-            ProtocolMetadata = new HonuaProtocolMetadata()
-        };
-    }
+            TransportStatus = statusCode,
+            Body = body,
+            ProtocolCode = protocolCode,
+        });
 
     /// <summary>Creates a normalized receipt from an HTTP response carrying an OGC OWS exception code.</summary>
     public static HonuaFailureReceipt FromOwsResponse(
@@ -96,6 +74,57 @@ public static partial class HonuaFailureReceiptFactory
             ProtocolMetadata = new HonuaProtocolMetadata()
         };
     }
+
+    private static HonuaFailureReceipt BuildHttpReceipt(HttpReceiptInput input)
+    {
+        JsonElement? root = TryParseObject(input.Body);
+        JsonElement? source = UnwrapErrorObject(root);
+        int? numericProtocol = TryParseProtocolStatus(input.ProtocolCode);
+        int classificationStatus = numericProtocol ?? input.TransportStatus;
+        HonuaFailureKind kind = ParseKind(GetString(source, "kind"))
+            ?? ClassifyHttp(classificationStatus, input.TransportStatus);
+        string? normalizedProtocol = NormalizeNonEmpty(input.ProtocolCode);
+        string code = GetString(source, "machineCode")
+            ?? GetString(source, "code")
+            ?? (numericProtocol is null ? normalizedProtocol : null)
+            ?? DefaultCode(kind);
+        bool? headerRetryable = input.Response is { } resp
+            ? ParseBoolean(FirstHeader(resp.Headers, "Honua-Retryable", "Honua-Error-Retryable"))
+            : null;
+        bool retryable = headerRetryable != false
+            && (GetBoolean(source, "retryable")
+                ?? headerRetryable
+                ?? (IsHttpRetryable(classificationStatus) || IsHttpRetryable(input.TransportStatus)));
+
+        return new HonuaFailureReceipt
+        {
+            TransportStatus = input.TransportStatus > 0 ? input.TransportStatus : null,
+            ProtocolCode = normalizedProtocol,
+            Kind = kind,
+            Code = code,
+            Retryable = retryable,
+            RetryAfter = ResolveHttpRetryAfter(source, input.Response),
+            CorrelationId = ResolveHttpCorrelationId(source, root, input.Response),
+            FieldErrors = ParseFieldErrors(source, root),
+            ProtocolMetadata = input.Response is { } metaResp
+                ? new HonuaProtocolMetadata { Initial = CopyHeaders(metaResp) }
+                : new HonuaProtocolMetadata()
+        };
+    }
+
+    private static TimeSpan? ResolveHttpRetryAfter(JsonElement? source, HttpResponseMessage? response) =>
+        GetSeconds(source, "retryAfterSeconds")
+            ?? (response is not null ? ParseRetryAfter(response.Headers.RetryAfter) : null);
+
+    private static string? ResolveHttpCorrelationId(
+        JsonElement? source,
+        JsonElement? root,
+        HttpResponseMessage? response) =>
+        GetString(source, "correlationId")
+            ?? GetString(root, "correlationId")
+            ?? (response is not null
+                ? FirstHeader(response.Headers, "X-Correlation-ID", "Honua-Request-Id", "X-Request-Id", "Honua-Correlation-Id")
+                : null);
 
     private static HonuaFailureReceipt ApplyOwsCode(HonuaFailureReceipt baseReceipt, string? exceptionCode)
     {
@@ -176,4 +205,12 @@ public static partial class HonuaFailureReceiptFactory
 
     private static string? NormalizeNonEmpty(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private readonly record struct HttpReceiptInput
+    {
+        public required int TransportStatus { get; init; }
+        public string? Body { get; init; }
+        public string? ProtocolCode { get; init; }
+        public HttpResponseMessage? Response { get; init; }
+    }
 }

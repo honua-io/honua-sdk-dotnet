@@ -47,15 +47,10 @@ public sealed class HonuaOgcRecordsException : Honua.Sdk.Abstractions.HonuaExcep
 
     /// <inheritdoc />
     public override Honua.Sdk.Abstractions.HonuaProblemDetails? ProblemDetails =>
-        ProblemType is null && ProblemTitle is null && ProblemDetail is null
-            ? null
-            : new Honua.Sdk.Abstractions.HonuaProblemDetails
-            {
-                Type = ProblemType,
-                Title = ProblemTitle,
-                Status = (int)StatusCode,
-                Detail = ProblemDetail,
-            };
+        Honua.Sdk.Abstractions.HonuaProblemDetails.WithType(
+            Honua.Sdk.Abstractions.HonuaProblemDetails.CreateIfPresent((int)StatusCode, ProblemTitle, ProblemDetail),
+            (int)StatusCode,
+            ProblemType);
 
     /// <summary>
     /// The RFC 7807 problem type URI, if available.

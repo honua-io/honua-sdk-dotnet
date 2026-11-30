@@ -3,22 +3,7 @@
 
 namespace Honua.Sdk.Abstractions.Features;
 
-/// <summary>
-/// Default <see cref="IHonuaFeatureGateway"/> that composes the registered feature
-/// query and attachment providers and routes each operation to the first provider
-/// that advertises support for it.
-/// </summary>
-/// <remarks>
-/// Attachment operations resolve over the first attachment-capable provider that
-/// advertises the requested operation — for example, gRPC <c>FeatureService</c>
-/// exposes list, add, update, and delete attachment RPCs, while operations it does
-/// not advertise (such as direct attachment download) route to the next capable
-/// provider such as GeoServices FeatureServer. Query operations run on the
-/// primary provider unless the request needs a facet — a provider-neutral time
-/// filter or a grouped-statistics <c>having</c> clause — the primary provider does
-/// not advertise, in which case the gateway transparently routes the query to a
-/// provider that does.
-/// </remarks>
+/// <summary>Default <see cref="IHonuaFeatureGateway"/> routing query and attachment operations to the first registered provider advertising each capability.</summary>
 public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
 {
     private readonly List<IHonuaFeatureQueryClient> _queryClients;

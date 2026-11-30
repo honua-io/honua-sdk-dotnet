@@ -240,12 +240,9 @@ internal static partial class CoverageErrorHelper
         }
 
         GeoServicesBreachAccumulator state = new();
-        foreach (JsonElement item in details.EnumerateArray())
+        foreach (JsonElement item in details.EnumerateArray().Where(static item => item.ValueKind == JsonValueKind.String))
         {
-            if (item.ValueKind == JsonValueKind.String)
-            {
-                state.Consume(item.GetString());
-            }
+            state.Consume(item.GetString());
         }
 
         return state.Build();
@@ -292,12 +289,11 @@ internal static partial class CoverageErrorHelper
             return longValue;
         }
 
-        if (prop.TryGetDouble(out double doubleValue)
-            && double.IsFinite(doubleValue)
-            && doubleValue == Math.Truncate(doubleValue)
-            && doubleValue is >= long.MinValue and <= long.MaxValue)
+        if (prop.TryGetDecimal(out decimal decimalValue)
+            && decimal.Truncate(decimalValue) == decimalValue
+            && decimalValue is >= long.MinValue and <= long.MaxValue)
         {
-            return (long)doubleValue;
+            return (long)decimalValue;
         }
 
         return null;

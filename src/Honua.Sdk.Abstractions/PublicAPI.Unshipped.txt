@@ -180,3 +180,5 @@ static Honua.Sdk.Abstractions.HonuaTelemetry.RecordActivityError(System.Diagnost
 static Honua.Sdk.Abstractions.HonuaTelemetry.RecordRequestDuration(double durationSeconds, string! protocol, string? statusCode = null) -> void
 static Honua.Sdk.Abstractions.HonuaTelemetry.RecordRequestError(string! protocol, string! errorType, string? statusCode = null) -> void
 static Honua.Sdk.Abstractions.HonuaTelemetry.StartClientActivity(string! operationName, string! protocol) -> System.Diagnostics.Activity?
+static Honua.Sdk.Abstractions.HonuaProblemDetails.CreateIfPresent(int status, string? title, string? detail) -> Honua.Sdk.Abstractions.HonuaProblemDetails?
+static Honua.Sdk.Abstractions.HonuaProblemDetails.WithType(Honua.Sdk.Abstractions.HonuaProblemDetails? problem, int status, string? type) -> Honua.Sdk.Abstractions.HonuaProblemDetails?

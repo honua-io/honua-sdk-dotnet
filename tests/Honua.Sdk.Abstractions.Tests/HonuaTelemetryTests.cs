@@ -71,7 +71,7 @@ public sealed class HonuaTelemetryTests
 
         Assert.Contains(durations, d =>
             d.Instrument == HonuaTelemetry.RequestDurationMetricName
-            && d.Value == 0.125
+            && Math.Abs(d.Value - 0.125) < 1e-9
             && Equals(d.Tags["honua.sdk.protocol"], "http")
             && Equals(d.Tags["honua.sdk.status_code"], "200"));
 

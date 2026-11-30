@@ -97,39 +97,13 @@ public static partial class HonuaFailureReceiptFactory
         int? protocolCode = null)
     {
         ArgumentNullException.ThrowIfNull(response);
-        JsonElement? root = TryParseObject(body);
-        JsonElement? source = root;
-        if (root is { } documentRoot &&
-            documentRoot.TryGetProperty("error", out JsonElement error) &&
-            error.ValueKind == JsonValueKind.Object)
-        {
-            source = error;
-        }
-
-        int classificationStatus = protocolCode ?? (int)response.StatusCode;
-        HonuaFailureKind kind = ParseKind(GetString(source, "kind")) ?? ClassifyHttp(classificationStatus, (int)response.StatusCode);
-        string code = GetString(source, "machineCode") ?? GetString(source, "code") ?? DefaultCode(kind);
-        bool? headerRetryable = ParseBoolean(FirstHeader(response.Headers, "Honua-Retryable", "Honua-Error-Retryable"));
-        bool retryable = headerRetryable != false
-            && (GetBoolean(source, "retryable")
-                ?? headerRetryable
-                ?? (IsHttpRetryable(classificationStatus) || IsHttpRetryable((int)response.StatusCode)));
-        TimeSpan? retryAfter = GetSeconds(source, "retryAfterSeconds") ?? ParseRetryAfter(response.Headers.RetryAfter);
-        string? correlationId = GetString(source, "correlationId") ?? GetString(root, "correlationId") ??
-            FirstHeader(response.Headers, "X-Correlation-ID", "Honua-Request-Id", "X-Request-Id", "Honua-Correlation-Id");
-
-        return new HonuaFailureReceipt
+        return BuildHttpReceipt(new HttpReceiptInput
         {
             TransportStatus = (int)response.StatusCode,
+            Body = body,
             ProtocolCode = protocolCode?.ToString(CultureInfo.InvariantCulture),
-            Kind = kind,
-            Code = code,
-            Retryable = retryable,
-            RetryAfter = retryAfter,
-            CorrelationId = correlationId,
-            FieldErrors = ParseFieldErrors(source, root),
-            ProtocolMetadata = new HonuaProtocolMetadata { Initial = CopyHeaders(response) }
-        };
+            Response = response,
+        });
     }
 
     /// <summary>Creates a receipt from a gRPC status and retained initial/trailing metadata.</summary>
