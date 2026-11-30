@@ -319,6 +319,15 @@
       "note": "Same as serve.3d-tiles-scene: the scene client resolves the I3S endpoint URL and capability tag (HonuaSceneCapabilities.I3s) only; it does not parse or serve the I3S scene-layer protocol itself."
     },
     {
+      "key": "serve.ogc-api-coverages",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Coverages.IHonuaOgcCoveragesClient",
+        "Honua.Sdk.Coverages.HonuaOgcCoveragesClient"
+      ]
+    },
+    {
       "key": "serve.ogc-api-features",
       "status": "covered",
       "sinceVersion": "unreleased",
@@ -350,6 +359,15 @@
       "sinceVersion": "unreleased",
       "entrypoints": [
         "Honua.Sdk.Catalogs.Stac.HonuaStacClient"
+      ]
+    },
+    {
+      "key": "serve.wcs",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Coverages.Wcs.IHonuaWcsClient",
+        "Honua.Sdk.Coverages.Wcs.HonuaWcsClient"
       ]
     },
     {

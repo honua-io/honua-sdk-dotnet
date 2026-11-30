@@ -257,6 +257,14 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         ],
     },
     {
+        "key": "serve.ogc-api-coverages",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.Coverages.IHonuaOgcCoveragesClient",
+            "Honua.Sdk.Coverages.HonuaOgcCoveragesClient",
+        ],
+    },
+    {
         "key": "serve.ogc-api-features",
         "status": "covered",
         "entrypoints": [
@@ -281,6 +289,14 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "key": "serve.stac",
         "status": "covered",
         "entrypoints": ["Honua.Sdk.Catalogs.Stac.HonuaStacClient"],
+    },
+    {
+        "key": "serve.wcs",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.Coverages.Wcs.IHonuaWcsClient",
+            "Honua.Sdk.Coverages.Wcs.HonuaWcsClient",
+        ],
     },
     {
         "key": "streaming.feature-subscriptions",

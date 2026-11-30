@@ -19,7 +19,8 @@
             "src/Honua.Sdk.GeoServices/Honua.Sdk.GeoServices.csproj",
             "src/Honua.Sdk.Scenes/Honua.Sdk.Scenes.csproj",
             "src/Honua.Sdk.OgcFeatures/Honua.Sdk.OgcFeatures.csproj",
-            "src/Honua.Sdk.Catalogs/Honua.Sdk.Catalogs.csproj"
+            "src/Honua.Sdk.Catalogs/Honua.Sdk.Catalogs.csproj",
+            "src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj"
           ]
         }
       ],

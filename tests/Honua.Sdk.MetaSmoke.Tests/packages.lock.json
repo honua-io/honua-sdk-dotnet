@@ -307,6 +307,7 @@
           "Honua.Sdk.Admin": "[5.2.0, )",
           "Honua.Sdk.Catalogs": "[5.2.0, )",
           "Honua.Sdk.ConsoleShare": "[5.2.0, )",
+          "Honua.Sdk.Coverages": "[5.2.0, )",
           "Honua.Sdk.Field": "[5.2.0, )",
           "Honua.Sdk.GeoServices": "[5.2.0, )",
           "Honua.Sdk.Geometry": "[5.2.0, )",
@@ -340,6 +341,14 @@
         }
       },
       "honua.sdk.consoleshare": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[5.2.0, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.coverages": {
         "type": "Project",
         "dependencies": {
           "Honua.Sdk.Abstractions": "[5.2.0, )",
