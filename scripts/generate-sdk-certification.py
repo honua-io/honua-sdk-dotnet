@@ -107,6 +107,8 @@ def _certification_protocol_context(operation: dict[str, Any]) -> tuple[str, str
         return "11.0", "GeoServices REST"
     if ".Wfs." in client:
         return "2.0.0", "core"
+    if ".Wcs." in client:
+        return "2.0.1", "WCS 2.0 core"
     if ".Styles." in client:
         return "1.0", "OGC API - Styles core"
     if ".Tiles." in client:
@@ -122,6 +124,7 @@ def _certification_protocol_context(operation: dict[str, Any]) -> tuple[str, str
         "admin": "Honua Admin REST",
         "catalogs": "catalog REST",
         "consoleshare": "Honua Console Share REST",
+        "coverages": "OGC API - Coverages core",
         "field": "Honua Field REST",
         "processes": "OGC API - Processes core",
         "scenes": "Honua Scenes REST",
@@ -141,6 +144,20 @@ _PROCESS_METADATA_PATHS = {
     "ListProcessesAsync": "/ogc/processes/processes",
     "GetProcessAsync": "/ogc/processes/processes/honua-geoprocessing",
 }
+
+
+def _coverages_request_path(
+    operation: dict[str, Any], service: str, collection: str
+) -> str:
+    if ".Wcs." in operation["client"]:
+        return f"/ogc/wcs/{service}"
+    return {
+        "GetLandingPageAsync": "/ogc/coverages",
+        "GetConformanceAsync": "/ogc/coverages/conformance",
+        "ListCollectionsAsync": "/ogc/coverages/collections",
+        "GetCollectionAsync": f"/ogc/coverages/collections/{collection}",
+        "GetSchemaAsync": f"/ogc/coverages/collections/{collection}/schema",
+    }.get(operation["operation"], f"/ogc/coverages/collections/{collection}/coverage")
 
 
 def _certification_request_url(
@@ -238,6 +255,8 @@ def _certification_request_url(
             path = f"/rest/services/{service}/FeatureServer{action}"
     elif ".Wfs." in client:
         path = "/wfs"
+    elif operation["surface"] == "coverages":
+        path = _coverages_request_path(operation, service, collection)
     elif ".Styles." in client:
         path = "/ogc/styles"
     elif ".Tiles." in client:
@@ -727,7 +746,7 @@ def build_document(src_root: Path = SRC_ROOT) -> dict[str, Any]:
             owner = (
                 RC_FIXTURE_GAP_ISSUE
                 if unavailable_tests or operation["id"] in RC_UNAVAILABLE_OPERATIONS
-                else RASTER_ISSUE if short_client == "IHonuaRasterDataClient" else TRACKING_ISSUE
+                else RASTER_ISSUE if short_client == "IHonuaRasterDataClient" or operation["surface"] == "coverages" else TRACKING_ISSUE
             )
             disposition = "Public provider-neutral contract has no concrete Honua client implementation."
             tiers: list[str] = []
@@ -743,7 +762,7 @@ def build_document(src_root: Path = SRC_ROOT) -> dict[str, Any]:
             owner = (
                 RC_FIXTURE_GAP_ISSUE
                 if unavailable_tests or operation["id"] in RC_UNAVAILABLE_OPERATIONS
-                else RASTER_ISSUE if short_client == "IHonuaRasterDataClient" else TRACKING_ISSUE
+                else RASTER_ISSUE if short_client == "IHonuaRasterDataClient" or operation["surface"] == "coverages" else TRACKING_ISSUE
             )
             if missing_implementations and tests:
                 disposition = (

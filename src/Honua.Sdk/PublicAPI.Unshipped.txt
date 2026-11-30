@@ -1,3 +1,7 @@
 #nullable enable
+Honua.Sdk.HonuaSdkOptions.UseCoverages.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseCoverages.set -> void
 Honua.Sdk.HonuaSdkOptions.UseOgcTiles.get -> bool
 Honua.Sdk.HonuaSdkOptions.UseOgcTiles.set -> void
+Honua.Sdk.HonuaSdkOptions.UseWcs.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseWcs.set -> void

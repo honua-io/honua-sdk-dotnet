@@ -9,6 +9,7 @@ src/Honua.Sdk.Admin/Honua.Sdk.Admin.csproj|Honua.Sdk.Admin
 src/Honua.Sdk.Catalogs/Honua.Sdk.Catalogs.csproj|Honua.Sdk.Catalogs
 src/Honua.Sdk.Cli/Honua.Sdk.Cli.csproj|Honua.Sdk.Cli
 src/Honua.Sdk.ConsoleShare/Honua.Sdk.ConsoleShare.csproj|Honua.Sdk.ConsoleShare
+src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj|Honua.Sdk.Coverages
 src/Honua.Sdk.Field/Honua.Sdk.Field.csproj|Honua.Sdk.Field
 src/Honua.Sdk.GeoServices/Honua.Sdk.GeoServices.csproj|Honua.Sdk.GeoServices
 src/Honua.Sdk.Geometry/Honua.Sdk.Geometry.csproj|Honua.Sdk.Geometry

@@ -20,6 +20,8 @@ using Honua.Sdk.Catalogs.Records;
 using Honua.Sdk.Spec;
 using Honua.Sdk.Studio;
 using Honua.Sdk.ConsoleShare;
+using Honua.Sdk.Coverages;
+using Honua.Sdk.Coverages.Wcs;
 using Honua.Sdk.Catalogs.Stac;
 using Honua.Sdk.OgcFeatures.Wfs;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,6 +89,8 @@ public sealed class AddHonuaTests
             o.UseOgcRecords = true;
             o.UseStudio = true;
             o.UseConsoleShare = true;
+            o.UseCoverages = true;
+            o.UseWcs = true;
             o.UseGeoprocessingProfile = true;
         });
 
@@ -111,6 +115,8 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaOgcRecordsClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaStudioReportsClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaConsoleShareClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaOgcCoveragesClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaWcsClient>());
     }
 
     [Fact]
@@ -138,6 +144,8 @@ public sealed class AddHonuaTests
                 o.UseOgcRecords = false;
                 o.UseStudio = false;
                 o.UseConsoleShare = false;
+                o.UseCoverages = false;
+                o.UseWcs = false;
                 o.UseGeoprocessingProfile = false;
             }));
 

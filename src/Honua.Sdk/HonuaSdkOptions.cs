@@ -245,6 +245,12 @@ public sealed class HonuaSdkOptions
     /// </summary>
     public bool UseConsoleShare { get; set; }
 
+    /// <summary>Registers the OGC API Coverages client (<c>IHonuaOgcCoveragesClient</c>) and <c>IHonuaRasterDataClient</c>. Defaults to <c>false</c>.</summary>
+    public bool UseCoverages { get; set; }
+
+    /// <summary>Registers the OGC WCS 2.0 client (<c>IHonuaWcsClient</c>) and <c>IHonuaRasterDataClient</c>. Defaults to <c>false</c>.</summary>
+    public bool UseWcs { get; set; }
+
     /// <summary>
     /// When <c>true</c>, registers the geoprocessing (GP) feature profile: the
     /// unified <c>IHonuaFeatureGateway</c> plus the providers it needs so a GP tool
@@ -285,6 +291,8 @@ public sealed class HonuaSdkOptions
         UseOgcRecords ||
         UseStudio ||
         UseConsoleShare ||
+        UseCoverages ||
+        UseWcs ||
         UseGeoprocessingProfile;
 
     /// <summary>

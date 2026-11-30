@@ -56,6 +56,8 @@ situational sub-packages or to opt out of any default module:
 | `UseOgcRecords` | `false` | `IHonuaOgcRecordsClient` |
 | `UseStudio` | `false` | `IHonuaStudioReportsClient` (analysis report retrieve / render) |
 | `UseConsoleShare` | `false` | `IHonuaConsoleShareClient` (share detail and access policy) |
+| `UseCoverages` | `false` | `IHonuaOgcCoveragesClient` + `IHonuaRasterDataClient` (OGC API Coverages) |
+| `UseWcs` | `false` | `IHonuaWcsClient` + `IHonuaRasterDataClient` (OGC WCS 2.0.1) |
 | `UseGeoprocessingProfile` | `false` | `IHonuaFeatureGateway` + the GeoServices FeatureServer client it routes attachments and time/having queries to |
 
 ### Geoprocessing (GP) feature profile
