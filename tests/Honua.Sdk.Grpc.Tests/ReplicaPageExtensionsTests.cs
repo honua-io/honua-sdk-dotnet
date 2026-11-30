@@ -1,0 +1,168 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using Grpc.Core;
+using Honua.Sdk.Grpc.Models;
+using Honua.Sdk.Processes.Models;
+
+namespace Honua.Sdk.Grpc.Tests;
+
+public sealed class ReplicaPageExtensionsTests
+{
+    [Fact]
+    public async Task DownloadReplicaPagesAsync_StreamsAllPagesUntilNextPageTokenIsEmpty()
+    {
+        var requests = new List<DownloadReplicaPageRequest>();
+        var responses = new Queue<DownloadReplicaPageResponse>(
+        [
+            new DownloadReplicaPageResponse
+            {
+                Upserts = [new Feature { Id = 1 }],
+                NextPageToken = "page-2"
+            },
+            new DownloadReplicaPageResponse
+            {
+                Upserts = [new Feature { Id = 2 }],
+                DeletedObjectIds = [9],
+                Checkpoint = "cp-final"
+            }
+        ]);
+
+        var client = new StubReplicaClient(request =>
+        {
+            requests.Add(request);
+            return responses.Dequeue();
+        });
+
+        var pages = new List<DownloadReplicaPageResponse>();
+        await foreach (var page in client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest
+        {
+            ServiceId = "parcels",
+            LayerId = 0,
+            Checkpoint = "cp-0",
+            PageSize = 100
+        }))
+        {
+            pages.Add(page);
+        }
+
+        Assert.Equal(2, pages.Count);
+        Assert.Equal("cp-final", pages[1].Checkpoint);
+        Assert.Null(requests[0].PageToken);
+        Assert.Equal("page-2", requests[1].PageToken);
+        Assert.Equal("cp-0", requests[1].Checkpoint);
+        Assert.Equal(100, requests[1].PageSize);
+    }
+
+    [Fact]
+    public async Task DownloadReplicaPagesAsync_ThrowsOnRepeatedPageToken()
+    {
+        var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse
+        {
+            NextPageToken = "stuck-token"
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await foreach (var _ in client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest
+            {
+                ServiceId = "parcels",
+                LayerId = 0
+            }))
+            {
+            }
+        });
+    }
+
+    [Fact]
+    public async Task WaitForTerminalAsync_PollsUntilSuccessful()
+    {
+        var states = new Queue<HonuaProcessJobStatus>(
+        [
+            new HonuaProcessJobStatus { JobId = "job-1", Status = "accepted" },
+            new HonuaProcessJobStatus { JobId = "job-1", Status = "running", Progress = 50 },
+            new HonuaProcessJobStatus { JobId = "job-1", Status = "successful", Progress = 100 }
+        ]);
+        var client = new StubProcessGrpcClient(_ => states.Dequeue());
+
+        var terminal = await client.WaitForTerminalAsync(
+            "job-1",
+            new HonuaProcessWaitOptions
+            {
+                Timeout = TimeSpan.FromSeconds(5),
+                PollingInterval = TimeSpan.FromMilliseconds(5)
+            });
+
+        Assert.Equal("successful", terminal.Status);
+        Assert.Equal(100, terminal.Progress);
+    }
+
+    [Fact]
+    public async Task WaitForTerminalAsync_ThrowsHonuaGrpcException_OnFailedOrTimedOutJob()
+    {
+        var failingClient = new StubProcessGrpcClient(_ => new HonuaProcessJobStatus
+        {
+            JobId = "job-fail",
+            Status = "failed",
+            Message = "geometry invalid"
+        });
+
+        var failedEx = await Assert.ThrowsAsync<HonuaGrpcException>(
+            () => failingClient.WaitForTerminalAsync("job-fail", TimeSpan.FromSeconds(5)));
+        Assert.Equal(StatusCode.FailedPrecondition, failedEx.StatusCode);
+        Assert.Contains("geometry invalid", failedEx.Message, StringComparison.Ordinal);
+
+        var slowClient = new StubProcessGrpcClient(_ => new HonuaProcessJobStatus
+        {
+            JobId = "job-slow",
+            Status = "running"
+        });
+
+        var timeoutEx = await Assert.ThrowsAsync<HonuaGrpcException>(
+            () => slowClient.WaitForTerminalAsync(
+                "job-slow",
+                new HonuaProcessWaitOptions
+                {
+                    Timeout = TimeSpan.FromMilliseconds(40),
+                    PollingInterval = TimeSpan.FromMilliseconds(15)
+                }));
+        Assert.Equal(StatusCode.DeadlineExceeded, timeoutEx.StatusCode);
+    }
+
+    private sealed class StubReplicaClient(
+        Func<DownloadReplicaPageRequest, DownloadReplicaPageResponse> responder) : IFeatureReplicaPageClient
+    {
+        public Task<DownloadReplicaPageResponse> DownloadReplicaPageAsync(
+            DownloadReplicaPageRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(responder(request));
+    }
+
+    private sealed class StubProcessGrpcClient(
+        Func<string, HonuaProcessJobStatus> responder) : IHonuaProcessGrpcClient
+    {
+        public Task<HonuaProcessPlanValidationResult> ValidatePlanAsync(HonuaAnalysisPlan plan, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessDryRunResult> DryRunPlanAsync(HonuaAnalysisPlan plan, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessExecutionOutcome> ExecutePlanAsync(HonuaAnalysisPlan plan, HonuaProcessExecutionContext? context = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public IAsyncEnumerable<HonuaProcessExecutionEvent> ExecutePlanStreamAsync(HonuaAnalysisPlan plan, HonuaProcessExecutionContext? context = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessJobStatus> SubmitJobAsync(HonuaAnalysisPlan plan, HonuaProcessExecutionContext? context = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessJobStatus> GetJobAsync(string jobId, CancellationToken cancellationToken = default)
+            => Task.FromResult(responder(jobId));
+
+        public Task<HonuaProcessExecutionOutcome> GetJobResultAsync(string jobId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<HonuaProcessJobStatus> CancelJobAsync(string jobId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+    }
+}
