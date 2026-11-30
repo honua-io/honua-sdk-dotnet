@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
@@ -119,7 +120,7 @@ public sealed partial class HonuaSceneAssetSession
             return AcquisitionFailureKind.AuthDenied;
         }
 
-        var isTransient = ex is HttpRequestException ||
+        var isTransient = ex is HttpRequestException or HonuaTransportException or TimeoutException ||
             statusCode == HttpStatusCode.TooManyRequests ||
             (statusCode.HasValue && (int)statusCode.Value >= ServerErrorStatusThreshold);
 
@@ -162,11 +163,17 @@ public sealed partial class HonuaSceneAssetSession
             var message = HonuaSceneUriSecurity.ScrubSecret(sceneEx.Message, secretToken)
                 ?? "Scene access envelope acquisition failed.";
             var body = HonuaSceneUriSecurity.ScrubSecret(sceneEx.ResponseBody, secretToken);
-            return new HonuaSceneException(sceneEx.StatusCode, message, body);
+            var scrubbedException = new HonuaSceneException(sceneEx.StatusCode, message, body);
+            return sceneEx.FailureReceipt is { } receipt
+                ? scrubbedException.WithFailureReceipt(HonuaSceneUriSecurity.ScrubReceipt(receipt, secretToken))
+                : scrubbedException;
         }
 
         var scrubbed = HonuaSceneUriSecurity.ScrubSecret(ex.Message, secretToken);
-        return new HonuaSceneException($"Scene access envelope acquisition failed: {scrubbed}");
+        var wrapped = new HonuaSceneException($"Scene access envelope acquisition failed: {scrubbed}");
+        return ex is HonuaException { FailureReceipt: { } innerReceipt }
+            ? wrapped.WithFailureReceipt(HonuaSceneUriSecurity.ScrubReceipt(innerReceipt, secretToken))
+            : wrapped;
     }
 
     private SceneAccessEnvelopeState? TryGetFreshEnvelope(DateTimeOffset now)

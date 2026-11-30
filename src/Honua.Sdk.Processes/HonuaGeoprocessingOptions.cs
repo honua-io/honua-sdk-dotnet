@@ -19,7 +19,7 @@ public sealed record HonuaGeoprocessingExecutionOptions
     public string ResponseMode { get; init; } = "document";
 }
 
-/// <summary>Typed options for fluent vector buffer operations (<c>analytics.buffer-aggregate</c>).</summary>
+/// <summary>Typed options for fluent vector buffer operations.</summary>
 public sealed record HonuaBufferOptions
 {
     /// <summary>Buffer distance in <see cref="Unit"/>.</summary>
@@ -38,7 +38,7 @@ public sealed record HonuaBufferOptions
     public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
 }
 
-/// <summary>Typed options for fluent vector dissolve operations (<c>analytics.buffer-aggregate-managed</c>).</summary>
+/// <summary>Typed options for fluent vector dissolve operations.</summary>
 public sealed record HonuaDissolveOptions
 {
     /// <summary>Distance unit name; defaults to <c>meters</c>.</summary>

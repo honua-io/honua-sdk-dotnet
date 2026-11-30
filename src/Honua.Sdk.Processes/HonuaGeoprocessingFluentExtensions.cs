@@ -18,14 +18,15 @@ internal readonly record struct ProcessStepCall(
 public static class HonuaGeoprocessingFluentExtensions
 {
     internal const string BufferProcessId = "analytics.buffer-aggregate";
+    internal const string ManagedBufferProcessId = "analytics.buffer-aggregate-managed";
+    internal const string CatalogDissolveProcessId = "generalization.dissolve";
     internal const string ClipProcessId = "overlay.clip";
-    internal const string DissolveProcessId = "analytics.buffer-aggregate-managed";
     internal const string IntersectProcessId = "overlay.intersect";
     internal const string UnionProcessId = "overlay.union";
     internal const string EraseProcessId = "overlay.erase";
     internal const string PersistLayerProcessId = "sink.honua-layer";
 
-    /// <summary>Buffers features in a layer by a finite distance via <c>analytics.buffer-aggregate</c>.</summary>
+    /// <summary>Buffers features in a layer by a finite distance using the catalog or managed buffer process.</summary>
     public static Task<HonuaProcessResults> BufferAsync(
         this IHonuaProcessesClient client,
         HonuaLayerReference input,
@@ -33,7 +34,7 @@ public static class HonuaGeoprocessingFluentExtensions
         CancellationToken cancellationToken = default)
         => client.BufferAsync(input, new HonuaBufferOptions { Distance = distance }, cancellationToken);
 
-    /// <summary>Buffers features in a layer using typed buffer options via <c>analytics.buffer-aggregate</c>.</summary>
+    /// <summary>Buffers features in a layer using typed buffer options via the catalog or managed buffer process.</summary>
     public static async Task<HonuaProcessResults> BufferAsync(
         this IHonuaProcessesClient client,
         HonuaLayerReference input,
@@ -44,10 +45,10 @@ public static class HonuaGeoprocessingFluentExtensions
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(options);
 
-        var inputs = MergeInputs(input.ToInputs(), BuildBufferParams(options.Distance, options));
+        var (processId, inputs) = ResolveBufferStep(input, BuildBufferParams(options.Distance, options));
         var (_, results) = await ExecuteProcessStepAsync(
             client,
-            new ProcessStepCall(BufferProcessId, inputs, options.Execution),
+            new ProcessStepCall(processId, inputs, options.Execution),
             cancellationToken).ConfigureAwait(false);
         return results;
     }
@@ -71,7 +72,7 @@ public static class HonuaGeoprocessingFluentExtensions
             new OverlayCall { Input = input, ProcessId = ClipProcessId, OverlayKey = "clip", Request = request },
             cancellationToken);
 
-    /// <summary>Dissolves layer geometries with optional grouping fields via <c>analytics.buffer-aggregate-managed</c>.</summary>
+    /// <summary>Dissolves layer geometries with optional grouping fields via the catalog or managed dissolve process.</summary>
     public static async Task<HonuaProcessResults> DissolveAsync(
         this IHonuaProcessesClient client,
         HonuaLayerReference input,
@@ -82,10 +83,10 @@ public static class HonuaGeoprocessingFluentExtensions
         ArgumentNullException.ThrowIfNull(input);
 
         var resolved = options ?? new HonuaDissolveOptions();
-        var inputs = MergeInputs(input.ToInputs(), BuildDissolveParams(resolved));
+        var (processId, inputs) = ResolveDissolveStep(input, resolved);
         var (_, results) = await ExecuteProcessStepAsync(
             client,
-            new ProcessStepCall(DissolveProcessId, inputs, resolved.Execution),
+            new ProcessStepCall(processId, inputs, resolved.Execution),
             cancellationToken).ConfigureAwait(false);
         return results;
     }
@@ -191,34 +192,64 @@ public static class HonuaGeoprocessingFluentExtensions
             ["unit"] = HonuaLayerDestination.SerializeString(unit),
             ["dissolve"] = HonuaLayerDestination.SerializeString(opts.Dissolve ? "true" : "false")
         };
-
-        var groupBy = HonuaLayerReference.FormatFieldList(opts.GroupByFields);
-        if (groupBy is not null)
-        {
-            parameters["groupByFields"] = HonuaLayerDestination.SerializeString(groupBy);
-        }
-
+        AddGroupByFields(parameters, opts.GroupByFields);
         return parameters;
     }
 
-    internal static Dictionary<string, JsonElement> BuildDissolveParams(HonuaDissolveOptions? options)
+    internal static (string ProcessId, Dictionary<string, JsonElement> Inputs) ResolveBufferStep(
+        HonuaLayerReference input,
+        IReadOnlyDictionary<string, JsonElement> bufferParams) => input.Kind switch
     {
-        var opts = options ?? new HonuaDissolveOptions();
-        var unit = string.IsNullOrWhiteSpace(opts.Unit) ? "meters" : opts.Unit.Trim();
+        HonuaLayerReferenceKind.CatalogLayer => (BufferProcessId, MergeInputs(input.ToInputs(), bufferParams)),
+        HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef =>
+            (ManagedBufferProcessId, MergeInputs(input.ToManagedInputs("Buffer"), bufferParams)),
+        _ => throw new ArgumentException(
+            $"Buffer requires a CatalogLayer, InlineGeoJson, or ArtifactRef layer reference; got '{input.Kind}'.",
+            nameof(input))
+    };
+
+    internal static (string ProcessId, Dictionary<string, JsonElement> Inputs) ResolveDissolveStep(
+        HonuaLayerReference input,
+        HonuaDissolveOptions? options) => input.Kind switch
+    {
+        HonuaLayerReferenceKind.CatalogLayer =>
+            (CatalogDissolveProcessId, MergeInputs(input.ToInputs(), BuildCatalogDissolveParams(options))),
+        HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef =>
+            (ManagedBufferProcessId, MergeInputs(input.ToManagedInputs("Dissolve"), BuildManagedDissolveParams(options))),
+        _ => throw new ArgumentException(
+            $"Dissolve requires a CatalogLayer, InlineGeoJson, or ArtifactRef layer reference; got '{input.Kind}'.",
+            nameof(input))
+    };
+
+    internal static Dictionary<string, JsonElement> BuildCatalogDissolveParams(HonuaDissolveOptions? options)
+    {
+        var parameters = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+        {
+            ["dissolve"] = HonuaLayerDestination.SerializeString("true")
+        };
+        AddGroupByFields(parameters, options?.GroupByFields);
+        return parameters;
+    }
+
+    internal static Dictionary<string, JsonElement> BuildManagedDissolveParams(HonuaDissolveOptions? options)
+    {
+        var unit = string.IsNullOrWhiteSpace(options?.Unit) ? "meters" : options.Unit.Trim();
         var parameters = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
             ["distance"] = HonuaLayerDestination.SerializeString("0"),
             ["unit"] = HonuaLayerDestination.SerializeString(unit),
             ["dissolve"] = HonuaLayerDestination.SerializeString("true")
         };
+        AddGroupByFields(parameters, options?.GroupByFields);
+        return parameters;
+    }
 
-        var groupBy = HonuaLayerReference.FormatFieldList(opts.GroupByFields);
-        if (groupBy is not null)
+    private static void AddGroupByFields(Dictionary<string, JsonElement> parameters, IReadOnlyList<string>? fields)
+    {
+        if (HonuaLayerReference.FormatFieldList(fields) is { } groupBy)
         {
             parameters["groupByFields"] = HonuaLayerDestination.SerializeString(groupBy);
         }
-
-        return parameters;
     }
 
     internal static Dictionary<string, JsonElement> BuildSinkInputs(
@@ -275,32 +306,17 @@ public static class HonuaGeoprocessingFluentExtensions
         return (terminal, results);
     }
 
-    internal static Dictionary<string, JsonElement> BuildOverlayPrimaryInputs(HonuaLayerReference input)
+    internal static Dictionary<string, JsonElement> BuildOverlayPrimaryInputs(HonuaLayerReference input, string processId)
     {
-        if (input.Kind != HonuaLayerReferenceKind.InlineGeoJson)
+        if (input.Kind is not (HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef))
         {
-            return MergeInputs(input.ToInputs(), EmptyOverlayInputs);
+            throw new ArgumentException(
+                $"Overlay process '{processId}' requires an InlineGeoJson or ArtifactRef primary input; got '{input.Kind}'.",
+                nameof(input));
         }
 
-        var inputs = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-        {
-            ["input"] = HonuaLayerDestination.SerializeString(input.ToOverlayUri())
-        };
-        if (input.Crs is not null)
-        {
-            inputs["sourceCrs"] = HonuaLayerDestination.SerializeString(input.Crs.Code);
-        }
-
-        if (input.OutputCrs is not null)
-        {
-            inputs["outSrid"] = HonuaLayerDestination.SerializeString(input.OutputCrs.ToSridString());
-        }
-
-        return inputs;
+        return input.ToManagedInputs(processId);
     }
-
-    private static readonly IReadOnlyDictionary<string, JsonElement> EmptyOverlayInputs =
-        new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
     private static async Task<HonuaProcessResults> RunOverlayAsync(
         IHonuaProcessesClient client,
@@ -312,11 +328,12 @@ public static class HonuaGeoprocessingFluentExtensions
         ArgumentNullException.ThrowIfNull(call.Request);
         ArgumentNullException.ThrowIfNull(call.Request.Overlay);
 
+        var primaryInputs = BuildOverlayPrimaryInputs(call.Input, call.ProcessId);
         var overlayParams = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
-            [call.OverlayKey] = HonuaLayerDestination.SerializeString(call.Request.Overlay.ToOverlayUri())
+            [call.OverlayKey] = HonuaLayerDestination.SerializeString(call.Request.Overlay.ToOverlayUri(call.ProcessId))
         };
-        var inputs = MergeInputs(BuildOverlayPrimaryInputs(call.Input), overlayParams);
+        var inputs = MergeInputs(primaryInputs, overlayParams);
         var (_, results) = await ExecuteProcessStepAsync(
             client,
             new ProcessStepCall(call.ProcessId, inputs, call.Request.Execution),

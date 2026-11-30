@@ -4,7 +4,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes.Exceptions;
+using Honua.Sdk.Scenes.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 using static Honua.Sdk.Scenes.Tests.SceneContractTestHelpers;
 
 namespace Honua.Sdk.Scenes.Tests;
@@ -157,6 +161,102 @@ public sealed class HonuaSceneAssetSessionTests
         Assert.Equal(HttpStatusCode.Unauthorized, ex.StatusCode);
         Assert.Equal(HonuaSceneAssetSessionStatus.Expired, session.GetSnapshot().Status);
         Assert.DoesNotContain(SecretToken, ex.ResponseBody ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ProactiveRefresh_ViaDiPipeline_FallsBackToActiveEnvelopeOnHonuaTransportException()
+    {
+        var time = new MutableTimeProvider(BaseNow);
+        var state = new RefreshTestState();
+        var services = new ServiceCollection();
+        services.AddHonuaScenes(options =>
+        {
+            options.BaseAddress = new Uri("https://maps.example.test");
+            options.EnableRetry = false;
+            options.PrimaryHttpMessageHandlerFactory = () => CreateTransportFailureRefreshHandler(time, state);
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IHonuaSceneClient>();
+        var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+        using var session = client.CreateAssetSession(
+            resolution,
+            resolution.Endpoints[0],
+            new HonuaSceneAssetSessionOptions { TimeProvider = time });
+
+        Assert.Equal(1, (await session.EnsureAccessAsync()).Generation);
+
+        time.Advance(TimeSpan.FromMinutes(8));
+        state.Mode = "transport-error";
+        var kept = await session.EnsureAccessAsync();
+
+        Assert.Equal(HonuaSceneAssetSessionStatus.Active, kept.Status);
+        Assert.Equal(1, kept.Generation);
+
+        var forcedEx = await Assert.ThrowsAsync<HonuaSceneException>(() => session.RefreshAccessAsync());
+        Assert.Equal("transport_failure", forcedEx.MachineCode);
+        Assert.True(forcedEx.Retryable);
+    }
+
+    [Fact]
+    public async Task ForcedRefresh_HttpError_PreservesFailureReceiptAndScrubsSecretToken()
+    {
+        var time = new MutableTimeProvider(BaseNow);
+        var state = new RefreshTestState();
+        var client = CreateClient(CreateTransportFailureRefreshHandler(time, state));
+        var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+        using var session = client.CreateAssetSession(
+            resolution,
+            resolution.Endpoints[0],
+            new HonuaSceneAssetSessionOptions { TimeProvider = time });
+        await session.EnsureAccessAsync();
+
+        state.Mode = "429-secret";
+        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.RefreshAccessAsync());
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, ex.StatusCode);
+        Assert.Equal(429, ex.FailureReceipt!.TransportStatus);
+        Assert.Equal(HonuaFailureKind.Throttled, ex.FailureKind);
+        Assert.Equal("RATE_LIMIT", ex.MachineCode);
+        Assert.True(ex.Retryable);
+        Assert.Equal(TimeSpan.FromSeconds(15), ex.RetryAfter);
+        Assert.DoesNotContain(SecretToken, ex.CorrelationId ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecretToken, Assert.Single(ex.FieldErrors).Message ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    private static RecordingHandler CreateTransportFailureRefreshHandler(MutableTimeProvider time, RefreshTestState state) => new((request, _) =>
+    {
+        if (request.Method == HttpMethod.Get)
+        {
+            return Task.FromResult(JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json")));
+        }
+
+        if (state.Mode == "transport-error")
+        {
+            throw new HttpRequestException("simulated transient socket drop");
+        }
+
+        if (state.Mode == "429-secret")
+        {
+            return Task.FromResult(CreateThrottledSecretResponse());
+        }
+
+        return Task.FromResult(JsonResponse(
+            BuildEnvelopeJson("protected-campus", SecretToken, time.GetUtcNow(), "/scenes/protected-campus/")));
+    });
+
+    private static HttpResponseMessage CreateThrottledSecretResponse()
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+        {
+            Content = new StringContent(
+                $$"""{"code":"RATE_LIMIT","correlationId":"corr-{{SecretToken}}","errors":[{"fieldId":"scope","message":"quota hit for {{SecretToken}}"}]}""",
+                Encoding.UTF8,
+                "application/json"),
+        };
+        response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(15));
+        response.Headers.Add("X-Request-Id", "req-scene-429");
+        return response;
     }
 
     private static HonuaSceneAssetSessionOptions DefaultSessionOptions(HttpMessageHandler assetHandler) => new()

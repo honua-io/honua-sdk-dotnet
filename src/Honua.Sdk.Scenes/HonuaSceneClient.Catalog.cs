@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes.Exceptions;
 
@@ -167,10 +168,12 @@ public sealed partial class HonuaSceneClient
 
         if (!response.IsSuccessStatusCode)
         {
+            var sanitizedBody = SanitizeErrorResponseBody(raw);
             throw new HonuaSceneException(
                 response.StatusCode,
                 $"Honua scene access-envelope request failed with status {(int)response.StatusCode} {response.ReasonPhrase}",
-                SanitizeErrorResponseBody(raw));
+                sanitizedBody)
+                .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, sanitizedBody));
         }
 
         try

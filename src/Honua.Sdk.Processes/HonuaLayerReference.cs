@@ -165,6 +165,12 @@ public sealed record HonuaLayerReference
             inputs["where"] = HonuaLayerDestination.SerializeString(Where);
         }
 
+        ApplyCrsInputs(inputs);
+        return inputs;
+    }
+
+    private void ApplyCrsInputs(Dictionary<string, JsonElement> inputs)
+    {
         if (Crs is not null)
         {
             inputs["sourceCrs"] = HonuaLayerDestination.SerializeString(Crs.Code);
@@ -174,17 +180,25 @@ public sealed record HonuaLayerReference
         {
             inputs["outSrid"] = HonuaLayerDestination.SerializeString(OutputCrs.ToSridString());
         }
-
-        return inputs;
     }
 
-    internal string ToOverlayUri() => Kind switch
+    internal string ToOverlayUri(string operationName = "Overlay or sink") => Kind switch
     {
         HonuaLayerReferenceKind.ArtifactRef when !string.IsNullOrWhiteSpace(ArtifactReference) => ArtifactReference,
         HonuaLayerReferenceKind.InlineGeoJson when !string.IsNullOrWhiteSpace(InlineGeoJson) => EncodeGeoJsonDataUri(InlineGeoJson),
-        _ => throw new InvalidOperationException(
-            $"Overlay or sink inputs require an InlineGeoJson or ArtifactRef layer reference; got '{Kind}'.")
+        _ => throw new ArgumentException(
+            $"{operationName} inputs require an InlineGeoJson or ArtifactRef layer reference; got '{Kind}'.")
     };
+
+    internal Dictionary<string, JsonElement> ToManagedInputs(string operationName)
+    {
+        var inputs = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+        {
+            ["input"] = HonuaLayerDestination.SerializeString(ToOverlayUri(operationName))
+        };
+        ApplyCrsInputs(inputs);
+        return inputs;
+    }
 
     internal static string EncodeGeoJsonDataUri(string rawGeoJson)
         => "data:application/geo+json;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(rawGeoJson));

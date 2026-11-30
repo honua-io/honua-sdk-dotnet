@@ -79,7 +79,36 @@ public sealed class HonuaGrpcTelemetryInterceptorTests
         Activity span = Assert.Single(activities, a => a.OperationName == "honua.grpc /geospatial.v1.FeatureService/QueryFeatures");
         Assert.Equal(ActivityStatusCode.Error, span.Status);
         Assert.Equal("Unavailable", span.GetTagItem("error.type"));
+        Assert.Equal("Unavailable", span.StatusDescription);
         Assert.Contains("Unavailable", errors);
+    }
+
+    [Fact]
+    public async Task AsyncUnaryCall_RpcErrorWithSensitiveDetail_DoesNotLeakDetailIntoSpanStatus()
+    {
+        const string secret = "Bearer secret-jwt-token-42";
+        List<Activity> activities = [];
+        using ActivityListener activityListener = CreateActivityListener(activities);
+
+        ClientInterceptorContext<string, string> context = new(UnaryMethod, "localhost", new CallOptions());
+        using AsyncUnaryCall<string> call = HonuaGrpcTelemetryInterceptor.Instance.AsyncUnaryCall(
+            "req",
+            context,
+            (_, _) => new AsyncUnaryCall<string>(
+                Task.FromException<string>(new RpcException(new Status(StatusCode.Unauthenticated, $"Rejected {secret} for alice@example.com"))),
+                Task.FromResult(new Metadata()),
+                () => new Status(StatusCode.Unauthenticated, $"Rejected {secret}"),
+                () => new Metadata(),
+                () => { }));
+
+        await Assert.ThrowsAsync<RpcException>(() => call.ResponseAsync);
+
+        Activity span = Assert.Single(activities, a => a.OperationName == "honua.grpc /geospatial.v1.FeatureService/QueryFeatures");
+        Assert.Equal(ActivityStatusCode.Error, span.Status);
+        Assert.Equal("Unauthenticated", span.GetTagItem("error.type"));
+        Assert.Equal("Unauthenticated", span.StatusDescription);
+        Assert.DoesNotContain(secret, span.StatusDescription ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("alice@example.com", span.StatusDescription ?? string.Empty, StringComparison.Ordinal);
     }
 
     [Fact]

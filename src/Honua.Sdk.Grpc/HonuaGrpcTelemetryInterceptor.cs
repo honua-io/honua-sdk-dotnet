@@ -131,7 +131,7 @@ internal sealed class HonuaGrpcTelemetryInterceptor : Interceptor
         if (status != StatusCode.Cancelled)
         {
             string errorType = error is RpcException ? statusName : error.GetType().Name;
-            HonuaTelemetry.RecordActivityError(activity, errorType, error.Message);
+            HonuaTelemetry.RecordActivityError(activity, errorType, errorType);
             HonuaTelemetry.RecordRequestError("grpc", errorType, statusName);
         }
 

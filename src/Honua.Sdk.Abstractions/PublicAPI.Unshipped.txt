@@ -558,3 +558,5 @@ override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.GetHashCode() -
 override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ToString() -> string!
 static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.operator !=(Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? right) -> bool
 static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.operator ==(Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint? right) -> bool
+override Honua.Sdk.Offline.Abstractions.ReplicaSyncException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.Offline.Abstractions.ReplicaSyncException.HttpStatus.get -> int?
