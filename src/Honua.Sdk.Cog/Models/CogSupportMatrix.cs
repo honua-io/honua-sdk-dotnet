@@ -250,10 +250,9 @@ public static class CogSupportMatrix
         CogMetadata metadata,
         CogTileOutputFormat format)
     {
-        var validJpeg = metadata.BitsPerSample == 8
-            && ((metadata.BandCount == 1 && metadata.PhotometricInterpretation is 0 or 1)
-                || (metadata.BandCount == 3 && metadata.PhotometricInterpretation is 2 or 6));
-        if (!validJpeg)
+        var isGrayscale = metadata.BandCount == 1 && metadata.PhotometricInterpretation is 0 or 1;
+        var isColor = metadata.BandCount == 3 && metadata.PhotometricInterpretation is 2 or 6;
+        if (metadata.BitsPerSample != 8 || (!isGrayscale && !isColor))
         {
             return Unsupported(
                 CogSupportDisposition.UnsupportedSampleLayout,

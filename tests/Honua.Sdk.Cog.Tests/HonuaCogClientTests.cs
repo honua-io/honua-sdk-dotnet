@@ -258,6 +258,27 @@ public sealed class HonuaCogClientTests
             client.GetCoverageStatisticsAsync(new RasterCoverageStatisticsRequest { Source = source }));
     }
 
+    [Theory]
+    [InlineData(RasterWindowFormat.GeoTiff)]
+    [InlineData(RasterWindowFormat.Png)]
+    [InlineData(RasterWindowFormat.Jpeg)]
+    public async Task RasterDataAdapter_ExplicitEncodedFormat_ThrowsNotSupportedException(RasterWindowFormat format)
+    {
+        using var handler = new DelegateHandler(_ => throw new InvalidOperationException("Should not issue Range requests."));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example.com") };
+        var client = CreateClient(http);
+        var source = new SpatialDataSource { DatasetId = "https://assets.example.com/dem.tif" };
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.ReadWindowAsync(new RasterWindowReadRequest
+        {
+            Source = source,
+            Extent = new FeatureBoundingBox { MinX = 100, MinY = 120, MaxX = 180, MaxY = 200 },
+            Width = 4,
+            Height = 4,
+            Format = format,
+        }));
+    }
+
     [Fact]
     public void AddHonuaCog_RegistersCogAndRasterDataInterfaces()
     {

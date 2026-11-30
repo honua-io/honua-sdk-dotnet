@@ -16,17 +16,17 @@ public sealed class FieldActorSessionClientTests
     {
         Uri? requested = null;
         string? authHeader = null;
-        using var handler = new StubHandler((req, _) =>
+        using var handler = new StubHandler(req =>
         {
             requested = req.RequestUri;
             authHeader = req.Headers.Authorization?.ToString();
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
                     """{"actorId":"portal:worker-7","personalActorId":"indiv-7"}""",
                     Encoding.UTF8,
                     "application/json"),
-            });
+            };
         });
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://field.example.com/pilot") };
         var fieldClient = new FieldActorSessionClient(http);
@@ -44,7 +44,7 @@ public sealed class FieldActorSessionClientTests
     [Fact]
     public async Task ResolveAsync_UnavailableOrMalformedEndpoint_ReturnsNullSoIndividualFeaturesAreWithheld()
     {
-        using var handler = new StubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+        using var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://field.example.com/pilot") };
         var fieldClient = new FieldActorSessionClient(http);
 
@@ -58,13 +58,13 @@ public sealed class FieldActorSessionClientTests
     [Fact]
     public async Task WorkTaskClient_GetActorSessionAsync_UsesSharedActorSessionClient()
     {
-        using var handler = new StubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        using var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(
                 """{"actorId":"user:inspector-1","personalActorId":null}""",
                 Encoding.UTF8,
                 "application/json"),
-        }));
+        });
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://field.example.com/honua/") };
         var taskClient = new WorkTaskClient(http);
 
@@ -75,10 +75,10 @@ public sealed class FieldActorSessionClientTests
         Assert.False(session.HasPersonalActor);
     }
 
-    private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> send)
         : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => send(request, cancellationToken);
+            => Task.FromResult(send(request));
     }
 }

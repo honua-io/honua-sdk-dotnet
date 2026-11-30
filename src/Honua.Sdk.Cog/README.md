@@ -41,3 +41,8 @@ var evaluation = cog.CheckSupport(metadata, CogTileOutputFormat.Png);
 
 - HTTP `501 Not Implemented` throws `HonuaCogUnsupportedCapabilityException` with `Disposition` and `Promotion` (`ProcessId = "raster.resample"`).
 - HTTP `413 Payload Too Large` and `429 Too Many Requests` throw `HonuaCogBudgetException` (deriving from `HonuaRasterBudgetException`) with typed budget diagnostics, `FailureReceipt`, and asynchronous promotion hints.
+
+## Optional server capability requirement
+
+- Managed tile serving (`IHonuaCogClient.GetTileAsync` against `GET api/v1/cloud-rasters/{id}/tiles/{tms}/{z}/{x}/{y}.{format}`) is an optional Pro-edition feature that requires the Honua Server capability `raster.cloud-cog-serving`. Because this package is opt-in and negotiated at runtime, it does not raise the base repository server capability floor in `release/sdk-capability-baseline.json`.
+- Direct HTTP Range sessions (`HonuaCogSession.Open(Uri)`) read any Range-capable COG endpoint directly without requiring Honua Server.

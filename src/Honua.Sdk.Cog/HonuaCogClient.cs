@@ -122,6 +122,14 @@ public sealed class HonuaCogClient : IHonuaCogClient
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.Format != RasterWindowFormat.ProviderDefault)
+        {
+            throw new NotSupportedException(
+                $"COG Range sessions return raw decoded samples ({RasterWindowFormat.ProviderDefault}); " +
+                $"format '{request.Format}' is not supported by ReadWindowAsync. " +
+                "Use GetTileAsync for server-encoded PNG/JPEG/WebP tiles or promote to raster.resample.");
+        }
+
         var cogUri = ResolveCogUri(request.Source);
         using var session = OpenRangeSessionForAdapter(cogUri);
         var window = await session.ReadWindowAsync(

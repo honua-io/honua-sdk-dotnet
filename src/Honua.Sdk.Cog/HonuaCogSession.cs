@@ -30,6 +30,7 @@ public sealed class HonuaCogSession : IDisposable
     private readonly IReadOnlyDictionary<string, string>? _headers;
     private readonly CogRangeLedgerTracker _tracker;
     private readonly string _defaultTileMatrixSet;
+    private readonly TimeSpan _timeout;
     private CogMetadata? _metadata;
 
     private HonuaCogSession(
@@ -45,6 +46,7 @@ public sealed class HonuaCogSession : IDisposable
         _headers = transport.Headers;
         _tracker = new CogRangeLedgerTracker(transport.Limits);
         _defaultTileMatrixSet = transport.TileMatrixSet;
+        _timeout = transport.Timeout;
     }
 
     private sealed record SessionTransport
@@ -60,6 +62,8 @@ public sealed class HonuaCogSession : IDisposable
         public required HonuaCogTransferLimits Limits { get; init; }
 
         public required string TileMatrixSet { get; init; }
+
+        public TimeSpan Timeout { get; init; } = System.Threading.Timeout.InfiniteTimeSpan;
     }
 
     /// <summary>Opens a lazy Range-bounded session against an HTTP(S) Cloud-Optimized GeoTIFF URL.</summary>
@@ -84,6 +88,7 @@ public sealed class HonuaCogSession : IDisposable
                 Headers = cfg.Headers,
                 Limits = cfg.Limits,
                 TileMatrixSet = cfg.TileMatrixSet,
+                Timeout = cfg.Timeout,
             };
             return new HonuaCogSession(validated, null, transport);
         }
@@ -241,19 +246,37 @@ public sealed class HonuaCogSession : IDisposable
 
         var meta = _tracker.PrepareRange(range.Purpose, range.Offset, range.Length);
         using var request = BuildRangeRequest(_cogUri, meta, _headers);
+        using var timeoutCts = CreateRequestTimeoutSource(cancellationToken);
+        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
         try
         {
             using var response = await _httpClient
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
                 .ConfigureAwait(false);
-            await _tracker.ValidateResponseHeadAsync(meta, response, cancellationToken).ConfigureAwait(false);
-            var bytes = await ReadBoundedStreamAsync(meta, response, cancellationToken).ConfigureAwait(false);
+            await _tracker.ValidateResponseHeadAsync(meta, response, effectiveToken).ConfigureAwait(false);
+            var bytes = await ReadBoundedStreamAsync(meta, response, effectiveToken).ConfigureAwait(false);
             return _tracker.RecordResponseBody(meta, response, bytes);
+        }
+        catch (OperationCanceledException ex) when (timeoutCts is not null && !cancellationToken.IsCancellationRequested)
+        {
+            throw new HonuaTransportException("COG Range request timed out.", ex);
         }
         catch (HttpRequestException ex)
         {
             throw new HonuaTransportException("COG Range request failed.", ex, (int?)ex.StatusCode);
         }
+    }
+
+    private CancellationTokenSource? CreateRequestTimeoutSource(CancellationToken cancellationToken)
+    {
+        if (_timeout == Timeout.InfiniteTimeSpan || _timeout <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        linked.CancelAfter(_timeout);
+        return linked;
     }
 
     private async Task<byte[]> ReadBoundedStreamAsync(

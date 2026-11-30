@@ -101,9 +101,8 @@ public sealed class HonuaAgentSafetyViolation : HonuaException
 {
     /// <summary>Initializes a new <see cref="HonuaAgentSafetyViolation"/> from structured violation details.</summary>
     public HonuaAgentSafetyViolation(HonuaSafetyViolationInfo info)
-        : base(info?.Message ?? "Agent safety policy violation.")
+        : base((info ?? throw new ArgumentNullException(nameof(info))).Message)
     {
-        ArgumentNullException.ThrowIfNull(info);
         Info = info;
         ViolationCode = info.ViolationCode;
         Code = info.ViolationCode.ToCanonicalCode();

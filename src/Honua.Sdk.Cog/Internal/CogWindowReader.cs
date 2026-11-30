@@ -269,7 +269,11 @@ internal static class CogWindowReader
             throw new HonuaCogException("unsupported-extent", "COG lacks georeferencing or tiled overviews.");
         }
 
-        if (gt.RotationX != 0.0 || gt.RotationY != 0.0 || gt.PixelWidth == 0.0 || gt.PixelHeight == 0.0)
+        const double epsilon = 1e-12;
+        if (Math.Abs(gt.RotationX) > epsilon
+            || Math.Abs(gt.RotationY) > epsilon
+            || Math.Abs(gt.PixelWidth) <= epsilon
+            || Math.Abs(gt.PixelHeight) <= epsilon)
         {
             throw new HonuaCogException("unsupported-extent", "Rotated or degenerate COG geotransforms are not supported.");
         }

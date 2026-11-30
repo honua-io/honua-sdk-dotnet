@@ -55,27 +55,37 @@ internal sealed partial class CogRangeLedgerTracker
                 $"Requested range ({length} bytes) exceeds MaxRangeBytes ({Limits.MaxRangeBytes}).");
         }
 
-        if (string.Equals(purpose, "metadata", StringComparison.Ordinal) && _metadataRequests >= Limits.MaxMetadataRequests)
+        var isMetadata = string.Equals(purpose, "metadata", StringComparison.Ordinal);
+        var isWindow = string.Equals(purpose, "window", StringComparison.Ordinal);
+        if (isMetadata && _metadataRequests >= Limits.MaxMetadataRequests)
         {
             throw new HonuaCogException("request-limit-exceeded", "Metadata range request limit exceeded.");
         }
 
-        if (string.Equals(purpose, "window", StringComparison.Ordinal) && _windowRequests >= Limits.MaxWindowRequests)
+        if (isWindow && _windowRequests >= Limits.MaxWindowRequests)
         {
             throw new HonuaCogException("request-limit-exceeded", "Window range request limit exceeded.");
         }
 
-        if (_metadataBytes + _windowBytes >= Limits.MaxTotalBytes)
+        var remainingTotal = Limits.MaxTotalBytes - (_metadataBytes + _windowBytes);
+        var remainingPurpose = isMetadata
+            ? Limits.MaxMetadataBytes - _metadataBytes
+            : isWindow
+                ? Limits.MaxWindowBytes - _windowBytes
+                : remainingTotal;
+        var remaining = Math.Min(remainingTotal, remainingPurpose);
+        if (remaining <= 0 || (!isMetadata && length > remaining))
         {
-            throw new HonuaCogException("byte-limit-exceeded", "Total COG byte transfer limit exceeded.");
+            throw new HonuaCogException("byte-limit-exceeded", "COG byte transfer budget exceeded.");
         }
 
+        var effectiveLength = isMetadata ? Math.Min(length, remaining) : length;
         return new CogRangeRequestMeta
         {
             Sequence = _records.Count + 1,
             Purpose = purpose,
             Offset = offset,
-            Length = length,
+            Length = effectiveLength,
         };
     }
 

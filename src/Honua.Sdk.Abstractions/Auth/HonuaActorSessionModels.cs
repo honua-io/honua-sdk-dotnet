@@ -80,9 +80,8 @@ public sealed class HonuaActorSessionApiException : HonuaException
 {
     /// <summary>Initializes a new <see cref="HonuaActorSessionApiException"/> from a classified lookup failure.</summary>
     public HonuaActorSessionApiException(HonuaActorSessionOutcome outcome, Exception? innerException = null)
-        : base(outcome?.Message ?? "Failed to resolve the authenticated actor session.", innerException)
+        : base((outcome ?? throw new ArgumentNullException(nameof(outcome))).Message ?? "Failed to resolve the authenticated actor session.", innerException)
     {
-        ArgumentNullException.ThrowIfNull(outcome);
         Status = outcome.Status;
         HttpStatus = outcome.HttpStatus;
         FailureReceipt = outcome.FailureReceipt ?? BuildFallbackReceipt(outcome);

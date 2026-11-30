@@ -220,16 +220,11 @@ public sealed class HonuaAgentSafetyPolicy
             return null;
         }
 
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in AllowedOrigins)
-        {
-            if (Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri))
-            {
-                set.Add(HonuaOriginGuard.NormalizeOrigin(uri));
-            }
-        }
-
-        return set;
+        var normalized = AllowedOrigins
+            .Select(static raw => Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri) ? HonuaOriginGuard.NormalizeOrigin(uri) : null)
+            .Where(static origin => origin is not null)
+            .Select(static origin => origin!);
+        return new HashSet<string>(normalized, StringComparer.OrdinalIgnoreCase);
     }
 
     private void CheckSchemeAndNetwork(OriginValidationContext ctx)

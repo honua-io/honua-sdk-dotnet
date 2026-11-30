@@ -41,6 +41,8 @@ public sealed record HonuaCogErrorDetails
     Justification = "COG failures require a stable machine error code and message.")]
 public class HonuaCogException : HonuaException
 {
+    private readonly HonuaFailureReceipt? _failureReceipt;
+
     /// <summary>Initializes a new <see cref="HonuaCogException"/> with a machine code, message, and optional details.</summary>
     public HonuaCogException(string errorCode, string message, HonuaCogErrorDetails? details = null)
         : base(message, details?.InnerException)
@@ -52,7 +54,7 @@ public class HonuaCogException : HonuaException
         ProblemType = details?.ProblemType;
         ProblemTitle = details?.ProblemTitle;
         ProblemDetail = details?.ProblemDetail;
-        FailureReceipt = details?.FailureReceipt ?? BuildLocalReceipt(errorCode, details?.StatusCode);
+        _failureReceipt = details?.FailureReceipt ?? BuildLocalReceipt(errorCode, details?.StatusCode);
     }
 
     /// <summary>Stable machine-readable COG error code.</summary>
@@ -77,7 +79,7 @@ public class HonuaCogException : HonuaException
     public string? ProblemDetail { get; }
 
     /// <summary>Normalized machine failure receipt.</summary>
-    public override HonuaFailureReceipt? FailureReceipt { get; }
+    public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
 
     /// <summary>RFC 7807 problem details synthesized from this failure.</summary>
     public override HonuaProblemDetails? ProblemDetails =>
@@ -120,9 +122,8 @@ public sealed class HonuaCogUnsupportedCapabilityException : HonuaCogException
         string errorCode,
         string message,
         HonuaCogUnsupportedDetails details)
-        : base(errorCode, message, details?.ErrorDetails)
+        : base(errorCode, message, (details ?? throw new ArgumentNullException(nameof(details))).ErrorDetails)
     {
-        ArgumentNullException.ThrowIfNull(details);
         Disposition = details.Disposition;
         Promotion = details.Promotion;
     }

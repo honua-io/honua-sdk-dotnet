@@ -4,6 +4,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Headers;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Models;
 using Xunit;
@@ -201,6 +202,100 @@ public sealed class HonuaCogSessionTests
             HonuaCogSession.Open(
                 new Uri("http://assets.example.com/dem.tif"),
                 new HonuaCogSessionOptions { Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer secret" } }));
+    }
+
+    [Fact]
+    public async Task InspectAsync_TightTotalByteBudget_CapsRangeRequestBeforeTransfer()
+    {
+        var cogBytes = SyntheticCogBuilder.Build(new SyntheticCogSpec { Compression = 1 });
+        using var handler = new RangeCogHttpHandler(cogBytes);
+        using var http = new HttpClient(handler);
+        using var session = HonuaCogSession.Open(
+            new Uri("https://assets.example.com/dem.tif"),
+            new HonuaCogSessionOptions
+            {
+                HttpClient = http,
+                Limits = new HonuaCogTransferLimits { MaxTotalBytes = 128, MaxMetadataBytes = 128 },
+            });
+
+        var ex = await Assert.ThrowsAsync<HonuaCogException>(() => session.InspectAsync());
+        Assert.Equal("byte-limit-exceeded", ex.ErrorCode);
+        Assert.Single(handler.ObservedRanges);
+        Assert.Equal("bytes=0-127", handler.ObservedRanges[0]?.ToString());
+        Assert.True(session.GetTransferLedger().BytesFetched <= 128);
+    }
+
+    [Fact]
+    public async Task ReadWindowAsync_TileExceedingWindowByteBudget_RejectsBeforeHttpCall()
+    {
+        var cogBytes = SyntheticCogBuilder.Build(new SyntheticCogSpec { Compression = 1 });
+        using var handler = new RangeCogHttpHandler(cogBytes);
+        using var http = new HttpClient(handler);
+        using var session = HonuaCogSession.Open(
+            new Uri("https://assets.example.com/dem.tif"),
+            new HonuaCogSessionOptions
+            {
+                HttpClient = http,
+                Limits = new HonuaCogTransferLimits { MaxWindowBytes = 4 },
+            });
+
+        await session.InspectAsync();
+        var callsAfterInspect = handler.ObservedRanges.Count;
+
+        var ex = await Assert.ThrowsAsync<HonuaCogException>(() => session.ReadWindowAsync(new CogWindowRequest
+        {
+            Bounds = new CogBounds { MinX = 100, MinY = 120, MaxX = 180, MaxY = 200 },
+            Width = 4,
+            Height = 4,
+        }));
+        Assert.Equal("byte-limit-exceeded", ex.ErrorCode);
+        Assert.Equal(callsAfterInspect, handler.ObservedRanges.Count);
+    }
+
+    [Fact]
+    public async Task InspectAsync_StalledResponseBody_HonorsSessionTimeout()
+    {
+        using var handler = new DelegateHandler(_ =>
+        {
+            var content = new StreamContent(new StallingStream());
+            content.Headers.TryAddWithoutValidation("Content-Range", "bytes 0-127/1024");
+            return new HttpResponseMessage(HttpStatusCode.PartialContent)
+            {
+                Content = content,
+                Headers = { ETag = new EntityTagHeaderValue("\"stall-v1\"") },
+            };
+        });
+        using var http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        using var session = HonuaCogSession.Open(
+            new Uri("https://assets.example.com/dem.tif"),
+            new HonuaCogSessionOptions
+            {
+                HttpClient = http,
+                Timeout = TimeSpan.FromMilliseconds(100),
+            });
+
+        var ex = await Assert.ThrowsAsync<HonuaTransportException>(() => session.InspectAsync());
+        Assert.Contains("timed out", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class StallingStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => 128;
+        public override long Position { get; set; }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
     }
 
     private sealed class DelegateHandler(Func<HttpRequestMessage, HttpResponseMessage> send)

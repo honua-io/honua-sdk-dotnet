@@ -275,15 +275,18 @@ internal sealed class RangeCogHttpHandler : HttpMessageHandler
     public List<RangeHeaderValue?> ObservedRanges { get; } = [];
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => Task.FromResult(BuildRangeResponse(request));
+
+    private HttpResponseMessage BuildRangeResponse(HttpRequestMessage request)
     {
         ObservedRanges.Add(request.Headers.Range);
         var item = request.Headers.Range?.Ranges.FirstOrDefault();
         if (item is null || item.From is not { } from)
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new ByteArrayContent(_data),
-            });
+            };
         }
 
         var start = Math.Min(from, _data.Length - 1);
@@ -292,12 +295,12 @@ internal sealed class RangeCogHttpHandler : HttpMessageHandler
         var slice = new byte[length];
         Buffer.BlockCopy(_data, (int)start, slice, 0, length);
 
-        var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+        var content = new ByteArrayContent(slice);
+        content.Headers.ContentRange = new ContentRangeHeaderValue(start, end, _data.Length);
+        return new HttpResponseMessage(HttpStatusCode.PartialContent)
         {
-            Content = new ByteArrayContent(slice),
+            Content = content,
+            Headers = { ETag = EntityTagHeaderValue.Parse(_etag) },
         };
-        response.Headers.ETag = EntityTagHeaderValue.Parse(_etag);
-        response.Content.Headers.ContentRange = new ContentRangeHeaderValue(start, end, _data.Length);
-        return Task.FromResult(response);
     }
 }
