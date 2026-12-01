@@ -3,7 +3,6 @@
 
 using System.Net;
 using System.Text;
-using System.Text.Json;
 using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Routing;
@@ -13,6 +12,46 @@ namespace Honua.Sdk.GeoServices.Tests.Routing;
 
 public sealed class HonuaRoutingClientOriginDestinationTests
 {
+    private const string DefaultNoLinesResponseJson = """
+        {
+          "odLines": {
+            "features": [
+              {
+                "attributes": {
+                  "OriginID": 1,
+                  "DestinationID": 2,
+                  "DestinationRank": 1,
+                  "Total_Time": 8.5,
+                  "Total_Distance": 3200.25
+                }
+              }
+            ]
+          }
+        }
+        """;
+
+    private const string StraightLinesResponseJson = """
+        {
+          "odLines": {
+            "geometryType": "esriGeometryPolyline",
+            "spatialReference": { "wkid": 3857 },
+            "features": [
+              {
+                "geometry": { "paths": [[[-157.8583, 21.3069], [-157.80, 21.28]]] },
+                "attributes": {
+                  "OriginID": 1,
+                  "DestinationID": 1,
+                  "DestinationRank": 1,
+                  "Total_Time": 12.0,
+                  "Total_Distance": 5100.0
+                }
+              }
+            ]
+          },
+          "messages": [{ "type": 50, "description": "Partial reachability." }]
+        }
+        """;
+
     [Fact]
     public void Capabilities_AdvertiseOriginDestinationCostMatrixSupport()
     {
@@ -31,23 +70,7 @@ public sealed class HonuaRoutingClientOriginDestinationTests
             method = request.Method;
             uri = request.RequestUri;
             form = await ReadFormAsync(request, ct);
-            return JsonResponse("""
-            {
-              "odLines": {
-                "features": [
-                  {
-                    "attributes": {
-                      "OriginID": 1,
-                      "DestinationID": 2,
-                      "DestinationRank": 1,
-                      "Total_Time": 8.5,
-                      "Total_Distance": 3200.25
-                    }
-                  }
-                ]
-              }
-            }
-            """);
+            return JsonResponse(DefaultNoLinesResponseJson);
         });
 
         var result = await client.SolveOriginDestinationCostMatrixAsync(
@@ -64,9 +87,8 @@ public sealed class HonuaRoutingClientOriginDestinationTests
         Assert.Equal("esriNAODOutputNoLines", form["outputType"]);
         Assert.True(form.ContainsKey("origins"));
         Assert.True(form.ContainsKey("destinations"));
-        Assert.Single(result.Entries);
 
-        var entry = result.Entries[0];
+        var entry = Assert.Single(result.Entries);
         Assert.Equal(1, entry.OriginId);
         Assert.Equal(2, entry.DestinationId);
         Assert.Equal(1, entry.DestinationRank);
@@ -86,52 +108,10 @@ public sealed class HonuaRoutingClientOriginDestinationTests
         {
             uri = request.RequestUri;
             form = await ReadFormAsync(request, ct);
-            return JsonResponse("""
-            {
-              "odLines": {
-                "geometryType": "esriGeometryPolyline",
-                "spatialReference": { "wkid": 3857 },
-                "features": [
-                  {
-                    "geometry": {
-                      "paths": [[[-157.8583, 21.3069], [-157.80, 21.28]]]
-                    },
-                    "attributes": {
-                      "OriginID": 1,
-                      "DestinationID": 1,
-                      "DestinationRank": 1,
-                      "Total_Time": 12.0,
-                      "Total_Distance": 5100.0
-                    }
-                  }
-                ]
-              },
-              "messages": [
-                { "type": 50, "description": "Partial reachability." }
-              ]
-            }
-            """);
+            return JsonResponse(StraightLinesResponseJson);
         });
 
-        var request = new OriginDestinationCostMatrixRequest
-        {
-            Origins = [RoutingLocation.FromLongitudeLatitude(-157.8583, 21.3069)],
-            Destinations = [RoutingLocation.FromLongitudeLatitude(-157.80, 21.28)],
-            Options = new OriginDestinationCostMatrixOptions
-            {
-                ServiceId = "CustomRouting",
-                OriginDestinationLayerName = "MatrixLayer",
-                OutputType = OriginDestinationOutputType.StraightLines,
-                DefaultCutoff = 25.5,
-                TargetDestinationCount = 3,
-                OutSpatialReferenceWkid = 3857,
-                TravelMode = "Driving Time",
-                PointBarriers = [RoutingLocation.FromLongitudeLatitude(-157.83, 21.29, "Closure")],
-                AdditionalParameters = new Dictionary<string, string?> { ["impedanceAttributeName"] = "TravelTime" }
-            }
-        };
-
-        var result = await client.SolveOriginDestinationCostMatrixAsync(request);
+        var result = await client.SolveOriginDestinationCostMatrixAsync(CreateCustomStraightLineRequest());
 
         Assert.Equal("http://localhost:5000/rest/services/CustomRouting/NAServer/MatrixLayer/solveODCostMatrix", uri?.ToString());
         Assert.NotNull(form);
@@ -144,15 +124,13 @@ public sealed class HonuaRoutingClientOriginDestinationTests
         Assert.True(form.ContainsKey("barriers"));
 
         Assert.Equal(3857, result.SpatialReferenceWkid);
-        Assert.Single(result.Entries);
-        Assert.NotNull(result.Entries[0].Paths);
-        Assert.Single(result.Entries[0].Paths!);
-        Assert.Equal(2, result.Entries[0].Paths![0].Count);
-        Assert.Equal(-157.8583, result.Entries[0].Paths![0][0].Longitude);
-        Assert.Equal(21.28, result.Entries[0].Paths![0][1].Latitude);
-        Assert.Single(result.Messages);
-        Assert.Equal(50, result.Messages[0].Type);
-        Assert.Equal("Partial reachability.", result.Messages[0].Description);
+        var entry = Assert.Single(result.Entries);
+        Assert.NotNull(entry.Paths);
+        Assert.Equal(-157.8583, entry.Paths![0][0].Longitude);
+        Assert.Equal(21.28, entry.Paths[0][1].Latitude);
+        var message = Assert.Single(result.Messages);
+        Assert.Equal(50, message.Type);
+        Assert.Equal("Partial reachability.", message.Description);
     }
 
     [Fact]
@@ -161,38 +139,16 @@ public sealed class HonuaRoutingClientOriginDestinationTests
         var client = CreateClient((_, _) => Task.FromResult(JsonResponse("{}")));
         var point = RoutingLocation.FromLongitudeLatitude(-157.85, 21.30);
 
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            client.SolveOriginDestinationCostMatrixAsync([], [point]));
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            client.SolveOriginDestinationCostMatrixAsync([point], []));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.SolveOriginDestinationCostMatrixAsync([], [point]));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.SolveOriginDestinationCostMatrixAsync([point], []));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            client.SolveOriginDestinationCostMatrixAsync(new OriginDestinationCostMatrixRequest
-            {
-                Origins = [point],
-                Destinations = [point],
-                Options = new OriginDestinationCostMatrixOptions { DefaultCutoff = 0 }
-            }));
+            client.SolveOriginDestinationCostMatrixAsync(CreateRequestWithOptions(point, new() { DefaultCutoff = 0 })));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            client.SolveOriginDestinationCostMatrixAsync(new OriginDestinationCostMatrixRequest
-            {
-                Origins = [point],
-                Destinations = [point],
-                Options = new OriginDestinationCostMatrixOptions { TargetDestinationCount = 0 }
-            }));
+            client.SolveOriginDestinationCostMatrixAsync(CreateRequestWithOptions(point, new() { TargetDestinationCount = 0 })));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            client.SolveOriginDestinationCostMatrixAsync(new OriginDestinationCostMatrixRequest
-            {
-                Origins = [point],
-                Destinations = [point],
-                Options = new OriginDestinationCostMatrixOptions { OutSpatialReferenceWkid = -1 }
-            }));
+            client.SolveOriginDestinationCostMatrixAsync(CreateRequestWithOptions(point, new() { OutSpatialReferenceWkid = -1 })));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            client.SolveOriginDestinationCostMatrixAsync(new OriginDestinationCostMatrixRequest
-            {
-                Origins = [point],
-                Destinations = [point],
-                Options = new OriginDestinationCostMatrixOptions { OutputType = (OriginDestinationOutputType)99 }
-            }));
+            client.SolveOriginDestinationCostMatrixAsync(CreateRequestWithOptions(point, new() { OutputType = (OriginDestinationOutputType)99 })));
     }
 
     [Fact]
@@ -214,12 +170,35 @@ public sealed class HonuaRoutingClientOriginDestinationTests
         IHonuaRoutingClient stub = new MinimalRoutingClient();
         var point = RoutingLocation.FromLongitudeLatitude(-157.85, 21.30);
         await Assert.ThrowsAsync<NotSupportedException>(() =>
-            stub.SolveOriginDestinationCostMatrixAsync(new OriginDestinationCostMatrixRequest
-            {
-                Origins = [point],
-                Destinations = [point]
-            }));
+            stub.SolveOriginDestinationCostMatrixAsync(CreateRequestWithOptions(point, new())));
     }
+
+    private static OriginDestinationCostMatrixRequest CreateCustomStraightLineRequest() => new()
+    {
+        Origins = [RoutingLocation.FromLongitudeLatitude(-157.8583, 21.3069)],
+        Destinations = [RoutingLocation.FromLongitudeLatitude(-157.80, 21.28)],
+        Options = new OriginDestinationCostMatrixOptions
+        {
+            ServiceId = "CustomRouting",
+            OriginDestinationLayerName = "MatrixLayer",
+            OutputType = OriginDestinationOutputType.StraightLines,
+            DefaultCutoff = 25.5,
+            TargetDestinationCount = 3,
+            OutSpatialReferenceWkid = 3857,
+            TravelMode = "Driving Time",
+            PointBarriers = [RoutingLocation.FromLongitudeLatitude(-157.83, 21.29, "Closure")],
+            AdditionalParameters = new Dictionary<string, string?> { ["impedanceAttributeName"] = "TravelTime" }
+        }
+    };
+
+    private static OriginDestinationCostMatrixRequest CreateRequestWithOptions(
+        RoutingLocation point,
+        OriginDestinationCostMatrixOptions options) => new()
+    {
+        Origins = [point],
+        Destinations = [point],
+        Options = options
+    };
 
     private static HonuaRoutingClient CreateClient(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
     {

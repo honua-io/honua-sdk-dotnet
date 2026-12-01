@@ -128,7 +128,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
             inputs["caseFields"] = HonuaLayerDestination.SerializeString(caseFields);
         }
 
-        if (FormatSemicolonList(options.Statistics) is { } statistics)
+        if (HonuaLayerReference.FormatFieldList(options.Statistics, ";") is { } statistics)
         {
             inputs["statistics"] = HonuaLayerDestination.SerializeString(statistics);
         }
@@ -278,19 +278,5 @@ public static partial class HonuaGeoprocessingFluentExtensions
         }
 
         return value.ToString("G17", CultureInfo.InvariantCulture);
-    }
-
-    private static string? FormatSemicolonList(IReadOnlyList<string>? items)
-    {
-        if (items is null || items.Count == 0)
-        {
-            return null;
-        }
-
-        var cleaned = items
-            .Where(item => !string.IsNullOrWhiteSpace(item))
-            .Select(item => item.Trim())
-            .ToArray();
-        return cleaned.Length > 0 ? string.Join(";", cleaned) : null;
     }
 }

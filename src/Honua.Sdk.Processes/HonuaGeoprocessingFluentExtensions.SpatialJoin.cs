@@ -173,7 +173,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
             inputs["predicate"] = HonuaLayerDestination.SerializeString(predicate);
         }
 
-        if (FormatSemicolonList(request.Statistics) is { } statistics)
+        if (HonuaLayerReference.FormatFieldList(request.Statistics, ";") is { } statistics)
         {
             inputs["statistics"] = HonuaLayerDestination.SerializeString(statistics);
         }
