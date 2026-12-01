@@ -176,3 +176,302 @@ static Microsoft.Extensions.DependencyInjection.HonuaCoveragesServiceCollectionE
 static Microsoft.Extensions.DependencyInjection.HonuaCoveragesServiceCollectionExtensions.AddHonuaCoverages(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Coverages.HonuaCoveragesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaCoveragesServiceCollectionExtensions.AddHonuaWcs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaCoveragesServiceCollectionExtensions.AddHonuaWcs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Honua.Sdk.Coverages.Extensions.TerrainServiceCollectionExtensions
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClient
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClient.GetQuantizedMeshHeaderAsync(string! datasetId, Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest! tile, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader!>!
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClient.GetQuantizedMeshMetadataAsync(string! datasetId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse!>!
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClient.GetQuantizedMeshTileAsync(string! datasetId, Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest! tile, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.TerrainTileResponse!>!
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClient.GetTerrainRgbMetadataAsync(string! datasetId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse!>!
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClient.GetTerrainRgbTileAsync(string! datasetId, Honua.Sdk.Coverages.Terrain.TerrainTileRequest tile, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.TerrainTileResponse!>!
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClient.HonuaTerrainClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions? options = null) -> void
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClient.HonuaTerrainClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions!>! options) -> void
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions.HonuaTerrainClientOptions() -> void
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions.MaxTileBytes.get -> long
+Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions.MaxTileBytes.set -> void
+Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient
+Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetQuantizedMeshHeaderAsync(string! datasetId, Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest! tile, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader!>!
+Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetQuantizedMeshMetadataAsync(string! datasetId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse!>!
+Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetQuantizedMeshTileAsync(string! datasetId, Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest! tile, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.TerrainTileResponse!>!
+Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetTerrainRgbMetadataAsync(string! datasetId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse!>!
+Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetTerrainRgbTileAsync(string! datasetId, Honua.Sdk.Coverages.Terrain.TerrainTileRequest tile, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Coverages.Terrain.TerrainTileResponse!>!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.<Clone>$() -> Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.BoundingSphereCenterX.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.BoundingSphereCenterX.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.BoundingSphereCenterY.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.BoundingSphereCenterY.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.BoundingSphereCenterZ.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.BoundingSphereCenterZ.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.BoundingSphereRadius.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.BoundingSphereRadius.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.CenterX.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.CenterX.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.CenterY.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.CenterY.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.CenterZ.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.CenterZ.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.Equals(Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader? other) -> bool
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.HorizonOcclusionPointX.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.HorizonOcclusionPointX.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.HorizonOcclusionPointY.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.HorizonOcclusionPointY.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.HorizonOcclusionPointZ.get -> double
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.HorizonOcclusionPointZ.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.MaximumHeight.get -> float
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.MaximumHeight.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.MinimumHeight.get -> float
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.MinimumHeight.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.QuantizedMeshHeader() -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Attribution.get -> string?
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Attribution.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Available.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange!>!>!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Available.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Bounds.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Bounds.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Capabilities.get -> Honua.Sdk.Coverages.Terrain.TerrainCapabilitiesMetadata!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Capabilities.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Coverage.get -> Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Coverage.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Description.get -> string?
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Description.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Extensions.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Format.get -> string!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Format.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata!>!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Links.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.MaxZoom.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.MaxZoom.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.MinZoom.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.MinZoom.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Name.get -> string?
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Name.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Projection.get -> string!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Projection.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.QuantizedMeshLayerMetadataResponse() -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Scheme.get -> string!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Scheme.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Source.get -> Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Source.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Supported.get -> bool
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Supported.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.TileJson.get -> string!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.TileJson.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Tiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Tiles.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.UnsupportedReasons.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.UnsupportedReasons.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Version.get -> string!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshLayerMetadataResponse.Version.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.EndX.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.EndX.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.EndY.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.EndY.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.QuantizedMeshTileRange() -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.StartX.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.StartX.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.StartY.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRange.StartY.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.<Clone>$() -> Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest!
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.Equals(Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest? other) -> bool
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.IncludeOctVertexNormals.get -> bool
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.IncludeOctVertexNormals.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.QuantizedMeshTileRequest() -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.X.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.X.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.Y.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.Y.init -> void
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.Z.get -> int
+Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.Z.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilitiesMetadata
+Honua.Sdk.Coverages.Terrain.TerrainCapabilitiesMetadata.QuantizedMesh.get -> Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus!
+Honua.Sdk.Coverages.Terrain.TerrainCapabilitiesMetadata.QuantizedMesh.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilitiesMetadata.TerrainCapabilitiesMetadata() -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilitiesMetadata.TerrainRgb.get -> Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus!
+Honua.Sdk.Coverages.Terrain.TerrainCapabilitiesMetadata.TerrainRgb.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Available.get -> bool
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Available.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Capability.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Capability.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Format.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Format.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Href.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Href.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Reasons.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Reasons.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Status.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.Status.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCapabilityStatus.TerrainCapabilityStatus() -> void
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.HasCoverage.get -> bool
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.HasCoverage.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.MaxZoom.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.MaxZoom.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.MinZoom.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.MinZoom.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.RasterCount.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.RasterCount.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.TerrainCoverageMetadata() -> void
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.Wgs84Bounds.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata.Wgs84Bounds.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainElevationDecoder
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.Formula.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.Formula.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.TerrainEncodingMetadata() -> void
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.TileSize.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.TileSize.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.Type.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.Type.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.Units.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata.Units.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.Srid.get -> int?
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.Srid.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.TerrainExtentMetadata() -> void
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.XMax.get -> double
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.XMax.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.XMin.get -> double
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.XMin.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.YMax.get -> double
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.YMax.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.YMin.get -> double
+Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata.YMin.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Format.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Format.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Href.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Href.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Rel.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Rel.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.TerrainLinkMetadata() -> void
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Title.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Title.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Type.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata.Type.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Attribution.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Attribution.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Bounds.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Bounds.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Capabilities.get -> Honua.Sdk.Coverages.Terrain.TerrainCapabilitiesMetadata!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Capabilities.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Center.get -> System.Collections.Generic.IReadOnlyList<double>?
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Center.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Coverage.get -> Honua.Sdk.Coverages.Terrain.TerrainCoverageMetadata!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Coverage.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Description.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Description.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Encoding.get -> Honua.Sdk.Coverages.Terrain.TerrainEncodingMetadata!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Encoding.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Format.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Format.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Coverages.Terrain.TerrainLinkMetadata!>!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Links.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.MaxZoom.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.MaxZoom.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.MinZoom.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.MinZoom.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Name.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Name.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.NoData.get -> Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.NoData.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Scheme.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Scheme.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Source.get -> Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Source.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Supported.get -> bool
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Supported.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.TerrainMetadataResponse() -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.TileJson.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.TileJson.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Tiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.Tiles.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.UnsupportedReasons.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Coverages.Terrain.TerrainMetadataResponse.UnsupportedReasons.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.Semantics.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.Semantics.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.SourceNoDataValue.get -> double?
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.SourceNoDataValue.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.TerrainNoDataMetadata() -> void
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.TerrainRgbSentinel.get -> System.Collections.Generic.IReadOnlyList<int>!
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.TerrainRgbSentinel.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.TerrainRgbSentinelMeters.get -> double
+Honua.Sdk.Coverages.Terrain.TerrainNoDataMetadata.TerrainRgbSentinelMeters.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.BandCount.get -> int?
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.BandCount.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.DatasetId.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.DatasetId.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.LayerId.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.LayerId.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.PixelType.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.PixelType.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.RasterCount.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.RasterCount.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.RasterIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.RasterIds.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.SourceCrs.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.SourceCrs.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.SourceExtent.get -> Honua.Sdk.Coverages.Terrain.TerrainExtentMetadata?
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.SourceExtent.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.SourceSrid.get -> int?
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.SourceSrid.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.TerrainSourceMetadata() -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.VerticalDatum.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.VerticalDatum.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.VerticalUnit.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.VerticalUnit.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.VerticalUnitAssumption.get -> string!
+Honua.Sdk.Coverages.Terrain.TerrainSourceMetadata.VerticalUnitAssumption.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.Deconstruct(out int Z, out int X, out int Y) -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.Equals(Honua.Sdk.Coverages.Terrain.TerrainTileRequest other) -> bool
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.TerrainTileRequest() -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.TerrainTileRequest(int Z, int X, int Y) -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.X.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.X.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.Y.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.Y.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.Z.get -> int
+Honua.Sdk.Coverages.Terrain.TerrainTileRequest.Z.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.Bytes.get -> System.ReadOnlyMemory<byte>
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.Bytes.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.ContentEncoding.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.ContentEncoding.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.ContentType.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.ContentType.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.ETag.get -> string?
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.ETag.init -> void
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.IsGzipEncoded.get -> bool
+Honua.Sdk.Coverages.Terrain.TerrainTileResponse.TerrainTileResponse() -> void
+const Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions.DefaultMaxTileBytes = 33554432 -> long
+const Honua.Sdk.Coverages.Terrain.TerrainElevationDecoder.QuantizedMeshHeaderSize = 88 -> int
+const Honua.Sdk.Coverages.Terrain.TerrainElevationDecoder.TerrainRgbNoDataSentinelMeters = -10000 -> double
+override Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.GetHashCode() -> int
+override Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.ToString() -> string!
+override Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.GetHashCode() -> int
+override Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.ToString() -> string!
+override Honua.Sdk.Coverages.Terrain.TerrainTileRequest.GetHashCode() -> int
+static Honua.Sdk.Coverages.Extensions.TerrainServiceCollectionExtensions.AddHonuaTerrain(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.operator !=(Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader? left, Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader? right) -> bool
+static Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader.operator ==(Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader? left, Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader? right) -> bool
+static Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.operator !=(Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest? left, Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest? right) -> bool
+static Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest.operator ==(Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest? left, Honua.Sdk.Coverages.Terrain.QuantizedMeshTileRequest? right) -> bool
+static Honua.Sdk.Coverages.Terrain.TerrainElevationDecoder.DecodeTerrainRgbElevation(byte red, byte green, byte blue) -> double
+static Honua.Sdk.Coverages.Terrain.TerrainElevationDecoder.EncodeTerrainRgbElevation(double elevationMeters) -> (byte Red, byte Green, byte Blue)
+static Honua.Sdk.Coverages.Terrain.TerrainElevationDecoder.IsTerrainRgbNoData(byte red, byte green, byte blue) -> bool
+static Honua.Sdk.Coverages.Terrain.TerrainElevationDecoder.ReadQuantizedMeshHeader(System.ReadOnlySpan<byte> payload) -> Honua.Sdk.Coverages.Terrain.QuantizedMeshHeader!
+static Honua.Sdk.Coverages.Terrain.TerrainTileRequest.operator !=(Honua.Sdk.Coverages.Terrain.TerrainTileRequest left, Honua.Sdk.Coverages.Terrain.TerrainTileRequest right) -> bool
+static Honua.Sdk.Coverages.Terrain.TerrainTileRequest.operator ==(Honua.Sdk.Coverages.Terrain.TerrainTileRequest left, Honua.Sdk.Coverages.Terrain.TerrainTileRequest right) -> bool
+~override Honua.Sdk.Coverages.Terrain.TerrainTileRequest.Equals(object obj) -> bool
+~override Honua.Sdk.Coverages.Terrain.TerrainTileRequest.ToString() -> string
