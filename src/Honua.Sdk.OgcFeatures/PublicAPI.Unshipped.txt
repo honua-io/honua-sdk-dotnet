@@ -553,6 +553,7 @@ Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.MaxMetadataBytes.get -> long
 Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.MaxMetadataBytes.set -> void
 Honua.Sdk.OgcFeatures.Wms.HonuaWmsException
 Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.ExceptionCode.get -> string?
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.HonuaWmsException() -> void
 Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.HonuaWmsException(System.Net.HttpStatusCode statusCode, string! message, string? exceptionCode = null, string? responseBody = null, Honua.Sdk.Abstractions.HonuaFailureReceipt? failureReceipt = null) -> void
 Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.ResponseBody.get -> string?
 Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.StatusCode.get -> System.Net.HttpStatusCode
@@ -708,6 +709,7 @@ Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.MaxTileBytes.get -> long
 Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.MaxTileBytes.set -> void
 Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException
 Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.ExceptionCode.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.HonuaWmtsException() -> void
 Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.HonuaWmtsException(System.Net.HttpStatusCode statusCode, string! message, string? exceptionCode = null, string? locator = null, string? responseBody = null, Honua.Sdk.Abstractions.HonuaFailureReceipt? failureReceipt = null) -> void
 Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.Locator.get -> string?
 Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.ResponseBody.get -> string?

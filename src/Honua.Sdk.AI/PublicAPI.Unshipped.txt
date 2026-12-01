@@ -41,6 +41,7 @@ Honua.Sdk.AI.Mcp.HonuaMcpClientOptions.ProtocolVersion.get -> string!
 Honua.Sdk.AI.Mcp.HonuaMcpClientOptions.ProtocolVersion.set -> void
 Honua.Sdk.AI.Mcp.HonuaMcpException
 Honua.Sdk.AI.Mcp.HonuaMcpException.ErrorData.get -> System.Text.Json.JsonElement?
+Honua.Sdk.AI.Mcp.HonuaMcpException.HonuaMcpException() -> void
 Honua.Sdk.AI.Mcp.HonuaMcpException.HonuaMcpException(string! message, System.Net.HttpStatusCode? statusCode = null, int? jsonRpcErrorCode = null, System.Text.Json.JsonElement? errorData = null, Honua.Sdk.Abstractions.HonuaFailureReceipt? failureReceipt = null) -> void
 Honua.Sdk.AI.Mcp.HonuaMcpException.JsonRpcErrorCode.get -> int?
 Honua.Sdk.AI.Mcp.HonuaMcpException.StatusCode.get -> System.Net.HttpStatusCode?

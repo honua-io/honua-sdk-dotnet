@@ -204,8 +204,11 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
 
         if (rpc.Error is { } error)
         {
+            var errorMessage = string.IsNullOrWhiteSpace(error.Message)
+                ? $"MCP JSON-RPC call '{call.Method}' failed with code {error.Code}."
+                : error.Message;
             throw new HonuaMcpException(
-                error.Message ?? $"MCP JSON-RPC call '{call.Method}' failed with code {error.Code}.",
+                errorMessage,
                 response.StatusCode,
                 error.Code,
                 error.Data,
@@ -338,8 +341,11 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
             var rpc = JsonSerializer.Deserialize(payload, McpJsonContext.Default.McpJsonRpcResponseEnvelope);
             if (rpc?.Error is { } error)
             {
+                var errorMessage = string.IsNullOrWhiteSpace(error.Message)
+                    ? $"MCP request failed with JSON-RPC error {error.Code}."
+                    : error.Message;
                 throw new HonuaMcpException(
-                    error.Message ?? $"MCP request failed with JSON-RPC error {error.Code}.",
+                    errorMessage,
                     response.StatusCode,
                     error.Code,
                     error.Data,

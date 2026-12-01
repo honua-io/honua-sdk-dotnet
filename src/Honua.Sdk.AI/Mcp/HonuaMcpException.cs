@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
@@ -12,7 +13,13 @@ namespace Honua.Sdk.AI.Mcp;
 [SuppressMessage("Design", "CA1032:Implement standard exception constructors", Justification = "MCP exceptions carry HTTP status and/or JSON-RPC error metadata.")]
 public sealed class HonuaMcpException : HonuaException
 {
-    private readonly HonuaFailureReceipt? _failureReceipt;
+    private readonly HonuaFailureReceipt _failureReceipt;
+
+    /// <summary>Initializes a new <see cref="HonuaMcpException"/> with default error metadata.</summary>
+    public HonuaMcpException()
+        : this("MCP request failed.")
+    {
+    }
 
     /// <summary>Initializes a new <see cref="HonuaMcpException"/>.</summary>
     public HonuaMcpException(
@@ -26,7 +33,11 @@ public sealed class HonuaMcpException : HonuaException
         StatusCode = statusCode;
         JsonRpcErrorCode = jsonRpcErrorCode;
         ErrorData = errorData;
-        _failureReceipt = failureReceipt;
+        var code = jsonRpcErrorCode?.ToString(CultureInfo.InvariantCulture);
+        _failureReceipt = failureReceipt
+            ?? (statusCode.HasValue
+                ? HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode.Value, body: null, protocolCode: code)
+                : HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Unknown, code ?? "mcp_error"));
     }
 
     /// <summary>HTTP status code returned by the MCP endpoint, when available.</summary>

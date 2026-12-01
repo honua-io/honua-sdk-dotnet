@@ -11,7 +11,13 @@ namespace Honua.Sdk.OgcFeatures.Wms;
 [SuppressMessage("Design", "CA1032:Implement standard exception constructors", Justification = "WMS exceptions always carry HTTP status and optional OGC exception metadata.")]
 public sealed class HonuaWmsException : HonuaException
 {
-    private readonly HonuaFailureReceipt? _failureReceipt;
+    private readonly HonuaFailureReceipt _failureReceipt;
+
+    /// <summary>Initializes a new <see cref="HonuaWmsException"/> with default error metadata.</summary>
+    public HonuaWmsException()
+        : this(HttpStatusCode.InternalServerError, "WMS request failed.")
+    {
+    }
 
     /// <summary>Initializes a new <see cref="HonuaWmsException"/>.</summary>
     public HonuaWmsException(
@@ -25,7 +31,8 @@ public sealed class HonuaWmsException : HonuaException
         StatusCode = statusCode;
         ExceptionCode = exceptionCode;
         ResponseBody = responseBody;
-        _failureReceipt = failureReceipt;
+        _failureReceipt = failureReceipt
+            ?? HonuaFailureReceiptFactory.FromOwsStatus((int)statusCode, responseBody, exceptionCode);
     }
 
     /// <summary>HTTP status code returned by the WMS endpoint.</summary>

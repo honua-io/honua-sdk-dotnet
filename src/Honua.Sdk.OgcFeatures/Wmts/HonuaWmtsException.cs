@@ -11,7 +11,13 @@ namespace Honua.Sdk.OgcFeatures.Wmts;
 [SuppressMessage("Design", "CA1032:Implement standard exception constructors", Justification = "WMTS exceptions always carry HTTP status and optional OWS exception metadata.")]
 public sealed class HonuaWmtsException : HonuaException
 {
-    private readonly HonuaFailureReceipt? _failureReceipt;
+    private readonly HonuaFailureReceipt _failureReceipt;
+
+    /// <summary>Initializes a new <see cref="HonuaWmtsException"/> with default error metadata.</summary>
+    public HonuaWmtsException()
+        : this(HttpStatusCode.InternalServerError, "WMTS request failed.")
+    {
+    }
 
     /// <summary>Initializes a new <see cref="HonuaWmtsException"/>.</summary>
     public HonuaWmtsException(
@@ -27,7 +33,8 @@ public sealed class HonuaWmtsException : HonuaException
         ExceptionCode = exceptionCode;
         Locator = locator;
         ResponseBody = responseBody;
-        _failureReceipt = failureReceipt;
+        _failureReceipt = failureReceipt
+            ?? HonuaFailureReceiptFactory.FromOwsStatus((int)statusCode, responseBody, exceptionCode);
     }
 
     /// <summary>HTTP status code returned by the WMTS endpoint.</summary>
