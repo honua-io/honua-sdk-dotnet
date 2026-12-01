@@ -49,6 +49,7 @@ SERVER_REPOSITORY = "ghcr.io/honua-io/honua-server"
 NUGET_ORG = "https://api.nuget.org/v3/index.json"
 RELEASE_MANIFEST = "repos/honua-io/honua-release/contents/platform-manifest.yaml?ref=trunk"
 FIXTURE_PATH = "tests/seed/base-schema.sql"
+CANONICAL_QUERY_MAJOR_VERSION = 6
 PIN_FIELDS = (
     "sdkPackageId",
     "sdkPackageVersion",
@@ -144,6 +145,13 @@ def validate_identity(args: argparse.Namespace, pins: dict[str, Any]) -> None:
             raise ValueError("release fixture revision does not match the candidate pin")
 
 
+def _consumer_define_constants(pins: dict[str, Any]) -> str:
+    major_version = int(pins["sdkPackageVersion"].split(".", 1)[0])
+    if major_version < CANONICAL_QUERY_MAJOR_VERSION:
+        return "\n    <DefineConstants>$(DefineConstants);HONUA_SDK_PRE_6_0</DefineConstants>"
+    return ""
+
+
 def _write_consumer(directory: Path, pins: dict[str, Any]) -> Path:
     if directory.exists() and any(directory.iterdir()):
         raise ValueError(f"consumer directory must be clean: {directory}")
@@ -159,15 +167,7 @@ def _write_consumer(directory: Path, pins: dict[str, Any]) -> Path:
         f'    <Compile Include="{source}/*.cs" Link="{source.name}/%(Filename)%(Extension)" />'
         for source in sources
     )
-    major_version = int(pins["sdkPackageVersion"].split(".", 1)[0])
-    # Installed-package certification compiles trunk's test sources against the pinned
-    # published NuGet package. Define HONUA_SDK_PRE_6_0 while the pin precedes 6.0 so
-    # tests can address renamed 6.0 query properties without breaking until 6.0 ships.
-    define_constants = (
-        "\n    <DefineConstants>$(DefineConstants);HONUA_SDK_PRE_6_0</DefineConstants>"
-        if major_version < 6
-        else ""
-    )
+    define_constants = _consumer_define_constants(pins)
     project.write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
