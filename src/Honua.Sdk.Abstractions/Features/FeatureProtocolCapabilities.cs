@@ -14,11 +14,12 @@ public static class FeatureProtocolCapabilities
             [FeatureProtocolIds.Grpc] =
             [
                 FeatureCapabilities.Query,
-                FeatureCapabilities.QueryAggregate,
                 FeatureCapabilities.QueryExtent,
                 FeatureCapabilities.QueryObjectIds,
                 FeatureCapabilities.ApplyEdits,
-                FeatureCapabilities.Stream
+                FeatureCapabilities.Stream,
+                FeatureCapabilities.QueryRelated,
+                FeatureCapabilities.Attachments
             ],
             [FeatureProtocolIds.GeoServicesFeatureService] =
             [

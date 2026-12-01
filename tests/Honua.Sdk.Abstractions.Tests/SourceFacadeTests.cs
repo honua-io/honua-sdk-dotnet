@@ -40,6 +40,24 @@ public sealed class SourceFacadeTests
     }
 
     [Fact]
+    public void DefaultsFor_Grpc_MatchesCanonicalSevenCapabilities()
+    {
+        var grpc = FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Grpc);
+
+        Assert.Equal(
+            [
+                FeatureCapabilities.Query,
+                FeatureCapabilities.QueryExtent,
+                FeatureCapabilities.QueryObjectIds,
+                FeatureCapabilities.ApplyEdits,
+                FeatureCapabilities.Stream,
+                FeatureCapabilities.QueryRelated,
+                FeatureCapabilities.Attachments,
+            ],
+            grpc);
+    }
+
+    [Fact]
     public void Contains_NormalizesCapabilitySpelling()
     {
         Assert.True(FeatureCapabilities.Contains(["Query Object IDs"], FeatureCapabilities.QueryObjectIds));

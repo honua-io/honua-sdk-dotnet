@@ -325,6 +325,30 @@ public sealed class HonuaPortalFeatureServiceTests
     }
 
     [Fact]
+    public void AddHonuaPortal_ClientLifetimeMatchesScopedTokenStoreUnderScopeValidation()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaPortal(o =>
+        {
+            o.BaseAddress = new Uri("https://honua.example/sharing/rest");
+            o.EnableRetry = false;
+            o.PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler(_ => Task.FromResult(HonuaPortalClientTests.JsonResponse("{}")));
+        });
+
+        Assert.All(
+            services.Where(d => d.ServiceType == typeof(IHonuaPortalClient) || d.ServiceType == typeof(HonuaPortalClient)),
+            d => Assert.Equal(ServiceLifetime.Scoped, d.Lifetime));
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var scope = provider.CreateScope();
+        var first = scope.ServiceProvider.GetRequiredService<IHonuaPortalClient>();
+        var second = scope.ServiceProvider.GetRequiredService<IHonuaPortalClient>();
+
+        Assert.Same(first, second);
+        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<IHonuaPortalClient>());
+    }
+
+    [Fact]
     public void AddHonuaPortal_SharesTokenWithinScopeAndIsolatesAcrossScopes()
     {
         var services = new ServiceCollection();

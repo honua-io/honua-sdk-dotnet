@@ -84,7 +84,10 @@ public sealed class HonuaFailureReceipt
 public static partial class HonuaFailureReceiptFactory
 {
     private static readonly HashSet<string> SensitiveMetadata =
-        new(StringComparer.OrdinalIgnoreCase) { "authorization", "cookie", "set-cookie", "x-api-key" };
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "x-honua-token",
+        };
 
     /// <summary>Creates a receipt from an HTTP response and optional GeoServices protocol code.</summary>
     /// <param name="response">Terminal HTTP response.</param>

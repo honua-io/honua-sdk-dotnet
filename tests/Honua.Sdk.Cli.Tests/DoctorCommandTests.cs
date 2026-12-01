@@ -42,9 +42,7 @@ public sealed class DoctorCommandTests
                 "--redaction-acknowledged=true", "--share-with-support=false",
                 "--output", output, "--json"
             ],
-            stdout,
-            stderr,
-            client);
+            new CliCommandContext(new CliStreams(stdout, stderr), client));
 
         Assert.Equal(0, exitCode);
         Assert.Equal(string.Empty, stderr.ToString());
@@ -103,9 +101,7 @@ public sealed class DoctorCommandTests
                 "doctor", "--base-url", "https://example.test/honua", "--classification", "internal",
                 "--redaction-acknowledged=true", "--share-with-support=false", "--output", output, "--json"
             ],
-            TextWriter.Null,
-            TextWriter.Null,
-            client);
+            new CliCommandContext(new CliStreams(TextWriter.Null, TextWriter.Null), client));
 
         Assert.Equal(0, exitCode);
         Assert.Equal(1, handler.CallCount);
@@ -134,9 +130,7 @@ public sealed class DoctorCommandTests
                 "doctor", "--exchange", capture, "--classification", "internal",
                 "--redaction-acknowledged=true", "--output", output
             ],
-            stdout,
-            stderr,
-            client);
+            new CliCommandContext(new CliStreams(stdout, stderr), client));
 
         Assert.Equal(2, exitCode);
         Assert.False(File.Exists(output));
@@ -171,9 +165,7 @@ public sealed class DoctorCommandTests
 
         int exitCode = await HonuaCli.RunAsync(
             ["doctor", "--replay", source, "--base-url", "https://new.example.test/honua", "--output", output],
-            TextWriter.Null,
-            TextWriter.Null,
-            client);
+            new CliCommandContext(new CliStreams(TextWriter.Null, TextWriter.Null), client));
 
         Assert.Equal(0, exitCode);
         Assert.Equal(1, handler.CallCount);
@@ -200,9 +192,7 @@ public sealed class DoctorCommandTests
 
         int exitCode = await HonuaCli.RunAsync(
             ["doctor", "--replay", source, "--base-url", "https://example.test", "--output", output],
-            TextWriter.Null,
-            TextWriter.Null,
-            client);
+            new CliCommandContext(new CliStreams(TextWriter.Null, TextWriter.Null), client));
 
         Assert.Equal(1, exitCode);
         Assert.Equal(0, handler.CallCount);
@@ -226,9 +216,7 @@ public sealed class DoctorCommandTests
                 "--redaction-acknowledged=true", "--share-with-support=false",
                 "--output", output, "--json"
             ],
-            stdout,
-            stderr,
-            client);
+            new CliCommandContext(new CliStreams(stdout, stderr), client));
 
         Assert.Equal(0, exitCode);
         using JsonDocument summary = JsonDocument.Parse(stdout.ToString());
