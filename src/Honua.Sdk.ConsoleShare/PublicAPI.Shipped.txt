@@ -27,22 +27,6 @@ Honua.Sdk.ConsoleShare.HonuaConsoleShareClient.RevokePublicLinkAsync(string! sha
 Honua.Sdk.ConsoleShare.HonuaConsoleShareClient.UpdateAccessAsync(string! shareId, Honua.Sdk.Abstractions.Console.Share.HonuaShareAccessUpdate! update, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaShareItemDetail!>!
 Honua.Sdk.ConsoleShare.HonuaConsoleShareClient.ValidateDependencyClosureAsync(string! shareId, Honua.Sdk.Abstractions.Console.Share.HonuaShareAccessUpdate! update, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaShareDependencyClosure!>!
 Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.ApiKey.get -> string?
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.ApiKey.set -> void
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.AuthenticationScopes.set -> void
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.BearerToken.get -> string?
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.BearerToken.set -> void
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions.HonuaConsoleShareClientOptions() -> void
 Honua.Sdk.ConsoleShare.HonuaConsoleShareExportClient
 Honua.Sdk.ConsoleShare.HonuaConsoleShareExportClient.CreateExportDefinitionAsync(Honua.Sdk.Abstractions.Console.Share.HonuaShareExportDefinitionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaShareExportDefinition!>!
@@ -112,6 +96,7 @@ Honua.Sdk.ConsoleShare.IHonuaConsoleShareOpenDataClient.PreviewDcatAsync(string!
 Honua.Sdk.ConsoleShare.IHonuaConsoleShareOpenDataClient.PublishStacAsync(string! itemId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaConsoleStacPublicationState!>!
 Honua.Sdk.ConsoleShare.IHonuaConsoleShareOpenDataClient.UnpublishStacAsync(string! itemId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaConsoleStacPublicationState!>!
 Honua.Sdk.ConsoleShare.IHonuaConsoleShareOpenDataClient.UpdatePageAsync(string! itemId, Honua.Sdk.Abstractions.Console.Share.HonuaUpdateOpenDataPageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Console.Share.HonuaOpenDataPageResponse!>!
+Microsoft.Extensions.DependencyInjection.HonuaConsoleShareServiceCollectionExtensions
 override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.HttpStatus.get -> int?
 override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareApiException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
@@ -119,3 +104,9 @@ override Honua.Sdk.ConsoleShare.Exceptions.HonuaConsoleShareContractException.Fa
 static Honua.Sdk.ConsoleShare.Extensions.ServiceCollectionExtensions.AddHonuaConsoleShare(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.ConsoleShare.Extensions.ServiceCollectionExtensions.AddHonuaConsoleShareExport(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.ConsoleShare.Extensions.ServiceCollectionExtensions.AddHonuaConsoleShareOpenData(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaConsoleShareServiceCollectionExtensions.AddHonuaConsoleShare(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaConsoleShareServiceCollectionExtensions.AddHonuaConsoleShare(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaConsoleShareServiceCollectionExtensions.AddHonuaConsoleShareExport(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaConsoleShareServiceCollectionExtensions.AddHonuaConsoleShareExport(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaConsoleShareServiceCollectionExtensions.AddHonuaConsoleShareOpenData(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaConsoleShareServiceCollectionExtensions.AddHonuaConsoleShareOpenData(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

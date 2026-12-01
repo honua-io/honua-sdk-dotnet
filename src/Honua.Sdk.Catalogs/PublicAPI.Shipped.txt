@@ -25,22 +25,6 @@ Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClient.HonuaOgcRecordsClient(System.Ne
 Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClient.ListCollectionsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Catalogs.Records.Models.OgcRecordsCollection!>!>!
 Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClient.SearchAsync(string! collectionId, Honua.Sdk.Catalogs.Records.Models.OgcRecordsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Catalogs.Records.Models.OgcRecordCollection!>!
 Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.ApiKey.get -> string?
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.ApiKey.set -> void
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.AuthenticationScopes.set -> void
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.BearerToken.get -> string?
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.BearerToken.set -> void
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions.HonuaOgcRecordsClientOptions() -> void
 Honua.Sdk.Catalogs.Records.IHonuaOgcRecordsClient
 Honua.Sdk.Catalogs.Records.IHonuaOgcRecordsClient.GetCollectionAsync(string! collectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Catalogs.Records.Models.OgcRecordsCollection!>!
@@ -210,22 +194,6 @@ Honua.Sdk.Catalogs.Stac.HonuaStacClient.SearchJsonAsync(Honua.Sdk.Catalogs.Stac.
 Honua.Sdk.Catalogs.Stac.HonuaStacClient.SearchPagesAsync(Honua.Sdk.Catalogs.Stac.Models.StacSearchQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.Catalogs.Stac.Models.StacItemCollection!>!
 Honua.Sdk.Catalogs.Stac.HonuaStacClient.SearchRawAsync(Honua.Sdk.Catalogs.Stac.Models.StacSearchQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!
 Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.ApiKey.get -> string?
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.ApiKey.set -> void
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.AuthenticationScopes.set -> void
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.BearerToken.get -> string?
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.BearerToken.set -> void
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions.HonuaStacClientOptions() -> void
 Honua.Sdk.Catalogs.Stac.IHonuaStacClient
 Honua.Sdk.Catalogs.Stac.IHonuaStacClient.GetCatalogAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Catalogs.Stac.Models.StacLandingPage!>!
@@ -491,6 +459,7 @@ Honua.Sdk.Catalogs.Stac.Models.StacTemporalExtent.Interval.init -> void
 Honua.Sdk.Catalogs.Stac.Models.StacTemporalExtent.StacTemporalExtent() -> void
 Honua.Sdk.Catalogs.Stac.Models.StacTemporalExtent.Trs.get -> string?
 Honua.Sdk.Catalogs.Stac.Models.StacTemporalExtent.Trs.init -> void
+Microsoft.Extensions.DependencyInjection.HonuaCatalogsServiceCollectionExtensions
 override Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.HttpStatus.get -> int?
 override Honua.Sdk.Catalogs.Records.Exceptions.HonuaOgcRecordsException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
@@ -524,3 +493,7 @@ static Honua.Sdk.Catalogs.Stac.Models.StacSearchQuery.operator !=(Honua.Sdk.Cata
 static Honua.Sdk.Catalogs.Stac.Models.StacSearchQuery.operator ==(Honua.Sdk.Catalogs.Stac.Models.StacSearchQuery? left, Honua.Sdk.Catalogs.Stac.Models.StacSearchQuery? right) -> bool
 static Honua.Sdk.Catalogs.Stac.Models.StacSearchRequest.operator !=(Honua.Sdk.Catalogs.Stac.Models.StacSearchRequest? left, Honua.Sdk.Catalogs.Stac.Models.StacSearchRequest? right) -> bool
 static Honua.Sdk.Catalogs.Stac.Models.StacSearchRequest.operator ==(Honua.Sdk.Catalogs.Stac.Models.StacSearchRequest? left, Honua.Sdk.Catalogs.Stac.Models.StacSearchRequest? right) -> bool
+static Microsoft.Extensions.DependencyInjection.HonuaCatalogsServiceCollectionExtensions.AddHonuaOgcRecords(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaCatalogsServiceCollectionExtensions.AddHonuaOgcRecords(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaCatalogsServiceCollectionExtensions.AddHonuaStac(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaCatalogsServiceCollectionExtensions.AddHonuaStac(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -31,7 +31,11 @@ The publish workflow builds and packs:
 
 ## Release Flow
 
-1. Merge changes to `trunk` using conventional commits.
+1. Merge changes to `trunk` using conventional commits. Before cutting a minor
+   or major release, promote approved `PublicAPI.Unshipped.txt` declarations
+   into `PublicAPI.Shipped.txt` with
+   `python3 scripts/promote-public-api.py --apply` (see
+   [COMPATIBILITY.md](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/COMPATIBILITY.md)).
 2. Let the Release Please workflow open or update the release PR.
 3. Confirm the release PR includes `Directory.Build.props`,
    `.release-please-manifest.json`, and `CHANGELOG.md`.

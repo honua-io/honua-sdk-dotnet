@@ -18,6 +18,7 @@ Honua.Sdk.Grpc.HonuaGrpcClient.DeleteAttachmentAsync(Honua.Sdk.Grpc.Models.Delet
 Honua.Sdk.Grpc.HonuaGrpcClient.DescribeLayerAsync(Honua.Sdk.Grpc.Models.DescribeLayerRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.DescribeLayerResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.DescribeServiceAsync(Honua.Sdk.Grpc.Models.DescribeServiceRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.DescribeServiceResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.Dispose() -> void
+Honua.Sdk.Grpc.HonuaGrpcClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Honua.Sdk.Grpc.HonuaGrpcClient.DownloadAttachmentAsync(Honua.Sdk.Abstractions.Features.FeatureAttachmentDownloadRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Features.FeatureAttachmentContent!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.DownloadReplicaPageAsync(Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Grpc.Models.DownloadReplicaPageResponse!>!
 Honua.Sdk.Grpc.HonuaGrpcClient.EditCapabilities.get -> Honua.Sdk.Abstractions.Features.FeatureEditCapabilities!
@@ -40,22 +41,6 @@ Honua.Sdk.Grpc.HonuaGrpcClient.UploadAttachmentChunkAsync(Honua.Sdk.Grpc.Models.
 Honua.Sdk.Grpc.HonuaGrpcClientOptions
 Honua.Sdk.Grpc.HonuaGrpcClientOptions.AcceptedCompressionEncodings.get -> string!
 Honua.Sdk.Grpc.HonuaGrpcClientOptions.AcceptedCompressionEncodings.set -> void
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.ApiKey.get -> string?
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.ApiKey.set -> void
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationScopes.set -> void
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.BearerToken.get -> string?
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.BearerToken.set -> void
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Grpc.HonuaGrpcClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Grpc.HonuaGrpcClientOptions.EnableCompressionNegotiation.get -> bool
 Honua.Sdk.Grpc.HonuaGrpcClientOptions.EnableCompressionNegotiation.set -> void
 Honua.Sdk.Grpc.HonuaGrpcClientOptions.HonuaGrpcClientOptions() -> void
@@ -90,6 +75,7 @@ Honua.Sdk.Grpc.HonuaGrpcGeometryWriteOptions.HonuaGrpcGeometryWriteOptions() -> 
 Honua.Sdk.Grpc.HonuaProcessGrpcClient
 Honua.Sdk.Grpc.HonuaProcessGrpcClient.CancelJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 Honua.Sdk.Grpc.HonuaProcessGrpcClient.Dispose() -> void
+Honua.Sdk.Grpc.HonuaProcessGrpcClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Honua.Sdk.Grpc.HonuaProcessGrpcClient.DryRunPlanAsync(Honua.Sdk.Processes.Models.HonuaAnalysisPlan! plan, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessDryRunResult!>!
 Honua.Sdk.Grpc.HonuaProcessGrpcClient.ExecutePlanAsync(Honua.Sdk.Processes.Models.HonuaAnalysisPlan! plan, Honua.Sdk.Processes.Models.HonuaProcessExecutionContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessExecutionOutcome!>!
 Honua.Sdk.Grpc.HonuaProcessGrpcClient.ExecutePlanStreamAsync(Honua.Sdk.Processes.Models.HonuaAnalysisPlan! plan, Honua.Sdk.Processes.Models.HonuaProcessExecutionContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.Processes.Models.HonuaProcessExecutionEvent!>!
@@ -373,6 +359,8 @@ Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.Checkpoint.init -> void
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.DownloadReplicaPageRequest() -> void
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.LayerId.get -> int
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.LayerId.init -> void
+Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.MaxPages.get -> int?
+Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.MaxPages.init -> void
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.PageSize.get -> int
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.PageSize.init -> void
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.PageToken.get -> string?
@@ -718,39 +706,39 @@ Honua.Sdk.Grpc.Models.QueryFeaturesRequest.<Clone>$() -> Honua.Sdk.Grpc.Models.Q
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.DatumTransformationWkid.get -> int
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.DatumTransformationWkid.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Equals(Honua.Sdk.Grpc.Models.QueryFeaturesRequest? other) -> bool
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Fields.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.GeometryPrecision.get -> int
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.GeometryPrecision.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.GlobalIds.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.GlobalIds.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.GroupBy.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.GroupBy.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Ids.get -> System.Collections.Generic.IReadOnlyList<long>?
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Ids.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.IncludeGeometry.get -> bool
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.IncludeGeometry.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.LayerId.get -> int
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.LayerId.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Limit.get -> int?
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Limit.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.MaxAllowableOffset.get -> double
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.MaxAllowableOffset.init -> void
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ObjectIds.get -> System.Collections.Generic.IReadOnlyList<long>?
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ObjectIds.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Offset.get -> int
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Offset.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OrderBy.get -> string?
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OrderBy.init -> void
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutFields.init -> void
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutSr.get -> Honua.Sdk.Grpc.Models.SpatialReference?
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutSr.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutStatistics.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Grpc.Models.StatisticDefinition!>?
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutStatistics.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutputCrs.get -> Honua.Sdk.Grpc.Models.SpatialReference?
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutputCrs.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.QueryFeaturesRequest() -> void
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ResultOffset.get -> int
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ResultOffset.init -> void
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ResultRecordCount.get -> int?
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ResultRecordCount.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnCountOnly.get -> bool
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnCountOnly.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnDistinct.get -> bool
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnDistinct.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnExtentOnly.get -> bool
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnExtentOnly.init -> void
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnGeometry.get -> bool
-Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnGeometry.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnIdsOnly.get -> bool
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnIdsOnly.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ServiceId.get -> string!
@@ -790,6 +778,12 @@ Honua.Sdk.Grpc.Models.QueryFeaturesResponse.SpatialReference.init -> void
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.<Clone>$() -> Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest!
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Equals(Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest? other) -> bool
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Fields.init -> void
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Ids.get -> System.Collections.Generic.IReadOnlyList<long>?
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Ids.init -> void
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.IncludeGeometry.get -> bool
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.IncludeGeometry.init -> void
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.LayerId.get -> int
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.LayerId.init -> void
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.ObjectIds.get -> System.Collections.Generic.IReadOnlyList<long>?
@@ -798,6 +792,8 @@ Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutFields.get -> System.Collect
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutFields.init -> void
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutSr.get -> Honua.Sdk.Grpc.Models.SpatialReference?
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutSr.init -> void
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutputCrs.get -> Honua.Sdk.Grpc.Models.SpatialReference?
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutputCrs.init -> void
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.PageSize.get -> int
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.PageSize.init -> void
 Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.PageToken.get -> string!
@@ -1016,6 +1012,8 @@ Honua.Sdk.Grpc.Models.UploadAttachmentResponse.Attachment.get -> Honua.Sdk.Grpc.
 Honua.Sdk.Grpc.Models.UploadAttachmentResponse.Attachment.init -> void
 Honua.Sdk.Grpc.Models.UploadAttachmentResponse.UploadAttachmentResponse() -> void
 Honua.Sdk.Grpc.ReplicaPageExtensions
+Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions
+const Honua.Sdk.Grpc.ReplicaPageExtensions.DefaultMaxPages = 10000 -> int
 override Honua.Sdk.Grpc.HonuaGrpcException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Grpc.HonuaGrpcException.HttpStatus.get -> int?
 override Honua.Sdk.Grpc.HonuaGrpcException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
@@ -1173,5 +1171,7 @@ static Honua.Sdk.Grpc.Models.UploadAttachmentRequest.operator ==(Honua.Sdk.Grpc.
 static Honua.Sdk.Grpc.ReplicaPageExtensions.DownloadReplicaPagesAsync(this Honua.Sdk.Grpc.IFeatureReplicaPageClient! client, Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.Grpc.Models.DownloadReplicaPageResponse!>!
 static Honua.Sdk.Grpc.ReplicaPageExtensions.WaitForTerminalAsync(this Honua.Sdk.Grpc.IHonuaProcessGrpcClient! client, string! jobId, Honua.Sdk.Grpc.HonuaProcessWaitOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
 static Honua.Sdk.Grpc.ReplicaPageExtensions.WaitForTerminalAsync(this Honua.Sdk.Grpc.IHonuaProcessGrpcClient! client, string! jobId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessJobStatus!>!
+static Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions.AddHonuaGrpc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Grpc.HonuaGrpcClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions.AddHonuaGrpc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Grpc.HonuaGrpcClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 ~override Honua.Sdk.Grpc.Models.TimestampOffsetValue.Equals(object obj) -> bool
 ~override Honua.Sdk.Grpc.Models.TimestampOffsetValue.ToString() -> string

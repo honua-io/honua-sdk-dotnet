@@ -11,6 +11,9 @@ tags: [compatibility, versioning, policy]
 
 This SDK treats compatibility as two separate contracts: server compatibility
 for runtime behavior and package API compatibility for released .NET packages.
+For the formal SemVer, 2-minor `[Obsolete]` deprecation window,
+additive-facet interface rule, and Roslyn `PublicAPI` baseline policy, see
+[COMPATIBILITY.md](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/COMPATIBILITY.md).
 
 ## Server Compatibility Matrix
 

@@ -1,19 +1,1 @@
 #nullable enable
-Honua.Sdk.Offline.OfflineSyncEngine.OfflineSyncEngine(Honua.Sdk.Abstractions.Features.IHonuaFeatureQueryClient! queryClient, Honua.Sdk.Abstractions.Features.IHonuaFeatureEditClient! editClient, Honua.Sdk.Offline.OfflineSyncStores! stores) -> void
-Honua.Sdk.Offline.OfflineSyncStores
-Honua.Sdk.Offline.OfflineSyncStores.ChangeJournal.get -> Honua.Sdk.Offline.Abstractions.IOfflineChangeJournal!
-Honua.Sdk.Offline.OfflineSyncStores.CheckpointStore.get -> Honua.Sdk.Offline.Abstractions.IOfflineSyncCheckpointStore!
-Honua.Sdk.Offline.OfflineSyncStores.ConflictStore.get -> Honua.Sdk.Offline.Abstractions.IOfflineConflictStore?
-Honua.Sdk.Offline.OfflineSyncStores.ConflictStore.init -> void
-Honua.Sdk.Offline.OfflineSyncStores.FeatureStore.get -> Honua.Sdk.Offline.Abstractions.IOfflineFeatureStore!
-Honua.Sdk.Offline.OfflineSyncStores.Logger.get -> Microsoft.Extensions.Logging.ILogger<Honua.Sdk.Offline.OfflineSyncEngine!>?
-Honua.Sdk.Offline.OfflineSyncStores.Logger.init -> void
-Honua.Sdk.Offline.OfflineSyncStores.OfflineSyncStores(Honua.Sdk.Offline.Abstractions.IOfflineFeatureStore! featureStore, Honua.Sdk.Offline.Abstractions.IOfflineChangeJournal! changeJournal, Honua.Sdk.Offline.Abstractions.IOfflineSyncCheckpointStore! checkpointStore) -> void
-Honua.Sdk.Offline.OfflineSyncStores.Options.get -> Honua.Sdk.Offline.OfflineSyncEngineOptions?
-Honua.Sdk.Offline.OfflineSyncStores.Options.init -> void
-Honua.Sdk.Offline.OfflineSyncStores.StateStore.get -> Honua.Sdk.Offline.Abstractions.IOfflineSyncStateStore?
-Honua.Sdk.Offline.OfflineSyncStores.StateStore.init -> void
-Honua.Sdk.Offline.ReplicaSyncClient.ReplicaSyncClient(System.Net.Http.HttpClient! httpClient, long maxResponseBytes) -> void
-Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions
-const Honua.Sdk.Offline.ReplicaSyncClient.DefaultMaxResponseBytes = 67108864 -> long
-static Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions.AddHonuaOffline(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Honua.Sdk.Offline.OfflineSyncEngineOptions? options = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
