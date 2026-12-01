@@ -116,6 +116,7 @@ public sealed class HonuaClientAndBuilderTests
     public void AddHonuaProcesses_InvokesConfigureCallbackExactlyOnce()
     {
         var calls = 0;
+        var postCalls = 0;
         var services = new ServiceCollection();
         services.AddHonuaProcesses(o =>
         {
@@ -123,6 +124,7 @@ public sealed class HonuaClientAndBuilderTests
             o.BaseAddress = BaseUri;
             o.EnableRetry = false;
         });
+        services.PostConfigure<HonuaProcessesClientOptions>(_ => postCalls++);
 
         using var provider = services.BuildServiceProvider();
         _ = provider.GetRequiredService<IOptions<HonuaProcessesClientOptions>>().Value;
@@ -130,6 +132,7 @@ public sealed class HonuaClientAndBuilderTests
         _ = provider.GetRequiredService<IHonuaProcessesClient>();
 
         Assert.Equal(1, calls);
+        Assert.Equal(1, postCalls);
     }
 
     [Fact]

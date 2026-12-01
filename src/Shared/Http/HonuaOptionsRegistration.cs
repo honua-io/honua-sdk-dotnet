@@ -16,8 +16,14 @@ internal readonly record struct HonuaNamedOptionsRegistration<TOptions>(
     Action<TOptions> Configure,
     Action<TOptions> Validate);
 
-internal sealed record HonuaOptionsSeed<TOptions>(string Name, TOptions Instance)
-    where TOptions : class;
+internal sealed class HonuaOptionsSeed<TOptions>(string name, TOptions instance)
+    where TOptions : class
+{
+    public string Name { get; } = name;
+    public TOptions Instance { get; } = instance;
+    public object SyncRoot { get; } = new();
+    public bool Initialized { get; set; }
+}
 
 internal static class HonuaOptionsRegistration
 {
@@ -119,27 +125,95 @@ internal static class HonuaOptionsRegistration
 
     private sealed class HonuaSeededOptionsFactory<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
         IServiceProvider serviceProvider)
-        : OptionsFactory<TOptions>(
-            serviceProvider.GetServices<IConfigureOptions<TOptions>>(),
-            serviceProvider.GetServices<IPostConfigureOptions<TOptions>>(),
-            serviceProvider.GetServices<IValidateOptions<TOptions>>())
+        : IOptionsFactory<TOptions>
         where TOptions : class
     {
+        private readonly IEnumerable<IConfigureOptions<TOptions>> _setups =
+            serviceProvider.GetServices<IConfigureOptions<TOptions>>();
+        private readonly IEnumerable<IPostConfigureOptions<TOptions>> _postConfigures =
+            serviceProvider.GetServices<IPostConfigureOptions<TOptions>>();
+        private readonly IEnumerable<IValidateOptions<TOptions>> _validations =
+            serviceProvider.GetServices<IValidateOptions<TOptions>>();
         private readonly IEnumerable<HonuaOptionsSeed<TOptions>> _seeds =
             serviceProvider.GetServices<HonuaOptionsSeed<TOptions>>();
+        private readonly OptionsFactory<TOptions> _fallback = new(
+            serviceProvider.GetServices<IConfigureOptions<TOptions>>(),
+            serviceProvider.GetServices<IPostConfigureOptions<TOptions>>(),
+            serviceProvider.GetServices<IValidateOptions<TOptions>>());
 
-        protected override TOptions CreateInstance(string name)
+        public TOptions Create(string name)
         {
-            TOptions? match = null;
+            var seed = FindLastSeed(name);
+            if (seed is null)
+            {
+                return _fallback.Create(name);
+            }
+
+            lock (seed.SyncRoot)
+            {
+                if (!seed.Initialized)
+                {
+                    ApplyAndValidate(name, seed.Instance);
+                    seed.Initialized = true;
+                }
+
+                return seed.Instance;
+            }
+        }
+
+        private HonuaOptionsSeed<TOptions>? FindLastSeed(string name)
+        {
+            HonuaOptionsSeed<TOptions>? match = null;
             foreach (var seed in _seeds)
             {
                 if (string.Equals(seed.Name, name, StringComparison.Ordinal))
                 {
-                    match = seed.Instance;
+                    match = seed;
                 }
             }
 
-            return match ?? base.CreateInstance(name);
+            return match;
+        }
+
+        private void ApplyAndValidate(string name, TOptions options)
+        {
+            foreach (var setup in _setups)
+            {
+                if (setup is IConfigureNamedOptions<TOptions> named)
+                {
+                    named.Configure(name, options);
+                }
+                else if (string.Equals(name, Options.DefaultName, StringComparison.Ordinal))
+                {
+                    setup.Configure(options);
+                }
+            }
+
+            foreach (var post in _postConfigures)
+            {
+                post.PostConfigure(name, options);
+            }
+
+            ValidateSeed(name, options);
+        }
+
+        private void ValidateSeed(string name, TOptions options)
+        {
+            List<string>? failures = null;
+            foreach (var validation in _validations)
+            {
+                var result = validation.Validate(name, options);
+                if (result is { Failed: true })
+                {
+                    failures ??= [];
+                    failures.AddRange(result.Failures);
+                }
+            }
+
+            if (failures is { Count: > 0 })
+            {
+                throw new OptionsValidationException(name, typeof(TOptions), failures);
+            }
         }
     }
 
