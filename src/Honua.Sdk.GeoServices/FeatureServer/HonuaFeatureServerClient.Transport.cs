@@ -35,10 +35,13 @@ public sealed partial class HonuaFeatureServerClient
         return body;
     }
 
-    private async Task<string> ExecuteQueryAsync(
+    private Task<string> ExecuteQueryAsync(
         string serviceId, int layerId, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
+        => ExecuteQueryAsync($"{ServicePath(serviceId)}/{layerId}/query", parameters, cancellationToken);
+
+    private async Task<string> ExecuteQueryAsync(
+        string basePath, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
     {
-        var basePath = $"{ServicePath(serviceId)}/{layerId}/query";
         var url = basePath + BuildQueryString(parameters);
 
         if (url.Length > PostFallbackThreshold)

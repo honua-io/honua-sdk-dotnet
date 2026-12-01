@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
@@ -36,10 +37,29 @@ public sealed partial class HonuaOgcFeaturesClient
     public Task<OgcFeature> PatchItemAsync(
         string collectionId, string featureId, JsonElement patch, CancellationToken cancellationToken = default)
     {
+        return SendMergePatchAsync(PatchItemPath(collectionId, featureId) + "?f=json", featureId, patch, cancellationToken);
+    }
+
+    /// <summary>Applies a JSON Merge Patch and returns the caller-owned response document, or an empty object for an empty success.</summary>
+    public async Task<JsonDocument> PatchItemDocumentAsync(
+        string collectionId, string featureId, JsonElement patch, CancellationToken cancellationToken = default)
+    {
+        var body = await SendMergePatchBodyAsync(PatchItemPath(collectionId, featureId), patch, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+        }
+        catch (JsonException ex)
+        {
+            throw new HonuaOgcFeaturesException(HttpStatusCode.BadGateway, "Invalid JSON in merge-patch response.", body, ex);
+        }
+    }
+
+    private static string PatchItemPath(string collectionId, string featureId)
+    {
         ArgumentNullException.ThrowIfNull(collectionId);
         ArgumentNullException.ThrowIfNull(featureId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(featureId, nameof(featureId))}?f=json";
-        return SendMergePatchAsync(url, featureId, patch, cancellationToken);
+        return $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(featureId, nameof(featureId))}";
     }
 
     /// <summary>Deletes a feature item from an OGC API Features collection.</summary>

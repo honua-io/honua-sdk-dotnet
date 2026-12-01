@@ -44,13 +44,7 @@ public sealed partial class HonuaOgcFeaturesClient
     private async Task<OgcFeature> SendMergePatchAsync(
         string url, string featureId, JsonElement patch, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Patch, url)
-        {
-            Content = CreateMergePatchContent(patch)
-        };
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, body);
+        var body = await SendMergePatchBodyAsync(url, patch, cancellationToken).ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(body))
         {
@@ -61,6 +55,18 @@ public sealed partial class HonuaOgcFeaturesClient
         }
 
         return DeserializePatchedFeature(body);
+    }
+
+    private async Task<string> SendMergePatchBodyAsync(string url, JsonElement patch, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch, url)
+        {
+            Content = CreateMergePatchContent(patch)
+        };
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        EnsureSuccess(response, body);
+        return body;
     }
 
     private static OgcFeature DeserializePatchedFeature(string body)
