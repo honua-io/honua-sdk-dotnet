@@ -3,6 +3,7 @@
 
 using System.Net;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
 
@@ -67,6 +68,40 @@ public sealed class FeatureAttachmentQueryTests
         });
     }
 
+    [Fact]
+    public async Task SingleGroupWithMirroredInfosReturnsEachAttachmentOnce()
+    {
+        const string body = """
+            {
+              "attachmentGroups":[{"parentObjectId":42,"attachmentInfos":[{"id":1},{"id":2}]}],
+              "attachmentInfos":[{"id":1},{"id":2},{"id":1,"parentObjectId":43}]
+            }
+            """;
+        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(body)));
+
+        var attachments = await client.QueryAttachmentsAsync(Request);
+
+        Assert.Equal([(42L, 1L), (42L, 2L), (43L, 1L)], attachments.Select(info => (info.ParentObjectId, info.AttachmentId)));
+    }
+
+    [Theory]
+    [InlineData(null, "/gateway/rest/services/Utilities/Water/FeatureServer/3/queryAttachments")]
+    [InlineData("https://example.org/", "/rest/services/Utilities/Water/FeatureServer/3/queryAttachments")]
+    public async Task QueryResolvesAgainstTheConfiguredServiceRoot(string? rootAddress, string expectedPath)
+    {
+        using var http = new HttpClient(new MockHttpHandler(request =>
+        {
+            Assert.Equal(expectedPath, request.RequestUri!.AbsolutePath);
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse("{}"));
+        })) { BaseAddress = new Uri("https://example.org/gateway/") };
+        var client = new HonuaFeatureServerClient(http, new HonuaFeatureServerClientOptions
+        {
+            RootAddress = rootAddress is null ? null : new Uri(rootAddress)
+        });
+
+        Assert.Empty(await client.QueryAttachmentsAsync(Request));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("""{"attachmentGroups":[]}""")]
@@ -80,6 +115,7 @@ public sealed class FeatureAttachmentQueryTests
 
     [Theory]
     [InlineData(HttpStatusCode.MethodNotAllowed, """{"detail":"unsupported"}""", HttpStatusCode.MethodNotAllowed)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, """["unavailable"]""", HttpStatusCode.ServiceUnavailable)]
     [InlineData(HttpStatusCode.OK, "invalid document", HttpStatusCode.BadGateway)]
     public async Task FailurePreservesStatusAndResponse(HttpStatusCode status, string body, HttpStatusCode expected)
     {

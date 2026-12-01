@@ -342,6 +342,11 @@ internal static class GeoServicesHttp
         try
         {
             using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
             if (doc.RootElement.TryGetProperty("error", out var errorElement) &&
                 errorElement.ValueKind == JsonValueKind.Object &&
                 errorElement.TryGetProperty("message", out var msg) &&

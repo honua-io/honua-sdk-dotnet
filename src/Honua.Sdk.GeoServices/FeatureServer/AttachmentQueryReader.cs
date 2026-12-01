@@ -18,7 +18,9 @@ internal static class AttachmentQueryReader
             attachments.AddRange(ObjectsIn(group, "attachmentInfos").Select(info => ReadInfo(info, request.Source, parent)));
         }
 
-        attachments.AddRange(ObjectsIn(root, "attachmentInfos").Select(info => ReadInfo(info, request.Source, request.ObjectId)));
+        var groupedIds = attachments.Select(info => (info.ParentObjectId, info.AttachmentId)).ToHashSet();
+        var flat = ObjectsIn(root, "attachmentInfos").Select(info => ReadInfo(info, request.Source, request.ObjectId));
+        attachments.AddRange(flat.Where(info => !groupedIds.Contains((info.ParentObjectId, info.AttachmentId))));
         return attachments;
     }
 
