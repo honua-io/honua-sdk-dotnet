@@ -9,7 +9,9 @@ using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.GeometryServer;
 using Honua.Sdk.GeoServices.ImageServer;
 using Honua.Sdk.GeoServices.Portal;
+using Honua.Sdk.GeoServices.Printing;
 using Honua.Sdk.GeoServices.Routing;
+using Honua.Sdk.GeoServices.StaticMap;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,6 +28,8 @@ public static class ServiceCollectionExtensions
     private const string RoutingHttpClientName = "Honua.Sdk.GeoServices.Routing";
     private const string ImageServerHttpClientName = "Honua.Sdk.GeoServices.ImageServer";
     private const string GeometryServerHttpClientName = "Honua.Sdk.GeoServices.GeometryServer";
+    private const string StaticMapHttpClientName = "Honua.Sdk.GeoServices.StaticMap";
+    private const string PrintingHttpClientName = "Honua.Sdk.GeoServices.Printing";
     private const string PortalHttpClientName = "Honua.Sdk.GeoServices.Portal";
     internal const string PortalFeatureServerPrimaryHttpClientName = "Honua.Sdk.GeoServices.Portal.FeatureServerPrimary";
 
@@ -37,7 +41,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = RegisterGeoServicesNamedOptions(services, FeatureServerHttpClientName, configure);
+        var snapshot = RegisterGeoServicesNamedOptions(services, FeatureServerHttpClientName, new(configure, ValidateGeoServicesOptions));
         HonuaOptionsRegistration.RegisterNamedOrigin<HonuaGeoServicesClientOptions>(
             services, nameof(IHonuaFeatureServerClient), FeatureServerHttpClientName);
 
@@ -60,7 +64,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = RegisterGeoServicesNamedOptions(services, RoutingHttpClientName, configure);
+        var snapshot = RegisterGeoServicesNamedOptions(services, RoutingHttpClientName, new(configure, ValidateGeoServicesOptions));
         var httpBuilder = AddGeoServicesHttpClient(services, RoutingHttpClientName);
         services.AddTransient(sp =>
             new HonuaRoutingClient(
@@ -82,7 +86,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = RegisterGeoServicesNamedOptions(services, ImageServerHttpClientName, configure);
+        var snapshot = RegisterGeoServicesNamedOptions(services, ImageServerHttpClientName, new(configure, ValidateGeoServicesOptions));
         var httpBuilder = AddGeoServicesHttpClient(services, ImageServerHttpClientName);
         services.AddTransient(sp =>
             new HonuaImageServerClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(ImageServerHttpClientName)));
@@ -102,7 +106,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = RegisterGeoServicesNamedOptions(services, GeometryServerHttpClientName, configure);
+        var snapshot = RegisterGeoServicesNamedOptions(services, GeometryServerHttpClientName, new(configure, ValidateGeoServicesOptions));
         var httpBuilder = AddGeoServicesHttpClient(services, GeometryServerHttpClientName);
         services.AddTransient(sp =>
             new HonuaGeometryServerClient(
@@ -111,6 +115,50 @@ public static class ServiceCollectionExtensions
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             GeometryServerHttpClientName,
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+        return services;
+    }
+
+    /// <summary>Registers the Honua StaticMap client with the DI container.</summary>
+    public static IServiceCollection AddHonuaStaticMap(
+        this IServiceCollection services,
+        Action<HonuaGeoServicesClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = RegisterGeoServicesNamedOptions(services, StaticMapHttpClientName, new(configure, ValidateStaticMapOptions));
+        var httpBuilder = AddGeoServicesHttpClient(services, StaticMapHttpClientName);
+        services.AddTransient(sp =>
+            new HonuaStaticMapClient(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(StaticMapHttpClientName),
+                GetNamedOptions(sp, StaticMapHttpClientName)));
+        services.AddTransient<IHonuaStaticMapClient>(sp => sp.GetRequiredService<HonuaStaticMapClient>());
+
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            StaticMapHttpClientName,
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+        return services;
+    }
+
+    /// <summary>Registers the Honua PrintingTools GPServer client with the DI container.</summary>
+    public static IServiceCollection AddHonuaPrinting(
+        this IServiceCollection services,
+        Action<HonuaGeoServicesClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = RegisterGeoServicesNamedOptions(services, PrintingHttpClientName, new(configure, ValidatePrintingOptions));
+        var httpBuilder = AddGeoServicesHttpClient(services, PrintingHttpClientName);
+        services.AddTransient(sp =>
+            new HonuaPrintingClient(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(PrintingHttpClientName),
+                GetNamedOptions(sp, PrintingHttpClientName)));
+        services.AddTransient<IHonuaPrintingClient>(sp => sp.GetRequiredService<HonuaPrintingClient>());
+
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            PrintingHttpClientName,
             new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
         return services;
     }
@@ -196,17 +244,14 @@ public static class ServiceCollectionExtensions
     private static HonuaGeoServicesClientOptions RegisterGeoServicesNamedOptions(
         IServiceCollection services,
         string name,
-        Action<HonuaGeoServicesClientOptions> configure)
+        HonuaNamedOptionsRegistration<HonuaGeoServicesClientOptions> registration)
     {
-        var snapshot = HonuaOptionsRegistration.CaptureAndRegisterNamed(
-            services,
-            name,
-            new HonuaNamedOptionsRegistration<HonuaGeoServicesClientOptions>(configure, ValidateGeoServicesOptions));
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegisterNamed(services, name, registration);
         if (!services.Any(d => d.ServiceType == typeof(IConfigureOptions<HonuaGeoServicesClientOptions>)
             && d.ImplementationInstance is ConfigureNamedOptions<HonuaGeoServicesClientOptions> named
             && named.Name == Options.DefaultName))
         {
-            services.AddOptions<HonuaGeoServicesClientOptions>().Configure(configure);
+            services.AddOptions<HonuaGeoServicesClientOptions>().Configure(registration.Configure);
         }
 
         services.TryAddTransient<HonuaGeoServicesAuthHandler>();
@@ -215,6 +260,31 @@ public static class ServiceCollectionExtensions
 
     private static HonuaGeoServicesClientOptions GetNamedOptions(IServiceProvider sp, string name)
         => sp.GetRequiredService<IOptionsMonitor<HonuaGeoServicesClientOptions>>().Get(name);
+
+    private static void ValidateStaticMapOptions(HonuaGeoServicesClientOptions options)
+    {
+        ValidateGeoServicesOptions(options);
+        if (options.StaticMapMaxResponseBytes <= 0)
+        {
+            throw new HonuaConfigurationException($"{nameof(HonuaGeoServicesClientOptions.StaticMapMaxResponseBytes)} must be greater than zero.");
+        }
+    }
+
+    private static void ValidatePrintingOptions(HonuaGeoServicesClientOptions options)
+    {
+        ValidateGeoServicesOptions(options);
+        if (options.PrintingMaxResponseBytes <= 0)
+        {
+            throw new HonuaConfigurationException($"{nameof(HonuaGeoServicesClientOptions.PrintingMaxResponseBytes)} must be greater than zero.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.PrintingServiceId)
+            || !HonuaFeatureServerClient.AreValidServiceIdSegments(options.PrintingServiceId.Trim().Trim('/').Split('/')))
+        {
+            throw new HonuaConfigurationException(
+                "PrintingServiceId must be one or more non-empty folder/name segments without '.' or '..'.");
+        }
+    }
 
     private static void ValidateGeoServicesOptions(HonuaGeoServicesClientOptions options)
     {

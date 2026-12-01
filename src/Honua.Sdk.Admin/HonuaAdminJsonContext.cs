@@ -188,6 +188,20 @@ namespace Honua.Sdk.Admin;
 [JsonSerializable(typeof(OpsProposalHumanReviewResponse))]
 [JsonSerializable(typeof(OpsProposalRejectRequest))]
 [JsonSerializable(typeof(OperateEventPageResponse))]
+[JsonSerializable(typeof(DatasetImportFormatsResponse))]
+[JsonSerializable(typeof(DatasetImportLimits))]
+[JsonSerializable(typeof(DatasetUrlImportPayload))]
+[JsonSerializable(typeof(DatasetImportResult))]
+[JsonSerializable(typeof(DatasetImportTypedColumn))]
+[JsonSerializable(typeof(DatasetImportValidationIssue))]
+[JsonSerializable(typeof(DatasetImportAcceptedJob))]
+[JsonSerializable(typeof(DatasetImportJobProgress))]
+[JsonSerializable(typeof(DatasetImportJobProgress[]))]
+[JsonSerializable(typeof(ActiveDatasetImportJobsPayload))]
+[JsonSerializable(typeof(DatasetImportCancelResponse))]
+[JsonSerializable(typeof(LayerExportAcceptedJob))]
+[JsonSerializable(typeof(LayerExportJobProgress))]
+[JsonSerializable(typeof(LayerExportCancelResponse))]
 internal sealed partial class HonuaAdminJsonContext : JsonSerializerContext
 {
 }

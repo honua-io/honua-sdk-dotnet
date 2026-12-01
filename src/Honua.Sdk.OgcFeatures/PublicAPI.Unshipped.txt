@@ -1,5 +1,24 @@
 #nullable enable
+Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.QueryH3Async(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
+Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.QueryH3Async(string! collectionId, int resolution, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
+Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.QueryH3Async(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
+Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.QueryH3Async(string! collectionId, int resolution, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
+Honua.Sdk.OgcFeatures.Models.OgcH3Params
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.<Clone>$() -> Honua.Sdk.OgcFeatures.Models.OgcH3Params!
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Equals(Honua.Sdk.OgcFeatures.Models.OgcH3Params? other) -> bool
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.OgcH3Params() -> void
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Resolution.get -> int
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Resolution.init -> void
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Token.get -> string?
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Token.init -> void
 Microsoft.Extensions.DependencyInjection.HonuaOgcFeaturesServiceCollectionExtensions
+const Honua.Sdk.OgcFeatures.Models.OgcH3Params.MaxResolution = 15 -> int
+const Honua.Sdk.OgcFeatures.Models.OgcH3Params.MinResolution = 0 -> int
+override Honua.Sdk.OgcFeatures.Models.OgcH3Params.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Models.OgcH3Params.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Models.OgcH3Params.ToString() -> string!
+static Honua.Sdk.OgcFeatures.Models.OgcH3Params.operator !=(Honua.Sdk.OgcFeatures.Models.OgcH3Params? left, Honua.Sdk.OgcFeatures.Models.OgcH3Params? right) -> bool
+static Honua.Sdk.OgcFeatures.Models.OgcH3Params.operator ==(Honua.Sdk.OgcFeatures.Models.OgcH3Params? left, Honua.Sdk.OgcFeatures.Models.OgcH3Params? right) -> bool
 static Microsoft.Extensions.DependencyInjection.HonuaOgcFeaturesServiceCollectionExtensions.AddHonuaOgcFeatures(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaOgcFeaturesServiceCollectionExtensions.AddHonuaOgcFeatures(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaOgcFeaturesServiceCollectionExtensions.AddHonuaOgcTiles(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

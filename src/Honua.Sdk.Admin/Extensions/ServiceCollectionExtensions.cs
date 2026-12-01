@@ -33,6 +33,8 @@ public static class ServiceCollectionExtensions
                 Options.Create(GetNamedOptions(sp, nameof(IHonuaAdminClient)))));
         httpBuilder.AddTypedClient<IHonuaCatalogClient>(httpClient => new HonuaCatalogClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaAdminApiKeysClient>(httpClient => new HonuaAdminClient(httpClient));
+        httpBuilder.AddTypedClient<IHonuaAdminImportClient>(httpClient => new HonuaAdminClient(httpClient));
+        httpBuilder.AddTypedClient<IHonuaAdminExportClient>(httpClient => new HonuaAdminClient(httpClient));
 
         RegisterAdminFacetAliases(services);
 

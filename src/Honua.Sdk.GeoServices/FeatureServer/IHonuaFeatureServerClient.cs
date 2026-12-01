@@ -127,6 +127,14 @@ public interface IHonuaFeatureServerClient
     /// <returns>Query response containing statistics results as features.</returns>
     Task<FeatureServerQueryResponse> QueryStatisticsAsync(string serviceId, int layerId, FeatureServerStatisticsParams query, CancellationToken cancellationToken = default);
 
+    /// <summary>Aggregates layer features into H3 hexagonal grid cells with optional filtering, k-ring expansion, and statistics.</summary>
+    Task<FeatureServerQueryResponse> QueryH3Async(
+        string serviceId,
+        int layerId,
+        FeatureServerH3Params query,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This implementation does not support FeatureServer queryH3.");
+
     /// <summary>
     /// Validates a SQL WHERE clause against a layer.
     /// </summary>

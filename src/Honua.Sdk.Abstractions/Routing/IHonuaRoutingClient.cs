@@ -53,4 +53,10 @@ public interface IHonuaRoutingClient
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Closest-facility result including parsed summaries and directions when advertised by the provider.</returns>
     Task<ClosestFacilityResult> FindClosestFacilityAsync(ClosestFacilityRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Solves an origin-destination cost matrix across origins and destinations.</summary>
+    Task<OriginDestinationCostMatrixResult> SolveOriginDestinationCostMatrixAsync(
+        OriginDestinationCostMatrixRequest request,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This implementation does not support origin-destination cost matrix solving.");
 }
