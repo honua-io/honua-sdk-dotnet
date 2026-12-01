@@ -36,6 +36,8 @@ public static class ServiceCollectionExtensions
         httpBuilder.AddTypedClient<IHonuaAdminApiKeysClient>(httpClient => new HonuaAdminClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaAdminImportClient>(httpClient => new HonuaAdminClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaAdminExportClient>(httpClient => new HonuaAdminClient(httpClient));
+        httpBuilder.AddTypedClient<IHonuaAdminWebhookChannelsClient>(httpClient => new HonuaAdminClient(httpClient));
+        httpBuilder.AddTypedClient<IHonuaAdminSchedulesClient>(httpClient => new HonuaAdminClient(httpClient));
 
         RegisterAdminFacetAliases(services);
 

@@ -575,3 +575,436 @@ static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExten
 static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaCatalog(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaGeocoding(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaGeocoding(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Honua.Sdk.Admin.HonuaAdminClient.AcknowledgeObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.DeleteWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetAlertRuleAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetAlertRuleHealthAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleHealthResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetAlertZoneAsync(long zoneId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertZoneResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetObservabilityAlertAsync(long eventId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListAlertChannelsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListAlertRuleEventsAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleEventsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleEventPageResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListObservabilityAlertsAsync(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListScheduledWorkflowPublicationsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListWorkflowPublicationsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!>!
+Honua.Sdk.Admin.HonuaAdminClient.PauseAlertChannelAsync(string! channel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.PauseWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.PublishScheduledWorkflowAsync(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.RedriveAlertDeadLettersAsync(int? maxCount = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ResolveObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ResumeAlertChannelAsync(string! channel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ResumeWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.RunWorkflowPublicationAsync(string! publicationId, Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationRunResult!>!
+Honua.Sdk.Admin.HonuaAdminClient.SetAlertRuleEnabledAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleEnabledRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.SetWorkflowPublicationStatusAsync(string! publicationId, Honua.Sdk.Admin.Models.WorkflowPublicationStatus status, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.SuppressObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.TestAlertRuleAsync(Honua.Sdk.Admin.Models.AlertRuleTestRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleTestResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.AcknowledgeObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.GetAlertRuleAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.GetAlertRuleHealthAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleHealthResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.GetAlertZoneAsync(long zoneId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertZoneResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.GetObservabilityAlertAsync(long eventId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.ListAlertRuleEventsAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleEventsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleEventPageResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.ListObservabilityAlertsAsync(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.ResolveObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.SetAlertRuleEnabledAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleEnabledRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.SuppressObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.TestAlertRuleAsync(Honua.Sdk.Admin.Models.AlertRuleTestRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleTestResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.DeleteWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.ListScheduledWorkflowPublicationsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.ListWorkflowPublicationsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.PauseWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.PublishScheduledWorkflowAsync(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.ResumeWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.RunWorkflowPublicationAsync(string! publicationId, Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationRunResult!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.SetWorkflowPublicationStatusAsync(string! publicationId, Honua.Sdk.Admin.Models.WorkflowPublicationStatus status, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient.ListAlertChannelsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!>!
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient.PauseAlertChannelAsync(string! channel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient.RedriveAlertDeadLettersAsync(int? maxCount = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse!>!
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient.ResumeAlertChannelAsync(string! channel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!
+Honua.Sdk.Admin.Models.AlertChannelIdentifiers
+Honua.Sdk.Admin.Models.AlertChannelStateResponse
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.AlertChannelStateResponse() -> void
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.Channel.get -> string!
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.Channel.init -> void
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.Paused.get -> bool
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.Paused.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.AlertChannelValidationResponse() -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Channel.get -> string!
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Channel.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.IsAllowed.get -> bool
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.IsAllowed.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.IsConfigured.get -> bool
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.IsConfigured.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Message.get -> string!
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Message.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Status.get -> string!
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Status.init -> void
+Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse
+Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse.AlertDispatchRedriveResponse() -> void
+Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse.Redriven.get -> int
+Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse.Redriven.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.AlertRuleDeliveryHealthResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.Channel.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.Channel.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.DeadLetterCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.DeadLetterCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.DeliveredCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.DeliveredCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.FailedCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.FailedCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastAttemptAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastAttemptAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastDeliveredAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastDeliveredAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastError.get -> string?
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastError.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.PendingCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.PendingCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.ProcessingCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.ProcessingCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.Status.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.Status.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.<Clone>$() -> Honua.Sdk.Admin.Models.AlertRuleEnabledRequest!
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.AlertRuleEnabledRequest() -> void
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.Enabled.get -> bool
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.Enabled.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.Equals(Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? other) -> bool
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.AlertRuleEventPageResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.Items.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse!>!
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.Items.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.NextCursor.get -> string?
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.NextCursor.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.RuleId.get -> long
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.RuleId.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.<Clone>$() -> Honua.Sdk.Admin.Models.AlertRuleEventsQuery!
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.AlertRuleEventsQuery() -> void
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Before.get -> string?
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Before.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Equals(Honua.Sdk.Admin.Models.AlertRuleEventsQuery? other) -> bool
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Limit.get -> int?
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Limit.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Status.get -> string?
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Status.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.ActiveIncidentCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.ActiveIncidentCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.AlertRuleHealthResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.CoolingDownFeatureCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.CoolingDownFeatureCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeadLetterCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeadLetterCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeliveryChannels.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse!>!
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeliveryChannels.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeliveryFailureCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeliveryFailureCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LastEvaluatedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LastEvaluatedAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LastTriggeredAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LastTriggeredAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LinkedEventIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LinkedEventIds.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.NextCooldownExpiresAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.NextCooldownExpiresAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RecentTriggerCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RecentTriggerCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RecentTriggers.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse!>!
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RecentTriggers.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RuleId.get -> long
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RuleId.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.AlertRuleRecentTriggerResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.EventId.get -> long
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.EventId.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.IncidentStatus.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.IncidentStatus.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.LifecycleStatus.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.LifecycleStatus.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.OccurredAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.OccurredAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.ResourceRef.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.ResourceRef.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.Severity.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.Severity.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.TriggerType.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.TriggerType.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestRequest
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.<Clone>$() -> Honua.Sdk.Admin.Models.AlertRuleTestRequest!
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.AlertRuleTestRequest() -> void
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Equals(Honua.Sdk.Admin.Models.AlertRuleTestRequest? other) -> bool
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Rule.get -> Honua.Sdk.Admin.Models.AlertRuleRequest!
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Rule.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Zone.get -> Honua.Sdk.Admin.Models.AlertZoneRequest?
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Zone.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.AlertRuleTestResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.DeliveryChannels.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertChannelValidationResponse!>!
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.DeliveryChannels.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.Errors.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.EvaluatedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.EvaluatedAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.IsValid.get -> bool
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.IsValid.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.Warnings.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.<Clone>$() -> Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest!
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.Equals(Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? other) -> bool
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.IdempotencyKey.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.IdempotencyKey.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.Note.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.Note.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.ObservabilityAlertActionRequest() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.EvidencePosture.get -> Honua.Sdk.Admin.Models.OpsEvidencePosture?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.EvidencePosture.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.Items.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.Items.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.NextCursor.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.NextCursor.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.ObservabilityAlertEventPageResponse() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.AcknowledgedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.AcknowledgedAt.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.AcknowledgedBy.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.AcknowledgedBy.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.EventId.get -> long
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.EventId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.IncidentDurationMs.get -> long
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.IncidentDurationMs.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.IncidentStatus.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.IncidentStatus.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.LayerId.get -> int
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.LayerId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.LifecycleStatus.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.LifecycleStatus.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ObjectId.get -> long
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ObjectId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ObservabilityAlertEventResponse() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.OccurredAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.OccurredAt.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResolvedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResolvedAt.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResolvedBy.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResolvedBy.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResourceRef.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResourceRef.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.RuleId.get -> long?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.RuleId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.RuleName.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.RuleName.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ServiceId.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ServiceId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.Severity.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.Severity.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.SuppressedUntil.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.SuppressedUntil.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.TriggerType.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.TriggerType.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ZoneId.get -> long?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ZoneId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.<Clone>$() -> Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest!
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.Equals(Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? other) -> bool
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.IdempotencyKey.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.IdempotencyKey.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.Note.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.Note.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.ObservabilityAlertSuppressRequest() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.SuppressUntil.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.SuppressUntil.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.<Clone>$() -> Honua.Sdk.Admin.Models.ObservabilityAlertsQuery!
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Cursor.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Cursor.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Equals(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? other) -> bool
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.From.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.From.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.IncidentStatuses.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.IncidentStatuses.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.LayerId.get -> int?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.LayerId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.LifecycleStatuses.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.LifecycleStatuses.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ObjectId.get -> long?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ObjectId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ObservabilityAlertsQuery() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.PageSize.get -> int?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.PageSize.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.RuleId.get -> long?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.RuleId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ServiceId.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ServiceId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Severities.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Severities.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.To.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.To.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.<Clone>$() -> Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest!
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Enabled.get -> bool
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Enabled.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Equals(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? other) -> bool
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PackageId.get -> string!
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PackageId.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PackageVersion.get -> int
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PackageVersion.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PublicationId.get -> string?
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PublicationId.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PublishWorkflowScheduleRequest() -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Schedule.get -> Honua.Sdk.Admin.Models.WorkflowSchedule!
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Schedule.init -> void
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.<Clone>$() -> Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest!
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.Equals(Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? other) -> bool
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.IdempotencyKey.get -> string?
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.IdempotencyKey.init -> void
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.Parameters.init -> void
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.RunWorkflowPublicationRequest() -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationListResponse
+Honua.Sdk.Admin.Models.WorkflowPublicationListResponse.Items.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.Models.WorkflowPublicationListResponse.Items.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationListResponse.WorkflowPublicationListResponse() -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.CreatedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.CreatedAt.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.CreatedBy.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.CreatedBy.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Eligibility.get -> Honua.Sdk.Admin.Models.WorkflowValidationResult!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Eligibility.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.EndpointPath.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.EndpointPath.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageHash.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageHash.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageId.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageVersion.get -> int
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageVersion.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.ProcessId.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.ProcessId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Provenance.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Provenance.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PublicationId.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PublicationId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Schedule.get -> Honua.Sdk.Admin.Models.WorkflowSchedule?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Schedule.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Status.get -> Honua.Sdk.Admin.Models.WorkflowPublicationStatus
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Status.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Target.get -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Target.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.WorkflowDefinitionId.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.WorkflowDefinitionId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.WorkflowPublicationResponse() -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.JobId.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.JobId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PackageId.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PackageId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PackageVersion.get -> int
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PackageVersion.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.Provenance.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.Provenance.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PublicationId.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PublicationId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.Target.get -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.Target.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.WorkflowPublicationRunResult() -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.WorkflowRunId.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.WorkflowRunId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationStatus
+Honua.Sdk.Admin.Models.WorkflowPublicationStatus.Active = 0 -> Honua.Sdk.Admin.Models.WorkflowPublicationStatus
+Honua.Sdk.Admin.Models.WorkflowPublicationStatus.Disabled = 1 -> Honua.Sdk.Admin.Models.WorkflowPublicationStatus
+Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationTarget.Job = 0 -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationTarget.ProcessEndpoint = 2 -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationTarget.Schedule = 1 -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowSchedule
+Honua.Sdk.Admin.Models.WorkflowSchedule.<Clone>$() -> Honua.Sdk.Admin.Models.WorkflowSchedule!
+Honua.Sdk.Admin.Models.WorkflowSchedule.CronExpression.get -> string!
+Honua.Sdk.Admin.Models.WorkflowSchedule.CronExpression.init -> void
+Honua.Sdk.Admin.Models.WorkflowSchedule.Enabled.get -> bool
+Honua.Sdk.Admin.Models.WorkflowSchedule.Enabled.init -> void
+Honua.Sdk.Admin.Models.WorkflowSchedule.Equals(Honua.Sdk.Admin.Models.WorkflowSchedule? other) -> bool
+Honua.Sdk.Admin.Models.WorkflowSchedule.TimeZone.get -> string?
+Honua.Sdk.Admin.Models.WorkflowSchedule.TimeZone.init -> void
+Honua.Sdk.Admin.Models.WorkflowSchedule.WorkflowSchedule() -> void
+Honua.Sdk.Admin.Models.WorkflowValidationFailure
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.Code.get -> string!
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.Code.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.FieldPath.get -> string?
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.FieldPath.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.Message.get -> string!
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.Message.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.WorkflowValidationFailure() -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult
+Honua.Sdk.Admin.Models.WorkflowValidationResult.Failures.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowValidationFailure!>!
+Honua.Sdk.Admin.Models.WorkflowValidationResult.Failures.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult.IsValid.get -> bool
+Honua.Sdk.Admin.Models.WorkflowValidationResult.IsValid.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult.PackageHash.get -> string?
+Honua.Sdk.Admin.Models.WorkflowValidationResult.PackageHash.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.WorkflowValidationResult.Warnings.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult.WorkflowValidationResult() -> void
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.AwsSns = "aws_sns" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.AwsSqs = "aws_sqs" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.AzureEventGrid = "azure_eventgrid" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.AzureEventHub = "azure_eventhub" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.Digest = "digest" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.Email = "email" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.MicrosoftTeams = "microsoft_teams" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.Slack = "slack" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.WebSocket = "websocket" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.Webhook = "webhook" -> string!
+override Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.AlertRuleEventsQuery.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.AlertRuleEventsQuery.ToString() -> string!
+override Honua.Sdk.Admin.Models.AlertRuleTestRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.AlertRuleTestRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.AlertRuleTestRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ToString() -> string!
+override Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.WorkflowSchedule.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.WorkflowSchedule.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.WorkflowSchedule.ToString() -> string!
+static Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.operator !=(Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? left, Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.operator ==(Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? left, Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleEventsQuery.operator !=(Honua.Sdk.Admin.Models.AlertRuleEventsQuery? left, Honua.Sdk.Admin.Models.AlertRuleEventsQuery? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleEventsQuery.operator ==(Honua.Sdk.Admin.Models.AlertRuleEventsQuery? left, Honua.Sdk.Admin.Models.AlertRuleEventsQuery? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleTestRequest.operator !=(Honua.Sdk.Admin.Models.AlertRuleTestRequest? left, Honua.Sdk.Admin.Models.AlertRuleTestRequest? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleTestRequest.operator ==(Honua.Sdk.Admin.Models.AlertRuleTestRequest? left, Honua.Sdk.Admin.Models.AlertRuleTestRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.operator !=(Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? left, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.operator ==(Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? left, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.operator !=(Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? left, Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.operator ==(Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? left, Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.operator !=(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? left, Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.operator ==(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? left, Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? right) -> bool
+static Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.operator !=(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? left, Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? right) -> bool
+static Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.operator ==(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? left, Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? right) -> bool
+static Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.operator !=(Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? left, Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? right) -> bool
+static Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.operator ==(Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? left, Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? right) -> bool
+static Honua.Sdk.Admin.Models.WorkflowSchedule.operator !=(Honua.Sdk.Admin.Models.WorkflowSchedule? left, Honua.Sdk.Admin.Models.WorkflowSchedule? right) -> bool
+static Honua.Sdk.Admin.Models.WorkflowSchedule.operator ==(Honua.Sdk.Admin.Models.WorkflowSchedule? left, Honua.Sdk.Admin.Models.WorkflowSchedule? right) -> bool
