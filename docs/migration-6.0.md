@@ -25,12 +25,12 @@ If your workflow depends on partial-commit semantics, set `RollbackOnFailure = f
 
 ### Opt-in WFS 2.0 registration (`HonuaSdkOptions.UseWfs = false`)
 
-`HonuaSdkOptions.UseWfs` now defaults to `false` (previously `true`), matching other opt-in compatibility protocols. Applications that inject `IHonuaWfsClient` via `AddHonuaSdk(...)` must opt in explicitly:
+`HonuaSdkOptions.UseWfs` now defaults to `false` (previously `true`), matching other opt-in compatibility protocols. Applications that inject `IHonuaWfsClient` via `AddHonua(...)` must opt in explicitly:
 
 ```csharp
-builder.Services.AddHonuaSdk(options =>
+builder.Services.AddHonua(options =>
 {
-    options.BaseUri = new Uri("https://maps.example.com");
+    options.BaseAddress = new Uri("https://maps.example.com");
     options.UseWfs = true;
 });
 ```
