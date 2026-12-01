@@ -61,40 +61,7 @@ public sealed class LayerExportTests
     public async Task ExportLayerAsync_Accepted202_PollsAndDownloadsCompletedArtifact()
     {
         var polls = 0;
-        var client = TestHelpers.CreateClient(request =>
-        {
-            var path = request.RequestUri!.AbsolutePath;
-            if (path.EndsWith("/export", StringComparison.Ordinal))
-            {
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
-                {
-                    operationId = "exp-99",
-                    message = "Export queued for background processing.",
-                    totalFeatures = 75_000L,
-                    statusUrl = "/api/v1/admin/operations/exp-99",
-                }, HttpStatusCode.Accepted));
-            }
-
-            if (path == "/api/v1/admin/operations/exp-99")
-            {
-                var status = polls++ == 0 ? 1 : 2;
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
-                {
-                    jobId = "exp-99",
-                    format = "geoparquet",
-                    serviceName = "parcels",
-                    serviceLayerIndex = 0,
-                    status,
-                    totalFeatures = 75_000L,
-                    processedFeatures = status == 2 ? 75_000L : 20_000L,
-                    outputSizeBytes = status == 2 ? 12L : 0L,
-                    downloadUrl = status == 2 ? "https://downloads.example/exports/exp-99.parquet?sig=abc" : null,
-                }));
-            }
-
-            Assert.Equal("https://downloads.example/exports/exp-99.parquet?sig=abc", request.RequestUri.AbsoluteUri);
-            return Task.FromResult(CreateBytesResponse(Encoding.UTF8.GetBytes("PAR1-payload"), "application/vnd.apache.parquet"));
-        });
+        var client = TestHelpers.CreateClient(request => RouteAsyncExportFlow(request, ref polls));
 
         await using var result = await client.ExportLayerAsync(new LayerExportRequest
         {
@@ -110,6 +77,41 @@ public sealed class LayerExportTests
         Assert.Equal(2, polls);
         using var reader = new StreamReader(result.Content!, leaveOpen: true);
         Assert.Equal("PAR1-payload", await reader.ReadToEndAsync());
+    }
+
+    private static Task<HttpResponseMessage> RouteAsyncExportFlow(HttpRequestMessage request, ref int polls)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        if (path.EndsWith("/export", StringComparison.Ordinal))
+        {
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
+            {
+                operationId = "exp-99",
+                message = "Export queued for background processing.",
+                totalFeatures = 75_000L,
+                statusUrl = "/api/v1/admin/operations/exp-99",
+            }, HttpStatusCode.Accepted));
+        }
+
+        if (path == "/api/v1/admin/operations/exp-99")
+        {
+            var status = polls++ == 0 ? 1 : 2;
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
+            {
+                jobId = "exp-99",
+                format = "geoparquet",
+                serviceName = "parcels",
+                serviceLayerIndex = 0,
+                status,
+                totalFeatures = 75_000L,
+                processedFeatures = status == 2 ? 75_000L : 20_000L,
+                outputSizeBytes = status == 2 ? 12L : 0L,
+                downloadUrl = status == 2 ? "https://downloads.example/exports/exp-99.parquet?sig=abc" : null,
+            }));
+        }
+
+        Assert.Equal("https://downloads.example/exports/exp-99.parquet?sig=abc", request.RequestUri.AbsoluteUri);
+        return Task.FromResult(CreateBytesResponse(Encoding.UTF8.GetBytes("PAR1-payload"), "application/vnd.apache.parquet"));
     }
 
     [Fact]
@@ -246,42 +248,7 @@ public sealed class LayerExportTests
     [Fact]
     public async Task GetWaitCancelAndDownloadExportOperations_WorkEndToEnd()
     {
-        var client = TestHelpers.CreateClient(request =>
-        {
-            var path = request.RequestUri!.AbsolutePath;
-            if (request.Method == HttpMethod.Get && path == "/api/v1/admin/operations/op%201")
-            {
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
-                {
-                    jobId = "op 1",
-                    format = "csv",
-                    serviceName = "svc",
-                    serviceLayerIndex = 0,
-                    status = "Completed",
-                    downloadUrl = "/downloads/op1.csv",
-                }));
-            }
-
-            if (request.Method == HttpMethod.Post && path == "/api/v1/admin/operations/op%201/cancel")
-            {
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
-                {
-                    operationId = "op 1",
-                    message = "Cancellation requested",
-                    type = 6,
-                }));
-            }
-
-            if (request.Method == HttpMethod.Get && path == "/downloads/op1.csv")
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new StringContent("a,b\n", Encoding.UTF8, "text/csv"),
-                });
-            }
-
-            throw new InvalidOperationException($"Unexpected: {request.Method} {path}");
-        });
+        var client = TestHelpers.CreateClient(RouteExportOperations);
 
         var status = await client.WaitForExportJobAsync("op 1", FastPoll);
         Assert.Equal(LayerExportJobStatus.Completed, status.Status);
@@ -292,6 +259,30 @@ public sealed class LayerExportTests
         await using var download = await client.DownloadExportArtifactAsync(new Uri("/downloads/op1.csv", UriKind.Relative), maxDownloadBytes: 1024);
         using var reader = new StreamReader(download.Content!, leaveOpen: true);
         Assert.Equal("a,b\n", await reader.ReadToEndAsync());
+    }
+
+    private static Task<HttpResponseMessage> RouteExportOperations(HttpRequestMessage request)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        if (request.Method == HttpMethod.Get && path == "/api/v1/admin/operations/op%201")
+        {
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
+            {
+                jobId = "op 1", format = "csv", serviceName = "svc", serviceLayerIndex = 0, status = "Completed", downloadUrl = "/downloads/op1.csv",
+            }));
+        }
+
+        if (request.Method == HttpMethod.Post && path == "/api/v1/admin/operations/op%201/cancel")
+        {
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(new { operationId = "op 1", message = "Cancellation requested", type = 6 }));
+        }
+
+        if (request.Method == HttpMethod.Get && path == "/downloads/op1.csv")
+        {
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("a,b\n", Encoding.UTF8, "text/csv") });
+        }
+
+        throw new InvalidOperationException($"Unexpected: {request.Method} {path}");
     }
 
     [Fact]

@@ -57,6 +57,33 @@ public sealed class HonuaPrintingClientTests
         Assert.Equal(["PDF", "PNG32", "JPG"], info.Parameters[0].ChoiceList);
     }
 
+    private const string LayoutTemplatesJson = """
+        {
+          "results": [{
+            "paramName": "Output_JSON",
+            "dataType": "GPString",
+            "value": [
+              {
+                "layoutTemplate": "MAP_ONLY", "pageSize": [8.5, 11], "pageUnits": "inches", "webMapFrameSize": [8.5, 11],
+                "layoutOptions": { "titleText": { "type": "esriLayoutTextElement", "isVisible": false } }
+              },
+              {
+                "layoutTemplate": "A4 Portrait", "pageSize": [8.268, 11.693], "pageUnits": "inches", "webMapFrameSize": [5.157, 9.526],
+                "layoutOptions": { "titleText": { "type": "esriLayoutTextElement", "isVisible": true } }
+              }
+            ]
+          }],
+          "messages": []
+        }
+        """;
+
+    private const string ExportResultJson = """
+        {
+          "results": [{ "paramName": "Output_File", "dataType": "GPDataFile", "value": { "url": "/rest/services/Utilities/PrintingTools/temp/abc.pdf" } }],
+          "messages": [{ "type": "esriJobMessageTypeWarning", "description": "baseMap omitted" }]
+        }
+        """;
+
     [Fact]
     public async Task ListTemplatesAsync_ParsesGpLayoutTemplatesInfoPayload()
     {
@@ -64,40 +91,7 @@ public sealed class HonuaPrintingClientTests
         var client = CreateClient(request =>
         {
             uri = request.RequestUri;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse("""
-            {
-              "results": [
-                {
-                  "paramName": "Output_JSON",
-                  "dataType": "GPString",
-                  "value": [
-                    {
-                      "layoutTemplate": "MAP_ONLY",
-                      "pageSize": [8.5, 11],
-                      "pageUnits": "inches",
-                      "webMapFrameSize": [8.5, 11],
-                      "layoutOptions": {
-                        "titleText": { "type": "esriLayoutTextElement", "isVisible": false },
-                        "legendOptions": { "type": "esriLayoutLegendElement", "isVisible": false },
-                        "scaleBarOptions": { "type": "esriLayoutScaleBarElement", "isVisible": false },
-                        "copyrightText": { "type": "esriLayoutTextElement", "isVisible": false }
-                      }
-                    },
-                    {
-                      "layoutTemplate": "A4 Portrait",
-                      "pageSize": [8.268, 11.693],
-                      "pageUnits": "inches",
-                      "webMapFrameSize": [5.157, 9.526],
-                      "layoutOptions": {
-                        "titleText": { "type": "esriLayoutTextElement", "isVisible": true }
-                      }
-                    }
-                  ]
-                }
-              ],
-              "messages": []
-            }
-            """));
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(LayoutTemplatesJson));
         });
 
         var templates = await client.ListTemplatesAsync();
@@ -124,20 +118,7 @@ public sealed class HonuaPrintingClientTests
             uri = request.RequestUri;
             method = request.Method;
             form = await ReadFormAsync(request);
-            return TestHelpers.CreateRawJsonResponse("""
-            {
-              "results": [
-                {
-                  "paramName": "Output_File",
-                  "dataType": "GPDataFile",
-                  "value": { "url": "/rest/services/Utilities/PrintingTools/temp/abc.pdf" }
-                }
-              ],
-              "messages": [
-                { "type": "esriJobMessageTypeWarning", "description": "baseMap omitted" }
-              ]
-            }
-            """);
+            return TestHelpers.CreateRawJsonResponse(ExportResultJson);
         });
 
         var result = await client.ExportMapAsync(new PrintMapRequest
@@ -219,33 +200,7 @@ public sealed class HonuaPrintingClientTests
     {
         var statusCalls = 0;
         var pngBytes = new byte[] { 137, 80, 78, 71, 1, 2, 3 };
-        var client = CreateClient(request =>
-        {
-            var path = request.RequestUri!.AbsolutePath;
-            if (path.EndsWith("/submitJob", StringComparison.Ordinal))
-            {
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse(
-                    """{"jobId":"job-42","jobStatus":"esriJobSubmitted"}""",
-                    HttpStatusCode.Accepted));
-            }
-
-            if (path.EndsWith("/jobs/job-42", StringComparison.Ordinal))
-            {
-                statusCalls++;
-                var payload = statusCalls == 1
-                    ? """{"jobId":"job-42","jobStatus":"esriJobExecuting","messages":[{"type":"esriJobMessageTypeInformative","description":"Rendering"}]}"""
-                    : """{"jobId":"job-42","jobStatus":"esriJobSucceeded","messages":[],"results":{"Output_File":{"paramUrl":"results/Output_File"}}}""";
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse(payload));
-            }
-
-            if (path.EndsWith("/jobs/job-42/results/Output_File", StringComparison.Ordinal))
-            {
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse(
-                    """{"paramName":"Output_File","dataType":"GPDataFile","value":{"url":"http://localhost:5000/files/job-42.png"}}"""));
-            }
-
-            return Task.FromResult(CreateBinaryResponse(pngBytes, "image/png"));
-        });
+        var client = CreateClient(request => RouteAsyncPrintJob(request, pngBytes, ref statusCalls));
 
         var submission = await client.SubmitJobAsync(new PrintMapRequest
         {
@@ -270,6 +225,31 @@ public sealed class HonuaPrintingClientTests
         using var artifact = await client.DownloadOutputFileAsync(new Uri(outputParam.Url!));
         Assert.Equal("image/png", artifact.ContentType);
         Assert.Equal(pngBytes, artifact.Bytes.ToArray());
+    }
+
+    private static Task<HttpResponseMessage> RouteAsyncPrintJob(HttpRequestMessage request, byte[] pngBytes, ref int statusCalls)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        if (path.EndsWith("/submitJob", StringComparison.Ordinal))
+        {
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse("""{"jobId":"job-42","jobStatus":"esriJobSubmitted"}""", HttpStatusCode.Accepted));
+        }
+
+        if (path.EndsWith("/jobs/job-42", StringComparison.Ordinal))
+        {
+            var payload = ++statusCalls == 1
+                ? """{"jobId":"job-42","jobStatus":"esriJobExecuting","messages":[{"type":"esriJobMessageTypeInformative","description":"Rendering"}]}"""
+                : """{"jobId":"job-42","jobStatus":"esriJobSucceeded","messages":[],"results":{"Output_File":{"paramUrl":"results/Output_File"}}}""";
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(payload));
+        }
+
+        if (path.EndsWith("/jobs/job-42/results/Output_File", StringComparison.Ordinal))
+        {
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(
+                """{"paramName":"Output_File","dataType":"GPDataFile","value":{"url":"http://localhost:5000/files/job-42.png"}}"""));
+        }
+
+        return Task.FromResult(CreateBinaryResponse(pngBytes, "image/png"));
     }
 
     [Fact]
@@ -298,6 +278,8 @@ public sealed class HonuaPrintingClientTests
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             client.DownloadOutputFileAsync(new Uri("file:///etc/passwd")));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.DownloadOutputFileAsync(new Uri("//evil.example/steal.pdf", UriKind.Relative)));
 
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerResponseTooLargeException>(() =>
             client.DownloadOutputFileAsync(new Uri("http://localhost:5000/files/big.pdf"), maxResponseBytes: 64));

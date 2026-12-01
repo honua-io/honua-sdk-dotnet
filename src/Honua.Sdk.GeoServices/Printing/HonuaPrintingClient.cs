@@ -187,7 +187,9 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
                 return status;
             }
 
-            PrintingRequestHelpers.EnsureWithinPollBudget(jobId, poll, stopwatch.Elapsed, options);
+            PrintingRequestHelpers.EnsureWithinPollBudget(
+                new PrintingRequestHelpers.PrintPollProgress(jobId, poll, stopwatch.Elapsed),
+                options);
             var remaining = options.Timeout - stopwatch.Elapsed;
             var delay = remaining < options.PollInterval ? remaining : options.PollInterval;
             await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
@@ -201,14 +203,29 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(outputUrl);
-        if (outputUrl.IsAbsoluteUri && outputUrl.Scheme is not ("http" or "https"))
-        {
-            throw new ArgumentException("Output file URI must use http or https.", nameof(outputUrl));
-        }
+        ValidateOutputFileUri(outputUrl);
 
         var maxBytes = ResolveMaxBytes(maxResponseBytes);
         using var requestMessage = new HttpRequestMessage(HttpMethod.Get, outputUrl);
         return await SendForBinaryFileAsync(requestMessage, maxBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void ValidateOutputFileUri(Uri outputUrl)
+    {
+        if (!outputUrl.IsAbsoluteUri)
+        {
+            if (outputUrl.OriginalString.StartsWith("//", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Output file URI must not be a protocol-relative URI.", nameof(outputUrl));
+            }
+
+            return;
+        }
+
+        if (outputUrl.Scheme is not ("http" or "https"))
+        {
+            throw new ArgumentException("Output file URI must use http or https.", nameof(outputUrl));
+        }
     }
 
     private async Task<string> GetJsonStringAsync(string path, CancellationToken cancellationToken)
@@ -260,20 +277,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         var contentType = response.Content.Headers.ContentType?.MediaType;
         if (!response.IsSuccessStatusCode || PrintingRequestHelpers.IsJsonMediaType(contentType))
         {
-            var body = await GeoServicesHttp
-                .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
-                .ConfigureAwait(false);
-            GeoServicesHttp.EnsureSuccess(response, body);
-            throw new HonuaFeatureServerException(
-                response.StatusCode,
-                "PrintingTools endpoint returned JSON instead of a binary artifact.",
-                body,
-                null,
-                null,
-                HonuaFailureReceiptFactory.FromHttpResponse(response, body))
-            {
-                RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
-            };
+            await ThrowForNonBinaryResponseAsync(response, cancellationToken).ConfigureAwait(false);
         }
 
         var read = await BoundedHttpContentReader
@@ -288,8 +292,28 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
                 read.DeclaredContentLength);
         }
 
-        var fileName = PrintingRequestHelpers.ExtractFileName(response);
-        return new PrintOutputFile(read.Buffer!, contentType, fileName);
+        return new PrintOutputFile(read.Buffer!, contentType, PrintingRequestHelpers.ExtractFileName(response));
+    }
+
+    [DoesNotReturn]
+    private static async Task ThrowForNonBinaryResponseAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await GeoServicesHttp
+            .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
+            .ConfigureAwait(false);
+        GeoServicesHttp.EnsureSuccess(response, body);
+        throw new HonuaFeatureServerException(
+            response.StatusCode,
+            "PrintingTools endpoint returned JSON instead of a binary artifact.",
+            body,
+            null,
+            null,
+            HonuaFailureReceiptFactory.FromHttpResponse(response, body))
+        {
+            RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
+        };
     }
 
     private long ResolveMaxBytes(long? overrideBytes)

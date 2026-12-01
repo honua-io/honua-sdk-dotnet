@@ -192,29 +192,12 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         ExportStreamContext context,
         CancellationToken cancellationToken)
     {
-        if (!response.IsSuccessStatusCode)
-        {
-            using (response)
-            {
-                var errorBody = await BoundedReadStream.ReadBoundedErrorBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
-                await AdminHttpHelper.EnsureSuccessAsync(response, errorBody, "Layer export failed").ConfigureAwait(false);
-            }
-        }
-
-        var declaredLength = response.Content.Headers.ContentLength;
-        if (declaredLength is { } length && length > context.MaxDownloadBytes)
-        {
-            response.Dispose();
-            throw new HonuaAdminOperationException(
-                $"Export download size ({length} bytes) exceeds maximum allowed size of {context.MaxDownloadBytes} bytes.",
-                "ExportLayer");
-        }
-
+        var declaredLength = await EnsureDownloadResponseValidAsync(response, context.MaxDownloadBytes, cancellationToken)
+            .ConfigureAwait(false);
         try
         {
             var rawStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            var ownedStream = new ResponseOwningStream(rawStream, response);
-            var boundedStream = new BoundedReadStream(ownedStream, context.MaxDownloadBytes, "ExportLayer");
+            var boundedStream = new BoundedReadStream(new ResponseOwningStream(rawStream, response), context.MaxDownloadBytes, "ExportLayer");
             return new LayerExportResult(boundedStream)
             {
                 ContentType = response.Content.Headers.ContentType?.MediaType,
@@ -230,6 +213,32 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             response.Dispose();
             throw;
         }
+    }
+
+    private static async Task<long?> EnsureDownloadResponseValidAsync(
+        HttpResponseMessage response,
+        long maxDownloadBytes,
+        CancellationToken cancellationToken)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            using (response)
+            {
+                var errorBody = await BoundedReadStream.ReadBoundedErrorBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
+                await AdminHttpHelper.EnsureSuccessAsync(response, errorBody, "Layer export failed").ConfigureAwait(false);
+            }
+        }
+
+        var declaredLength = response.Content.Headers.ContentLength;
+        if (declaredLength is { } length && length > maxDownloadBytes)
+        {
+            response.Dispose();
+            throw new HonuaAdminOperationException(
+                $"Export download size ({length} bytes) exceeds maximum allowed size of {maxDownloadBytes} bytes.",
+                "ExportLayer");
+        }
+
+        return declaredLength;
     }
 
     private async Task<LayerExportJobProgress> GetExportJobStatusByUrlAsync(

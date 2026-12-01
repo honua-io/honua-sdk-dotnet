@@ -94,13 +94,15 @@ internal static class PrintingRequestHelpers
         return options;
     }
 
-    internal static void EnsureWithinPollBudget(string jobId, int poll, TimeSpan elapsed, PrintJobPollOptions options)
+    internal readonly record struct PrintPollProgress(string JobId, int Poll, TimeSpan Elapsed);
+
+    internal static void EnsureWithinPollBudget(PrintPollProgress progress, PrintJobPollOptions options)
     {
-        if (elapsed >= options.Timeout || (options.MaxPolls.HasValue && poll >= options.MaxPolls.Value))
+        if (progress.Elapsed >= options.Timeout || (options.MaxPolls.HasValue && progress.Poll >= options.MaxPolls.Value))
         {
             throw new HonuaFeatureServerException(
                 HttpStatusCode.RequestTimeout,
-                $"Print job '{jobId}' did not complete within the configured polling budget.");
+                $"Print job '{progress.JobId}' did not complete within the configured polling budget.");
         }
     }
 

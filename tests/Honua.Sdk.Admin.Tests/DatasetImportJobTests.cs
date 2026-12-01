@@ -21,32 +21,7 @@ public sealed class DatasetImportJobTests
     public async Task ImportDatasetAsync_Accepted202_PollsUntilCompletedWhenWaitForCompletionTrue()
     {
         var pollCount = 0;
-        var client = TestHelpers.CreateClient(request =>
-        {
-            if (request.Method == HttpMethod.Post)
-            {
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
-                {
-                    jobId = "job-42",
-                    message = "File queued for background processing",
-                    statusUrl = "/api/v1/admin/import/jobs/job-42",
-                    cancelUrl = "/api/v1/admin/import/jobs/job-42/cancel",
-                    uploadId = "up-42",
-                }, HttpStatusCode.Accepted));
-            }
-
-            Assert.Equal("/api/v1/admin/import/jobs/job-42", request.RequestUri!.AbsolutePath);
-            var status = pollCount++ switch { 0 => 0, 1 => 1, _ => 2 };
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
-            {
-                jobId = "job-42",
-                status,
-                featuresProcessed = status == 2 ? 1200 : 300,
-                tableName = "big_parcels",
-                physicalTableName = status == 2 ? "imported_big_parcels" : null,
-                format = "Shapefile",
-            }));
-        });
+        var client = TestHelpers.CreateClient(request => RouteAcceptedImportPoll(request, ref pollCount));
 
         await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("zip-bytes"));
         var outcome = await client.ImportDatasetAsync(new DatasetImportRequest
@@ -64,6 +39,33 @@ public sealed class DatasetImportJobTests
         Assert.Equal(DatasetImportStatus.Completed, outcome.JobProgress!.Status);
         Assert.Equal(1200, outcome.JobProgress.FeaturesProcessed);
         Assert.Equal(3, pollCount);
+    }
+
+    private static Task<HttpResponseMessage> RouteAcceptedImportPoll(HttpRequestMessage request, ref int pollCount)
+    {
+        if (request.Method == HttpMethod.Post)
+        {
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
+            {
+                jobId = "job-42",
+                message = "File queued for background processing",
+                statusUrl = "/api/v1/admin/import/jobs/job-42",
+                cancelUrl = "/api/v1/admin/import/jobs/job-42/cancel",
+                uploadId = "up-42",
+            }, HttpStatusCode.Accepted));
+        }
+
+        Assert.Equal("/api/v1/admin/import/jobs/job-42", request.RequestUri!.AbsolutePath);
+        var status = pollCount++ switch { 0 => 0, 1 => 1, _ => 2 };
+        return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
+        {
+            jobId = "job-42",
+            status,
+            featuresProcessed = status == 2 ? 1200 : 300,
+            tableName = "big_parcels",
+            physicalTableName = status == 2 ? "imported_big_parcels" : null,
+            format = "Shapefile",
+        }));
     }
 
     [Fact]
