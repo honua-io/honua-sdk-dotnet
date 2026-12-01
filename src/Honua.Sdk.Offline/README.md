@@ -106,6 +106,8 @@ var result = await uploader.UploadUpdateAsync(new ReplicaUpdateRequest
 }, cancellationToken);
 ```
 
+Set `ObjectIdField` to the layer's published object ID field when it differs from `objectid`.
+
 A null `ConflictId` confirms the server applied the edit. Persist a returned
 conflict ID for manual review. Keep the edit queued after an ambiguous response
 or transport failure so it can be retried with the original key.

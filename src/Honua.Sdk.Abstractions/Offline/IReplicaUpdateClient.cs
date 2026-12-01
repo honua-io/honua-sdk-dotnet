@@ -24,6 +24,9 @@ public sealed class ReplicaUpdateRequest
     /// <summary>The service-local layer identifier.</summary>
     public required int LayerId { get; init; }
 
+    /// <summary>The name of the object ID attribute published by this layer.</summary>
+    public string ObjectIdField { get; init; } = "objectid";
+
     /// <summary>A unique key persisted with this edit and reused for retries of the same payload.</summary>
     public required string UploadId { get; init; }
 

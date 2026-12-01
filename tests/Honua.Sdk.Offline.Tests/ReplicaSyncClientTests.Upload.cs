@@ -55,6 +55,42 @@ public sealed partial class ReplicaSyncClientTests
     }
 
     [Fact]
+    public async Task UploadUpdateAsync_PersistedFeatureRetainsIdenticalEditsAcrossPropertyOrders()
+    {
+        var payloads = new List<string>();
+        var handler = new StubHttpMessageHandler(async (request, token) =>
+        {
+            payloads.Add(ParseForm(await request.Content!.ReadAsStringAsync(token))["edits"]);
+            return JsonResponse("""{"success":true,"appliedUpdates":1}""");
+        });
+        var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
+        string[] snapshots =
+        [
+            """{"attributes":{"ASSET_OID":2,"z":1,"a":{"y":2,"x":1}},"geometry":{"rings":[[1,2]],"spatialReference":{"wkid":4326}}}""",
+            """{"geometry":{"spatialReference":{"wkid":4326},"rings":[[1,2]]},"attributes":{"a":{"x":1,"y":2},"z":1,"asset_oid":2}}""",
+        ];
+        foreach (var snapshot in snapshots)
+        {
+            using var document = JsonDocument.Parse(snapshot);
+            var attributes = document.RootElement.GetProperty("attributes").EnumerateObject();
+            var feature = new FeatureEditFeature
+            {
+                ObjectId = 2,
+                Attributes = attributes.ToDictionary(property => property.Name, property => property.Value),
+                Geometry = document.RootElement.GetProperty("geometry"),
+            };
+            await client.UploadUpdateAsync(MakeUpdate(feature, "asset_oid"));
+        }
+
+        Assert.Equal(2, payloads.Count);
+        Assert.Equal(payloads[0], payloads[1]);
+        using var edits = JsonDocument.Parse(payloads[0]);
+        var attributesSent = edits.RootElement[0].GetProperty("updates")[0].GetProperty("attributes");
+        Assert.Equal(2, attributesSent.GetProperty("asset_oid").GetInt32());
+        Assert.False(attributesSent.TryGetProperty("objectid", out _));
+    }
+
+    [Fact]
     public async Task UploadUpdateAsync_WithheldUpdateReturnsDurableConflictId()
     {
         var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(JsonResponse(
@@ -74,6 +110,8 @@ public sealed partial class ReplicaSyncClientTests
     [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":3,"applied":false,"conflictId":"other"}]}""")]
     [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":2,"applied":false}]}""")]
     [InlineData("""{"success":true,"appliedUpdates":1,"conflicts":[{}]}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"conflicts":[{}],"conflicts":[]}""")]
+    [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":2,"applied":false,"conflictId":"","conflictId":"conflict-b"}]}""")]
     public async Task UploadUpdateAsync_RejectsUnconfirmedOutcome(string response)
     {
         var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(JsonResponse(response)));
@@ -82,8 +120,10 @@ public sealed partial class ReplicaSyncClientTests
         await Assert.ThrowsAsync<ReplicaSyncException>(() => client.UploadUpdateAsync(MakeUpdate(new FeatureEditFeature { ObjectId = 2 })));
     }
 
-    [Fact]
-    public async Task UploadUpdateAsync_RejectsObjectIdMismatchBeforeSending()
+    [Theory]
+    [InlineData("objectid")]
+    [InlineData("asset_oid")]
+    public async Task UploadUpdateAsync_RejectsObjectIdMismatchBeforeSending(string objectIdField)
     {
         var handler = new StubHttpMessageHandler((_, _) => throw new InvalidOperationException("No request expected."));
         var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
@@ -91,18 +131,19 @@ public sealed partial class ReplicaSyncClientTests
         var feature = new FeatureEditFeature
         {
             ObjectId = 2,
-            Attributes = new Dictionary<string, JsonElement> { ["OBJECTID"] = data.RootElement },
+            Attributes = new Dictionary<string, JsonElement> { [objectIdField.ToUpperInvariant()] = data.RootElement },
         };
 
-        await Assert.ThrowsAsync<ArgumentException>(() => client.UploadUpdateAsync(MakeUpdate(feature)));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.UploadUpdateAsync(MakeUpdate(feature, objectIdField)));
     }
 
-    private static ReplicaUpdateRequest MakeUpdate(FeatureEditFeature feature) => new()
+    private static ReplicaUpdateRequest MakeUpdate(FeatureEditFeature feature, string objectIdField = "objectid") => new()
     {
         ServiceId = "assets",
         ReplicaId = "replica-a",
         LayerId = 17,
         UploadId = "pending-edit-1",
+        ObjectIdField = objectIdField,
         Feature = feature,
     };
 }

@@ -22,6 +22,7 @@ public sealed partial class ReplicaSyncClient
         ArgumentException.ThrowIfNullOrWhiteSpace(request.UploadId);
         ArgumentOutOfRangeException.ThrowIfNegative(request.LayerId);
         ArgumentNullException.ThrowIfNull(request.Feature);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.ObjectIdField);
         var objectId = request.Feature.ObjectId ?? throw new ArgumentException("An update must include a numeric object ID.", nameof(request));
         var url = $"rest/services/{HonuaPathSegment.Escape(request.ServiceId, nameof(request.ServiceId))}/FeatureServer/synchronizeReplica";
         var parameters = new Dictionary<string, string>
@@ -48,28 +49,28 @@ public sealed partial class ReplicaSyncClient
         writer.WriteStartArray("updates");
         writer.WriteStartObject();
         writer.WriteStartObject("attributes");
-        writer.WriteNumber("objectid", objectId);
-        foreach (var (name, value) in request.Feature.Attributes)
+        writer.WriteNumber(request.ObjectIdField, objectId);
+        foreach (var (name, value) in request.Feature.Attributes.OrderBy(attribute => attribute.Key, StringComparer.Ordinal))
         {
-            if (string.Equals(name, "objectid", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(name, request.ObjectIdField, StringComparison.OrdinalIgnoreCase))
             {
                 if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var attributeId) || attributeId != objectId)
                 {
-                    throw new ArgumentException("The feature's objectid attribute conflicts with its object ID.", nameof(request));
+                    throw new ArgumentException("The feature's object ID attribute conflicts with its object ID.", nameof(request));
                 }
 
                 continue;
             }
 
             writer.WritePropertyName(name);
-            value.WriteTo(writer);
+            WriteOrderedValue(writer, value);
         }
 
         writer.WriteEndObject();
         if (request.Feature.Geometry is { } geometry)
         {
             writer.WritePropertyName("geometry");
-            geometry.WriteTo(writer);
+            WriteOrderedValue(writer, geometry);
         }
 
         writer.WriteEndObject();
@@ -80,9 +81,50 @@ public sealed partial class ReplicaSyncClient
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
+    // The server fingerprints the edits JSON when associating it with the persisted upload ID.
+    private static void WriteOrderedValue(Utf8JsonWriter writer, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (var property in value.EnumerateObject().OrderBy(property => property.Name, StringComparer.Ordinal))
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteOrderedValue(writer, property.Value);
+                }
+
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in value.EnumerateArray())
+                {
+                    WriteOrderedValue(writer, item);
+                }
+
+                writer.WriteEndArray();
+                break;
+            default:
+                value.WriteTo(writer);
+                break;
+        }
+    }
+
+    private static bool HasUniqueProperties(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        return element.EnumerateObject().All(property => names.Add(property.Name));
+    }
+
     private static ReplicaUpdateResult ReadUploadResult(JsonElement root, int layerId, long objectId)
     {
-        if (root.ValueKind != JsonValueKind.Object ||
+        if (!HasUniqueProperties(root) ||
             !root.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True ||
             ReadNumber(root, "appliedUpdates") is not long applied)
         {
@@ -99,7 +141,7 @@ public sealed partial class ReplicaSyncClient
         if (applied == 0 && conflicts.ValueKind == JsonValueKind.Array && conflicts.GetArrayLength() == 1)
         {
             var conflict = conflicts[0];
-            if (conflict.ValueKind == JsonValueKind.Object &&
+            if (HasUniqueProperties(conflict) &&
                 ReadNumber(conflict, "layerId") == layerId &&
                 ReadNumber(conflict, "objectId") == objectId &&
                 conflict.TryGetProperty("applied", out var appliedFlag) && appliedFlag.ValueKind == JsonValueKind.False &&

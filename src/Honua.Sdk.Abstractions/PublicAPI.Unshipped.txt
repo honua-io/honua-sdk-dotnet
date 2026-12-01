@@ -6,6 +6,8 @@ Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.Feature.get -> Honua.Sdk.Abs
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.Feature.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.LayerId.get -> int
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.LayerId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ObjectIdField.get -> string!
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ObjectIdField.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ReplicaId.get -> string!
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ReplicaId.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ReplicaUpdateRequest() -> void
