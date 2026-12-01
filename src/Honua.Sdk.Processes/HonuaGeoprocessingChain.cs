@@ -53,7 +53,7 @@ public sealed record HonuaGeoprocessingChainResult
 }
 
 /// <summary>Immutable fluent builder for multi-step OGC API Processes vector geoprocessing chains.</summary>
-public sealed class HonuaGeoprocessingChain
+public sealed partial class HonuaGeoprocessingChain
 {
     private const int DefaultTargetSrid = 4326;
     private static readonly IReadOnlyDictionary<string, JsonElement> EmptyParameters =
@@ -285,6 +285,7 @@ public sealed class HonuaGeoprocessingChain
         StepDispatchKind.Persist => (
             step.ProcessId!,
             HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination!)),
+        StepDispatchKind.Resolved => step.Resolver!(currentLayer),
         _ => (
             step.ProcessId!,
             HonuaGeoprocessingFluentExtensions.MergeInputs(currentLayer.ToInputs(), step.Parameters))
@@ -351,6 +352,7 @@ public sealed class HonuaGeoprocessingChain
         Dissolve,
         Overlay,
         Persist,
+        Resolved,
         Custom
     }
 
@@ -362,6 +364,7 @@ public sealed class HonuaGeoprocessingChain
         public required IReadOnlyDictionary<string, JsonElement> Parameters { get; init; }
         public HonuaDissolveOptions? DissolveOptions { get; init; }
         public HonuaLayerDestination? Destination { get; init; }
+        public Func<HonuaLayerReference, (string ProcessId, Dictionary<string, JsonElement> Inputs)>? Resolver { get; init; }
         public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
     }
 

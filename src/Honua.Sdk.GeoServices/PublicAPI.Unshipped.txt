@@ -1,8 +1,26 @@
 #nullable enable
+Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient.QueryH3Async(string! serviceId, int layerId, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerQueryResponse!>!
+Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient.QueryH3Async(string! serviceId, int layerId, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerQueryResponse!>!
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.<Clone>$() -> Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params!
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Equals(Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? other) -> bool
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.FeatureServerH3Params() -> void
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.KRingDistance.get -> int?
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.KRingDistance.init -> void
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.OutStatistics.get -> string?
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.OutStatistics.init -> void
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Resolution.get -> int
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Resolution.init -> void
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Token.get -> string?
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Token.init -> void
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Where.get -> string?
+Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Where.init -> void
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.PrintingMaxResponseBytes.get -> long
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.PrintingMaxResponseBytes.set -> void
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.PrintingServiceId.get -> string!
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.PrintingServiceId.set -> void
+Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.RoutingOriginDestinationLayerName.get -> string!
+Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.RoutingOriginDestinationLayerName.set -> void
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.StaticMapMaxResponseBytes.get -> long
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.StaticMapMaxResponseBytes.set -> void
 Honua.Sdk.GeoServices.Printing.HonuaPrintingClient
@@ -258,6 +276,8 @@ Honua.Sdk.GeoServices.Printing.PrintSpatialReference.Wkid.get -> int?
 Honua.Sdk.GeoServices.Printing.PrintSpatialReference.Wkid.init -> void
 Honua.Sdk.GeoServices.Printing.PrintSpatialReference.Wkt.get -> string?
 Honua.Sdk.GeoServices.Printing.PrintSpatialReference.Wkt.init -> void
+Honua.Sdk.GeoServices.Routing.HonuaRoutingClient.SolveOriginDestinationCostMatrixAsync(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult!>!
+Honua.Sdk.GeoServices.Routing.HonuaRoutingClient.SolveOriginDestinationCostMatrixAsync(System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Routing.RoutingLocation!>! origins, System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Routing.RoutingLocation!>! destinations, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult!>!
 Honua.Sdk.GeoServices.StaticMap.HonuaStaticMapClient
 Honua.Sdk.GeoServices.StaticMap.HonuaStaticMapClient.BuildUrl(Honua.Sdk.GeoServices.StaticMap.StaticMapRequest! request) -> System.Uri!
 Honua.Sdk.GeoServices.StaticMap.HonuaStaticMapClient.GetMapAsync(Honua.Sdk.GeoServices.StaticMap.StaticMapRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.StaticMap.StaticMapImageResult!>!
@@ -363,6 +383,9 @@ Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.ServiceId.init -> void
 Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.StaticMapRequest() -> void
 Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.Width.get -> int
 Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.Width.init -> void
+const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MaxKRingDistance = 20 -> int
+const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MaxResolution = 15 -> int
+const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MinResolution = 0 -> int
 const Honua.Sdk.GeoServices.Printing.HonuaPrintingClient.DefaultMaxResponseBytes = 67108864 -> long
 const Honua.Sdk.GeoServices.Printing.HonuaPrintingClient.DefaultServiceId = "Utilities/PrintingTools" -> string!
 const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Cancelled = "esriJobCancelled" -> string!
@@ -380,6 +403,9 @@ const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.MapOnly = "MAP_ONLY" -
 const Honua.Sdk.GeoServices.StaticMap.HonuaStaticMapClient.DefaultMaxResponseBytes = 33554432 -> long
 const Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.DefaultHeight = 400 -> int
 const Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.DefaultWidth = 600 -> int
+override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.GetHashCode() -> int
+override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.ToString() -> string!
 override Honua.Sdk.GeoServices.Printing.PrintExportOptions.Equals(object? obj) -> bool
 override Honua.Sdk.GeoServices.Printing.PrintExportOptions.GetHashCode() -> int
 override Honua.Sdk.GeoServices.Printing.PrintExportOptions.ToString() -> string!
@@ -449,6 +475,8 @@ override Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.GetHashCode() -> int
 override Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.ToString() -> string!
 static Honua.Sdk.GeoServices.Extensions.ServiceCollectionExtensions.AddHonuaPrinting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.GeoServices.Extensions.ServiceCollectionExtensions.AddHonuaStaticMap(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.operator !=(Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? left, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? right) -> bool
+static Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.operator ==(Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? left, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? right) -> bool
 static Honua.Sdk.GeoServices.Printing.PrintExportOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintExportOptions? left, Honua.Sdk.GeoServices.Printing.PrintExportOptions? right) -> bool
 static Honua.Sdk.GeoServices.Printing.PrintExportOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintExportOptions? left, Honua.Sdk.GeoServices.Printing.PrintExportOptions? right) -> bool
 static Honua.Sdk.GeoServices.Printing.PrintExportResult.operator !=(Honua.Sdk.GeoServices.Printing.PrintExportResult? left, Honua.Sdk.GeoServices.Printing.PrintExportResult? right) -> bool

@@ -150,14 +150,4 @@ public sealed class HonuaGeoprocessingWireContractTests
         await Assert.ThrowsAsync<ArgumentException>(() => client.EraseAsync(primary, secondary));
         Assert.Throws<ArgumentException>(() => client.Chain(primary).Clip(secondary));
     }
-
-    private static HonuaProcessesClient CreateRecordingClient(
-        List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)> calls)
-        => new(new HttpClient(CreateChainHandler(calls)) { BaseAddress = new Uri("https://example.test") });
-
-    private static HonuaProcessesClient CreateThrowingClient()
-    {
-        var handler = new RecordingProcessesHandler((_, _) => throw new InvalidOperationException("HTTP call must not be made."));
-        return new HonuaProcessesClient(new HttpClient(handler) { BaseAddress = new Uri("https://example.test") });
-    }
 }

@@ -257,7 +257,7 @@ public sealed record HonuaLayerReference
         }
     }
 
-    internal static string? FormatFieldList(IReadOnlyList<string>? fields)
+    internal static string? FormatFieldList(IReadOnlyList<string>? fields, string separator = ",")
     {
         if (fields is null || fields.Count == 0)
         {
@@ -268,7 +268,7 @@ public sealed record HonuaLayerReference
             .Where(item => !string.IsNullOrWhiteSpace(item))
             .Select(item => item.Trim())
             .ToArray();
-        return cleaned.Length > 0 ? string.Join(",", cleaned) : null;
+        return cleaned.Length > 0 ? string.Join(separator, cleaned) : null;
     }
 
     private static string FormatBbox(IReadOnlyList<double> bbox)
