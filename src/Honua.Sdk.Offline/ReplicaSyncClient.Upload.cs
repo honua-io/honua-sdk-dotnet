@@ -145,6 +145,7 @@ public sealed partial class ReplicaSyncClient
         {
             var conflict = conflicts[0];
             if (HasUniqueProperties(conflict) &&
+                ReadNumber(conflict, "editIndex") == 0 &&
                 ReadNumber(conflict, "layerId") == request.LayerId &&
                 ReadNumber(conflict, "objectId") == objectId &&
                 conflict.TryGetProperty("applied", out var appliedFlag) && appliedFlag.ValueKind == JsonValueKind.False &&
