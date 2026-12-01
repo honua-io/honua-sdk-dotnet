@@ -95,6 +95,9 @@ public sealed record RoutingCapabilities
     /// <summary>Whether closest-facility solving is supported.</summary>
     public bool SupportsClosestFacility { get; init; }
 
+    /// <summary>Whether origin-destination cost matrix solving is supported.</summary>
+    public bool SupportsOriginDestinationCostMatrix { get; init; }
+
     /// <summary>Whether provider metadata can advertise travel modes.</summary>
     public bool SupportsTravelModes { get; init; }
 
