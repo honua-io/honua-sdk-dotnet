@@ -103,13 +103,17 @@ keep minor upgrades source- and binary-compatible:
 
 ## Active Deprecations and Migration Table
 
-No active `[Obsolete]` deprecations are pending removal in the `6.x` line yet
-(all `5.x` deprecations were completed in `6.0.0`; see
-[docs/migration-6.0.md](docs/migration-6.0.md)).
+The following `[Obsolete]` compatibility aliases are active in the `6.x` line
+(see [docs/migration-6.0.md](docs/migration-6.0.md) for removals completed in
+`6.0.0`):
 
 | Deprecated API | Deprecated In | Replacement | Earliest Removal |
 |---|---|---|---|
-| *(none currently active in `6.x`)* | — | — | — |
+| `Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.ObjectIds` | `6.1.0` | `QueryRelatedRecordsRequest.Ids` | `7.0.0` (after 2 minors) |
+| `Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutFields` | `6.1.0` | `QueryRelatedRecordsRequest.Fields` | `7.0.0` (after 2 minors) |
+| `Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.ReturnGeometry` | `6.1.0` | `QueryRelatedRecordsRequest.IncludeGeometry` | `7.0.0` (after 2 minors) |
+| `Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutSr` | `6.1.0` | `QueryRelatedRecordsRequest.OutputCrs` | `7.0.0` (after 2 minors) |
+| `Honua.Sdk.Admin.IHonuaAdminStylesClient` *(doc-deprecated)* | `6.x` | `Honua.Sdk.OgcFeatures.Styles.IHonuaOgcStylesClient` | `7.0.0` (after 2 minors) |
 
 ## Automated Upgrade Guardrails in CI
 
