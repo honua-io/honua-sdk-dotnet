@@ -503,8 +503,8 @@ jobs:
           {
               ServiceId = "sdk_demo",
               LayerId = 0,
-              ResultRecordCount = 1,
-              ReturnGeometry = false
+              Limit = 1,
+              IncludeGeometry = false
           };
 
           _ = new HonuaProcessExecuteRequest
