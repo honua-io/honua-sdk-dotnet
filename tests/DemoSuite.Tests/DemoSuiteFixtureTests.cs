@@ -1,10 +1,12 @@
 using System.Globalization;
+using AdminOpsAndMcpConsole;
 using FieldFormConsole;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Geometry;
 using OfflineConflictConsole;
 using RealtimeWorker;
 using RoutingGeofenceConsole;
+using Wave25GeospatialShowcase;
 using Xunit;
 
 namespace DemoSuite.Tests;
@@ -109,5 +111,55 @@ public sealed class DemoSuiteFixtureTests
         Assert.Contains("Reason for removal is required.", text);
         Assert.Contains("validation: VALID (0 errors)", text);
         Assert.Contains("calculated inspectorName = \"Leilani Kealoha\"", text);
+    }
+
+    [Fact]
+    public async Task Wave25GeospatialShowcase_ExercisesAllGeospatialCapabilities()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        var summary = await Wave25GeospatialDemo.RunAsync(output);
+        var text = output.ToString();
+
+        Assert.Equal(4, summary.BranchPostedChanges);
+        Assert.Equal(2, summary.CloudNativeFeaturesDecoded);
+        Assert.True(summary.TerrainMaxHeightMeters > 4000f);
+        Assert.True(summary.VectorTileBytes > 0);
+        Assert.True(summary.LegacyGisTileBytes > 0);
+        Assert.Equal("/rest/services/Utilities/PrintingTools/temp/parcels.pdf", summary.PrintOutputPath);
+        Assert.Equal(2, summary.H3TotalCellCount);
+        Assert.Equal(2, summary.StreamBufferedAccepted);
+        Assert.Contains("[Branch Versioning]", text);
+        Assert.Contains("[Cloud-Native] FlatGeobuf", text);
+        Assert.Contains("[Cloud-Native] GeoParquet", text);
+        Assert.Contains("[Terrain]", text);
+        Assert.Contains("[VectorTileServer]", text);
+        Assert.Contains("[MapServer]", text);
+        Assert.Contains("[WMS]", text);
+        Assert.Contains("[WMTS]", text);
+        Assert.Contains("[Temporal]", text);
+        Assert.Contains("[H3]", text);
+        Assert.Contains("[FeatureStream]", text);
+    }
+
+    [Fact]
+    public async Task AdminOpsAndMcpConsole_ExercisesMcpBridgeAndAdminFacets()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        var summary = await AdminOpsAndMcpDemo.RunAsync(output);
+        var text = output.ToString();
+
+        Assert.Equal(1, summary.McpAdaptedFunctions);
+        Assert.Equal(5, summary.McpFeatureCount);
+        Assert.Equal(7, summary.RedrivenDeadLetters);
+        Assert.Equal("job-42", summary.ScheduledRunJobId);
+        Assert.Equal(42, summary.ImportedFeatureCount);
+        Assert.True(summary.ExportedBytes > 0);
+        Assert.Contains("[MCP + Extensions.AI]", text);
+        Assert.Contains("[Admin Alerts]", text);
+        Assert.Contains("[Admin Webhooks]", text);
+        Assert.Contains("[Admin Schedules]", text);
+        Assert.Contains("[Admin Import/Export]", text);
     }
 }

@@ -31,6 +31,13 @@ An index of the public documentation that ships alongside the
 
 - [Client behavior](client-behavior.md) — timeout, retry, error, pagination, and typed endpoint coverage behavior.
 - [Feature edits](feature-edits.md) — shared edit abstraction, gRPC support, provider-specific write surface.
+- [Branch versioning](branch-versioning.md) — version lifecycle, `IAsyncDisposable` read/edit sessions, conflict inspection/resolution, reconcile, and post.
+- [Cloud-native formats](cloud-native-formats.md) — PMTiles v3 archives, Zarr v2/v3 arrays, FlatGeobuf, and GeoParquet readers.
+- [Terrain and VectorTileServer](terrain-and-vector-tiles.md) — Terrain-RGB and Quantized-Mesh elevation clients, `TerrainElevationDecoder`, and VectorTileServer styles/tiles.
+- [MapServer, WMS, and WMTS](map-wms-wmts.md) — GeoServices MapServer plus OGC WMS 1.3.0/1.1.1 and WMTS 1.0.0 compatibility clients.
+- [Printing, StaticMap, temporal history, H3, and WebSocket streams](printing-static-temporal-h3-streaming.md) — layout exports, static map rendering, temporal as-of/diff/timeline/rollback, H3 aggregation, and live feature streams.
+- [MCP client and Microsoft.Extensions.AI tools](mcp-and-ai-tools.md) — Streamable-HTTP MCP client, `AsAIFunctionsAsync` bridge, and local agent safety guardrails.
+- [Admin alerts, webhook channels, schedules, and import/export](admin-ops-automation.md) — alert rules and incidents, channel pause/resume and redrive, cron schedules, and dataset import/export.
 - [Geometry analysis](geometry-analysis.md) — NetTopologySuite + ProjNet geometry, CRS transforms, planar predicates.
 - [Geofencing](geofencing.md) — evaluation contracts, dwell logic, geofence sources.
 - [Scenes](scenes.md) — scene discovery, render endpoint resolution, offline scene packages.

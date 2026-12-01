@@ -28,6 +28,20 @@
       href: client-behavior.md
     - name: Feature edits
       href: feature-edits.md
+    - name: Branch versioning
+      href: branch-versioning.md
+    - name: Cloud-native formats (PMTiles, Zarr, FlatGeobuf, GeoParquet)
+      href: cloud-native-formats.md
+    - name: Terrain and VectorTileServer
+      href: terrain-and-vector-tiles.md
+    - name: MapServer, WMS, and WMTS
+      href: map-wms-wmts.md
+    - name: Printing, StaticMap, temporal, H3, and streams
+      href: printing-static-temporal-h3-streaming.md
+    - name: MCP client and Microsoft.Extensions.AI
+      href: mcp-and-ai-tools.md
+    - name: Admin alerts, webhooks, schedules, and import/export
+      href: admin-ops-automation.md
     - name: Geometry analysis
       href: geometry-analysis.md
     - name: Process authoring and compiled GP tool migration

@@ -93,6 +93,24 @@ var result = await engine.SyncAsync(manifest, cancellationToken);
 Hosts that need finer control can call `PushAsync(packageId)` and
 `PullAsync(manifest)` separately.
 
+## GeoServices Replica Sync (`ReplicaSyncClient`)
+
+When targeting FeatureServer replica endpoints (`createReplica`, `extractChanges`,
+`synchronizeReplica`, and `unRegisterReplica`), use `ReplicaSyncClient` (`IReplicaSyncClient`) from
+`Honua.Sdk.Offline`:
+
+```csharp
+using Honua.Sdk.Offline;
+
+var replicaClient = new ReplicaSyncClient(httpClient);
+var replica = await replicaClient.CreateReplicaAsync("assets", "field-tablet-1", layerIds: [0, 2], cancellationToken);
+var changes = await replicaClient.ExtractChangesAsync("assets", replica.ReplicaId, cancellationToken);
+```
+
+`ReplicaSyncClient` enforces a bounded response ceiling (`DefaultMaxResponseBytes = 64 MiB`,
+configurable via constructor) and returns typed generation cursors (`ServerGen`) alongside layer
+adds, updates, and deletes.
+
 ## Mobile adapter expectations
 
 The mobile app should map its native store onto the SDK interfaces:

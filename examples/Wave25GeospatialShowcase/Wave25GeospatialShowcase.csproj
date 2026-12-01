@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CA1303;CA1812;CA1849;CA2000</NoWarn>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="fixtures\parks.fgb" LogicalName="Wave25GeospatialShowcase.fixtures.parks.fgb" />
+    <EmbeddedResource Include="fixtures\cities.parquet" LogicalName="Wave25GeospatialShowcase.fixtures.cities.parquet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Honua.Sdk.Abstractions\Honua.Sdk.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Honua.Sdk.Cog\Honua.Sdk.Cog.csproj" />
+    <ProjectReference Include="..\..\src\Honua.Sdk.Coverages\Honua.Sdk.Coverages.csproj" />
+    <ProjectReference Include="..\..\src\Honua.Sdk.GeoServices\Honua.Sdk.GeoServices.csproj" />
+    <ProjectReference Include="..\..\src\Honua.Sdk.Geometry\Honua.Sdk.Geometry.csproj" />
+    <ProjectReference Include="..\..\src\Honua.Sdk.OgcFeatures\Honua.Sdk.OgcFeatures.csproj" />
+  </ItemGroup>
+
+</Project>

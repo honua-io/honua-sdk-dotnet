@@ -469,6 +469,12 @@ jobs:
       - name: Build geoprocessing buffer clip sample
         run: dotnet build examples/GeoprocessingBufferClipConsole/GeoprocessingBufferClipConsole.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
+      - name: Build Wave 2.5 geospatial showcase sample
+        run: dotnet build examples/Wave25GeospatialShowcase/Wave25GeospatialShowcase.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+
+      - name: Build Admin ops and MCP console sample
+        run: dotnet build examples/AdminOpsAndMcpConsole/AdminOpsAndMcpConsole.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+
       - name: Build field data reference sample
         run: dotnet build examples/FieldDataCollection/FieldDataCollection.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 

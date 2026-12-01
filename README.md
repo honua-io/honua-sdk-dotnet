@@ -267,6 +267,13 @@ The deeper capabilities each have their own guide:
 | Admin compatibility gate | [docs/compatibility.md](docs/compatibility.md) |
 | Spec workspace validate / plan / apply / artifact retrieval | [docs/spec-workspace-contracts.md](docs/spec-workspace-contracts.md) |
 | Geometry, CRS, geofence evaluation | [docs/geometry-analysis.md](docs/geometry-analysis.md) + [docs/geofencing.md](docs/geofencing.md) |
+| Branch versioning (sessions, reconcile, post) | [docs/branch-versioning.md](docs/branch-versioning.md) |
+| Cloud-native formats (PMTiles, Zarr, FlatGeobuf, GeoParquet) | [docs/cloud-native-formats.md](docs/cloud-native-formats.md) |
+| Terrain (Terrain-RGB, Quantized-Mesh) and VectorTileServer | [docs/terrain-and-vector-tiles.md](docs/terrain-and-vector-tiles.md) |
+| MapServer, WMS, and WMTS compatibility clients | [docs/map-wms-wmts.md](docs/map-wms-wmts.md) |
+| Printing, StaticMap, temporal history, H3, and WebSocket streams | [docs/printing-static-temporal-h3-streaming.md](docs/printing-static-temporal-h3-streaming.md) |
+| MCP client and `Microsoft.Extensions.AI` bridge | [docs/mcp-and-ai-tools.md](docs/mcp-and-ai-tools.md) |
+| Admin alerts, webhook channels, schedules, and dataset import/export | [docs/admin-ops-automation.md](docs/admin-ops-automation.md) |
 | Scene metadata + offline scene packages | [docs/scenes.md](docs/scenes.md) |
 | Browser / WASM hosting | [docs/browser-wasm-support.md](docs/browser-wasm-support.md) |
 
@@ -298,6 +305,14 @@ Runnable console/worker samples live in [examples/](examples/README.md):
   sync conflict production, detection, and resolution strategies
 - **[FieldFormConsole](examples/FieldFormConsole/)** -- field form validation
   and calculated-field evaluation
+- **[Wave25GeospatialShowcase](examples/Wave25GeospatialShowcase/)** --
+  self-contained, zero-server walkthrough of branch versioning, PMTiles/Zarr/FlatGeobuf/GeoParquet,
+  Terrain-RGB/Quantized-Mesh, VectorTileServer, MapServer/WMS/WMTS, printing,
+  StaticMap, temporal history, H3 aggregation, and WebSocket stream setup
+- **[AdminOpsAndMcpConsole](examples/AdminOpsAndMcpConsole/)** --
+  self-contained, zero-server walkthrough of `IHonuaMcpClient` +
+  `Microsoft.Extensions.AI` `AsAIFunctionsAsync`, Admin alerts, webhook
+  channels, scheduled workflow publications, and dataset import/export
 - **[FieldDataCollection](examples/FieldDataCollection/)** -- archived MAUI
   reference assets for offline sync and map views
 

@@ -19,6 +19,8 @@
     <ProjectReference Include="..\..\examples\RoutingGeofenceConsole\RoutingGeofenceConsole.csproj" />
     <ProjectReference Include="..\..\examples\OfflineConflictConsole\OfflineConflictConsole.csproj" />
     <ProjectReference Include="..\..\examples\FieldFormConsole\FieldFormConsole.csproj" />
+    <ProjectReference Include="..\..\examples\Wave25GeospatialShowcase\Wave25GeospatialShowcase.csproj" />
+    <ProjectReference Include="..\..\examples\AdminOpsAndMcpConsole\AdminOpsAndMcpConsole.csproj" />
   </ItemGroup>
 
 </Project>
