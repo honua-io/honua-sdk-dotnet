@@ -1,0 +1,53 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net.Http.Headers;
+using System.Text.Json;
+using Honua.Sdk.Admin.Exceptions;
+using Honua.Sdk.Admin.Models;
+
+namespace Honua.Sdk.Admin;
+
+public sealed partial class HonuaAdminClient
+{
+    /// <summary>Gets the current server license status.</summary>
+    public async Task<LicenseStatusResponse> GetLicenseStatusAsync(CancellationToken cancellationToken = default)
+    {
+        var data = await GetAsync<LicenseStatusResponse>(
+            $"{ApiPrefix}/license",
+            HonuaAdminJsonContext.Default.ApiResponseLicenseStatusResponse,
+            cancellationToken).ConfigureAwait(false);
+        return data ?? throw new HonuaAdminOperationException("Server returned null license status.", "GetLicenseStatus");
+    }
+
+    /// <summary>Lists the entitlements granted by the active license.</summary>
+    public async Task<IReadOnlyList<LicenseEntitlement>> GetLicenseEntitlementsAsync(CancellationToken cancellationToken = default)
+    {
+        var data = await GetAsync<LicenseEntitlement[]>(
+            $"{ApiPrefix}/license/entitlements",
+            HonuaAdminJsonContext.Default.ApiResponseLicenseEntitlementArray,
+            cancellationToken).ConfigureAwait(false);
+        return data ?? [];
+    }
+
+    /// <summary>Uploads a binary license file and returns the updated license status.</summary>
+    public async Task<LicenseStatusResponse> UploadLicenseAsync(byte[] bytes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+
+        using var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri($"{ApiPrefix}/license"))
+        {
+            Content = content
+        };
+
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
+
+        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseLicenseStatusResponse);
+        return envelope?.Data ?? throw new HonuaAdminOperationException("Server returned null license status.", "UploadLicense");
+    }
+}

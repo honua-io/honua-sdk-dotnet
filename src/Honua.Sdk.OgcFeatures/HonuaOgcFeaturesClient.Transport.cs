@@ -1,0 +1,121 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.OgcFeatures.Exceptions;
+using Honua.Sdk.OgcFeatures.Models;
+
+namespace Honua.Sdk.OgcFeatures;
+
+public sealed partial class HonuaOgcFeaturesClient
+{
+    private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+    {
+        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        EnsureSuccess(response, body);
+        return body;
+    }
+
+    private async Task<OgcFeature> SendFeatureAsync(
+        HttpMethod method, string url, OgcFeature feature, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, url)
+        {
+            Content = CreateGeoJsonContent(feature)
+        };
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        EnsureSuccess(response, body);
+
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return feature;
+        }
+
+        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
+            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize edited feature.", body);
+    }
+
+    private async Task<OgcFeature> SendMergePatchAsync(
+        string url, string featureId, JsonElement patch, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch, url)
+        {
+            Content = CreateMergePatchContent(patch)
+        };
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        EnsureSuccess(response, body);
+
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return new OgcFeature
+            {
+                Id = JsonSerializer.SerializeToElement(featureId, OgcFeaturesJsonContext.Default.String)
+            };
+        }
+
+        return DeserializePatchedFeature(body);
+    }
+
+    private static OgcFeature DeserializePatchedFeature(string body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
+                ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize patched feature.", body);
+        }
+        catch (JsonException ex)
+        {
+            throw new HonuaOgcFeaturesException(
+                HttpStatusCode.OK,
+                "Failed to deserialize patched feature.",
+                body,
+                ex);
+        }
+    }
+
+    private static StringContent CreateGeoJsonContent(OgcFeature feature)
+    {
+        var json = JsonSerializer.Serialize(feature, OgcFeaturesJsonContext.Default.OgcFeature);
+        return new StringContent(json, Encoding.UTF8, "application/geo+json");
+    }
+
+    private static StringContent CreateMergePatchContent(JsonElement patch)
+    {
+        var json = JsonSerializer.Serialize(patch, OgcFeaturesJsonContext.Default.JsonElement);
+        return new StringContent(json, Encoding.UTF8, "application/merge-patch+json");
+    }
+
+    internal static void EnsureSuccess(HttpResponseMessage response, string body)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var message = HonuaProblemDetailsParser.ResolveMessage(
+            body, response.ReasonPhrase ?? "OGC Features request failed", out var problem);
+        throw new HonuaOgcFeaturesException(
+            response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
+            .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+    }
+
+    private void ValidateNextLinkOrigin(string nextUrl)
+    {
+        if (!NextLinkOriginValidator.IsSameOrigin(nextUrl, _http.BaseAddress))
+        {
+            throw new HonuaOgcFeaturesException(
+                HttpStatusCode.BadGateway,
+                NextLinkOriginValidator.CrossOriginMessage(nextUrl),
+                nextUrl);
+        }
+    }
+
+    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
+}

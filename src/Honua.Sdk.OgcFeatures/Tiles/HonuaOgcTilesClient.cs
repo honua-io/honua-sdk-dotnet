@@ -61,8 +61,8 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(tileMatrixSetId);
 
-        var path = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/tiles/" +
-                   $"{HonuaPathSegment.Escape(tileMatrixSetId, nameof(tileMatrixSetId))}/{tileMatrix.ToString(System.Globalization.CultureInfo.InvariantCulture)}/{tileRow}/{tileCol}";
+        var path = FormattableString.Invariant(
+            $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/tiles/{HonuaPathSegment.Escape(tileMatrixSetId, nameof(tileMatrixSetId))}/{tileMatrix}/{tileRow}/{tileCol}");
         if (format == OgcTileFormat.Png)
         {
             path += "?f=png";

@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.Internal.Http;
@@ -29,8 +30,8 @@ public static class ServiceCollectionExtensions
 
         var httpBuilder = services.AddHttpClient<IHonuaAdminClient, HonuaAdminClient>((sp, client) =>
             ConfigureClientFromOptions(client, GetNamedOptions(sp, nameof(IHonuaAdminClient))))
-            .AddHttpMessageHandler(sp => new HonuaAdminAuthHandler(
-                Options.Create(GetNamedOptions(sp, nameof(IHonuaAdminClient)))));
+            .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaAdminClientOptions>(
+                GetNamedOptions(sp, nameof(IHonuaAdminClient)), "admin", HonuaAdminClientOptions.ValidateBaseAddress));
         httpBuilder.AddTypedClient<IHonuaCatalogClient>(httpClient => new HonuaCatalogClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaAdminApiKeysClient>(httpClient => new HonuaAdminClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaAdminImportClient>(httpClient => new HonuaAdminClient(httpClient));
@@ -58,8 +59,8 @@ public static class ServiceCollectionExtensions
 
         var httpBuilder = services.AddHttpClient<IHonuaCatalogClient, HonuaCatalogClient>((sp, client) =>
             ConfigureClientFromOptions(client, GetNamedOptions(sp, nameof(IHonuaCatalogClient))))
-            .AddHttpMessageHandler(sp => new HonuaAdminAuthHandler(
-                Options.Create(GetNamedOptions(sp, nameof(IHonuaCatalogClient)))));
+            .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaAdminClientOptions>(
+                GetNamedOptions(sp, nameof(IHonuaCatalogClient)), "admin", HonuaAdminClientOptions.ValidateBaseAddress));
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             nameof(IHonuaCatalogClient),
@@ -78,8 +79,8 @@ public static class ServiceCollectionExtensions
         var snapshot = RegisterAdminNamedOptions(services, nameof(HonuaGeocodingClient), configure);
         var httpBuilder = services.AddHttpClient(nameof(HonuaGeocodingClient), (sp, client) =>
             ConfigureClientFromOptions(client, GetNamedOptions(sp, nameof(HonuaGeocodingClient))))
-            .AddHttpMessageHandler(sp => new HonuaAdminAuthHandler(
-                Options.Create(GetNamedOptions(sp, nameof(HonuaGeocodingClient)))));
+            .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaAdminClientOptions>(
+                GetNamedOptions(sp, nameof(HonuaGeocodingClient)), "admin", HonuaAdminClientOptions.ValidateBaseAddress));
         httpBuilder.AddTypedClient<IHonuaGeocodingClient>(httpClient => new HonuaGeocodingClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaBatchGeocodingClient>(httpClient => new HonuaGeocodingClient(httpClient));
 
@@ -129,7 +130,6 @@ public static class ServiceCollectionExtensions
             services.AddOptions<HonuaAdminClientOptions>().Configure(configure);
         }
 
-        services.TryAddTransient<HonuaAdminAuthHandler>();
         return snapshot;
     }
 

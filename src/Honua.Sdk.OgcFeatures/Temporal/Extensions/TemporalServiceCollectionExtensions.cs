@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,6 @@ public static class TemporalServiceCollectionExtensions
         HonuaTemporalClientOptions.ValidateTimeout(snapshot.Timeout);
 
         services.AddSingleton<IOptions<HonuaTemporalClientOptions>>(Options.Create(snapshot));
-        services.AddTransient<HonuaTemporalAuthHandler>();
 
         var httpBuilder = services.AddHttpClient<HonuaTemporalClient>((sp, client) =>
         {
@@ -33,7 +33,7 @@ public static class TemporalServiceCollectionExtensions
             client.BaseAddress = options.BaseAddress;
             client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaTemporalAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaTemporalClientOptions>(sp.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value, "temporal", HonuaTemporalClientOptions.ValidateBaseAddress));
 
         services.AddTransient<IHonuaTemporalClient>(sp => sp.GetRequiredService<HonuaTemporalClient>());
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);

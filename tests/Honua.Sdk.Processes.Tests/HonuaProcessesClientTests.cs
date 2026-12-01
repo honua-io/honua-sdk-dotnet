@@ -31,7 +31,8 @@ public sealed class HonuaProcessesClientTests
             BearerTokenProvider = _ => Task.FromResult<string?>($"process-token-{++bearerTokenCalls}")
         });
 
-        var authHandler = new HonuaProcessesAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaProcessesClientOptions>(
+            options.Value, "processes", HonuaProcessesClientOptions.ValidateBaseAddress)
         {
             InnerHandler = new MockHttpHandler(request =>
             {
@@ -78,7 +79,8 @@ public sealed class HonuaProcessesClientTests
             }
         });
 
-        var authHandler = new HonuaProcessesAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaProcessesClientOptions>(
+            options.Value, "processes", HonuaProcessesClientOptions.ValidateBaseAddress)
         {
             InnerHandler = new MockHttpHandler(_ => JsonResponse(ProcessListJson))
         };

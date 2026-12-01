@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Coverages.Wcs;
 using Honua.Sdk.Internal.Http;
@@ -18,11 +19,13 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddHonuaCoverages(
         this IServiceCollection services,
         Action<HonuaCoveragesClientOptions> configure)
-        => AddCoverageClient<HonuaOgcCoveragesClient, IHonuaOgcCoveragesClient, HonuaCoveragesClientOptions, HonuaCoveragesAuthHandler>(
+        => AddCoverageClient<HonuaOgcCoveragesClient, IHonuaOgcCoveragesClient, HonuaCoveragesClientOptions>(
             services,
             configure,
             new CoverageRegistration<HonuaCoveragesClientOptions>(
                 HonuaCoveragesClientOptions.Validate,
+                HonuaCoveragesClientOptions.ValidateBaseAddress,
+                "ogc-coverages",
                 HonuaRasterProviderKeys.Coverages,
                 "honua.ogc.coverages"));
 
@@ -30,39 +33,41 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddHonuaWcs(
         this IServiceCollection services,
         Action<HonuaWcsClientOptions> configure)
-        => AddCoverageClient<HonuaWcsClient, IHonuaWcsClient, HonuaWcsClientOptions, HonuaWcsAuthHandler>(
+        => AddCoverageClient<HonuaWcsClient, IHonuaWcsClient, HonuaWcsClientOptions>(
             services,
             configure,
             new CoverageRegistration<HonuaWcsClientOptions>(
                 HonuaWcsClientOptions.Validate,
+                HonuaWcsClientOptions.ValidateBaseAddress,
+                "wcs",
                 HonuaRasterProviderKeys.Wcs,
                 "honua.wcs"));
 
     private static IServiceCollection AddCoverageClient<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TClient,
         TInterface,
-        TOptions,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TAuthHandler>(
+        TOptions>(
         IServiceCollection services,
         Action<TOptions> configure,
         CoverageRegistration<TOptions> registration)
         where TClient : class, TInterface, IHonuaRasterDataClient
         where TInterface : class
-        where TOptions : HonuaClientOptionsBase, new()
-        where TAuthHandler : DelegatingHandler
+        where TOptions : HonuaClientOptionsBase, IHonuaAuthenticationOptions, new()
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, registration.Validate);
-        services.AddTransient<TAuthHandler>();
         var httpBuilder = services.AddHttpClient<TClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<TOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
             client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<TAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<TOptions>(
+            sp.GetRequiredService<IOptions<TOptions>>().Value,
+            registration.AuthServiceName,
+            registration.ValidateBaseAddress));
 
         services.AddTransient<TInterface>(sp => sp.GetRequiredService<TClient>());
         services.AddTransient<IHonuaRasterDataClient>(sp => sp.GetRequiredService<TClient>());
@@ -76,6 +81,8 @@ public static class ServiceCollectionExtensions
 
     private readonly record struct CoverageRegistration<TOptions>(
         Action<TOptions> Validate,
+        Action<Uri?> ValidateBaseAddress,
+        string AuthServiceName,
         string ServiceKey,
         string ProviderKey);
 }

@@ -45,7 +45,7 @@ public sealed class HonuaAdminClientTests
             return Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage()));
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };
@@ -78,7 +78,7 @@ public sealed class HonuaAdminClientTests
             return Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage()));
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };
@@ -118,7 +118,7 @@ public sealed class HonuaAdminClientTests
             return Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage()));
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };
@@ -156,7 +156,7 @@ public sealed class HonuaAdminClientTests
             return Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage()));
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };
@@ -206,7 +206,7 @@ public sealed class HonuaAdminClientTests
             return Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage()));
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };
@@ -252,7 +252,7 @@ public sealed class HonuaAdminClientTests
             return Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage()));
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };
@@ -285,7 +285,7 @@ public sealed class HonuaAdminClientTests
             ApiKey = "admin-key",
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = new MockHttpHandler(_ => Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage())))
         };
@@ -314,7 +314,7 @@ public sealed class HonuaAdminClientTests
             },
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = new MockHttpHandler(_ => Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage())))
         };

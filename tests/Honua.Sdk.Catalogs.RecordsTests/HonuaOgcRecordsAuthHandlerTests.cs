@@ -31,7 +31,7 @@ public sealed class HonuaOgcRecordsAuthHandlerTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
         });
 
-        var authHandler = new HonuaOgcRecordsAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaOgcRecordsClientOptions>(options.Value, "ogc-records", HonuaOgcRecordsClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };

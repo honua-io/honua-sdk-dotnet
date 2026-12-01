@@ -20,7 +20,7 @@ internal static class SceneContractTestHelpers
             BaseAddress = new Uri("https://maps.example.test"),
         };
 
-        var authHandler = new HonuaSceneAuthHandler(Options.Create(options))
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaSceneClientOptions>(options, "scenes", HonuaSceneClientOptions.ValidateBaseAddress)
         {
             InnerHandler = handler,
         };

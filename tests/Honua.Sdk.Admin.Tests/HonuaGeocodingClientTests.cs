@@ -509,7 +509,7 @@ public sealed class HonuaGeocodingClientTests
             return Task.FromResult(CreateGeoJsonResponse(responseJson));
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };
@@ -544,7 +544,7 @@ public sealed class HonuaGeocodingClientTests
             return Task.FromResult(CreateGeoJsonResponse(responseJson));
         });
 
-        var authHandler = new HonuaAdminAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaAdminClientOptions>(options.Value, "admin", HonuaAdminClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };

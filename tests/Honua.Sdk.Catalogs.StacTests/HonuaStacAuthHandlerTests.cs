@@ -31,7 +31,7 @@ public sealed class HonuaStacAuthHandlerTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
         });
 
-        var authHandler = new HonuaStacAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaStacClientOptions>(options.Value, "stac", HonuaStacClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };

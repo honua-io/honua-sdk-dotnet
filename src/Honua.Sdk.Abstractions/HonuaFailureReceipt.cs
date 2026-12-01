@@ -48,13 +48,17 @@ public sealed class HonuaFieldFailure
 /// <summary>Safe protocol metadata retained separately for response headers and trailers.</summary>
 public sealed class HonuaProtocolMetadata
 {
-    /// <summary>HTTP response headers or gRPC initial metadata.</summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<string>> Initial { get; init; } =
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> EmptyHeaders =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Gets a shared empty protocol metadata instance.</summary>
+    public static HonuaProtocolMetadata Empty { get; } = new();
+
+    /// <summary>HTTP response headers or gRPC initial metadata.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Initial { get; init; } = EmptyHeaders;
+
     /// <summary>gRPC trailing metadata.</summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<string>> Trailing { get; init; } =
-        new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Trailing { get; init; } = EmptyHeaders;
 }
 
 /// <summary>A protocol-preserving, machine-actionable terminal failure receipt.</summary>
@@ -77,7 +81,7 @@ public sealed class HonuaFailureReceipt
     /// <summary>Field- or item-addressable failures.</summary>
     public IReadOnlyList<HonuaFieldFailure> FieldErrors { get; init; } = [];
     /// <summary>Protocol-native response metadata with sensitive headers removed.</summary>
-    public HonuaProtocolMetadata ProtocolMetadata { get; init; } = new();
+    public HonuaProtocolMetadata ProtocolMetadata { get; init; } = HonuaProtocolMetadata.Empty;
 }
 
 /// <summary>Creates normalized receipts at HTTP and gRPC terminal boundaries.</summary>

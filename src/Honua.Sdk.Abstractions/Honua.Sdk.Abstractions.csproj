@@ -22,6 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Honua.Sdk" />
     <InternalsVisibleTo Include="Honua.Sdk.Admin" />
     <InternalsVisibleTo Include="Honua.Sdk.Arrow" />
     <InternalsVisibleTo Include="Honua.Sdk.Catalogs" />

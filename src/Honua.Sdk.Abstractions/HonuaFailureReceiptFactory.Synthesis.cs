@@ -54,7 +54,7 @@ public static partial class HonuaFailureReceiptFactory
             Kind = kind,
             Code = resolvedCode,
             Retryable = kind is HonuaFailureKind.Throttled or HonuaFailureKind.Unavailable,
-            ProtocolMetadata = new HonuaProtocolMetadata()
+            ProtocolMetadata = HonuaProtocolMetadata.Empty
         };
     }
 
@@ -71,7 +71,7 @@ public static partial class HonuaFailureReceiptFactory
             Kind = HonuaFailureKind.Unavailable,
             Code = "transport_failure",
             Retryable = true,
-            ProtocolMetadata = new HonuaProtocolMetadata()
+            ProtocolMetadata = HonuaProtocolMetadata.Empty
         };
     }
 
@@ -108,7 +108,7 @@ public static partial class HonuaFailureReceiptFactory
             FieldErrors = ParseFieldErrors(source, root),
             ProtocolMetadata = input.Response is { } metaResp
                 ? new HonuaProtocolMetadata { Initial = CopyHeaders(metaResp) }
-                : new HonuaProtocolMetadata()
+                : HonuaProtocolMetadata.Empty
         };
     }
 

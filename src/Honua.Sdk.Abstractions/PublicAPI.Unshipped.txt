@@ -1,8 +1,27 @@
 #nullable enable
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AccessTokenProvider.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.ApiKey.get -> string?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.ApiKey.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.ApiKeyProvider.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationAudience.get -> string?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationAudience.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationDiagnostics.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationScopes.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.BearerToken.get -> string?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.BearerToken.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.BearerTokenProvider.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.HonuaAuthenticatedClientOptionsBase() -> void
 Honua.Sdk.Abstractions.HonuaClientOrigin
 Honua.Sdk.Abstractions.HonuaClientOrigin.ClientKey.get -> string!
 Honua.Sdk.Abstractions.HonuaClientOrigin.HonuaClientOrigin(string! clientKey, System.Func<System.IServiceProvider!, System.Uri?>! resolver) -> void
 Honua.Sdk.Abstractions.HonuaClientOrigin.ResolveBaseAddress(System.IServiceProvider! serviceProvider) -> System.Uri?
+static Honua.Sdk.Abstractions.HonuaProtocolMetadata.Empty.get -> Honua.Sdk.Abstractions.HonuaProtocolMetadata!
 Honua.Sdk.Abstractions.Routing.IHonuaRoutingClient.SolveOriginDestinationCostMatrixAsync(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult!>!
 Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry
 Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.<Clone>$() -> Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry!
