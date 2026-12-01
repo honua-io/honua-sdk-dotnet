@@ -89,7 +89,7 @@ internal static class StaticMapUrlBuilder
             throw new ArgumentException("Bounds MinLatitude must be strictly less than MaxLatitude.", nameof(bounds));
         }
 
-        if (bounds.MinLongitude == bounds.MaxLongitude)
+        if (bounds.MinLongitude.CompareTo(bounds.MaxLongitude) == 0)
         {
             throw new ArgumentException("Bounds MinLongitude and MaxLongitude must not be equal.", nameof(bounds));
         }

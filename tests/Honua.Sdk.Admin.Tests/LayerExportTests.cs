@@ -160,7 +160,7 @@ public sealed class LayerExportTests
         }));
 
         var chunkedClient = TestHelpers.CreateClient(_ =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new UnknownLengthStreamContent(new byte[64]) }));
+            Task.FromResult(CreateChunkedBytesResponse(new byte[64])));
 
         await using var streamResult = await chunkedClient.ExportLayerAsync(new LayerExportRequest
         {
@@ -170,13 +170,7 @@ public sealed class LayerExportTests
             MaxDownloadBytes = 32,
         });
 
-        var buffer = new byte[128];
-        await Assert.ThrowsAsync<HonuaAdminOperationException>(async () =>
-        {
-            while (await streamResult.Content!.ReadAsync(buffer) > 0)
-            {
-            }
-        });
+        await Assert.ThrowsAsync<HonuaAdminOperationException>(() => streamResult.Content!.CopyToAsync(Stream.Null));
     }
 
     [Theory]
@@ -279,7 +273,7 @@ public sealed class LayerExportTests
 
         if (request.Method == HttpMethod.Get && path == "/downloads/op1.csv")
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("a,b\n", Encoding.UTF8, "text/csv") });
+            return Task.FromResult(CreateTextResponse("a,b\n", "text/csv"));
         }
 
         throw new InvalidOperationException($"Unexpected: {request.Method} {path}");
@@ -329,6 +323,12 @@ public sealed class LayerExportTests
         response.Content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
         return response;
     }
+
+    private static HttpResponseMessage CreateChunkedBytesResponse(byte[] bytes)
+        => new(HttpStatusCode.OK) { Content = new UnknownLengthStreamContent(bytes) };
+
+    private static HttpResponseMessage CreateTextResponse(string text, string mediaType)
+        => new(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, mediaType) };
 
     private sealed class TrackingMemoryStream(byte[] bytes) : MemoryStream(bytes)
     {

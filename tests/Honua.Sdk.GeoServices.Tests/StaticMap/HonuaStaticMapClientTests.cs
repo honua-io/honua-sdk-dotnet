@@ -18,7 +18,7 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public void BuildUrl_CenterZoom_FormatsPathAndQueryParameters()
     {
-        var client = CreateClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        var client = CreateClient(_ => Task.FromResult(CreateOkResponse()));
         var url = client.BuildUrl(new StaticMapRequest
         {
             ServiceId = "parcels",
@@ -59,7 +59,7 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public void BuildUrl_BboxAndAntimeridianWrap_FormatsBboxRoute()
     {
-        var client = CreateClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        var client = CreateClient(_ => Task.FromResult(CreateOkResponse()));
         var url = client.BuildUrl(new StaticMapRequest
         {
             ServiceId = "world",
@@ -75,7 +75,7 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public void BuildUrl_WithoutBaseAddress_ReturnsRelativeUri()
     {
-        using var http = new HttpClient(new MockHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK))));
+        using var http = new HttpClient(new MockHttpHandler(_ => Task.FromResult(CreateOkResponse())));
         var client = new HonuaStaticMapClient(http);
 
         var url = client.BuildUrl(new StaticMapRequest
@@ -91,7 +91,7 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public void BuildUrl_PathWithColorOnly_EmitsStylePrefixWithDefaultStrokeWidth()
     {
-        var client = CreateClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        var client = CreateClient(_ => Task.FromResult(CreateOkResponse()));
         var url = client.BuildUrl(new StaticMapRequest
         {
             ServiceId = "roads",
@@ -113,7 +113,7 @@ public sealed class HonuaStaticMapClientTests
     [InlineData(400, 4097)]
     public void BuildUrl_InvalidDimensions_ThrowsArgumentOutOfRangeException(int width, int height)
     {
-        var client = CreateClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        var client = CreateClient(_ => Task.FromResult(CreateOkResponse()));
         Assert.Throws<ArgumentOutOfRangeException>(() => client.BuildUrl(new StaticMapRequest
         {
             ServiceId = "svc",
@@ -126,7 +126,7 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public void BuildUrl_ValidationGuards_RejectInvalidInputs()
     {
-        var client = CreateClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        var client = CreateClient(_ => Task.FromResult(CreateOkResponse()));
         var center = new StaticMapCenter(0, 0, 4);
 
         Assert.Throws<ArgumentException>(() => client.BuildUrl(new StaticMapRequest { ServiceId = "svc" }));
@@ -203,15 +203,7 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public async Task GetMapAsync_OversizedDeclaredContentLength_ThrowsResponseTooLarge()
     {
-        var client = CreateClient(_ =>
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new ByteArrayContent(new byte[64]),
-            };
-            response.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-            return Task.FromResult(response);
-        }, maxResponseBytes: 32);
+        var client = CreateClient(_ => Task.FromResult(CreateImageResponse(new byte[64], "image/png")), maxResponseBytes: 32);
 
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerResponseTooLargeException>(() =>
             client.GetMapAsync(new StaticMapRequest
@@ -228,15 +220,7 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public async Task GetMapAsync_OversizedChunkedStream_ThrowsResponseTooLarge()
     {
-        var client = CreateClient(_ =>
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StreamContent(new NonSeekableReadStream(new byte[100])),
-            };
-            response.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-            return Task.FromResult(response);
-        });
+        var client = CreateClient(_ => Task.FromResult(CreateStreamImageResponse(new byte[100], "image/png")));
 
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerResponseTooLargeException>(() =>
             client.GetMapAsync(new StaticMapRequest
@@ -253,17 +237,9 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public async Task GetMapAsync_ProblemDetailsError_ThrowsHonuaFeatureServerExceptionWithReceipt()
     {
-        var client = CreateClient(_ =>
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.PaymentRequired)
-            {
-                Content = new StringContent(
-                    """{"type":"about:blank","title":"Payment Required","status":402,"detail":"High-DPI static map rendering requires Pro."}""",
-                    Encoding.UTF8,
-                    "application/problem+json"),
-            };
-            return Task.FromResult(response);
-        });
+        var client = CreateClient(_ => Task.FromResult(CreateProblemResponse(
+            HttpStatusCode.PaymentRequired,
+            """{"type":"about:blank","title":"Payment Required","status":402,"detail":"High-DPI static map rendering requires Pro."}""")));
 
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
             client.GetMapAsync(new StaticMapRequest
@@ -282,18 +258,10 @@ public sealed class HonuaStaticMapClientTests
     [Fact]
     public async Task GetMapAsync_ServiceUnavailableWithRetryAfter_PreservesRetryAfter()
     {
-        var client = CreateClient(_ =>
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
-            {
-                Content = new StringContent(
-                    """{"title":"Service Unavailable","status":503,"detail":"Render capacity exceeded."}""",
-                    Encoding.UTF8,
-                    "application/problem+json"),
-            };
-            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(12));
-            return Task.FromResult(response);
-        });
+        var client = CreateClient(_ => Task.FromResult(CreateProblemResponse(
+            HttpStatusCode.ServiceUnavailable,
+            """{"title":"Service Unavailable","status":503,"detail":"Render capacity exceeded."}""",
+            TimeSpan.FromSeconds(12))));
 
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
             client.GetMapAsync(new StaticMapRequest
@@ -353,6 +321,32 @@ public sealed class HonuaStaticMapClientTests
         if (eTag is not null)
         {
             response.Headers.ETag = new EntityTagHeaderValue(eTag);
+        }
+
+        return response;
+    }
+
+    private static HttpResponseMessage CreateOkResponse() => new(HttpStatusCode.OK);
+
+    private static HttpResponseMessage CreateStreamImageResponse(byte[] bytes, string mediaType)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new NonSeekableReadStream(bytes)),
+        };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
+        return response;
+    }
+
+    private static HttpResponseMessage CreateProblemResponse(HttpStatusCode statusCode, string json, TimeSpan? retryAfter = null)
+    {
+        var response = new HttpResponseMessage(statusCode)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/problem+json"),
+        };
+        if (retryAfter is { } delta)
+        {
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(delta);
         }
 
         return response;

@@ -81,7 +81,7 @@ public sealed class DatasetImportTests
     [Fact]
     public async Task ImportDatasetAsync_FromFilePath_InfersFileNameAndStreamsFile()
     {
-        var tempFile = Path.Combine(Path.GetTempPath(), $"honua-import-{Guid.NewGuid():N}.geojson");
+        var tempFile = Path.Join(Path.GetTempPath(), $"honua-import-{Guid.NewGuid():N}.geojson");
         await File.WriteAllTextAsync(tempFile, "{\"type\":\"FeatureCollection\",\"features\":[]}");
         try
         {

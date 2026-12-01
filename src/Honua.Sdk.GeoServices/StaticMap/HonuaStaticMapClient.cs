@@ -105,19 +105,18 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
 
     private static HttpRequestMessage CreateHttpRequest(Uri requestUri, string? ifNoneMatch)
     {
-        var message = new HttpRequestMessage(HttpMethod.Get, requestUri);
-        if (string.IsNullOrWhiteSpace(ifNoneMatch))
+        EntityTagHeaderValue? parsedTag = null;
+        if (!string.IsNullOrWhiteSpace(ifNoneMatch) && !EntityTagHeaderValue.TryParse(ifNoneMatch.Trim(), out parsedTag))
         {
-            return message;
-        }
-
-        if (!EntityTagHeaderValue.TryParse(ifNoneMatch.Trim(), out var parsedTag))
-        {
-            message.Dispose();
             throw new ArgumentException("IfNoneMatch must be a valid HTTP entity tag (for example \"abc\").", nameof(ifNoneMatch));
         }
 
-        message.Headers.IfNoneMatch.Add(parsedTag);
+        var message = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        if (parsedTag is not null)
+        {
+            message.Headers.IfNoneMatch.Add(parsedTag);
+        }
+
         return message;
     }
 
