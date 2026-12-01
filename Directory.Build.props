@@ -1,7 +1,7 @@
 <Project>
 
   <PropertyGroup>
-    <HonuaSdkVersion>6.0.1</HonuaSdkVersion> <!-- x-release-please-version -->
+    <HonuaSdkVersion>6.1.0</HonuaSdkVersion> <!-- x-release-please-version -->
     <Version>$(HonuaSdkVersion)</Version>
     <PackageVersion>$(HonuaSdkVersion)</PackageVersion>
     <InformationalVersion>$(Version)</InformationalVersion>

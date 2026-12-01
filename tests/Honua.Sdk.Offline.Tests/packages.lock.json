@@ -134,7 +134,7 @@
       "honua.sdk.offline": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.0.1, )",
+          "Honua.Sdk.Abstractions": "[6.1.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.7, )"
         }
       },

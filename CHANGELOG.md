@@ -2,6 +2,19 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [6.1.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.0.1...dotnet-sdk-v6.1.0) (2026-12-01)
+
+
+### Features
+
+* **sdk:** add Branch Versioning, Terrain, VectorTileServer, and Admin Alerts/Webhooks/Schedules ([#653](https://github.com/honua-io/honua-sdk-dotnet/issues/653)) ([b96720c](https://github.com/honua-io/honua-sdk-dotnet/commit/b96720cfe00c67a492099f776b80b081c4badc8b))
+* **sdk:** add PMTiles, Zarr, FlatGeobuf/GeoParquet, MapServer, WMS/WMTS, and MCP client ([#655](https://github.com/honua-io/honua-sdk-dotnet/issues/655)) ([44da2c4](https://github.com/honua-io/honua-sdk-dotnet/commit/44da2c45700648eb651593ca7d4ab5dd98743942))
+
+
+### Bug Fixes
+
+* **sdk:** polish Wave 2 DI, umbrella wiring, AI tool semantics, and canonical aliases ([#652](https://github.com/honua-io/honua-sdk-dotnet/issues/652)) ([0d93b6b](https://github.com/honua-io/honua-sdk-dotnet/commit/0d93b6b5241d41ea4e86cc352e080ed6e6775241))
+
 ## [6.0.1](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.0.0...dotnet-sdk-v6.0.1) (2026-12-01)
 
 
