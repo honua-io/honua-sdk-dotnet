@@ -313,6 +313,77 @@ public sealed class HonuaRoutingClientTests
         Assert.Equal(1000, ex.GeoServicesErrorCode);
     }
 
+    [Fact]
+    public async Task GetServiceMetadataAsync_FindBestSequenceFalse_UpdatesCapabilitiesAndGuardsOptimizeRouteAsync()
+    {
+        var requestCount = 0;
+        var client = CreateClient((request, _) =>
+        {
+            requestCount++;
+            Assert.Equal(HttpMethod.Get, request.Method);
+            return Task.FromResult(JsonResponse("""
+            {
+              "layerName": "Route",
+              "findBestSequence": false,
+              "supportedTravelModes": []
+            }
+            """));
+        });
+
+        await client.GetServiceMetadataAsync(new RouteServiceMetadataRequest());
+
+        Assert.False(client.Capabilities.SupportsRouteOptimization);
+        Assert.Contains("findBestSequence", client.Capabilities.UnsupportedReason, StringComparison.OrdinalIgnoreCase);
+
+        var ex = await Assert.ThrowsAsync<NotSupportedException>(() =>
+            client.OptimizeRouteAsync(
+            [
+                RoutingLocation.FromLongitudeLatitude(-157.86, 21.30, "A"),
+                RoutingLocation.FromLongitudeLatitude(-157.84, 21.31, "B"),
+            ]));
+
+        Assert.Contains("findBestSequence", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, requestCount);
+    }
+
+    [Fact]
+    public async Task OptimizeRouteAsync_ServerRejectsFindBestSequence_ThrowsNotSupportedAndCachesCapability()
+    {
+        var requestCount = 0;
+        var client = CreateClient((_, _) =>
+        {
+            requestCount++;
+            return Task.FromResult(JsonResponse("""
+            {
+              "error": {
+                "code": 400,
+                "message": "FindRoutes Reorder_Stops_to_Find_Optimal_Routes supports only false; stops are visited in input order."
+              }
+            }
+            """));
+        });
+
+        var ex = await Assert.ThrowsAsync<NotSupportedException>(() =>
+            client.OptimizeRouteAsync(
+            [
+                RoutingLocation.FromLongitudeLatitude(-157.86, 21.30, "A"),
+                RoutingLocation.FromLongitudeLatitude(-157.84, 21.31, "B"),
+            ]));
+
+        Assert.IsType<HonuaFeatureServerException>(ex.InnerException);
+        Assert.False(client.Capabilities.SupportsRouteOptimization);
+        Assert.Equal(1, requestCount);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            client.OptimizeRouteAsync(
+            [
+                RoutingLocation.FromLongitudeLatitude(-157.86, 21.30, "A"),
+                RoutingLocation.FromLongitudeLatitude(-157.84, 21.31, "B"),
+            ]));
+
+        Assert.Equal(1, requestCount);
+    }
+
     private static HonuaRoutingClient CreateClient(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler,
         HonuaGeoServicesClientOptions? options = null)

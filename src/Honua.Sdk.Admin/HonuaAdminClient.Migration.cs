@@ -11,7 +11,7 @@ using Honua.Sdk.Admin.Models;
 
 namespace Honua.Sdk.Admin;
 
-public sealed partial class HonuaAdminClient
+public sealed partial class HonuaAdminClient : IHonuaAdminMigrationClient
 {
     /// <summary>Starts an ordered, resumable multi-layer batch migration run.</summary>
     public async Task<MigrationBatchResponse> StartMigrationBatchAsync(

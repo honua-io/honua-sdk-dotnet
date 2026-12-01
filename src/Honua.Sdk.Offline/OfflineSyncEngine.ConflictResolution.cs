@@ -1,0 +1,145 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Offline.Abstractions;
+
+namespace Honua.Sdk.Offline;
+
+public sealed partial class OfflineSyncEngine
+{
+    private async Task<UploadApplicationResult> HandleConflictAsync(
+        OfflineChangeJournalEntry operation,
+        UploadEvaluation upload,
+        CancellationToken cancellationToken)
+    {
+        if (_options.ConflictStrategy == OfflineConflictStrategy.ServerWins)
+        {
+            await _changeJournal.MarkSucceededAsync(operation.OperationId, cancellationToken).ConfigureAwait(false);
+            return UploadApplicationResult.Success;
+        }
+
+        if (_options.ConflictStrategy == OfflineConflictStrategy.ClientWins)
+        {
+            var forced = await UploadOperationAsync(operation, forceWrite: true, cancellationToken).ConfigureAwait(false);
+            if (forced.Outcome != UploadEvaluationOutcome.Conflict)
+            {
+                return await ApplyUploadOutcomeAsync(operation, forced, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        var reason = upload.Reason ?? "conflict requires review";
+        LogPushOperationConflict(_logger, operation.PackageId, operation.SourceId, operation.OperationId, reason);
+        var conflict = new OfflineConflictEnvelope
+        {
+            OperationId = operation.OperationId,
+            PackageId = operation.PackageId,
+            SourceId = operation.SourceId,
+            LocalOperation = operation,
+            Error = upload.Error,
+            Reason = reason,
+        };
+
+        await _changeJournal.MarkConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
+        if (_conflictStore is not null)
+        {
+            await _conflictStore.SaveConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
+        }
+
+        return UploadApplicationResult.Conflict(ToFailure(operation, reason, retryable: false));
+    }
+
+    private static FeatureEditError? FindFirstError(FeatureEditResponse response)
+        => response.Error ??
+           response.AddResults.FirstOrDefault(result => result.Error is not null)?.Error ??
+           response.UpdateResults.FirstOrDefault(result => result.Error is not null)?.Error ??
+           response.DeleteResults.FirstOrDefault(result => result.Error is not null)?.Error;
+
+    private static bool IsConflict(FeatureEditError? error)
+        => error?.Code == 409 ||
+           (error?.Message.Contains("conflict", StringComparison.OrdinalIgnoreCase) ?? false);
+
+    private static bool IsRetryable(FeatureEditError? error)
+        => error?.Code is 408 or 429 or 500 or 502 or 503 or 504;
+
+    private static bool IsRetryableSyncException(Exception exception)
+        => exception is HttpRequestException or TimeoutException or HonuaTransportException
+            || exception is HonuaException { Retryable: true };
+
+    private static string FormatException(Exception exception)
+        => exception.ToString();
+
+    private static OfflineSyncFailure ToFailure(OfflineChangeJournalEntry operation, string reason, bool retryable)
+        => new()
+        {
+            OperationId = operation.OperationId,
+            PackageId = operation.PackageId,
+            SourceId = operation.SourceId,
+            Retryable = retryable,
+            Reason = reason,
+        };
+
+    private sealed record EditRequestBuildResult
+    {
+        public EditRequestBuildResult(FeatureEditRequest request)
+        {
+            Request = request;
+        }
+
+        public EditRequestBuildResult(string failureReason)
+        {
+            FailureReason = failureReason;
+            Request = new FeatureEditRequest();
+        }
+
+        public FeatureEditRequest Request { get; }
+
+        public string? FailureReason { get; }
+    }
+
+    private sealed record UploadEvaluation(
+        UploadEvaluationOutcome Outcome, string? Reason, FeatureEditError? Error)
+    {
+        public FeatureEditResponse? Response { get; init; }
+
+        public static UploadEvaluation Success(FeatureEditResponse response) =>
+            new(UploadEvaluationOutcome.Success, null, null) { Response = response };
+
+        public static UploadEvaluation Conflict(string reason, FeatureEditError? error) =>
+            new(UploadEvaluationOutcome.Conflict, reason, error);
+
+        public static UploadEvaluation Retryable(string reason, FeatureEditError? error) =>
+            new(UploadEvaluationOutcome.RetryableFailure, reason, error);
+
+        public static UploadEvaluation Fatal(string reason, FeatureEditError? error = null) =>
+            new(UploadEvaluationOutcome.FatalFailure, reason, error);
+    }
+
+    private enum UploadEvaluationOutcome
+    {
+        Success,
+        Conflict,
+        RetryableFailure,
+        FatalFailure,
+    }
+
+    private sealed record UploadApplicationResult(
+        int Succeeded,
+        int Conflicts,
+        int RetryableFailures,
+        int FatalFailures,
+        IReadOnlyList<OfflineSyncFailure> Failures)
+    {
+        public static readonly UploadApplicationResult Success = new(1, 0, 0, 0, []);
+
+        public static UploadApplicationResult Conflict(OfflineSyncFailure failure) =>
+            new(0, 1, 0, 0, [failure]);
+
+        public static UploadApplicationResult RetryableFailure(OfflineSyncFailure failure) =>
+            new(0, 0, 1, 0, [failure]);
+
+        public static UploadApplicationResult FatalFailure(OfflineSyncFailure failure) =>
+            new(0, 0, 0, 1, [failure]);
+    }
+}
