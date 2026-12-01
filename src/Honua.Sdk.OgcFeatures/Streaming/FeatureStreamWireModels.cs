@@ -148,6 +148,8 @@ internal sealed record WireSnapshotEndFrame
 
 internal sealed record WireSnapshotFrame
 {
+    public string? SnapshotId { get; init; }
+
     public string? SubscriptionId { get; init; }
 
     public long Sequence { get; init; }

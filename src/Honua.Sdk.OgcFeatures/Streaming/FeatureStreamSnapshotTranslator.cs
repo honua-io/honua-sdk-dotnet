@@ -63,11 +63,11 @@ internal static class FeatureStreamSnapshotTranslator
         }
 
         var events = new List<FeatureStreamEvent>();
-        if (frame.Features is not null)
+        if (frame.Features is { Length: > 0 } features)
         {
-            foreach (var item in frame.Features)
+            for (var index = 0; index < features.Length; index++)
             {
-                events.Add(ToSnapshotBatchEvent(frame, item, connectionId));
+                events.Add(ToSnapshotBatchEvent(frame, index, connectionId));
             }
         }
 
@@ -76,7 +76,7 @@ internal static class FeatureStreamSnapshotTranslator
             var error = CreateIncompleteSnapshotError(
                 frame.SubscriptionId ?? FeatureStreamWireTranslator.DefaultSubscriptionId,
                 connectionId,
-                frame.Sequence);
+                sequence: null);
             events.Add(frame.Timestamp == default ? error : error with { Timestamp = frame.Timestamp });
         }
 
@@ -85,9 +85,20 @@ internal static class FeatureStreamSnapshotTranslator
 
     private static FeatureStreamEvent ToSnapshotBatchEvent(
         WireSnapshotFrame frame,
-        WireSnapshotBatchFeature item,
+        int index,
         string? connectionId)
-        => new()
+    {
+        var item = frame.Features![index];
+        var isSingleFeature = frame.Features.Length == 1;
+        var snapshotId = string.IsNullOrWhiteSpace(frame.SnapshotId) ? "snapshot" : frame.SnapshotId;
+        var sequenceToken = string.Concat(
+            snapshotId,
+            ":",
+            frame.Sequence.ToString(CultureInfo.InvariantCulture),
+            ":",
+            index.ToString(CultureInfo.InvariantCulture));
+
+        return new FeatureStreamEvent
         {
             ProviderName = FeatureStreamWireTranslator.ProviderName,
             ConnectionId = connectionId,
@@ -99,18 +110,20 @@ internal static class FeatureStreamSnapshotTranslator
                 ? oid
                 : null,
             Timestamp = frame.Timestamp == default ? DateTimeOffset.UtcNow : frame.Timestamp,
-            SequenceNumber = frame.Sequence,
+            SequenceNumber = isSingleFeature ? frame.Sequence : null,
+            SequenceToken = sequenceToken,
             ResumeToken = frame.ResumeCursor ?? (frame.Complete ? FeatureStreamWireTranslator.FormatCursor(frame.Cursor) : null),
             Attributes = FeatureStreamWireTranslator.CloneAttributes(item.Feature?.Properties),
             Geometry = item.Feature?.Geometry is { } geom && geom.ValueKind != JsonValueKind.Null
                 ? geom.Clone()
                 : null,
         };
+    }
 
     private static FeatureStreamEvent CreateIncompleteSnapshotError(
         string subscriptionId,
         string? connectionId,
-        long sequence)
+        long? sequence)
         => new()
         {
             ProviderName = FeatureStreamWireTranslator.ProviderName,

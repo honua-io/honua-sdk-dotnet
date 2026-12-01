@@ -3,6 +3,7 @@
 
 using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 using Microsoft.Extensions.Options;
@@ -12,6 +13,12 @@ namespace Honua.Sdk.OgcFeatures.Streaming;
 /// <summary>Real-time feature stream client over WebSocket implementing <see cref="IHonuaFeatureStreamClient"/>.</summary>
 public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsyncDisposable, IDisposable
 {
+    private enum SessionAcquireMode
+    {
+        ReuseIfHealthy,
+        ReplaceExisting,
+    }
+
     private static readonly FeatureStreamCapabilities DefaultCapabilities = new()
     {
         SupportsConnect = true,
@@ -71,7 +78,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
 
         _clientLabel = request.ClientId;
         _backpressure = request.Backpressure ?? new FeatureStreamBackpressureOptions();
-        var session = await OpenNewSessionAsync(cursor: null, cancellationToken).ConfigureAwait(false);
+        var session = await AcquireSessionAsync(cursor: null, SessionAcquireMode.ReplaceExisting, cancellationToken).ConfigureAwait(false);
         await SendInitialSubscriptionsAsync(session, request.Subscriptions, cancellationToken).ConfigureAwait(false);
         return session.ToConnectionSnapshot();
     }
@@ -87,7 +94,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
 
         _backpressure = request.Backpressure ?? _backpressure;
         var resumeCursor = FeatureStreamWireTranslator.ResolveResumeCursor(request.ResumeToken, request.LastSequenceNumber);
-        var session = await OpenNewSessionAsync(resumeCursor, cancellationToken).ConfigureAwait(false);
+        var session = await AcquireSessionAsync(resumeCursor, SessionAcquireMode.ReplaceExisting, cancellationToken).ConfigureAwait(false);
         await SendInitialSubscriptionsAsync(session, request.Subscriptions, cancellationToken).ConfigureAwait(false);
         return session.ToConnectionSnapshot() with
         {
@@ -114,7 +121,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             var (session, reader, fault) = await OpenSubscriptionChannelAsync(request, lastResumeCursor, cancellationToken).ConfigureAwait(false);
             if (fault is null)
             {
-                await foreach (var step in FeatureStreamSubscriptionRouter.DrainAsync(session, subscriptionId, reader!, cancellationToken).ConfigureAwait(false))
+                await foreach (var step in FeatureStreamSubscriptionRouter.DrainAsync(session!, subscriptionId, reader!, cancellationToken).ConfigureAwait(false))
                 {
                     if (step.Fault is not null)
                     {
@@ -192,15 +199,24 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         _lifecycleLock.Dispose();
     }
 
-    private async Task<(FeatureStreamConnectionSession Session, System.Threading.Channels.ChannelReader<FeatureStreamEvent>? Reader, Exception? Fault)> OpenSubscriptionChannelAsync(
+    private async Task<(FeatureStreamConnectionSession? Session, ChannelReader<FeatureStreamEvent>? Reader, Exception? Fault)> OpenSubscriptionChannelAsync(
         FeatureStreamSubscribeRequest request,
         string? resumeCursor,
         CancellationToken cancellationToken)
     {
-        var subscriptionId = request.SubscriptionId.Trim();
-        var session = await EnsureSessionAsync(resumeCursor, cancellationToken).ConfigureAwait(false);
-        var reader = session.RegisterSubscription(subscriptionId, _backpressure);
         var frame = FeatureStreamWireTranslator.ToSubscribeControlFrame(request, resumeCursor);
+        FeatureStreamConnectionSession session;
+        try
+        {
+            session = await EnsureSessionAsync(resumeCursor, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HonuaFeatureStreamException or WebSocketException or IOException)
+        {
+            return (null, null, ex);
+        }
+
+        var subscriptionId = request.SubscriptionId.Trim();
+        var reader = session.RegisterSubscription(subscriptionId, _backpressure);
         var fault = await TrySendControlFrameAsync(session, frame, cancellationToken).ConfigureAwait(false);
         if (fault is not null)
         {
@@ -216,42 +232,42 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         var session = _session;
         if (session is null || !session.IsHealthy)
         {
-            throw new HonuaFeatureStreamException(message, "not-connected")
-            {
-                SubscriptionId = subscriptionId,
-            };
+            throw new HonuaFeatureStreamException(message, "not-connected") { SubscriptionId = subscriptionId };
         }
 
         return session;
     }
 
-    private async Task<FeatureStreamConnectionSession> EnsureSessionAsync(
+    private Task<FeatureStreamConnectionSession> EnsureSessionAsync(
         string? resumeCursor,
         CancellationToken cancellationToken)
     {
         var existing = _session;
         return existing is not null && existing.IsHealthy
-            ? existing
-            : await OpenNewSessionAsync(resumeCursor, cancellationToken).ConfigureAwait(false);
+            ? Task.FromResult(existing)
+            : AcquireSessionAsync(resumeCursor, SessionAcquireMode.ReuseIfHealthy, cancellationToken);
     }
 
-    private async Task<FeatureStreamConnectionSession> OpenNewSessionAsync(
+    private async Task<FeatureStreamConnectionSession> AcquireSessionAsync(
         string? cursor,
+        SessionAcquireMode mode,
         CancellationToken cancellationToken)
     {
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (mode == SessionAcquireMode.ReuseIfHealthy && _session is { IsHealthy: true } current)
+            {
+                return current;
+            }
+
             if (_session is { } previous)
             {
                 _session = null;
                 await previous.DisposeAsync().ConfigureAwait(false);
             }
 
-            var headers = await FeatureStreamAuthResolver.ResolveHeadersAsync(_options, cancellationToken).ConfigureAwait(false);
-            var wsUri = FeatureStreamWireTranslator.BuildWebSocketUri(_options.BaseAddress!, _clientLabel, cursor);
-            var socket = await OpenSocketWithTimeoutAsync(wsUri, headers, cancellationToken).ConfigureAwait(false);
-            var session = await OpenSessionWithGuardAsync(socket, cancellationToken).ConfigureAwait(false);
+            var session = await ConnectAndHandshakeAsync(cursor, cancellationToken).ConfigureAwait(false);
             _session = session;
             return session;
         }
@@ -261,40 +277,36 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         }
     }
 
-    private async Task<WebSocket> OpenSocketWithTimeoutAsync(
-        Uri wsUri,
-        IReadOnlyDictionary<string, string> headers,
+    private async Task<FeatureStreamConnectionSession> ConnectAndHandshakeAsync(
+        string? cursor,
         CancellationToken cancellationToken)
     {
+        var headers = await FeatureStreamAuthResolver.ResolveHeadersAsync(_options, cancellationToken).ConfigureAwait(false);
+        var wsUri = FeatureStreamWireTranslator.BuildWebSocketUri(_options.BaseAddress!, _clientLabel, cursor);
         using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         connectCts.CancelAfter(_options.Timeout);
+
+        WebSocket? socket = null;
         try
         {
-            return await _socketFactory(wsUri, headers, connectCts.Token).ConfigureAwait(false);
+            socket = await _socketFactory(wsUri, headers, connectCts.Token).ConfigureAwait(false);
+            return await FeatureStreamConnectionSession.OpenAsync(socket, _options, connectCts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            socket?.Dispose();
             throw new HonuaFeatureStreamException(
                 $"Timed out connecting to feature stream at '{wsUri.GetLeftPart(UriPartial.Path)}'.",
                 "connect-timeout");
         }
         catch (Exception ex) when (ex is WebSocketException or IOException)
         {
+            socket?.Dispose();
             throw new HonuaFeatureStreamException($"Failed to connect to feature stream: {ex.Message}", "connect-failed", ex);
-        }
-    }
-
-    private async Task<FeatureStreamConnectionSession> OpenSessionWithGuardAsync(
-        WebSocket socket,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await FeatureStreamConnectionSession.OpenAsync(socket, _options, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            socket.Dispose();
+            socket?.Dispose();
             throw;
         }
     }
@@ -328,13 +340,13 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
     }
 
     private async Task<int> HandleSubscribeFaultAsync(
-        FeatureStreamConnectionSession session,
+        FeatureStreamConnectionSession? session,
         Exception fault,
         int attempt,
         CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested ||
-            session.IsFatalProtocolError ||
+            session?.IsFatalProtocolError == true ||
             !IsRetryableStreamFault(fault) ||
             !_options.AutoReconnect ||
             attempt >= _options.MaxReconnectAttempts)
@@ -348,7 +360,11 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
         }
 
-        await InvalidateSessionAsync(session).ConfigureAwait(false);
+        if (session is not null)
+        {
+            await InvalidateSessionAsync(session).ConfigureAwait(false);
+        }
+
         return attempt + 1;
     }
 
@@ -373,7 +389,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
     private static bool IsRetryableStreamFault(Exception fault)
         => fault switch
         {
-            HonuaFeatureStreamException { ErrorCode: "message-too-large" or "unsupported-filter-language" } => false,
+            HonuaFeatureStreamException { ErrorCode: "message-too-large" or "unsupported-filter-language" or "unauthorized" } => false,
             HonuaFeatureStreamException or WebSocketException or IOException => true,
             _ => false,
         };

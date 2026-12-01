@@ -225,7 +225,7 @@ internal static class FeatureStreamWireTranslator
                 FeatureId = string.IsNullOrEmpty(frame.FeatureId) ? null : frame.FeatureId,
                 ObjectId = frame.ObjectId,
                 Timestamp = frame.Timestamp,
-                SequenceNumber = frame.Sequence ?? frame.Cursor,
+                SequenceNumber = frame.Sequence.HasValue ? frame.Sequence.Value : frame.Cursor,
                 SequenceToken = frame.EventId,
                 ResumeToken = resumeToken,
                 Attributes = CloneAttributes(frame.Attributes),

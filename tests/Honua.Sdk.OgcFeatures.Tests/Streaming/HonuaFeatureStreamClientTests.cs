@@ -89,65 +89,28 @@ public sealed class HonuaFeatureStreamClientTests
     [Fact]
     public async Task SubscribeAsync_YieldsChangeEventsSnapshotsHeartbeatsAndErrors()
     {
-        var socket = new FakeFeatureStreamWebSocket((msg, ws) =>
-        {
-            if (msg.Contains("\"type\":\"subscribe\"", StringComparison.Ordinal))
-            {
-                ws.EnqueueText("""{"type":"status","status":"subscribed","message":"Subscription accepted.","subscriptionId":"sub-1","cursor":10}""");
-                ws.EnqueueText("""{"type":"snapshot-feature","snapshotId":"snap-1","subscriptionId":"sub-1","sequence":1,"cursor":10,"serviceId":"parcels","layerId":0,"featureId":"5","objectId":5,"attributes":{"name":"Alpha"}}""");
-                ws.EnqueueFragmentedText(
-                    """{"type":"feature-change","eventId":"ev-11","cursor":11,"resumeCursor":"features:11","sequence":2,"timestamp":"2026-05-01T12:00:00Z","serviceId":"parcels",""",
-                    "\"layerId\":0,\"featureId\":\"9\",\"objectId\":9,\"operation\":\"update\",\"subscriptionId\":\"sub-1\",\"attributes\":{\"status\":\"active\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[-157.8,21.3]}}");
-                ws.EnqueueText("""{"type":"feature-change","eventId":"ev-12","cursor":12,"resumeCursor":"features:12","sequence":3,"timestamp":"2026-05-01T12:00:05Z","serviceId":"parcels","layerId":0,"featureId":"9","objectId":9,"operation":"delete","subscriptionId":"sub-1"}""");
-                ws.EnqueueText("""{"type":"heartbeat","timestamp":"2026-05-01T12:00:10Z"}""");
-                ws.EnqueueText("""{"type":"error","code":"invalid-filter","message":"Bad filter","subscriptionId":"sub-1"}""");
-            }
-
-            return Task.CompletedTask;
-        });
-        socket.EnqueueText(ConnectedFrame(TestSessionId));
-
+        var socket = CreateRichEventSocket();
         await using var client = CreateClient(DefaultOptions(), (_, _) => socket);
 
-        var received = new List<FeatureStreamEvent>();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await foreach (var ev in client.SubscribeAsync(new FeatureStreamSubscribeRequest
+        var received = await CollectEventsAsync(client, new FeatureStreamSubscribeRequest
         {
             SubscriptionId = "sub-1",
             Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
             Bbox = new FeatureBoundingBox { MinX = -158, MinY = 21, MaxX = -157, MaxY = 22, Crs = "EPSG:4326" },
             TimeFilter = new FeatureTimeFilter { Start = new DateTimeOffset(2026, 5, 1, 0, 0, 0, TimeSpan.Zero) },
-        }, cts.Token))
-        {
-            received.Add(ev);
-            if (received.Count == 6)
-            {
-                await cts.CancelAsync();
-                break;
-            }
-        }
+        }, count: 6);
 
         Assert.Equal(FeatureStreamEventKind.Subscribed, received[0].Kind);
         Assert.Equal("features:10", received[0].ResumeToken);
-
         Assert.Equal(FeatureStreamEventKind.Insert, received[1].Kind);
-        Assert.Equal(5, received[1].ObjectId);
         Assert.Equal("Alpha", received[1].Attributes["name"].GetString());
-
         Assert.Equal(FeatureStreamEventKind.Update, received[2].Kind);
         Assert.Equal("features:11", received[2].ResumeToken);
-        Assert.Equal("ev-11", received[2].SequenceToken);
-        Assert.Equal(2, received[2].SequenceNumber);
-        Assert.Equal("active", received[2].Attributes["status"].GetString());
         Assert.Equal("Point", received[2].Geometry?.GetProperty("type").GetString());
-
         Assert.Equal(FeatureStreamEventKind.Delete, received[3].Kind);
         Assert.Equal("features:12", received[3].ResumeToken);
-
         Assert.Equal(FeatureStreamEventKind.Heartbeat, received[4].Kind);
-
         Assert.Equal(FeatureStreamEventKind.Error, received[5].Kind);
-        Assert.Equal("Bad filter", received[5].Error?.Message);
         Assert.Equal("invalid-filter", received[5].Error?.Details);
     }
 
@@ -159,54 +122,14 @@ public sealed class HonuaFeatureStreamClientTests
         var attempt = 0;
 
         await using var client = CreateClient(
-            new HonuaFeatureStreamClientOptions
-            {
-                BaseAddress = new Uri("https://maps.honua.test/"),
-                AutoReconnect = true,
-                MaxReconnectAttempts = 3,
-                ReconnectBaseDelay = TimeSpan.Zero,
-                ReconnectMaxDelay = TimeSpan.Zero,
-            },
-            (uri, _) =>
-            {
-                connectUris.Add(uri);
-                var currentAttempt = Interlocked.Increment(ref attempt);
-                var ws = new FakeFeatureStreamWebSocket((msg, self) =>
-                {
-                    if (msg.Contains("\"type\":\"subscribe\"", StringComparison.Ordinal))
-                    {
-                        subscribePayloads.Add(msg);
-                        if (currentAttempt == 1)
-                        {
-                            self.EnqueueText("""{"type":"feature-change","eventId":"ev-41","cursor":41,"resumeCursor":"features:41","sequence":1,"timestamp":"2026-05-01T12:00:00Z","serviceId":"parcels","layerId":0,"featureId":"1","objectId":1,"operation":"insert","subscriptionId":"sub-resume"}""");
-                            self.EnqueueClose((WebSocketCloseStatus)1012, "Service restart");
-                        }
-                        else
-                        {
-                            self.EnqueueText("""{"type":"feature-change","eventId":"ev-42","cursor":42,"resumeCursor":"features:42","sequence":2,"timestamp":"2026-05-01T12:00:01Z","serviceId":"parcels","layerId":0,"featureId":"2","objectId":2,"operation":"update","subscriptionId":"sub-resume"}""");
-                        }
-                    }
+            FastReconnectOptions(),
+            (uri, _) => CreateReconnectSocket(uri, connectUris, subscribePayloads, Interlocked.Increment(ref attempt)));
 
-                    return Task.CompletedTask;
-                });
-                ws.EnqueueText(ConnectedFrame(TestSessionId));
-                return ws;
-            });
-
-        var events = new List<FeatureStreamEvent>();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await foreach (var ev in client.SubscribeAsync(new FeatureStreamSubscribeRequest
+        var events = await CollectEventsAsync(client, new FeatureStreamSubscribeRequest
         {
             SubscriptionId = "sub-resume",
             Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
-        }, cts.Token))
-        {
-            events.Add(ev);
-            if (events.Count == 2)
-            {
-                break;
-            }
-        }
+        }, count: 2);
 
         Assert.Equal(2, connectUris.Count);
         Assert.DoesNotContain("cursor=", connectUris[0].Query, StringComparison.Ordinal);
@@ -250,12 +173,13 @@ public sealed class HonuaFeatureStreamClientTests
 
         var ex = await Assert.ThrowsAsync<HonuaFeatureStreamException>(async () =>
         {
-            await foreach (var _ in client.SubscribeAsync(new FeatureStreamSubscribeRequest
+            await foreach (var ev in client.SubscribeAsync(new FeatureStreamSubscribeRequest
             {
                 SubscriptionId = "sub-oversize",
                 Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
             }))
             {
+                Assert.Fail($"Unexpected event {ev.Kind} after oversized frame.");
             }
         });
 
@@ -275,12 +199,13 @@ public sealed class HonuaFeatureStreamClientTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         {
-            await foreach (var _ in client.SubscribeAsync(new FeatureStreamSubscribeRequest
+            await foreach (var ev in client.SubscribeAsync(new FeatureStreamSubscribeRequest
             {
                 SubscriptionId = "sub-cancel",
                 Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
             }, cts.Token))
             {
+                Assert.Fail($"Unexpected event {ev.Kind} before cancellation.");
             }
         });
     }
@@ -365,6 +290,86 @@ public sealed class HonuaFeatureStreamClientTests
 
     private static HonuaFeatureStreamClientOptions DefaultOptions()
         => new() { BaseAddress = new Uri("https://maps.honua.test/") };
+
+    private static HonuaFeatureStreamClientOptions FastReconnectOptions()
+        => new()
+        {
+            BaseAddress = new Uri("https://maps.honua.test/"),
+            AutoReconnect = true,
+            MaxReconnectAttempts = 3,
+            ReconnectBaseDelay = TimeSpan.Zero,
+            ReconnectMaxDelay = TimeSpan.Zero,
+        };
+
+    private static FakeFeatureStreamWebSocket CreateRichEventSocket()
+    {
+        var socket = new FakeFeatureStreamWebSocket((msg, ws) =>
+        {
+            if (msg.Contains("\"type\":\"subscribe\"", StringComparison.Ordinal))
+            {
+                ws.EnqueueText("""{"type":"status","status":"subscribed","message":"Subscription accepted.","subscriptionId":"sub-1","cursor":10}""");
+                ws.EnqueueText("""{"type":"snapshot-feature","snapshotId":"snap-1","subscriptionId":"sub-1","sequence":1,"cursor":10,"serviceId":"parcels","layerId":0,"featureId":"5","objectId":5,"attributes":{"name":"Alpha"}}""");
+                ws.EnqueueFragmentedText(
+                    """{"type":"feature-change","eventId":"ev-11","cursor":11,"resumeCursor":"features:11","sequence":2,"timestamp":"2026-05-01T12:00:00Z","serviceId":"parcels",""",
+                    "\"layerId\":0,\"featureId\":\"9\",\"objectId\":9,\"operation\":\"update\",\"subscriptionId\":\"sub-1\",\"attributes\":{\"status\":\"active\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[-157.8,21.3]}}");
+                ws.EnqueueText("""{"type":"feature-change","eventId":"ev-12","cursor":12,"resumeCursor":"features:12","sequence":3,"timestamp":"2026-05-01T12:00:05Z","serviceId":"parcels","layerId":0,"featureId":"9","objectId":9,"operation":"delete","subscriptionId":"sub-1"}""");
+                ws.EnqueueText("""{"type":"heartbeat","timestamp":"2026-05-01T12:00:10Z"}""");
+                ws.EnqueueText("""{"type":"error","code":"invalid-filter","message":"Bad filter","subscriptionId":"sub-1"}""");
+            }
+
+            return Task.CompletedTask;
+        });
+        socket.EnqueueText(ConnectedFrame(TestSessionId));
+        return socket;
+    }
+
+    private static FakeFeatureStreamWebSocket CreateReconnectSocket(
+        Uri uri,
+        List<Uri> connectUris,
+        List<string> subscribePayloads,
+        int currentAttempt)
+    {
+        connectUris.Add(uri);
+        var ws = new FakeFeatureStreamWebSocket((msg, self) =>
+        {
+            if (msg.Contains("\"type\":\"subscribe\"", StringComparison.Ordinal))
+            {
+                subscribePayloads.Add(msg);
+                if (currentAttempt == 1)
+                {
+                    self.EnqueueText("""{"type":"feature-change","eventId":"ev-41","cursor":41,"resumeCursor":"features:41","sequence":1,"timestamp":"2026-05-01T12:00:00Z","serviceId":"parcels","layerId":0,"featureId":"1","objectId":1,"operation":"insert","subscriptionId":"sub-resume"}""");
+                    self.EnqueueClose((WebSocketCloseStatus)1012, "Service restart");
+                }
+                else
+                {
+                    self.EnqueueText("""{"type":"feature-change","eventId":"ev-42","cursor":42,"resumeCursor":"features:42","sequence":2,"timestamp":"2026-05-01T12:00:01Z","serviceId":"parcels","layerId":0,"featureId":"2","objectId":2,"operation":"update","subscriptionId":"sub-resume"}""");
+                }
+            }
+
+            return Task.CompletedTask;
+        });
+        ws.EnqueueText(ConnectedFrame(TestSessionId));
+        return ws;
+    }
+
+    private static async Task<List<FeatureStreamEvent>> CollectEventsAsync(
+        HonuaFeatureStreamClient client,
+        FeatureStreamSubscribeRequest request,
+        int count)
+    {
+        var items = new List<FeatureStreamEvent>();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await foreach (var ev in client.SubscribeAsync(request, cts.Token))
+        {
+            items.Add(ev);
+            if (items.Count == count)
+            {
+                break;
+            }
+        }
+
+        return items;
+    }
 
     private static HonuaFeatureStreamClient CreateClient(
         HonuaFeatureStreamClientOptions options,

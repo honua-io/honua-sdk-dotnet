@@ -9,23 +9,23 @@ namespace Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 /// <summary>Exception thrown when a Honua real-time feature stream operation fails.</summary>
 public sealed class HonuaFeatureStreamException : HonuaException
 {
-    private readonly HonuaFailureReceipt? _failureReceipt;
+    private readonly HonuaFailureReceipt _failureReceipt;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaFeatureStreamException"/> class.</summary>
     public HonuaFeatureStreamException()
-        : this("Honua feature stream operation failed.")
+        : this("Honua feature stream operation failed.", "stream-error", null)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="HonuaFeatureStreamException"/> class with a message.</summary>
     public HonuaFeatureStreamException(string message)
-        : base(message)
+        : this(message, "stream-error", null)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="HonuaFeatureStreamException"/> class with a message and inner exception.</summary>
     public HonuaFeatureStreamException(string message, Exception innerException)
-        : base(message, innerException)
+        : this(message, "stream-error", innerException)
     {
     }
 
@@ -52,14 +52,10 @@ public sealed class HonuaFeatureStreamException : HonuaException
     /// <summary>Normalized machine failure receipt for the stream failure.</summary>
     public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
 
-    private static HonuaFailureReceipt? BuildReceipt(string? errorCode)
+    private static HonuaFailureReceipt BuildReceipt(string? errorCode)
     {
-        if (string.IsNullOrWhiteSpace(errorCode))
-        {
-            return null;
-        }
-
-        var kind = errorCode switch
+        var resolvedCode = string.IsNullOrWhiteSpace(errorCode) ? "stream-error" : errorCode;
+        var kind = resolvedCode switch
         {
             "message-too-large" or "invalid-subscription" or "invalid-cursor" or "invalid-unsubscribe"
                 or "invalid-subscription-id" or "invalid-subscription-mode" or "unsupported-filter-language" => HonuaFailureKind.Validation,
@@ -72,8 +68,8 @@ public sealed class HonuaFeatureStreamException : HonuaException
         return new HonuaFailureReceipt
         {
             Kind = kind,
-            ProtocolCode = errorCode,
-            Code = errorCode,
+            ProtocolCode = resolvedCode,
+            Code = resolvedCode,
             Retryable = kind == HonuaFailureKind.Unavailable,
         };
     }
