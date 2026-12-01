@@ -5,15 +5,15 @@
   "trackingIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
   "complete": false,
   "summary": {
-    "total": 528,
+    "total": 530,
     "exercised": 60,
-    "gap": 455,
+    "gap": 457,
     "non-addressable": 13
   },
   "releaseProfile": {
     "id": "honua-sdk-dotnet-2026.1",
     "policy": "All concrete public client operations except the explicitly enumerated 2026.1 candidate-fixture exclusions below. Exclusions are unsupported by this release profile, remain owned gaps, and are not passing evidence.",
-    "denominator": 515,
+    "denominator": 517,
     "excluded": []
   },
   "operations": [
@@ -9203,6 +9203,34 @@
       "releaseDenominator": "included"
     },
     {
+      "id": "Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient.QueryAttachmentsAsync(FeatureAttachmentListRequest,CancellationToken)",
+      "surface": "geoservices",
+      "client": "Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient",
+      "operation": "QueryAttachmentsAsync",
+      "signature": "QueryAttachmentsAsync(FeatureAttachmentListRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
       "id": "Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient.QueryVectorAsync(string,int,FeatureServerQueryParams,VectorPayloadFormat?,CancellationToken)",
       "surface": "geoservices",
       "client": "Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient",
@@ -12528,6 +12556,34 @@
       ],
       "scenarioFacets": [
         "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.PatchItemDocumentAsync(OgcPatchItemRequest,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient",
+      "operation": "PatchItemDocumentAsync",
+      "signature": "PatchItemDocumentAsync(OgcPatchItemRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "mutation"
       ],
       "tests": [],
       "implementations": [

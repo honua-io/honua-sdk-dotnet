@@ -1,1 +1,2 @@
 #nullable enable
+Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.PatchItemDocumentAsync(Honua.Sdk.Abstractions.Features.OgcPatchItemRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Text.Json.JsonDocument!>!

@@ -46,21 +46,36 @@ public sealed partial class HonuaFeatureServerClient
             return new FeatureServerAttachmentGroupsResponse();
         }
 
-        var parameters = new List<(string Key, string? Value)>
-        {
-            ("objectIds", string.Join(',', objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)))),
-            ("returnUrl", "false"),
-            ("f", "json"),
-        };
         var basePath = $"{ServicePath(serviceId)}/{layerId}/queryAttachments";
-        var url = basePath + BuildQueryString(parameters);
-        var body = url.Length > PostFallbackThreshold
-            ? await PostFormAsync(basePath, parameters, cancellationToken).ConfigureAwait(false)
-            : await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-
+        var ids = string.Join(',', objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+        var body = await ExecuteQueryAsync(basePath, AttachmentQueryParameters(ids, "false"), cancellationToken).ConfigureAwait(false);
         return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerAttachmentGroupsResponse)
             ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize queryAttachments response.", body);
     }
+
+    /// <summary>Queries one feature's attachment metadata and URLs, accepting grouped and flat layer query responses.</summary>
+    public async Task<IReadOnlyList<FeatureAttachmentInfo>> QueryAttachmentsAsync(
+        FeatureAttachmentListRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (serviceId, layerId) = GetAttachmentSource(request.Source);
+        var basePath = $"{ServicePath(serviceId)}/{layerId}/queryAttachments";
+        var parameters = AttachmentQueryParameters(request.ObjectId.ToString(CultureInfo.InvariantCulture), "true");
+        var body = await ExecuteQueryAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+            return AttachmentQueryReader.Read(document.RootElement, request);
+        }
+        catch (JsonException ex)
+        {
+            throw new HonuaFeatureServerException(HttpStatusCode.BadGateway, "Invalid JSON in queryAttachments response.", body, ex);
+        }
+    }
+
+    private static List<(string Key, string? Value)> AttachmentQueryParameters(string objectIds, string returnUrl) =>
+        [("objectIds", objectIds), ("returnUrl", returnUrl), ("f", "json")];
 
     /// <summary>Downloads attachment content and metadata for a feature attachment.</summary>
     [SuppressMessage(
