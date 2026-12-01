@@ -2,8 +2,20 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.GeoServices;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
+using Honua.Sdk.Geometry.Vector;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
 
@@ -93,6 +105,127 @@ public sealed partial class HonuaFeatureServerClient :
 
     /// <summary>Gets the provider-level query capabilities.</summary>
     public FeatureQueryCapabilities QueryCapabilities => ProviderQueryCapabilities;
+
+    /// <inheritdoc />
+    public async Task<FeatureServerFeature?> GetFeatureAsync(
+        string serviceId,
+        int layerId,
+        long objectId,
+        FeatureServerQueryParams? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await QueryAsync(
+            serviceId,
+            layerId,
+            (query ?? new FeatureServerQueryParams()) with
+            {
+                ObjectIds = [objectId],
+                ResultRecordCount = 1
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        return response.Features is { Count: > 0 } features ? features[0] : null;
+    }
+
+    /// <inheritdoc />
+    public Task<FeatureServerEditResponse> AddFeaturesAsync(
+        string serviceId,
+        int layerId,
+        IReadOnlyList<FeatureServerFeature> features,
+        bool rollbackOnFailure = true,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(features);
+        return ApplyEditsAsync(
+            serviceId,
+            layerId,
+            new FeatureServerEditRequest
+            {
+                Adds = features,
+                RollbackOnFailure = rollbackOnFailure
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<FeatureServerEditResponse> UpdateFeaturesAsync(
+        string serviceId,
+        int layerId,
+        IReadOnlyList<FeatureServerFeature> features,
+        bool rollbackOnFailure = true,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(features);
+        return ApplyEditsAsync(
+            serviceId,
+            layerId,
+            new FeatureServerEditRequest
+            {
+                Updates = features,
+                RollbackOnFailure = rollbackOnFailure
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<FeatureServerEditResponse> DeleteFeaturesAsync(
+        string serviceId,
+        int layerId,
+        IReadOnlyList<long> objectIds,
+        bool rollbackOnFailure = true,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(objectIds);
+        return ApplyEditsAsync(
+            serviceId,
+            layerId,
+            new FeatureServerEditRequest
+            {
+                Deletes = objectIds,
+                RollbackOnFailure = rollbackOnFailure
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<VectorPayloadFeatureSet> QueryVectorAsync(
+        string serviceId,
+        int layerId,
+        FeatureServerQueryParams query,
+        VectorPayloadFormat? format = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(serviceId);
+        ArgumentNullException.ThrowIfNull(query);
+
+        var vectorFormat = format ?? FeatureServerVectorFormats.FromFeatureServerFormat(query.Format);
+        var protocolFormat = FeatureServerVectorFormats.ToFeatureServerFormat(vectorFormat);
+
+        // JSON query formats, and any JSON content type, are buffered so a GeoServices
+        // HTTP 200 {"error":...} envelope is not parsed as an empty feature set. A body
+        // with no error object (including {"features":[]}) still succeeds. Binary
+        // payloads stay streamed.
+        using var response = await SendQueryAsync(
+            serviceId,
+            layerId,
+            BuildQueryParams(query with { Format = protocolFormat }),
+            cancellationToken).ConfigureAwait(false);
+
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        var inspectJson = !response.IsSuccessStatusCode
+            || vectorFormat is VectorPayloadFormat.GeoServicesJson or VectorPayloadFormat.GeoJson
+            || IsJsonMediaType(mediaType);
+        if (inspectJson)
+        {
+            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+            GeoServicesHttp.EnsureSuccess(response, body);
+            using var jsonStream = new MemoryStream(Encoding.UTF8.GetBytes(body));
+            return await VectorPayloadReaders.ReadAsync(jsonStream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
 
     private string ServicePath(string serviceId)
     {

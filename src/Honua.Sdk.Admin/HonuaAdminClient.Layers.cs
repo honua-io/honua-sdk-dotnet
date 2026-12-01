@@ -52,36 +52,6 @@ public sealed partial class HonuaAdminClient
         return data ?? throw new HonuaAdminOperationException("Server returned null response.", "PublishLayer");
     }
 
-    /// <summary>Enables or disables a specific published layer.</summary>
-    public async Task<PublishedLayerSummary> SetLayerEnabledAsync(string connectionId, int layerId, bool enabled, string? serviceName = null, CancellationToken cancellationToken = default)
-    {
-        var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));
-        var query = BuildQuery(("serviceName", serviceName));
-        var body = new LayerEnabledRequest { Enabled = enabled };
-        var data = await PutAsync<PublishedLayerSummary>(
-            $"{ApiPrefix}/connections/{HonuaPathSegment.Escape(normalizedConnectionId, nameof(normalizedConnectionId))}/layers/{layerId}/enabled{query}",
-            body,
-            HonuaAdminJsonContext.Default.LayerEnabledRequest,
-            HonuaAdminJsonContext.Default.ApiResponsePublishedLayerSummary,
-            cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "SetLayerEnabled");
-    }
-
-    /// <summary>Enables or disables all published layers for a service.</summary>
-    public async Task<IReadOnlyList<PublishedLayerSummary>> SetServiceLayersEnabledAsync(string connectionId, bool enabled, string? serviceName = null, CancellationToken cancellationToken = default)
-    {
-        var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));
-        var query = BuildQuery(("serviceName", serviceName));
-        var body = new LayerEnabledRequest { Enabled = enabled };
-        var data = await PutAsync<PublishedLayerSummary[]>(
-            $"{ApiPrefix}/connections/{HonuaPathSegment.Escape(normalizedConnectionId, nameof(normalizedConnectionId))}/layers/enabled{query}",
-            body,
-            HonuaAdminJsonContext.Default.LayerEnabledRequest,
-            HonuaAdminJsonContext.Default.ApiResponsePublishedLayerSummaryArray,
-            cancellationToken).ConfigureAwait(false);
-        return data ?? [];
-    }
-
     /// <summary>Discovers PostGIS tables available on a connection.</summary>
     public async Task<TableDiscoveryResponse> DiscoverTablesAsync(string connectionId, CancellationToken cancellationToken = default)
     {

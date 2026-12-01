@@ -44,68 +44,10 @@ public sealed partial class HonuaAdminClient
     /// <summary>Creates a metadata resource and returns it with the response ETag.</summary>
     public Task<MetadataResourceResponse> CreateMetadataResourceWithResponseAsync(MetadataResource resource, CancellationToken cancellationToken = default)
         => SendMetadataResourceAsync(
-            new MetadataWriteRequest($"{ApiPrefix}/metadata/resources", HttpMethod.Post, resource, null, "CreateMetadataResource"),
+            $"{ApiPrefix}/metadata/resources",
+            HttpMethod.Post,
+            resource,
+            ifMatch: null,
+            operation: "CreateMetadataResource",
             cancellationToken);
-
-    /// <summary>Updates a metadata resource.</summary>
-    public async Task<MetadataResource> UpdateMetadataResourceAsync(string kind, string ns, string name, MetadataResource resource, string? ifMatch = null, CancellationToken cancellationToken = default)
-        => (await UpdateMetadataResourceWithResponseAsync(kind, ns, name, resource, ifMatch, cancellationToken).ConfigureAwait(false)).Resource;
-
-    /// <summary>Updates a metadata resource and returns it with the response ETag.</summary>
-    public Task<MetadataResourceResponse> UpdateMetadataResourceWithResponseAsync(string kind, string ns, string name, MetadataResource resource, string? ifMatch = null, CancellationToken cancellationToken = default)
-        => SendMetadataResourceAsync(
-            new MetadataWriteRequest(
-                $"{ApiPrefix}/metadata/resources/{HonuaPathSegment.Escape(kind, nameof(kind))}/{HonuaPathSegment.Escape(ns, nameof(ns))}/{HonuaPathSegment.Escape(name, nameof(name))}",
-                HttpMethod.Put,
-                resource,
-                ifMatch,
-                "UpdateMetadataResource"),
-            cancellationToken);
-
-    /// <summary>Deletes a metadata resource with an optional If-Match concurrency precondition.</summary>
-    public async Task DeleteMetadataResourceAsync(string kind, string ns, string name, string? ifMatch = null, CancellationToken cancellationToken = default)
-    {
-        var url = $"{ApiPrefix}/metadata/resources/{HonuaPathSegment.Escape(kind, nameof(kind))}/{HonuaPathSegment.Escape(ns, nameof(ns))}/{HonuaPathSegment.Escape(name, nameof(name))}";
-        using var request = new HttpRequestMessage(HttpMethod.Delete, CreateRequestUri(url));
-
-        if (!string.IsNullOrEmpty(ifMatch))
-        {
-            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
-        }
-
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
-        AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
-    }
-
-    private async Task<MetadataResourceResponse> SendMetadataResourceAsync(
-        MetadataWriteRequest write,
-        CancellationToken cancellationToken)
-    {
-        using var content = JsonContent.Create(write.Resource, HonuaAdminJsonContext.Default.MetadataResource);
-        using var request = new HttpRequestMessage(write.Method, CreateRequestUri(write.Url)) { Content = content };
-
-        if (!string.IsNullOrEmpty(write.IfMatch))
-        {
-            request.Headers.TryAddWithoutValidation("If-Match", write.IfMatch);
-        }
-
-        var (body, etag) = await SendWithETagAsync(request, cancellationToken).ConfigureAwait(false);
-
-        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseMetadataResource);
-        var responseResource = envelope?.Data ?? throw new HonuaAdminOperationException("Server returned null response.", write.Operation);
-        return new MetadataResourceResponse
-        {
-            Resource = responseResource,
-            ETag = etag
-        };
-    }
-
-    private readonly record struct MetadataWriteRequest(
-        string Url,
-        HttpMethod Method,
-        MetadataResource Resource,
-        string? IfMatch,
-        string Operation);
 }

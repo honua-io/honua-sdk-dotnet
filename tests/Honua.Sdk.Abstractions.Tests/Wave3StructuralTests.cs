@@ -56,7 +56,17 @@ public sealed class Wave3StructuralTests
         Assert.Equal("direct-key", capturedKey);
     }
 
-    private sealed class TestAuthenticatedOptions : HonuaAuthenticatedClientOptionsBase;
+    private sealed class TestAuthenticatedOptions : HonuaClientOptionsBase, IHonuaAuthenticationOptions
+    {
+        public string? ApiKey { get; set; }
+        public Func<CancellationToken, Task<string?>>? ApiKeyProvider { get; set; }
+        public string? BearerToken { get; set; }
+        public Func<CancellationToken, Task<string?>>? BearerTokenProvider { get; set; }
+        public IHonuaAccessTokenProvider? AccessTokenProvider { get; set; }
+        public IReadOnlyList<string> AuthenticationScopes { get; set; } = [];
+        public string? AuthenticationAudience { get; set; }
+        public HonuaAuthenticationDiagnosticHandler? AuthenticationDiagnostics { get; set; }
+    }
 
     private sealed class CaptureHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {

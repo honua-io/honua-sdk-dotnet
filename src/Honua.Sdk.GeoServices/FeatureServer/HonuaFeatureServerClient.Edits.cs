@@ -25,66 +25,6 @@ public sealed partial class HonuaFeatureServerClient
         return DeserializeEditResponse(body);
     }
 
-    /// <summary>Adds one or more features to the specified FeatureServer layer.</summary>
-    public Task<FeatureServerEditResponse> AddFeaturesAsync(
-        string serviceId,
-        int layerId,
-        IReadOnlyList<FeatureServerFeature> features,
-        bool rollbackOnFailure = true,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(features);
-        return ApplyEditsAsync(
-            serviceId,
-            layerId,
-            new FeatureServerEditRequest
-            {
-                Adds = features,
-                RollbackOnFailure = rollbackOnFailure
-            },
-            cancellationToken);
-    }
-
-    /// <summary>Updates one or more features in the specified FeatureServer layer.</summary>
-    public Task<FeatureServerEditResponse> UpdateFeaturesAsync(
-        string serviceId,
-        int layerId,
-        IReadOnlyList<FeatureServerFeature> features,
-        bool rollbackOnFailure = true,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(features);
-        return ApplyEditsAsync(
-            serviceId,
-            layerId,
-            new FeatureServerEditRequest
-            {
-                Updates = features,
-                RollbackOnFailure = rollbackOnFailure
-            },
-            cancellationToken);
-    }
-
-    /// <summary>Deletes one or more features by object ID from the specified FeatureServer layer.</summary>
-    public Task<FeatureServerEditResponse> DeleteFeaturesAsync(
-        string serviceId,
-        int layerId,
-        IReadOnlyList<long> objectIds,
-        bool rollbackOnFailure = true,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(objectIds);
-        return ApplyEditsAsync(
-            serviceId,
-            layerId,
-            new FeatureServerEditRequest
-            {
-                Deletes = objectIds,
-                RollbackOnFailure = rollbackOnFailure
-            },
-            cancellationToken);
-    }
-
     private static List<(string Key, string? Value)> BuildEditParams(FeatureServerEditRequest request)
     {
         var parameters = new List<(string Key, string? Value)>

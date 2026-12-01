@@ -90,7 +90,14 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(request);
         var (serviceId, layerId) = GetAttachmentSource(request.Source);
         var path = $"{ServicePath(serviceId)}/{layerId}/{request.ObjectId}/addAttachment";
-        var spec = new AttachmentUploadSpec(path, request.Content, request.Name, request.ContentType, request.Keywords);
+        var spec = new AttachmentUploadSpec
+        {
+            Path = path,
+            Content = request.Content,
+            Name = request.Name,
+            ContentType = request.ContentType,
+            Keywords = request.Keywords,
+        };
         var response = await PostAttachmentAsync(spec, cancellationToken).ConfigureAwait(false);
 
         return ToFeatureAttachmentResult(response.AddAttachmentResult)
@@ -105,8 +112,15 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(request);
         var (serviceId, layerId) = GetAttachmentSource(request.Source);
         var path = $"{ServicePath(serviceId)}/{layerId}/{request.ObjectId}/updateAttachment";
-        var spec = new AttachmentUploadSpec(
-            path, request.Content, request.Name, request.ContentType, request.Keywords, request.AttachmentId);
+        var spec = new AttachmentUploadSpec
+        {
+            Path = path,
+            Content = request.Content,
+            Name = request.Name,
+            ContentType = request.ContentType,
+            Keywords = request.Keywords,
+            AttachmentId = request.AttachmentId,
+        };
         var response = await PostAttachmentAsync(spec, cancellationToken).ConfigureAwait(false);
 
         return ToFeatureAttachmentResult(response.UpdateAttachmentResult)
@@ -279,11 +293,13 @@ public sealed partial class HonuaFeatureServerClient
     private static string? TrimHeaderFileName(string? fileName)
         => string.IsNullOrWhiteSpace(fileName) ? null : fileName.Trim('"');
 
-    private readonly record struct AttachmentUploadSpec(
-        string Path,
-        Stream Content,
-        string Name,
-        string ContentType,
-        string? Keywords,
-        long? AttachmentId = null);
+    private readonly record struct AttachmentUploadSpec
+    {
+        public required string Path { get; init; }
+        public required Stream Content { get; init; }
+        public required string Name { get; init; }
+        public required string ContentType { get; init; }
+        public string? Keywords { get; init; }
+        public long? AttachmentId { get; init; }
+    }
 }

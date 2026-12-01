@@ -26,27 +26,6 @@ public sealed partial class HonuaFeatureServerClient
         return DeserializeQueryResponse(body);
     }
 
-    /// <summary>Gets a single feature by object ID from the specified FeatureServer layer.</summary>
-    public async Task<FeatureServerFeature?> GetFeatureAsync(
-        string serviceId,
-        int layerId,
-        long objectId,
-        FeatureServerQueryParams? query = null,
-        CancellationToken cancellationToken = default)
-    {
-        var response = await QueryAsync(
-            serviceId,
-            layerId,
-            (query ?? new FeatureServerQueryParams()) with
-            {
-                ObjectIds = [objectId],
-                ResultRecordCount = 1
-            },
-            cancellationToken).ConfigureAwait(false);
-
-        return response.Features is { Count: > 0 } features ? features[0] : null;
-    }
-
     /// <summary>Queries the total matching feature count for the specified FeatureServer layer.</summary>
     public async Task<long> QueryCountAsync(
         string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default)
@@ -158,38 +137,6 @@ public sealed partial class HonuaFeatureServerClient
             ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize validateSQL response.", body);
     }
 
-    /// <summary>Executes a query and decodes the response as a unified vector payload feature set.</summary>
-    public async Task<VectorPayloadFeatureSet> QueryVectorAsync(
-        string serviceId,
-        int layerId,
-        FeatureServerQueryParams query,
-        VectorPayloadFormat? format = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(serviceId);
-        ArgumentNullException.ThrowIfNull(query);
-
-        var vectorFormat = format ?? FeatureServerVectorFormats.FromFeatureServerFormat(query.Format);
-        var protocolFormat = FeatureServerVectorFormats.ToFeatureServerFormat(vectorFormat);
-
-        using var response = await SendQueryAsync(
-            serviceId,
-            layerId,
-            BuildQueryParams(query with { Format = protocolFormat }),
-            cancellationToken).ConfigureAwait(false);
-
-        if (ShouldBufferVectorJson(response, vectorFormat))
-        {
-            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
-            GeoServicesHttp.EnsureSuccess(response, body);
-            using var jsonStream = new MemoryStream(Encoding.UTF8.GetBytes(body));
-            return await VectorPayloadReaders.ReadAsync(jsonStream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
-        }
-
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
-    }
-
     /// <summary>Executes a raw query and returns the unbuffered HTTP response for caller-managed streaming.</summary>
     public async Task<HttpResponseMessage> QueryRawAsync(
         string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default)
@@ -198,14 +145,6 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(query);
 
         return await SendRawQueryWithAcceptAsync(serviceId, layerId, query, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static bool ShouldBufferVectorJson(HttpResponseMessage response, VectorPayloadFormat vectorFormat)
-    {
-        var mediaType = response.Content.Headers.ContentType?.MediaType;
-        return !response.IsSuccessStatusCode
-            || vectorFormat is VectorPayloadFormat.GeoServicesJson or VectorPayloadFormat.GeoJson
-            || IsJsonMediaType(mediaType);
     }
 
     private static int GetReturnedPageCount(FeatureServerQueryResponse page, FeatureServerQueryParams query)

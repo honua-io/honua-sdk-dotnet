@@ -13,65 +13,6 @@ namespace Honua.Sdk.Admin;
 
 public sealed partial class HonuaAdminClient
 {
-    /// <summary>Scans a supported source environment and returns the migration source inventory artifact.</summary>
-    public async Task<MigrationSourceInventoryArtifact> ScanMigrationSourceAsync(
-        MigrationInventoryScanRequest request,
-        bool exportJson = false,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        if (string.Equals(request.ArtifactSet, "all", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException(
-                "artifactSet 'all' returns inventory, manifest, and parity evidence. Use the ScanMigrationSourceAsync overload that returns MigrationScanArtifactSet.",
-                nameof(request));
-        }
-
-        var query = exportJson ? BuildQuery(("export", "json")) : string.Empty;
-        var data = await PostRawAsync(
-            $"{ApiPrefix}/import/scan{query}",
-            request,
-            HonuaAdminJsonContext.Default.MigrationInventoryScanRequest,
-            HonuaAdminJsonContext.Default.MigrationSourceInventoryArtifact,
-            cancellationToken).ConfigureAwait(false);
-
-        return data ?? throw new HonuaAdminOperationException("Server returned null migration inventory artifact.", "ScanMigrationSource");
-    }
-
-    /// <summary>Scans a supported source with artifactSet 'all' and returns the inventory, manifest, and parity evidence.</summary>
-    public async Task<MigrationScanArtifactSet> ScanMigrationSourceAsync(
-        MigrationInventoryScanRequest request,
-        string artifactSet,
-        bool exportJson = false,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentException.ThrowIfNullOrWhiteSpace(artifactSet);
-        if (!string.Equals(artifactSet, "all", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException("Only artifactSet 'all' returns the migration scan manifest envelope.", nameof(artifactSet));
-        }
-
-        if (request.ArtifactSet is not null &&
-            !string.Equals(request.ArtifactSet, "all", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException(
-                "Request artifactSet must be 'all' or unset when requesting the scan manifest envelope.",
-                nameof(request));
-        }
-
-        var scanRequest = request with { ArtifactSet = "all" };
-        var query = exportJson ? BuildQuery(("export", "json")) : string.Empty;
-        var data = await PostRawAsync(
-            $"{ApiPrefix}/import/scan{query}",
-            scanRequest,
-            HonuaAdminJsonContext.Default.MigrationInventoryScanRequest,
-            HonuaAdminJsonContext.Default.MigrationScanArtifactSet,
-            cancellationToken).ConfigureAwait(false);
-
-        return data ?? throw new HonuaAdminOperationException("Server returned null migration scan artifact set.", "ScanMigrationSource");
-    }
-
     /// <summary>Starts an ordered, resumable multi-layer batch migration run.</summary>
     public async Task<MigrationBatchResponse> StartMigrationBatchAsync(
         MigrationBatchStartRequest request,
