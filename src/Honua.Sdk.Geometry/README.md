@@ -5,8 +5,7 @@ spatial-reference parsing (`HonuaSpatialReference`), ProjNet coordinate transfor
 (`HonuaCoordinateTransformer`), planar analysis (`HonuaPlanarGeometryAnalyzer`:
 distance, length, area, buffer, simplify, nearest points), geofence evaluation,
 and GeoJSON / GeoServices JSON / GML geometry converters (gRPC geometry
-conversion lives in `Honua.Sdk.Grpc.GrpcGeometryConverter`; the legacy copy in
-`Honua.Sdk.Geometry` is obsolete and scheduled for removal in 6.0.0).
+conversion lives in `Honua.Sdk.Grpc.GrpcGeometryConverter`).
 
 Part of the [Honua .NET SDK](https://github.com/honua-io/honua-sdk-dotnet) — see the
 repo README for the full package catalog, browser/WASM support, authentication, and

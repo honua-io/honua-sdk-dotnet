@@ -125,7 +125,7 @@ public sealed class BootstrapWorkflowTests
                     request.ServiceId == options.ServiceName &&
                     request.LayerId == layer.LayerId &&
                     request.Where == "1=1" &&
-                    request.IncludeGeometry == false &&
+                    !request.IncludeGeometry &&
                     request.Limit == 3 &&
                     request.OrderBy == "id" &&
                     request.Fields != null &&

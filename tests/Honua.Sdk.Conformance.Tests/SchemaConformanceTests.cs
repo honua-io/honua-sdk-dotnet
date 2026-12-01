@@ -57,9 +57,15 @@ public sealed class SchemaConformanceTests
             ServiceId = proto.ServiceId,
             LayerId = proto.LayerId,
             Where = proto.Where,
+#if HONUA_SDK_PRE_6_0
+            ReturnGeometry = proto.ReturnGeometry,
+            OutFields = proto.OutFields.ToList(),
+            ResultRecordCount = checked((int)proto.ResultRecordCountLong),
+#else
             IncludeGeometry = proto.ReturnGeometry,
             Fields = proto.OutFields.ToList(),
             Limit = checked((int)proto.ResultRecordCountLong),
+#endif
             OrderBy = proto.OrderBy,
         };
         var rebuilt = HonuaGrpcProtoConverter.ToProto(model);
