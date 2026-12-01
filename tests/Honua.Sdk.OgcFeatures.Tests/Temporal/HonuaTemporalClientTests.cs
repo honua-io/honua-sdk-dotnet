@@ -10,6 +10,7 @@ using Honua.Sdk.OgcFeatures.Temporal.Exceptions;
 using Honua.Sdk.OgcFeatures.Temporal.Extensions;
 using Honua.Sdk.OgcFeatures.Temporal.Models;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Tests.Temporal;
 
@@ -337,6 +338,34 @@ public sealed class HonuaTemporalClientTests
         var invalid = new ServiceCollection();
         Assert.Throws<HonuaConfigurationException>(() =>
             invalid.AddHonuaTemporal(o => o.BaseAddress = null));
+    }
+
+    [Fact]
+    public async Task AddHonuaTemporal_SupportsConfigurePostConfigureAndValidateOnStart()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaTemporal(new Uri("https://maps.honua.test/"), o =>
+        {
+            o.ApiKey = "initial";
+            o.EnableRetry = false;
+        });
+        services.Configure<HonuaTemporalClientOptions>(o => o.Timeout = TimeSpan.FromSeconds(45));
+        services.PostConfigure<HonuaTemporalClientOptions>(o => o.ApiKey = "post-configured");
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value;
+        await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
+
+        Assert.Equal("post-configured", options.ApiKey);
+        Assert.Equal(TimeSpan.FromSeconds(45), options.Timeout);
+        Assert.NotNull(provider.GetRequiredService<IHonuaTemporalClient>());
+
+        var invalidServices = new ServiceCollection();
+        invalidServices.AddHonuaTemporal(new Uri("https://maps.honua.test/"), o => o.EnableRetry = false);
+        invalidServices.PostConfigure<HonuaTemporalClientOptions>(o => o.BaseAddress = null);
+        using var invalidProvider = invalidServices.BuildServiceProvider();
+        await Assert.ThrowsAsync<OptionsValidationException>(
+            () => invalidProvider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None));
     }
 
     [Fact]

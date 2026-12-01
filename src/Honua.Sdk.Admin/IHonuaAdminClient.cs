@@ -40,6 +40,9 @@ public interface IHonuaAdminClient :
     IHonuaAdminFeatureEventsClient,
     IHonuaAdminStreamingOperationsClient,
     IHonuaAdminDeployClient,
-    IHonuaAdminRasterImportClient
+    IHonuaAdminRasterImportClient,
+    IHonuaAdminExportClient,
+    IHonuaAdminImportClient,
+    IHonuaAdminApiKeysClient
 {
 }

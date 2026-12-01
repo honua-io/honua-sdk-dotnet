@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Text.Json;
 
 namespace Honua.Sdk.AI.Internal;
@@ -115,6 +116,102 @@ internal static class HonuaToolArgParser
 
         return list;
     }
+
+    internal static bool? OptionalBool(
+        IReadOnlyDictionary<string, JsonElement> args,
+        string primaryKey,
+        string aliasKey)
+        => args.ContainsKey(primaryKey)
+            ? OptionalBool(args, primaryKey)
+            : OptionalBool(args, aliasKey);
+
+    internal static IReadOnlyList<string>? OptionalStringList(
+        IReadOnlyDictionary<string, JsonElement> args,
+        string primaryKey,
+        string aliasKey)
+        => args.ContainsKey(primaryKey)
+            ? OptionalStringList(args, primaryKey)
+            : OptionalStringList(args, aliasKey);
+
+    internal static (string? Crs, int? Wkid) OptionalOutputCrs(IReadOnlyDictionary<string, JsonElement> args)
+    {
+        if (args.TryGetValue("output_crs", out var crsElem) && crsElem.ValueKind != JsonValueKind.Null)
+        {
+            return ParseOutputCrsValue(crsElem, "output_crs");
+        }
+
+        if (args.TryGetValue("out_sr", out var srElem) && srElem.ValueKind != JsonValueKind.Null)
+        {
+            return ParseOutputCrsValue(srElem, "out_sr");
+        }
+
+        return (null, null);
+    }
+
+    private static (string? Crs, int? Wkid) ParseOutputCrsValue(JsonElement elem, string key)
+    {
+        if (elem.ValueKind == JsonValueKind.Number && elem.TryGetInt32(out var wkid) && wkid >= 1)
+        {
+            return ($"EPSG:{wkid.ToString(CultureInfo.InvariantCulture)}", wkid);
+        }
+
+        if (elem.ValueKind == JsonValueKind.String)
+        {
+            var raw = elem.GetString()?.Trim();
+            if (string.IsNullOrEmpty(raw))
+            {
+                throw new ArgumentException($"Argument '{key}' must be a non-empty CRS string or positive WKID integer.");
+            }
+
+            if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedWkid) && parsedWkid >= 1)
+            {
+                return ($"EPSG:{parsedWkid.ToString(CultureInfo.InvariantCulture)}", parsedWkid);
+            }
+
+            return (raw, TryExtractEpsgWkid(raw));
+        }
+
+        throw new ArgumentException($"Argument '{key}' must be a CRS string (for example 'EPSG:4326') or positive WKID integer.");
+    }
+
+    private static int? TryExtractEpsgWkid(string crs)
+    {
+        if (IsCrs84(crs))
+        {
+            return 4326;
+        }
+
+        if (crs.StartsWith("EPSG:", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryParsePositiveWkid(crs.AsSpan(5));
+        }
+
+        if (crs.StartsWith("urn:ogc:def:crs:EPSG:", StringComparison.OrdinalIgnoreCase))
+        {
+            var lastColon = crs.AsSpan().LastIndexOf(':');
+            return lastColon >= 0 ? TryParsePositiveWkid(crs.AsSpan(lastColon + 1)) : null;
+        }
+
+        if (crs.Contains("/def/crs/EPSG/", StringComparison.OrdinalIgnoreCase))
+        {
+            var lastSlash = crs.AsSpan().LastIndexOf('/');
+            return lastSlash >= 0 ? TryParsePositiveWkid(crs.AsSpan(lastSlash + 1)) : null;
+        }
+
+        return null;
+    }
+
+    private static bool IsCrs84(string crs)
+        => crs.Equals("CRS84", StringComparison.OrdinalIgnoreCase)
+            || crs.Equals("OGC:CRS84", StringComparison.OrdinalIgnoreCase)
+            || crs.Equals("urn:ogc:def:crs:OGC:1.3:CRS84", StringComparison.OrdinalIgnoreCase)
+            || crs.Equals("http://www.opengis.net/def/crs/OGC/1.3/CRS84", StringComparison.OrdinalIgnoreCase)
+            || crs.Equals("https://www.opengis.net/def/crs/OGC/1.3/CRS84", StringComparison.OrdinalIgnoreCase);
+
+    private static int? TryParsePositiveWkid(ReadOnlySpan<char> span)
+        => int.TryParse(span, NumberStyles.Integer, CultureInfo.InvariantCulture, out var wkid) && wkid >= 1
+            ? wkid
+            : null;
 
     internal static Dictionary<string, JsonElement> RequireObjectMap(IReadOnlyDictionary<string, JsonElement> args, string key)
     {

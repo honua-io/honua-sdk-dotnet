@@ -102,6 +102,8 @@ Honua.Sdk.Abstractions.Features.FeatureQueryBase.GroupBy.get -> System.Collectio
 Honua.Sdk.Abstractions.Features.FeatureQueryBase.GroupBy.init -> void
 Honua.Sdk.Abstractions.Features.FeatureQueryBase.Having.get -> string?
 Honua.Sdk.Abstractions.Features.FeatureQueryBase.Having.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryBase.Ids.get -> System.Collections.Generic.IReadOnlyList<long>?
+Honua.Sdk.Abstractions.Features.FeatureQueryBase.Ids.init -> void
 Honua.Sdk.Abstractions.Features.FeatureQueryBase.IncludeGeometry.get -> bool?
 Honua.Sdk.Abstractions.Features.FeatureQueryBase.IncludeGeometry.init -> void
 Honua.Sdk.Abstractions.Features.FeatureQueryBase.Limit.get -> int?

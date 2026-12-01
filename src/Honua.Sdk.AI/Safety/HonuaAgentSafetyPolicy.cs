@@ -143,7 +143,7 @@ public sealed partial class HonuaAgentSafetyPolicy
                 ViolationCode = HonuaSafetyViolationCode.ResponseTooLarge,
                 ToolName = toolName,
                 Message = $"Tool '{toolName}' response ({bytes} bytes) exceeds policy limit ({MaxResponseBytes} bytes).",
-                Guidance = "Narrow the query using a selective where clause, fewer out_fields, or a smaller limit.",
+                Guidance = "Narrow the query using a selective where clause, fewer fields, or a smaller limit.",
                 Details = new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["response_bytes"] = bytes.ToString(CultureInfo.InvariantCulture),

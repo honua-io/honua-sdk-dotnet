@@ -352,16 +352,19 @@ public class GrpcV1RpcsTests
             ServiceId = "parks",
             LayerId = 2,
             RelationshipId = 7,
-            ObjectIds = [10, 11],
-            OutFields = ["RATING"],
+            Ids = [10, 11],
+            Fields = ["RATING"],
             Where = "RATING >= 3",
-            ReturnGeometry = true,
-            OutSr = new SpatialReference { Wkid = 4326 },
+            IncludeGeometry = true,
+            OutputCrs = new SpatialReference { Wkid = 4326 },
             PageSize = 50,
         });
 
         Assert.NotNull(captured);
         Assert.Equal([10L, 11L], captured.ObjectIds);
+        Assert.Equal(["RATING"], captured.OutFields);
+        Assert.True(captured.ReturnGeometry);
+        Assert.Equal(4326, captured.OutSr?.Wkid);
         Assert.Equal(7, captured.RelationshipId);
         Assert.Equal(3, response.RelatedLayerId);
         Assert.Equal("page-2", response.NextPageToken);
@@ -370,6 +373,43 @@ public class GrpcV1RpcsTests
         Assert.Equal(10, group.ObjectId);
         var point = Assert.IsType<Point>(group.Features[0].NtsGeometry);
         Assert.Equal(4326, point.SRID);
+    }
+
+    [Fact]
+    public void QueryRelatedRecordsRequest_LegacyObsoleteAliasesMapToCanonicalProperties()
+    {
+#pragma warning disable CS0618
+        var legacy = new QueryRelatedRecordsRequest
+        {
+            ServiceId = "parks",
+            LayerId = 2,
+            RelationshipId = 7,
+            ObjectIds = [10, 11],
+            OutFields = ["RATING"],
+            ReturnGeometry = true,
+            OutSr = new SpatialReference { Wkid = 4326 },
+        };
+#pragma warning restore CS0618
+
+        var canonical = new QueryRelatedRecordsRequest
+        {
+            ServiceId = "parks",
+            LayerId = 2,
+            RelationshipId = 7,
+            Ids = [10, 11],
+            Fields = ["RATING"],
+            IncludeGeometry = true,
+            OutputCrs = new SpatialReference { Wkid = 4326 },
+        };
+
+        Assert.Equal([10L, 11L], legacy.Ids);
+        Assert.Equal(["RATING"], legacy.Fields);
+        Assert.True(legacy.IncludeGeometry);
+        Assert.Equal(4326, legacy.OutputCrs?.Wkid);
+
+        var legacyProto = HonuaGrpcProtoConverter.ToProto(legacy);
+        var canonicalProto = HonuaGrpcProtoConverter.ToProto(canonical);
+        Assert.Equal(canonicalProto, legacyProto);
     }
 
     [Fact]

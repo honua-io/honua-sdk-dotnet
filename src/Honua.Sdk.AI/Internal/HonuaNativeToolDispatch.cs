@@ -98,16 +98,16 @@ internal static class HonuaNativeToolDispatch
 
     private static SourceQuery BuildSourceQuery(NativeToolInput input)
     {
-        var outFields = HonuaToolArgParser.OptionalStringList(input.Arguments, "out_fields");
-        var outSr = HonuaToolArgParser.OptionalPositiveIntNullable(input.Arguments, "out_sr");
+        var fields = HonuaToolArgParser.OptionalStringList(input.Arguments, "fields", "out_fields");
+        var outputCrs = HonuaToolArgParser.OptionalOutputCrs(input.Arguments);
         return new SourceQuery
         {
             Where = HonuaToolArgParser.OptionalString(input.Arguments, "where") ?? "1=1",
-            Fields = outFields is { Count: > 0 } ? outFields : null,
-            IncludeGeometry = HonuaToolArgParser.OptionalBool(input.Arguments, "return_geometry") ?? false,
+            Fields = fields is { Count: > 0 } ? fields : null,
+            IncludeGeometry = HonuaToolArgParser.OptionalBool(input.Arguments, "include_geometry", "return_geometry") ?? false,
             Limit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(input.Arguments, "limit", input.MaxFeatures), input.MaxFeatures),
             Offset = HonuaToolArgParser.OptionalNonNegativeInt(input.Arguments, "offset"),
-            OutputCrs = outSr is { } wkid ? $"EPSG:{wkid.ToString(CultureInfo.InvariantCulture)}" : null,
+            OutputCrs = outputCrs.Crs,
         };
     }
 

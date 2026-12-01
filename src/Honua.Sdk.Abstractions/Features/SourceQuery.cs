@@ -16,7 +16,7 @@ public sealed record SourceQuery : FeatureQueryBase
             Filter = Where,
             FilterLanguage = FilterLanguage,
             FeatureIds = FeatureIds,
-            ObjectIds = ObjectIds,
+            Ids = Ids,
             Fields = Fields,
             IncludeGeometry = IncludeGeometry,
             Offset = Offset,

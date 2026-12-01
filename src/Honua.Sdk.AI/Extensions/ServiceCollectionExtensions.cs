@@ -8,6 +8,7 @@ using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.AI.Internal;
+using Honua.Sdk.AI.Safety;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.Processes;
@@ -32,14 +33,23 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        var options = new HonuaAgentToolkitOptions();
-        configure?.Invoke(options);
+        var optionsBuilder = services.AddOptions<HonuaAgentToolkitOptions>();
+        if (configure is not null)
+        {
+            optionsBuilder.Configure(configure);
+        }
 
-        services.AddSingleton(options);
-        services.AddSingleton(options.Policy);
+        optionsBuilder
+            .Validate(ValidateToolkitOptions, "Invalid HonuaAgentToolkitOptions configuration.")
+            .ValidateOnStart();
+
+        services.TryAddSingleton(sp => sp.GetRequiredService<IOptions<HonuaAgentToolkitOptions>>().Value);
+        services.TryAddSingleton(sp =>
+            sp.GetRequiredService<IOptions<HonuaAgentToolkitOptions>>().Value.Policy ?? new HonuaAgentSafetyPolicy());
         services.TryAddSingleton<HonuaTargetOriginResolver>();
         services.AddTransient(sp =>
         {
+            var options = sp.GetRequiredService<IOptions<HonuaAgentToolkitOptions>>().Value;
             var clients = ResolveAgentClients(sp);
             var resolver = sp.GetRequiredService<HonuaTargetOriginResolver>();
             clients = clients with { TargetOrigin = options.TargetOrigin ?? resolver.InferTargetOrigin(sp, clients) };
@@ -48,6 +58,10 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    private static bool ValidateToolkitOptions(HonuaAgentToolkitOptions options)
+        => options.TargetOrigin is null
+            || (options.TargetOrigin.IsAbsoluteUri && !string.IsNullOrWhiteSpace(options.TargetOrigin.Host));
 
     private static HonuaAgentClients ResolveAgentClients(IServiceProvider sp) => new()
     {
@@ -118,24 +132,19 @@ public static class ServiceCollectionExtensions
         private static Uri? ProbeLegacyNamedHttpClient(IServiceProvider sp, string clientName)
         {
             var monitor = sp.GetService<IOptionsMonitor<HttpClientFactoryOptions>>();
-            if (monitor is null)
+            if (monitor is null || monitor.Get(clientName).HttpClientActions.Count == 0)
             {
                 return null;
             }
 
-            var actions = monitor.Get(clientName).HttpClientActions;
-            if (actions.Count == 0)
+            var httpClientFactory = sp.GetService<IHttpClientFactory>();
+            if (httpClientFactory is null)
             {
                 return null;
             }
 
-            using var probe = new HttpClient();
-            foreach (var action in actions)
-            {
-                action(probe);
-            }
-
-            return probe.BaseAddress;
+            using var client = httpClientFactory.CreateClient(clientName);
+            return client.BaseAddress;
         }
 
         private static Uri? SelectSingleOrigin(ReadOnlySpan<Uri?> candidates)

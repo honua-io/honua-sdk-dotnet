@@ -25,17 +25,18 @@ builder.Services.AddHonua(o =>
 ```
 
 After that, the common default clients (`IHonuaGrpcClient`,
-`IHonuaProcessGrpcClient`, `IHonuaAdminClient`, `IHonuaOgcFeaturesClient`,
-`IHonuaProcessesClient`, `IHonuaWfsClient`, `IHonuaOgcTilesClient`, `IHonuaGeocodingClient`, plus the
-shared `IHonuaFeatureQueryClient` / `IHonuaFeatureEditClient` /
-`IHonuaFeatureAttachmentClient` abstractions) are available for injection.
-Opt-in modules such as Studio and ConsoleShare are available after enabling
-their `Use*` flag.
+`IHonuaProcessGrpcClient`, `IHonuaAdminClient`, `IHonuaCatalogClient`,
+`IHonuaOgcFeaturesClient`, `IHonuaProcessesClient`, `IHonuaCogClient`,
+`IHonuaGeocodingClient`, plus the shared `IHonuaFeatureQueryClient` /
+`IHonuaFeatureEditClient` / `IHonuaFeatureAttachmentClient` abstractions) are
+available for injection. Opt-in modules such as WFS, FeatureStream, Temporal,
+StaticMap, Printing, Studio, and ConsoleShare are available after enabling their
+`Use*` flag or chaining their `IHonuaBuilder` extension.
 
 ## Module opt-in flags
 
 The umbrella registers the common default query, edit, admin, geocoding,
-process, and WFS clients by default. Flip the `Use*` flags to enable the more
+process, and COG clients by default. Flip the `Use*` flags to enable the more
 situational sub-packages or to opt out of any default module:
 
 | Flag | Default | Registers |
@@ -46,8 +47,13 @@ situational sub-packages or to opt out of any default module:
 | `UseOgcFeatures` | `true` | `IHonuaOgcFeaturesClient` |
 | `UseOgcTiles` | `false` | `IHonuaOgcTilesClient` (OGC API Tiles; independent of `UseOgcFeatures`) |
 | `UseProcesses` | `true` | `IHonuaProcessesClient` (OGC API Processes REST) |
-| `UseWfs` | `true` | `IHonuaWfsClient` (ships inside Honua.Sdk.OgcFeatures) |
+| `UseCog` | `true` | `IHonuaCogClient` (Cloud-Optimized GeoTIFF managed tiles & raster access) |
+| `UseWfs` | `false` | `IHonuaWfsClient` (ships inside Honua.Sdk.OgcFeatures) |
+| `UseFeatureStream` | `false` | `IHonuaFeatureStreamClient` (real-time WebSocket feature streaming) |
+| `UseTemporal` | `false` | `IHonuaTemporalClient` (temporal history, diff, timeline, and rollback) |
 | `UseGeoServices` | `false` | `IHonuaFeatureServerClient` |
+| `UseStaticMap` | `false` | `IHonuaStaticMapClient` (static map image rendering) |
+| `UsePrinting` | `false` | `IHonuaPrintingClient` (PrintingTools PDF and image layout export) |
 | `UsePortal` | `false` | `IHonuaPortalClient` (`/sharing/rest` Portal facade) |
 | `UseRouting` | `false` | `IHonuaRoutingClient` (NAServer) |
 | `UseImageServer` | `false` | ImageServer raster client + provider-neutral `IHonuaRasterDataClient` (raster metadata, coverage statistics, windowed reads) |

@@ -8,6 +8,10 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Cog;
 using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.Printing;
+using Honua.Sdk.GeoServices.StaticMap;
+using Honua.Sdk.OgcFeatures.Streaming;
+using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.OgcFeatures.Tiles;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Processes.Extensions;
@@ -66,15 +70,93 @@ public sealed class HonuaClientAndBuilderTests
         .AddCog()
         .AddScenes()
         .AddGeoServicesInterop()
-        .AddOgcTiles();
+        .AddOgcTiles()
+        .AddFeatureStream()
+        .AddTemporal()
+        .AddStaticMap()
+        .AddPrinting();
 
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaClient>();
 
         Assert.NotNull(client.Cog);
+        Assert.NotNull(client.FeatureStream);
+        Assert.Same(client.FeatureStream, client.FeatureStream);
+        Assert.NotNull(client.Temporal);
+        Assert.NotNull(client.StaticMap);
+        Assert.NotNull(client.Printing);
         Assert.NotNull(provider.GetRequiredService<IHonuaSceneClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaFeatureServerClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaOgcTilesClient>());
+        Assert.Equal("builder-key", provider.GetRequiredService<IOptions<HonuaFeatureStreamClientOptions>>().Value.ApiKey);
+        Assert.Equal("builder-key", provider.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value.ApiKey);
+    }
+
+    [Fact]
+    public void CustomIHonuaBuilder_InheritsSharedOptionsWithoutConcreteDowncast()
+    {
+        var services = new ServiceCollection();
+        IHonuaBuilder customBuilder = new CustomHonuaBuilder(
+            services,
+            new HonuaSdkOptions
+            {
+                BaseAddress = BaseUri,
+                ApiKey = "custom-builder-key",
+                EnableRetry = false,
+            });
+
+        customBuilder.AddTemporal().AddFeatureStream();
+
+        using var provider = services.BuildServiceProvider();
+        Assert.Equal("custom-builder-key", provider.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value.ApiKey);
+        Assert.Equal("custom-builder-key", provider.GetRequiredService<IOptions<HonuaFeatureStreamClientOptions>>().Value.ApiKey);
+    }
+
+    [Fact]
+    public void RootNamespaceOverloads_RegisterWave2ClientsFromUriAndConfigurationSection()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Honua:BaseAddress"] = BaseUri.AbsoluteUri,
+                ["Honua:ApiKey"] = "wave2-key",
+                ["Honua:EnableRetry"] = "false",
+            })
+            .Build();
+        var section = config.GetSection("Honua");
+
+        var uriServices = new ServiceCollection();
+        uriServices.AddHonuaFeatureStream(BaseUri);
+        uriServices.AddHonuaTemporal(BaseUri, o => o.EnableRetry = false);
+        uriServices.AddHonuaStaticMap(BaseUri, o => o.EnableRetry = false);
+        uriServices.AddHonuaPrinting(BaseUri, o => o.EnableRetry = false);
+
+        using (var uriProvider = uriServices.BuildServiceProvider())
+        {
+            Assert.NotNull(uriProvider.GetRequiredService<IHonuaFeatureStreamClient>());
+            Assert.NotNull(uriProvider.GetRequiredService<IHonuaTemporalClient>());
+            Assert.NotNull(uriProvider.GetRequiredService<IHonuaStaticMapClient>());
+            Assert.NotNull(uriProvider.GetRequiredService<IHonuaPrintingClient>());
+        }
+
+        var cfgServices = new ServiceCollection();
+        cfgServices.AddHonuaFeatureStream(section);
+        cfgServices.AddHonuaTemporal(section);
+        cfgServices.AddHonuaStaticMap(section);
+        cfgServices.AddHonuaPrinting(section);
+
+        using var cfgProvider = cfgServices.BuildServiceProvider();
+        Assert.Equal("wave2-key", cfgProvider.GetRequiredService<IOptions<HonuaFeatureStreamClientOptions>>().Value.ApiKey);
+        Assert.Equal("wave2-key", cfgProvider.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value.ApiKey);
+        Assert.NotNull(cfgProvider.GetRequiredService<IHonuaStaticMapClient>());
+        Assert.NotNull(cfgProvider.GetRequiredService<IHonuaPrintingClient>());
+    }
+
+    private sealed class CustomHonuaBuilder(IServiceCollection services, HonuaSdkOptions sharedOptions) : IHonuaBuilder
+    {
+        public IServiceCollection Services { get; } = services;
+
+        public HonuaSdkOptions SharedOptions { get; } = sharedOptions;
     }
 
     [Fact]

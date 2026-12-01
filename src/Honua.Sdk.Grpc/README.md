@@ -36,8 +36,8 @@ var response = await client.QueryFeaturesAsync(
         ServiceId = "parcels",
         LayerId = 0,
         Where = "city = 'Boulder'",
-        OutFields = ["objectid", "parcel_no"],
-        ResultRecordCount = 500,
+        Fields = ["objectid", "parcel_no"],
+        Limit = 500,
     },
     cancellationToken);
 
