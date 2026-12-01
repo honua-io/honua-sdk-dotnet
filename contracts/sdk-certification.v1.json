@@ -12572,11 +12572,11 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
-      "id": "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.PatchItemDocumentAsync(string,string,JsonElement,CancellationToken)",
+      "id": "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.PatchItemDocumentAsync(OgcPatchItemRequest,CancellationToken)",
       "surface": "ogcfeatures",
       "client": "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient",
       "operation": "PatchItemDocumentAsync",
-      "signature": "PatchItemDocumentAsync(string,string,JsonElement,CancellationToken)",
+      "signature": "PatchItemDocumentAsync(OgcPatchItemRequest,CancellationToken)",
       "status": "gap",
       "requiredTiers": [
         "nightly",

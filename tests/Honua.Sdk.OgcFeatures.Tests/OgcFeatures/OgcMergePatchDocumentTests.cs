@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -27,7 +28,7 @@ public sealed class OgcMergePatchDocumentTests
             return TestHelpers.CreateRawJsonResponse(response);
         });
 
-        using var document = await client.PatchItemDocumentAsync("Water Lines", "A/B", patch.RootElement);
+        using var document = await client.PatchItemDocumentAsync(CreateRequest(patch.RootElement));
 
         using var expected = JsonDocument.Parse(response);
         Assert.True(JsonElement.DeepEquals(expected.RootElement, document.RootElement));
@@ -41,7 +42,7 @@ public sealed class OgcMergePatchDocumentTests
         var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(body, status)));
         using var patch = JsonDocument.Parse("{}");
 
-        using var document = await client.PatchItemDocumentAsync("water", "7", patch.RootElement);
+        using var document = await client.PatchItemDocumentAsync(CreateRequest(patch.RootElement));
 
         Assert.Equal("{}", document.RootElement.GetRawText());
     }
@@ -55,10 +56,17 @@ public sealed class OgcMergePatchDocumentTests
         using var patch = JsonDocument.Parse("{}");
 
         var error = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
-            () => client.PatchItemDocumentAsync("water", "7", patch.RootElement));
+            () => client.PatchItemDocumentAsync(CreateRequest(patch.RootElement)));
 
         Assert.Equal(expected, error.StatusCode);
         Assert.Equal(body, error.ResponseBody);
         Assert.NotNull(error.FailureReceipt);
     }
+
+    private static OgcPatchItemRequest CreateRequest(JsonElement patch) => new()
+    {
+        CollectionId = "Water Lines",
+        FeatureId = "A/B",
+        Patch = patch
+    };
 }

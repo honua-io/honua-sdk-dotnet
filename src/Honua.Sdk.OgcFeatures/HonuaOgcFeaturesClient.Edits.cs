@@ -41,10 +41,11 @@ public sealed partial class HonuaOgcFeaturesClient
     }
 
     /// <summary>Applies a JSON Merge Patch and returns the caller-owned response document, or an empty object for an empty success.</summary>
-    public async Task<JsonDocument> PatchItemDocumentAsync(
-        string collectionId, string featureId, JsonElement patch, CancellationToken cancellationToken = default)
+    public async Task<JsonDocument> PatchItemDocumentAsync(OgcPatchItemRequest request, CancellationToken cancellationToken = default)
     {
-        var body = await SendMergePatchBodyAsync(PatchItemPath(collectionId, featureId), patch, cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(request);
+        var path = PatchItemPath(request.CollectionId, request.FeatureId);
+        var body = await SendMergePatchBodyAsync(path, request.Patch, cancellationToken).ConfigureAwait(false);
         try
         {
             return JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
