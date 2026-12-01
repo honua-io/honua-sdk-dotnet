@@ -21,7 +21,7 @@ public sealed class PortalFeatureServerRestOptionsTests
         options.PrimaryHttpMessageHandlerFactory = () =>
         {
             customCalls++;
-            return new MockHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+            return new MockHttpHandler(_ => throw new InvalidOperationException("No HTTP call expected."));
         };
 
         using var handler = options.PrimaryHttpMessageHandlerFactory!();

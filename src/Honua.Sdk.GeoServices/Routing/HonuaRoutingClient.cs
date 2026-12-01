@@ -105,14 +105,15 @@ public sealed partial class HonuaRoutingClient : IHonuaRoutingClient
 
     private void RecordBestSequenceCapability(string serviceId, string layerName, JsonElement root)
     {
-        if (!TryGetProperty(root, "findBestSequence", out var value))
+        // Only record explicit capability flags; NAServer metadata's `findBestSequence: false` is a default solver setting, not a capability denial.
+        foreach (var propertyName in new[] { "supportsRouteOptimization", "supportsFindBestSequence" })
         {
-            return;
-        }
-
-        if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
-        {
-            _bestSequenceSupport[NormalizeLayerKey(serviceId, layerName)] = value.GetBoolean();
+            if (TryGetProperty(root, propertyName, out var value)
+                && value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                _bestSequenceSupport[NormalizeLayerKey(serviceId, layerName)] = value.GetBoolean();
+                return;
+            }
         }
     }
 

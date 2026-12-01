@@ -31,7 +31,7 @@ public sealed class AdminMigrationClientInterfaceTests
 
         var fake = new FakeMigrationClient(expectedInventory, expectedBatch);
         var proxy = DispatchProxy.Create<ITestAdminMigrationClient, ForwardingProxy>();
-        ((ForwardingProxy)(object)proxy).Target = fake;
+        Assert.IsAssignableFrom<ForwardingProxy>(proxy).Target = fake;
 
         IHonuaAdminClient client = proxy;
         var scanResult = await client.ScanMigrationSourceAsync(

@@ -75,7 +75,7 @@ public sealed partial class HonuaRoutingClient
             cancellationToken);
     }
 
-    /// <summary>Optimizes stop order using NAServer <c>findBestSequence=true</c> on servers that advertise best-sequence support; throws <see cref="NotSupportedException"/> when the target layer advertises <c>findBestSequence=false</c> or rejects stop reordering.</summary>
+    /// <summary>Optimizes stop order using NAServer <c>findBestSequence=true</c> on servers that support stop reordering; throws <see cref="NotSupportedException"/> when the target layer explicitly advertises route optimization unsupported or rejects stop reordering.</summary>
     public async Task<RouteResult> OptimizeRouteAsync(RouteOptimizationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);

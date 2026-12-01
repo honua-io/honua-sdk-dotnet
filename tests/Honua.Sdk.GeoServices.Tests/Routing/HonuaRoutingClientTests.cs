@@ -314,7 +314,40 @@ public sealed class HonuaRoutingClientTests
     }
 
     [Fact]
-    public async Task GetServiceMetadataAsync_FindBestSequenceFalse_UpdatesCapabilitiesAndGuardsOptimizeRouteAsync()
+    public async Task GetServiceMetadataAsync_DefaultFindBestSequenceFalse_DoesNotBlockOptimizeRouteAsync()
+    {
+        var solveCalled = false;
+        var client = CreateClient((request, _) =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return Task.FromResult(JsonResponse("""
+                {
+                  "layerName": "Route",
+                  "findBestSequence": false,
+                  "supportedTravelModes": []
+                }
+                """));
+            }
+
+            solveCalled = true;
+            return Task.FromResult(JsonResponse("{}"));
+        });
+
+        await client.GetServiceMetadataAsync(new RouteServiceMetadataRequest());
+        Assert.True(client.Capabilities.SupportsRouteOptimization);
+
+        await client.OptimizeRouteAsync(
+        [
+            RoutingLocation.FromLongitudeLatitude(-157.86, 21.30, "A"),
+            RoutingLocation.FromLongitudeLatitude(-157.84, 21.31, "B"),
+        ]);
+
+        Assert.True(solveCalled);
+    }
+
+    [Fact]
+    public async Task GetServiceMetadataAsync_ExplicitCapabilityFalse_UpdatesCapabilitiesAndGuardsOptimizeRouteAsync()
     {
         var requestCount = 0;
         var client = CreateClient((request, _) =>
@@ -324,7 +357,7 @@ public sealed class HonuaRoutingClientTests
             return Task.FromResult(JsonResponse("""
             {
               "layerName": "Route",
-              "findBestSequence": false,
+              "supportsRouteOptimization": false,
               "supportedTravelModes": []
             }
             """));

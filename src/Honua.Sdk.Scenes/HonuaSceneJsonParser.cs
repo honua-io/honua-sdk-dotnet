@@ -271,12 +271,9 @@ internal static partial class HonuaSceneJsonParser
             }
             else if (value.ValueKind == JsonValueKind.Object)
             {
-                foreach (var property in value.EnumerateObject())
+                foreach (var property in value.EnumerateObject().Where(property => property.Value.ValueKind != JsonValueKind.False))
                 {
-                    if (property.Value.ValueKind != JsonValueKind.False)
-                    {
-                        AddCapability(capabilities, property.Name);
-                    }
+                    AddCapability(capabilities, property.Name);
                 }
             }
             else if (value.ValueKind == JsonValueKind.String)
@@ -334,7 +331,7 @@ internal static partial class HonuaSceneJsonParser
         var requiresAuthentication =
             GetBool(auth, "requiresAuthentication", "requiresAuth", "required") ??
             GetBool(root, "requiresAuthentication", "requiresAuth") ??
-            (isPublic.HasValue ? !isPublic.Value : false);
+            (isPublic.HasValue && !isPublic.Value);
 
         return new HonuaSceneAuthRequirements
         {
