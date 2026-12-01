@@ -231,12 +231,14 @@ public sealed class HonuaSdkOptions
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The workhorse gRPC <c>FeatureService</c> exposes no attachment RPCs and no
-    /// provider-neutral time-filter or <c>having</c> contract, so a GP tool that
-    /// reads features over gRPC would otherwise hit <see cref="NotSupportedException"/>
-    /// on media-bearing or temporal/statistical operations. Enabling this profile
-    /// forces <see cref="UseGeoServices"/> on (the GeoServices FeatureServer client
-    /// backs attachments and time/having queries) and registers
+    /// The workhorse gRPC <c>FeatureService</c> exposes attachment metadata and
+    /// signed-URL/upload/update/delete RPCs (but not direct streaming attachment
+    /// downloads via <c>DownloadAsync</c>) and has no provider-neutral time-filter or
+    /// <c>having</c> query contract, so a GP tool running over gRPC alone would hit
+    /// <see cref="NotSupportedException"/> on streaming attachment downloads or
+    /// temporal/statistical queries. Enabling this profile forces
+    /// <see cref="UseGeoServices"/> on (the GeoServices FeatureServer client backs
+    /// streaming attachment downloads and time/having queries) and registers
     /// <c>IHonuaFeatureGateway</c>, which routes each operation to a capable provider.
     /// </para>
     /// <para>

@@ -6,6 +6,7 @@ using Honua.Sdk.Internal.Http;
 using Honua.Sdk.OgcFeatures.Styles;
 using Honua.Sdk.OgcFeatures.Tiles;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Extensions;
@@ -75,10 +76,10 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the Honua OGC API Tiles client. The client shares
-    /// <see cref="HonuaOgcFeaturesClientOptions"/> and the OGC features auth handler
-    /// with <see cref="AddHonuaOgcFeatures"/>, and can be registered on its own.
-    /// When the features client is already registered, that options snapshot is kept.
+    /// Registers the Honua OGC API Tiles client. The supplied <paramref name="configure"/>
+    /// delegate is invoked exactly once and always governs the tiles client's base address,
+    /// timeout, authentication, primary handler, and resilience pipeline, whether or not
+    /// <see cref="AddHonuaOgcFeatures"/> is also registered.
     /// </summary>
     /// <param name="services">The service collection to register with.</param>
     /// <param name="configure">Configuration delegate for client options.</param>
@@ -95,35 +96,20 @@ public static class ServiceCollectionExtensions
         HonuaOgcFeaturesClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
         HonuaOgcFeaturesClientOptions.ValidateTimeout(snapshot.Timeout);
 
-        // Features registration owns the shared options snapshot when both are on.
-        // The HttpClient factory and the resilience pipeline must use that same snapshot:
-        // a tiles delegate that disables retry must not drop the timeout the shared
-        // options already turned into an infinite HttpClient.Timeout.
-        var shared = services
-            .Select(descriptor => descriptor.ImplementationInstance)
-            .OfType<IOptions<HonuaOgcFeaturesClientOptions>>()
-            .FirstOrDefault();
-        if (shared is null)
-        {
-            services.AddSingleton<IOptions<HonuaOgcFeaturesClientOptions>>(Options.Create(snapshot));
-        }
+        // Tiles-only hosts still expose the shared options type; a features
+        // registration (before or after) keeps ownership of that singleton.
+        services.TryAddSingleton<IOptions<HonuaOgcFeaturesClientOptions>>(Options.Create(snapshot));
 
-        if (!services.Any(descriptor => descriptor.ServiceType == typeof(HonuaOgcFeaturesAuthHandler)))
+        var tilesOptions = Options.Create(snapshot);
+        var httpBuilder = services.AddHttpClient<HonuaOgcTilesClient>(client =>
         {
-            services.AddTransient<HonuaOgcFeaturesAuthHandler>();
-        }
-
-        var effective = shared?.Value ?? snapshot;
-        var httpBuilder = services.AddHttpClient<HonuaOgcTilesClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value;
-            client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
+            client.BaseAddress = snapshot.BaseAddress;
+            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(snapshot.Timeout, snapshot.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaOgcFeaturesAuthHandler>();
+        .AddHttpMessageHandler(() => new HonuaOgcFeaturesAuthHandler(tilesOptions));
         services.AddTransient<IHonuaOgcTilesClient>(sp => sp.GetRequiredService<HonuaOgcTilesClient>());
 
-        httpBuilder.ConfigureHonuaRestHttpClient(effective);
+        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
 
         return services;
     }

@@ -7,7 +7,7 @@ tags: [migration, breaking-changes]
 ---
 # Planned 6.0.0 API cleanup
 
-> **Native application path:** [gRPC for live data and edits; PMTiles, GeoParquet and COG through the CDN](native-data-paths.md). Start there for browser gRPC-Web setup, signed private URLs and regeneration after changes. OGC API and GeoServices REST examples below are compatibility workflows.
+> **Native application path:** [gRPC for live data and edits; PMTiles, GeoParquet and COG through the CDN](native-data-paths.md). Start there for native .NET gRPC setup, signed private URLs and regeneration after changes. OGC API and GeoServices REST examples below are compatibility workflows.
 
 This page records compatibility debt that remains public during the stable 5.x
 line (currently 5.3.0). It is a planning document, not permission to remove

@@ -109,7 +109,11 @@ public sealed partial class HonuaGrpcClient :
     /// Creates a new gRPC client using a pre-configured channel.
     /// </summary>
     /// <param name="channel">The gRPC channel to use.</param>
-    /// <param name="options">Optional client options for authentication.</param>
+    /// <param name="options">
+    /// Optional client options for authentication. When credentials are configured for a
+    /// non-loopback channel, set <c>HonuaGrpcClientOptions.BaseAddress</c> to the
+    /// channel's HTTPS address so the transport can be verified without reflection.
+    /// </param>
     public HonuaGrpcClient(GrpcChannel channel, HonuaGrpcClientOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(channel);
@@ -118,7 +122,7 @@ public sealed partial class HonuaGrpcClient :
         HonuaGrpcClientOptions.ValidateTimeout(opts.Timeout);
         if (HonuaGrpcClientSupport.HasCredentials(opts))
         {
-            HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, HonuaGrpcClientSupport.ResolveChannelAddress(channel));
+            HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, HonuaGrpcClientSupport.ResolveChannelAddress(channel, opts));
         }
 
         _client = new Proto.FeatureService.FeatureServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));

@@ -108,6 +108,39 @@ public sealed class FormsCommandLocalTests : IDisposable
         Assert.Contains("not valid JSON", run.Stderr, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task UnknownCommand_DoesNotReportDoctorFailureText()
+    {
+        using HttpClient client = new(_handler, disposeHandler: false);
+
+        CliRun run = await CliRun.ExecuteAsync(client, "unknown");
+
+        Assert.Equal(2, run.ExitCode);
+        Assert.Contains("Unknown command", run.Stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("honua doctor failed safely", run.Stderr, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DispatchFailure_WithThrowingOutputWriter_DoesNotReportDoctorFailureText()
+    {
+        using HttpClient client = new(_handler, disposeHandler: false);
+        StringWriter stderr = new();
+
+        int exitCode = await HonuaCli.RunAsync(["forms"], new ThrowingTextWriter(), stderr, client);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("honua failed safely.", stderr.ToString().Trim());
+        Assert.DoesNotContain("honua doctor", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    private sealed class ThrowingTextWriter : TextWriter
+    {
+        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+
+        public override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("stdout unavailable");
+    }
+
     private string WriteWorkbook(string name, params XlsFormRow[] survey)
     {
         XlsFormWorkbook workbook = new()

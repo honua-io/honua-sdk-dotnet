@@ -113,7 +113,13 @@ internal static class HonuaGrpcClientSupport
     public static bool HasCredentials(HonuaGrpcClientOptions options)
         => HonuaAuthenticationSupport.HasCredentialSource(options);
 
-    public static Uri ResolveChannelAddress(GrpcChannel channel)
+    /// <summary>
+    /// Resolves the HTTP(S) address a preconfigured channel talks to without reflection.
+    /// <see cref="ChannelBase.Target"/> only exposes the authority, so the scheme comes from
+    /// <c>HonuaGrpcClientOptions.BaseAddress</c> when it names the same authority;
+    /// a loopback authority is accepted as local development HTTP.
+    /// </summary>
+    public static Uri ResolveChannelAddress(GrpcChannel channel, HonuaGrpcClientOptions options)
     {
         if (Uri.TryCreate(channel.Target, UriKind.Absolute, out var targetAddress) &&
             IsHttpOrHttps(targetAddress))
@@ -121,17 +127,22 @@ internal static class HonuaGrpcClientSupport
             return targetAddress;
         }
 
-        var originalAddress = typeof(GrpcChannel)
-            .GetProperty("Address", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?
-            .GetValue(channel) as Uri;
-
-        if (originalAddress is not null && IsHttpOrHttps(originalAddress))
+        if (options.BaseAddress is { } declared &&
+            IsHttpOrHttps(declared) &&
+            string.Equals(declared.Authority, channel.Target, StringComparison.OrdinalIgnoreCase))
         {
-            return originalAddress;
+            return declared;
+        }
+
+        if (Uri.TryCreate(Uri.UriSchemeHttp + Uri.SchemeDelimiter + channel.Target, UriKind.Absolute, out var loopback) &&
+            loopback.IsLoopback)
+        {
+            return loopback;
         }
 
         throw new Honua.Sdk.Abstractions.HonuaConfigurationException(
-            "Honua gRPC preconfigured channel target must expose an HTTP or HTTPS address when credentials are configured.");
+            "Honua gRPC cannot verify the scheme of a preconfigured channel when credentials are configured. " +
+            "Set HonuaGrpcClientOptions.BaseAddress to the channel's HTTPS address (same host and port).");
     }
 
     private static bool IsHttpOrHttps(Uri uri)

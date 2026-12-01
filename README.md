@@ -1,6 +1,6 @@
 # Honua .NET SDK
 
-> **Native application path:** [gRPC for live data and edits; PMTiles, GeoParquet and COG through the CDN](docs/native-data-paths.md). Start there for browser gRPC-Web setup, signed private URLs and regeneration after changes. OGC API and GeoServices REST examples below are compatibility workflows.
+> **Native application path:** [gRPC for live data and edits; PMTiles, GeoParquet and COG through the CDN](docs/native-data-paths.md). Start there for native .NET gRPC setup, signed private URLs and regeneration after changes. OGC API and GeoServices REST examples below are compatibility workflows.
 
 [![.NET SDK CI](https://github.com/honua-io/honua-sdk-dotnet/actions/workflows/ci.yml/badge.svg?branch=trunk)](https://github.com/honua-io/honua-sdk-dotnet/actions/workflows/ci.yml)
 [![Docs](https://github.com/honua-io/honua-sdk-dotnet/actions/workflows/docs.yml/badge.svg?branch=trunk)](https://github.com/honua-io/honua-sdk-dotnet/actions/workflows/docs.yml)
@@ -28,13 +28,14 @@ sharing one options/auth/resilience pattern.
 | | |
 |---|---|
 | Current version | 5.4.1 (single version across all packages, managed by Release Please; see [CHANGELOG.md](CHANGELOG.md)) | <!-- x-release-please-version -->
-| Target framework | `net11.0` only — use the matching [.NET SDK](https://dotnet.microsoft.com/download); building this repository requires the pinned .NET 11 SDK |
+| Target frameworks | `net10.0;net11.0` across all packages — building this repository from source requires the pinned .NET 11 SDK (`global.json`) |
 | Package feed | Stable packages are publicly available on [nuget.org](https://www.nuget.org/packages/Honua.Sdk/) and install anonymously. GitHub Packages is the authenticated stable mirror and the only prerelease feed; see [Install](#install). |
 | API stability | SemVer with a CI [public-API compatibility gate](docs/compatibility.md); breaking changes only in majors |
 | License | [Apache 2.0](LICENSE) |
 
 Current SDK capabilities are summarized in [docs/features/README.md](docs/features/README.md).
-OGC API Tiles is not supported in the .NET SDK for 2026.1; see
+OGC API Tiles is supported via `HonuaOgcTilesClient` (`IHonuaOgcTilesClient` in `Honua.Sdk.OgcFeatures`,
+registered with `AddHonuaOgcTiles` or `UseOgcTiles = true`); for the pinned 2026.1 (`1.12.0`) historical baseline, see
 [2026.1 protocol support limits](docs/compatibility.md#20261-protocol-support-limits).
 
 ## Packages
@@ -58,7 +59,7 @@ OGC API Tiles is not supported in the .NET SDK for 2026.1; see
 | **Honua.Sdk.Geometry** | NTS/ProjNet-backed geometry conversion, spatial references, projection, planar analysis, and geofence evaluation |
 | **Honua.Sdk.GeoServices** | GeoServices FeatureServer read/query/edit client -- service/layer metadata, query, count, IDs, extent, statistics, apply-edits -- plus NAServer routing and the ImageServer raster client (`IHonuaRasterDataClient`: raster metadata, coverage statistics, windowed reads) |
 | **Honua.Sdk.Scenes** | Scene metadata client -- list/detail/resolve scene endpoints plus offline scene package contracts |
-| **Honua.Sdk.OgcFeatures** | OGC API Features and WFS 2.0 read/query client -- landing page, conformance, collections, queryables, items, plus WFS GetCapabilities / GetFeature (GeoJSON) / DescribeFeatureType |
+| **Honua.Sdk.OgcFeatures** | OGC API Features, OGC API Tiles (`HonuaOgcTilesClient`), OGC API Styles, and WFS 2.0 client -- landing page, conformance, collections, queryables, items, vector/raster tiles, plus WFS GetCapabilities / GetFeature (GeoJSON) / DescribeFeatureType |
 | **Honua.Sdk.Catalogs** | OGC API Records + STAC catalog client -- landing pages, conformance, collections, item / record pages, GET/POST search with paging, raw JSON |
 | **Honua.Sdk.Cli** | `honua doctor` .NET tool -- schema-pinned sanitized diagnostic bundles, anonymous capability probe, and bounded read-only replay |
 | *Geocoding* (in Admin) | Forward/reverse geocoding and autocomplete via `IHonuaGeocodingClient` |
@@ -75,8 +76,12 @@ Every `Honua.Sdk*` package is on
 [nuget.org](https://www.nuget.org/packages/Honua.Sdk/) and installs anonymously:
 
 ```bash
-# Easiest: the umbrella pulls in every Honua.Sdk.* package.
+# Easiest: the umbrella pulls in the core Honua.Sdk.* client packages.
 dotnet add package Honua.Sdk
+# Optional add-ons (install separately when needed):
+# dotnet add package Honua.Sdk.Cog
+# dotnet add package Honua.Sdk.Arrow
+# dotnet add package Honua.Sdk.AI
 ```
 
 <details>
@@ -149,32 +154,21 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Honua.Sdk;
 using Honua.Sdk.Grpc;
-using Honua.Sdk.Grpc.Extensions;   // AddHonuaGrpc
 using Honua.Sdk.Grpc.Models;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);   // keep per-request logs out of the output
 
-// One call registers every enabled Honua SDK client. Defaults register the
-// common gRPC, Admin + Catalog, Geocoding, OGC API Features, OGC API
-// Processes, and WFS 2.0 clients. Flip the situational Use* flags to opt in to Scenes,
-// Spec, Studio, ConsoleShare, Stac, OgcRecords, GeoServices, Routing, or
-// ImageServer (raster).
+// One call registers every enabled Honua SDK client. Set GrpcBaseAddress when
+// honua-server serves HTTP and gRPC (HTTP/2 cleartext) on separate ports.
+// Flip the situational Use* flags to opt in to OgcTiles, Scenes, Spec, Studio,
+// ConsoleShare, Stac, OgcRecords, GeoServices, Routing, or ImageServer (raster).
 builder.Services.AddHonua(o =>
 {
     o.BaseAddress = new Uri(Env("HONUA_URL"));
+    o.GrpcBaseAddress = new Uri(Env("HONUA_GRPC_URL"));
     o.ApiKey = Env("HONUA_API_KEY");
     // or: o.BearerTokenProvider = ct => tokenCache.GetAccessTokenAsync(ct);
-});
-
-// honua-server serves the HTTP protocols and gRPC (HTTP/2 cleartext) on separate
-// ports, so one BaseAddress cannot reach both. AddHonua delegates to AddHonuaGrpc
-// internally, so registering it again here wins for the gRPC client.
-// Without this, gRPC calls fail at runtime with HTTP_1_1_REQUIRED.
-builder.Services.AddHonuaGrpc(o =>
-{
-    o.BaseAddress = new Uri(Env("HONUA_GRPC_URL"));
-    o.ApiKey = Env("HONUA_API_KEY");
 });
 
 using var host = builder.Build();
@@ -327,11 +321,13 @@ src/
   Honua.Sdk.ConsoleShare/        Console Share access/public-link/embed-token, export/traffic, and open-data (DCAT/STAC) client package
   Honua.Sdk.Coverages/           OGC API Coverages and WCS 2.0.1 raster coverage client package
   Honua.Sdk.Arrow/               Opt-in Apache Arrow columnar streaming extensions package
-  Honua.Sdk.Cli/                 `honua doctor` support-safe diagnostic .NET tool
+  Honua.Sdk.Cog/                 Cloud-Optimized GeoTIFF (COG) managed tile client and bounded Range session
+  Honua.Sdk.AI/                  Opt-in Microsoft.Extensions.AI and MCP tool adapters with safety policy
+  Honua.Sdk.Cli/                 `honua doctor` and `honua forms` .NET tool
   Honua.Sdk.Field/               Field form, validation, and workflow contracts
   Honua.Sdk.GeoServices/         GeoServices FeatureServer + routing + ImageServer raster client package
   Honua.Sdk.Scenes/              Scene metadata and offline package contract client
-  Honua.Sdk.OgcFeatures/         OGC API Features + WFS 2.0 read/query client package
+  Honua.Sdk.OgcFeatures/         OGC API Features, OGC API Tiles, OGC API Styles, and WFS 2.0 client package
   Honua.Sdk.Catalogs/            OGC API Records + STAC catalog client package
 tests/
   Honua.Sdk.*.Tests/             Unit tests per package
