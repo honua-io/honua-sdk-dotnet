@@ -1,4 +1,1 @@
 #nullable enable
-const Honua.Sdk.Arrow.HonuaArrowStreamReader.DefaultMaxBytes = 67108864 -> long
-static Honua.Sdk.Arrow.HonuaArrowStreamReader.ReadAllArrowBatchesAsync(System.IO.Stream! stream, long maxBytes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Apache.Arrow.RecordBatch!>!>!
-static Honua.Sdk.Arrow.HonuaArrowStreamReader.ReadArrowBatchesAsync(System.IO.Stream! stream, long maxBytes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Apache.Arrow.RecordBatch!>!

@@ -8,22 +8,6 @@ Honua.Sdk.Spec.HonuaSpecClient.HonuaSpecClient(System.Net.Http.HttpClient! httpC
 Honua.Sdk.Spec.HonuaSpecClient.PlanAsync(Honua.Sdk.Spec.Models.SpecDocumentRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Spec.Models.SpecPlanResponse!>!
 Honua.Sdk.Spec.HonuaSpecClient.ValidateAsync(Honua.Sdk.Spec.Models.SpecValidateRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Spec.Models.SpecValidateResponse!>!
 Honua.Sdk.Spec.HonuaSpecClientOptions
-Honua.Sdk.Spec.HonuaSpecClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.Spec.HonuaSpecClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.Spec.HonuaSpecClientOptions.ApiKey.get -> string?
-Honua.Sdk.Spec.HonuaSpecClientOptions.ApiKey.set -> void
-Honua.Sdk.Spec.HonuaSpecClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Spec.HonuaSpecClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationScopes.set -> void
-Honua.Sdk.Spec.HonuaSpecClientOptions.BearerToken.get -> string?
-Honua.Sdk.Spec.HonuaSpecClientOptions.BearerToken.set -> void
-Honua.Sdk.Spec.HonuaSpecClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Spec.HonuaSpecClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Spec.HonuaSpecClientOptions.HonuaSpecClientOptions() -> void
 Honua.Sdk.Spec.HonuaSpecException
 Honua.Sdk.Spec.HonuaSpecException.HonuaSpecException() -> void
@@ -304,6 +288,7 @@ Honua.Sdk.Spec.Models.SpecWarning.Remedy.init -> void
 Honua.Sdk.Spec.Models.SpecWarning.Severity.get -> Honua.Sdk.Spec.Models.SpecDiagnosticSeverity
 Honua.Sdk.Spec.Models.SpecWarning.Severity.init -> void
 Honua.Sdk.Spec.Models.SpecWarning.SpecWarning() -> void
+Microsoft.Extensions.DependencyInjection.HonuaSpecServiceCollectionExtensions
 override Honua.Sdk.Spec.HonuaSpecException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Spec.HonuaSpecException.HttpStatus.get -> int?
 override Honua.Sdk.Spec.HonuaSpecException.ProblemDetails.get -> Honua.Sdk.Abstractions.HonuaProblemDetails?
@@ -391,5 +376,7 @@ static Honua.Sdk.Spec.Models.SpecValidateResponse.operator !=(Honua.Sdk.Spec.Mod
 static Honua.Sdk.Spec.Models.SpecValidateResponse.operator ==(Honua.Sdk.Spec.Models.SpecValidateResponse? left, Honua.Sdk.Spec.Models.SpecValidateResponse? right) -> bool
 static Honua.Sdk.Spec.Models.SpecWarning.operator !=(Honua.Sdk.Spec.Models.SpecWarning? left, Honua.Sdk.Spec.Models.SpecWarning? right) -> bool
 static Honua.Sdk.Spec.Models.SpecWarning.operator ==(Honua.Sdk.Spec.Models.SpecWarning? left, Honua.Sdk.Spec.Models.SpecWarning? right) -> bool
+static Microsoft.Extensions.DependencyInjection.HonuaSpecServiceCollectionExtensions.AddHonuaSpec(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Spec.HonuaSpecClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaSpecServiceCollectionExtensions.AddHonuaSpec(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Spec.HonuaSpecClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 ~override Honua.Sdk.Spec.Models.SpecSourceSpan.Equals(object obj) -> bool
 ~override Honua.Sdk.Spec.Models.SpecSourceSpan.ToString() -> string

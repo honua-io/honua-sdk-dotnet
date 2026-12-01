@@ -382,9 +382,12 @@ Honua.Sdk.Admin.Geocoding.SuggestOptions.SearchExtent.get -> Honua.Sdk.Admin.Geo
 Honua.Sdk.Admin.Geocoding.SuggestOptions.SearchExtent.init -> void
 Honua.Sdk.Admin.Geocoding.SuggestOptions.SuggestOptions() -> void
 Honua.Sdk.Admin.HonuaAdminClient
+Honua.Sdk.Admin.HonuaAdminClient.AcknowledgeObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ApplyManifestAsync(Honua.Sdk.Admin.Models.ManifestApplyRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ManifestApplyResult!>!
 Honua.Sdk.Admin.HonuaAdminClient.ApproveProposalAsync(string! proposalId, string? approvalCapability = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsProposalDetailResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.CancelExportJobAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportCancelResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.CancelGeoservicesImportJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportCancelResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.CancelImportJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportCancelResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.CancelMigrationRunAsync(string! runId, string? reason = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationRunDto!>!
 Honua.Sdk.Admin.HonuaAdminClient.CheckCompatibilityAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ServerCompatibilityResult!>!
 Honua.Sdk.Admin.HonuaAdminClient.CreateAlertRuleAsync(Honua.Sdk.Admin.Models.AlertRuleRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
@@ -405,10 +408,16 @@ Honua.Sdk.Admin.HonuaAdminClient.DeleteFolderAsync(string! folderId, Honua.Sdk.A
 Honua.Sdk.Admin.HonuaAdminClient.DeleteMetadataResourceAsync(string! kind, string! ns, string! name, string? ifMatch = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Honua.Sdk.Admin.HonuaAdminClient.DeleteOidcProviderAsync(System.Guid providerId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Honua.Sdk.Admin.HonuaAdminClient.DeleteRoleAsync(System.Guid roleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Honua.Sdk.Admin.HonuaAdminClient.DeleteWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.DeprovisionUserAsync(string! userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Honua.Sdk.Admin.HonuaAdminClient.DisconnectStreamingSubscriberAsync(System.Guid subscriberId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Honua.Sdk.Admin.HonuaAdminClient.DiscoverGeoservicesServiceAsync(Honua.Sdk.Admin.Models.GeoservicesDiscoverRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesDiscoverResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.DiscoverTablesAsync(string! connectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.TableDiscoveryResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.DownloadExportArtifactAsync(System.Uri! downloadUrl, long? maxDownloadBytes = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!
+Honua.Sdk.Admin.HonuaAdminClient.ExportLayerAsync(Honua.Sdk.Admin.Models.LayerExportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetAlertRuleAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetAlertRuleHealthAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleHealthResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetAlertZoneAsync(long zoneId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertZoneResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetAutonomyPolicyAsync(string! rule, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsAutonomyPolicyResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetAutonomySettingsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsAutonomySettingsResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetCapabilitiesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AdminCapabilitiesResponse!>!
@@ -418,9 +427,12 @@ Honua.Sdk.Admin.HonuaAdminClient.GetDeployOperationAsync(string! operationId, Sy
 Honua.Sdk.Admin.HonuaAdminClient.GetDeployPreflightAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployPreflightResult!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetDeployPreflightAsync(bool includeDiagnostics, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployPreflightResult!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetEffectivePermissionsAsync(string! userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.EffectivePermissionsResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetExportJobStatusAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportJobProgress!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetFindingAsync(string! findingId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsFindingResponse?>!
 Honua.Sdk.Admin.HonuaAdminClient.GetGeoservicesImportJobStatusAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportProgress!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetIdentityProvidersAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.IdentityProvidersResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetImportJobStatusAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetImportLimitsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportLimits!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetLayerStyleAsync(int layerId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerStyleResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetLicenseEntitlementsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.LicenseEntitlement!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetLicenseStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LicenseStatusResponse!>!
@@ -431,6 +443,7 @@ Honua.Sdk.Admin.HonuaAdminClient.GetMigrationRunAsync(string! runId, System.Thre
 Honua.Sdk.Admin.HonuaAdminClient.GetMigrationRunEvidencePackAsync(string! runId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationRunArtifactDownload!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetMigrationRunReconciliationScorecardAsync(string! runId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationReconciliationScorecard!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetMigrationStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationStatus!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetObservabilityAlertAsync(long eventId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetOidcProviderAsync(System.Guid providerId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OidcProviderResponse?>!
 Honua.Sdk.Admin.HonuaAdminClient.GetOperateStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OperateStatusResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetOpsHealthAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsHealthSnapshotResponse!>!
@@ -442,12 +455,16 @@ Honua.Sdk.Admin.HonuaAdminClient.GetRecentErrorsResponseAsync(int? limit = null,
 Honua.Sdk.Admin.HonuaAdminClient.GetRoleAsync(System.Guid roleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.RoleResponse?>!
 Honua.Sdk.Admin.HonuaAdminClient.GetRolePermissionsAsync(System.Guid roleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.PermissionGrantResponse!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetServiceSettingsAsync(string! serviceName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ServiceSettingsResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetSupportedImportFormatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportFormatsResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetSupportedRasterFormatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.RasterFormatsResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetTelemetryStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.TelemetryStatus!>!
 Honua.Sdk.Admin.HonuaAdminClient.GetUserAsync(string! userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.UserResponse?>!
 Honua.Sdk.Admin.HonuaAdminClient.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AdminVersionResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.HonuaAdminClient(System.Net.Http.HttpClient! httpClient) -> void
+Honua.Sdk.Admin.HonuaAdminClient.ImportDatasetAsync(Honua.Sdk.Admin.Models.DatasetImportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportOutcome!>!
 Honua.Sdk.Admin.HonuaAdminClient.ImportRasterAsync(Honua.Sdk.Admin.Models.RasterImportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.RasterImportResult!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListAlertChannelsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListAlertRuleEventsAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleEventsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleEventPageResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListAlertRulesAsync(string? serviceId = null, int? layerId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertRuleResponse!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListAlertZonesAsync(string? serviceId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertZoneResponse!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListApiKeysAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AdminApiKeyResponse!>!>!
@@ -456,38 +473,54 @@ Honua.Sdk.Admin.HonuaAdminClient.ListConnectionsAsync(System.Threading.Cancellat
 Honua.Sdk.Admin.HonuaAdminClient.ListFindingsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsFindingsListResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListFoldersAsync(string? namespaceName = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.Folder!>! Folders, string? ETag)>!
 Honua.Sdk.Admin.HonuaAdminClient.ListGeoservicesImportJobsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.GeoservicesImportProgress!>!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListImportJobsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListLayersAsync(string! connectionId, string? serviceName = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.PublishedLayerSummary!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListLayersPageAsync(string! connectionId, Honua.Sdk.Admin.Models.LayerListQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.PublishedLayerPage!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListMetadataResourcesAsync(string? kind = null, string? ns = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.MetadataResource!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListMigrationRunsAsync(Honua.Sdk.Admin.Models.MigrationRunListQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationRunListResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListObservabilityAlertsAsync(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListOidcProvidersAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.OidcProviderResponse!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListOperateEventsAsync(Honua.Sdk.Admin.Models.OperateEventQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OperateEventPageResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListProposalsAsync(Honua.Sdk.Admin.Models.OpsProposalListQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsProposalListResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListRolesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.RoleResponse!>!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListScheduledWorkflowPublicationsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListServicesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.ServiceSummary!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListServicesPageAsync(Honua.Sdk.Admin.Models.ServiceListQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ServiceListPage!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListStreamingSubscribersAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.SubscriberListResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ListUsersAsync(Honua.Sdk.Admin.Models.UserListQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.UserListResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListWorkflowPublicationsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.MoveServiceAsync(string! serviceName, Honua.Sdk.Admin.Models.MoveServiceRequest! request, Honua.Sdk.Admin.Models.FolderMutationOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+Honua.Sdk.Admin.HonuaAdminClient.PauseAlertChannelAsync(string! channel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.PauseWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ProposeFindingActionAsync(string! findingId, Honua.Sdk.Admin.Models.OpsFindingProposeRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsFindingProposeResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.PublishLayerAsync(string! connectionId, Honua.Sdk.Admin.Models.PublishLayerRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.PublishedLayerSummary!>!
+Honua.Sdk.Admin.HonuaAdminClient.PublishScheduledWorkflowAsync(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.PutAutonomyPolicyAsync(string! rule, Honua.Sdk.Admin.Models.OpsAutonomyPolicyUpdateRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsAutonomyPolicyResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.PutAutonomySettingsAsync(Honua.Sdk.Admin.Models.OpsAutonomySettingsUpdateRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsAutonomySettingsResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.RedriveAlertDeadLettersAsync(int? maxCount = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.RejectProposalAsync(string! proposalId, Honua.Sdk.Admin.Models.OpsProposalRejectRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OpsProposalDetailResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ReplayFeatureEventsAsync(Honua.Sdk.Admin.Models.FeatureEventReplayQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.FeatureEventReplayResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ResolveObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ResumeAlertChannelAsync(string! channel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ResumeWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.RevokeApiKeyAsync(System.Guid id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AdminApiKeyResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.RollbackDeployOperationAsync(string! operationId, Honua.Sdk.Admin.Models.RollbackDeployOperationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployOperation!>!
 Honua.Sdk.Admin.HonuaAdminClient.RollbackDeployOperationAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployOperation!>!
 Honua.Sdk.Admin.HonuaAdminClient.RotateEncryptionKeyAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.KeyRotationResult!>!
+Honua.Sdk.Admin.HonuaAdminClient.RunWorkflowPublicationAsync(string! publicationId, Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationRunResult!>!
 Honua.Sdk.Admin.HonuaAdminClient.ScanMigrationSourceAsync(Honua.Sdk.Admin.Models.MigrationInventoryScanRequest! request, bool exportJson = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationSourceInventoryArtifact!>!
 Honua.Sdk.Admin.HonuaAdminClient.ScanMigrationSourceAsync(Honua.Sdk.Admin.Models.MigrationInventoryScanRequest! request, string! artifactSet, bool exportJson = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationScanArtifactSet!>!
+Honua.Sdk.Admin.HonuaAdminClient.SetAlertRuleEnabledAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleEnabledRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.SetLayerEnabledAsync(string! connectionId, int layerId, bool enabled, string? serviceName = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.PublishedLayerSummary!>!
 Honua.Sdk.Admin.HonuaAdminClient.SetRolePermissionsAsync(System.Guid roleId, Honua.Sdk.Admin.Models.SetPermissionsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.PermissionGrantResponse!>!>!
 Honua.Sdk.Admin.HonuaAdminClient.SetServiceLayersEnabledAsync(string! connectionId, bool enabled, string? serviceName = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.PublishedLayerSummary!>!>!
+Honua.Sdk.Admin.HonuaAdminClient.SetWorkflowPublicationStatusAsync(string! publicationId, Honua.Sdk.Admin.Models.WorkflowPublicationStatus status, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.StartGeoservicesImportAsync(Honua.Sdk.Admin.Models.GeoservicesStartImportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportJobResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.StartMigrationBatchAsync(Honua.Sdk.Admin.Models.MigrationBatchStartRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationBatchResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.SubmitDeployOperationAsync(string! operationId, Honua.Sdk.Admin.Models.SubmitDeployOperationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployOperation!>!
 Honua.Sdk.Admin.HonuaAdminClient.SubmitDeployOperationAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployOperation!>!
+Honua.Sdk.Admin.HonuaAdminClient.SuppressObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.TestAlertRuleAsync(Honua.Sdk.Admin.Models.AlertRuleTestRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleTestResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.TestConnectionAsync(string! id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ConnectionTestResult!>!
 Honua.Sdk.Admin.HonuaAdminClient.TestDraftConnectionAsync(Honua.Sdk.Admin.Models.CreateSecureConnectionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ConnectionTestResult!>!
 Honua.Sdk.Admin.HonuaAdminClient.TestIdentityProviderAsync(string! providerType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.IdentityProviderTestResult!>!
@@ -509,34 +542,31 @@ Honua.Sdk.Admin.HonuaAdminClient.UpdateTimeInfoAsync(string! serviceName, Honua.
 Honua.Sdk.Admin.HonuaAdminClient.UpdateUserRolesAsync(string! userId, Honua.Sdk.Admin.Models.UpdateUserRolesRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.UserResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.UploadLicenseAsync(byte[]! bytes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LicenseStatusResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.ValidateEncryptionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.EncryptionValidationResult!>!
+Honua.Sdk.Admin.HonuaAdminClient.WaitForExportJobAsync(string! operationId, Honua.Sdk.Admin.Models.DatasetJobPollOptions? pollOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportJobProgress!>!
 Honua.Sdk.Admin.HonuaAdminClient.WaitForGeoservicesImportJobAsync(string! jobId, System.TimeSpan? pollInterval = null, System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportProgress!>!
+Honua.Sdk.Admin.HonuaAdminClient.WaitForImportJobAsync(string! jobId, Honua.Sdk.Admin.Models.DatasetJobPollOptions? pollOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!
 Honua.Sdk.Admin.HonuaAdminClientOptions
-Honua.Sdk.Admin.HonuaAdminClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.Admin.HonuaAdminClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.Admin.HonuaAdminClientOptions.ApiKey.get -> string?
-Honua.Sdk.Admin.HonuaAdminClientOptions.ApiKey.set -> void
-Honua.Sdk.Admin.HonuaAdminClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Admin.HonuaAdminClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationScopes.set -> void
-Honua.Sdk.Admin.HonuaAdminClientOptions.BearerToken.get -> string?
-Honua.Sdk.Admin.HonuaAdminClientOptions.BearerToken.set -> void
-Honua.Sdk.Admin.HonuaAdminClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Admin.HonuaAdminClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Admin.HonuaAdminClientOptions.HonuaAdminClientOptions() -> void
 Honua.Sdk.Admin.HonuaAdminCompatibility
 Honua.Sdk.Admin.HonuaAdminMigrationClientExtensions
 Honua.Sdk.Admin.IHonuaAdminAlertsClient
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.AcknowledgeObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
 Honua.Sdk.Admin.IHonuaAdminAlertsClient.CreateAlertRuleAsync(Honua.Sdk.Admin.Models.AlertRuleRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
 Honua.Sdk.Admin.IHonuaAdminAlertsClient.CreateAlertZoneAsync(Honua.Sdk.Admin.Models.AlertZoneRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertZoneResponse!>!
 Honua.Sdk.Admin.IHonuaAdminAlertsClient.DeleteAlertRuleAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Honua.Sdk.Admin.IHonuaAdminAlertsClient.DeleteAlertZoneAsync(long zoneId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.GetAlertRuleAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.GetAlertRuleHealthAsync(long ruleId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleHealthResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.GetAlertZoneAsync(long zoneId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertZoneResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.GetObservabilityAlertAsync(long eventId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.ListAlertRuleEventsAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleEventsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleEventPageResponse!>!
 Honua.Sdk.Admin.IHonuaAdminAlertsClient.ListAlertRulesAsync(string? serviceId = null, int? layerId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertRuleResponse!>!>!
 Honua.Sdk.Admin.IHonuaAdminAlertsClient.ListAlertZonesAsync(string? serviceId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertZoneResponse!>!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.ListObservabilityAlertsAsync(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.ResolveObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.SetAlertRuleEnabledAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleEnabledRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.SuppressObservabilityAlertAsync(long eventId, Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.IHonuaAdminAlertsClient.TestAlertRuleAsync(Honua.Sdk.Admin.Models.AlertRuleTestRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleTestResponse!>!
 Honua.Sdk.Admin.IHonuaAdminAlertsClient.UpdateAlertRuleAsync(long ruleId, Honua.Sdk.Admin.Models.AlertRuleRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertRuleResponse!>!
 Honua.Sdk.Admin.IHonuaAdminAlertsClient.UpdateAlertZoneAsync(long zoneId, Honua.Sdk.Admin.Models.AlertZoneRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertZoneResponse!>!
 Honua.Sdk.Admin.IHonuaAdminApiKeysClient
@@ -570,6 +600,12 @@ Honua.Sdk.Admin.IHonuaAdminDeployClient.RollbackDeployOperationAsync(string! ope
 Honua.Sdk.Admin.IHonuaAdminDeployClient.RollbackDeployOperationAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployOperation!>!
 Honua.Sdk.Admin.IHonuaAdminDeployClient.SubmitDeployOperationAsync(string! operationId, Honua.Sdk.Admin.Models.SubmitDeployOperationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployOperation!>!
 Honua.Sdk.Admin.IHonuaAdminDeployClient.SubmitDeployOperationAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DeployOperation!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient
+Honua.Sdk.Admin.IHonuaAdminExportClient.CancelExportJobAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportCancelResponse!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient.DownloadExportArtifactAsync(System.Uri! downloadUrl, long? maxDownloadBytes = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient.ExportLayerAsync(Honua.Sdk.Admin.Models.LayerExportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient.GetExportJobStatusAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportJobProgress!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient.WaitForExportJobAsync(string! operationId, Honua.Sdk.Admin.Models.DatasetJobPollOptions? pollOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportJobProgress!>!
 Honua.Sdk.Admin.IHonuaAdminFeatureEventsClient
 Honua.Sdk.Admin.IHonuaAdminFeatureEventsClient.ReplayFeatureEventsAsync(Honua.Sdk.Admin.Models.FeatureEventReplayQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.FeatureEventReplayResponse!>!
 Honua.Sdk.Admin.IHonuaAdminFoldersClient
@@ -587,6 +623,14 @@ Honua.Sdk.Admin.IHonuaAdminIdentityClient.ListOidcProvidersAsync(System.Threadin
 Honua.Sdk.Admin.IHonuaAdminIdentityClient.TestIdentityProviderAsync(string! providerType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.IdentityProviderTestResult!>!
 Honua.Sdk.Admin.IHonuaAdminIdentityClient.TestOidcProviderAsync(System.Guid providerId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OidcProviderTestResponse!>!
 Honua.Sdk.Admin.IHonuaAdminIdentityClient.UpdateOidcProviderAsync(System.Guid providerId, Honua.Sdk.Admin.Models.UpdateOidcProviderRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.OidcProviderResponse!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient
+Honua.Sdk.Admin.IHonuaAdminImportClient.CancelImportJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportCancelResponse!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.GetImportJobStatusAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.GetImportLimitsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportLimits!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.GetSupportedImportFormatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportFormatsResponse!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.ImportDatasetAsync(Honua.Sdk.Admin.Models.DatasetImportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportOutcome!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.ListImportJobsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.WaitForImportJobAsync(string! jobId, Honua.Sdk.Admin.Models.DatasetJobPollOptions? pollOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!
 Honua.Sdk.Admin.IHonuaAdminLayersClient
 Honua.Sdk.Admin.IHonuaAdminLayersClient.DiscoverTablesAsync(string! connectionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.TableDiscoveryResponse!>!
 Honua.Sdk.Admin.IHonuaAdminLayersClient.ListLayersAsync(string! connectionId, string? serviceName = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.PublishedLayerSummary!>!>!
@@ -609,6 +653,22 @@ Honua.Sdk.Admin.IHonuaAdminMetadataClient.GetMetadataResourceAsync(string! kind,
 Honua.Sdk.Admin.IHonuaAdminMetadataClient.ListMetadataResourcesAsync(string? kind = null, string? ns = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.MetadataResource!>!>!
 Honua.Sdk.Admin.IHonuaAdminMetadataClient.UpdateMetadataResourceAsync(string! kind, string! ns, string! name, Honua.Sdk.Admin.Models.MetadataResource! resource, string? ifMatch = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MetadataResource!>!
 Honua.Sdk.Admin.IHonuaAdminMetadataClient.UpdateMetadataResourceWithResponseAsync(string! kind, string! ns, string! name, Honua.Sdk.Admin.Models.MetadataResource! resource, string? ifMatch = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MetadataResourceResponse!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.CancelGeoservicesImportJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportCancelResponse!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.CancelMigrationRunAsync(string! runId, string? reason = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationRunDto!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.DiscoverGeoservicesServiceAsync(Honua.Sdk.Admin.Models.GeoservicesDiscoverRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesDiscoverResponse!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.GetGeoservicesImportJobStatusAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportProgress!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.GetMigrationBatchAsync(string! batchId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationBatchResponse!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.GetMigrationRunAsync(string! runId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationRunDto!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.GetMigrationRunEvidencePackAsync(string! runId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationRunArtifactDownload!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.GetMigrationRunReconciliationScorecardAsync(string! runId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationReconciliationScorecard!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.ListGeoservicesImportJobsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.GeoservicesImportProgress!>!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.ListMigrationRunsAsync(Honua.Sdk.Admin.Models.MigrationRunListQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationRunListResponse!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.ScanMigrationSourceAsync(Honua.Sdk.Admin.Models.MigrationInventoryScanRequest! request, bool exportJson = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationSourceInventoryArtifact!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.ScanMigrationSourceAsync(Honua.Sdk.Admin.Models.MigrationInventoryScanRequest! request, string! artifactSet, bool exportJson = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationScanArtifactSet!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.StartGeoservicesImportAsync(Honua.Sdk.Admin.Models.GeoservicesStartImportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportJobResponse!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.StartMigrationBatchAsync(Honua.Sdk.Admin.Models.MigrationBatchStartRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationBatchResponse!>!
+Honua.Sdk.Admin.IHonuaAdminMigrationClient.WaitForGeoservicesImportJobAsync(string! jobId, System.TimeSpan? pollInterval = null, System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportProgress!>!
 Honua.Sdk.Admin.IHonuaAdminObservabilityClient
 Honua.Sdk.Admin.IHonuaAdminObservabilityClient.GetMigrationStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationStatus!>!
 Honua.Sdk.Admin.IHonuaAdminObservabilityClient.GetRecentErrorsAsync(int? limit = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.RecentError!>!>!
@@ -643,6 +703,15 @@ Honua.Sdk.Admin.IHonuaAdminRolesClient.GetRolePermissionsAsync(System.Guid roleI
 Honua.Sdk.Admin.IHonuaAdminRolesClient.ListRolesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.RoleResponse!>!>!
 Honua.Sdk.Admin.IHonuaAdminRolesClient.SetRolePermissionsAsync(System.Guid roleId, Honua.Sdk.Admin.Models.SetPermissionsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.PermissionGrantResponse!>!>!
 Honua.Sdk.Admin.IHonuaAdminRolesClient.UpdateRoleAsync(System.Guid roleId, Honua.Sdk.Admin.Models.UpdateRoleRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.RoleResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.DeleteWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.ListScheduledWorkflowPublicationsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.ListWorkflowPublicationsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.PauseWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.PublishScheduledWorkflowAsync(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.ResumeWorkflowPublicationAsync(string! publicationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.RunWorkflowPublicationAsync(string! publicationId, Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationRunResult!>!
+Honua.Sdk.Admin.IHonuaAdminSchedulesClient.SetWorkflowPublicationStatusAsync(string! publicationId, Honua.Sdk.Admin.Models.WorkflowPublicationStatus status, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
 Honua.Sdk.Admin.IHonuaAdminServicesClient
 Honua.Sdk.Admin.IHonuaAdminServicesClient.GetServiceSettingsAsync(string! serviceName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.ServiceSettingsResponse!>!
 Honua.Sdk.Admin.IHonuaAdminServicesClient.ListServicesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.ServiceSummary!>!>!
@@ -664,6 +733,11 @@ Honua.Sdk.Admin.IHonuaAdminUsersClient.GetEffectivePermissionsAsync(string! user
 Honua.Sdk.Admin.IHonuaAdminUsersClient.GetUserAsync(string! userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.UserResponse?>!
 Honua.Sdk.Admin.IHonuaAdminUsersClient.ListUsersAsync(Honua.Sdk.Admin.Models.UserListQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.UserListResponse!>!
 Honua.Sdk.Admin.IHonuaAdminUsersClient.UpdateUserRolesAsync(string! userId, Honua.Sdk.Admin.Models.UpdateUserRolesRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.UserResponse!>!
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient.ListAlertChannelsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!>!
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient.PauseAlertChannelAsync(string! channel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient.RedriveAlertDeadLettersAsync(int? maxCount = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse!>!
+Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient.ResumeAlertChannelAsync(string! channel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.AlertChannelStateResponse!>!
 Honua.Sdk.Admin.Models.AccessPolicyResponse
 Honua.Sdk.Admin.Models.AccessPolicyResponse.AccessPolicyResponse() -> void
 Honua.Sdk.Admin.Models.AccessPolicyResponse.AllowAnonymous.get -> bool
@@ -761,6 +835,117 @@ Honua.Sdk.Admin.Models.AdminVersionResponse.ServerTime.get -> System.DateTimeOff
 Honua.Sdk.Admin.Models.AdminVersionResponse.ServerTime.init -> void
 Honua.Sdk.Admin.Models.AdminVersionResponse.Version.get -> string!
 Honua.Sdk.Admin.Models.AdminVersionResponse.Version.init -> void
+Honua.Sdk.Admin.Models.AlertChannelIdentifiers
+Honua.Sdk.Admin.Models.AlertChannelStateResponse
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.AlertChannelStateResponse() -> void
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.Channel.get -> string!
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.Channel.init -> void
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.Paused.get -> bool
+Honua.Sdk.Admin.Models.AlertChannelStateResponse.Paused.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.AlertChannelValidationResponse() -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Channel.get -> string!
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Channel.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.IsAllowed.get -> bool
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.IsAllowed.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.IsConfigured.get -> bool
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.IsConfigured.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Message.get -> string!
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Message.init -> void
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Status.get -> string!
+Honua.Sdk.Admin.Models.AlertChannelValidationResponse.Status.init -> void
+Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse
+Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse.AlertDispatchRedriveResponse() -> void
+Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse.Redriven.get -> int
+Honua.Sdk.Admin.Models.AlertDispatchRedriveResponse.Redriven.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.AlertRuleDeliveryHealthResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.Channel.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.Channel.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.DeadLetterCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.DeadLetterCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.DeliveredCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.DeliveredCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.FailedCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.FailedCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastAttemptAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastAttemptAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastDeliveredAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastDeliveredAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastError.get -> string?
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.LastError.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.PendingCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.PendingCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.ProcessingCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.ProcessingCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.Status.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse.Status.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.<Clone>$() -> Honua.Sdk.Admin.Models.AlertRuleEnabledRequest!
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.AlertRuleEnabledRequest() -> void
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.Enabled.get -> bool
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.Enabled.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.Equals(Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? other) -> bool
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.AlertRuleEventPageResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.Items.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse!>!
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.Items.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.NextCursor.get -> string?
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.NextCursor.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.RuleId.get -> long
+Honua.Sdk.Admin.Models.AlertRuleEventPageResponse.RuleId.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.<Clone>$() -> Honua.Sdk.Admin.Models.AlertRuleEventsQuery!
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.AlertRuleEventsQuery() -> void
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Before.get -> string?
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Before.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Equals(Honua.Sdk.Admin.Models.AlertRuleEventsQuery? other) -> bool
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Limit.get -> int?
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Limit.init -> void
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Status.get -> string?
+Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Status.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.ActiveIncidentCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.ActiveIncidentCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.AlertRuleHealthResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.CoolingDownFeatureCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.CoolingDownFeatureCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeadLetterCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeadLetterCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeliveryChannels.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertRuleDeliveryHealthResponse!>!
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeliveryChannels.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeliveryFailureCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.DeliveryFailureCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LastEvaluatedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LastEvaluatedAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LastTriggeredAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LastTriggeredAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LinkedEventIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.LinkedEventIds.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.NextCooldownExpiresAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.NextCooldownExpiresAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RecentTriggerCount.get -> int
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RecentTriggerCount.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RecentTriggers.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse!>!
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RecentTriggers.init -> void
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RuleId.get -> long
+Honua.Sdk.Admin.Models.AlertRuleHealthResponse.RuleId.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.AlertRuleRecentTriggerResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.EventId.get -> long
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.EventId.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.IncidentStatus.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.IncidentStatus.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.LifecycleStatus.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.LifecycleStatus.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.OccurredAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.OccurredAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.ResourceRef.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.ResourceRef.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.Severity.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.Severity.init -> void
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.TriggerType.get -> string!
+Honua.Sdk.Admin.Models.AlertRuleRecentTriggerResponse.TriggerType.init -> void
 Honua.Sdk.Admin.Models.AlertRuleRequest
 Honua.Sdk.Admin.Models.AlertRuleRequest.<Clone>$() -> Honua.Sdk.Admin.Models.AlertRuleRequest!
 Honua.Sdk.Admin.Models.AlertRuleRequest.AlertRuleRequest() -> void
@@ -813,6 +998,26 @@ Honua.Sdk.Admin.Models.AlertRuleResponse.TriggerType.get -> string!
 Honua.Sdk.Admin.Models.AlertRuleResponse.TriggerType.init -> void
 Honua.Sdk.Admin.Models.AlertRuleResponse.ZoneId.get -> long?
 Honua.Sdk.Admin.Models.AlertRuleResponse.ZoneId.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestRequest
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.<Clone>$() -> Honua.Sdk.Admin.Models.AlertRuleTestRequest!
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.AlertRuleTestRequest() -> void
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Equals(Honua.Sdk.Admin.Models.AlertRuleTestRequest? other) -> bool
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Rule.get -> Honua.Sdk.Admin.Models.AlertRuleRequest!
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Rule.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Zone.get -> Honua.Sdk.Admin.Models.AlertZoneRequest?
+Honua.Sdk.Admin.Models.AlertRuleTestRequest.Zone.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.AlertRuleTestResponse() -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.DeliveryChannels.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.AlertChannelValidationResponse!>!
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.DeliveryChannels.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.Errors.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.EvaluatedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.EvaluatedAt.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.IsValid.get -> bool
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.IsValid.init -> void
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.AlertRuleTestResponse.Warnings.init -> void
 Honua.Sdk.Admin.Models.AlertZoneRequest
 Honua.Sdk.Admin.Models.AlertZoneRequest.<Clone>$() -> Honua.Sdk.Admin.Models.AlertZoneRequest!
 Honua.Sdk.Admin.Models.AlertZoneRequest.AlertZoneRequest() -> void
@@ -979,6 +1184,338 @@ Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.SslRequired.get -> bool
 Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.SslRequired.init -> void
 Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.Username.get -> string!
 Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.Username.init -> void
+Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Csv = 7 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.FileGdb = 9 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.FlatGeobuf = 10 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.GeoJson = 0 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.GeoPackage = 2 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.GeoParquet = 11 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.GeoServicesJson = 12 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Gml = 5 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Gpx = 3 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Kml = 4 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Shapefile = 1 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Wkb = 13 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Wkt = 6 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportAcceptedJob!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.AuditId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.AuditId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.CancelUrl.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.CancelUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.CorrelationId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.CorrelationId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.DatasetImportAcceptedJob() -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.Equals(Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.JobId.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.JobId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.Message.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.Message.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.OperationInstanceId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.OperationInstanceId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.ProposalId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.ProposalId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.StatusUrl.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.StatusUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.UploadId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.UploadId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportCancelResponse!
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.DatasetImportCancelResponse() -> void
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.Equals(Honua.Sdk.Admin.Models.DatasetImportCancelResponse? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.JobId.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.JobId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.Message.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.Message.init -> void
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportFormatsResponse!
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.DatasetImportFormatsResponse() -> void
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.Equals(Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.FormatDescriptions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.FormatDescriptions.init -> void
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.SupportedExtensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.SupportedExtensions.init -> void
+Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode.Accept = 0 -> Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode.Repair = 2 -> Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode.Strict = 1 -> Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportJobProgress
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportJobProgress!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.AuditId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.AuditId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.BatchesCommitted.get -> int
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.BatchesCommitted.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.BytesRead.get -> long
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.BytesRead.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CloudFileId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CloudFileId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CompletedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CompletedAt.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ConnectionId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ConnectionId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CorrelationId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CorrelationId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CurrentPhase.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CurrentPhase.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.DatasetImportJobProgress() -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.DetectedSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.DetectedSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Duration.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Duration.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Equals(Honua.Sdk.Admin.Models.DatasetImportJobProgress? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ErrorCode.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ErrorCode.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ErrorMessage.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ErrorMessage.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.EstimatedTotalFeatures.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.EstimatedTotalFeatures.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FailedFeatures.get -> int
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FailedFeatures.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FeaturesProcessed.get -> int
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FeaturesProcessed.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FileName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FileName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Format.get -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Format.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.InstanceId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.InstanceId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.JobId.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.JobId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.OperationInstanceId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.OperationInstanceId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PercentComplete.get -> double?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PercentComplete.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PhysicalTableName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PhysicalTableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ProposalId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ProposalId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PublishedLayerId.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PublishedLayerId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.RepairedFeatures.get -> int
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.RepairedFeatures.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Reprojected.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Reprojected.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Runner.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Runner.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Schema.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Schema.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ServiceName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ServiceName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceKind.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceKind.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceUrl.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.StartedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.StartedAt.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Status.get -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Status.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.StoredSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.StoredSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.TableName.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.TableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.TotalBytes.get -> long?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.TotalBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.UploadId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.UploadId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Warnings.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits
+Honua.Sdk.Admin.Models.DatasetImportLimits.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportLimits!
+Honua.Sdk.Admin.Models.DatasetImportLimits.BackgroundJobThresholdBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.BackgroundJobThresholdBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.BatchSize.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.BatchSize.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.ContinueOnError.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.ContinueOnError.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.DatasetImportLimits() -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.Equals(Honua.Sdk.Admin.Models.DatasetImportLimits? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.GeometryValidityMode.get -> Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportLimits.GeometryValidityMode.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveCompressionRatio.get -> double
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveCompressionRatio.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveEntries.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveEntries.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveEntryBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveEntryBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveExtractedBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveExtractedBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxBackgroundJobQueueDepth.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxBackgroundJobQueueDepth.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxConcurrentBackgroundJobs.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxConcurrentBackgroundJobs.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxFeaturesPerFile.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxFeaturesPerFile.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxMemoryBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxMemoryBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxObjectStoreImportBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxObjectStoreImportBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewCountScan.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewCountScan.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewFeatures.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewFeatures.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewSizeBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewSizeBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxRings.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxRings.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxSingleFeatureBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxSingleFeatureBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxVertices.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxVertices.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxWkbSize.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxWkbSize.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.SkipInvalidGeometry.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.SkipInvalidGeometry.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.StreamBufferSize.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.StreamBufferSize.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.UseTransactions.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.UseTransactions.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.ValidateGeometry.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.ValidateGeometry.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome
+Honua.Sdk.Admin.Models.DatasetImportOutcome.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportOutcome!
+Honua.Sdk.Admin.Models.DatasetImportOutcome.AcceptedJob.get -> Honua.Sdk.Admin.Models.DatasetImportAcceptedJob?
+Honua.Sdk.Admin.Models.DatasetImportOutcome.AcceptedJob.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.DatasetImportOutcome() -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.Equals(Honua.Sdk.Admin.Models.DatasetImportOutcome? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportOutcome.IsBackgroundJob.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportOutcome.IsBackgroundJob.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.JobProgress.get -> Honua.Sdk.Admin.Models.DatasetImportJobProgress?
+Honua.Sdk.Admin.Models.DatasetImportOutcome.JobProgress.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.Result.get -> Honua.Sdk.Admin.Models.DatasetImportResult?
+Honua.Sdk.Admin.Models.DatasetImportOutcome.Result.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.Succeeded.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest
+Honua.Sdk.Admin.Models.DatasetImportRequest.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportRequest!
+Honua.Sdk.Admin.Models.DatasetImportRequest.Content.get -> System.IO.Stream?
+Honua.Sdk.Admin.Models.DatasetImportRequest.Content.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.ContentType.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.ContentType.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.CoordinateEpoch.get -> double?
+Honua.Sdk.Admin.Models.DatasetImportRequest.CoordinateEpoch.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatasetImportRequest() -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatumTransformationName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatumTransformationName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatumTransformationWkid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatumTransformationWkid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.Equals(Honua.Sdk.Admin.Models.DatasetImportRequest? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.FileName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.FileName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.FilePath.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.FilePath.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.ForceBackground.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.ForceBackground.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.OverwriteExisting.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.OverwriteExisting.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.PollOptions.get -> Honua.Sdk.Admin.Models.DatasetJobPollOptions?
+Honua.Sdk.Admin.Models.DatasetImportRequest.PollOptions.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceLayer.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceLayer.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceUrl.get -> System.Uri?
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.TableName.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportRequest.TableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.TargetSchema.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.TargetSchema.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.TargetSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportRequest.TargetSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.TrackProgress.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.TrackProgress.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.UploadId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.UploadId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.WaitForCompletion.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.WaitForCompletion.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult
+Honua.Sdk.Admin.Models.DatasetImportResult.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportResult!
+Honua.Sdk.Admin.Models.DatasetImportResult.CloudFileId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.CloudFileId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.DatasetImportResult() -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.DetectedSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportResult.DetectedSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Duration.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.DatasetImportResult.Duration.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Equals(Honua.Sdk.Admin.Models.DatasetImportResult? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportResult.ErrorCode.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.ErrorCode.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.ErrorMessage.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.ErrorMessage.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.FeatureCount.get -> int
+Honua.Sdk.Admin.Models.DatasetImportResult.FeatureCount.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Format.get -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetImportResult.Format.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.PhysicalTableName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.PhysicalTableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.RepairedGeometryCount.get -> int
+Honua.Sdk.Admin.Models.DatasetImportResult.RepairedGeometryCount.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Reprojected.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportResult.Reprojected.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Schema.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.Schema.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceKind.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceKind.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceUrl.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.StorageCrsCoordinateEpoch.get -> double?
+Honua.Sdk.Admin.Models.DatasetImportResult.StorageCrsCoordinateEpoch.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.StoredSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportResult.StoredSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Success.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportResult.Success.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.TableName.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportResult.TableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.TypedColumns.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.DatasetImportTypedColumn!>!
+Honua.Sdk.Admin.Models.DatasetImportResult.TypedColumns.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.UploadId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.UploadId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.ValidationErrors.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.DatasetImportValidationIssue!>!
+Honua.Sdk.Admin.Models.DatasetImportResult.ValidationErrors.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.DatasetImportResult.Warnings.init -> void
+Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Cancelled = 4 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Completed = 2 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Failed = 3 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Processing = 1 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Queued = 0 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportTypedColumn!
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.DatasetImportTypedColumn() -> void
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.Equals(Honua.Sdk.Admin.Models.DatasetImportTypedColumn? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.Name.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.Name.init -> void
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.PostgresType.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.PostgresType.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportValidationIssue!
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Code.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Code.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.DatasetImportValidationIssue() -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Equals(Honua.Sdk.Admin.Models.DatasetImportValidationIssue? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.FeatureIndex.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.FeatureIndex.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Field.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Field.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Message.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Message.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Severity.get -> Honua.Sdk.Admin.Models.DatasetImportValidationSeverity
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Severity.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationSeverity
+Honua.Sdk.Admin.Models.DatasetImportValidationSeverity.Error = 0 -> Honua.Sdk.Admin.Models.DatasetImportValidationSeverity
+Honua.Sdk.Admin.Models.DatasetImportValidationSeverity.Warning = 1 -> Honua.Sdk.Admin.Models.DatasetImportValidationSeverity
+Honua.Sdk.Admin.Models.DatasetJobPollOptions
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetJobPollOptions!
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.DatasetJobPollOptions() -> void
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.Equals(Honua.Sdk.Admin.Models.DatasetJobPollOptions? other) -> bool
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.PollInterval.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.PollInterval.init -> void
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.Timeout.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.Timeout.init -> void
 Honua.Sdk.Admin.Models.DeployBackendCapabilities
 Honua.Sdk.Admin.Models.DeployBackendCapabilities.DeployBackendCapabilities() -> void
 Honua.Sdk.Admin.Models.DeployBackendCapabilities.RequiresOutOfBandMigrations.get -> bool
@@ -1482,6 +2019,115 @@ Honua.Sdk.Admin.Models.LayerEnabledRequest.Enabled.get -> bool
 Honua.Sdk.Admin.Models.LayerEnabledRequest.Enabled.init -> void
 Honua.Sdk.Admin.Models.LayerEnabledRequest.Equals(Honua.Sdk.Admin.Models.LayerEnabledRequest? other) -> bool
 Honua.Sdk.Admin.Models.LayerEnabledRequest.LayerEnabledRequest() -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportAcceptedJob!
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.Equals(Honua.Sdk.Admin.Models.LayerExportAcceptedJob? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.LayerExportAcceptedJob() -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.Message.get -> string!
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.Message.init -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.OperationId.get -> string!
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.OperationId.init -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.StatusUrl.get -> string!
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.StatusUrl.init -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.TotalFeatures.get -> long
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.TotalFeatures.init -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportBoundingBox!
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.Equals(Honua.Sdk.Admin.Models.LayerExportBoundingBox? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.LayerExportBoundingBox() -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.XMax.get -> double
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.XMax.init -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.XMin.get -> double
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.XMin.init -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.YMax.get -> double
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.YMax.init -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.YMin.get -> double
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.YMin.init -> void
+Honua.Sdk.Admin.Models.LayerExportCancelResponse
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportCancelResponse!
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.Equals(Honua.Sdk.Admin.Models.LayerExportCancelResponse? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.LayerExportCancelResponse() -> void
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.Message.get -> string!
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.Message.init -> void
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.OperationId.get -> string!
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.OperationId.init -> void
+Honua.Sdk.Admin.Models.LayerExportFormats
+Honua.Sdk.Admin.Models.LayerExportJobProgress
+Honua.Sdk.Admin.Models.LayerExportJobProgress.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportJobProgress!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.CompletedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.CompletedAt.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.CurrentPhase.get -> string?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.CurrentPhase.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.DownloadUrl.get -> string?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.DownloadUrl.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Duration.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Duration.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Equals(Honua.Sdk.Admin.Models.LayerExportJobProgress? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ErrorMessage.get -> string?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ErrorMessage.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Format.get -> string!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Format.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.JobId.get -> string!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.JobId.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.LayerExportJobProgress() -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.OutputSizeBytes.get -> long
+Honua.Sdk.Admin.Models.LayerExportJobProgress.OutputSizeBytes.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.PercentComplete.get -> double?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.PercentComplete.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ProcessedFeatures.get -> long
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ProcessedFeatures.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ServiceLayerIndex.get -> int
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ServiceLayerIndex.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ServiceName.get -> string!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ServiceName.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.StartedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.LayerExportJobProgress.StartedAt.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Status.get -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Status.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.TotalFeatures.get -> long
+Honua.Sdk.Admin.Models.LayerExportJobProgress.TotalFeatures.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Warnings.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Cancelled = 4 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Completed = 2 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Failed = 3 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Processing = 1 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Queued = 0 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportRequest
+Honua.Sdk.Admin.Models.LayerExportRequest.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportRequest!
+Honua.Sdk.Admin.Models.LayerExportRequest.BoundingBox.get -> Honua.Sdk.Admin.Models.LayerExportBoundingBox?
+Honua.Sdk.Admin.Models.LayerExportRequest.BoundingBox.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.Equals(Honua.Sdk.Admin.Models.LayerExportRequest? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportRequest.Format.get -> string!
+Honua.Sdk.Admin.Models.LayerExportRequest.Format.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.LayerExportRequest() -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.LayerId.get -> int
+Honua.Sdk.Admin.Models.LayerExportRequest.LayerId.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.MaxDownloadBytes.get -> long
+Honua.Sdk.Admin.Models.LayerExportRequest.MaxDownloadBytes.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.OutFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Admin.Models.LayerExportRequest.OutFields.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.OutputSrid.get -> int?
+Honua.Sdk.Admin.Models.LayerExportRequest.OutputSrid.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.PollOptions.get -> Honua.Sdk.Admin.Models.DatasetJobPollOptions?
+Honua.Sdk.Admin.Models.LayerExportRequest.PollOptions.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.ServiceName.get -> string!
+Honua.Sdk.Admin.Models.LayerExportRequest.ServiceName.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.WaitForCompletion.get -> bool
+Honua.Sdk.Admin.Models.LayerExportRequest.WaitForCompletion.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.Where.get -> string?
+Honua.Sdk.Admin.Models.LayerExportRequest.Where.init -> void
+Honua.Sdk.Admin.Models.LayerExportResult
+Honua.Sdk.Admin.Models.LayerExportResult.AcceptedJob.get -> Honua.Sdk.Admin.Models.LayerExportAcceptedJob?
+Honua.Sdk.Admin.Models.LayerExportResult.Content.get -> System.IO.Stream?
+Honua.Sdk.Admin.Models.LayerExportResult.ContentLength.get -> long?
+Honua.Sdk.Admin.Models.LayerExportResult.ContentType.get -> string?
+Honua.Sdk.Admin.Models.LayerExportResult.Dispose() -> void
+Honua.Sdk.Admin.Models.LayerExportResult.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Honua.Sdk.Admin.Models.LayerExportResult.FileName.get -> string?
+Honua.Sdk.Admin.Models.LayerExportResult.IsQueued.get -> bool
+Honua.Sdk.Admin.Models.LayerExportResult.JobProgress.get -> Honua.Sdk.Admin.Models.LayerExportJobProgress?
 Honua.Sdk.Admin.Models.LayerListQuery
 Honua.Sdk.Admin.Models.LayerListQuery.LayerListQuery() -> void
 Honua.Sdk.Admin.Models.LayerListQuery.NameQuery.get -> string?
@@ -2544,6 +3190,98 @@ Honua.Sdk.Admin.Models.MoveServiceRequest
 Honua.Sdk.Admin.Models.MoveServiceRequest.FolderId.get -> string?
 Honua.Sdk.Admin.Models.MoveServiceRequest.FolderId.init -> void
 Honua.Sdk.Admin.Models.MoveServiceRequest.MoveServiceRequest() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.<Clone>$() -> Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest!
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.Equals(Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? other) -> bool
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.IdempotencyKey.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.IdempotencyKey.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.Note.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.Note.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.ObservabilityAlertActionRequest() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.EvidencePosture.get -> Honua.Sdk.Admin.Models.OpsEvidencePosture?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.EvidencePosture.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.Items.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse!>!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.Items.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.NextCursor.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.NextCursor.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventPageResponse.ObservabilityAlertEventPageResponse() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.AcknowledgedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.AcknowledgedAt.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.AcknowledgedBy.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.AcknowledgedBy.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.EventId.get -> long
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.EventId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.IncidentDurationMs.get -> long
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.IncidentDurationMs.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.IncidentStatus.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.IncidentStatus.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.LayerId.get -> int
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.LayerId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.LifecycleStatus.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.LifecycleStatus.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ObjectId.get -> long
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ObjectId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ObservabilityAlertEventResponse() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.OccurredAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.OccurredAt.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResolvedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResolvedAt.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResolvedBy.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResolvedBy.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResourceRef.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ResourceRef.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.RuleId.get -> long?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.RuleId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.RuleName.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.RuleName.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ServiceId.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ServiceId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.Severity.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.Severity.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.SuppressedUntil.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.SuppressedUntil.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.TriggerType.get -> string!
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.TriggerType.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ZoneId.get -> long?
+Honua.Sdk.Admin.Models.ObservabilityAlertEventResponse.ZoneId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.<Clone>$() -> Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest!
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.Equals(Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? other) -> bool
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.IdempotencyKey.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.IdempotencyKey.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.Note.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.Note.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.ObservabilityAlertSuppressRequest() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.SuppressUntil.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.SuppressUntil.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.<Clone>$() -> Honua.Sdk.Admin.Models.ObservabilityAlertsQuery!
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Cursor.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Cursor.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Equals(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? other) -> bool
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.From.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.From.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.IncidentStatuses.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.IncidentStatuses.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.LayerId.get -> int?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.LayerId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.LifecycleStatuses.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.LifecycleStatuses.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ObjectId.get -> long?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ObjectId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ObservabilityAlertsQuery() -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.PageSize.get -> int?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.PageSize.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.RuleId.get -> long?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.RuleId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ServiceId.get -> string?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ServiceId.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Severities.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Severities.init -> void
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.To.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.To.init -> void
 Honua.Sdk.Admin.Models.OidcProviderResponse
 Honua.Sdk.Admin.Models.OidcProviderResponse.Authority.get -> string!
 Honua.Sdk.Admin.Models.OidcProviderResponse.Authority.init -> void
@@ -3645,6 +4383,20 @@ Honua.Sdk.Admin.Models.PublishLayerRequest.StorageMode.get -> string?
 Honua.Sdk.Admin.Models.PublishLayerRequest.StorageMode.init -> void
 Honua.Sdk.Admin.Models.PublishLayerRequest.Table.get -> string!
 Honua.Sdk.Admin.Models.PublishLayerRequest.Table.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.<Clone>$() -> Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest!
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Enabled.get -> bool
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Enabled.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Equals(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? other) -> bool
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PackageId.get -> string!
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PackageId.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PackageVersion.get -> int
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PackageVersion.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PublicationId.get -> string?
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PublicationId.init -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.PublishWorkflowScheduleRequest() -> void
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Schedule.get -> Honua.Sdk.Admin.Models.WorkflowSchedule!
+Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Schedule.init -> void
 Honua.Sdk.Admin.Models.PublishedLayerPage
 Honua.Sdk.Admin.Models.PublishedLayerPage.Items.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.PublishedLayerSummary!>!
 Honua.Sdk.Admin.Models.PublishedLayerPage.Items.init -> void
@@ -3807,6 +4559,14 @@ Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.Equals(Honua.Sdk.Admin.Mod
 Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.Reason.get -> string?
 Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.Reason.init -> void
 Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.RollbackDeployOperationRequest() -> void
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.<Clone>$() -> Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest!
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.Equals(Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? other) -> bool
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.IdempotencyKey.get -> string?
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.IdempotencyKey.init -> void
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.Parameters.init -> void
+Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.RunWorkflowPublicationRequest() -> void
 Honua.Sdk.Admin.Models.SecureConnectionDetail
 Honua.Sdk.Admin.Models.SecureConnectionDetail.CredentialReference.get -> string?
 Honua.Sdk.Admin.Models.SecureConnectionDetail.CredentialReference.init -> void
@@ -4138,6 +4898,92 @@ Honua.Sdk.Admin.Models.UserResponse.UpdatedAt.init -> void
 Honua.Sdk.Admin.Models.UserResponse.UserId.get -> string!
 Honua.Sdk.Admin.Models.UserResponse.UserId.init -> void
 Honua.Sdk.Admin.Models.UserResponse.UserResponse() -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationListResponse
+Honua.Sdk.Admin.Models.WorkflowPublicationListResponse.Items.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowPublicationResponse!>!
+Honua.Sdk.Admin.Models.WorkflowPublicationListResponse.Items.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationListResponse.WorkflowPublicationListResponse() -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.CreatedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.CreatedAt.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.CreatedBy.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.CreatedBy.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Eligibility.get -> Honua.Sdk.Admin.Models.WorkflowValidationResult!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Eligibility.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.EndpointPath.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.EndpointPath.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageHash.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageHash.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageId.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageVersion.get -> int
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PackageVersion.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.ProcessId.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.ProcessId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Provenance.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Provenance.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PublicationId.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.PublicationId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Schedule.get -> Honua.Sdk.Admin.Models.WorkflowSchedule?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Schedule.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Status.get -> Honua.Sdk.Admin.Models.WorkflowPublicationStatus
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Status.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Target.get -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.Target.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.WorkflowDefinitionId.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.WorkflowDefinitionId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationResponse.WorkflowPublicationResponse() -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.JobId.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.JobId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PackageId.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PackageId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PackageVersion.get -> int
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PackageVersion.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.Provenance.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.Provenance.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PublicationId.get -> string!
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.PublicationId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.Target.get -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.Target.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.WorkflowPublicationRunResult() -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.WorkflowRunId.get -> string?
+Honua.Sdk.Admin.Models.WorkflowPublicationRunResult.WorkflowRunId.init -> void
+Honua.Sdk.Admin.Models.WorkflowPublicationStatus
+Honua.Sdk.Admin.Models.WorkflowPublicationStatus.Active = 0 -> Honua.Sdk.Admin.Models.WorkflowPublicationStatus
+Honua.Sdk.Admin.Models.WorkflowPublicationStatus.Disabled = 1 -> Honua.Sdk.Admin.Models.WorkflowPublicationStatus
+Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationTarget.Job = 0 -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationTarget.ProcessEndpoint = 2 -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowPublicationTarget.Schedule = 1 -> Honua.Sdk.Admin.Models.WorkflowPublicationTarget
+Honua.Sdk.Admin.Models.WorkflowSchedule
+Honua.Sdk.Admin.Models.WorkflowSchedule.<Clone>$() -> Honua.Sdk.Admin.Models.WorkflowSchedule!
+Honua.Sdk.Admin.Models.WorkflowSchedule.CronExpression.get -> string!
+Honua.Sdk.Admin.Models.WorkflowSchedule.CronExpression.init -> void
+Honua.Sdk.Admin.Models.WorkflowSchedule.Enabled.get -> bool
+Honua.Sdk.Admin.Models.WorkflowSchedule.Enabled.init -> void
+Honua.Sdk.Admin.Models.WorkflowSchedule.Equals(Honua.Sdk.Admin.Models.WorkflowSchedule? other) -> bool
+Honua.Sdk.Admin.Models.WorkflowSchedule.TimeZone.get -> string?
+Honua.Sdk.Admin.Models.WorkflowSchedule.TimeZone.init -> void
+Honua.Sdk.Admin.Models.WorkflowSchedule.WorkflowSchedule() -> void
+Honua.Sdk.Admin.Models.WorkflowValidationFailure
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.Code.get -> string!
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.Code.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.FieldPath.get -> string?
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.FieldPath.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.Message.get -> string!
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.Message.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationFailure.WorkflowValidationFailure() -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult
+Honua.Sdk.Admin.Models.WorkflowValidationResult.Failures.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.WorkflowValidationFailure!>!
+Honua.Sdk.Admin.Models.WorkflowValidationResult.Failures.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult.IsValid.get -> bool
+Honua.Sdk.Admin.Models.WorkflowValidationResult.IsValid.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult.PackageHash.get -> string?
+Honua.Sdk.Admin.Models.WorkflowValidationResult.PackageHash.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.WorkflowValidationResult.Warnings.init -> void
+Honua.Sdk.Admin.Models.WorkflowValidationResult.WorkflowValidationResult() -> void
+Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions
 abstract Honua.Sdk.Admin.Models.OpsProposalBase.<Clone>$() -> Honua.Sdk.Admin.Models.OpsProposalBase!
 const Honua.Sdk.Admin.Catalog.CatalogMetadataKinds.Group = "Group" -> string!
 const Honua.Sdk.Admin.Catalog.CatalogMetadataKinds.Layer = "Layer" -> string!
@@ -4147,6 +4993,21 @@ const Honua.Sdk.Admin.HonuaAdminCompatibility.MinimumSupportedReleaseChannel = "
 const Honua.Sdk.Admin.HonuaAdminCompatibility.MinimumSupportedServerVersion = "2026.1.0-0" -> string!
 const Honua.Sdk.Admin.HonuaAdminCompatibility.SupportedControlPlaneApiBasePath = "/api/v1/admin" -> string!
 const Honua.Sdk.Admin.HonuaAdminCompatibility.SupportedControlPlaneApiMajor = 1 -> int
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.AwsSns = "aws_sns" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.AwsSqs = "aws_sqs" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.AzureEventGrid = "azure_eventgrid" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.AzureEventHub = "azure_eventhub" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.Digest = "digest" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.Email = "email" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.MicrosoftTeams = "microsoft_teams" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.Slack = "slack" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.WebSocket = "websocket" -> string!
+const Honua.Sdk.Admin.Models.AlertChannelIdentifiers.Webhook = "webhook" -> string!
+const Honua.Sdk.Admin.Models.LayerExportFormats.Csv = "csv" -> string!
+const Honua.Sdk.Admin.Models.LayerExportFormats.GeoPackage = "gpkg" -> string!
+const Honua.Sdk.Admin.Models.LayerExportFormats.GeoParquet = "geoparquet" -> string!
+const Honua.Sdk.Admin.Models.LayerExportFormats.Shapefile = "shapefile" -> string!
+const Honua.Sdk.Admin.Models.LayerExportRequest.DefaultMaxDownloadBytes = 268435456 -> long
 const Honua.Sdk.Admin.Models.LicenseStatusResponse.DefaultIssuanceSource = "BYOL portal" -> string!
 const Honua.Sdk.Admin.Models.MigrationEvidenceStates.Fail = "fail" -> string!
 const Honua.Sdk.Admin.Models.MigrationEvidenceStates.NotApplicable = "not-applicable" -> string!
@@ -4213,9 +5074,18 @@ override Honua.Sdk.Admin.Geocoding.ReverseGeocodeResult.ToString() -> string!
 override Honua.Sdk.Admin.Geocoding.SuggestOptions.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Geocoding.SuggestOptions.GetHashCode() -> int
 override Honua.Sdk.Admin.Geocoding.SuggestOptions.ToString() -> string!
+override Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.AlertRuleEventsQuery.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.AlertRuleEventsQuery.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.AlertRuleEventsQuery.ToString() -> string!
 override Honua.Sdk.Admin.Models.AlertRuleRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.AlertRuleRequest.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.AlertRuleRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.AlertRuleTestRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.AlertRuleTestRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.AlertRuleTestRequest.ToString() -> string!
 override Honua.Sdk.Admin.Models.AlertZoneRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.AlertZoneRequest.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.AlertZoneRequest.ToString() -> string!
@@ -4234,6 +5104,39 @@ override Honua.Sdk.Admin.Models.CreateRoleRequest.ToString() -> string!
 override Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportCancelResponse.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportCancelResponse.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportCancelResponse.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportJobProgress.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportJobProgress.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportJobProgress.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportLimits.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportLimits.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportLimits.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportOutcome.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportOutcome.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportOutcome.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportResult.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportResult.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportResult.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportTypedColumn.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportTypedColumn.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportTypedColumn.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportValidationIssue.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportValidationIssue.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetJobPollOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetJobPollOptions.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetJobPollOptions.ToString() -> string!
 override Honua.Sdk.Admin.Models.FeatureEventReplayQuery.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.FeatureEventReplayQuery.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.FeatureEventReplayQuery.ToString() -> string!
@@ -4267,6 +5170,21 @@ override Honua.Sdk.Admin.Models.GeoservicesStartImportRequest.ToString() -> stri
 override Honua.Sdk.Admin.Models.LayerEnabledRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.LayerEnabledRequest.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.LayerEnabledRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportAcceptedJob.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportAcceptedJob.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportAcceptedJob.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportBoundingBox.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportBoundingBox.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportBoundingBox.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportCancelResponse.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportCancelResponse.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportCancelResponse.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportJobProgress.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportJobProgress.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportJobProgress.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportRequest.ToString() -> string!
 override Honua.Sdk.Admin.Models.LayerReconciliationOptions.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.LayerReconciliationOptions.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.LayerReconciliationOptions.ToString() -> string!
@@ -4354,6 +5272,15 @@ override Honua.Sdk.Admin.Models.MigrationScorecardDataReconciliation.ToString() 
 override Honua.Sdk.Admin.Models.MigrationScorecardLayer.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.MigrationScorecardLayer.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.MigrationScorecardLayer.ToString() -> string!
+override Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.ToString() -> string!
 override Honua.Sdk.Admin.Models.OperateAlertsStatus.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.OperateAlertsStatus.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.OperateAlertsStatus.ToString() -> string!
@@ -4549,6 +5476,9 @@ override Honua.Sdk.Admin.Models.PermissionGrantRequest.ToString() -> string!
 override Honua.Sdk.Admin.Models.PublishLayerRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.PublishLayerRequest.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.PublishLayerRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.ToString() -> string!
 override Honua.Sdk.Admin.Models.RasterFormatsResponse.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.RasterFormatsResponse.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.RasterFormatsResponse.ToString() -> string!
@@ -4558,6 +5488,9 @@ override Honua.Sdk.Admin.Models.RasterImportResult.ToString() -> string!
 override Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.ToString() -> string!
 override Honua.Sdk.Admin.Models.SetPermissionsRequest.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.SetPermissionsRequest.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.SetPermissionsRequest.ToString() -> string!
@@ -4594,6 +5527,9 @@ override Honua.Sdk.Admin.Models.UpdateUserRolesRequest.ToString() -> string!
 override Honua.Sdk.Admin.Models.UserListQuery.Equals(object? obj) -> bool
 override Honua.Sdk.Admin.Models.UserListQuery.GetHashCode() -> int
 override Honua.Sdk.Admin.Models.UserListQuery.ToString() -> string!
+override Honua.Sdk.Admin.Models.WorkflowSchedule.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.WorkflowSchedule.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.WorkflowSchedule.ToString() -> string!
 override sealed Honua.Sdk.Admin.Models.OpsProposalDetailResponse.Equals(Honua.Sdk.Admin.Models.OpsProposalBase? other) -> bool
 override sealed Honua.Sdk.Admin.Models.OpsProposalSummary.Equals(Honua.Sdk.Admin.Models.OpsProposalBase? other) -> bool
 static Honua.Sdk.Admin.Catalog.CatalogGroup.operator !=(Honua.Sdk.Admin.Catalog.CatalogGroup? left, Honua.Sdk.Admin.Catalog.CatalogGroup? right) -> bool
@@ -4649,8 +5585,14 @@ static Honua.Sdk.Admin.HonuaAdminMigrationClientExtensions.ScanMigrationSourceAs
 static Honua.Sdk.Admin.HonuaAdminMigrationClientExtensions.StartGeoservicesImportAsync(this Honua.Sdk.Admin.IHonuaAdminClient! client, Honua.Sdk.Admin.Models.GeoservicesStartImportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportJobResponse!>!
 static Honua.Sdk.Admin.HonuaAdminMigrationClientExtensions.StartMigrationBatchAsync(this Honua.Sdk.Admin.IHonuaAdminClient! client, Honua.Sdk.Admin.Models.MigrationBatchStartRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.MigrationBatchResponse!>!
 static Honua.Sdk.Admin.HonuaAdminMigrationClientExtensions.WaitForGeoservicesImportJobAsync(this Honua.Sdk.Admin.IHonuaAdminClient! client, string! jobId, System.TimeSpan? pollInterval = null, System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.GeoservicesImportProgress!>!
+static Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.operator !=(Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? left, Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleEnabledRequest.operator ==(Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? left, Honua.Sdk.Admin.Models.AlertRuleEnabledRequest? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleEventsQuery.operator !=(Honua.Sdk.Admin.Models.AlertRuleEventsQuery? left, Honua.Sdk.Admin.Models.AlertRuleEventsQuery? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleEventsQuery.operator ==(Honua.Sdk.Admin.Models.AlertRuleEventsQuery? left, Honua.Sdk.Admin.Models.AlertRuleEventsQuery? right) -> bool
 static Honua.Sdk.Admin.Models.AlertRuleRequest.operator !=(Honua.Sdk.Admin.Models.AlertRuleRequest? left, Honua.Sdk.Admin.Models.AlertRuleRequest? right) -> bool
 static Honua.Sdk.Admin.Models.AlertRuleRequest.operator ==(Honua.Sdk.Admin.Models.AlertRuleRequest? left, Honua.Sdk.Admin.Models.AlertRuleRequest? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleTestRequest.operator !=(Honua.Sdk.Admin.Models.AlertRuleTestRequest? left, Honua.Sdk.Admin.Models.AlertRuleTestRequest? right) -> bool
+static Honua.Sdk.Admin.Models.AlertRuleTestRequest.operator ==(Honua.Sdk.Admin.Models.AlertRuleTestRequest? left, Honua.Sdk.Admin.Models.AlertRuleTestRequest? right) -> bool
 static Honua.Sdk.Admin.Models.AlertZoneRequest.operator !=(Honua.Sdk.Admin.Models.AlertZoneRequest? left, Honua.Sdk.Admin.Models.AlertZoneRequest? right) -> bool
 static Honua.Sdk.Admin.Models.AlertZoneRequest.operator ==(Honua.Sdk.Admin.Models.AlertZoneRequest? left, Honua.Sdk.Admin.Models.AlertZoneRequest? right) -> bool
 static Honua.Sdk.Admin.Models.CreateDeployOperationRequest.operator !=(Honua.Sdk.Admin.Models.CreateDeployOperationRequest? left, Honua.Sdk.Admin.Models.CreateDeployOperationRequest? right) -> bool
@@ -4663,6 +5605,29 @@ static Honua.Sdk.Admin.Models.CreateRoleRequest.operator !=(Honua.Sdk.Admin.Mode
 static Honua.Sdk.Admin.Models.CreateRoleRequest.operator ==(Honua.Sdk.Admin.Models.CreateRoleRequest? left, Honua.Sdk.Admin.Models.CreateRoleRequest? right) -> bool
 static Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.operator !=(Honua.Sdk.Admin.Models.CreateSecureConnectionRequest? left, Honua.Sdk.Admin.Models.CreateSecureConnectionRequest? right) -> bool
 static Honua.Sdk.Admin.Models.CreateSecureConnectionRequest.operator ==(Honua.Sdk.Admin.Models.CreateSecureConnectionRequest? left, Honua.Sdk.Admin.Models.CreateSecureConnectionRequest? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.operator !=(Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? left, Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.operator ==(Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? left, Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportCancelResponse.operator !=(Honua.Sdk.Admin.Models.DatasetImportCancelResponse? left, Honua.Sdk.Admin.Models.DatasetImportCancelResponse? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportCancelResponse.operator ==(Honua.Sdk.Admin.Models.DatasetImportCancelResponse? left, Honua.Sdk.Admin.Models.DatasetImportCancelResponse? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.operator !=(Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? left, Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.operator ==(Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? left, Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportJobProgress.operator !=(Honua.Sdk.Admin.Models.DatasetImportJobProgress? left, Honua.Sdk.Admin.Models.DatasetImportJobProgress? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportJobProgress.operator ==(Honua.Sdk.Admin.Models.DatasetImportJobProgress? left, Honua.Sdk.Admin.Models.DatasetImportJobProgress? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportLimits.operator !=(Honua.Sdk.Admin.Models.DatasetImportLimits? left, Honua.Sdk.Admin.Models.DatasetImportLimits? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportLimits.operator ==(Honua.Sdk.Admin.Models.DatasetImportLimits? left, Honua.Sdk.Admin.Models.DatasetImportLimits? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportOutcome.operator !=(Honua.Sdk.Admin.Models.DatasetImportOutcome? left, Honua.Sdk.Admin.Models.DatasetImportOutcome? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportOutcome.operator ==(Honua.Sdk.Admin.Models.DatasetImportOutcome? left, Honua.Sdk.Admin.Models.DatasetImportOutcome? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportRequest.operator !=(Honua.Sdk.Admin.Models.DatasetImportRequest? left, Honua.Sdk.Admin.Models.DatasetImportRequest? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportRequest.operator ==(Honua.Sdk.Admin.Models.DatasetImportRequest? left, Honua.Sdk.Admin.Models.DatasetImportRequest? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportResult.operator !=(Honua.Sdk.Admin.Models.DatasetImportResult? left, Honua.Sdk.Admin.Models.DatasetImportResult? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportResult.operator ==(Honua.Sdk.Admin.Models.DatasetImportResult? left, Honua.Sdk.Admin.Models.DatasetImportResult? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportTypedColumn.operator !=(Honua.Sdk.Admin.Models.DatasetImportTypedColumn? left, Honua.Sdk.Admin.Models.DatasetImportTypedColumn? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportTypedColumn.operator ==(Honua.Sdk.Admin.Models.DatasetImportTypedColumn? left, Honua.Sdk.Admin.Models.DatasetImportTypedColumn? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportValidationIssue.operator !=(Honua.Sdk.Admin.Models.DatasetImportValidationIssue? left, Honua.Sdk.Admin.Models.DatasetImportValidationIssue? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportValidationIssue.operator ==(Honua.Sdk.Admin.Models.DatasetImportValidationIssue? left, Honua.Sdk.Admin.Models.DatasetImportValidationIssue? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetJobPollOptions.Default.get -> Honua.Sdk.Admin.Models.DatasetJobPollOptions!
+static Honua.Sdk.Admin.Models.DatasetJobPollOptions.operator !=(Honua.Sdk.Admin.Models.DatasetJobPollOptions? left, Honua.Sdk.Admin.Models.DatasetJobPollOptions? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetJobPollOptions.operator ==(Honua.Sdk.Admin.Models.DatasetJobPollOptions? left, Honua.Sdk.Admin.Models.DatasetJobPollOptions? right) -> bool
 static Honua.Sdk.Admin.Models.FeatureEventReplayQuery.operator !=(Honua.Sdk.Admin.Models.FeatureEventReplayQuery? left, Honua.Sdk.Admin.Models.FeatureEventReplayQuery? right) -> bool
 static Honua.Sdk.Admin.Models.FeatureEventReplayQuery.operator ==(Honua.Sdk.Admin.Models.FeatureEventReplayQuery? left, Honua.Sdk.Admin.Models.FeatureEventReplayQuery? right) -> bool
 static Honua.Sdk.Admin.Models.GeoservicesCredentialDescriptor.operator !=(Honua.Sdk.Admin.Models.GeoservicesCredentialDescriptor? left, Honua.Sdk.Admin.Models.GeoservicesCredentialDescriptor? right) -> bool
@@ -4685,6 +5650,16 @@ static Honua.Sdk.Admin.Models.GeoservicesStartImportRequest.operator !=(Honua.Sd
 static Honua.Sdk.Admin.Models.GeoservicesStartImportRequest.operator ==(Honua.Sdk.Admin.Models.GeoservicesStartImportRequest? left, Honua.Sdk.Admin.Models.GeoservicesStartImportRequest? right) -> bool
 static Honua.Sdk.Admin.Models.LayerEnabledRequest.operator !=(Honua.Sdk.Admin.Models.LayerEnabledRequest? left, Honua.Sdk.Admin.Models.LayerEnabledRequest? right) -> bool
 static Honua.Sdk.Admin.Models.LayerEnabledRequest.operator ==(Honua.Sdk.Admin.Models.LayerEnabledRequest? left, Honua.Sdk.Admin.Models.LayerEnabledRequest? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportAcceptedJob.operator !=(Honua.Sdk.Admin.Models.LayerExportAcceptedJob? left, Honua.Sdk.Admin.Models.LayerExportAcceptedJob? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportAcceptedJob.operator ==(Honua.Sdk.Admin.Models.LayerExportAcceptedJob? left, Honua.Sdk.Admin.Models.LayerExportAcceptedJob? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportBoundingBox.operator !=(Honua.Sdk.Admin.Models.LayerExportBoundingBox? left, Honua.Sdk.Admin.Models.LayerExportBoundingBox? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportBoundingBox.operator ==(Honua.Sdk.Admin.Models.LayerExportBoundingBox? left, Honua.Sdk.Admin.Models.LayerExportBoundingBox? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportCancelResponse.operator !=(Honua.Sdk.Admin.Models.LayerExportCancelResponse? left, Honua.Sdk.Admin.Models.LayerExportCancelResponse? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportCancelResponse.operator ==(Honua.Sdk.Admin.Models.LayerExportCancelResponse? left, Honua.Sdk.Admin.Models.LayerExportCancelResponse? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportJobProgress.operator !=(Honua.Sdk.Admin.Models.LayerExportJobProgress? left, Honua.Sdk.Admin.Models.LayerExportJobProgress? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportJobProgress.operator ==(Honua.Sdk.Admin.Models.LayerExportJobProgress? left, Honua.Sdk.Admin.Models.LayerExportJobProgress? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportRequest.operator !=(Honua.Sdk.Admin.Models.LayerExportRequest? left, Honua.Sdk.Admin.Models.LayerExportRequest? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportRequest.operator ==(Honua.Sdk.Admin.Models.LayerExportRequest? left, Honua.Sdk.Admin.Models.LayerExportRequest? right) -> bool
 static Honua.Sdk.Admin.Models.LayerReconciliationOptions.operator !=(Honua.Sdk.Admin.Models.LayerReconciliationOptions? left, Honua.Sdk.Admin.Models.LayerReconciliationOptions? right) -> bool
 static Honua.Sdk.Admin.Models.LayerReconciliationOptions.operator ==(Honua.Sdk.Admin.Models.LayerReconciliationOptions? left, Honua.Sdk.Admin.Models.LayerReconciliationOptions? right) -> bool
 static Honua.Sdk.Admin.Models.LayerStyleUpdateRequest.operator !=(Honua.Sdk.Admin.Models.LayerStyleUpdateRequest? left, Honua.Sdk.Admin.Models.LayerStyleUpdateRequest? right) -> bool
@@ -4743,6 +5718,12 @@ static Honua.Sdk.Admin.Models.MigrationScorecardDataReconciliation.operator !=(H
 static Honua.Sdk.Admin.Models.MigrationScorecardDataReconciliation.operator ==(Honua.Sdk.Admin.Models.MigrationScorecardDataReconciliation? left, Honua.Sdk.Admin.Models.MigrationScorecardDataReconciliation? right) -> bool
 static Honua.Sdk.Admin.Models.MigrationScorecardLayer.operator !=(Honua.Sdk.Admin.Models.MigrationScorecardLayer? left, Honua.Sdk.Admin.Models.MigrationScorecardLayer? right) -> bool
 static Honua.Sdk.Admin.Models.MigrationScorecardLayer.operator ==(Honua.Sdk.Admin.Models.MigrationScorecardLayer? left, Honua.Sdk.Admin.Models.MigrationScorecardLayer? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.operator !=(Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? left, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest.operator ==(Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? left, Honua.Sdk.Admin.Models.ObservabilityAlertActionRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.operator !=(Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? left, Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest.operator ==(Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? left, Honua.Sdk.Admin.Models.ObservabilityAlertSuppressRequest? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.operator !=(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? left, Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? right) -> bool
+static Honua.Sdk.Admin.Models.ObservabilityAlertsQuery.operator ==(Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? left, Honua.Sdk.Admin.Models.ObservabilityAlertsQuery? right) -> bool
 static Honua.Sdk.Admin.Models.OperateAlertsStatus.operator !=(Honua.Sdk.Admin.Models.OperateAlertsStatus? left, Honua.Sdk.Admin.Models.OperateAlertsStatus? right) -> bool
 static Honua.Sdk.Admin.Models.OperateAlertsStatus.operator ==(Honua.Sdk.Admin.Models.OperateAlertsStatus? left, Honua.Sdk.Admin.Models.OperateAlertsStatus? right) -> bool
 static Honua.Sdk.Admin.Models.OperateChannelCircuit.operator !=(Honua.Sdk.Admin.Models.OperateChannelCircuit? left, Honua.Sdk.Admin.Models.OperateChannelCircuit? right) -> bool
@@ -4873,12 +5854,16 @@ static Honua.Sdk.Admin.Models.PermissionGrantRequest.operator !=(Honua.Sdk.Admin
 static Honua.Sdk.Admin.Models.PermissionGrantRequest.operator ==(Honua.Sdk.Admin.Models.PermissionGrantRequest? left, Honua.Sdk.Admin.Models.PermissionGrantRequest? right) -> bool
 static Honua.Sdk.Admin.Models.PublishLayerRequest.operator !=(Honua.Sdk.Admin.Models.PublishLayerRequest? left, Honua.Sdk.Admin.Models.PublishLayerRequest? right) -> bool
 static Honua.Sdk.Admin.Models.PublishLayerRequest.operator ==(Honua.Sdk.Admin.Models.PublishLayerRequest? left, Honua.Sdk.Admin.Models.PublishLayerRequest? right) -> bool
+static Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.operator !=(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? left, Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? right) -> bool
+static Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest.operator ==(Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? left, Honua.Sdk.Admin.Models.PublishWorkflowScheduleRequest? right) -> bool
 static Honua.Sdk.Admin.Models.RasterFormatsResponse.operator !=(Honua.Sdk.Admin.Models.RasterFormatsResponse? left, Honua.Sdk.Admin.Models.RasterFormatsResponse? right) -> bool
 static Honua.Sdk.Admin.Models.RasterFormatsResponse.operator ==(Honua.Sdk.Admin.Models.RasterFormatsResponse? left, Honua.Sdk.Admin.Models.RasterFormatsResponse? right) -> bool
 static Honua.Sdk.Admin.Models.RasterImportResult.operator !=(Honua.Sdk.Admin.Models.RasterImportResult? left, Honua.Sdk.Admin.Models.RasterImportResult? right) -> bool
 static Honua.Sdk.Admin.Models.RasterImportResult.operator ==(Honua.Sdk.Admin.Models.RasterImportResult? left, Honua.Sdk.Admin.Models.RasterImportResult? right) -> bool
 static Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.operator !=(Honua.Sdk.Admin.Models.RollbackDeployOperationRequest? left, Honua.Sdk.Admin.Models.RollbackDeployOperationRequest? right) -> bool
 static Honua.Sdk.Admin.Models.RollbackDeployOperationRequest.operator ==(Honua.Sdk.Admin.Models.RollbackDeployOperationRequest? left, Honua.Sdk.Admin.Models.RollbackDeployOperationRequest? right) -> bool
+static Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.operator !=(Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? left, Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? right) -> bool
+static Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest.operator ==(Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? left, Honua.Sdk.Admin.Models.RunWorkflowPublicationRequest? right) -> bool
 static Honua.Sdk.Admin.Models.SetPermissionsRequest.operator !=(Honua.Sdk.Admin.Models.SetPermissionsRequest? left, Honua.Sdk.Admin.Models.SetPermissionsRequest? right) -> bool
 static Honua.Sdk.Admin.Models.SetPermissionsRequest.operator ==(Honua.Sdk.Admin.Models.SetPermissionsRequest? left, Honua.Sdk.Admin.Models.SetPermissionsRequest? right) -> bool
 static Honua.Sdk.Admin.Models.SubmitDeployOperationRequest.operator !=(Honua.Sdk.Admin.Models.SubmitDeployOperationRequest? left, Honua.Sdk.Admin.Models.SubmitDeployOperationRequest? right) -> bool
@@ -4903,6 +5888,14 @@ static Honua.Sdk.Admin.Models.UpdateUserRolesRequest.operator !=(Honua.Sdk.Admin
 static Honua.Sdk.Admin.Models.UpdateUserRolesRequest.operator ==(Honua.Sdk.Admin.Models.UpdateUserRolesRequest? left, Honua.Sdk.Admin.Models.UpdateUserRolesRequest? right) -> bool
 static Honua.Sdk.Admin.Models.UserListQuery.operator !=(Honua.Sdk.Admin.Models.UserListQuery? left, Honua.Sdk.Admin.Models.UserListQuery? right) -> bool
 static Honua.Sdk.Admin.Models.UserListQuery.operator ==(Honua.Sdk.Admin.Models.UserListQuery? left, Honua.Sdk.Admin.Models.UserListQuery? right) -> bool
+static Honua.Sdk.Admin.Models.WorkflowSchedule.operator !=(Honua.Sdk.Admin.Models.WorkflowSchedule? left, Honua.Sdk.Admin.Models.WorkflowSchedule? right) -> bool
+static Honua.Sdk.Admin.Models.WorkflowSchedule.operator ==(Honua.Sdk.Admin.Models.WorkflowSchedule? left, Honua.Sdk.Admin.Models.WorkflowSchedule? right) -> bool
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaAdmin(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaAdmin(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaCatalog(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaCatalog(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaGeocoding(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaGeocoding(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 virtual Honua.Sdk.Admin.Models.OpsProposalBase.EqualityContract.get -> System.Type!
 virtual Honua.Sdk.Admin.Models.OpsProposalBase.Equals(Honua.Sdk.Admin.Models.OpsProposalBase? other) -> bool
 virtual Honua.Sdk.Admin.Models.OpsProposalBase.PrintMembers(System.Text.StringBuilder! builder) -> bool

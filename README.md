@@ -30,7 +30,7 @@ sharing one options/auth/resilience pattern.
 | Current version | 6.0.1 (single version across all packages, managed by Release Please; see [CHANGELOG.md](CHANGELOG.md)) | <!-- x-release-please-version -->
 | Target frameworks | `net10.0;net11.0` across all packages — building this repository from source requires the pinned .NET 11 SDK (`global.json`) |
 | Package feed | Stable packages are publicly available on [nuget.org](https://www.nuget.org/packages/Honua.Sdk/) and install anonymously. GitHub Packages is the authenticated stable mirror and the only prerelease feed; see [Install](#install). |
-| API stability | SemVer with a CI [public-API compatibility gate](docs/compatibility.md); breaking changes only in majors |
+| API stability | SemVer with a formal [upgrade and breaking-change policy](COMPATIBILITY.md) and CI [public-API compatibility gate](docs/compatibility.md); breaking changes only in majors |
 | License | [Apache 2.0](LICENSE) |
 
 Current SDK capabilities are summarized in [docs/features/README.md](docs/features/README.md).
@@ -356,7 +356,8 @@ third_party/geospatial-grpc/     Vendored proto input from the geospatial-grpc s
 - **[Troubleshooting](docs/troubleshooting.md)** -- concrete failure modes and
   fixes for configuration, auth, retry, browser, and compatibility issues
 
-Operations docs: [release and NuGet publishing](docs/release.md),
+Operations docs: [upgrade and breaking-change policy](COMPATIBILITY.md),
+[release and NuGet publishing](docs/release.md),
 [server/API compatibility gates](docs/compatibility.md),
 [staging integration](docs/staging-integration.md), and
 [Testcontainers-backed protocol integration tests](docs/protocol-integration-tests.md).

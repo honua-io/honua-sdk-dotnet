@@ -878,22 +878,6 @@ Honua.Sdk.Studio.Exceptions.HonuaStudioContractException.Operation.get -> string
 Honua.Sdk.Studio.Exceptions.HonuaStudioContractException.ResponseBody.get -> string?
 Honua.Sdk.Studio.Extensions.ServiceCollectionExtensions
 Honua.Sdk.Studio.HonuaStudioClientOptions
-Honua.Sdk.Studio.HonuaStudioClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.Studio.HonuaStudioClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.Studio.HonuaStudioClientOptions.ApiKey.get -> string?
-Honua.Sdk.Studio.HonuaStudioClientOptions.ApiKey.set -> void
-Honua.Sdk.Studio.HonuaStudioClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Studio.HonuaStudioClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.Studio.HonuaStudioClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.Studio.HonuaStudioClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.Studio.HonuaStudioClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.Studio.HonuaStudioClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.Studio.HonuaStudioClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.Studio.HonuaStudioClientOptions.AuthenticationScopes.set -> void
-Honua.Sdk.Studio.HonuaStudioClientOptions.BearerToken.get -> string?
-Honua.Sdk.Studio.HonuaStudioClientOptions.BearerToken.set -> void
-Honua.Sdk.Studio.HonuaStudioClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.Studio.HonuaStudioClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Studio.HonuaStudioClientOptions.HonuaStudioClientOptions() -> void
 Honua.Sdk.Studio.HonuaStudioReportsClient
 Honua.Sdk.Studio.HonuaStudioReportsClient.GetReportAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Studio.HonuaAnalysisReport!>!
@@ -902,6 +886,7 @@ Honua.Sdk.Studio.HonuaStudioReportsClient.RenderReportAsync(string! jobId, Honua
 Honua.Sdk.Studio.IHonuaStudioReportsClient
 Honua.Sdk.Studio.IHonuaStudioReportsClient.GetReportAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Studio.HonuaAnalysisReport!>!
 Honua.Sdk.Studio.IHonuaStudioReportsClient.RenderReportAsync(string! jobId, Honua.Sdk.Abstractions.Studio.HonuaReportRenderFormat format, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Studio.HonuaRenderedReport!>!
+Microsoft.Extensions.DependencyInjection.HonuaStudioServiceCollectionExtensions
 override Honua.Sdk.Studio.Capabilities.CapabilityAnalysisLimits.Equals(object? obj) -> bool
 override Honua.Sdk.Studio.Capabilities.CapabilityAnalysisLimits.GetHashCode() -> int
 override Honua.Sdk.Studio.Capabilities.CapabilityAnalysisLimits.ToString() -> string!
@@ -1145,6 +1130,8 @@ static Honua.Sdk.Studio.Content.StudioVersionComparison.operator ==(Honua.Sdk.St
 static Honua.Sdk.Studio.Content.UpdateStudioContentDraftRequest.operator !=(Honua.Sdk.Studio.Content.UpdateStudioContentDraftRequest? left, Honua.Sdk.Studio.Content.UpdateStudioContentDraftRequest? right) -> bool
 static Honua.Sdk.Studio.Content.UpdateStudioContentDraftRequest.operator ==(Honua.Sdk.Studio.Content.UpdateStudioContentDraftRequest? left, Honua.Sdk.Studio.Content.UpdateStudioContentDraftRequest? right) -> bool
 static Honua.Sdk.Studio.Extensions.ServiceCollectionExtensions.AddHonuaStudio(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Studio.HonuaStudioClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaStudioServiceCollectionExtensions.AddHonuaStudio(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Studio.HonuaStudioClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaStudioServiceCollectionExtensions.AddHonuaStudio(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Studio.HonuaStudioClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 ~Honua.Sdk.Studio.Content.StudioApiResponse<T>.<Clone>$() -> Honua.Sdk.Studio.Content.StudioApiResponse<T>!
 ~Honua.Sdk.Studio.Content.StudioApiResponse<T>.Equals(Honua.Sdk.Studio.Content.StudioApiResponse<T>? other) -> bool
 ~static Honua.Sdk.Studio.Content.StudioApiResponse<T>.operator !=(Honua.Sdk.Studio.Content.StudioApiResponse<T>? left, Honua.Sdk.Studio.Content.StudioApiResponse<T>? right) -> bool
