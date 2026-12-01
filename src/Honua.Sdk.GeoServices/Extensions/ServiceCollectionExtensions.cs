@@ -216,7 +216,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client with a scoped token holder and resilient FeatureServer handler.</summary>
+    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client as a scoped service matching its scoped token holder.</summary>
     public static IServiceCollection AddHonuaPortal(
         this IServiceCollection services,
         Action<HonuaPortalClientOptions> configure)
@@ -245,13 +245,13 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(PortalFeatureServerPrimaryHttpClientName)
             .ConfigureHonuaRestHttpClient(featureServerOptions, ConfigureGeoServicesRetry);
 
-        services.AddTransient(sp => new HonuaPortalClient(
+        services.AddScoped(sp => new HonuaPortalClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),
             snapshot,
             new PortalClientServices(
                 sp.GetRequiredService<IHttpMessageHandlerFactory>(),
                 sp.GetRequiredService<PortalTokenStore>())));
-        services.AddTransient<IHonuaPortalClient>(sp => sp.GetRequiredService<HonuaPortalClient>());
+        services.AddScoped<IHonuaPortalClient>(sp => sp.GetRequiredService<HonuaPortalClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
         return services;
