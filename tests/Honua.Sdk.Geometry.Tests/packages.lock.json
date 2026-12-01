@@ -142,7 +142,7 @@
       "honua.sdk.geometry": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Honua.Sdk.Abstractions": "[6.0.0, )",
           "NetTopologySuite": "[2.6.0, )",
           "NetTopologySuite.IO.GeoJSON4STJ": "[4.0.0, )",
           "ProjNET": "[2.1.0, )"
