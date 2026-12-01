@@ -2,6 +2,18 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [6.2.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.1.0...dotnet-sdk-v6.2.0) (2026-12-01)
+
+
+### Features
+
+* **offline:** expose raw OGC patches and per-feature attachment queries ([#662](https://github.com/honua-io/honua-sdk-dotnet/issues/662)) ([34f1aac](https://github.com/honua-io/honua-sdk-dotnet/commit/34f1aac028f4dfd971001e411af86aa7d99dd9a5))
+
+
+### Documentation
+
+* **sdk:** add Wave 2 and Wave 2.5 guides and runnable console samples ([#660](https://github.com/honua-io/honua-sdk-dotnet/issues/660)) ([d3fb445](https://github.com/honua-io/honua-sdk-dotnet/commit/d3fb445ed5407d387d198119aa89db31fbdb05fa))
+
 ## [6.1.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.0.1...dotnet-sdk-v6.1.0) (2026-12-01)
 
 
