@@ -2,6 +2,30 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [6.0.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.4.1...dotnet-sdk-v6.0.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** Honua .NET SDK 6.0.0 flips ApplyEditsRequest.RollbackOnFailure and ApplyServiceEditsRequest.RollbackOnFailure defaults to true, flips HonuaSdkOptions.UseWfs default to false, renames Honua-native query request properties (OutFields -> Fields, ObjectIds -> Ids, ReturnGeometry -> IncludeGeometry, OutSr -> OutputCrs, ResultOffset -> Offset, ResultRecordCount -> Limit), removes obsolete protobuf conversion types and Geospatial.Grpc from Honua.Sdk.Geometry, and consolidates authenticated client options under HonuaAuthenticatedClientOptionsBase.
+
+### Features
+
+* **admin,geoservices:** add multi-format dataset import/export, static map, and printing clients ([#639](https://github.com/honua-io/honua-sdk-dotnet/issues/639)) ([935acde](https://github.com/honua-io/honua-sdk-dotnet/commit/935acde3ae1bafc496a43405040d5c4a8a828a87))
+* **ogc-features:** add real-time WebSocket feature stream and temporal history clients ([#638](https://github.com/honua-io/honua-sdk-dotnet/issues/638)) ([afaaf8f](https://github.com/honua-io/honua-sdk-dotnet/commit/afaaf8ff3eb67964dbea48e1383112433db4be7d))
+* **ogc,geoservices,processes,routing:** add H3 queries, top-12 fluent GP extensions, and OD cost matrix ([#636](https://github.com/honua-io/honua-sdk-dotnet/issues/636)) ([f4946b4](https://github.com/honua-io/honua-sdk-dotnet/commit/f4946b4e55d545d46f12c138ab964317002325f3))
+* **sdk,di,grpc,ai,offline,cog:** add unified HonuaClient, DI options validation, native AI wiring, shared gRPC channel, and AddHonuaOffline ([#640](https://github.com/honua-io/honua-sdk-dotnet/issues/640)) ([f3f31ab](https://github.com/honua-io/honua-sdk-dotnet/commit/f3f31abc7d261d554caf52d9703bc94831d7be1c))
+
+
+### Bug Fixes
+
+* **core,grpc,di,cli,docs:** harden receipt redaction, remove AOT reflection, fix DI/CLI bugs, and reconcile docs/capabilities ([#635](https://github.com/honua-io/honua-sdk-dotnet/issues/635)) ([c158dc4](https://github.com/honua-io/honua-sdk-dotnet/commit/c158dc46c0588a983410588817775de1cb469e98))
+
+
+### Documentation
+
+* **sdk:** add 6.0.0 breaking-change migration notes ([#643](https://github.com/honua-io/honua-sdk-dotnet/issues/643)) ([5cf42f8](https://github.com/honua-io/honua-sdk-dotnet/commit/5cf42f8e8bfd18ba41f73b3f848c93a9547ea37c))
+
 ## [5.4.1](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.4.0...dotnet-sdk-v5.4.1) (2026-11-30)
 
 

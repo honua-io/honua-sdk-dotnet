@@ -134,13 +134,13 @@
       "honua.sdk.cli": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Field": "[5.4.1, )"
+          "Honua.Sdk.Field": "[6.0.0, )"
         }
       },
       "honua.sdk.field": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.4.1, )"
+          "Honua.Sdk.Abstractions": "[6.0.0, )"
         }
       }
     }

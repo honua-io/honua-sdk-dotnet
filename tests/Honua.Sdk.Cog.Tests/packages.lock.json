@@ -291,8 +291,8 @@
       "honua.sdk.cog": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.4.1, )",
-          "Honua.Sdk.Coverages": "[5.4.1, )",
+          "Honua.Sdk.Abstractions": "[6.0.0, )",
+          "Honua.Sdk.Coverages": "[6.0.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -300,7 +300,7 @@
       "honua.sdk.coverages": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Honua.Sdk.Abstractions": "[6.0.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
