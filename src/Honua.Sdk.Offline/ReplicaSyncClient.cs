@@ -14,7 +14,7 @@ namespace Honua.Sdk.Offline;
 /// FeatureServer replica sync endpoints (<c>createReplica</c>, <c>extractChanges</c>,
 /// <c>synchronizeReplica</c>, <c>unRegisterReplica</c>).
 /// </summary>
-public sealed class ReplicaSyncClient : IReplicaSyncClient
+public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpdateClient
 {
     /// <summary>Default maximum response body size buffered by <see cref="ReplicaSyncClient"/> (64 MiB).</summary>
     public const long DefaultMaxResponseBytes = 64L * 1024 * 1024;

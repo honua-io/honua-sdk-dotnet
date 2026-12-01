@@ -88,6 +88,28 @@ also exposes this metadata; after applying an extract, pass its delivered
 generation to synchronization and apply that synchronization's changes too,
 since remote edits may arrive between the two requests.
 
+## Upload an offline update for manual review
+
+For an existing downloaded feature, submit its numeric object ID and edits using
+the same replica that downloaded it. Persist a unique upload key with the
+queued edit and reuse it when retrying that exact payload.
+
+```csharp
+IReplicaUpdateClient uploader = new ReplicaSyncClient(httpClient);
+var result = await uploader.UploadUpdateAsync(new ReplicaUpdateRequest
+{
+    ServiceId = serviceId,
+    ReplicaId = replicaId,
+    LayerId = layerId,
+    UploadId = persistedUploadId,
+    Feature = editedFeature,
+}, cancellationToken);
+```
+
+A null `ConflictId` confirms the server applied the edit. Persist a returned
+conflict ID for manual review. Keep the edit queued after an ambiguous response
+or transport failure so it can be retried with the original key.
+
 ## Documentation
 
 - [Quickstart](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/quickstart.md)

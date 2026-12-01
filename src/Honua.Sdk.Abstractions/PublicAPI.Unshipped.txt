@@ -1,1 +1,18 @@
 #nullable enable
+Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient
+Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient.UploadUpdateAsync(Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ReplicaUpdateResult!>!
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.Feature.get -> Honua.Sdk.Abstractions.Features.FeatureEditFeature!
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.Feature.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.LayerId.get -> int
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.LayerId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ReplicaId.get -> string!
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ReplicaId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ReplicaUpdateRequest() -> void
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ServiceId.get -> string!
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.ServiceId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.UploadId.get -> string!
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.UploadId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateResult
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateResult.ConflictId.get -> string?
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateResult.ReplicaUpdateResult(string? conflictId) -> void
