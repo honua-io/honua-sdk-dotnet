@@ -49,29 +49,7 @@ internal static class PrintingRequestHelpers
         };
 
     internal static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
-    {
-        try
-        {
-            var parsed = JsonSerializer.Deserialize(body, typeInfo);
-            if (parsed is not null)
-            {
-                return parsed;
-            }
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaFeatureServerException(
-                HttpStatusCode.InternalServerError,
-                $"PrintingTools returned invalid JSON for {label}.",
-                body,
-                ex);
-        }
-
-        throw new HonuaFeatureServerException(
-            HttpStatusCode.InternalServerError,
-            $"PrintingTools returned an empty JSON payload for {label}.",
-            body);
-    }
+        => GeoServicesHttp.DeserializeOrThrow(body, typeInfo, $"PrintingTools {label}");
 
     internal static PrintJobPollOptions ValidatePollOptions(PrintJobPollOptions? pollOptions)
     {

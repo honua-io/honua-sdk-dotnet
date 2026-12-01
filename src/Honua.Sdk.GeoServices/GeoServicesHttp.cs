@@ -3,7 +3,9 @@
 
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 
 namespace Honua.Sdk.GeoServices;
@@ -42,6 +44,61 @@ internal static class GeoServicesHttp
     }
 
     internal static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
+
+    internal static Uri ResolveRequestUri(Uri? baseAddress, string relativePath)
+    {
+        if (baseAddress is null)
+        {
+            return new Uri(relativePath, UriKind.RelativeOrAbsolute);
+        }
+
+        var prefix = baseAddress.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        return new Uri($"{prefix}/{relativePath.TrimStart('/')}", UriKind.Absolute);
+    }
+
+    internal static string BuildServicePath(string serviceId, string serviceType)
+    {
+        if (string.IsNullOrWhiteSpace(serviceId))
+        {
+            throw new ArgumentException("Service identifier is required.", nameof(serviceId));
+        }
+
+        var segments = serviceId.Trim().Trim('/').Split('/');
+        if (!HonuaFeatureServerClient.AreValidServiceIdSegments(segments))
+        {
+            throw new ArgumentException(
+                "A service id must be one or more non-empty folder/name segments without '.' or '..'.",
+                nameof(serviceId));
+        }
+
+        var escaped = string.Join('/', segments.Select(Uri.EscapeDataString));
+        return $"rest/services/{escaped}/{serviceType}";
+    }
+
+    internal static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string contextLabel)
+    {
+        try
+        {
+            var parsed = JsonSerializer.Deserialize(body, typeInfo);
+            if (parsed is not null)
+            {
+                return parsed;
+            }
+        }
+        catch (JsonException ex)
+        {
+            throw new HonuaFeatureServerException(
+                HttpStatusCode.InternalServerError,
+                $"Invalid JSON returned for {contextLabel}.",
+                body,
+                ex);
+        }
+
+        throw new HonuaFeatureServerException(
+            HttpStatusCode.InternalServerError,
+            $"Empty JSON payload returned for {contextLabel}.",
+            body);
+    }
 
     private static readonly HashSet<string> SensitiveQueryParameters = new(StringComparer.OrdinalIgnoreCase)
     {
