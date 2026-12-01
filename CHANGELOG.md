@@ -2,6 +2,13 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [6.0.1](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.0.0...dotnet-sdk-v6.0.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **release:** update publish smoke test for 6.0 QueryFeaturesRequest ([#645](https://github.com/honua-io/honua-sdk-dotnet/issues/645)) ([c58cd7c](https://github.com/honua-io/honua-sdk-dotnet/commit/c58cd7c055b295c8f81114403f912b51270db7c4))
+
 ## [6.0.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v5.4.1...dotnet-sdk-v6.0.0) (2026-12-01)
 
 
