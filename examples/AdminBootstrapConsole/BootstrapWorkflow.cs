@@ -266,9 +266,9 @@ public sealed class BootstrapWorkflow(
             ServiceId = layer.ServiceName,
             LayerId = layer.LayerId,
             Where = "1=1",
-            OutFields = verificationFields,
-            ReturnGeometry = false,
-            ResultRecordCount = 3,
+            Fields = verificationFields,
+            IncludeGeometry = false,
+            Limit = 3,
             OrderBy = verificationFields[0]
         }, cancellationToken);
 

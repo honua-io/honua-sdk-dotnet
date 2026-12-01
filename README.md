@@ -178,8 +178,8 @@ var response = await grpc.QueryFeaturesAsync(new QueryFeaturesRequest
     ServiceId         = Env("HONUA_SERVICE_ID"),
     LayerId           = int.Parse(Env("HONUA_LAYER_ID")),
     Where             = "1=1",   // or a filter on your own fields, e.g. "status = 'open'"
-    ReturnGeometry    = true,
-    ResultRecordCount = 10,
+    IncludeGeometry   = true,
+    Limit             = 10,
 });
 
 foreach (var feature in response.Features)

@@ -1,4 +1,36 @@
 #nullable enable
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions.BearerTokenProvider.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.QueryH3Async(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
 Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.QueryH3Async(string! collectionId, int resolution, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
 Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.QueryH3Async(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
@@ -37,24 +69,8 @@ Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient.StreamCapabilities.get 
 Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient.SubscribeAsync(Honua.Sdk.Abstractions.Features.FeatureStreamSubscribeRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.Abstractions.Features.FeatureStreamEvent!>!
 Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient.UnsubscribeAsync(Honua.Sdk.Abstractions.Features.FeatureStreamUnsubscribeRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.ApiKey.get -> string?
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.ApiKey.set -> void
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AuthenticationScopes.set -> void
 Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AutoReconnect.get -> bool
 Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.AutoReconnect.set -> void
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.BearerToken.get -> string?
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.BearerToken.set -> void
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.HeartbeatTimeout.get -> System.TimeSpan
 Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.HeartbeatTimeout.set -> void
 Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.HonuaFeatureStreamClientOptions() -> void
@@ -91,22 +107,6 @@ Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient.HonuaTemporalClient(System.Ne
 Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient.PlanRollbackAsync(string! serviceId, int layerId, Honua.Sdk.OgcFeatures.Temporal.Models.TemporalRollbackPlanRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Temporal.Models.TemporalRollbackPlan!>!
 Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient.QueryAsOfAsync(string! serviceId, int layerId, Honua.Sdk.OgcFeatures.Temporal.Models.TemporalAsOfRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Temporal.Models.TemporalAsOfResult!>!
 Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.AccessTokenProvider.set -> void
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.ApiKey.get -> string?
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.ApiKey.set -> void
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.ApiKeyProvider.set -> void
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.AuthenticationAudience.get -> string?
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.AuthenticationAudience.set -> void
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.AuthenticationDiagnostics.set -> void
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.AuthenticationScopes.set -> void
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.BearerToken.get -> string?
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.BearerToken.set -> void
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
-Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions.HonuaTemporalClientOptions() -> void
 Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient
 Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient.DiffAsync(string! serviceId, int layerId, Honua.Sdk.OgcFeatures.Temporal.Models.TemporalDiffRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Temporal.Models.TemporalDiffResult!>!

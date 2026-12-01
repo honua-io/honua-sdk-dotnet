@@ -433,7 +433,7 @@ public sealed class SourceFacadeTests
         Assert.DoesNotContain(FeatureCapabilities.Query, source.Capabilities);
         Assert.Contains(FeatureCapabilities.QueryObjectIds, source.Capabilities);
         Assert.NotNull(capturedRequest);
-        Assert.False(capturedRequest.ReturnGeometry);
+        Assert.False(capturedRequest.IncludeGeometry);
         Assert.Equal(10, capturedRequest.Limit);
         Assert.Equal(["parcels.1", "parcels.2"], ids);
     }

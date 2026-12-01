@@ -75,8 +75,8 @@ public sealed record OfflineSourceDescriptor
             Source = Source.ToFeatureSource(),
             Filter = Where,
             FilterLanguage = FilterLanguage,
-            OutFields = OutFields.Count == 0 ? null : OutFields,
-            ReturnGeometry = ReturnGeometry,
+            Fields = OutFields.Count == 0 ? null : OutFields,
+            IncludeGeometry = ReturnGeometry,
             Limit = CalculateInitialLimit(),
             Bbox = Extent,
         };

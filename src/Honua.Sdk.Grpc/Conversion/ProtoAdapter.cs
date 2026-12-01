@@ -25,9 +25,9 @@ internal static partial class ProtoAdapter
             ServiceId = request.ServiceId,
             LayerId = request.LayerId,
             Where = request.Where ?? "1=1",
-            ReturnGeometry = request.ReturnGeometry,
-            ResultOffsetLong = request.ResultOffset,
-            ResultRecordCountLong = request.ResultRecordCount ?? 0,
+            ReturnGeometry = request.IncludeGeometry,
+            ResultOffsetLong = request.Offset,
+            ResultRecordCountLong = request.Limit ?? 0,
             OrderBy = request.OrderBy ?? string.Empty,
             ReturnDistinct = request.ReturnDistinct,
             ReturnCountOnly = request.ReturnCountOnly,
@@ -40,9 +40,9 @@ internal static partial class ProtoAdapter
             UsePackedCoordinates = request.UsePackedCoordinates,
         };
 
-        if (request.ObjectIds is not null)
+        if (request.Ids is not null)
         {
-            proto.ObjectIds.AddRange(request.ObjectIds);
+            proto.ObjectIds.AddRange(request.Ids);
         }
 
         if (request.GlobalIds is not null)
@@ -50,14 +50,14 @@ internal static partial class ProtoAdapter
             proto.GlobalIds.AddRange(request.GlobalIds);
         }
 
-        if (request.OutFields is not null)
+        if (request.Fields is not null)
         {
-            proto.OutFields.AddRange(request.OutFields);
+            proto.OutFields.AddRange(request.Fields);
         }
 
-        if (request.OutSr is not null)
+        if (request.OutputCrs is not null)
         {
-            proto.OutSr = ToProtoSpatialReference(request.OutSr);
+            proto.OutSr = ToProtoSpatialReference(request.OutputCrs);
         }
 
         if (request.OutStatistics is not null)

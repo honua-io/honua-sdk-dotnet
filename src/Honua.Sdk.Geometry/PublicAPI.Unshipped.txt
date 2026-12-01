@@ -1,1 +1,40 @@
 #nullable enable
+*REMOVED*Honua.Sdk.Geometry.GrpcGeometryConverter
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding.CoordinateMessages = 0 -> Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding.PackedOrdinates = 1 -> Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding.QuantizedDelta = 2 -> Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.<Clone>$() -> Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions!
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.CoordinateTransform.get -> Geospatial.V1.CoordinateTransform?
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.CoordinateTransform.init -> void
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.Equals(Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions? other) -> bool
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.GeometryFactory.get -> NetTopologySuite.Geometries.GeometryFactory?
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.GeometryFactory.init -> void
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.HonuaGrpcGeometryReadOptions() -> void
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.SpatialReference.get -> Honua.Sdk.Geometry.HonuaSpatialReference?
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.SpatialReference.init -> void
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.<Clone>$() -> Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions!
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.CoordinateEncoding.get -> Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.CoordinateEncoding.init -> void
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.CoordinateTransform.get -> Geospatial.V1.CoordinateTransform?
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.CoordinateTransform.init -> void
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.Equals(Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions? other) -> bool
+*REMOVED*Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.HonuaGrpcGeometryWriteOptions() -> void
+*REMOVED*override Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.Equals(object? obj) -> bool
+*REMOVED*override Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.GetHashCode() -> int
+*REMOVED*override Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.ToString() -> string!
+*REMOVED*override Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.Equals(object? obj) -> bool
+*REMOVED*override Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.GetHashCode() -> int
+*REMOVED*override Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.ToString() -> string!
+*REMOVED*static Honua.Sdk.Geometry.GrpcGeometryConverter.ReadGeometry(Geospatial.V1.Geometry! geometry, Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions! options) -> NetTopologySuite.Geometries.Geometry!
+*REMOVED*static Honua.Sdk.Geometry.GrpcGeometryConverter.ReadGeometry(Geospatial.V1.Geometry! geometry, Honua.Sdk.Geometry.HonuaSpatialReference? spatialReference = null, NetTopologySuite.Geometries.GeometryFactory? geometryFactory = null) -> NetTopologySuite.Geometries.Geometry!
+*REMOVED*static Honua.Sdk.Geometry.GrpcGeometryConverter.ReadSpatialReference(Geospatial.V1.SpatialReference? spatialReference) -> Honua.Sdk.Geometry.HonuaSpatialReference?
+*REMOVED*static Honua.Sdk.Geometry.GrpcGeometryConverter.WriteGeometry(NetTopologySuite.Geometries.Geometry! geometry) -> Geospatial.V1.Geometry!
+*REMOVED*static Honua.Sdk.Geometry.GrpcGeometryConverter.WriteGeometry(NetTopologySuite.Geometries.Geometry! geometry, Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions! options) -> Geospatial.V1.Geometry!
+*REMOVED*static Honua.Sdk.Geometry.GrpcGeometryConverter.WriteSpatialReference(Honua.Sdk.Geometry.HonuaSpatialReference? spatialReference) -> Geospatial.V1.SpatialReference?
+*REMOVED*static Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.operator !=(Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions? left, Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions? right) -> bool
+*REMOVED*static Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions.operator ==(Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions? left, Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions? right) -> bool
+*REMOVED*static Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.operator !=(Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions? left, Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions? right) -> bool
+*REMOVED*static Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions.operator ==(Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions? left, Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions? right) -> bool

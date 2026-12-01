@@ -155,11 +155,11 @@ public static class RequestConverters
         return new FeatureServerQueryParams
         {
             Where = request.Where,
-            ObjectIds = request.ObjectIds,
-            OutFields = request.OutFields is { Count: > 0 } ? string.Join(',', request.OutFields) : "*",
-            ReturnGeometry = request.ReturnGeometry,
-            ResultOffset = request.ResultOffset,
-            ResultRecordCount = request.ResultRecordCount,
+            ObjectIds = request.Ids,
+            OutFields = request.Fields is { Count: > 0 } ? string.Join(',', request.Fields) : "*",
+            ReturnGeometry = request.IncludeGeometry,
+            ResultOffset = request.Offset,
+            ResultRecordCount = request.Limit,
             OrderByFields = request.OrderBy,
             ReturnDistinctValues = request.ReturnDistinct ? true : null,
             ReturnCountOnly = request.ReturnCountOnly ? true : null,

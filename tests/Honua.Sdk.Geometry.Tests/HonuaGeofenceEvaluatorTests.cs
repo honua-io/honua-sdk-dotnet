@@ -184,7 +184,7 @@ public sealed class HonuaGeofenceEvaluatorTests
             sourceQuery: new SourceQuery
             {
                 Where = "status = 'active'",
-                ReturnGeometry = true
+                IncludeGeometry = true
             });
         var evaluator = new HonuaGeofenceEvaluator([definition]);
 

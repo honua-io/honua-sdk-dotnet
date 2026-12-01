@@ -18,22 +18,22 @@ public sealed record QueryFeaturesRequest
     public string? Where { get; init; }
 
     /// <summary>Specific object IDs to return.</summary>
-    public IReadOnlyList<long>? ObjectIds { get; init; }
+    public IReadOnlyList<long>? Ids { get; init; }
 
     /// <summary>Fields to include in results.</summary>
-    public IReadOnlyList<string>? OutFields { get; init; }
+    public IReadOnlyList<string>? Fields { get; init; }
 
-    /// <summary>Whether to return geometry.</summary>
-    public bool ReturnGeometry { get; init; } = true;
+    /// <summary>Whether to include geometry in results.</summary>
+    public bool IncludeGeometry { get; init; } = true;
 
     /// <summary>Output spatial reference.</summary>
-    public SpatialReference? OutSr { get; init; }
+    public SpatialReference? OutputCrs { get; init; }
 
     /// <summary>Result offset for pagination.</summary>
-    public int ResultOffset { get; init; }
+    public int Offset { get; init; }
 
     /// <summary>Maximum number of records to return. <see langword="null"/> means the server default (typically unlimited within server policy).</summary>
-    public int? ResultRecordCount { get; init; }
+    public int? Limit { get; init; }
 
     /// <summary>Order by clause. <see langword="null"/> means the server default ordering.</summary>
     public string? OrderBy { get; init; }

@@ -25,14 +25,14 @@ internal static class HonuaSdkOptionsApplier
         => ApplyAuthenticated(target, source, source.GrpcBaseAddress ?? source.BaseAddress);
 
     internal static void Apply<TOptions>(TOptions target, HonuaSdkOptions source)
-        where TOptions : HonuaClientOptionsBase, IHonuaMutableAuthenticationOptions
+        where TOptions : HonuaAuthenticatedClientOptionsBase
         => ApplyAuthenticated(target, source);
 
     internal static void ApplyAuthenticated<TOptions>(
         TOptions target,
         HonuaSdkOptions source,
         Uri? baseAddressOverride = null)
-        where TOptions : HonuaClientOptionsBase, IHonuaMutableAuthenticationOptions
+        where TOptions : HonuaAuthenticatedClientOptionsBase
     {
         ApplyCommon(target, source, baseAddressOverride);
         target.ApiKey = source.ApiKey;

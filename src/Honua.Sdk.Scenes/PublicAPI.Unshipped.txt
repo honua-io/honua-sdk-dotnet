@@ -1,4 +1,20 @@
 #nullable enable
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Scenes.HonuaSceneClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Scenes.HonuaSceneAssetSession.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Microsoft.Extensions.DependencyInjection.HonuaScenesServiceCollectionExtensions
 static Microsoft.Extensions.DependencyInjection.HonuaScenesServiceCollectionExtensions.AddHonuaScenes(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Scenes.HonuaSceneClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

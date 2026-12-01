@@ -233,8 +233,8 @@ var response = await grpc.QueryFeaturesAsync(new QueryFeaturesRequest
     ServiceId = Env("HONUA_SERVICE_ID"),
     LayerId = int.Parse(Env("HONUA_LAYER_ID")),
     Where = "1=1",
-    ReturnGeometry = true,
-    ResultRecordCount = 5,
+    IncludeGeometry = true,
+    Limit = 5,
 });
 
 Console.WriteLine($"Returned {response.Features.Count} features (geometry type: {response.GeometryType})");

@@ -52,9 +52,8 @@ public sealed class AddHonuaTests
 
         using var provider = services.BuildServiceProvider();
 
-        // Defaults register the core query/edit/admin trio (Grpc, Admin,
-        // Geocoding, OgcFeatures, Wfs). Resolve each canonical interface to
-        // confirm DI wiring works end-to-end without any outbound calls.
+        // Defaults register the core native/OGC query/edit/admin clients
+        // (Grpc, Admin, Geocoding, OgcFeatures, Processes). WFS is opt-in (UseWfs = true).
         Assert.NotNull(provider.GetRequiredService<IHonuaGrpcClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaAdminClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaCatalogClient>());
@@ -62,7 +61,7 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaOgcFeaturesClient>());
         Assert.Null(provider.GetService<IHonuaOgcTilesClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaProcessesClient>());
-        Assert.NotNull(provider.GetRequiredService<IHonuaWfsClient>());
+        Assert.Null(provider.GetService<IHonuaWfsClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaSourceFactory>());
     }
 

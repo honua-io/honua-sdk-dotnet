@@ -811,7 +811,7 @@ public sealed class HonuaWfsClient :
                     Crs = request.Bbox.Crs
                 },
             ResourceId = BuildResourceId(request),
-            PropertyName = request.OutFields is { Count: > 0 } ? string.Join(",", request.OutFields) : null,
+            PropertyName = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
             SrsName = request.OutputCrs,
         };
     }

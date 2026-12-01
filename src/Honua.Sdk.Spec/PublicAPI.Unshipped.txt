@@ -1,4 +1,20 @@
 #nullable enable
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Spec.HonuaSpecClientOptions.BearerTokenProvider.set -> void
 Microsoft.Extensions.DependencyInjection.HonuaSpecServiceCollectionExtensions
 static Microsoft.Extensions.DependencyInjection.HonuaSpecServiceCollectionExtensions.AddHonuaSpec(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Spec.HonuaSpecClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaSpecServiceCollectionExtensions.AddHonuaSpec(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Spec.HonuaSpecClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

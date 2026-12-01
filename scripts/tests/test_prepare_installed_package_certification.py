@@ -206,6 +206,15 @@ class InstalledPackageCertificationTests(unittest.TestCase):
         self.assertEqual(config.count("<add key="), 1)
         self.assertNotIn("nuget.pkg.github.com", config)
 
+    def test_consumer_defines_pre_6_0_constant_only_for_pre_6_pins(self):
+        pre_6 = self._pins(sdkPackageVersion="2.2.0")
+        v6 = self._pins(sdkPackageVersion="6.0.0")
+        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+            pre_6_project = MODULE._write_consumer(Path(d1), pre_6).read_text(encoding="utf-8")
+            v6_project = MODULE._write_consumer(Path(d2), v6).read_text(encoding="utf-8")
+        self.assertIn("HONUA_SDK_PRE_6_0", pre_6_project)
+        self.assertNotIn("HONUA_SDK_PRE_6_0", v6_project)
+
     def test_installed_package_bytes_must_match_the_pinned_sha512(self):
         pins, sources = self._consistent()
         with tempfile.TemporaryDirectory() as directory:

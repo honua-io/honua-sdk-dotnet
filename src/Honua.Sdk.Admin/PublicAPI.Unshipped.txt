@@ -1,4 +1,20 @@
 #nullable enable
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Admin.HonuaAdminClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Admin.HonuaAdminClient.CancelExportJobAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportCancelResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.CancelImportJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportCancelResponse!>!
 Honua.Sdk.Admin.HonuaAdminClient.DownloadExportArtifactAsync(System.Uri! downloadUrl, long? maxDownloadBytes = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!

@@ -452,7 +452,6 @@
       "honua.sdk.geometry": {
         "type": "Project",
         "dependencies": {
-          "Geospatial.Grpc": "[1.6.0, )",
           "Honua.Sdk.Abstractions": "[5.4.1, )",
           "NetTopologySuite": "[2.6.0, )",
           "NetTopologySuite.IO.GeoJSON4STJ": "[4.0.0, )",
@@ -1003,7 +1002,6 @@
       "honua.sdk.geometry": {
         "type": "Project",
         "dependencies": {
-          "Geospatial.Grpc": "[1.6.0, )",
           "Honua.Sdk.Abstractions": "[5.4.1, )",
           "NetTopologySuite": "[2.6.0, )",
           "NetTopologySuite.IO.GeoJSON4STJ": "[4.0.0, )",

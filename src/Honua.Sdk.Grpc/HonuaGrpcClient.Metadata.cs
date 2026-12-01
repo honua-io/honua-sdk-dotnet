@@ -92,8 +92,8 @@ public sealed partial class HonuaGrpcClient
                 ServiceId = locator.ServiceId!,
                 LayerId = locator.LayerId!.Value,
                 Where = "1=1",
-                ReturnGeometry = false,
-                ResultRecordCount = 0,
+                IncludeGeometry = false,
+                Limit = 0,
             },
             cancellationToken).ConfigureAwait(false);
         var extentResponse = await QueryFeaturesAsync(
@@ -102,7 +102,7 @@ public sealed partial class HonuaGrpcClient
                 ServiceId = locator.ServiceId!,
                 LayerId = locator.LayerId!.Value,
                 Where = "1=1",
-                ReturnGeometry = false,
+                IncludeGeometry = false,
                 ReturnExtentOnly = true,
             },
             cancellationToken).ConfigureAwait(false);

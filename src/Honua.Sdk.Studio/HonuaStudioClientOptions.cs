@@ -8,48 +8,8 @@ namespace Honua.Sdk.Studio;
 /// <summary>
 /// Configuration options for the Honua Console Studio client.
 /// </summary>
-public sealed class HonuaStudioClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
+public sealed class HonuaStudioClientOptions : Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase
 {
-    /// <summary>
-    /// API key for authentication.
-    /// </summary>
-    public string? ApiKey { get; set; }
-
-    /// <summary>
-    /// Optional API key provider invoked before each request.
-    /// </summary>
-    public Func<CancellationToken, Task<string?>>? ApiKeyProvider { get; set; }
-
-    /// <summary>
-    /// Bearer token for authentication.
-    /// </summary>
-    public string? BearerToken { get; set; }
-
-    /// <summary>
-    /// Optional bearer token provider invoked before each request.
-    /// </summary>
-    public Func<CancellationToken, Task<string?>>? BearerTokenProvider { get; set; }
-
-    /// <summary>
-    /// Optional request-aware access token provider.
-    /// </summary>
-    public IHonuaAccessTokenProvider? AccessTokenProvider { get; set; }
-
-    /// <summary>
-    /// Default OAuth/OIDC scopes requested by the Studio client.
-    /// </summary>
-    public IReadOnlyList<string> AuthenticationScopes { get; set; } = Array.Empty<string>();
-
-    /// <summary>
-    /// Default OAuth/OIDC audience or resource requested by the Studio client.
-    /// </summary>
-    public string? AuthenticationAudience { get; set; }
-
-    /// <summary>
-    /// Optional sanitized authentication diagnostics callback.
-    /// </summary>
-    public HonuaAuthenticationDiagnosticHandler? AuthenticationDiagnostics { get; set; }
-
     internal static void ValidateBaseAddress(Uri? baseAddress)
         => Honua.Sdk.Abstractions.HonuaClientOptionsValidation.ValidateBaseAddress(baseAddress, "Honua Studio");
 

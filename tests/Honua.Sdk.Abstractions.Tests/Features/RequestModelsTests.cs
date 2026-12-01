@@ -20,11 +20,11 @@ public sealed class RequestModelsTests
         Assert.Equal("svc", request.ServiceId);
         Assert.Equal(0, request.LayerId);
         Assert.Null(request.Where);
-        Assert.Null(request.ObjectIds);
-        Assert.Null(request.OutFields);
-        Assert.True(request.ReturnGeometry);
-        Assert.Null(request.ResultOffset);
-        Assert.Null(request.ResultRecordCount);
+        Assert.Null(request.Ids);
+        Assert.Null(request.Fields);
+        Assert.True(request.IncludeGeometry);
+        Assert.Null(request.Offset);
+        Assert.Null(request.Limit);
         Assert.Null(request.OrderBy);
         Assert.False(request.ReturnDistinct);
         Assert.False(request.ReturnCountOnly);
@@ -44,11 +44,11 @@ public sealed class RequestModelsTests
             ServiceId = "catalog/parcels",
             LayerId = 4,
             Where = "name = 'foo'",
-            ObjectIds = objectIds,
-            OutFields = outFields,
-            ReturnGeometry = false,
-            ResultOffset = 50,
-            ResultRecordCount = 100,
+            Ids = objectIds,
+            Fields = outFields,
+            IncludeGeometry = false,
+            Offset = 50,
+            Limit = 100,
             OrderBy = "name ASC",
             ReturnDistinct = true,
             ReturnCountOnly = true,
@@ -60,11 +60,11 @@ public sealed class RequestModelsTests
         Assert.Equal("catalog/parcels", request.ServiceId);
         Assert.Equal(4, request.LayerId);
         Assert.Equal("name = 'foo'", request.Where);
-        Assert.Same(objectIds, request.ObjectIds);
-        Assert.Same(outFields, request.OutFields);
-        Assert.False(request.ReturnGeometry);
-        Assert.Equal(50, request.ResultOffset);
-        Assert.Equal(100, request.ResultRecordCount);
+        Assert.Same(objectIds, request.Ids);
+        Assert.Same(outFields, request.Fields);
+        Assert.False(request.IncludeGeometry);
+        Assert.Equal(50, request.Offset);
+        Assert.Equal(100, request.Limit);
         Assert.Equal("name ASC", request.OrderBy);
         Assert.True(request.ReturnDistinct);
         Assert.True(request.ReturnCountOnly);
@@ -90,7 +90,7 @@ public sealed class RequestModelsTests
         Assert.Null(request.AddsJson);
         Assert.Null(request.UpdatesJson);
         Assert.Null(request.DeletesCsv);
-        Assert.False(request.RollbackOnFailure);
+        Assert.True(request.RollbackOnFailure);
         Assert.False(request.ForceWrite);
         Assert.Equal("json", request.ResponseFormat);
     }

@@ -1,4 +1,20 @@
 #nullable enable
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Cog.HonuaCogClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Cog.HonuaCogSession.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Microsoft.Extensions.DependencyInjection.HonuaCogServiceCollectionExtensions
 static Microsoft.Extensions.DependencyInjection.HonuaCogServiceCollectionExtensions.AddHonuaCog(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Cog.HonuaCogClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

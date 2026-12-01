@@ -149,12 +149,8 @@ public sealed class HonuaSdkOptions
     /// </summary>
     public bool UseProcesses { get; set; } = true;
 
-    /// <summary>
-    /// When <c>true</c>, registers the WFS 2.0 client (<c>IHonuaWfsClient</c>).
-    /// The WFS surface ships inside the <c>Honua.Sdk.OgcFeatures</c> package
-    /// after the recent consolidation. Defaults to <c>true</c>.
-    /// </summary>
-    public bool UseWfs { get; set; } = true;
+    /// <summary>Registers the OGC WFS 2.0 interop client (<c>IHonuaWfsClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseWfs { get; set; }
 
     /// <summary>
     /// When <c>true</c>, registers the GeoServices FeatureServer client

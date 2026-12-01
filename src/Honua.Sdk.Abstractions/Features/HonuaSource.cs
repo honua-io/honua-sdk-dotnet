@@ -159,8 +159,8 @@ public sealed class HonuaSource : IHonuaSource
             FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.Grpc) ||
             FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.GeoServicesFeatureService);
         var objectIdQuery = query is null
-            ? new SourceQuery { ReturnGeometry = false, ReturnIdsOnly = useIdsOnlyMode ? true : null }
-            : query with { ReturnGeometry = false, ReturnIdsOnly = useIdsOnlyMode ? true : query.ReturnIdsOnly };
+            ? new SourceQuery { IncludeGeometry = false, ReturnIdsOnly = useIdsOnlyMode ? true : null }
+            : query with { IncludeGeometry = false, ReturnIdsOnly = useIdsOnlyMode ? true : query.ReturnIdsOnly };
         var request = BuildQueryRequest(objectIdQuery);
         var limit = query?.Limit;
         if (limit is <= 0)

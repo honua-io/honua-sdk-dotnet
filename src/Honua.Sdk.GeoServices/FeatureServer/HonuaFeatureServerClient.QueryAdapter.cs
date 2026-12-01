@@ -42,10 +42,10 @@ public sealed partial class HonuaFeatureServerClient
         var query = new FeatureServerQueryParams
         {
             Where = request.Filter,
-            OutFields = request.OutFields is { Count: > 0 } ? string.Join(",", request.OutFields) : null,
+            OutFields = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
             ObjectIds = ResolveObjectIds(request),
             OrderByFields = request.OrderBy,
-            ReturnGeometry = request.ReturnGeometry,
+            ReturnGeometry = request.IncludeGeometry,
             ResultOffset = request.Offset,
             ResultRecordCount = request.Limit,
             Time = BuildFeatureServerTime(request.TimeFilter),

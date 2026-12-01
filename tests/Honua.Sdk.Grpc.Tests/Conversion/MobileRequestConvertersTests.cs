@@ -19,11 +19,11 @@ public class MobileRequestConvertersTests
             ServiceId = "svc",
             LayerId = 3,
             Where = "STATUS='Open'",
-            ObjectIds = [1L, 2L, 3L],
-            OutFields = ["NAME", "STATUS"],
-            ReturnGeometry = false,
-            ResultOffset = 50,
-            ResultRecordCount = 100,
+            Ids = [1L, 2L, 3L],
+            Fields = ["NAME", "STATUS"],
+            IncludeGeometry = false,
+            Offset = 50,
+            Limit = 100,
             OrderBy = "NAME ASC",
             ReturnDistinct = true,
             ReturnCountOnly = true,
@@ -36,11 +36,11 @@ public class MobileRequestConvertersTests
         Assert.Equal("svc", grpc.ServiceId);
         Assert.Equal(3, grpc.LayerId);
         Assert.Equal("STATUS='Open'", grpc.Where);
-        Assert.Equal([1L, 2L, 3L], grpc.ObjectIds);
-        Assert.Equal(["NAME", "STATUS"], grpc.OutFields);
-        Assert.False(grpc.ReturnGeometry);
-        Assert.Equal(50, grpc.ResultOffset);
-        Assert.Equal(100, grpc.ResultRecordCount);
+        Assert.Equal([1L, 2L, 3L], grpc.Ids);
+        Assert.Equal(["NAME", "STATUS"], grpc.Fields);
+        Assert.False(grpc.IncludeGeometry);
+        Assert.Equal(50, grpc.Offset);
+        Assert.Equal(100, grpc.Limit);
         Assert.Equal("NAME ASC", grpc.OrderBy);
         Assert.True(grpc.ReturnDistinct);
         Assert.True(grpc.ReturnCountOnly);
@@ -55,10 +55,10 @@ public class MobileRequestConvertersTests
 
         var grpc = MobileRequestConverters.ToGrpcQueryRequest(request);
 
-        Assert.Equal(0, grpc.ResultOffset);
-        Assert.Null(grpc.ResultRecordCount);
+        Assert.Equal(0, grpc.Offset);
+        Assert.Null(grpc.Limit);
         Assert.Null(grpc.OrderBy);
-        Assert.True(grpc.ReturnGeometry);
+        Assert.True(grpc.IncludeGeometry);
     }
 
     [Fact]
