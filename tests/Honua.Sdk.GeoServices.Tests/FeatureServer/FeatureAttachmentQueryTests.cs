@@ -84,6 +84,54 @@ public sealed class FeatureAttachmentQueryTests
         Assert.Equal([(42L, 1L), (42L, 2L), (43L, 1L)], attachments.Select(info => (info.ParentObjectId, info.AttachmentId)));
     }
 
+    [Fact]
+    public async Task MixedRowsFillMissingFieldsAndPreserveExplicitGroupedValues()
+    {
+        const string body = """
+            {
+              "attachmentGroups":[{"parentObjectId":42,"attachmentInfos":[
+                {"id":1,"name":"group.jpg","size":0},{"id":2}]}],
+              "attachmentInfos":[
+                {"id":1,"name":"flat.jpg","size":31,"contentType":"image/jpeg","globalId":"first","url":"photo/1","keywords":"survey"},
+                {"id":2,"name":"second.jpg","size":"8"},
+                {"id":1,"parentObjectId":43,"name":"other.jpg","size":17}]
+            }
+            """;
+        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(body)));
+
+        var result = await client.QueryAttachmentsAsync(Request);
+
+        Assert.Collection(result, first =>
+        {
+            Assert.Equal("group.jpg", first.Name);
+            Assert.Equal(0, first.Size);
+            Assert.Equal("image/jpeg", first.ContentType);
+            Assert.Equal("first", first.GlobalId);
+            Assert.Equal("survey", first.Keywords);
+            Assert.Equal(new Uri("photo/1", UriKind.Relative), first.Url);
+        }, second =>
+        {
+            Assert.Equal("second.jpg", second.Name);
+            Assert.Equal(8, second.Size);
+        }, other =>
+        {
+            Assert.Equal(43, other.ParentObjectId);
+            Assert.Equal("other.jpg", other.Name);
+            Assert.Equal(17, other.Size);
+        });
+    }
+
+    [Fact]
+    public async Task RowsWithoutAnIdentityStaySeparateFromEachOtherAndFromZero()
+    {
+        const string body = """{"attachmentInfos":[{"name":"unknown"},{"id":0,"name":"zero"},{"name":"also unknown"}]}""";
+        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(body)));
+
+        var result = await client.QueryAttachmentsAsync(Request);
+
+        Assert.Equal(["unknown", "zero", "also unknown"], result.Select(info => info.Name));
+    }
+
     [Theory]
     [InlineData(null, "/gateway/rest/services/Utilities/Water/FeatureServer/3/queryAttachments")]
     [InlineData("https://example.org/", "/rest/services/Utilities/Water/FeatureServer/3/queryAttachments")]
@@ -93,7 +141,8 @@ public sealed class FeatureAttachmentQueryTests
         {
             Assert.Equal(expectedPath, request.RequestUri!.AbsolutePath);
             return Task.FromResult(TestHelpers.CreateRawJsonResponse("{}"));
-        })) { BaseAddress = new Uri("https://example.org/gateway/") };
+        }))
+        { BaseAddress = new Uri("https://example.org/gateway/") };
         var client = new HonuaFeatureServerClient(http, new HonuaFeatureServerClientOptions
         {
             RootAddress = rootAddress is null ? null : new Uri(rootAddress)
