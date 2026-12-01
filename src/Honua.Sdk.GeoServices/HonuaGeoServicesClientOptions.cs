@@ -8,7 +8,7 @@ namespace Honua.Sdk.GeoServices;
 /// <summary>
 /// Configuration options shared by the FeatureServer and OGC Features clients.
 /// </summary>
-public sealed class HonuaGeoServicesClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaGeoServicesClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.

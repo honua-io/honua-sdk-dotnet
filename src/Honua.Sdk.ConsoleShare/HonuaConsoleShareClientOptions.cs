@@ -8,7 +8,7 @@ namespace Honua.Sdk.ConsoleShare;
 /// <summary>
 /// Configuration options for the Honua Console Share client.
 /// </summary>
-public sealed class HonuaConsoleShareClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaConsoleShareClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.

@@ -9,6 +9,7 @@ using Honua.Sdk.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
+using Polly;
 using Polly.Timeout;
 
 namespace Honua.Sdk.Internal.Http;
@@ -33,11 +34,10 @@ internal static class HonuaRestHttpClientRegistration
     {
         ArgumentNullException.ThrowIfNull(httpBuilder);
         ArgumentNullException.ThrowIfNull(snapshot);
-        httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
-            (sp.GetService<IOptions<TOptions>>()?.Value.PrimaryHttpMessageHandlerFactory
-                ?? snapshot.PrimaryHttpMessageHandlerFactory
-                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler)());
-        return ConfigureTelemetryAndResilience(httpBuilder, snapshot, configureRetry);
+        return ConfigureRestTransport(
+            httpBuilder,
+            sp => (IHonuaClientOptions?)sp.GetService<IOptions<TOptions>>()?.Value ?? snapshot,
+            configureRetry);
     }
 
     public static IHttpClientBuilder ConfigureNamedHonuaRestHttpClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
@@ -48,11 +48,10 @@ internal static class HonuaRestHttpClientRegistration
     {
         ArgumentNullException.ThrowIfNull(httpBuilder);
         ArgumentNullException.ThrowIfNull(registration.Snapshot);
-        httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
-            (sp.GetService<IOptionsMonitor<TOptions>>()?.Get(optionsName).PrimaryHttpMessageHandlerFactory
-                ?? registration.Snapshot.PrimaryHttpMessageHandlerFactory
-                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler)());
-        return ConfigureTelemetryAndResilience(httpBuilder, registration.Snapshot, registration.ConfigureRetry);
+        return ConfigureRestTransport(
+            httpBuilder,
+            sp => (IHonuaClientOptions?)sp.GetService<IOptionsMonitor<TOptions>>()?.Get(optionsName) ?? registration.Snapshot,
+            registration.ConfigureRetry);
     }
 
     internal static readonly HttpRequestOptionsKey<bool> BypassAttemptResponseTimeoutKey =
@@ -83,77 +82,73 @@ internal static class HonuaRestHttpClientRegistration
     {
         ArgumentNullException.ThrowIfNull(httpBuilder);
         ArgumentNullException.ThrowIfNull(options);
-
-        if (options.PrimaryHttpMessageHandlerFactory is { } primaryHandlerFactory)
-        {
-            httpBuilder.ConfigurePrimaryHttpMessageHandler(primaryHandlerFactory);
-        }
-        else
-        {
-            // Disable auto-redirect by default so the custom X-API-Key header is
-            // never forwarded to an attacker-controlled 30x redirect target.
-            httpBuilder.ConfigurePrimaryHttpMessageHandler(
-                HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler);
-        }
-
-        return ConfigureTelemetryAndResilience(httpBuilder, options, configureRetry);
+        return ConfigureRestTransport(httpBuilder, _ => options, configureRetry);
     }
 
-    private static IHttpClientBuilder ConfigureTelemetryAndResilience(
+    private static IHttpClientBuilder ConfigureRestTransport(
         IHttpClientBuilder httpBuilder,
+        Func<IServiceProvider, IHonuaClientOptions> resolveOptions,
+        Action<HttpRetryStrategyOptions>? configureRetry)
+    {
+        httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
+            (resolveOptions(sp).PrimaryHttpMessageHandlerFactory
+                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler)());
+        httpBuilder.AddHttpMessageHandler(() => new HonuaTelemetryHandler());
+        httpBuilder.AddHttpMessageHandler(() => new HonuaTransportExceptionHandler());
+        httpBuilder.AddResilienceHandler("honua-standard", (builder, context) =>
+        {
+            var effective = resolveOptions(context.ServiceProvider);
+            if (!effective.EnableRetry)
+            {
+                return;
+            }
+
+            ConfigureResilienceStrategies(builder, effective, configureRetry);
+        });
+        httpBuilder.AddHttpMessageHandler(sp =>
+        {
+            var effective = resolveOptions(sp);
+            var timeout = effective.EnableRetry
+                ? HonuaResilienceTimeouts.AttemptTimeout(effective.Timeout)
+                : Timeout.InfiniteTimeSpan;
+            return new HonuaAttemptResponseTimeoutHandler(timeout);
+        });
+        return httpBuilder;
+    }
+
+    private static void ConfigureResilienceStrategies(
+        ResiliencePipelineBuilder<HttpResponseMessage> builder,
         IHonuaClientOptions options,
         Action<HttpRetryStrategyOptions>? configureRetry)
     {
-        // Emit OpenTelemetry traces and metrics for each logical SDK HTTP call.
-        httpBuilder.AddHttpMessageHandler(() => new HonuaTelemetryHandler());
-
-        // Normalize failures without an HTTP response so callers can use the documented
-        // catch (HonuaException) boundary. Register this before the resilience pipeline
-        // so it is the outer handler: transient failures remain visible to Polly for
-        // retries, and the terminal failure is normalized for callers.
-        httpBuilder.AddHttpMessageHandler(() => new HonuaTransportExceptionHandler());
-
-        if (options.EnableRetry)
+        var retry = new HttpRetryStrategyOptions
         {
-            // 45% of Timeout by default: 45 seconds when Timeout is the default 100 seconds.
-            // Polly's attempt timeout ends when headers arrive, and HttpClient.Timeout is
-            // infinite while this pipeline is registered, so the same budget is applied to
-            // the response content below.
-            var attemptTimeout = HonuaResilienceTimeouts.AttemptTimeout(options.Timeout);
-            httpBuilder.AddStandardResilienceHandler(resilience =>
-            {
-                resilience.TotalRequestTimeout.Timeout = HonuaResilienceTimeouts.TotalRequestTimeout(options.Timeout);
-                resilience.AttemptTimeout.Timeout = attemptTimeout;
-                resilience.CircuitBreaker.SamplingDuration = HonuaResilienceTimeouts.SamplingDuration(options.Timeout);
-                resilience.CircuitBreaker.ShouldHandle = args => ValueTask.FromResult(
-                    !IsExplicitlyNonRetryable(args.Outcome.Result)
-                    && HttpClientResiliencePredicates.IsTransient(args.Outcome));
-                // The SDK option counts the initial send, while Polly counts only
-                // retries after that send. Convert the public total-attempt contract
-                // to Polly's retry-count contract so REST and gRPC behave alike.
-                resilience.Retry.MaxRetryAttempts = options.MaxRetryAttempts - 1;
-                resilience.Retry.UseJitter = true;
-
-                if (configureRetry is null)
-                {
-                    resilience.Retry.ShouldHandle = args => ValueTask.FromResult(
-                        !IsExplicitlyNonRetryable(args.Outcome.Result)
-                        && HttpClientResiliencePredicates.IsTransient(args.Outcome));
-                    resilience.Retry.DisableForUnsafeHttpMethods();
-                }
-                else
-                {
-                    configureRetry(resilience.Retry);
-                }
-            });
-
-            // Registered after the resilience handler so it runs inside each attempt,
-            // closest to the transport. The deadline starts with the attempt and stays
-            // with the response until the body is read or the response is disposed.
-            httpBuilder.AddHttpMessageHandler(() => new HonuaAttemptResponseTimeoutHandler(attemptTimeout));
+            MaxRetryAttempts = options.MaxRetryAttempts - 1,
+            UseJitter = true,
+        };
+        if (configureRetry is null)
+        {
+            retry.ShouldHandle = args => ValueTask.FromResult(
+                !IsExplicitlyNonRetryable(args.Outcome.Result)
+                && HttpClientResiliencePredicates.IsTransient(args.Outcome));
+            retry.DisableForUnsafeHttpMethods();
+        }
+        else
+        {
+            configureRetry(retry);
         }
 
-        return httpBuilder;
+        builder
+            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = HonuaResilienceTimeouts.TotalRequestTimeout(options.Timeout) })
+            .AddRetry(retry)
+            .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
+            {
+                SamplingDuration = HonuaResilienceTimeouts.SamplingDuration(options.Timeout),
+                ShouldHandle = args => ValueTask.FromResult(
+                    !IsExplicitlyNonRetryable(args.Outcome.Result)
+                    && HttpClientResiliencePredicates.IsTransient(args.Outcome)),
+            })
+            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = HonuaResilienceTimeouts.AttemptTimeout(options.Timeout) });
     }
 
     internal static bool IsExplicitlyNonRetryable(HttpResponseMessage? response)

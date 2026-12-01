@@ -7,19 +7,17 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.Internal.Http;
 
-internal readonly record struct HonuaBoundAuthOptions(
-    string? ApiKey,
-    string? BearerToken,
-    string? AuthenticationAudience,
-    IReadOnlyList<string>? AuthenticationScopes);
-
 internal readonly record struct HonuaNamedOptionsRegistration<TOptions>(
     Action<TOptions> Configure,
     Action<TOptions> Validate);
+
+internal sealed record HonuaOptionsSeed<TOptions>(string Name, TOptions Instance)
+    where TOptions : class;
 
 internal static class HonuaOptionsRegistration
 {
@@ -33,16 +31,7 @@ internal static class HonuaOptionsRegistration
         ArgumentNullException.ThrowIfNull(configure);
         ArgumentNullException.ThrowIfNull(validate);
 
-        var snapshot = new TOptions();
-        configure(snapshot);
-        validate(snapshot);
-
-        services.AddOptions<TOptions>()
-            .Configure(configure)
-            .Validate(options => TryValidate(options, validate), $"Invalid {typeof(TOptions).Name} configuration.")
-            .ValidateOnStart();
-
-        return snapshot;
+        return CaptureAndRegisterCore(services, Options.DefaultName, new HonuaNamedOptionsRegistration<TOptions>(configure, validate));
     }
 
     public static TOptions CaptureAndRegisterNamed<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
@@ -56,12 +45,22 @@ internal static class HonuaOptionsRegistration
         ArgumentNullException.ThrowIfNull(registration.Configure);
         ArgumentNullException.ThrowIfNull(registration.Validate);
 
+        return CaptureAndRegisterCore(services, name, registration);
+    }
+
+    private static TOptions CaptureAndRegisterCore<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
+        IServiceCollection services,
+        string name,
+        HonuaNamedOptionsRegistration<TOptions> registration)
+        where TOptions : class, new()
+    {
         var snapshot = new TOptions();
         registration.Configure(snapshot);
         registration.Validate(snapshot);
 
+        services.AddSingleton(new HonuaOptionsSeed<TOptions>(name, snapshot));
+        services.TryAddTransient<IOptionsFactory<TOptions>, HonuaSeededOptionsFactory<TOptions>>();
         services.AddOptions<TOptions>(name)
-            .Configure(registration.Configure)
             .Validate(options => TryValidate(options, registration.Validate), $"Invalid {typeof(TOptions).Name} configuration.")
             .ValidateOnStart();
 
@@ -86,7 +85,8 @@ internal static class HonuaOptionsRegistration
             sp => sp.GetService<IOptionsMonitor<TOptions>>()?.Get(optionsName).BaseAddress));
     }
 
-    public static HonuaBoundAuthOptions BindBaseOptions(IConfigurationSection section, HonuaClientOptionsBase target)
+    public static void BindAuthenticatedOptions<TOptions>(IConfigurationSection section, TOptions target)
+        where TOptions : HonuaClientOptionsBase, IHonuaMutableAuthenticationOptions
     {
         ArgumentNullException.ThrowIfNull(section);
         ArgumentNullException.ThrowIfNull(target);
@@ -96,11 +96,51 @@ internal static class HonuaOptionsRegistration
         TryReadBool(section, nameof(HonuaClientOptionsBase.EnableRetry), value => target.EnableRetry = value);
         TryReadInt(section, nameof(HonuaClientOptionsBase.MaxRetryAttempts), value => target.MaxRetryAttempts = value);
 
-        return new HonuaBoundAuthOptions(
-            ReadString(section, nameof(IHonuaAuthenticationOptions.ApiKey)),
-            ReadString(section, nameof(IHonuaAuthenticationOptions.BearerToken)),
-            ReadString(section, nameof(IHonuaAuthenticationOptions.AuthenticationAudience)),
-            ReadScopes(section));
+        if (ReadString(section, nameof(IHonuaAuthenticationOptions.ApiKey)) is { } apiKey)
+        {
+            target.ApiKey = apiKey;
+        }
+
+        if (ReadString(section, nameof(IHonuaAuthenticationOptions.BearerToken)) is { } bearerToken)
+        {
+            target.BearerToken = bearerToken;
+        }
+
+        if (ReadString(section, nameof(IHonuaAuthenticationOptions.AuthenticationAudience)) is { } audience)
+        {
+            target.AuthenticationAudience = audience;
+        }
+
+        if (ReadScopes(section) is { } scopes)
+        {
+            target.AuthenticationScopes = scopes;
+        }
+    }
+
+    private sealed class HonuaSeededOptionsFactory<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
+        IServiceProvider serviceProvider)
+        : OptionsFactory<TOptions>(
+            serviceProvider.GetServices<IConfigureOptions<TOptions>>(),
+            serviceProvider.GetServices<IPostConfigureOptions<TOptions>>(),
+            serviceProvider.GetServices<IValidateOptions<TOptions>>())
+        where TOptions : class
+    {
+        private readonly IEnumerable<HonuaOptionsSeed<TOptions>> _seeds =
+            serviceProvider.GetServices<HonuaOptionsSeed<TOptions>>();
+
+        protected override TOptions CreateInstance(string name)
+        {
+            TOptions? match = null;
+            foreach (var seed in _seeds)
+            {
+                if (string.Equals(seed.Name, name, StringComparison.Ordinal))
+                {
+                    match = seed.Instance;
+                }
+            }
+
+            return match ?? base.CreateInstance(name);
+        }
     }
 
     private static bool TryValidate<TOptions>(TOptions options, Action<TOptions> validate)

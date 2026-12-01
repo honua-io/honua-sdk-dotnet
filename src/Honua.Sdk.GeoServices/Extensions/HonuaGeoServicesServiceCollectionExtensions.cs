@@ -35,7 +35,7 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaFeatureServer(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -63,7 +63,7 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaRouting(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -91,7 +91,7 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaImageServer(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -119,7 +119,7 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaGeometryServer(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -147,28 +147,8 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaPortal(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
-    }
-
-    private static void BindConfiguration(IConfigurationSection section, HonuaGeoServicesClientOptions options)
-    {
-        var auth = HonuaOptionsRegistration.BindBaseOptions(section, options);
-        if (auth.ApiKey is not null) { options.ApiKey = auth.ApiKey; }
-        if (auth.BearerToken is not null) { options.BearerToken = auth.BearerToken; }
-        if (auth.AuthenticationAudience is not null) { options.AuthenticationAudience = auth.AuthenticationAudience; }
-        if (auth.AuthenticationScopes is not null) { options.AuthenticationScopes = auth.AuthenticationScopes; }
-    }
-
-    private static void BindConfiguration(IConfigurationSection section, HonuaPortalClientOptions options)
-    {
-        var auth = HonuaOptionsRegistration.BindBaseOptions(section, options);
-        if (auth.ApiKey is not null) { options.ApiKey = auth.ApiKey; }
-        if (auth.BearerToken is not null) { options.BearerToken = auth.BearerToken; }
-        if (auth.AuthenticationAudience is not null) { options.AuthenticationAudience = auth.AuthenticationAudience; }
-        if (auth.AuthenticationScopes is not null) { options.AuthenticationScopes = auth.AuthenticationScopes; }
-        var token = section[nameof(HonuaPortalClientOptions.Token)];
-        if (!string.IsNullOrWhiteSpace(token)) { options.Token = token; }
     }
 }

@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Net;
+using System.Text;
 using Honua.Sdk;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Scenes;
@@ -8,6 +10,7 @@ using Honua.Sdk.Cog;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.OgcFeatures.Tiles;
 using Honua.Sdk.Processes;
+using Honua.Sdk.Processes.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -95,5 +98,77 @@ public sealed class HonuaClientAndBuilderTests
         using var provider = services.BuildServiceProvider();
         Assert.NotNull(provider.GetRequiredService<IHonuaCogClient>());
         Assert.Equal("post-key", provider.GetRequiredService<IOptions<HonuaProcessesClientOptions>>().Value.ApiKey);
+    }
+
+    [Fact]
+    public void HonuaClient_CreateWithConfigureAction_EnablesCogByDefault()
+    {
+        using var client = HonuaClient.Create(o =>
+        {
+            o.BaseAddress = BaseUri;
+            o.EnableRetry = false;
+        });
+
+        Assert.NotNull(client.Cog);
+    }
+
+    [Fact]
+    public void AddHonuaProcesses_InvokesConfigureCallbackExactlyOnce()
+    {
+        var calls = 0;
+        var services = new ServiceCollection();
+        services.AddHonuaProcesses(o =>
+        {
+            calls++;
+            o.BaseAddress = BaseUri;
+            o.EnableRetry = false;
+        });
+
+        using var provider = services.BuildServiceProvider();
+        _ = provider.GetRequiredService<IOptions<HonuaProcessesClientOptions>>().Value;
+        _ = provider.GetRequiredService<IOptionsMonitor<HonuaProcessesClientOptions>>().CurrentValue;
+        _ = provider.GetRequiredService<IHonuaProcessesClient>();
+
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task AddHonuaProcesses_PostConfigureEnablingRetry_ActivatesResiliencePipeline()
+    {
+        var attempts = 0;
+        var services = new ServiceCollection();
+        services.AddHonuaProcesses(o =>
+        {
+            o.BaseAddress = BaseUri;
+            o.EnableRetry = false;
+            o.PrimaryHttpMessageHandlerFactory = () => new SequenceHandler(() =>
+            {
+                attempts++;
+                return attempts == 1
+                    ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                    : new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("""{"links":[]}""", Encoding.UTF8, "application/json"),
+                    };
+            });
+        });
+        services.PostConfigure<HonuaProcessesClientOptions>(o =>
+        {
+            o.EnableRetry = true;
+            o.MaxRetryAttempts = 3;
+            o.Timeout = TimeSpan.FromSeconds(15);
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IHonuaProcessesClient>();
+        _ = await client.GetLandingPageAsync();
+
+        Assert.Equal(2, attempts);
+    }
+
+    private sealed class SequenceHandler(Func<HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(responder());
     }
 }

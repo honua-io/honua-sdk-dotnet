@@ -8,7 +8,7 @@ namespace Honua.Sdk.Processes;
 /// <summary>
 /// Configuration options for the Honua OGC API Processes client.
 /// </summary>
-public sealed class HonuaProcessesClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaProcessesClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.

@@ -7,7 +7,7 @@ using Honua.Sdk.Abstractions.Authentication;
 namespace Honua.Sdk.Coverages;
 
 /// <summary>Shared authentication and transport options for coverage clients.</summary>
-public abstract class HonuaCoverageClientOptionsBase : HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public abstract class HonuaCoverageClientOptionsBase : HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>API key for authentication.</summary>
     public string? ApiKey { get; set; }

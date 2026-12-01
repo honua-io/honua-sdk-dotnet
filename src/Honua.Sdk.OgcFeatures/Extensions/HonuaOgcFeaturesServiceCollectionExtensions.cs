@@ -36,7 +36,7 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaOgcFeatures(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -64,7 +64,7 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaOgcTiles(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -92,26 +92,8 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaWfs(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
-    }
-
-    private static void BindConfiguration(IConfigurationSection section, HonuaOgcFeaturesClientOptions options)
-    {
-        var auth = HonuaOptionsRegistration.BindBaseOptions(section, options);
-        if (auth.ApiKey is not null) { options.ApiKey = auth.ApiKey; }
-        if (auth.BearerToken is not null) { options.BearerToken = auth.BearerToken; }
-        if (auth.AuthenticationAudience is not null) { options.AuthenticationAudience = auth.AuthenticationAudience; }
-        if (auth.AuthenticationScopes is not null) { options.AuthenticationScopes = auth.AuthenticationScopes; }
-    }
-
-    private static void BindConfiguration(IConfigurationSection section, HonuaWfsClientOptions options)
-    {
-        var auth = HonuaOptionsRegistration.BindBaseOptions(section, options);
-        if (auth.ApiKey is not null) { options.ApiKey = auth.ApiKey; }
-        if (auth.BearerToken is not null) { options.BearerToken = auth.BearerToken; }
-        if (auth.AuthenticationAudience is not null) { options.AuthenticationAudience = auth.AuthenticationAudience; }
-        if (auth.AuthenticationScopes is not null) { options.AuthenticationScopes = auth.AuthenticationScopes; }
     }
 }

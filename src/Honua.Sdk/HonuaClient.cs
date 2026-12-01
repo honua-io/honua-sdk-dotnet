@@ -55,40 +55,44 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(configure);
         var services = new ServiceCollection();
-        services.AddHonua(configure);
+        services.AddHonua(options =>
+        {
+            options.UseCog = true;
+            configure(options);
+        });
         return new HonuaClient(services.BuildServiceProvider());
     }
 
-    /// <inheritdoc />
+    /// <summary>Gets the protocol-agnostic feature source factory.</summary>
     public IHonuaSourceFactory Sources => GetInner().Sources;
 
-    /// <inheritdoc />
+    /// <summary>Gets the native gRPC client.</summary>
     public IHonuaGrpcClient Grpc => GetInner().Grpc;
 
-    /// <inheritdoc />
+    /// <summary>Gets the administrative control-plane client.</summary>
     public IHonuaAdminClient Admin => GetInner().Admin;
 
-    /// <inheritdoc />
+    /// <summary>Gets the unified catalog client.</summary>
     public IHonuaCatalogClient Catalog => GetInner().Catalog;
 
-    /// <inheritdoc />
+    /// <summary>Gets the OGC API - Processes client.</summary>
     public IHonuaProcessesClient Processes => GetInner().Processes;
 
-    /// <inheritdoc />
+    /// <summary>Gets the Cloud-Optimized GeoTIFF client.</summary>
     public IHonuaCogClient Cog => GetInner().Cog;
 
-    /// <inheritdoc />
+    /// <summary>Gets the OGC API - Features client.</summary>
     public IHonuaOgcFeaturesClient OgcFeatures => GetInner().OgcFeatures;
 
-    /// <inheritdoc />
+    /// <summary>Opens a feature layer using native gRPC by default or the specified protocol.</summary>
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
         => GetInner().Layer(serviceId, layerId, protocol);
 
-    /// <inheritdoc />
+    /// <summary>Opens an OGC API - Features collection source.</summary>
     public IHonuaSource Collection(string collectionId)
         => GetInner().Collection(collectionId);
 
-    /// <inheritdoc />
+    /// <summary>Opens a feature source from an explicit <see cref="SourceDescriptor"/>.</summary>
     public IHonuaSource FromDescriptor(SourceDescriptor descriptor)
         => GetInner().FromDescriptor(descriptor);
 

@@ -8,7 +8,7 @@ namespace Honua.Sdk.Admin;
 /// <summary>
 /// Configuration options for the Honua Admin client.
 /// </summary>
-public sealed class HonuaAdminClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaAdminClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for admin authentication.

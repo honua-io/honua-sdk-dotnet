@@ -34,7 +34,7 @@ public static class HonuaAdminServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaAdmin(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -62,7 +62,7 @@ public static class HonuaAdminServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaCatalog(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -90,17 +90,8 @@ public static class HonuaAdminServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaGeocoding(options =>
         {
-            BindConfiguration(configurationSection, options);
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);
         });
-    }
-
-    private static void BindConfiguration(IConfigurationSection section, HonuaAdminClientOptions options)
-    {
-        var auth = HonuaOptionsRegistration.BindBaseOptions(section, options);
-        if (auth.ApiKey is not null) { options.ApiKey = auth.ApiKey; }
-        if (auth.BearerToken is not null) { options.BearerToken = auth.BearerToken; }
-        if (auth.AuthenticationAudience is not null) { options.AuthenticationAudience = auth.AuthenticationAudience; }
-        if (auth.AuthenticationScopes is not null) { options.AuthenticationScopes = auth.AuthenticationScopes; }
     }
 }

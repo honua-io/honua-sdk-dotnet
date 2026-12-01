@@ -8,7 +8,7 @@ namespace Honua.Sdk.Catalogs.Stac;
 /// <summary>
 /// Configuration options for the STAC client.
 /// </summary>
-public sealed class HonuaStacClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaStacClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.
