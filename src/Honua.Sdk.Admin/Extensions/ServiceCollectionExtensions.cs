@@ -41,6 +41,8 @@ public static class ServiceCollectionExtensions
         .AddHttpMessageHandler(_ => new HonuaAdminAuthHandler(Options.Create(snapshot)));
         httpBuilder.AddTypedClient<IHonuaCatalogClient>(httpClient => new HonuaCatalogClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaAdminApiKeysClient>(httpClient => new HonuaAdminClient(httpClient));
+        httpBuilder.AddTypedClient<IHonuaAdminImportClient>(httpClient => new HonuaAdminClient(httpClient));
+        httpBuilder.AddTypedClient<IHonuaAdminExportClient>(httpClient => new HonuaAdminClient(httpClient));
 
         // Register each role-segregated sub-interface as a forwarding alias to
         // IHonuaAdminClient so consumers can inject the narrowest contract they

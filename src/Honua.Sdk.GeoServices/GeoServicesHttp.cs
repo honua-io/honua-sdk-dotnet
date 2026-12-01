@@ -267,6 +267,10 @@ internal static class GeoServicesHttp
         };
     }
 
+    internal static bool IsJsonMediaType(string? mediaType)
+        => string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase)
+           || string.Equals(mediaType, "application/problem+json", StringComparison.OrdinalIgnoreCase);
+
     // GeoServices error codes are their own code space (e.g. 4001); only 100-599 maps to an HTTP status.
     internal static HttpStatusCode MapErrorCodeToStatus(int errorCode, HttpStatusCode transportStatus)
         => errorCode is >= 100 and <= 599 ? (HttpStatusCode)errorCode : transportStatus;
