@@ -113,25 +113,14 @@ internal static class HonuaGrpcClientSupport
     public static bool HasCredentials(HonuaGrpcClientOptions options)
         => HonuaAuthenticationSupport.HasCredentialSource(options);
 
-    /// <summary>
-    /// Resolves the HTTP(S) address a preconfigured channel talks to without reflection.
-    /// <see cref="ChannelBase.Target"/> only exposes the authority, so the scheme comes from
-    /// <c>HonuaGrpcClientOptions.BaseAddress</c> when it names the same authority;
-    /// a loopback authority is accepted as local development HTTP.
-    /// </summary>
-    public static Uri ResolveChannelAddress(GrpcChannel channel, HonuaGrpcClientOptions options)
+    // GrpcChannel.Target exposes only the authority without a scheme, so preconfigured
+    // non-loopback channels cannot be verified as TLS without private reflection; fail closed.
+    public static Uri ResolveChannelAddress(GrpcChannel channel)
     {
         if (Uri.TryCreate(channel.Target, UriKind.Absolute, out var targetAddress) &&
             IsHttpOrHttps(targetAddress))
         {
             return targetAddress;
-        }
-
-        if (options.BaseAddress is { } declared &&
-            IsHttpOrHttps(declared) &&
-            string.Equals(declared.Authority, channel.Target, StringComparison.OrdinalIgnoreCase))
-        {
-            return declared;
         }
 
         if (Uri.TryCreate(Uri.UriSchemeHttp + Uri.SchemeDelimiter + channel.Target, UriKind.Absolute, out var loopback) &&
@@ -141,8 +130,8 @@ internal static class HonuaGrpcClientSupport
         }
 
         throw new Honua.Sdk.Abstractions.HonuaConfigurationException(
-            "Honua gRPC cannot verify the scheme of a preconfigured channel when credentials are configured. " +
-            "Set HonuaGrpcClientOptions.BaseAddress to the channel's HTTPS address (same host and port).");
+            "Refusing to send gRPC credentials over a preconfigured non-loopback GrpcChannel whose transport scheme cannot be verified without reflection. " +
+            "Use the IOptions<HonuaGrpcClientOptions> constructor so the SDK verifies HTTPS, or attach credentials directly via CallCredentials on the channel.");
     }
 
     private static bool IsHttpOrHttps(Uri uri)

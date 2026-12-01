@@ -22,6 +22,8 @@ internal sealed class CliArgumentException : Exception
     }
 }
 
+internal readonly record struct CliCommandContext(CliStreams Streams, HttpClient Client);
+
 internal static class HonuaCli
 {
     internal static async Task<int> RunAsync(string[] args)
@@ -33,36 +35,16 @@ internal static class HonuaCli
             AutomaticDecompression = System.Net.DecompressionMethods.None
         };
         using HttpClient client = new(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        return await RunAsync(args, Console.Out, Console.Error, client, CancellationToken.None).ConfigureAwait(false);
+        CliCommandContext context = new(new CliStreams(Console.Out, Console.Error), client);
+        return await RunAsync(args, context, CancellationToken.None).ConfigureAwait(false);
     }
 
     internal static async Task<int> RunAsync(
         string[] args,
-        TextWriter output,
-        TextWriter error,
-        HttpClient client,
+        CliCommandContext context,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            return await DispatchAsync(args, new CliStreams(output, error), client, cancellationToken).ConfigureAwait(false);
-        }
-#pragma warning disable CA1031 // CLI safety boundary: never leak an unexpected exception to process streams.
-        catch (Exception)
-        {
-            await error.WriteLineAsync("honua failed safely.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
-            return 1;
-        }
-#pragma warning restore CA1031
-    }
-
-    private static async Task<int> DispatchAsync(
-        string[] args,
-        CliStreams streams,
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        (TextWriter output, TextWriter error) = streams;
+        (TextWriter output, TextWriter error) = context.Streams;
         if (args.Length == 0 || args[0] is "--help" or "-h")
         {
             await output.WriteLineAsync(Usage().AsMemory(), cancellationToken).ConfigureAwait(false);
@@ -74,9 +56,9 @@ internal static class HonuaCli
         return args[0] switch
         {
             FormsCommand.Name => await FormsCommand.RunAsync(
-                args[1..], new FormsCommandContext(streams, client), cancellationToken).ConfigureAwait(false),
+                args[1..], new FormsCommandContext(context.Streams, context.Client), cancellationToken).ConfigureAwait(false),
             "doctor" => await RunDoctorSafelyAsync(
-                args[1..], new DoctorCommandContext(output, error, client), cancellationToken).ConfigureAwait(false),
+                args[1..], new DoctorCommandContext(output, error, context.Client), cancellationToken).ConfigureAwait(false),
             _ => await WriteUnknownCommandAsync(error).ConfigureAwait(false),
         };
     }
@@ -101,6 +83,11 @@ internal static class HonuaCli
             await context.Error.WriteLineAsync(exception.Message.AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 2;
         }
+        catch (Exception exception) when (IsHandledDoctorFailure(exception))
+        {
+            await context.Error.WriteLineAsync(DoctorFailedSafely.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+            return 1;
+        }
 #pragma warning disable CA1031 // CLI safety boundary: never leak an unexpected exception or raw input to process streams.
         catch (Exception)
         {
@@ -109,6 +96,10 @@ internal static class HonuaCli
         }
 #pragma warning restore CA1031
     }
+
+    private static bool IsHandledDoctorFailure(Exception exception)
+        => exception is DiagnosticSafetyException or HttpRequestException or IOException
+            or UnauthorizedAccessException or OperationCanceledException or JsonException;
 
     private const string DoctorFailedSafely = "honua doctor failed safely; no diagnostic artifact was written.";
 

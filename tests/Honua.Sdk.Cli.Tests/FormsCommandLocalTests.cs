@@ -121,15 +121,17 @@ public sealed class FormsCommandLocalTests : IDisposable
     }
 
     [Fact]
-    public async Task DispatchFailure_WithThrowingOutputWriter_DoesNotReportDoctorFailureText()
+    public async Task FormsHelpFailure_WithThrowingOutputWriter_ReportsFormsFailureNotDoctor()
     {
         using HttpClient client = new(_handler, disposeHandler: false);
-        StringWriter stderr = new();
+        using ThrowingTextWriter stdout = new();
+        using StringWriter stderr = new();
 
-        int exitCode = await HonuaCli.RunAsync(["forms"], new ThrowingTextWriter(), stderr, client);
+        CliCommandContext context = new(new CliStreams(stdout, stderr), client);
+        int exitCode = await HonuaCli.RunAsync(["forms"], context);
 
         Assert.Equal(1, exitCode);
-        Assert.Equal("honua failed safely.", stderr.ToString().Trim());
+        Assert.Equal("honua forms failed.", stderr.ToString().Trim());
         Assert.DoesNotContain("honua doctor", stderr.ToString(), StringComparison.Ordinal);
     }
 

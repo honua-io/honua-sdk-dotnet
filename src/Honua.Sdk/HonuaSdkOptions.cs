@@ -223,29 +223,7 @@ public sealed class HonuaSdkOptions
     /// <summary>Registers the OGC WCS 2.0 client (<c>IHonuaWcsClient</c>) and <c>IHonuaRasterDataClient</c>. Defaults to <c>false</c>.</summary>
     public bool UseWcs { get; set; }
 
-    /// <summary>
-    /// When <c>true</c>, registers the geoprocessing (GP) feature profile: the
-    /// unified <c>IHonuaFeatureGateway</c> plus the providers it needs so a GP tool
-    /// can read/write feature attachments and run temporal / grouped-statistics
-    /// queries regardless of the feature transport.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The workhorse gRPC <c>FeatureService</c> exposes attachment metadata and
-    /// signed-URL/upload/update/delete RPCs (but not direct streaming attachment
-    /// downloads via <c>DownloadAsync</c>) and has no provider-neutral time-filter or
-    /// <c>having</c> query contract, so a GP tool running over gRPC alone would hit
-    /// <see cref="NotSupportedException"/> on streaming attachment downloads or
-    /// temporal/statistical queries. Enabling this profile forces
-    /// <see cref="UseGeoServices"/> on (the GeoServices FeatureServer client backs
-    /// streaming attachment downloads and time/having queries) and registers
-    /// <c>IHonuaFeatureGateway</c>, which routes each operation to a capable provider.
-    /// </para>
-    /// <para>
-    /// Defaults to <c>false</c>. Setting it to <c>true</c> does not disable any other
-    /// module; it only adds the GeoServices provider and the gateway.
-    /// </para>
-    /// </remarks>
+    /// <summary>When <c>true</c>, registers the geoprocessing feature profile (<c>IHonuaFeatureGateway</c> plus GeoServices FeatureServer for streaming attachment downloads and time/having queries); defaults to <c>false</c>.</summary>
     public bool UseGeoprocessingProfile { get; set; }
 
     internal bool AnyModuleEnabled =>

@@ -165,11 +165,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>
-    /// Registers the Honua <c>/sharing/rest</c> Portal facade client with a scoped token holder and resilient FeatureServer handler.
-    /// The client is scoped like its token holder, so a signed-in token is shared within one scope and never captured by
-    /// longer-lived services; resolve <c>IHonuaPortalClient</c> from a scope (for example an ASP.NET Core request).
-    /// </summary>
+    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client as a scoped service matching its scoped token holder.</summary>
     public static IServiceCollection AddHonuaPortal(
         this IServiceCollection services,
         Action<HonuaPortalClientOptions> configure)

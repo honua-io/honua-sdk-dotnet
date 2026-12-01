@@ -998,49 +998,34 @@ public class HonuaGrpcClientTests
         using var channel = GrpcChannel.ForAddress("http://example.com:5000");
         var options = new HonuaGrpcClientOptions
         {
-            BaseAddress = new Uri("http://example.com:5000"),
             BearerTokenProvider = _ => Task.FromResult<string?>("my-token")
         };
 
         var ex = Assert.Throws<Honua.Sdk.Abstractions.HonuaConfigurationException>(() => new HonuaGrpcClient(channel, options));
-        Assert.Contains("Refusing to send gRPC credentials over an insecure connection", ex.Message);
+        Assert.Contains("Refusing to send gRPC credentials", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ChannelConstructor_WithCredentialsAndUndeclaredRemoteChannel_FailsClosed()
-    {
-        using var channel = GrpcChannel.ForAddress("https://example.com:5001");
-        var options = new HonuaGrpcClientOptions { ApiKey = "my-key" };
-
-        var ex = Assert.Throws<Honua.Sdk.Abstractions.HonuaConfigurationException>(() => new HonuaGrpcClient(channel, options));
-        Assert.Contains("BaseAddress", ex.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ChannelConstructor_WithCredentialsAndMismatchedDeclaredAuthority_FailsClosed()
+    public void ChannelConstructor_WithCredentialsAndSpoofedHttpsBaseAddress_StillFailsClosed()
     {
         using var channel = GrpcChannel.ForAddress("http://example.com:5000");
         var options = new HonuaGrpcClientOptions
         {
-            BaseAddress = new Uri("https://other.example.com:5000"),
+            BaseAddress = new Uri("https://example.com:5000"),
             ApiKey = "my-key"
         };
 
         Assert.Throws<Honua.Sdk.Abstractions.HonuaConfigurationException>(() => new HonuaGrpcClient(channel, options));
+        Assert.Throws<Honua.Sdk.Abstractions.HonuaConfigurationException>(() => new HonuaProcessGrpcClient(channel, options));
     }
 
     [Fact]
-    public void ChannelConstructor_WithCredentialsAndDeclaredHttpsAuthority_DoesNotThrow()
+    public void ChannelConstructor_WithoutOptionCredentialsAndRemoteHttpsChannel_DoesNotThrow()
     {
-        using var channel = GrpcChannel.ForAddress("https://example.com");
-        var options = new HonuaGrpcClientOptions
-        {
-            BaseAddress = new Uri("https://EXAMPLE.com:443/"),
-            ApiKey = "my-key"
-        };
+        using var channel = GrpcChannel.ForAddress("https://example.com:5001");
 
-        using var client = new HonuaGrpcClient(channel, options);
-        using var processClient = new HonuaProcessGrpcClient(channel, options);
+        using var client = new HonuaGrpcClient(channel);
+        using var processClient = new HonuaProcessGrpcClient(channel);
     }
 
     [Fact]

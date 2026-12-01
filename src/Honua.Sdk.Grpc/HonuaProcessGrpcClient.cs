@@ -55,9 +55,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
     }
 
     /// <summary>
-    /// Creates a process gRPC client using a preconfigured channel. When credentials are
-    /// configured for a non-loopback channel, set <c>HonuaGrpcClientOptions.BaseAddress</c>
-    /// to the channel's HTTPS address so the transport can be verified without reflection.
+    /// Creates a process gRPC client using a preconfigured channel.
     /// </summary>
     public HonuaProcessGrpcClient(GrpcChannel channel, HonuaGrpcClientOptions? options = null)
     {
@@ -67,7 +65,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         HonuaGrpcClientOptions.ValidateTimeout(opts.Timeout);
         if (HonuaGrpcClientSupport.HasCredentials(opts))
         {
-            HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, HonuaGrpcClientSupport.ResolveChannelAddress(channel, opts));
+            HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, HonuaGrpcClientSupport.ResolveChannelAddress(channel));
         }
 
         _client = new Proto.ProcessService.ProcessServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));

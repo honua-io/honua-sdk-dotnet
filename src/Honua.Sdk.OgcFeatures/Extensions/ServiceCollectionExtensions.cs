@@ -75,15 +75,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>
-    /// Registers the Honua OGC API Tiles client. The supplied <paramref name="configure"/>
-    /// delegate is invoked exactly once and always governs the tiles client's base address,
-    /// timeout, authentication, primary handler, and resilience pipeline, whether or not
-    /// <see cref="AddHonuaOgcFeatures"/> is also registered.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
+    /// <summary>Registers the Honua OGC API Tiles client using the supplied <paramref name="configure"/> delegate.</summary>
     public static IServiceCollection AddHonuaOgcTiles(
         this IServiceCollection services,
         Action<HonuaOgcFeaturesClientOptions> configure)
