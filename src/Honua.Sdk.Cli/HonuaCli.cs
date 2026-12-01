@@ -22,6 +22,8 @@ internal sealed class CliArgumentException : Exception
     }
 }
 
+internal readonly record struct CliCommandContext(CliStreams Streams, HttpClient Client);
+
 internal static class HonuaCli
 {
     internal static async Task<int> RunAsync(string[] args)
@@ -33,57 +35,75 @@ internal static class HonuaCli
             AutomaticDecompression = System.Net.DecompressionMethods.None
         };
         using HttpClient client = new(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        return await RunAsync(args, Console.Out, Console.Error, client, CancellationToken.None).ConfigureAwait(false);
+        CliCommandContext context = new(new CliStreams(Console.Out, Console.Error), client);
+        return await RunAsync(args, context, CancellationToken.None).ConfigureAwait(false);
     }
 
     internal static async Task<int> RunAsync(
         string[] args,
-        TextWriter output,
-        TextWriter error,
-        HttpClient client,
+        CliCommandContext context,
         CancellationToken cancellationToken = default)
+    {
+        (TextWriter output, TextWriter error) = context.Streams;
+        if (args.Length == 0 || args[0] is "--help" or "-h")
+        {
+            await output.WriteLineAsync(Usage().AsMemory(), cancellationToken).ConfigureAwait(false);
+            return args.Length == 0 ? 2 : 0;
+        }
+
+        // Each command owns its failure boundary, so a forms failure is never
+        // reported with doctor-specific text (and vice versa).
+        return args[0] switch
+        {
+            FormsCommand.Name => await FormsCommand.RunAsync(
+                args[1..], new FormsCommandContext(context.Streams, context.Client), cancellationToken).ConfigureAwait(false),
+            "doctor" => await RunDoctorSafelyAsync(
+                args[1..], new DoctorCommandContext(output, error, context.Client), cancellationToken).ConfigureAwait(false),
+            _ => await WriteUnknownCommandAsync(error).ConfigureAwait(false),
+        };
+    }
+
+    private static async Task<int> WriteUnknownCommandAsync(TextWriter error)
+    {
+        await error.WriteLineAsync("Unknown command. Use 'honua doctor' or 'honua forms'.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
+        return 2;
+    }
+
+    private static async Task<int> RunDoctorSafelyAsync(
+        string[] args,
+        DoctorCommandContext context,
+        CancellationToken cancellationToken)
     {
         try
         {
-            if (args.Length == 0 || args[0] is "--help" or "-h")
-            {
-                await output.WriteLineAsync(Usage().AsMemory(), cancellationToken).ConfigureAwait(false);
-                return args.Length == 0 ? 2 : 0;
-            }
-            if (args[0].Equals(FormsCommand.Name, StringComparison.Ordinal))
-            {
-                FormsCommandContext context = new(new CliStreams(output, error), client);
-                return await FormsCommand.RunAsync(args[1..], context, cancellationToken).ConfigureAwait(false);
-            }
-            if (!args[0].Equals("doctor", StringComparison.Ordinal))
-                throw new CliArgumentException("Unknown command. Use 'honua doctor' or 'honua forms'.");
-
-            return await RunDoctorAsync(args[1..], new DoctorCommandContext(output, client), cancellationToken).ConfigureAwait(false);
+            return await RunDoctorAsync(args, context, cancellationToken).ConfigureAwait(false);
         }
         catch (CliArgumentException exception)
         {
-            await error.WriteLineAsync(exception.Message.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+            await context.Error.WriteLineAsync(exception.Message.AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 2;
         }
         catch (Exception exception) when (IsHandledDoctorFailure(exception))
         {
-            await error.WriteLineAsync("honua doctor failed safely; no diagnostic artifact was written.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
+            await context.Error.WriteLineAsync(DoctorFailedSafely.AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 1;
         }
 #pragma warning disable CA1031 // CLI safety boundary: never leak an unexpected exception or raw input to process streams.
         catch (Exception)
         {
-            await error.WriteLineAsync("honua doctor failed safely; no diagnostic artifact was written.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
+            await context.Error.WriteLineAsync(DoctorFailedSafely.AsMemory(), CancellationToken.None).ConfigureAwait(false);
             return 1;
         }
 #pragma warning restore CA1031
     }
 
-    private readonly record struct DoctorCommandContext(TextWriter Output, HttpClient Client);
-
     private static bool IsHandledDoctorFailure(Exception exception)
         => exception is DiagnosticSafetyException or HttpRequestException or IOException
             or UnauthorizedAccessException or OperationCanceledException or JsonException;
+
+    private const string DoctorFailedSafely = "honua doctor failed safely; no diagnostic artifact was written.";
+
+    private readonly record struct DoctorCommandContext(TextWriter Output, TextWriter Error, HttpClient Client);
 
     private static async Task<int> RunDoctorAsync(
         string[] args,

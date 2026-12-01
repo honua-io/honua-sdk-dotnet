@@ -304,7 +304,7 @@ internal sealed record CliRun(int ExitCode, string Stdout, string Stderr)
     {
         StringWriter stdout = new();
         StringWriter stderr = new();
-        int exitCode = await HonuaCli.RunAsync(args, stdout, stderr, client);
+        int exitCode = await HonuaCli.RunAsync(args, new CliCommandContext(new CliStreams(stdout, stderr), client));
         return new CliRun(exitCode, stdout.ToString(), stderr.ToString());
     }
 }

@@ -47,6 +47,47 @@ public sealed class HonuaFailureReceiptTests
         Assert.NotEqual(HonuaFailureKind.Authorization, receipt.Kind);
     }
 
+    [Theory]
+    [InlineData("Authorization")]
+    [InlineData("Proxy-Authorization")]
+    [InlineData("Cookie")]
+    [InlineData("Set-Cookie")]
+    [InlineData("X-Api-Key")]
+    [InlineData("X-Honua-Token")]
+    public void FromHttpResponse_RedactsEverySensitiveHeader(string header)
+    {
+        using var response = new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        Assert.True(response.Headers.TryAddWithoutValidation(header, "secret"));
+        response.Headers.TryAddWithoutValidation("X-Request-Id", "req-1");
+
+        var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body: null);
+
+        Assert.DoesNotContain(header, receipt.ProtocolMetadata.Initial.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("X-Request-Id", receipt.ProtocolMetadata.Initial.Keys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("authorization")]
+    [InlineData("proxy-authorization")]
+    [InlineData("cookie")]
+    [InlineData("set-cookie")]
+    [InlineData("x-api-key")]
+    [InlineData("x-honua-token")]
+    public void FromGrpc_RedactsEverySensitiveMetadataKey(string key)
+    {
+        var metadata = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            [key] = ["secret"],
+            ["x-request-id"] = ["req-1"],
+        };
+
+        var receipt = HonuaFailureReceiptFactory.FromGrpc(16, metadata, metadata);
+
+        Assert.DoesNotContain(key, receipt.ProtocolMetadata.Initial.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(key, receipt.ProtocolMetadata.Trailing.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("x-request-id", receipt.ProtocolMetadata.Trailing.Keys, StringComparer.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void FromHttpResponse_HonorsHonuaRetryableFalseHeaderOn503()
     {
