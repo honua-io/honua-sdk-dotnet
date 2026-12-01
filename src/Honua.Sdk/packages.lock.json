@@ -328,6 +328,15 @@
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
       },
+      "honua.sdk.cog": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Honua.Sdk.Coverages": "[5.4.1, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
       "honua.sdk.consoleshare": {
         "type": "Project",
         "dependencies": {
@@ -384,6 +393,7 @@
         "type": "Project",
         "dependencies": {
           "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Microsoft.Extensions.DependencyInjection": "[10.0.7, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.7, )"
         }
       },
@@ -756,6 +766,15 @@
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
       },
+      "honua.sdk.cog": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Honua.Sdk.Coverages": "[5.4.1, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
       "honua.sdk.consoleshare": {
         "type": "Project",
         "dependencies": {
@@ -811,7 +830,8 @@
       "honua.sdk.offline": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.4.1, )"
+          "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Microsoft.Extensions.DependencyInjection": "[10.0.7, )"
         }
       },
       "honua.sdk.ogcfeatures": {

@@ -20,11 +20,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new HonuaCogClientOptions();
-        configure(snapshot);
-        HonuaCogClientOptions.Validate(snapshot);
-
-        services.AddSingleton<IOptions<HonuaCogClientOptions>>(Options.Create(snapshot));
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaCogClientOptions.Validate(o); });
+        HonuaOptionsRegistration.RegisterOrigin<HonuaCogClientOptions>(services, nameof(IHonuaCogClient));
         services.AddTransient<HonuaCogAuthHandler>();
         var httpBuilder = services.AddHttpClient<HonuaCogClient>((sp, client) =>
         {
@@ -37,7 +34,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IHonuaCogClient>(sp => sp.GetRequiredService<HonuaCogClient>());
         services.AddTransient<IHonuaRasterDataClient>(sp => sp.GetRequiredService<HonuaCogClient>());
 
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        httpBuilder.ConfigureHonuaRestHttpClient<HonuaCogClientOptions>(snapshot);
 
         return services;
     }

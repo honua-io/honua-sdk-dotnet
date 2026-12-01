@@ -1,1 +1,5 @@
 #nullable enable
+Honua.Sdk.Scenes.HonuaSceneAssetSession.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Microsoft.Extensions.DependencyInjection.HonuaScenesServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.HonuaScenesServiceCollectionExtensions.AddHonuaScenes(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Scenes.HonuaSceneClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaScenesServiceCollectionExtensions.AddHonuaScenes(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Scenes.HonuaSceneClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

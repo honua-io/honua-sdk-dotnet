@@ -11,7 +11,7 @@ namespace Honua.Sdk.Scenes;
 
 /// <summary>Opaque, non-serializable host-local session for fetching protected Honua scene root and nested assets.</summary>
 [JsonConverter(typeof(HonuaSceneAssetSessionJsonConverter))]
-public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession
+public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IAsyncDisposable
 {
     private const int ServerErrorStatusThreshold = 500;
 
@@ -177,6 +177,13 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession
         NotifySnapshot(snapshotToNotify);
         _defaultInvoker.Dispose();
         _ownedHandler?.Dispose();
+    }
+
+    /// <summary>Asynchronously disposes the session, clears in-memory credentials, and releases owned resources.</summary>
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     internal async Task<HttpResponseMessage> SendWithHandlerAsync(

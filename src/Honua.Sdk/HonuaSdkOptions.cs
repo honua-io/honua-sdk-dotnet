@@ -223,6 +223,9 @@ public sealed class HonuaSdkOptions
     /// <summary>Registers the OGC WCS 2.0 client (<c>IHonuaWcsClient</c>) and <c>IHonuaRasterDataClient</c>. Defaults to <c>false</c>.</summary>
     public bool UseWcs { get; set; }
 
+    /// <summary>Registers the Cloud-Optimized GeoTIFF (COG) client (<c>IHonuaCogClient</c>); defaults to <c>false</c> in <c>AddHonua</c> and <c>true</c> in <c>HonuaClient.Create</c>.</summary>
+    public bool UseCog { get; set; }
+
     /// <summary>When <c>true</c>, registers the geoprocessing feature profile (<c>IHonuaFeatureGateway</c> plus GeoServices FeatureServer for streaming attachment downloads and time/having queries); defaults to <c>false</c>.</summary>
     public bool UseGeoprocessingProfile { get; set; }
 
@@ -246,6 +249,7 @@ public sealed class HonuaSdkOptions
         UseConsoleShare ||
         UseCoverages ||
         UseWcs ||
+        UseCog ||
         UseGeoprocessingProfile;
 
     /// <summary>

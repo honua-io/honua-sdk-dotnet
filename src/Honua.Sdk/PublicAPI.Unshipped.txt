@@ -1,1 +1,52 @@
 #nullable enable
+Honua.Sdk.HonuaBuilderExtensions
+Honua.Sdk.HonuaClient
+Honua.Sdk.HonuaClient.Admin.get -> Honua.Sdk.Admin.IHonuaAdminClient!
+Honua.Sdk.HonuaClient.Catalog.get -> Honua.Sdk.Admin.Catalog.IHonuaCatalogClient!
+Honua.Sdk.HonuaClient.Cog.get -> Honua.Sdk.Cog.IHonuaCogClient!
+Honua.Sdk.HonuaClient.Collection(string! collectionId) -> Honua.Sdk.Abstractions.Features.IHonuaSource!
+Honua.Sdk.HonuaClient.Dispose() -> void
+Honua.Sdk.HonuaClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Honua.Sdk.HonuaClient.FromDescriptor(Honua.Sdk.Abstractions.Features.SourceDescriptor! descriptor) -> Honua.Sdk.Abstractions.Features.IHonuaSource!
+Honua.Sdk.HonuaClient.Grpc.get -> Honua.Sdk.Grpc.IHonuaGrpcClient!
+Honua.Sdk.HonuaClient.Layer(string! serviceId, int layerId, string? protocol = null) -> Honua.Sdk.Abstractions.Features.IHonuaSource!
+Honua.Sdk.HonuaClient.OgcFeatures.get -> Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient!
+Honua.Sdk.HonuaClient.Processes.get -> Honua.Sdk.Processes.IHonuaProcessesClient!
+Honua.Sdk.HonuaClient.Sources.get -> Honua.Sdk.Abstractions.Features.IHonuaSourceFactory!
+Honua.Sdk.HonuaSdkOptions.UseCog.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseCog.set -> void
+Honua.Sdk.IHonuaBuilder
+Honua.Sdk.IHonuaBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Honua.Sdk.IHonuaClient
+Honua.Sdk.IHonuaClient.Admin.get -> Honua.Sdk.Admin.IHonuaAdminClient!
+Honua.Sdk.IHonuaClient.Catalog.get -> Honua.Sdk.Admin.Catalog.IHonuaCatalogClient!
+Honua.Sdk.IHonuaClient.Cog.get -> Honua.Sdk.Cog.IHonuaCogClient!
+Honua.Sdk.IHonuaClient.Collection(string! collectionId) -> Honua.Sdk.Abstractions.Features.IHonuaSource!
+Honua.Sdk.IHonuaClient.FromDescriptor(Honua.Sdk.Abstractions.Features.SourceDescriptor! descriptor) -> Honua.Sdk.Abstractions.Features.IHonuaSource!
+Honua.Sdk.IHonuaClient.Grpc.get -> Honua.Sdk.Grpc.IHonuaGrpcClient!
+Honua.Sdk.IHonuaClient.Layer(string! serviceId, int layerId, string? protocol = null) -> Honua.Sdk.Abstractions.Features.IHonuaSource!
+Honua.Sdk.IHonuaClient.OgcFeatures.get -> Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient!
+Honua.Sdk.IHonuaClient.Processes.get -> Honua.Sdk.Processes.IHonuaProcessesClient!
+Honua.Sdk.IHonuaClient.Sources.get -> Honua.Sdk.Abstractions.Features.IHonuaSourceFactory!
+Microsoft.Extensions.DependencyInjection.HonuaServiceCollectionExtensions
+static Honua.Sdk.HonuaBuilderExtensions.AddCog(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Cog.HonuaCogClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddConsoleShare(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.ConsoleShare.HonuaConsoleShareClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddCoverages(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Coverages.HonuaCoveragesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddGeoServicesInterop(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddImageServer(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddOffline(this Honua.Sdk.IHonuaBuilder! builder, Honua.Sdk.Offline.OfflineSyncEngineOptions? options = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddOgcRecords(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddOgcTiles(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddPortal(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddRouting(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddScenes(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Scenes.HonuaSceneClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddSpec(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Spec.HonuaSpecClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddStac(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Catalogs.Stac.HonuaStacClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddStudio(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Studio.HonuaStudioClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddWcs(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Coverages.Wcs.HonuaWcsClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaClient.Create(System.Action<Honua.Sdk.HonuaSdkOptions!>! configure) -> Honua.Sdk.HonuaClient!
+static Honua.Sdk.HonuaClient.Create(System.Uri! baseAddress, System.Action<Honua.Sdk.HonuaSdkOptions!>? configure = null) -> Honua.Sdk.HonuaClient!
+static Honua.Sdk.HonuaClient.Create(string! baseAddress, System.Action<Honua.Sdk.HonuaSdkOptions!>? configure = null) -> Honua.Sdk.HonuaClient!
+static Microsoft.Extensions.DependencyInjection.HonuaServiceCollectionExtensions.AddHonuaClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.HonuaSdkOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Microsoft.Extensions.DependencyInjection.HonuaServiceCollectionExtensions.AddHonuaClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.HonuaSdkOptions!>! configure) -> Honua.Sdk.IHonuaBuilder!
+static Microsoft.Extensions.DependencyInjection.HonuaServiceCollectionExtensions.AddHonuaClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.HonuaSdkOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!

@@ -4,17 +4,14 @@
 using System.Diagnostics.CodeAnalysis;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.ConsoleShare.Extensions;
 
-/// <summary>
-/// Extension methods for registering Console Share clients.
-/// </summary>
+/// <summary>Extension methods for registering Console Share clients.</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>
-    /// Registers the Honua Console Share access, public-link, and embed-token client.
-    /// </summary>
+    /// <summary>Registers the Honua Console Share access, public-link, and embed-token client.</summary>
     public static IServiceCollection AddHonuaConsoleShare(
         this IServiceCollection services,
         Action<HonuaConsoleShareClientOptions> configure)
@@ -26,14 +23,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>
-    /// Registers the Honua Console Share export-definition, export-run, and Share-traffic
-    /// admin client (<see cref="IHonuaConsoleShareExportClient"/>) over the same options,
-    /// authentication, and resilience pipeline as <see cref="AddHonuaConsoleShare"/>.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configure">Callback that configures the client options.</param>
-    /// <returns>The service collection, for chaining.</returns>
+    /// <summary>Registers the Honua Console Share export-definition, export-run, and Share-traffic admin client.</summary>
     public static IServiceCollection AddHonuaConsoleShareExport(
         this IServiceCollection services,
         Action<HonuaConsoleShareClientOptions> configure)
@@ -45,14 +35,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>
-    /// Registers the Honua Console Share open-data / DCAT / STAC publication client
-    /// (<see cref="IHonuaConsoleShareOpenDataClient"/>) over the same options,
-    /// authentication, and resilience pipeline as <see cref="AddHonuaConsoleShare"/>.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configure">Callback that configures the client options.</param>
-    /// <returns>The service collection, for chaining.</returns>
+    /// <summary>Registers the Honua Console Share open-data / DCAT / STAC publication client.</summary>
     public static IServiceCollection AddHonuaConsoleShareOpenData(
         this IServiceCollection services,
         Action<HonuaConsoleShareClientOptions> configure)
@@ -72,23 +55,31 @@ public static class ServiceCollectionExtensions
         where TClient : class
         where TImplementation : class, TClient
     {
-        var snapshot = new HonuaConsoleShareClientOptions();
-        configure(snapshot);
-        HonuaConsoleShareClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
-        HonuaConsoleShareClientOptions.ValidateTimeout(snapshot.Timeout);
+        var name = typeof(TClient).Name;
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegisterNamed(
+            services,
+            name,
+            new HonuaNamedOptionsRegistration<HonuaConsoleShareClientOptions>(configure, ValidateOptions));
 
-        // Each registration closes over its own snapshot. A shared IOptions singleton
-        // would let a later AddHonuaConsoleShare* call replace the base address and
-        // credentials of clients registered earlier.
-        var httpBuilder = services.AddHttpClient<TClient, TImplementation>((_, client) =>
+        var httpBuilder = services.AddHttpClient<TClient, TImplementation>((sp, client) =>
         {
-            client.BaseAddress = snapshot.BaseAddress;
+            var options = sp.GetRequiredService<IOptionsMonitor<HonuaConsoleShareClientOptions>>().Get(name);
+            client.BaseAddress = options.BaseAddress;
             client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(
-                snapshot.Timeout,
-                snapshot.EnableRetry);
+                options.Timeout,
+                options.EnableRetry);
         })
-        .AddHttpMessageHandler(_ => new HonuaConsoleShareAuthHandler(snapshot));
+        .AddHttpMessageHandler(sp => new HonuaConsoleShareAuthHandler(
+            sp.GetRequiredService<IOptionsMonitor<HonuaConsoleShareClientOptions>>().Get(name)));
 
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            name,
+            new HonuaNamedHttpOptions<HonuaConsoleShareClientOptions>(snapshot));
+    }
+
+    private static void ValidateOptions(HonuaConsoleShareClientOptions options)
+    {
+        HonuaConsoleShareClientOptions.ValidateBaseAddress(options.BaseAddress);
+        HonuaConsoleShareClientOptions.ValidateTimeout(options.Timeout);
     }
 }

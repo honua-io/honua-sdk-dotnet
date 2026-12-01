@@ -8,7 +8,7 @@ namespace Honua.Sdk.OgcFeatures;
 /// <summary>
 /// Configuration options for the OGC API Features client.
 /// </summary>
-public sealed class HonuaOgcFeaturesClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaOgcFeaturesClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.

@@ -44,6 +44,7 @@
     <ProjectReference Include="..\Honua.Sdk.Studio\Honua.Sdk.Studio.csproj" />
     <ProjectReference Include="..\Honua.Sdk.ConsoleShare\Honua.Sdk.ConsoleShare.csproj" />
     <ProjectReference Include="..\Honua.Sdk.Coverages\Honua.Sdk.Coverages.csproj" />
+    <ProjectReference Include="..\Honua.Sdk.Cog\Honua.Sdk.Cog.csproj" />
   </ItemGroup>
 
   <ItemGroup>

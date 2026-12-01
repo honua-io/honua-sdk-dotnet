@@ -382,6 +382,7 @@
           "Honua.Sdk.Abstractions": "[5.4.1, )",
           "Honua.Sdk.Admin": "[5.4.1, )",
           "Honua.Sdk.Catalogs": "[5.4.1, )",
+          "Honua.Sdk.Cog": "[5.4.1, )",
           "Honua.Sdk.ConsoleShare": "[5.4.1, )",
           "Honua.Sdk.Coverages": "[5.4.1, )",
           "Honua.Sdk.Field": "[5.4.1, )",
@@ -413,6 +414,15 @@
         "type": "Project",
         "dependencies": {
           "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.cog": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Honua.Sdk.Coverages": "[5.4.1, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -473,6 +483,7 @@
         "type": "Project",
         "dependencies": {
           "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Microsoft.Extensions.DependencyInjection": "[10.0.7, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.7, )"
         }
       },
@@ -923,6 +934,7 @@
           "Honua.Sdk.Abstractions": "[5.4.1, )",
           "Honua.Sdk.Admin": "[5.4.1, )",
           "Honua.Sdk.Catalogs": "[5.4.1, )",
+          "Honua.Sdk.Cog": "[5.4.1, )",
           "Honua.Sdk.ConsoleShare": "[5.4.1, )",
           "Honua.Sdk.Coverages": "[5.4.1, )",
           "Honua.Sdk.Field": "[5.4.1, )",
@@ -953,6 +965,15 @@
         "type": "Project",
         "dependencies": {
           "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.cog": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Honua.Sdk.Coverages": "[5.4.1, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
@@ -1012,7 +1033,8 @@
       "honua.sdk.offline": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Abstractions": "[5.4.1, )"
+          "Honua.Sdk.Abstractions": "[5.4.1, )",
+          "Microsoft.Extensions.DependencyInjection": "[10.0.7, )"
         }
       },
       "honua.sdk.ogcfeatures": {

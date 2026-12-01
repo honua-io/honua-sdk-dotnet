@@ -8,7 +8,7 @@ using Honua.Sdk.Cog.Models;
 namespace Honua.Sdk.Cog;
 
 /// <summary>Configuration options for the Honua Cloud-Optimized GeoTIFF (COG) client.</summary>
-public sealed class HonuaCogClientOptions : HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaCogClientOptions : HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>Server-relative base path for managed cloud raster tile routes, defaulting to <c>/api/v1/cloud-rasters</c>.</summary>
     public string CloudRastersApiPath { get; set; } = "/api/v1/cloud-rasters";

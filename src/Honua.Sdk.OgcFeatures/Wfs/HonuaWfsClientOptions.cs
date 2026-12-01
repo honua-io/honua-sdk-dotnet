@@ -8,7 +8,7 @@ namespace Honua.Sdk.OgcFeatures.Wfs;
 /// <summary>
 /// Configuration options for the Honua WFS client.
 /// </summary>
-public sealed class HonuaWfsClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaWfsClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.

@@ -6,6 +6,7 @@ using Honua.Sdk.Admin;
 using Honua.Sdk.Catalogs.Records;
 using Honua.Sdk.Catalogs.Stac;
 using Honua.Sdk.ConsoleShare;
+using Honua.Sdk.Cog;
 using Honua.Sdk.Coverages;
 using Honua.Sdk.GeoServices;
 using Honua.Sdk.GeoServices.Portal;
@@ -190,6 +191,19 @@ internal static class HonuaSdkOptionsApplier
     }
 
     internal static void Apply(HonuaConsoleShareClientOptions target, HonuaSdkOptions source)
+    {
+        ApplyCommon(target, source);
+        target.ApiKey = source.ApiKey;
+        target.ApiKeyProvider = source.ApiKeyProvider;
+        target.BearerToken = source.BearerToken;
+        target.BearerTokenProvider = source.BearerTokenProvider;
+        target.AccessTokenProvider = source.AccessTokenProvider;
+        target.AuthenticationScopes = source.AuthenticationScopes;
+        target.AuthenticationAudience = source.AuthenticationAudience;
+        target.AuthenticationDiagnostics = source.AuthenticationDiagnostics;
+    }
+
+    internal static void Apply(HonuaCogClientOptions target, HonuaSdkOptions source)
     {
         ApplyCommon(target, source);
         target.ApiKey = source.ApiKey;

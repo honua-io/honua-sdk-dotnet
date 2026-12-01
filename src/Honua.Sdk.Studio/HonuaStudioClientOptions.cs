@@ -8,7 +8,7 @@ namespace Honua.Sdk.Studio;
 /// <summary>
 /// Configuration options for the Honua Console Studio client.
 /// </summary>
-public sealed class HonuaStudioClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaStudioClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.

@@ -8,7 +8,7 @@ namespace Honua.Sdk.Spec;
 /// <summary>
 /// Options for the Honua spec client.
 /// </summary>
-public sealed class HonuaSpecClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaSpecClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.

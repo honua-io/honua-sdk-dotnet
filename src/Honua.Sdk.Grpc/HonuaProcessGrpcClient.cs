@@ -14,7 +14,7 @@ namespace Honua.Sdk.Grpc;
 /// <summary>
 /// Native gRPC ProcessService client.
 /// </summary>
-public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposable
+public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposable, IAsyncDisposable
 {
     private const string ProcessServiceName = "geospatial.v1.ProcessService";
 
@@ -70,6 +70,14 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
 
         _client = new Proto.ProcessService.ProcessServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
+    }
+
+    internal HonuaProcessGrpcClient(HonuaSharedGrpcChannel sharedChannel)
+    {
+        ArgumentNullException.ThrowIfNull(sharedChannel);
+        _client = new Proto.ProcessService.ProcessServiceClient(
+            sharedChannel.Channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
+        _options = sharedChannel.Options;
     }
 
     internal HonuaProcessGrpcClient(Proto.ProcessService.ProcessServiceClient client, Metadata? metadata = null)
@@ -351,6 +359,16 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
     public void Dispose()
     {
         _ownedChannel?.Dispose();
+    }
+
+    /// <summary>Asynchronously shuts down and disposes the owned gRPC channel, if any.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_ownedChannel is not null)
+        {
+            await _ownedChannel.ShutdownAsync().ConfigureAwait(false);
+            _ownedChannel.Dispose();
+        }
     }
 
     private Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)

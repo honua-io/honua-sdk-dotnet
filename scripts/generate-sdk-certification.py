@@ -376,6 +376,8 @@ def _method_declarations(body: str, *, require_public: bool = False) -> list[dic
     declarations: list[dict[str, Any]] = []
     method_re = re.compile(r"\b([A-Za-z_]\w*Async\w*)(\s*<[^(){};]+>)?\s*\(")
     for match in method_re.finditer(body):
+        if match.group(1) == "DisposeAsync":
+            continue
         if require_public:
             boundary = max(
                 body.rfind("{", 0, match.start()),

@@ -2,27 +2,17 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.Grpc.Extensions;
 
-/// <summary>
-/// Extension methods for registering the Honua gRPC client with dependency injection.
-/// </summary>
+/// <summary>Extension methods for registering Honua gRPC clients with dependency injection.</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>
-    /// Registers the Honua gRPC client and related services with the DI container.
-    /// The supplied <paramref name="configure"/> delegate is invoked exactly once to
-    /// capture options; <see cref="Honua.Sdk.Abstractions.HonuaClientOptionsBase.BaseAddress"/> and
-    /// <see cref="Honua.Sdk.Abstractions.HonuaClientOptionsBase.Timeout"/> are validated eagerly so a
-    /// misconfigured client fails at registration time, matching the behavior of every
-    /// REST SDK package.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
+    /// <summary>Registers Honua gRPC feature and process clients sharing a single singleton <c>GrpcChannel</c> with options validated on start.</summary>
     public static IServiceCollection AddHonuaGrpc(
         this IServiceCollection services,
         Action<HonuaGrpcClientOptions> configure)
@@ -30,24 +20,29 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new HonuaGrpcClientOptions();
-        configure(snapshot);
-        HonuaGrpcClientOptions.ParseAndValidateAddress(snapshot);
-        HonuaGrpcClientOptions.ValidateTimeout(snapshot.Timeout);
+        HonuaOptionsRegistration.CaptureAndRegister(services, configure, ValidateOptions);
+        HonuaOptionsRegistration.RegisterOrigin<HonuaGrpcClientOptions>(services, nameof(IHonuaGrpcClient));
+        HonuaOptionsRegistration.RegisterOrigin<HonuaGrpcClientOptions>(services, nameof(IHonuaFeatureQueryClient));
 
-        services.AddSingleton<IOptions<HonuaGrpcClientOptions>>(Options.Create(snapshot));
-
-        // Register only via the public interfaces so consumers can't accidentally
-        // resolve the concrete `HonuaGrpcClient` (which is `IDisposable` and owns
-        // the GrpcChannel) and dispose a DI-owned singleton. The IHonuaGrpcClient
-        // registration is the canonical singleton; the other interface views
-        // share that one instance.
+        services.TryAddSingleton<HonuaSharedGrpcChannel>();
         services.AddSingleton<IHonuaGrpcClient>(sp =>
-            new HonuaGrpcClient(sp.GetRequiredService<IOptions<HonuaGrpcClientOptions>>()));
+            new HonuaGrpcClient(sp.GetRequiredService<HonuaSharedGrpcChannel>()));
         services.AddSingleton<IHonuaGrpcFeatureClient>(sp => (IHonuaGrpcFeatureClient)sp.GetRequiredService<IHonuaGrpcClient>());
         services.AddSingleton<IFeatureReplicaPageClient>(sp => (IFeatureReplicaPageClient)sp.GetRequiredService<IHonuaGrpcClient>());
         services.AddSingleton<IHonuaProcessGrpcClient>(sp =>
-            new HonuaProcessGrpcClient(sp.GetRequiredService<IOptions<HonuaGrpcClientOptions>>()));
+            new HonuaProcessGrpcClient(sp.GetRequiredService<HonuaSharedGrpcChannel>()));
+        RegisterFeatureInterfaces(services);
+        return services;
+    }
+
+    private static void ValidateOptions(HonuaGrpcClientOptions options)
+    {
+        HonuaGrpcClientOptions.ParseAndValidateAddress(options);
+        HonuaGrpcClientOptions.ValidateTimeout(options.Timeout);
+    }
+
+    private static void RegisterFeatureInterfaces(IServiceCollection services)
+    {
         services.AddSingleton<IHonuaFeatureQueryClient>(sp => (IHonuaFeatureQueryClient)sp.GetRequiredService<IHonuaGrpcClient>());
         services.AddKeyedSingleton<IHonuaFeatureQueryClient>(
             FeatureProtocolIds.Grpc,
@@ -61,6 +56,5 @@ public static class ServiceCollectionExtensions
             FeatureProtocolIds.Grpc,
             (sp, _) => (IHonuaFeatureDescriptorClient)sp.GetRequiredService<IHonuaGrpcClient>());
         services.AddSingleton<IHonuaFeatureAttachmentClient>(sp => (IHonuaFeatureAttachmentClient)sp.GetRequiredService<IHonuaGrpcClient>());
-        return services;
     }
 }

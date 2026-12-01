@@ -186,6 +186,7 @@ Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Zones.get -> Honua.Sdk.Processes
 Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Zones.init -> void
 Honua.Sdk.Processes.HonuaZonalStatisticsRequest.ZonesLayerId.get -> int?
 Honua.Sdk.Processes.HonuaZonalStatisticsRequest.ZonesLayerId.init -> void
+Microsoft.Extensions.DependencyInjection.HonuaProcessesServiceCollectionExtensions
 override Honua.Sdk.Processes.HonuaClusterOptions.Equals(object? obj) -> bool
 override Honua.Sdk.Processes.HonuaClusterOptions.GetHashCode() -> int
 override Honua.Sdk.Processes.HonuaClusterOptions.ToString() -> string!
@@ -269,3 +270,5 @@ static Honua.Sdk.Processes.HonuaViewshedOptions.operator !=(Honua.Sdk.Processes.
 static Honua.Sdk.Processes.HonuaViewshedOptions.operator ==(Honua.Sdk.Processes.HonuaViewshedOptions? left, Honua.Sdk.Processes.HonuaViewshedOptions? right) -> bool
 static Honua.Sdk.Processes.HonuaZonalStatisticsRequest.operator !=(Honua.Sdk.Processes.HonuaZonalStatisticsRequest? left, Honua.Sdk.Processes.HonuaZonalStatisticsRequest? right) -> bool
 static Honua.Sdk.Processes.HonuaZonalStatisticsRequest.operator ==(Honua.Sdk.Processes.HonuaZonalStatisticsRequest? left, Honua.Sdk.Processes.HonuaZonalStatisticsRequest? right) -> bool
+static Microsoft.Extensions.DependencyInjection.HonuaProcessesServiceCollectionExtensions.AddHonuaProcesses(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Processes.HonuaProcessesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaProcessesServiceCollectionExtensions.AddHonuaProcesses(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Processes.HonuaProcessesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Portal.Models;
@@ -43,12 +44,38 @@ internal static class HonuaToolDispatch
         IReadOnlyDictionary<string, JsonElement> args,
         CancellationToken cancellationToken)
     {
-        var client = ctx.Clients.FeatureServerClient
-            ?? throw new InvalidOperationException("FeatureServerClient is not configured on HonuaAgentClients.");
         var serviceId = HonuaToolArgParser.RequireString(args, "service_id");
         var layerId = HonuaToolArgParser.RequireNonNegativeInt(args, "layer_id");
-        var response = await client.QueryAsync(serviceId, layerId, BuildQueryParams(args, ctx.MaxFeatures), cancellationToken)
-            .ConfigureAwait(false);
+        var input = new NativeToolInput(args, ctx.MaxFeatures);
+        if (ctx.Clients.SourceFactory is { } sourceFactory)
+        {
+            return await HonuaNativeToolDispatch.QueryViaSourceAsync(
+                sourceFactory.Layer(serviceId, layerId), input, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (ctx.Clients.FeatureQueryClient is { } queryClient)
+        {
+            return await HonuaNativeToolDispatch.QueryViaClientAsync(
+                queryClient, input, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await QueryViaFeatureServerAsync(ctx, new(serviceId, layerId, args), cancellationToken).ConfigureAwait(false);
+    }
+
+    private readonly record struct LayerToolArgs(string ServiceId, int LayerId, IReadOnlyDictionary<string, JsonElement> Arguments);
+
+    private static async Task<DispatchOutcome> QueryViaFeatureServerAsync(
+        DispatchContext ctx,
+        LayerToolArgs layerArgs,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.FeatureServerClient
+            ?? throw new InvalidOperationException("No feature query client is configured on HonuaAgentClients.");
+        var response = await client.QueryAsync(
+            layerArgs.ServiceId,
+            layerArgs.LayerId,
+            BuildQueryParams(layerArgs.Arguments, ctx.MaxFeatures),
+            cancellationToken).ConfigureAwait(false);
         var features = response.Features ?? [];
         var truncated = features.Count > ctx.MaxFeatures;
         var bounded = features.Take(ctx.MaxFeatures)
@@ -89,13 +116,40 @@ internal static class HonuaToolDispatch
         IReadOnlyDictionary<string, JsonElement> args,
         CancellationToken cancellationToken)
     {
-        var client = ctx.Clients.FeatureServerClient
-            ?? throw new InvalidOperationException("FeatureServerClient is not configured on HonuaAgentClients.");
-        var info = await client.GetLayerInfoAsync(
-            HonuaToolArgParser.RequireString(args, "service_id"),
-            HonuaToolArgParser.RequireNonNegativeInt(args, "layer_id"),
-            cancellationToken).ConfigureAwait(false);
+        var serviceId = HonuaToolArgParser.RequireString(args, "service_id");
+        var layerId = HonuaToolArgParser.RequireNonNegativeInt(args, "layer_id");
+        if (ctx.Clients.SourceFactory is { } sourceFactory)
+        {
+            var descriptor = await sourceFactory.Layer(serviceId, layerId).GetDescriptorAsync(cancellationToken).ConfigureAwait(false);
+            return HonuaNativeToolDispatch.DescribeViaDescriptor(descriptor, layerId);
+        }
 
+        if (ctx.Clients.FeatureDescriptorClient is { } descriptorClient)
+        {
+            var descriptor = await descriptorClient.GetDescriptorAsync(
+                BuildLayerDescriptor(serviceId, layerId),
+                cancellationToken).ConfigureAwait(false);
+            return HonuaNativeToolDispatch.DescribeViaDescriptor(descriptor, layerId);
+        }
+
+        return await DescribeViaFeatureServerAsync(ctx, new(serviceId, layerId, args), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static SourceDescriptor BuildLayerDescriptor(string serviceId, int layerId) => new()
+    {
+        Id = $"{serviceId}/{layerId}",
+        Protocol = FeatureProtocolIds.Grpc,
+        Locator = new SourceLocator { ServiceId = serviceId, LayerId = layerId },
+    };
+
+    private static async Task<DispatchOutcome> DescribeViaFeatureServerAsync(
+        DispatchContext ctx,
+        LayerToolArgs layerArgs,
+        CancellationToken cancellationToken)
+    {
+        var client = ctx.Clients.FeatureServerClient
+            ?? throw new InvalidOperationException("No feature descriptor client is configured on HonuaAgentClients.");
+        var info = await client.GetLayerInfoAsync(layerArgs.ServiceId, layerArgs.LayerId, cancellationToken).ConfigureAwait(false);
         var payload = new LayerInfoPayload
         {
             Id = info.Id,
@@ -181,8 +235,14 @@ internal static class HonuaToolDispatch
         IReadOnlyDictionary<string, JsonElement> args,
         CancellationToken cancellationToken)
     {
+        if (ctx.Clients.PortalClient is null && ctx.Clients.CatalogClient is { } catalogClient)
+        {
+            return await HonuaNativeToolDispatch.SearchViaCatalogAsync(
+                catalogClient, new NativeToolInput(args, ctx.MaxFeatures), cancellationToken).ConfigureAwait(false);
+        }
+
         var client = ctx.Clients.PortalClient
-            ?? throw new InvalidOperationException("PortalClient is not configured on HonuaAgentClients.");
+            ?? throw new InvalidOperationException("PortalClient or CatalogClient is not configured on HonuaAgentClients.");
         var start = HonuaToolArgParser.OptionalPositiveInt(args, "start", 1);
         var num = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "num", DefaultSearchNum), ctx.MaxFeatures);
         var page = await client.SearchAsync(

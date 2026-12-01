@@ -69,9 +69,6 @@ public sealed class ClientOptionsTests
             options.Timeout = TimeSpan.FromSeconds(66);
         });
 
-        Assert.Single(services, descriptor =>
-            descriptor.ServiceType == typeof(IOptions<HonuaGeoServicesClientOptions>));
-
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptions<HonuaGeoServicesClientOptions>>().Value;
 

@@ -29,6 +29,24 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
     private readonly OfflineSyncEngineOptions _options;
     private readonly ILogger<OfflineSyncEngine> _logger;
 
+    /// <summary>Initializes a new <see cref="OfflineSyncEngine"/> using a grouped <see cref="OfflineSyncStores"/> bundle.</summary>
+    public OfflineSyncEngine(
+        IHonuaFeatureQueryClient queryClient,
+        IHonuaFeatureEditClient editClient,
+        OfflineSyncStores stores)
+        : this(
+            queryClient,
+            editClient,
+            (stores ?? throw new ArgumentNullException(nameof(stores))).FeatureStore,
+            stores.ChangeJournal,
+            stores.CheckpointStore,
+            stores.Options,
+            stores.StateStore,
+            stores.ConflictStore,
+            stores.Logger)
+    {
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="OfflineSyncEngine"/> class.
     /// </summary>

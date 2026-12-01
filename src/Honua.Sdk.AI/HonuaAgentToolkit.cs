@@ -3,6 +3,8 @@
 
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin;
 using Honua.Sdk.AI.Internal;
@@ -21,6 +23,18 @@ public sealed record HonuaAgentClients
 {
     /// <summary>Optional target server origin validated against <see cref="HonuaAgentSafetyPolicy"/> SSRF and allowlist rules.</summary>
     public Uri? TargetOrigin { get; init; }
+
+    /// <summary>Optional protocol-neutral source factory powering gRPC-first <c>honua_query_features</c> and <c>honua_describe_layer</c>.</summary>
+    public IHonuaSourceFactory? SourceFactory { get; init; }
+
+    /// <summary>Optional provider-neutral feature query client powering <c>honua_query_features</c>.</summary>
+    public IHonuaFeatureQueryClient? FeatureQueryClient { get; init; }
+
+    /// <summary>Optional provider-neutral feature descriptor client powering <c>honua_describe_layer</c>.</summary>
+    public IHonuaFeatureDescriptorClient? FeatureDescriptorClient { get; init; }
+
+    /// <summary>Optional native catalog discovery client powering <c>honua_portal_search</c> when Portal is not configured.</summary>
+    public IHonuaCatalogClient? CatalogClient { get; init; }
 
     /// <summary>Optional FeatureServer client powering <c>honua_query_features</c> and <c>honua_describe_layer</c>.</summary>
     public IHonuaFeatureServerClient? FeatureServerClient { get; init; }

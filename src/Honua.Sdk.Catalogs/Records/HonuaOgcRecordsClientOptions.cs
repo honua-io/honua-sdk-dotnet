@@ -8,7 +8,7 @@ namespace Honua.Sdk.Catalogs.Records;
 /// <summary>
 /// Configuration options for the OGC API Records client.
 /// </summary>
-public sealed class HonuaOgcRecordsClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaOgcRecordsClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// API key for authentication.

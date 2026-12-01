@@ -8,7 +8,7 @@ namespace Honua.Sdk.Scenes;
 /// <summary>
 /// Configuration options for the Honua scene metadata client.
 /// </summary>
-public sealed class HonuaSceneClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaSceneClientOptions : Honua.Sdk.Abstractions.HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>
     /// Server-relative scene metadata API path.

@@ -54,11 +54,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new TOptions();
-        configure(snapshot);
-        registration.Validate(snapshot);
-
-        services.AddSingleton<IOptions<TOptions>>(Options.Create(snapshot));
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, registration.Validate);
         services.AddTransient<TAuthHandler>();
         var httpBuilder = services.AddHttpClient<TClient>((sp, client) =>
         {
@@ -73,7 +69,7 @@ public static class ServiceCollectionExtensions
         services.AddKeyedTransient<IHonuaRasterDataClient>(registration.ServiceKey, (sp, _) => sp.GetRequiredService<TClient>());
         services.AddKeyedTransient<IHonuaRasterDataClient>(registration.ProviderKey, (sp, _) => sp.GetRequiredService<TClient>());
 
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        httpBuilder.ConfigureHonuaRestHttpClient<TOptions>(snapshot);
 
         return services;
     }

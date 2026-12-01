@@ -466,6 +466,7 @@ Honua.Sdk.Admin.Models.LayerExportResult.DisposeAsync() -> System.Threading.Task
 Honua.Sdk.Admin.Models.LayerExportResult.FileName.get -> string?
 Honua.Sdk.Admin.Models.LayerExportResult.IsQueued.get -> bool
 Honua.Sdk.Admin.Models.LayerExportResult.JobProgress.get -> Honua.Sdk.Admin.Models.LayerExportJobProgress?
+Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions
 const Honua.Sdk.Admin.Models.LayerExportFormats.Csv = "csv" -> string!
 const Honua.Sdk.Admin.Models.LayerExportFormats.GeoPackage = "gpkg" -> string!
 const Honua.Sdk.Admin.Models.LayerExportFormats.GeoParquet = "geoparquet" -> string!
@@ -552,3 +553,9 @@ static Honua.Sdk.Admin.Models.LayerExportJobProgress.operator !=(Honua.Sdk.Admin
 static Honua.Sdk.Admin.Models.LayerExportJobProgress.operator ==(Honua.Sdk.Admin.Models.LayerExportJobProgress? left, Honua.Sdk.Admin.Models.LayerExportJobProgress? right) -> bool
 static Honua.Sdk.Admin.Models.LayerExportRequest.operator !=(Honua.Sdk.Admin.Models.LayerExportRequest? left, Honua.Sdk.Admin.Models.LayerExportRequest? right) -> bool
 static Honua.Sdk.Admin.Models.LayerExportRequest.operator ==(Honua.Sdk.Admin.Models.LayerExportRequest? left, Honua.Sdk.Admin.Models.LayerExportRequest? right) -> bool
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaAdmin(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaAdmin(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaCatalog(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaCatalog(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaGeocoding(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaAdminServiceCollectionExtensions.AddHonuaGeocoding(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

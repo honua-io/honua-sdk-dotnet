@@ -8,7 +8,7 @@ using Honua.Sdk.GeoServices.FeatureServer;
 namespace Honua.Sdk.GeoServices.Portal;
 
 /// <summary>Configuration options for the Honua Portal facade client.</summary>
-public sealed class HonuaPortalClientOptions : HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaPortalClientOptions : HonuaClientOptionsBase, IHonuaAuthenticationOptions, IHonuaMutableAuthenticationOptions
 {
     /// <summary>Optional pre-obtained Portal token attached to authenticated requests and propagated to opened FeatureServer clients.</summary>
     public string? Token { get; set; }

@@ -22,12 +22,20 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Honua.Sdk.Admin" />
     <InternalsVisibleTo Include="Honua.Sdk.Arrow" />
+    <InternalsVisibleTo Include="Honua.Sdk.Catalogs" />
+    <InternalsVisibleTo Include="Honua.Sdk.Cog" />
+    <InternalsVisibleTo Include="Honua.Sdk.ConsoleShare" />
     <InternalsVisibleTo Include="Honua.Sdk.Coverages" />
     <InternalsVisibleTo Include="Honua.Sdk.GeoServices" />
+    <InternalsVisibleTo Include="Honua.Sdk.Grpc" />
     <InternalsVisibleTo Include="Honua.Sdk.Offline" />
     <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures" />
+    <InternalsVisibleTo Include="Honua.Sdk.Processes" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes" />
+    <InternalsVisibleTo Include="Honua.Sdk.Spec" />
+    <InternalsVisibleTo Include="Honua.Sdk.Studio" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes.Tests" />
     <InternalsVisibleTo Include="Honua.Sdk.Abstractions.Tests" />
   </ItemGroup>
