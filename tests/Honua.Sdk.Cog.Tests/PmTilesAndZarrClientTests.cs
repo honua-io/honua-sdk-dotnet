@@ -128,6 +128,25 @@ public sealed class PmTilesAndZarrClientTests
     }
 
     [Fact]
+    public async Task Zarr_PreservesSignedUrlQueryStringWhenAppendingPaths()
+    {
+        Uri? capturedUri = null;
+        using var handler = new DelegateHandler(req =>
+        {
+            capturedUri = req.RequestUri;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"zarr_format":3,"node_type":"group"}""", Encoding.UTF8, "application/json"),
+            });
+        });
+
+        using var http = new HttpClient(handler);
+        var client = new HonuaZarrClient(http);
+        await client.GetMetadataAsync(new Uri("https://storage.honua.test/store.zarr?sig=abc123"), "temp");
+        Assert.Equal("https://storage.honua.test/store.zarr/temp/zarr.json?sig=abc123", capturedUri!.AbsoluteUri);
+    }
+
+    [Fact]
     public void DiRegistration_AddHonuaPmTilesAndAddHonuaZarr_ResolveClientsAndValidateOptions()
     {
         var services = new ServiceCollection();

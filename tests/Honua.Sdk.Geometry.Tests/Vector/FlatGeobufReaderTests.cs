@@ -49,16 +49,31 @@ public sealed class FlatGeobufReaderTests
         Assert.Equal("Golden Gate", streamed[0].Attributes["name"].GetString());
     }
 
+    [Fact]
+    public async Task FlatGeobuf_SkipsIndexedSingleFeatureRTreeCorrectly()
+    {
+        using var output = new MemoryStream();
+        output.Write([0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62, 0x00]);
+        WriteLengthPrefixed(output, BuildFlatGeobufHeaderMessage(indexNodeSize: 16));
+        output.Write(new byte[80]); // root + leaf node (2 * 40 bytes) for 1 indexed feature
+        WriteLengthPrefixed(output, BuildFlatGeobufPointFeatureMessage(-122.4194, 37.7749, 7, "Indexed Park"));
+
+        using var stream = new MemoryStream(output.ToArray());
+        var set = await VectorPayloadReaders.ReadAsync(stream, VectorPayloadFormat.FlatGeobuf);
+        Assert.Single(set.Features);
+        Assert.Equal("Indexed Park", set.Features[0].Attributes["name"].GetString());
+    }
+
     private static byte[] BuildSyntheticFlatGeobuf()
     {
         using var output = new MemoryStream();
         output.Write([0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62, 0x00]);
-        WriteLengthPrefixed(output, BuildFlatGeobufHeaderMessage());
+        WriteLengthPrefixed(output, BuildFlatGeobufHeaderMessage(indexNodeSize: 0));
         WriteLengthPrefixed(output, BuildFlatGeobufPointFeatureMessage(-122.4194, 37.7749, 42, "Golden Gate"));
         return output.ToArray();
     }
 
-    private static byte[] BuildFlatGeobufHeaderMessage()
+    private static byte[] BuildFlatGeobufHeaderMessage(ushort indexNodeSize)
     {
         var b = new BackwardFlatBufferBuilder();
         var col0Name = b.CreateString("id");
@@ -79,7 +94,7 @@ public sealed class FlatGeobufReaderTests
             Field.Byte(2, (byte)FlatGeobufGeometryType.Point),
             Field.Offset(7, columnsVec),
             Field.UInt64(8, 1UL),
-            Field.UInt16(9, 0),
+            Field.UInt16(9, indexNodeSize),
             Field.Offset(10, crsTable),
         ]);
         return b.Finish(root);

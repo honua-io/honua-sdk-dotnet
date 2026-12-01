@@ -14,6 +14,8 @@ internal readonly record struct ParquetColumnDecodeContext(
 {
     internal bool IsOptional => Schema is { IsOptional: true };
     internal bool IsUtf8 => Schema is not null && string.Equals(Schema.ConvertedType, "UTF8", StringComparison.OrdinalIgnoreCase);
+    internal bool IsUnsignedInt32 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_32", StringComparison.OrdinalIgnoreCase);
+    internal bool IsUnsignedInt64 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_64", StringComparison.OrdinalIgnoreCase);
 }
 
 internal static class ParquetPageDecoder
@@ -108,9 +110,12 @@ internal static class ParquetPageDecoder
             presentFlags = DecodeDefinitionLevelsBitWidth1(defSlice, input.Count, out nonNullCount);
         }
 
+        var effectiveCodec = input.Header.IsCompressed
+            ? input.Context.Chunk.Codec
+            : ParquetThriftFooterParser.CodecUncompressed;
         var dataBytes = ParquetThriftFooterParser.DecompressPage(
             pageSlice[levelsLen..],
-            input.Context.Chunk.Codec,
+            effectiveCodec,
             Math.Max(0, input.Header.UncompressedSize - levelsLen),
             input.Context.MaxBytes);
         var nonNullValues = DecodeEncodedValues(dataBytes, input, nonNullCount);
@@ -145,8 +150,12 @@ internal static class ParquetPageDecoder
     private static object?[] ReadPlainValues(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count) => ctx.Chunk.PhysicalType switch
     {
         ParquetThriftFooterParser.TypeBoolean => ReadPlainBooleans(data, count),
-        ParquetThriftFooterParser.TypeInt32 => ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadInt32LittleEndian(s)),
-        ParquetThriftFooterParser.TypeInt64 => ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadInt64LittleEndian(s)),
+        ParquetThriftFooterParser.TypeInt32 => ctx.IsUnsignedInt32
+            ? ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadUInt32LittleEndian(s))
+            : ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadInt32LittleEndian(s)),
+        ParquetThriftFooterParser.TypeInt64 => ctx.IsUnsignedInt64
+            ? ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadUInt64LittleEndian(s))
+            : ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadInt64LittleEndian(s)),
         ParquetThriftFooterParser.TypeFloat => ReadFixedWidth(data, count, 4, static s => (double)BinaryPrimitives.ReadSingleLittleEndian(s)),
         ParquetThriftFooterParser.TypeDouble => ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadDoubleLittleEndian(s)),
         ParquetThriftFooterParser.TypeByteArray => ReadPlainByteArrays(data, ctx, count),

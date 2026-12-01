@@ -69,7 +69,8 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             .ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? request.Format;
-        if (!response.IsSuccessStatusCode || IsXmlMediaType(contentType))
+        var isImageXml = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+        if (!response.IsSuccessStatusCode || (IsXmlMediaType(contentType) && !isImageXml))
         {
             var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
             EnsureNotWmsException(response, body);
@@ -150,6 +151,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("BBOX", request.BoundingBox),
             ("WIDTH", request.Width.ToString(CultureInfo.InvariantCulture)),
             ("HEIGHT", request.Height.ToString(CultureInfo.InvariantCulture)),
+            ("FORMAT", "image/png"),
             (is111 ? "X" : "I", request.Column.ToString(CultureInfo.InvariantCulture)),
             (is111 ? "Y" : "J", request.Row.ToString(CultureInfo.InvariantCulture)),
             ("INFO_FORMAT", request.InfoFormat),

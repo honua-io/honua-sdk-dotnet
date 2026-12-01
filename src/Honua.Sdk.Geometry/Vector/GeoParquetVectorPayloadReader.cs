@@ -150,7 +150,9 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
                 case null: writer.WriteNullValue(); break;
                 case bool b: writer.WriteBooleanValue(b); break;
                 case int i: writer.WriteNumberValue(i); break;
+                case uint ui: writer.WriteNumberValue(ui); break;
                 case long l: writer.WriteNumberValue(l); break;
+                case ulong ul: writer.WriteNumberValue(ul); break;
                 case double d when double.IsFinite(d): writer.WriteNumberValue(d); break;
                 case double: writer.WriteNullValue(); break;
                 case string s: writer.WriteStringValue(s); break;

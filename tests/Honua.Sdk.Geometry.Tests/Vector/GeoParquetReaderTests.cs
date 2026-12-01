@@ -62,6 +62,84 @@ public sealed class GeoParquetReaderTests
         Assert.Contains("SNAPPY", ex.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task GeoParquet_Supports3DBboxNullCrsUnsignedIntegersAndUncompressedDataPageV2()
+    {
+        var payload = BuildExtendedGeoParquet();
+
+        using var metaStream = new MemoryStream(payload);
+        var metadata = await GeoParquetVectorPayloadReader.ReadMetadataAsync(metaStream);
+        var geomCol = metadata.Geo!.Columns["geometry"];
+        Assert.Null(geomCol.Crs);
+        Assert.Null(geomCol.Srid);
+        Assert.Equal(-158.0, geomCol.BoundingBox!.MinX, 4);
+        Assert.Equal(-157.0, geomCol.BoundingBox.MaxX, 4);
+        Assert.Equal(21.0, geomCol.BoundingBox.MinY, 4);
+        Assert.Equal(22.0, geomCol.BoundingBox.MaxY, 4);
+
+        using var dataStream = new MemoryStream(payload);
+        var set = await VectorPayloadReaders.ReadAsync(dataStream, VectorPayloadFormat.GeoParquet);
+        Assert.Null(set.Crs);
+        Assert.Single(set.Features);
+        Assert.Equal(uint.MaxValue, set.Features[0].Attributes["uid"].GetUInt32());
+    }
+
+    private static byte[] BuildExtendedGeoParquet()
+    {
+        var wkb = new WKBWriter().Write(new Point(-157.5, 21.5));
+        using var file = new MemoryStream();
+        file.Write("PAR1"u8);
+
+        var uidPlain = new byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(uidPlain, uint.MaxValue);
+        var (uidOffset, uidCompSize) = WriteUncompressedDataPageV2(file, uidPlain, numValues: 1);
+
+        var geomPlain = new byte[4 + wkb.Length];
+        BinaryPrimitives.WriteInt32LittleEndian(geomPlain, wkb.Length);
+        wkb.CopyTo(geomPlain, 4);
+        var (geomOffset, geomCompSize) = WriteUncompressedDataPageV2(file, geomPlain, numValues: 1);
+
+        const string geoJson = """
+            {"version":"1.1.0","primary_column":"geometry","columns":{"geometry":{
+             "encoding":"WKB","geometry_types":["Point"],"bbox":[-158.0,21.0,0.0,-157.0,22.0,100.0],"crs":null}}}
+            """;
+        var footerBytes = BuildParquetFooterBytes(
+            codec: 2,
+            geoJson,
+            ("uid", 1, uidOffset, uidCompSize, (int?)13),
+            ("geometry", 6, geomOffset, geomCompSize, (int?)null));
+
+        file.Write(footerBytes);
+        Span<byte> footerLen = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(footerLen, footerBytes.Length);
+        file.Write(footerLen);
+        file.Write("PAR1"u8);
+        return file.ToArray();
+    }
+
+    private static (long Offset, long TotalSize) WriteUncompressedDataPageV2(Stream file, byte[] plainPayload, int numValues)
+    {
+        var offset = file.Position;
+        using var hdr = new MemoryStream();
+        var w = new MiniThriftCompactWriter(hdr);
+        w.WriteFieldInt32(1, 3);
+        w.WriteFieldInt32(2, plainPayload.Length);
+        w.WriteFieldInt32(3, plainPayload.Length);
+        w.WriteFieldStructBegin(8);
+        w.WriteFieldInt32(1, numValues);
+        w.WriteFieldInt32(4, 0);
+        w.WriteFieldInt32(5, 0);
+        w.WriteFieldInt32(6, 0);
+        w.WriteFieldFalse(7);
+        w.WriteStructEnd();
+        w.WriteStructEnd();
+
+        var hdrBytes = hdr.ToArray();
+        file.Write(hdrBytes);
+        file.Write(plainPayload);
+        return (offset, hdrBytes.Length + plainPayload.Length);
+    }
+
     private static byte[] BuildSyntheticGeoParquet(int codec)
     {
         var wkb = new WKBWriter().Write(new Point(-157.8583, 21.3069));
@@ -85,6 +163,11 @@ public sealed class GeoParquetReaderTests
 
         var footerBytes = BuildParquetFooterBytes(
             codec,
+            """
+            {"version":"1.1.0","primary_column":"geometry","columns":{"geometry":{
+             "encoding":"WKB","geometry_types":["Point"],"bbox":[-158.0,21.0,-157.0,22.0],
+             "crs":{"id":{"authority":"EPSG","code":4326}}}}}
+            """,
             ("id", 2, idOffset, idCompSize, (int?)null),
             ("city", 6, cityOffset, cityCompSize, (int?)0),
             ("geometry", 6, geomOffset, geomCompSize, (int?)null));
@@ -123,14 +206,9 @@ public sealed class GeoParquetReaderTests
 
     private static byte[] BuildParquetFooterBytes(
         int codec,
+        string geoJson,
         params (string Name, int PhysicalType, long DataPageOffset, long TotalCompSize, int? ConvertedType)[] cols)
     {
-        const string geoJson = """
-            {"version":"1.1.0","primary_column":"geometry","columns":{"geometry":{
-             "encoding":"WKB","geometry_types":["Point"],"bbox":[-158.0,21.0,-157.0,22.0],
-             "crs":{"id":{"authority":"EPSG","code":4326}}}}}
-            """;
-
         using var ms = new MemoryStream();
         var w = new MiniThriftCompactWriter(ms);
         w.WriteFieldInt32(1, 2);
@@ -214,6 +292,7 @@ public sealed class GeoParquetReaderTests
         private readonly Stack<short> _lastFields = new([0]);
 
         public void PushStruct() => _lastFields.Push(0);
+        public void WriteFieldFalse(short id) => WriteFieldHeader(id, 2);
         public void WriteFieldInt32(short id, int value) { WriteFieldHeader(id, 5); WriteVarUInt32((uint)((value << 1) ^ (value >> 31))); }
         public void WriteFieldInt64(short id, long value) { WriteFieldHeader(id, 6); WriteVarUInt64((ulong)((value << 1) ^ (value >> 63))); }
         public void WriteFieldString(short id, string value) { WriteFieldHeader(id, 8); WriteString(value); }

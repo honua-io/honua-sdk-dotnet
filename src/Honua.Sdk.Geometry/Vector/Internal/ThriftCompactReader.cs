@@ -107,7 +107,7 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
         }
     }
 
-    private byte ReadByte()
+    internal byte ReadByte()
     {
         EnsureRemaining(1);
         return _buffer[Position++];

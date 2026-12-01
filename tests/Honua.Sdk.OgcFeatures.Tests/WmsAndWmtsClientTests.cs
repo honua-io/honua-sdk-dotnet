@@ -32,6 +32,9 @@ public sealed class WmsAndWmtsClientTests
                 <southBoundLatitude>37.7</southBoundLatitude><northBoundLatitude>37.8</northBoundLatitude>
               </EX_GeographicBoundingBox>
               <Style><Name>default</Name><Title>Default</Title></Style>
+              <Layer>
+                <Name>parcels_child</Name><Title>Child Parcels</Title><CRS>EPSG:32610</CRS>
+              </Layer>
             </Layer>
           </Capability>
         </WMS_Capabilities>
@@ -75,6 +78,12 @@ public sealed class WmsAndWmtsClientTests
         Assert.Equal(["image/png", "image/jpeg"], caps.GetMapFormats);
         Assert.True(caps.Layers[0].Queryable);
         Assert.Equal(-122.5, caps.Layers[0].GeographicBoundingBox!.WestBoundLongitude, 5);
+        var child = Assert.Single(caps.Layers[0].Layers);
+        Assert.True(child.Queryable);
+        Assert.Contains("EPSG:4326", child.SupportedCrs);
+        Assert.Contains("EPSG:32610", child.SupportedCrs);
+        Assert.Single(child.Styles);
+        Assert.Equal(-122.5, child.GeographicBoundingBox!.WestBoundLongitude, 5);
 
         var map = await client.GetMapAsync("parcels", new WmsGetMapRequest
         {
@@ -93,7 +102,31 @@ public sealed class WmsAndWmtsClientTests
             Row = 64,
         });
         Assert.Equal(7, info.Json!.Value.GetProperty("features")[0].GetProperty("id").GetInt32());
-        Assert.Contains(seenQueries, q => q.StartsWith("/ogc/services/parcels/wms?", StringComparison.Ordinal) && q.Contains("I=128&J=64", StringComparison.Ordinal));
+        Assert.Contains(
+            seenQueries,
+            q => q.StartsWith("/ogc/services/parcels/wms?", StringComparison.Ordinal)
+                && q.Contains("I=128&J=64", StringComparison.Ordinal)
+                && q.Contains("FORMAT=image%2Fpng", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Wms_GetMap_AcceptsSvgXmlImageResponse()
+    {
+        using var handler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<svg xmlns=\"http://www.w3.org/2000/svg\"/>", Encoding.UTF8, "image/svg+xml"),
+        }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+        var client = new HonuaWmsClient(http);
+
+        var svg = await client.GetMapAsync("parcels", new WmsGetMapRequest
+        {
+            Layers = ["parcels"],
+            BoundingBox = "0,0,10,10",
+            Format = "image/svg+xml",
+        });
+        Assert.Equal("image/svg+xml", svg.ContentType);
+        Assert.Contains("<svg", Encoding.UTF8.GetString(svg.Data), StringComparison.Ordinal);
     }
 
     [Fact]

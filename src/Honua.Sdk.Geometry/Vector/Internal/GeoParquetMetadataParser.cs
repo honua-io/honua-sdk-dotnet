@@ -53,16 +53,23 @@ internal static class GeoParquetMetadataParser
                 .Where(static e => e.ValueKind == JsonValueKind.Number)
                 .Select(static e => e.GetDouble())
                 .ToArray();
-            if (values.Length >= 4)
+            if (values.Length == 6)
+            {
+                bbox = new Envelope(values[0], values[3], values[1], values[4]);
+            }
+            else if (values.Length >= 4)
             {
                 bbox = new Envelope(values[0], values[2], values[1], values[3]);
             }
         }
 
-        JsonElement? rawCrs = colEl.TryGetProperty("crs", out var crsEl) && crsEl.ValueKind != JsonValueKind.Null
+        var hasCrsProperty = colEl.TryGetProperty("crs", out var crsEl);
+        JsonElement? rawCrs = hasCrsProperty && crsEl.ValueKind != JsonValueKind.Null
             ? crsEl.Clone()
             : null;
-        var (crs, srid) = ResolveProjJsonCrs(rawCrs);
+        var (crs, srid) = hasCrsProperty
+            ? (rawCrs.HasValue ? ResolveProjJsonCrs(rawCrs.Value) : (null, null))
+            : ("OGC:CRS84", 4326);
 
         return new GeoParquetColumnMetadata
         {
@@ -77,11 +84,11 @@ internal static class GeoParquetMetadataParser
         };
     }
 
-    private static (string? Crs, int? Srid) ResolveProjJsonCrs(JsonElement? rawCrs)
+    private static (string? Crs, int? Srid) ResolveProjJsonCrs(JsonElement crsObj)
     {
-        if (rawCrs is not { ValueKind: JsonValueKind.Object } crsObj)
+        if (crsObj.ValueKind != JsonValueKind.Object)
         {
-            return ("OGC:CRS84", 4326);
+            return (null, null);
         }
 
         if (crsObj.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.Object)

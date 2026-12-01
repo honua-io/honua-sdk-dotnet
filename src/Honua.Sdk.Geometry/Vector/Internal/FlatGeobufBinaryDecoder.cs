@@ -55,11 +55,12 @@ internal static class FlatGeobufBinaryDecoder
         ulong nodeSize = Math.Max(indexNodeSize, (ushort)2);
         var levelSize = featuresCount;
         var totalNodes = levelSize;
-        while (levelSize > 1)
+        do
         {
             levelSize = (levelSize + nodeSize - 1) / nodeSize;
             totalNodes = checked(totalNodes + levelSize);
         }
+        while (levelSize > 1);
 
         return checked(totalNodes * PackedRTreeNodeSizeBytes);
     }

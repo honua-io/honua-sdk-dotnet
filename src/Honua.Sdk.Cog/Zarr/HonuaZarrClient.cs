@@ -221,10 +221,20 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
 
     private static Uri BuildItemUri(Uri storeUrl, string? arrayPath, string itemName)
     {
-        var baseText = (storeUrl.IsAbsoluteUri ? storeUrl.AbsoluteUri : storeUrl.OriginalString).TrimEnd('/');
         var subPath = NormalizeArrayPath(arrayPath);
         var key = itemName.TrimStart('/');
-        return new Uri($"{baseText}{subPath}/{key}", UriKind.RelativeOrAbsolute);
+        if (storeUrl.IsAbsoluteUri)
+        {
+            var builder = new UriBuilder(storeUrl);
+            builder.Path = $"{builder.Path.TrimEnd('/')}{subPath}/{key}";
+            return builder.Uri;
+        }
+
+        var raw = storeUrl.OriginalString;
+        var queryIndex = raw.IndexOf('?', StringComparison.Ordinal);
+        var basePath = (queryIndex >= 0 ? raw[..queryIndex] : raw).TrimEnd('/');
+        var query = queryIndex >= 0 ? raw[queryIndex..] : string.Empty;
+        return new Uri($"{basePath}{subPath}/{key}{query}", UriKind.Relative);
     }
 
     private static string NormalizeArrayPath(string? arrayPath)

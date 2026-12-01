@@ -57,9 +57,12 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
 
         var path = $"{BuildServiceBasePath(serviceId)}/export";
         var formPairs = BuildExportParameters(request);
-        using var content = new FormUrlEncodedContent(formPairs);
+        using var message = new HttpRequestMessage(HttpMethod.Post, GeoServicesHttp.CreateRequestUri(path))
+        {
+            Content = new FormUrlEncodedContent(formPairs),
+        };
         using var response = await _http
-            .PostAsync(GeoServicesHttp.CreateRequestUri(path), content, cancellationToken)
+            .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
 
         var mediaType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";

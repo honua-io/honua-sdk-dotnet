@@ -53,7 +53,7 @@ internal static class WmsXmlParser
             ? []
             : capability.Elements()
                 .Where(static e => e.Name.LocalName == "Layer")
-                .Select(ParseLayer)
+                .Select(static e => ParseLayer(e, parent: null))
                 .ToList();
 
         return new WmsCapabilities
@@ -67,19 +67,23 @@ internal static class WmsXmlParser
         };
     }
 
-    private static WmsLayerInfo ParseLayer(XElement element)
+    private static WmsLayerInfo ParseLayer(XElement element, WmsLayerInfo? parent)
     {
         var queryableAttr = element.Attribute("queryable")?.Value;
-        var queryable = string.Equals(queryableAttr, "1", StringComparison.Ordinal)
-            || string.Equals(queryableAttr, "true", StringComparison.OrdinalIgnoreCase);
+        var queryable = queryableAttr is null
+            ? parent?.Queryable ?? false
+            : string.Equals(queryableAttr, "1", StringComparison.Ordinal)
+              || string.Equals(queryableAttr, "true", StringComparison.OrdinalIgnoreCase);
 
-        var crsValues = element.Elements()
+        var ownCrs = element.Elements()
             .Where(static e => e.Name.LocalName is "CRS" or "SRS")
             .Select(static e => e.Value.Trim())
-            .Where(static v => !string.IsNullOrEmpty(v))
+            .Where(static v => !string.IsNullOrEmpty(v));
+        var crsValues = (parent is null ? ownCrs : parent.SupportedCrs.Concat(ownCrs))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var styles = element.Elements()
+        var ownStyles = element.Elements()
             .Where(static e => e.Name.LocalName == "Style")
             .Select(static s => new WmsStyle
             {
@@ -88,13 +92,10 @@ internal static class WmsXmlParser
             })
             .Where(static s => !string.IsNullOrEmpty(s.Name))
             .ToList();
+        var styles = MergeStyles(parent?.Styles, ownStyles);
 
-        var childLayers = element.Elements()
-            .Where(static e => e.Name.LocalName == "Layer")
-            .Select(ParseLayer)
-            .ToList();
-
-        return new WmsLayerInfo
+        var bbox = ParseGeographicBoundingBox(element) ?? parent?.GeographicBoundingBox;
+        var current = new WmsLayerInfo
         {
             Name = FindChildValue(element, "Name"),
             Title = FindChildValue(element, "Title"),
@@ -102,9 +103,46 @@ internal static class WmsXmlParser
             Queryable = queryable,
             SupportedCrs = crsValues,
             Styles = styles,
-            GeographicBoundingBox = ParseGeographicBoundingBox(element),
-            Layers = childLayers,
+            GeographicBoundingBox = bbox,
         };
+
+        var childLayers = element.Elements()
+            .Where(static e => e.Name.LocalName == "Layer")
+            .Select(e => ParseLayer(e, current))
+            .ToList();
+
+        return current with { Layers = childLayers };
+    }
+
+    private static List<WmsStyle> MergeStyles(IReadOnlyList<WmsStyle>? parentStyles, List<WmsStyle> ownStyles)
+    {
+        if (parentStyles is null || parentStyles.Count == 0)
+        {
+            return ownStyles;
+        }
+
+        var merged = new List<WmsStyle>(parentStyles.Count + ownStyles.Count);
+        var byName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var style in parentStyles)
+        {
+            byName[style.Name] = merged.Count;
+            merged.Add(style);
+        }
+
+        foreach (var style in ownStyles)
+        {
+            if (byName.TryGetValue(style.Name, out var index))
+            {
+                merged[index] = style;
+            }
+            else
+            {
+                byName[style.Name] = merged.Count;
+                merged.Add(style);
+            }
+        }
+
+        return merged;
     }
 
     private static WmsGeographicBoundingBox? ParseGeographicBoundingBox(XElement layer)
