@@ -1,0 +1,43 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Internal.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace Honua.Sdk.OgcFeatures.Temporal.Extensions;
+
+/// <summary>Extension methods for registering the Honua temporal history client with DI.</summary>
+public static class TemporalServiceCollectionExtensions
+{
+    /// <summary>Registers the Honua temporal history HTTP client and options with the DI container.</summary>
+    public static IServiceCollection AddHonuaTemporal(
+        this IServiceCollection services,
+        Action<HonuaTemporalClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = new HonuaTemporalClientOptions();
+        configure(snapshot);
+        HonuaTemporalClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
+        HonuaTemporalClientOptions.ValidateTimeout(snapshot.Timeout);
+
+        services.AddSingleton<IOptions<HonuaTemporalClientOptions>>(Options.Create(snapshot));
+        services.AddTransient<HonuaTemporalAuthHandler>();
+
+        var httpBuilder = services.AddHttpClient<HonuaTemporalClient>((sp, client) =>
+        {
+            var options = sp.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value;
+            client.BaseAddress = options.BaseAddress;
+            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
+        })
+        .AddHttpMessageHandler<HonuaTemporalAuthHandler>();
+
+        services.AddTransient<IHonuaTemporalClient>(sp => sp.GetRequiredService<HonuaTemporalClient>());
+        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+
+        return services;
+    }
+}

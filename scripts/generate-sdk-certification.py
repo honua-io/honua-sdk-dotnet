@@ -90,50 +90,49 @@ PAGINATED_OPERATIONS = frozenset(
 RC_UNAVAILABLE_TESTS: frozenset[str] = frozenset()
 
 
-RC_UNAVAILABLE_OPERATIONS = frozenset(
-    {
-        "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient.SubscribeAsync(FeatureStreamSubscribeRequest,CancellationToken)",
-    }
+RC_UNAVAILABLE_OPERATIONS: frozenset[str] = frozenset()
+
+
+_CLIENT_FRAGMENT_PROFILES: tuple[tuple[str, tuple[str, str]], ...] = (
+    (".Wfs.", ("2.0.0", "core")),
+    (".Wcs.", ("2.0.1", "WCS 2.0 core")),
+    (".Styles.", ("1.0", "OGC API - Styles core")),
+    (".Tiles.", ("1.0", "OGC API - Tiles core")),
+    (".Streaming.", ("1.0", "Honua Feature Stream WebSocket")),
+    (".Temporal.", ("1.0", "Honua Temporal History REST")),
+    (".Records.", ("1.0", "OGC API - Records core")),
+    (".Stac.", ("1.0.0", "STAC core")),
 )
+
+_SURFACE_PROFILES: dict[str, tuple[str, str]] = {
+    "grpc": ("1.0", "protobuf/gRPC"),
+    "geoservices": ("11.0", "GeoServices REST"),
+    "ogcfeatures": ("1.0", "OGC API - Features core"),
+    "abstractions": ("1.0", "provider-neutral SDK contract"),
+    "admin": ("1.0", "Honua Admin REST"),
+    "catalogs": ("1.0", "catalog REST"),
+    "cog": ("1.0", "Honua COG REST"),
+    "consoleshare": ("1.0", "Honua Console Share REST"),
+    "coverages": ("1.0", "OGC API - Coverages core"),
+    "field": ("1.0", "Honua Field REST"),
+    "processes": ("1.0", "OGC API - Processes core"),
+    "scenes": ("1.0", "Honua Scenes REST"),
+    "spec": ("1.0", "Honua Spec REST"),
+    "studio": ("1.0", "Honua Studio REST"),
+}
 
 
 def _certification_protocol_context(operation: dict[str, Any]) -> tuple[str, str]:
     """Return the wire-contract version and profile exercised by an SDK operation."""
     client = operation["client"]
     surface = operation["surface"]
-    if surface == "grpc":
-        return "1.0", "protobuf/gRPC"
-    if "Geocoding" in client or surface == "geoservices":
+    if "Geocoding" in client:
         return "11.0", "GeoServices REST"
-    if ".Wfs." in client:
-        return "2.0.0", "core"
-    if ".Wcs." in client:
-        return "2.0.1", "WCS 2.0 core"
-    if ".Styles." in client:
-        return "1.0", "OGC API - Styles core"
-    if ".Tiles." in client:
-        return "1.0", "OGC API - Tiles core"
-    if surface == "ogcfeatures":
-        return "1.0", "OGC API - Features core"
-    if ".Records." in client:
-        return "1.0", "OGC API - Records core"
-    if ".Stac." in client:
-        return "1.0.0", "STAC core"
-    profiles = {
-        "abstractions": "provider-neutral SDK contract",
-        "admin": "Honua Admin REST",
-        "catalogs": "catalog REST",
-        "cog": "Honua COG REST",
-        "consoleshare": "Honua Console Share REST",
-        "coverages": "OGC API - Coverages core",
-        "field": "Honua Field REST",
-        "processes": "OGC API - Processes core",
-        "scenes": "Honua Scenes REST",
-        "spec": "Honua Spec REST",
-        "studio": "Honua Studio REST",
-    }
+    for fragment, context in _CLIENT_FRAGMENT_PROFILES:
+        if fragment in client:
+            return context
     try:
-        return "1.0", profiles[surface]
+        return _SURFACE_PROFILES[surface]
     except KeyError as error:
         raise ValueError(f"no certification protocol context for surface {surface!r}") from error
 
