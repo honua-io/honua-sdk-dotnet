@@ -5,6 +5,9 @@ using System.Text.Json.Serialization;
 
 namespace Honua.Sdk.GeoServices.VersionManagement;
 
+/// <summary>Identifies a branch version within a GeoServices service.</summary>
+public readonly record struct VersionTarget(string ServiceId, string VersionGuid);
+
 /// <summary>Access level controlling who can view or manage a branch version.</summary>
 public enum VersionAccessLevel
 {

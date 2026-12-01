@@ -3,8 +3,10 @@
 
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.Extensions;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
 using Honua.Sdk.GeoServices.VectorTileServer;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,19 +37,22 @@ public sealed class HonuaVectorTileServerClientTests
 
         var metadata = await client.GetServiceMetadataAsync("basemap");
         var styleJson = await client.GetRootStyleJsonAsync("basemap");
-        var sprite = await client.GetSpriteResourceAsync("basemap", "sprite@2x.png");
+        var spritePng = await client.GetSpriteResourceAsync("basemap", "sprite@2x.png");
+        var spriteJson = await client.GetSpriteResourceAsync("basemap", "sprite.json");
         var glyphs = await client.GetFontGlyphsAsync("basemap", new VectorTileFontRangeRequest { FontStack = "DejaVu Sans", Range = "0-255" });
 
         Assert.Equal("basemap", metadata.Name);
         Assert.Equal(3857, metadata.TileInfo!.SpatialReference!.LatestWkid);
         Assert.Contains("\"version\":8", styleJson, StringComparison.Ordinal);
-        Assert.Equal(spriteBytes, sprite.Bytes.ToArray());
+        Assert.Equal(spriteBytes, spritePng.Bytes.ToArray());
+        Assert.Equal("{}", Encoding.UTF8.GetString(spriteJson.Bytes.Span));
         Assert.Equal(fontBytes, glyphs.Bytes.ToArray());
         Assert.Equal(
             [
                 "/rest/services/basemap/VectorTileServer?f=json",
                 "/rest/services/basemap/VectorTileServer/resources/styles/root.json",
                 "/rest/services/basemap/VectorTileServer/resources/sprites/sprite%402x.png",
+                "/rest/services/basemap/VectorTileServer/resources/sprites/sprite.json",
                 "/rest/services/basemap/VectorTileServer/resources/fonts/DejaVu%20Sans/0-255.pbf",
             ],
             seen);
@@ -87,6 +92,30 @@ public sealed class HonuaVectorTileServerClientTests
     }
 
     [Fact]
+    public async Task Http200GeoServicesErrorEnvelopeAndBasePathPrefix_AreHandledProperly()
+    {
+        Uri? captured = null;
+        var http = new HttpClient(new MockHttpHandler(request =>
+        {
+            captured = request.RequestUri;
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse("""{"error":{"code":498,"message":"Invalid token"}}"""));
+        }))
+        {
+            BaseAddress = new Uri("https://gis.example.com/gis/"),
+        };
+
+        var client = new HonuaVectorTileServerClient(http);
+        var tileError = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
+            client.GetTileAsync("basemap", new VectorTileCoordinates(1, 0, 0)));
+        var spriteError = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
+            client.GetSpriteResourceAsync("basemap", "sprite.json"));
+
+        Assert.Equal(498, tileError.GeoServicesErrorCode);
+        Assert.Equal(498, spriteError.GeoServicesErrorCode);
+        Assert.Equal("https://gis.example.com/gis/rest/services/basemap/VectorTileServer/resources/sprites/sprite.json", captured?.AbsoluteUri);
+    }
+
+    [Fact]
     public void AddHonuaVectorTileServer_ValidatesOptionsAndResolvesClient()
     {
         var services = new ServiceCollection();
@@ -112,6 +141,11 @@ public sealed class HonuaVectorTileServerClientTests
         if (path.EndsWith("/resources/styles/root.json", StringComparison.Ordinal))
         {
             return TestHelpers.CreateRawJsonResponse(RootStyleJson);
+        }
+
+        if (path.EndsWith("/resources/sprites/sprite.json", StringComparison.Ordinal))
+        {
+            return TestHelpers.CreateRawJsonResponse("{}");
         }
 
         if (path.Contains("/resources/sprites/", StringComparison.Ordinal))

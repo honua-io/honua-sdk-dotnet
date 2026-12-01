@@ -5,6 +5,7 @@ using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.Extensions;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
 using Honua.Sdk.GeoServices.VersionManagement;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,8 +49,7 @@ public sealed class HonuaVersionManagementClientTests
         var client = CreateClient(request =>
         {
             seen.Add($"{request.Method} {request.RequestUri!.PathAndQuery}");
-            var payload = RouteReadPayload(request.RequestUri!.AbsolutePath);
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(payload));
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(RouteReadPayload(request.RequestUri!.AbsolutePath)));
         });
 
         var info = await client.GetServiceInfoAsync("parcels");
@@ -73,6 +73,25 @@ public sealed class HonuaVersionManagementClientTests
     }
 
     [Fact]
+    public async Task BaseAddressPathPrefix_IsPreservedOnRequests()
+    {
+        Uri? captured = null;
+        var http = new HttpClient(new MockHttpHandler(request =>
+        {
+            captured = request.RequestUri;
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(ServiceInfoJson));
+        }))
+        {
+            BaseAddress = new Uri("https://gis.example.com/gis"),
+        };
+
+        var client = new HonuaVersionManagementClient(http);
+        await client.GetServiceInfoAsync("parcels");
+
+        Assert.Equal("https://gis.example.com/gis/rest/services/parcels/VersionManagementServer?f=json", captured?.AbsoluteUri);
+    }
+
+    [Fact]
     public async Task CreateAlterAndDeleteVersion_SendExpectedFormParameters()
     {
         var forms = new List<(string Path, string Body)>();
@@ -85,11 +104,12 @@ public sealed class HonuaVersionManagementClientTests
             return TestHelpers.CreateRawJsonResponse(json);
         });
 
+        var target = new VersionTarget("parcels", VersionGuidBraced);
         var created = await client.CreateVersionAsync("parcels", new CreateVersionRequest
         {
             VersionName = "sprint1", AccessPermission = VersionAccessLevel.Protected, Description = "Field edits",
         });
-        var altered = await client.AlterVersionAsync("parcels", VersionGuidBraced, new AlterVersionRequest
+        var altered = await client.AlterVersionAsync(target, new AlterVersionRequest
         {
             VersionName = "sprint1-renamed", AccessPermission = VersionAccessLevel.Public, Description = "Updated",
         });
@@ -117,14 +137,15 @@ public sealed class HonuaVersionManagementClientTests
             return RouteLifecycleResponse(request.RequestUri!.AbsolutePath, body);
         });
 
-        var reconciled = await client.ReconcileAsync("parcels", VersionGuidNormalized, new ReconcileVersionRequest
+        var target = new VersionTarget("parcels", VersionGuidNormalized);
+        var reconciled = await client.ReconcileAsync(target, new ReconcileVersionRequest
         {
             ConflictResolution = VersionReconcilePolicy.VersionWins,
             ConflictDetection = VersionConflictDetection.ByAttribute,
             WithPost = true,
         });
         var inspected = await client.InspectConflictsAsync("parcels", VersionGuidNormalized);
-        var resolved = await client.ResolveConflictsAsync("parcels", VersionGuidNormalized,
+        var resolved = await client.ResolveConflictsAsync(target,
         [
             new VersionConflictResolution { LayerId = 0, ObjectId = 101, Choice = VersionConflictResolutionChoice.TakeVersion },
         ]);
@@ -140,7 +161,7 @@ public sealed class HonuaVersionManagementClientTests
     }
 
     [Fact]
-    public async Task AsyncReconcilePostAndJobStatus_ReturnTypedJobHandles()
+    public async Task AsyncReconcilePostAndJobStatus_ReturnTypedJobHandlesAndRejectWithPost()
     {
         var paths = new List<string>();
         var client = CreateClient(async request =>
@@ -150,9 +171,13 @@ public sealed class HonuaVersionManagementClientTests
             return RouteLifecycleResponse(request.RequestUri.AbsolutePath, body);
         });
 
-        var reconcileJob = await client.StartReconcileJobAsync("parcels", VersionGuidNormalized);
+        var target = new VersionTarget("parcels", VersionGuidNormalized);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.StartReconcileJobAsync(target, new ReconcileVersionRequest { WithPost = true }));
+
+        var reconcileJob = await client.StartReconcileJobAsync(target);
         var postJob = await client.StartPostJobAsync("parcels", VersionGuidNormalized);
-        var status = await client.GetJobStatusAsync("parcels", VersionGuidNormalized, JobId);
+        var status = await client.GetJobStatusAsync(target, JobId);
 
         Assert.False(reconcileJob.IsTerminal);
         Assert.Equal("post", postJob.Kind);
@@ -161,13 +186,20 @@ public sealed class HonuaVersionManagementClientTests
     }
 
     [Fact]
-    public async Task ReadAndEditSessions_ManageLifecycleAndDisposeIdempotently()
+    public async Task ReadAndEditSessions_ManageLifecycleAndRetryAfterFailedStop()
     {
         var actions = new List<string>();
+        var failNextStop = true;
         var client = CreateClient(request =>
         {
             var segment = request.RequestUri!.AbsolutePath.Split('/')[^1];
             actions.Add(segment);
+            if (segment == "stopEditing" && failNextStop)
+            {
+                failNextStop = false;
+                return Task.FromResult(TestHelpers.CreateRawJsonResponse("""{"error":{"code":503,"message":"Transient failure"}}""", HttpStatusCode.ServiceUnavailable));
+            }
+
             return Task.FromResult(TestHelpers.CreateRawJsonResponse(segment switch
             {
                 "reconcile" => """{"success":true,"hasConflicts":false,"canPost":true}""",
@@ -187,11 +219,13 @@ public sealed class HonuaVersionManagementClientTests
             closedEditSession = editSession;
             Assert.True((await editSession.ReconcileAsync()).CanPost);
             Assert.Equal(2, (await editSession.PostAsync()).AppliedChanges);
-            await editSession.StopAsync();
+            await Assert.ThrowsAsync<HonuaFeatureServerException>(() => editSession.StopAsync());
+            Assert.False(editSession.IsClosed);
         }
 
+        Assert.True(closedEditSession.IsClosed);
         await Assert.ThrowsAsync<ObjectDisposedException>(() => closedEditSession.PostAsync());
-        Assert.Equal(["startReading", "stopReading", "startEditing", "reconcile", "post", "stopEditing"], actions);
+        Assert.Equal(["startReading", "stopReading", "startEditing", "reconcile", "post", "stopEditing", "stopEditing"], actions);
     }
 
     [Fact]

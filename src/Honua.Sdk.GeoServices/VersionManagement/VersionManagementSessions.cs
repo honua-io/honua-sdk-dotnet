@@ -9,11 +9,50 @@ internal readonly record struct VersionSessionContext(
     string VersionGuid,
     long Moment);
 
+internal sealed class VersionSessionLifecycle
+{
+    private const int StateOpen = 0;
+    private const int StateStopping = 1;
+    private const int StateClosed = 2;
+
+    private int _state;
+
+    public bool IsClosed => Volatile.Read(ref _state) == StateClosed;
+
+    public async Task<VersionMomentResponse?> StopAsync(
+        Func<CancellationToken, Task<VersionMomentResponse>> stopAction,
+        CancellationToken cancellationToken)
+    {
+        var previous = Interlocked.CompareExchange(ref _state, StateStopping, StateOpen);
+        if (previous == StateClosed)
+        {
+            return null;
+        }
+
+        if (previous == StateStopping)
+        {
+            throw new InvalidOperationException("A stop request for this version session is already in progress.");
+        }
+
+        try
+        {
+            var result = await stopAction(cancellationToken).ConfigureAwait(false);
+            Volatile.Write(ref _state, StateClosed);
+            return result;
+        }
+        catch
+        {
+            Volatile.Write(ref _state, StateOpen);
+            throw;
+        }
+    }
+}
+
 /// <summary>Scoped branch-version read session that ends reading automatically when disposed.</summary>
 public sealed class VersionReadSession : IAsyncDisposable
 {
     private readonly IHonuaVersionManagementClient _client;
-    private int _closed;
+    private readonly VersionSessionLifecycle _lifecycle = new();
 
     internal VersionReadSession(VersionSessionContext context)
     {
@@ -33,18 +72,11 @@ public sealed class VersionReadSession : IAsyncDisposable
     public long Moment { get; }
 
     /// <summary>Whether this read session has been stopped or disposed.</summary>
-    public bool IsClosed => Volatile.Read(ref _closed) != 0;
+    public bool IsClosed => _lifecycle.IsClosed;
 
     /// <summary>Explicitly ends the read session and returns the server moment response.</summary>
-    public async Task<VersionMomentResponse?> StopAsync(CancellationToken cancellationToken = default)
-    {
-        if (Interlocked.Exchange(ref _closed, 1) != 0)
-        {
-            return null;
-        }
-
-        return await _client.StopReadingAsync(ServiceId, VersionGuid, cancellationToken).ConfigureAwait(false);
-    }
+    public Task<VersionMomentResponse?> StopAsync(CancellationToken cancellationToken = default)
+        => _lifecycle.StopAsync(ct => _client.StopReadingAsync(ServiceId, VersionGuid, ct), cancellationToken);
 
     /// <summary>Ends the read session if it has not already been closed.</summary>
     public async ValueTask DisposeAsync()
@@ -57,7 +89,7 @@ public sealed class VersionReadSession : IAsyncDisposable
 public sealed class VersionEditSession : IAsyncDisposable
 {
     private readonly IHonuaVersionManagementClient _client;
-    private int _closed;
+    private readonly VersionSessionLifecycle _lifecycle = new();
 
     internal VersionEditSession(VersionSessionContext context)
     {
@@ -77,7 +109,7 @@ public sealed class VersionEditSession : IAsyncDisposable
     public long Moment { get; }
 
     /// <summary>Whether this edit session has been stopped or disposed.</summary>
-    public bool IsClosed => Volatile.Read(ref _closed) != 0;
+    public bool IsClosed => _lifecycle.IsClosed;
 
     /// <summary>Reconciles this session's branch version against DEFAULT.</summary>
     public Task<ReconcileVersionResponse> ReconcileAsync(
@@ -85,7 +117,7 @@ public sealed class VersionEditSession : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         EnsureOpen();
-        return _client.ReconcileAsync(ServiceId, VersionGuid, request, cancellationToken);
+        return _client.ReconcileAsync(new VersionTarget(ServiceId, VersionGuid), request, cancellationToken);
     }
 
     /// <summary>Inspects pending conflicts on this session's branch version.</summary>
@@ -101,7 +133,7 @@ public sealed class VersionEditSession : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         EnsureOpen();
-        return _client.ResolveConflictsAsync(ServiceId, VersionGuid, resolutions, cancellationToken);
+        return _client.ResolveConflictsAsync(new VersionTarget(ServiceId, VersionGuid), resolutions, cancellationToken);
     }
 
     /// <summary>Posts reconciled edits from this session's branch version onto DEFAULT.</summary>
@@ -112,15 +144,8 @@ public sealed class VersionEditSession : IAsyncDisposable
     }
 
     /// <summary>Explicitly ends the edit session and returns the server moment response.</summary>
-    public async Task<VersionMomentResponse?> StopAsync(CancellationToken cancellationToken = default)
-    {
-        if (Interlocked.Exchange(ref _closed, 1) != 0)
-        {
-            return null;
-        }
-
-        return await _client.StopEditingAsync(ServiceId, VersionGuid, cancellationToken).ConfigureAwait(false);
-    }
+    public Task<VersionMomentResponse?> StopAsync(CancellationToken cancellationToken = default)
+        => _lifecycle.StopAsync(ct => _client.StopEditingAsync(ServiceId, VersionGuid, ct), cancellationToken);
 
     /// <summary>Ends the edit session if it has not already been closed.</summary>
     public async ValueTask DisposeAsync()

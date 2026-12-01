@@ -9,8 +9,7 @@ public sealed partial class HonuaVersionManagementClient
 {
     /// <summary>Synchronously reconciles a branch version against DEFAULT.</summary>
     public Task<ReconcileVersionResponse> ReconcileAsync(
-        string serviceId,
-        string versionGuid,
+        VersionTarget target,
         ReconcileVersionRequest? request = null,
         CancellationToken cancellationToken = default)
     {
@@ -22,7 +21,7 @@ public sealed partial class HonuaVersionManagementClient
 
         return PostFormJsonAsync(
             new JsonRequest<ReconcileVersionResponse>(
-                $"{BuildVersionPath(serviceId, versionGuid)}/reconcile",
+                $"{BuildVersionPath(target.ServiceId, target.VersionGuid)}/reconcile",
                 VersionManagementJsonContext.Default.ReconcileVersionResponse,
                 "reconcile"),
             parameters,
@@ -31,17 +30,23 @@ public sealed partial class HonuaVersionManagementClient
 
     /// <summary>Starts an asynchronous reconcile job against DEFAULT and returns the job handle.</summary>
     public Task<VersionJobResponse> StartReconcileJobAsync(
-        string serviceId,
-        string versionGuid,
+        VersionTarget target,
         ReconcileVersionRequest? request = null,
         CancellationToken cancellationToken = default)
     {
+        if (request is { WithPost: true })
+        {
+            throw new ArgumentException(
+                "WithPost is only supported for synchronous ReconcileAsync; call StartPostJobAsync after the reconcile job succeeds.",
+                nameof(request));
+        }
+
         var parameters = BuildReconcileParameters(request);
         parameters.Add(("async", "true"));
 
         return PostFormJsonAsync(
             new JsonRequest<VersionJobResponse>(
-                $"{BuildVersionPath(serviceId, versionGuid)}/reconcile",
+                $"{BuildVersionPath(target.ServiceId, target.VersionGuid)}/reconcile",
                 VersionManagementJsonContext.Default.VersionJobResponse,
                 "reconcile job"),
             parameters,
@@ -62,8 +67,7 @@ public sealed partial class HonuaVersionManagementClient
 
     /// <summary>Submits manual conflict resolutions for a branch version.</summary>
     public Task<ResolveConflictsResponse> ResolveConflictsAsync(
-        string serviceId,
-        string versionGuid,
+        VersionTarget target,
         IReadOnlyList<VersionConflictResolution> resolutions,
         CancellationToken cancellationToken = default)
     {
@@ -94,7 +98,7 @@ public sealed partial class HonuaVersionManagementClient
 
         return PostFormJsonAsync(
             new JsonRequest<ResolveConflictsResponse>(
-                $"{BuildVersionPath(serviceId, versionGuid)}/resolveConflicts",
+                $"{BuildVersionPath(target.ServiceId, target.VersionGuid)}/resolveConflicts",
                 VersionManagementJsonContext.Default.ResolveConflictsResponse,
                 "resolve conflicts"),
             parameters,
@@ -129,15 +133,14 @@ public sealed partial class HonuaVersionManagementClient
 
     /// <summary>Polls the status of an asynchronous reconcile or post job.</summary>
     public Task<VersionJobResponse> GetJobStatusAsync(
-        string serviceId,
-        string versionGuid,
+        VersionTarget target,
         string jobId,
         CancellationToken cancellationToken = default)
     {
         var escapedJobId = NormalizeGuidSegment(jobId, nameof(jobId));
         return GetJsonAsync(
             new JsonRequest<VersionJobResponse>(
-                $"{BuildVersionPath(serviceId, versionGuid)}/jobs/{escapedJobId}?f=json",
+                $"{BuildVersionPath(target.ServiceId, target.VersionGuid)}/jobs/{escapedJobId}?f=json",
                 VersionManagementJsonContext.Default.VersionJobResponse,
                 "version job status"),
             cancellationToken);

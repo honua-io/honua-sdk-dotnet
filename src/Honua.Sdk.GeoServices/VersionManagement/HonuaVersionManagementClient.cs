@@ -1,12 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
-using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.GeoServices.FeatureServer;
-using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.GeoServices.VersionManagement;
@@ -132,8 +128,7 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
 
     /// <summary>Alters a branch version's name, access level, or description.</summary>
     public Task<VersionMomentResponse> AlterVersionAsync(
-        string serviceId,
-        string versionGuid,
+        VersionTarget target,
         AlterVersionRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -148,7 +143,7 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
 
         return PostFormJsonAsync(
             new JsonRequest<VersionMomentResponse>(
-                $"{BuildVersionPath(serviceId, versionGuid)}/alter",
+                $"{BuildVersionPath(target.ServiceId, target.VersionGuid)}/alter",
                 VersionManagementJsonContext.Default.VersionMomentResponse,
                 "alter version"),
             parameters,
@@ -214,11 +209,12 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
 
     private async Task<T> GetJsonAsync<T>(JsonRequest<T> spec, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, GeoServicesHttp.CreateRequestUri(spec.Path));
+        var uri = GeoServicesHttp.ResolveRequestUri(_http.BaseAddress, spec.Path);
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
-        return DeserializeOrThrow(body, spec.TypeInfo, spec.Label);
+        return GeoServicesHttp.DeserializeOrThrow(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
     }
 
     private async Task<T> PostFormJsonAsync<T>(
@@ -229,32 +225,17 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
         var pairs = parameters
             .Where(static p => !string.IsNullOrWhiteSpace(p.Value))
             .Select(static p => new KeyValuePair<string, string>(p.Key, p.Value!));
+        var uri = GeoServicesHttp.ResolveRequestUri(_http.BaseAddress, spec.Path);
         using var content = new FormUrlEncodedContent(pairs);
-        using var request = new HttpRequestMessage(HttpMethod.Post, GeoServicesHttp.CreateRequestUri(spec.Path)) { Content = content };
+        using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = content };
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
-        return DeserializeOrThrow(body, spec.TypeInfo, spec.Label);
+        return GeoServicesHttp.DeserializeOrThrow(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
     }
 
     private static string BuildBasePath(string serviceId)
-    {
-        if (string.IsNullOrWhiteSpace(serviceId))
-        {
-            throw new ArgumentException("Service identifier is required.", nameof(serviceId));
-        }
-
-        var segments = serviceId.Trim().Trim('/').Split('/');
-        if (!HonuaFeatureServerClient.AreValidServiceIdSegments(segments))
-        {
-            throw new ArgumentException(
-                "A service id must be one or more non-empty folder/name segments without '.' or '..'.",
-                nameof(serviceId));
-        }
-
-        var escaped = string.Join('/', segments.Select(Uri.EscapeDataString));
-        return $"/rest/services/{escaped}/VersionManagementServer";
-    }
+        => GeoServicesHttp.BuildServicePath(serviceId, "VersionManagementServer");
 
     private static string BuildVersionPath(string serviceId, string versionGuid)
         => $"{BuildBasePath(serviceId)}/versions/{NormalizeGuidSegment(versionGuid, nameof(versionGuid))}";
@@ -270,31 +251,6 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
         return Guid.TryParse(trimmed, out var parsed)
             ? parsed.ToString("D")
             : HonuaPathSegment.Escape(trimmed, paramName);
-    }
-
-    private static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
-    {
-        try
-        {
-            var parsed = JsonSerializer.Deserialize(body, typeInfo);
-            if (parsed is not null)
-            {
-                return parsed;
-            }
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaFeatureServerException(
-                HttpStatusCode.InternalServerError,
-                $"VersionManagementServer returned invalid JSON for {label}.",
-                body,
-                ex);
-        }
-
-        throw new HonuaFeatureServerException(
-            HttpStatusCode.InternalServerError,
-            $"VersionManagementServer returned an empty JSON payload for {label}.",
-            body);
     }
 
     private static string AccessToWire(VersionAccessLevel access) => access switch

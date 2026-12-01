@@ -10412,11 +10412,11 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
-      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.AlterVersionAsync(string,string,AlterVersionRequest,CancellationToken)",
+      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.AlterVersionAsync(VersionTarget,AlterVersionRequest,CancellationToken)",
       "surface": "geoservices",
       "client": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient",
       "operation": "AlterVersionAsync",
-      "signature": "AlterVersionAsync(string,string,AlterVersionRequest,CancellationToken)",
+      "signature": "AlterVersionAsync(VersionTarget,AlterVersionRequest,CancellationToken)",
       "status": "gap",
       "requiredTiers": [
         "nightly",
@@ -10580,11 +10580,11 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
-      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.GetJobStatusAsync(string,string,string,CancellationToken)",
+      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.GetJobStatusAsync(VersionTarget,string,CancellationToken)",
       "surface": "geoservices",
       "client": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient",
       "operation": "GetJobStatusAsync",
-      "signature": "GetJobStatusAsync(string,string,string,CancellationToken)",
+      "signature": "GetJobStatusAsync(VersionTarget,string,CancellationToken)",
       "status": "gap",
       "requiredTiers": [
         "nightly",
@@ -10776,11 +10776,11 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
-      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ReconcileAsync(string,string,ReconcileVersionRequest?,CancellationToken)",
+      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ReconcileAsync(VersionTarget,ReconcileVersionRequest?,CancellationToken)",
       "surface": "geoservices",
       "client": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient",
       "operation": "ReconcileAsync",
-      "signature": "ReconcileAsync(string,string,ReconcileVersionRequest?,CancellationToken)",
+      "signature": "ReconcileAsync(VersionTarget,ReconcileVersionRequest?,CancellationToken)",
       "status": "gap",
       "requiredTiers": [
         "nightly",
@@ -10804,11 +10804,11 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
-      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ResolveConflictsAsync(string,string,IReadOnlyList<VersionConflictResolution>,CancellationToken)",
+      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ResolveConflictsAsync(VersionTarget,IReadOnlyList<VersionConflictResolution>,CancellationToken)",
       "surface": "geoservices",
       "client": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient",
       "operation": "ResolveConflictsAsync",
-      "signature": "ResolveConflictsAsync(string,string,IReadOnlyList<VersionConflictResolution>,CancellationToken)",
+      "signature": "ResolveConflictsAsync(VersionTarget,IReadOnlyList<VersionConflictResolution>,CancellationToken)",
       "status": "gap",
       "requiredTiers": [
         "nightly",
@@ -10916,11 +10916,11 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
-      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StartReconcileJobAsync(string,string,ReconcileVersionRequest?,CancellationToken)",
+      "id": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StartReconcileJobAsync(VersionTarget,ReconcileVersionRequest?,CancellationToken)",
       "surface": "geoservices",
       "client": "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient",
       "operation": "StartReconcileJobAsync",
-      "signature": "StartReconcileJobAsync(string,string,ReconcileVersionRequest?,CancellationToken)",
+      "signature": "StartReconcileJobAsync(VersionTarget,ReconcileVersionRequest?,CancellationToken)",
       "status": "gap",
       "requiredTiers": [
         "nightly",

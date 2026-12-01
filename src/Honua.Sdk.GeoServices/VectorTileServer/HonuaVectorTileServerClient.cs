@@ -2,8 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
+using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer;
@@ -43,7 +42,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BuildBasePath(serviceId)}?f=json", cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileServerMetadata, "service metadata");
+        return GeoServicesHttp.DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileServerMetadata, "VectorTileServer service metadata");
     }
 
     /// <summary>Gets the root Mapbox GL style JSON document (<c>resources/styles/root.json</c>).</summary>
@@ -69,7 +68,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         CancellationToken cancellationToken = default)
     {
         var escaped = HonuaPathSegment.Escape(spriteResource, nameof(spriteResource));
-        var (bytes, contentType, _) = await GetBinaryAsync(
+        var (bytes, contentType, _) = await GetAssetBinaryAsync(
             $"{BuildBasePath(serviceId)}/resources/sprites/{escaped}",
             cancellationToken).ConfigureAwait(false);
         return new VectorTileBinaryResource { Bytes = bytes, ContentType = contentType };
@@ -84,7 +83,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         ArgumentNullException.ThrowIfNull(request);
         var escapedStack = HonuaPathSegment.Escape(request.FontStack, nameof(request.FontStack));
         var escapedRange = HonuaPathSegment.Escape(request.Range, nameof(request.Range));
-        var (bytes, contentType, _) = await GetBinaryAsync(
+        var (bytes, contentType, _) = await GetStrictBinaryAsync(
             $"{BuildBasePath(serviceId)}/resources/fonts/{escapedStack}/{escapedRange}.pbf",
             cancellationToken).ConfigureAwait(false);
         return new VectorTileBinaryResource { Bytes = bytes, ContentType = contentType };
@@ -96,7 +95,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BuildBasePath(serviceId)}/tilemap", cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileMapResponse, "root tilemap");
+        return GeoServicesHttp.DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileMapResponse, "VectorTileServer root tilemap");
     }
 
     /// <summary>Gets the tile-availability map for a specific tile block (<c>tilemap/{z}/{y}/{x}/{width}/{height}</c>).</summary>
@@ -115,7 +114,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         var path = FormattableString.Invariant(
             $"{BuildBasePath(serviceId)}/tilemap/{request.Z}/{request.Y}/{request.X}/{request.Width}/{request.Height}");
         var body = await GetStringAsync(path, cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileMapResponse, "tilemap");
+        return GeoServicesHttp.DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileMapResponse, "VectorTileServer tilemap");
     }
 
     /// <summary>Gets a protobuf Mapbox Vector Tile (<c>tile/{z}/{y}/{x}.pbf</c>).</summary>
@@ -129,24 +128,42 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         ArgumentOutOfRangeException.ThrowIfNegative(tile.X, nameof(tile));
 
         var path = FormattableString.Invariant($"{BuildBasePath(serviceId)}/tile/{tile.Z}/{tile.Y}/{tile.X}.pbf");
-        var (bytes, contentType, eTag) = await GetBinaryAsync(path, cancellationToken).ConfigureAwait(false);
+        var (bytes, contentType, eTag) = await GetStrictBinaryAsync(path, cancellationToken).ConfigureAwait(false);
         return new VectorTileData { Bytes = bytes, ContentType = contentType, ETag = eTag };
     }
 
     private async Task<string> GetStringAsync(string path, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, GeoServicesHttp.CreateRequestUri(path));
+        var uri = GeoServicesHttp.ResolveRequestUri(_http.BaseAddress, path);
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
     }
 
-    private async Task<(byte[] Bytes, string? ContentType, string? ETag)> GetBinaryAsync(
+    private async Task<(byte[] Bytes, string? ContentType, string? ETag)> GetStrictBinaryAsync(
         string path,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, GeoServicesHttp.CreateRequestUri(path));
+        var (bytes, contentType, eTag) = await GetAssetBinaryAsync(path, cancellationToken).ConfigureAwait(false);
+        if (bytes.Length > 0 && GeoServicesHttp.IsJsonMediaType(contentType))
+        {
+            throw new HonuaFeatureServerException(
+                HttpStatusCode.OK,
+                "VectorTileServer endpoint returned JSON instead of a binary PBF payload.",
+                Encoding.UTF8.GetString(bytes));
+        }
+
+        return (bytes, contentType, eTag);
+    }
+
+    private async Task<(byte[] Bytes, string? ContentType, string? ETag)> GetAssetBinaryAsync(
+        string path,
+        CancellationToken cancellationToken)
+    {
+        var uri = GeoServicesHttp.ResolveRequestUri(_http.BaseAddress, path);
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
 
         var eTag = response.Headers.ETag?.ToString();
@@ -173,27 +190,18 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         }
 
         using var buffer = read.Buffer!;
-        return (buffer.ToArray(), contentType, eTag);
+        var bytes = buffer.ToArray();
+        if (GeoServicesHttp.IsJsonMediaType(contentType))
+        {
+            var jsonBody = Encoding.UTF8.GetString(bytes);
+            GeoServicesHttp.EnsureSuccess(response, jsonBody);
+        }
+
+        return (bytes, contentType, eTag);
     }
 
     private static string BuildBasePath(string serviceId)
-    {
-        if (string.IsNullOrWhiteSpace(serviceId))
-        {
-            throw new ArgumentException("Service identifier is required.", nameof(serviceId));
-        }
-
-        var segments = serviceId.Trim().Trim('/').Split('/');
-        if (!HonuaFeatureServerClient.AreValidServiceIdSegments(segments))
-        {
-            throw new ArgumentException(
-                "A service id must be one or more non-empty folder/name segments without '.' or '..'.",
-                nameof(serviceId));
-        }
-
-        var escaped = string.Join('/', segments.Select(Uri.EscapeDataString));
-        return $"/rest/services/{escaped}/VectorTileServer";
-    }
+        => GeoServicesHttp.BuildServicePath(serviceId, "VectorTileServer");
 
     private static string EscapeRelativePath(string relativePath, string paramName)
     {
@@ -209,30 +217,5 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         }
 
         return string.Join('/', segments.Select(Uri.EscapeDataString));
-    }
-
-    private static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
-    {
-        try
-        {
-            var parsed = JsonSerializer.Deserialize(body, typeInfo);
-            if (parsed is not null)
-            {
-                return parsed;
-            }
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaFeatureServerException(
-                HttpStatusCode.InternalServerError,
-                $"VectorTileServer returned invalid JSON for {label}.",
-                body,
-                ex);
-        }
-
-        throw new HonuaFeatureServerException(
-            HttpStatusCode.InternalServerError,
-            $"VectorTileServer returned an empty JSON payload for {label}.",
-            body);
     }
 }

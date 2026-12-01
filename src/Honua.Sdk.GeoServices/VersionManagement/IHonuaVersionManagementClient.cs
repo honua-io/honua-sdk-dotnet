@@ -28,7 +28,7 @@ public interface IHonuaVersionManagementClient
     Task<VersionMomentResponse> DeleteVersionByNameAsync(string serviceId, string versionName, CancellationToken cancellationToken = default);
 
     /// <summary>Alters a branch version's name, access level, or description.</summary>
-    Task<VersionMomentResponse> AlterVersionAsync(string serviceId, string versionGuid, AlterVersionRequest request, CancellationToken cancellationToken = default);
+    Task<VersionMomentResponse> AlterVersionAsync(VersionTarget target, AlterVersionRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Begins a read session on a branch version and returns its branch moment.</summary>
     Task<VersionMomentResponse> StartReadingAsync(string serviceId, string versionGuid, CancellationToken cancellationToken = default);
@@ -43,16 +43,16 @@ public interface IHonuaVersionManagementClient
     Task<VersionMomentResponse> StopEditingAsync(string serviceId, string versionGuid, CancellationToken cancellationToken = default);
 
     /// <summary>Synchronously reconciles a branch version against DEFAULT.</summary>
-    Task<ReconcileVersionResponse> ReconcileAsync(string serviceId, string versionGuid, ReconcileVersionRequest? request = null, CancellationToken cancellationToken = default);
+    Task<ReconcileVersionResponse> ReconcileAsync(VersionTarget target, ReconcileVersionRequest? request = null, CancellationToken cancellationToken = default);
 
     /// <summary>Starts an asynchronous reconcile job against DEFAULT and returns the job handle.</summary>
-    Task<VersionJobResponse> StartReconcileJobAsync(string serviceId, string versionGuid, ReconcileVersionRequest? request = null, CancellationToken cancellationToken = default);
+    Task<VersionJobResponse> StartReconcileJobAsync(VersionTarget target, ReconcileVersionRequest? request = null, CancellationToken cancellationToken = default);
 
     /// <summary>Inspects pending conflicts on a branch version.</summary>
     Task<InspectConflictsResponse> InspectConflictsAsync(string serviceId, string versionGuid, CancellationToken cancellationToken = default);
 
     /// <summary>Submits manual conflict resolutions for a branch version.</summary>
-    Task<ResolveConflictsResponse> ResolveConflictsAsync(string serviceId, string versionGuid, IReadOnlyList<VersionConflictResolution> resolutions, CancellationToken cancellationToken = default);
+    Task<ResolveConflictsResponse> ResolveConflictsAsync(VersionTarget target, IReadOnlyList<VersionConflictResolution> resolutions, CancellationToken cancellationToken = default);
 
     /// <summary>Synchronously posts a reconciled branch version's edits onto DEFAULT.</summary>
     Task<PostVersionResponse> PostAsync(string serviceId, string versionGuid, CancellationToken cancellationToken = default);
@@ -61,7 +61,7 @@ public interface IHonuaVersionManagementClient
     Task<VersionJobResponse> StartPostJobAsync(string serviceId, string versionGuid, CancellationToken cancellationToken = default);
 
     /// <summary>Polls the status of an asynchronous reconcile or post job.</summary>
-    Task<VersionJobResponse> GetJobStatusAsync(string serviceId, string versionGuid, string jobId, CancellationToken cancellationToken = default);
+    Task<VersionJobResponse> GetJobStatusAsync(VersionTarget target, string jobId, CancellationToken cancellationToken = default);
 
     /// <summary>Opens an <see cref="IAsyncDisposable"/> read session that automatically calls <see cref="StopReadingAsync"/> on disposal.</summary>
     Task<VersionReadSession> BeginReadSessionAsync(string serviceId, string versionGuid, CancellationToken cancellationToken = default);
