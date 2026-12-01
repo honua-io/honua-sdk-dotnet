@@ -16,6 +16,7 @@
 * [Read and write features](feature-edits.md)
 * [Evaluate geofences](geofencing.md)
 * [Analyse geometry locally](geometry-analysis.md)
+* [Upgrading to 6.0.0](migration-6.0.md)
 * [Start with gRPC and cloud-native files](native-data-paths.md)
 * [Author a geoprocessing process](process-authoring.md)
 * [Discover and open 3D scenes](scenes.md)
