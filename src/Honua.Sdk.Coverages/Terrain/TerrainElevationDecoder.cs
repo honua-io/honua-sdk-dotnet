@@ -17,7 +17,7 @@ public static class TerrainElevationDecoder
 
     /// <summary>Decodes an elevation value in meters from a Mapbox Terrain-RGB pixel.</summary>
     public static double DecodeTerrainRgbElevation(byte red, byte green, byte blue)
-        => TerrainRgbNoDataSentinelMeters + ((((red * 256) + green) * 256 + blue) * 0.1);
+        => TerrainRgbNoDataSentinelMeters + (((red * 65536.0) + (green * 256.0) + blue) * 0.1);
 
     /// <summary>Returns <c>true</c> when a Terrain-RGB pixel matches the <c>[0, 0, 0]</c> no-data sentinel.</summary>
     public static bool IsTerrainRgbNoData(byte red, byte green, byte blue)
