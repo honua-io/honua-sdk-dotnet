@@ -15,7 +15,7 @@ internal readonly record struct ProcessStepCall(
     HonuaGeoprocessingExecutionOptions? Execution);
 
 /// <summary>Fluent typed vector geoprocessing and chain extensions for <see cref="IHonuaProcessesClient"/>.</summary>
-public static class HonuaGeoprocessingFluentExtensions
+public static partial class HonuaGeoprocessingFluentExtensions
 {
     internal const string BufferProcessId = "analytics.buffer-aggregate";
     internal const string ManagedBufferProcessId = "analytics.buffer-aggregate-managed";
@@ -374,7 +374,7 @@ public static class HonuaGeoprocessingFluentExtensions
             cancellationToken).ConfigureAwait(false);
     }
 
-    private static string FormatFiniteNumber(double value, string paramName)
+    internal static string FormatFiniteNumber(double value, string paramName)
     {
         if (!double.IsFinite(value))
         {

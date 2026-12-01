@@ -1,4 +1,16 @@
 #nullable enable
+Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.QueryH3Async(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
+Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient.QueryH3Async(string! collectionId, int resolution, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
+Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.QueryH3Async(string! collectionId, Honua.Sdk.OgcFeatures.Models.OgcH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
+Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.QueryH3Async(string! collectionId, int resolution, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Models.OgcFeatureCollection!>!
+Honua.Sdk.OgcFeatures.Models.OgcH3Params
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.<Clone>$() -> Honua.Sdk.OgcFeatures.Models.OgcH3Params!
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Equals(Honua.Sdk.OgcFeatures.Models.OgcH3Params? other) -> bool
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.OgcH3Params() -> void
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Resolution.get -> int
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Resolution.init -> void
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Token.get -> string?
+Honua.Sdk.OgcFeatures.Models.OgcH3Params.Token.init -> void
 Honua.Sdk.OgcFeatures.Streaming.Exceptions.HonuaFeatureStreamException
 Honua.Sdk.OgcFeatures.Streaming.Exceptions.HonuaFeatureStreamException.CloseStatus.get -> System.Net.WebSockets.WebSocketCloseStatus?
 Honua.Sdk.OgcFeatures.Streaming.Exceptions.HonuaFeatureStreamException.CloseStatus.init -> void
@@ -387,8 +399,13 @@ Honua.Sdk.OgcFeatures.Temporal.Models.TemporalTimelineResult.Revisions.init -> v
 Honua.Sdk.OgcFeatures.Temporal.Models.TemporalTimelineResult.ServiceId.get -> string!
 Honua.Sdk.OgcFeatures.Temporal.Models.TemporalTimelineResult.ServiceId.init -> void
 Honua.Sdk.OgcFeatures.Temporal.Models.TemporalTimelineResult.TemporalTimelineResult() -> void
+const Honua.Sdk.OgcFeatures.Models.OgcH3Params.MaxResolution = 15 -> int
+const Honua.Sdk.OgcFeatures.Models.OgcH3Params.MinResolution = 0 -> int
 const Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.DefaultMaxMessageBytes = 4194304 -> int
 const Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions.DefaultReceiveBufferBytes = 16384 -> int
+override Honua.Sdk.OgcFeatures.Models.OgcH3Params.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Models.OgcH3Params.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Models.OgcH3Params.ToString() -> string!
 override Honua.Sdk.OgcFeatures.Streaming.Exceptions.HonuaFeatureStreamException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.OgcFeatures.Temporal.Exceptions.HonuaTemporalException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.OgcFeatures.Temporal.Exceptions.HonuaTemporalException.HttpStatus.get -> int?
@@ -456,6 +473,8 @@ override Honua.Sdk.OgcFeatures.Temporal.Models.TemporalTimelineRequest.ToString(
 override Honua.Sdk.OgcFeatures.Temporal.Models.TemporalTimelineResult.Equals(object? obj) -> bool
 override Honua.Sdk.OgcFeatures.Temporal.Models.TemporalTimelineResult.GetHashCode() -> int
 override Honua.Sdk.OgcFeatures.Temporal.Models.TemporalTimelineResult.ToString() -> string!
+static Honua.Sdk.OgcFeatures.Models.OgcH3Params.operator !=(Honua.Sdk.OgcFeatures.Models.OgcH3Params? left, Honua.Sdk.OgcFeatures.Models.OgcH3Params? right) -> bool
+static Honua.Sdk.OgcFeatures.Models.OgcH3Params.operator ==(Honua.Sdk.OgcFeatures.Models.OgcH3Params? left, Honua.Sdk.OgcFeatures.Models.OgcH3Params? right) -> bool
 static Honua.Sdk.OgcFeatures.Streaming.Extensions.FeatureStreamServiceCollectionExtensions.AddHonuaFeatureStream(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.OgcFeatures.Temporal.Extensions.TemporalServiceCollectionExtensions.AddHonuaTemporal(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.OgcFeatures.Temporal.Models.TemporalAsOfRequest.operator !=(Honua.Sdk.OgcFeatures.Temporal.Models.TemporalAsOfRequest? left, Honua.Sdk.OgcFeatures.Temporal.Models.TemporalAsOfRequest? right) -> bool

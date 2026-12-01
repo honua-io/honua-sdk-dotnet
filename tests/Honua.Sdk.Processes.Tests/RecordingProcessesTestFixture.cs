@@ -38,6 +38,16 @@ internal static class RecordingProcessesTestFixture
     internal static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json)
         => new(statusCode) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
+    internal static HonuaProcessesClient CreateRecordingClient(
+        List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)> calls)
+        => new(new HttpClient(CreateChainHandler(calls)) { BaseAddress = new Uri("https://example.test") });
+
+    internal static HonuaProcessesClient CreateThrowingClient()
+    {
+        var handler = new RecordingProcessesHandler((_, _) => throw new InvalidOperationException("HTTP call must not be made."));
+        return new HonuaProcessesClient(new HttpClient(handler) { BaseAddress = new Uri("https://example.test") });
+    }
+
     internal sealed class RecordingProcessesHandler(
         Func<HttpRequestMessage, string?, HttpResponseMessage> responder) : HttpMessageHandler
     {

@@ -1,1 +1,271 @@
 #nullable enable
+Honua.Sdk.Processes.HonuaClusterOptions
+Honua.Sdk.Processes.HonuaClusterOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaClusterOptions!
+Honua.Sdk.Processes.HonuaClusterOptions.Algorithm.get -> string!
+Honua.Sdk.Processes.HonuaClusterOptions.Algorithm.init -> void
+Honua.Sdk.Processes.HonuaClusterOptions.Eps.get -> double?
+Honua.Sdk.Processes.HonuaClusterOptions.Eps.init -> void
+Honua.Sdk.Processes.HonuaClusterOptions.Equals(Honua.Sdk.Processes.HonuaClusterOptions? other) -> bool
+Honua.Sdk.Processes.HonuaClusterOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaClusterOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaClusterOptions.HonuaClusterOptions() -> void
+Honua.Sdk.Processes.HonuaClusterOptions.K.get -> int?
+Honua.Sdk.Processes.HonuaClusterOptions.K.init -> void
+Honua.Sdk.Processes.HonuaClusterOptions.MinPoints.get -> int?
+Honua.Sdk.Processes.HonuaClusterOptions.MinPoints.init -> void
+Honua.Sdk.Processes.HonuaContourOptions
+Honua.Sdk.Processes.HonuaContourOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaContourOptions!
+Honua.Sdk.Processes.HonuaContourOptions.BaseElevation.get -> double?
+Honua.Sdk.Processes.HonuaContourOptions.BaseElevation.init -> void
+Honua.Sdk.Processes.HonuaContourOptions.Equals(Honua.Sdk.Processes.HonuaContourOptions? other) -> bool
+Honua.Sdk.Processes.HonuaContourOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaContourOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaContourOptions.HonuaContourOptions() -> void
+Honua.Sdk.Processes.HonuaContourOptions.Interval.get -> double
+Honua.Sdk.Processes.HonuaContourOptions.Interval.init -> void
+Honua.Sdk.Processes.HonuaDensityOptions
+Honua.Sdk.Processes.HonuaDensityOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaDensityOptions!
+Honua.Sdk.Processes.HonuaDensityOptions.CellSize.get -> double
+Honua.Sdk.Processes.HonuaDensityOptions.CellSize.init -> void
+Honua.Sdk.Processes.HonuaDensityOptions.Equals(Honua.Sdk.Processes.HonuaDensityOptions? other) -> bool
+Honua.Sdk.Processes.HonuaDensityOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaDensityOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaDensityOptions.HonuaDensityOptions() -> void
+Honua.Sdk.Processes.HonuaDensityOptions.Mode.get -> string!
+Honua.Sdk.Processes.HonuaDensityOptions.Mode.init -> void
+Honua.Sdk.Processes.HonuaDensityOptions.WeightField.get -> string?
+Honua.Sdk.Processes.HonuaDensityOptions.WeightField.init -> void
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Cluster(Honua.Sdk.Processes.HonuaClusterOptions! options) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Density(Honua.Sdk.Processes.HonuaDensityOptions! options) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Hotspot(Honua.Sdk.Processes.HonuaHotspotOptions! options) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Near(Honua.Sdk.Processes.HonuaLayerReference! nearLayer, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Near(Honua.Sdk.Processes.HonuaNearRequest! request) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.SpatialJoin(Honua.Sdk.Processes.HonuaLayerReference! joinLayer, Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions? execution = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.SpatialJoin(Honua.Sdk.Processes.HonuaSpatialJoinRequest! request) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaGeoprocessingChain.Summarize(Honua.Sdk.Processes.HonuaSummarizeOptions? options = null) -> Honua.Sdk.Processes.HonuaGeoprocessingChain!
+Honua.Sdk.Processes.HonuaHotspotOptions
+Honua.Sdk.Processes.HonuaHotspotOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaHotspotOptions!
+Honua.Sdk.Processes.HonuaHotspotOptions.DistanceBand.get -> double
+Honua.Sdk.Processes.HonuaHotspotOptions.DistanceBand.init -> void
+Honua.Sdk.Processes.HonuaHotspotOptions.Equals(Honua.Sdk.Processes.HonuaHotspotOptions? other) -> bool
+Honua.Sdk.Processes.HonuaHotspotOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaHotspotOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaHotspotOptions.Field.get -> string!
+Honua.Sdk.Processes.HonuaHotspotOptions.Field.init -> void
+Honua.Sdk.Processes.HonuaHotspotOptions.HonuaHotspotOptions() -> void
+Honua.Sdk.Processes.HonuaMapAlgebraRequest
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.<Clone>$() -> Honua.Sdk.Processes.HonuaMapAlgebraRequest!
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.DataType.get -> string?
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.DataType.init -> void
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.Equals(Honua.Sdk.Processes.HonuaMapAlgebraRequest? other) -> bool
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.Execution.init -> void
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.Expression.get -> string!
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.Expression.init -> void
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.HonuaMapAlgebraRequest() -> void
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.NoData.get -> double?
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.NoData.init -> void
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.Sources.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Processes.HonuaRasterReference!>!
+Honua.Sdk.Processes.HonuaMapAlgebraRequest.Sources.init -> void
+Honua.Sdk.Processes.HonuaNearRequest
+Honua.Sdk.Processes.HonuaNearRequest.<Clone>$() -> Honua.Sdk.Processes.HonuaNearRequest!
+Honua.Sdk.Processes.HonuaNearRequest.Equals(Honua.Sdk.Processes.HonuaNearRequest? other) -> bool
+Honua.Sdk.Processes.HonuaNearRequest.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaNearRequest.Execution.init -> void
+Honua.Sdk.Processes.HonuaNearRequest.HonuaNearRequest() -> void
+Honua.Sdk.Processes.HonuaNearRequest.NearIdField.get -> string?
+Honua.Sdk.Processes.HonuaNearRequest.NearIdField.init -> void
+Honua.Sdk.Processes.HonuaNearRequest.NearLayer.get -> Honua.Sdk.Processes.HonuaLayerReference!
+Honua.Sdk.Processes.HonuaNearRequest.NearLayer.init -> void
+Honua.Sdk.Processes.HonuaNearRequest.SearchRadius.get -> double?
+Honua.Sdk.Processes.HonuaNearRequest.SearchRadius.init -> void
+Honua.Sdk.Processes.HonuaRasterReference
+Honua.Sdk.Processes.HonuaRasterReference.<Clone>$() -> Honua.Sdk.Processes.HonuaRasterReference!
+Honua.Sdk.Processes.HonuaRasterReference.Base64GeoTiff.get -> string?
+Honua.Sdk.Processes.HonuaRasterReference.Base64GeoTiff.init -> void
+Honua.Sdk.Processes.HonuaRasterReference.Equals(Honua.Sdk.Processes.HonuaRasterReference? other) -> bool
+Honua.Sdk.Processes.HonuaRasterReference.Kind.get -> Honua.Sdk.Processes.HonuaRasterReferenceKind
+Honua.Sdk.Processes.HonuaRasterReference.LayerId.get -> int?
+Honua.Sdk.Processes.HonuaRasterReference.LayerId.init -> void
+Honua.Sdk.Processes.HonuaRasterReference.RasterId.get -> long?
+Honua.Sdk.Processes.HonuaRasterReference.RasterId.init -> void
+Honua.Sdk.Processes.HonuaRasterReference.ToInputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Honua.Sdk.Processes.HonuaRasterReferenceKind
+Honua.Sdk.Processes.HonuaRasterReferenceKind.CatalogLayer = 1 -> Honua.Sdk.Processes.HonuaRasterReferenceKind
+Honua.Sdk.Processes.HonuaRasterReferenceKind.InlineBase64 = 0 -> Honua.Sdk.Processes.HonuaRasterReferenceKind
+Honua.Sdk.Processes.HonuaRasterReferenceKind.RasterId = 2 -> Honua.Sdk.Processes.HonuaRasterReferenceKind
+Honua.Sdk.Processes.HonuaSlopeOptions
+Honua.Sdk.Processes.HonuaSlopeOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaSlopeOptions!
+Honua.Sdk.Processes.HonuaSlopeOptions.Equals(Honua.Sdk.Processes.HonuaSlopeOptions? other) -> bool
+Honua.Sdk.Processes.HonuaSlopeOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaSlopeOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaSlopeOptions.HonuaSlopeOptions() -> void
+Honua.Sdk.Processes.HonuaSlopeOptions.Units.get -> string?
+Honua.Sdk.Processes.HonuaSlopeOptions.Units.init -> void
+Honua.Sdk.Processes.HonuaSlopeOptions.ZFactor.get -> double?
+Honua.Sdk.Processes.HonuaSlopeOptions.ZFactor.init -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.<Clone>$() -> Honua.Sdk.Processes.HonuaSpatialJoinRequest!
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.CarryFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.CarryFields.init -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Distance.get -> double?
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Distance.init -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Equals(Honua.Sdk.Processes.HonuaSpatialJoinRequest? other) -> bool
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Execution.init -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.HonuaSpatialJoinRequest() -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.JoinLayer.get -> Honua.Sdk.Processes.HonuaLayerReference!
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.JoinLayer.init -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.JoinWhere.get -> string?
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.JoinWhere.init -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.OutStatistics.get -> string?
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.OutStatistics.init -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Predicate.get -> string?
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Predicate.init -> void
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Statistics.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Processes.HonuaSpatialJoinRequest.Statistics.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.<Clone>$() -> Honua.Sdk.Processes.HonuaSpectralIndexRequest!
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Blue.get -> Honua.Sdk.Processes.HonuaRasterReference?
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Blue.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Equals(Honua.Sdk.Processes.HonuaSpectralIndexRequest? other) -> bool
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Execution.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Green.get -> Honua.Sdk.Processes.HonuaRasterReference?
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Green.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.HonuaSpectralIndexRequest() -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Index.get -> string!
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Index.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Nir.get -> Honua.Sdk.Processes.HonuaRasterReference?
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Nir.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.NoData.get -> double?
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.NoData.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Red.get -> Honua.Sdk.Processes.HonuaRasterReference?
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Red.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.SoilFactor.get -> double?
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.SoilFactor.init -> void
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Swir.get -> Honua.Sdk.Processes.HonuaRasterReference?
+Honua.Sdk.Processes.HonuaSpectralIndexRequest.Swir.init -> void
+Honua.Sdk.Processes.HonuaSummarizeOptions
+Honua.Sdk.Processes.HonuaSummarizeOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaSummarizeOptions!
+Honua.Sdk.Processes.HonuaSummarizeOptions.CaseFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Processes.HonuaSummarizeOptions.CaseFields.init -> void
+Honua.Sdk.Processes.HonuaSummarizeOptions.Equals(Honua.Sdk.Processes.HonuaSummarizeOptions? other) -> bool
+Honua.Sdk.Processes.HonuaSummarizeOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaSummarizeOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaSummarizeOptions.HonuaSummarizeOptions() -> void
+Honua.Sdk.Processes.HonuaSummarizeOptions.Statistics.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Processes.HonuaSummarizeOptions.Statistics.init -> void
+Honua.Sdk.Processes.HonuaViewshedOptions
+Honua.Sdk.Processes.HonuaViewshedOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaViewshedOptions!
+Honua.Sdk.Processes.HonuaViewshedOptions.Equals(Honua.Sdk.Processes.HonuaViewshedOptions? other) -> bool
+Honua.Sdk.Processes.HonuaViewshedOptions.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaViewshedOptions.Execution.init -> void
+Honua.Sdk.Processes.HonuaViewshedOptions.HonuaViewshedOptions() -> void
+Honua.Sdk.Processes.HonuaViewshedOptions.MaxDistance.get -> double?
+Honua.Sdk.Processes.HonuaViewshedOptions.MaxDistance.init -> void
+Honua.Sdk.Processes.HonuaViewshedOptions.ObserverHeight.get -> double?
+Honua.Sdk.Processes.HonuaViewshedOptions.ObserverHeight.init -> void
+Honua.Sdk.Processes.HonuaViewshedOptions.ObserverX.get -> double
+Honua.Sdk.Processes.HonuaViewshedOptions.ObserverX.init -> void
+Honua.Sdk.Processes.HonuaViewshedOptions.ObserverY.get -> double
+Honua.Sdk.Processes.HonuaViewshedOptions.ObserverY.init -> void
+Honua.Sdk.Processes.HonuaViewshedOptions.TargetHeight.get -> double?
+Honua.Sdk.Processes.HonuaViewshedOptions.TargetHeight.init -> void
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.<Clone>$() -> Honua.Sdk.Processes.HonuaZonalStatisticsRequest!
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Band.get -> int?
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Band.init -> void
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Equals(Honua.Sdk.Processes.HonuaZonalStatisticsRequest? other) -> bool
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Execution.get -> Honua.Sdk.Processes.HonuaGeoprocessingExecutionOptions?
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Execution.init -> void
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.HonuaZonalStatisticsRequest() -> void
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Statistics.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Statistics.init -> void
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Zones.get -> Honua.Sdk.Processes.HonuaLayerReference!
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Zones.init -> void
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.ZonesLayerId.get -> int?
+Honua.Sdk.Processes.HonuaZonalStatisticsRequest.ZonesLayerId.init -> void
+override Honua.Sdk.Processes.HonuaClusterOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaClusterOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaClusterOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaContourOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaContourOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaContourOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaDensityOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaDensityOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaDensityOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaHotspotOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaHotspotOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaHotspotOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaMapAlgebraRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaMapAlgebraRequest.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaMapAlgebraRequest.ToString() -> string!
+override Honua.Sdk.Processes.HonuaNearRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaNearRequest.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaNearRequest.ToString() -> string!
+override Honua.Sdk.Processes.HonuaRasterReference.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaRasterReference.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaRasterReference.ToString() -> string!
+override Honua.Sdk.Processes.HonuaSlopeOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaSlopeOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaSlopeOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaSpatialJoinRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaSpatialJoinRequest.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaSpatialJoinRequest.ToString() -> string!
+override Honua.Sdk.Processes.HonuaSpectralIndexRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaSpectralIndexRequest.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaSpectralIndexRequest.ToString() -> string!
+override Honua.Sdk.Processes.HonuaSummarizeOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaSummarizeOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaSummarizeOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaViewshedOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaViewshedOptions.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaViewshedOptions.ToString() -> string!
+override Honua.Sdk.Processes.HonuaZonalStatisticsRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Processes.HonuaZonalStatisticsRequest.GetHashCode() -> int
+override Honua.Sdk.Processes.HonuaZonalStatisticsRequest.ToString() -> string!
+static Honua.Sdk.Processes.HonuaClusterOptions.operator !=(Honua.Sdk.Processes.HonuaClusterOptions? left, Honua.Sdk.Processes.HonuaClusterOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaClusterOptions.operator ==(Honua.Sdk.Processes.HonuaClusterOptions? left, Honua.Sdk.Processes.HonuaClusterOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaContourOptions.operator !=(Honua.Sdk.Processes.HonuaContourOptions? left, Honua.Sdk.Processes.HonuaContourOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaContourOptions.operator ==(Honua.Sdk.Processes.HonuaContourOptions? left, Honua.Sdk.Processes.HonuaContourOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaDensityOptions.operator !=(Honua.Sdk.Processes.HonuaDensityOptions? left, Honua.Sdk.Processes.HonuaDensityOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaDensityOptions.operator ==(Honua.Sdk.Processes.HonuaDensityOptions? left, Honua.Sdk.Processes.HonuaDensityOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.ClusterAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaClusterOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.ContourAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaRasterReference! source, Honua.Sdk.Processes.HonuaContourOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.DensityAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaDensityOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.HotspotAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaHotspotOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.MapAlgebraAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaMapAlgebraRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.NearAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaLayerReference! nearLayer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.NearAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaNearRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.SlopeAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaRasterReference! source, Honua.Sdk.Processes.HonuaSlopeOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.SpatialJoinAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaLayerReference! joinLayer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.SpatialJoinAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaSpatialJoinRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.SpectralIndexAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaSpectralIndexRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.SummarizeAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaLayerReference! input, Honua.Sdk.Processes.HonuaSummarizeOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.ViewshedAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaRasterReference! source, Honua.Sdk.Processes.HonuaViewshedOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.ZonalStatisticsAsync(this Honua.Sdk.Processes.IHonuaProcessesClient! client, Honua.Sdk.Processes.HonuaRasterReference! source, Honua.Sdk.Processes.HonuaZonalStatisticsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Processes.Models.HonuaProcessResults!>!
+static Honua.Sdk.Processes.HonuaHotspotOptions.operator !=(Honua.Sdk.Processes.HonuaHotspotOptions? left, Honua.Sdk.Processes.HonuaHotspotOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaHotspotOptions.operator ==(Honua.Sdk.Processes.HonuaHotspotOptions? left, Honua.Sdk.Processes.HonuaHotspotOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaMapAlgebraRequest.operator !=(Honua.Sdk.Processes.HonuaMapAlgebraRequest? left, Honua.Sdk.Processes.HonuaMapAlgebraRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaMapAlgebraRequest.operator ==(Honua.Sdk.Processes.HonuaMapAlgebraRequest? left, Honua.Sdk.Processes.HonuaMapAlgebraRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaNearRequest.operator !=(Honua.Sdk.Processes.HonuaNearRequest? left, Honua.Sdk.Processes.HonuaNearRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaNearRequest.operator ==(Honua.Sdk.Processes.HonuaNearRequest? left, Honua.Sdk.Processes.HonuaNearRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaRasterReference.FromBase64(string! base64GeoTiff) -> Honua.Sdk.Processes.HonuaRasterReference!
+static Honua.Sdk.Processes.HonuaRasterReference.FromBytes(System.ReadOnlyMemory<byte> geoTiffBytes) -> Honua.Sdk.Processes.HonuaRasterReference!
+static Honua.Sdk.Processes.HonuaRasterReference.FromCatalogLayer(int layerId) -> Honua.Sdk.Processes.HonuaRasterReference!
+static Honua.Sdk.Processes.HonuaRasterReference.FromRasterId(long rasterId) -> Honua.Sdk.Processes.HonuaRasterReference!
+static Honua.Sdk.Processes.HonuaRasterReference.operator !=(Honua.Sdk.Processes.HonuaRasterReference? left, Honua.Sdk.Processes.HonuaRasterReference? right) -> bool
+static Honua.Sdk.Processes.HonuaRasterReference.operator ==(Honua.Sdk.Processes.HonuaRasterReference? left, Honua.Sdk.Processes.HonuaRasterReference? right) -> bool
+static Honua.Sdk.Processes.HonuaSlopeOptions.operator !=(Honua.Sdk.Processes.HonuaSlopeOptions? left, Honua.Sdk.Processes.HonuaSlopeOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaSlopeOptions.operator ==(Honua.Sdk.Processes.HonuaSlopeOptions? left, Honua.Sdk.Processes.HonuaSlopeOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaSpatialJoinRequest.operator !=(Honua.Sdk.Processes.HonuaSpatialJoinRequest? left, Honua.Sdk.Processes.HonuaSpatialJoinRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaSpatialJoinRequest.operator ==(Honua.Sdk.Processes.HonuaSpatialJoinRequest? left, Honua.Sdk.Processes.HonuaSpatialJoinRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaSpectralIndexRequest.operator !=(Honua.Sdk.Processes.HonuaSpectralIndexRequest? left, Honua.Sdk.Processes.HonuaSpectralIndexRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaSpectralIndexRequest.operator ==(Honua.Sdk.Processes.HonuaSpectralIndexRequest? left, Honua.Sdk.Processes.HonuaSpectralIndexRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaSummarizeOptions.operator !=(Honua.Sdk.Processes.HonuaSummarizeOptions? left, Honua.Sdk.Processes.HonuaSummarizeOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaSummarizeOptions.operator ==(Honua.Sdk.Processes.HonuaSummarizeOptions? left, Honua.Sdk.Processes.HonuaSummarizeOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaViewshedOptions.operator !=(Honua.Sdk.Processes.HonuaViewshedOptions? left, Honua.Sdk.Processes.HonuaViewshedOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaViewshedOptions.operator ==(Honua.Sdk.Processes.HonuaViewshedOptions? left, Honua.Sdk.Processes.HonuaViewshedOptions? right) -> bool
+static Honua.Sdk.Processes.HonuaZonalStatisticsRequest.operator !=(Honua.Sdk.Processes.HonuaZonalStatisticsRequest? left, Honua.Sdk.Processes.HonuaZonalStatisticsRequest? right) -> bool
+static Honua.Sdk.Processes.HonuaZonalStatisticsRequest.operator ==(Honua.Sdk.Processes.HonuaZonalStatisticsRequest? left, Honua.Sdk.Processes.HonuaZonalStatisticsRequest? right) -> bool
