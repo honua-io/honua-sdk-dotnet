@@ -9,6 +9,7 @@ using Honua.Sdk.OgcFeatures.Extensions;
 using Honua.Sdk.OgcFeatures.Styles;
 using Honua.Sdk.OgcFeatures.Tiles;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Tests;
 
@@ -103,20 +104,55 @@ public sealed class ClientOptionsTests
     }
 
     [Fact]
-    public async Task AddHonuaOgcTiles_UsesTheSharedFeaturesRetryPolicy()
+    public async Task AddHonuaOgcTiles_HonorsItsOwnConfigureWhenFeaturesRegisteredFirst()
     {
-        var handler = new CountingHandler(failuresBeforeSuccess: 1);
+        var featuresHandler = new CountingHandler(failuresBeforeSuccess: 1);
+        var tilesHandler = new CountingHandler(failuresBeforeSuccess: 1);
         var services = new ServiceCollection();
         services.AddHonuaOgcFeatures(options =>
         {
             options.BaseAddress = new Uri("https://localhost:5001");
             options.EnableRetry = true;
             options.MaxRetryAttempts = 2;
-            options.PrimaryHttpMessageHandlerFactory = () => handler;
+            options.PrimaryHttpMessageHandlerFactory = () => featuresHandler;
         });
         services.AddHonuaOgcTiles(options =>
         {
+            options.BaseAddress = new Uri("https://localhost:5002");
+            options.EnableRetry = false;
+            options.ApiKey = "tiles-key";
+            options.PrimaryHttpMessageHandlerFactory = () => tilesHandler;
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var tiles = provider.GetRequiredService<IHonuaOgcTilesClient>();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => tiles.GetTileAsync("segments", "WebMercatorQuad", 0, 0, 0));
+
+        Assert.Equal(1, tilesHandler.Attempts);
+        Assert.Equal(0, featuresHandler.Attempts);
+        Assert.Equal("localhost:5002", tilesHandler.LastRequestUri?.Authority);
+        Assert.Equal("tiles-key", tilesHandler.LastApiKey);
+        Assert.Equal(
+            new Uri("https://localhost:5001"),
+            provider.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value.BaseAddress);
+    }
+
+    [Fact]
+    public async Task AddHonuaOgcTiles_RetriesWhenItsOwnConfigureEnablesRetry()
+    {
+        var handler = new CountingHandler(failuresBeforeSuccess: 1);
+        var services = new ServiceCollection();
+        services.AddHonuaOgcTiles(options =>
+        {
             options.BaseAddress = new Uri("https://localhost:5001");
+            options.EnableRetry = true;
+            options.MaxRetryAttempts = 2;
+            options.PrimaryHttpMessageHandlerFactory = () => handler;
+        });
+        services.AddHonuaOgcFeatures(options =>
+        {
+            options.BaseAddress = new Uri("https://localhost:5003");
             options.EnableRetry = false;
         });
 
@@ -127,6 +163,9 @@ public sealed class ClientOptionsTests
 
         Assert.False(tile.IsEmpty);
         Assert.Equal(2, handler.Attempts);
+        Assert.Equal(
+            new Uri("https://localhost:5003"),
+            provider.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value.BaseAddress);
     }
 
     private sealed class CountingHandler : HttpMessageHandler
@@ -138,9 +177,15 @@ public sealed class ClientOptionsTests
 
         public int Attempts => _attempts;
 
+        public Uri? LastRequestUri { get; private set; }
+
+        public string? LastApiKey { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            LastRequestUri = request.RequestUri;
+            LastApiKey = request.Headers.TryGetValues("X-API-Key", out var keys) ? keys.FirstOrDefault() : null;
             var attempt = Interlocked.Increment(ref _attempts);
             var status = attempt <= _failuresBeforeSuccess
                 ? HttpStatusCode.ServiceUnavailable

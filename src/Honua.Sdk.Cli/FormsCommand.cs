@@ -38,14 +38,13 @@ internal static class FormsCommand
     internal static async Task<int> RunAsync(string[] args, FormsCommandContext context, CancellationToken cancellationToken)
     {
         (TextWriter output, TextWriter error) = context.Streams;
-        if (args.Length == 0 || args[0] is "--help" or "-h")
-        {
-            await output.WriteLineAsync(Usage.AsMemory(), cancellationToken).ConfigureAwait(false);
-            return args.Length == 0 ? 2 : 0;
-        }
-
         try
         {
+            if (args.Length == 0 || args[0] is "--help" or "-h")
+            {
+                await output.WriteLineAsync(Usage.AsMemory(), cancellationToken).ConfigureAwait(false);
+                return args.Length == 0 ? 2 : 0;
+            }
             FormsInvocation invocation = Parse(args);
             FormsResult result = await ExecuteAsync(invocation, context.Client, cancellationToken).ConfigureAwait(false);
             Task report = invocation.Has("json")

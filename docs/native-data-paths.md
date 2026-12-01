@@ -37,14 +37,6 @@ require or imply support for the separate Connect protocol.
 npm install @honua/sdk-js @bufbuild/protobuf@^2 @connectrpc/connect@^2 @connectrpc/connect-web@^2
 ```
 
-**Current browser packaging limitation:** the JS SDK loads its optional Connect
-peers and internal gRPC modules dynamically with variable imports. Installing the
-peers alone is insufficient in ordinary Vite browser bundles: those imports are
-left for runtime resolution. The configuration below describes the client API,
-not a verified drop-in Vite application. Before deploying, verify that your build
-and module loader resolve those modules in the browser; otherwise use a backend
-with the native SDK until browser packaging is supported.
-
 Configure the deployment's HTTPS gRPC-Web endpoint and allow the application's
 origin, authorization headers and gRPC-Web response headers in its CORS policy.
 Use a short-lived user access token from your sign-in flow; never ship an admin
@@ -111,9 +103,10 @@ version. A signed URL controls access, not freshness. An old file does not chang
 when the live layer changes. Keep gRPC as the source for current authorized
 reads and writes while a new snapshot is being built.
 
-Use a format-aware PMTiles viewer, GeoParquet/Arrow analytics reader or COG raster
-reader in your application host. `Honua.Sdk.Grpc` is the live client, not a file
-decoder; this guide does not claim that the .NET SDK supplies those readers.
+For Cloud-Optimized GeoTIFFs (COG) and Arrow streaming in .NET, install
+`Honua.Sdk.Cog` (`IHonuaCogClient` / `HonuaCogSession`) and `Honua.Sdk.Arrow`.
+For PMTiles map tiles and standalone GeoParquet files, use a format-aware reader
+in your application host; `Honua.Sdk.Grpc` is the live feature and process client.
 
 ## Compatibility during coexistence
 

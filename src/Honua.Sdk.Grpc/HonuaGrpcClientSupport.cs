@@ -113,6 +113,8 @@ internal static class HonuaGrpcClientSupport
     public static bool HasCredentials(HonuaGrpcClientOptions options)
         => HonuaAuthenticationSupport.HasCredentialSource(options);
 
+    // GrpcChannel.Target exposes only the authority without a scheme, so preconfigured
+    // non-loopback channels cannot be verified as TLS without private reflection; fail closed.
     public static Uri ResolveChannelAddress(GrpcChannel channel)
     {
         if (Uri.TryCreate(channel.Target, UriKind.Absolute, out var targetAddress) &&
@@ -121,17 +123,15 @@ internal static class HonuaGrpcClientSupport
             return targetAddress;
         }
 
-        var originalAddress = typeof(GrpcChannel)
-            .GetProperty("Address", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?
-            .GetValue(channel) as Uri;
-
-        if (originalAddress is not null && IsHttpOrHttps(originalAddress))
+        if (Uri.TryCreate(Uri.UriSchemeHttp + Uri.SchemeDelimiter + channel.Target, UriKind.Absolute, out var loopback) &&
+            loopback.IsLoopback)
         {
-            return originalAddress;
+            return loopback;
         }
 
         throw new Honua.Sdk.Abstractions.HonuaConfigurationException(
-            "Honua gRPC preconfigured channel target must expose an HTTP or HTTPS address when credentials are configured.");
+            "Refusing to send gRPC credentials over a preconfigured non-loopback GrpcChannel whose transport scheme cannot be verified without reflection. " +
+            "Use the IOptions<HonuaGrpcClientOptions> constructor so the SDK verifies HTTPS, or attach credentials directly via CallCredentials on the channel.");
     }
 
     private static bool IsHttpOrHttps(Uri uri)
