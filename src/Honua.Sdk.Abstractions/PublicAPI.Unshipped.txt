@@ -1,1 +1,4 @@
 #nullable enable
+Honua.Sdk.Offline.Abstractions.OfflineChangeJournalEntry.Patch.get -> Honua.Sdk.Abstractions.Features.FeatureEditPatch?
+Honua.Sdk.Offline.Abstractions.OfflineChangeJournalEntry.Patch.init -> void
+Honua.Sdk.Offline.Abstractions.OfflineEditOperationKind.Patch = 3 -> Honua.Sdk.Offline.Abstractions.OfflineEditOperationKind

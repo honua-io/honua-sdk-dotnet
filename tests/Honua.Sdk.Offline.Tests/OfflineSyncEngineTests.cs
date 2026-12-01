@@ -82,10 +82,12 @@ public sealed class OfflineSyncEngineTests
         Assert.Equal("parks", request.Source.CollectionId);
     }
 
-    [Fact]
-    public async Task PushAsync_ReusesKeyAfterRestartAndRequiresAnEditReceipt()
+    [Theory]
+    [InlineData(OfflineEditOperationKind.Add)]
+    [InlineData(OfflineEditOperationKind.Patch)]
+    public async Task PushAsync_ReusesKeyAfterRestartAndRequiresAnEditReceipt(OfflineEditOperationKind kind)
     {
-        var journal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var journal = new FakeChangeJournal([CreateOperation(kind)]);
         var options = new OfflineSyncEngineOptions { RequireIdempotentEdits = true };
         var client = new FakeIdempotentEditClient();
         var store = new FakeOfflineStore();
@@ -104,6 +106,79 @@ public sealed class OfflineSyncEngineTests
         Assert.Equal(3, client.Keys.Count);
         Assert.StartsWith("offline-edit-v1-", Assert.Single(client.Keys.Distinct()));
         Assert.Empty(client.Requests);
+    }
+
+    [Fact]
+    public async Task PushAsync_RetriesIncompletePatchThenPreservesTheDocumentInManualReview()
+    {
+        var journal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Patch)]);
+        var editClient = new FakeEditClient();
+        editClient.Responses.Enqueue(new FeatureEditResponse());
+        editClient.Responses.Enqueue(new FeatureEditResponse
+        {
+            PatchResults = [new FeatureEditResult { Error = new FeatureEditError { Code = 409, Message = "stale edit" } }],
+        });
+        var engine = CreateEngine(new FakeQueryClient(), editClient, new FakeOfflineStore(), journal,
+            options: new OfflineSyncEngineOptions { ConflictStrategy = OfflineConflictStrategy.ManualReview });
+
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).RetryableFailures);
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).Conflicts);
+        Assert.Empty(journal.Succeeded);
+        var conflict = Assert.Single(journal.Conflicts);
+        Assert.Equal(409, conflict.Error?.Code);
+        var patch = Assert.Single(editClient.Requests[0].Patches);
+        Assert.Equal("park-42", patch.Id);
+        Assert.Equal(JsonValueKind.Null, patch.Patch.GetProperty("properties").GetProperty("name").ValueKind);
+        Assert.Same(patch, conflict.LocalOperation.Patch);
+    }
+
+    [Fact]
+    public async Task PushAsync_UnsupportedPatchLeavesLaterOperationsRunnable()
+    {
+        var patch = CreateOperation(OfflineEditOperationKind.Patch);
+        var add = CreateOperation(OfflineEditOperationKind.Add) with { OperationId = "op-2" };
+        var journal = new FakeChangeJournal([patch, add]);
+        var client = new FakeEditClient { EditCapabilities = new FeatureEditCapabilities { SupportsAdds = true } };
+        client.Responses.Enqueue(new FeatureEditResponse { AddResults = [new FeatureEditResult { Succeeded = true }] });
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
+
+        var result = await engine.PushAsync("field-area-1");
+
+        Assert.Equal(1, result.FatalFailures);
+        Assert.Equal(1, result.Succeeded);
+        Assert.Contains(patch.OperationId, journal.Failed.Keys);
+        Assert.Single(Assert.Single(client.Requests).Adds);
+    }
+
+    [Fact]
+    public async Task PushAsync_PreservesOriginalPatchConflictWhenForceWriteIsUnsupported()
+    {
+        OfflineChangeJournalEntry entry;
+        using (var document = JsonDocument.Parse("""{"properties":{"name":null}}"""))
+        {
+            entry = CreateOperation(OfflineEditOperationKind.Patch) with
+            {
+                Patch = new FeatureEditPatch { Id = "42", Patch = document.RootElement },
+            };
+        }
+
+        var journal = new FakeChangeJournal([entry]);
+        var client = new FakeEditClient { RejectForceWrite = true };
+        client.Responses.Enqueue(new FeatureEditResponse
+        {
+            PatchResults = [new FeatureEditResult { Error = new FeatureEditError { Code = 409, Message = "version changed" } }],
+        });
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal,
+            options: new OfflineSyncEngineOptions { ConflictStrategy = OfflineConflictStrategy.ClientWins });
+
+        var result = await engine.PushAsync("field-area-1");
+
+        Assert.Equal(1, result.Conflicts);
+        Assert.True(client.Requests[1].ForceWrite);
+        var conflict = Assert.Single(journal.Conflicts);
+        Assert.Equal(409, conflict.Error?.Code);
+        Assert.Equal("version changed", conflict.Reason);
+        Assert.Equal(JsonValueKind.Null, conflict.LocalOperation.Patch!.Patch.GetProperty("properties").GetProperty("name").ValueKind);
     }
 
     [Fact]
@@ -501,7 +576,12 @@ public sealed class OfflineSyncEngineTests
             SourceId = "parks",
             Source = new FeatureSource { CollectionId = "parks" },
             OperationKind = kind,
-            Feature = kind == OfflineEditOperationKind.Delete ? null : CreateEditFeature(),
+            Feature = kind is OfflineEditOperationKind.Add or OfflineEditOperationKind.Update ? CreateEditFeature() : null,
+            Patch = kind == OfflineEditOperationKind.Patch ? new FeatureEditPatch
+            {
+                Id = "park-42",
+                Patch = JsonSerializer.SerializeToElement(new { properties = new { name = (string?)null } }),
+            } : null,
             DeleteObjectIds = kind == OfflineEditOperationKind.Delete ? [42] : [],
         };
 
@@ -568,11 +648,12 @@ public sealed class OfflineSyncEngineTests
     {
         public string ProviderName => "fake";
 
-        public FeatureEditCapabilities EditCapabilities { get; } = new()
+        public FeatureEditCapabilities EditCapabilities { get; init; } = new()
         {
             SupportsAdds = true,
             SupportsUpdates = true,
             SupportsDeletes = true,
+            SupportsPatches = true,
             SupportsRollbackOnFailure = true,
         };
 
@@ -582,6 +663,8 @@ public sealed class OfflineSyncEngineTests
 
         public Exception? ApplyError { get; init; }
 
+        public bool RejectForceWrite { get; init; }
+
         public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
         {
             if (ApplyError is not null)
@@ -590,6 +673,11 @@ public sealed class OfflineSyncEngineTests
             }
 
             Requests.Add(request);
+            if (RejectForceWrite && request.ForceWrite)
+            {
+                throw new NotSupportedException("Forced write unavailable.");
+            }
+
             return Task.FromResult(Responses.Dequeue());
         }
     }
@@ -608,6 +696,10 @@ public sealed class OfflineSyncEngineTests
             {
                 1 => throw new TimeoutException("Reply lost"),
                 2 => Task.FromResult(new FeatureEditResponse()),
+                _ when request.Patches.Count == 1 => Task.FromResult(new FeatureEditResponse
+                {
+                    PatchResults = [new FeatureEditResult { Succeeded = true, Id = request.Patches[0].Id }],
+                }),
                 _ => Task.FromResult(new FeatureEditResponse
                 {
                     AddResults = [new FeatureEditResult { Succeeded = true, ObjectId = 42 }],
