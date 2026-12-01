@@ -40,4 +40,9 @@
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Http\HonuaRestHttpClientRegistration.cs" Link="Http\HonuaRestHttpClientRegistration.cs" />
+    <Compile Include="..\Shared\Http\HonuaOptionsRegistration.cs" Link="Http\HonuaOptionsRegistration.cs" />
+  </ItemGroup>
+
 </Project>

@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
@@ -229,14 +230,21 @@ public sealed class OgcFeaturesColumnarStreamTests
         Assert.Equal("application/vnd.apache.arrow.stream", requests[1].Accept);
     }
 
-    [Theory]
-    [InlineData(OgcFeaturesFormat.Parquet)]
-    [InlineData(OgcFeaturesFormat.Arrow)]
-    public void FromOgcFeaturesFormat_ColumnarFormats_DirectsCallerToGetItemsStreamAsync(OgcFeaturesFormat format)
+    [Fact]
+    public void FromOgcFeaturesFormat_ArrowFormat_DirectsCallerToGetItemsStreamAsync()
     {
-        var ex = Assert.Throws<NotSupportedException>(() => OgcFeaturesVectorFormats.FromOgcFeaturesFormat(format));
+        var ex = Assert.Throws<NotSupportedException>(() => OgcFeaturesVectorFormats.FromOgcFeaturesFormat(OgcFeaturesFormat.Arrow));
         Assert.Contains("stream-only", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("GetItemsStreamAsync", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FromOgcFeaturesFormat_FlatGeobufAndParquet_ResolveToTypedVectorFormats()
+    {
+        Assert.Equal(VectorPayloadFormat.FlatGeobuf, OgcFeaturesVectorFormats.FromOgcFeaturesFormat(OgcFeaturesFormat.FlatGeobuf));
+        Assert.Equal(VectorPayloadFormat.GeoParquet, OgcFeaturesVectorFormats.FromOgcFeaturesFormat(OgcFeaturesFormat.Parquet));
+        Assert.Equal(OgcFeaturesFormat.FlatGeobuf, OgcFeaturesVectorFormats.ToOgcFeaturesFormat(VectorPayloadFormat.FlatGeobuf));
+        Assert.Equal(OgcFeaturesFormat.Parquet, OgcFeaturesVectorFormats.ToOgcFeaturesFormat(VectorPayloadFormat.GeoParquet));
     }
 
     [Fact]

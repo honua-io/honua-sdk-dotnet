@@ -18,6 +18,8 @@ public static class VectorPayloadReaders
         VectorPayloadFormat.GeoServicesJson => GeoServicesJsonVectorPayloadReader.Instance,
         VectorPayloadFormat.GeoJson => GeoJsonVectorPayloadReader.Instance,
         VectorPayloadFormat.Gml => GmlVectorPayloadReader.Instance,
+        VectorPayloadFormat.FlatGeobuf => FlatGeobufVectorPayloadReader.Instance,
+        VectorPayloadFormat.GeoParquet => GeoParquetVectorPayloadReader.Instance,
         _ => throw new NotSupportedException($"Vector payload format '{format}' is not supported.")
     };
 

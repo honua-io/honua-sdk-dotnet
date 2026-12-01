@@ -534,3 +534,369 @@ static Microsoft.Extensions.DependencyInjection.HonuaOgcFeaturesServiceCollectio
 static Microsoft.Extensions.DependencyInjection.HonuaOgcFeaturesServiceCollectionExtensions.AddHonuaTemporal(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaOgcFeaturesServiceCollectionExtensions.AddHonuaWfs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.HonuaOgcFeaturesServiceCollectionExtensions.AddHonuaWfs(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Honua.Sdk.OgcFeatures.Wms.Extensions.WmsServiceCollectionExtensions
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient.GetCapabilitiesAsync(string! serviceId, string? version = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wms.WmsCapabilities!>!
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient.GetFeatureInfoAsync(string! serviceId, Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult!>!
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient.GetMapAsync(string! serviceId, Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wms.WmsMapImage!>!
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient.HonuaWmsClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions? options = null) -> void
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient.HonuaWmsClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions!>! options) -> void
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.DefaultVersion.get -> string!
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.DefaultVersion.set -> void
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.EndpointPathTemplate.get -> string!
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.EndpointPathTemplate.set -> void
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.HonuaWmsClientOptions() -> void
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.MaxImageBytes.get -> long
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.MaxImageBytes.set -> void
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.MaxMetadataBytes.get -> long
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.MaxMetadataBytes.set -> void
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsException
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.ExceptionCode.get -> string?
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.HonuaWmsException(System.Net.HttpStatusCode statusCode, string! message, string? exceptionCode = null, string? responseBody = null, Honua.Sdk.Abstractions.HonuaFailureReceipt? failureReceipt = null) -> void
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.ResponseBody.get -> string?
+Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient
+Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient.GetCapabilitiesAsync(string! serviceId, string? version = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wms.WmsCapabilities!>!
+Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient.GetFeatureInfoAsync(string! serviceId, Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult!>!
+Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient.GetMapAsync(string! serviceId, Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wms.WmsMapImage!>!
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.<Clone>$() -> Honua.Sdk.OgcFeatures.Wms.WmsCapabilities!
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Abstract.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Abstract.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Equals(Honua.Sdk.OgcFeatures.Wms.WmsCapabilities? other) -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.GetFeatureInfoFormats.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.GetFeatureInfoFormats.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.GetMapFormats.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.GetMapFormats.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Layers.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo!>!
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Layers.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Title.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Title.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Version.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Version.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.WmsCapabilities() -> void
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.<Clone>$() -> Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult!
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.Content.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.Content.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.ContentType.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.ContentType.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.Equals(Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult? other) -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.Json.get -> System.Text.Json.JsonElement?
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.Json.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.WmsFeatureInfoResult() -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.<Clone>$() -> Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox!
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.EastBoundLongitude.get -> double
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.EastBoundLongitude.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.Equals(Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox? other) -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.NorthBoundLatitude.get -> double
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.NorthBoundLatitude.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.SouthBoundLatitude.get -> double
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.SouthBoundLatitude.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.WestBoundLongitude.get -> double
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.WestBoundLongitude.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.WmsGeographicBoundingBox() -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.<Clone>$() -> Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest!
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.BoundingBox.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.BoundingBox.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Column.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Column.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Crs.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Crs.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Equals(Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest? other) -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.FeatureCount.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.FeatureCount.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Height.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Height.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.InfoFormat.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.InfoFormat.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Layers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Layers.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.QueryLayers.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.QueryLayers.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Row.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Row.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Version.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Version.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Width.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Width.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.WmsGetFeatureInfoRequest() -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.<Clone>$() -> Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest!
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.BackgroundColor.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.BackgroundColor.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.BoundingBox.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.BoundingBox.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.CqlFilter.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.CqlFilter.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Crs.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Crs.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Equals(Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest? other) -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Format.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Format.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Height.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Height.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Layers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Layers.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Styles.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Styles.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Time.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Time.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Transparent.get -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Transparent.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Version.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Version.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Width.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Width.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.WmsGetMapRequest() -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.<Clone>$() -> Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo!
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Abstract.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Abstract.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Equals(Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo? other) -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.GeographicBoundingBox.get -> Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox?
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.GeographicBoundingBox.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Layers.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo!>!
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Layers.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Name.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Name.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Queryable.get -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Queryable.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Styles.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wms.WmsStyle!>!
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Styles.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.SupportedCrs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.SupportedCrs.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Title.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Title.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.WmsLayerInfo() -> void
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.<Clone>$() -> Honua.Sdk.OgcFeatures.Wms.WmsMapImage!
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.ContentType.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.ContentType.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.Data.get -> byte[]!
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.Data.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.Equals(Honua.Sdk.OgcFeatures.Wms.WmsMapImage? other) -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.Height.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.Height.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.Width.get -> int
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.Width.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsMapImage.WmsMapImage() -> void
+Honua.Sdk.OgcFeatures.Wms.WmsStyle
+Honua.Sdk.OgcFeatures.Wms.WmsStyle.<Clone>$() -> Honua.Sdk.OgcFeatures.Wms.WmsStyle!
+Honua.Sdk.OgcFeatures.Wms.WmsStyle.Equals(Honua.Sdk.OgcFeatures.Wms.WmsStyle? other) -> bool
+Honua.Sdk.OgcFeatures.Wms.WmsStyle.Name.get -> string!
+Honua.Sdk.OgcFeatures.Wms.WmsStyle.Name.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsStyle.Title.get -> string?
+Honua.Sdk.OgcFeatures.Wms.WmsStyle.Title.init -> void
+Honua.Sdk.OgcFeatures.Wms.WmsStyle.WmsStyle() -> void
+Honua.Sdk.OgcFeatures.Wmts.Extensions.WmtsServiceCollectionExtensions
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient.GetCapabilitiesAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities!>!
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient.GetTileAsync(string! serviceId, Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult!>!
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient.HonuaWmtsClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions? options = null) -> void
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient.HonuaWmtsClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions!>! options) -> void
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.EndpointPathTemplate.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.EndpointPathTemplate.set -> void
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.HonuaWmtsClientOptions() -> void
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.MaxCapabilitiesBytes.get -> long
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.MaxCapabilitiesBytes.set -> void
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.MaxTileBytes.get -> long
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.MaxTileBytes.set -> void
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.ExceptionCode.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.HonuaWmtsException(System.Net.HttpStatusCode statusCode, string! message, string? exceptionCode = null, string? locator = null, string? responseBody = null, Honua.Sdk.Abstractions.HonuaFailureReceipt? failureReceipt = null) -> void
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.Locator.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.ResponseBody.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient
+Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient.GetCapabilitiesAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities!>!
+Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient.GetTileAsync(string! serviceId, Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult!>!
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.<Clone>$() -> Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities!
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Abstract.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Abstract.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Equals(Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities? other) -> bool
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Layers.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo!>!
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Layers.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.TileMatrixSets.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet!>!
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.TileMatrixSets.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Title.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Title.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Version.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Version.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.WmtsCapabilities() -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.<Clone>$() -> Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest!
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Dimensions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Dimensions.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Equals(Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest? other) -> bool
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Format.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Format.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Layer.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Layer.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Style.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Style.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.TileCol.get -> int
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.TileCol.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.TileMatrix.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.TileMatrix.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.TileMatrixSet.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.TileMatrixSet.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.TileRow.get -> int
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.TileRow.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.WmtsGetTileRequest() -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.<Clone>$() -> Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo!
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Abstract.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Abstract.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Equals(Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo? other) -> bool
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Formats.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Formats.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Identifier.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Identifier.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Styles.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wmts.WmtsStyle!>!
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Styles.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.TileMatrixSets.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.TileMatrixSets.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Title.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Title.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.WmtsLayerInfo() -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsStyle
+Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.<Clone>$() -> Honua.Sdk.OgcFeatures.Wmts.WmtsStyle!
+Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.Equals(Honua.Sdk.OgcFeatures.Wmts.WmtsStyle? other) -> bool
+Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.Identifier.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.Identifier.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.IsDefault.get -> bool
+Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.IsDefault.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.WmtsStyle() -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.<Clone>$() -> Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix!
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.Equals(Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix? other) -> bool
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.Identifier.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.Identifier.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.MatrixHeight.get -> long
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.MatrixHeight.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.MatrixWidth.get -> long
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.MatrixWidth.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.ScaleDenominator.get -> double
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.ScaleDenominator.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.TileHeight.get -> int
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.TileHeight.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.TileWidth.get -> int
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.TileWidth.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.TopLeftX.get -> double
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.TopLeftX.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.TopLeftY.get -> double
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.TopLeftY.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.WmtsTileMatrix() -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.<Clone>$() -> Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet!
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.Equals(Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet? other) -> bool
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.Identifier.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.Identifier.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.SupportedCrs.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.SupportedCrs.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.TileMatrices.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix!>!
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.TileMatrices.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.WellKnownScaleSet.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.WellKnownScaleSet.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.WmtsTileMatrixSet() -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.<Clone>$() -> Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult!
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.ContentType.get -> string!
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.ContentType.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.Data.get -> byte[]!
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.Data.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.ETag.get -> string?
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.ETag.init -> void
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.Equals(Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult? other) -> bool
+Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.WmtsTileResult() -> void
+const Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.DefaultMaxImageBytes = 33554432 -> long
+const Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions.DefaultMaxMetadataBytes = 8388608 -> long
+const Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.DefaultMaxCapabilitiesBytes = 8388608 -> long
+const Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions.DefaultMaxTileBytes = 16777216 -> long
+override Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.OgcFeatures.Wms.HonuaWmsException.HttpStatus.get -> int?
+override Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wms.WmsMapImage.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wms.WmsMapImage.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wms.WmsMapImage.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wms.WmsStyle.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wms.WmsStyle.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wms.WmsStyle.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsException.HttpStatus.get -> int?
+override Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.ToString() -> string!
+static Honua.Sdk.OgcFeatures.Wms.Extensions.WmsServiceCollectionExtensions.AddHonuaWms(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.operator !=(Honua.Sdk.OgcFeatures.Wms.WmsCapabilities? left, Honua.Sdk.OgcFeatures.Wms.WmsCapabilities? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsCapabilities.operator ==(Honua.Sdk.OgcFeatures.Wms.WmsCapabilities? left, Honua.Sdk.OgcFeatures.Wms.WmsCapabilities? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.operator !=(Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult? left, Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult.operator ==(Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult? left, Honua.Sdk.OgcFeatures.Wms.WmsFeatureInfoResult? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.operator !=(Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox? left, Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox.operator ==(Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox? left, Honua.Sdk.OgcFeatures.Wms.WmsGeographicBoundingBox? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.operator !=(Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest? left, Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest.operator ==(Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest? left, Honua.Sdk.OgcFeatures.Wms.WmsGetFeatureInfoRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.operator !=(Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest? left, Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest.operator ==(Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest? left, Honua.Sdk.OgcFeatures.Wms.WmsGetMapRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.operator !=(Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo? left, Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo.operator ==(Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo? left, Honua.Sdk.OgcFeatures.Wms.WmsLayerInfo? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsMapImage.operator !=(Honua.Sdk.OgcFeatures.Wms.WmsMapImage? left, Honua.Sdk.OgcFeatures.Wms.WmsMapImage? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsMapImage.operator ==(Honua.Sdk.OgcFeatures.Wms.WmsMapImage? left, Honua.Sdk.OgcFeatures.Wms.WmsMapImage? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsStyle.operator !=(Honua.Sdk.OgcFeatures.Wms.WmsStyle? left, Honua.Sdk.OgcFeatures.Wms.WmsStyle? right) -> bool
+static Honua.Sdk.OgcFeatures.Wms.WmsStyle.operator ==(Honua.Sdk.OgcFeatures.Wms.WmsStyle? left, Honua.Sdk.OgcFeatures.Wms.WmsStyle? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.Extensions.WmtsServiceCollectionExtensions.AddHonuaWmts(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.operator !=(Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities? left, Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities.operator ==(Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities? left, Honua.Sdk.OgcFeatures.Wmts.WmtsCapabilities? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.operator !=(Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest? left, Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest.operator ==(Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest? left, Honua.Sdk.OgcFeatures.Wmts.WmtsGetTileRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.operator !=(Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo? left, Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo.operator ==(Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo? left, Honua.Sdk.OgcFeatures.Wmts.WmtsLayerInfo? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.operator !=(Honua.Sdk.OgcFeatures.Wmts.WmtsStyle? left, Honua.Sdk.OgcFeatures.Wmts.WmtsStyle? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsStyle.operator ==(Honua.Sdk.OgcFeatures.Wmts.WmtsStyle? left, Honua.Sdk.OgcFeatures.Wmts.WmtsStyle? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.operator !=(Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix? left, Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix.operator ==(Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix? left, Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrix? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.operator !=(Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet? left, Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet.operator ==(Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet? left, Honua.Sdk.OgcFeatures.Wmts.WmtsTileMatrixSet? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.operator !=(Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult? left, Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult? right) -> bool
+static Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult.operator ==(Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult? left, Honua.Sdk.OgcFeatures.Wmts.WmtsTileResult? right) -> bool

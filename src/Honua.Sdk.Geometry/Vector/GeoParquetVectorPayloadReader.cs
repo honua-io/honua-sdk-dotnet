@@ -1,0 +1,192 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Text.Json;
+using Honua.Sdk.Geometry.Vector.Internal;
+using NetTopologySuite;
+using NetTopologySuite.IO;
+using NtsGeometry = NetTopologySuite.Geometries.Geometry;
+
+namespace Honua.Sdk.Geometry.Vector;
+
+/// <summary>Pure .NET, AOT-safe GeoParquet metadata inspector and feature reader.</summary>
+public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
+{
+    private const int DefaultMaxPayloadBytes = 64 * 1024 * 1024;
+
+    /// <summary>Shared singleton reader instance.</summary>
+    public static GeoParquetVectorPayloadReader Instance { get; } = new();
+
+    /// <summary>Payload format handled by this reader.</summary>
+    public VectorPayloadFormat Format => VectorPayloadFormat.GeoParquet;
+
+    /// <summary>Reads Parquet footer schema and GeoParquet <c>geo</c> metadata without decompressing row-group data pages.</summary>
+    public static async Task<GeoParquetFileMetadata> ReadMetadataAsync(
+        Stream stream,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var bytes = await ReadAllBoundedAsync(stream, DefaultMaxPayloadBytes, cancellationToken).ConfigureAwait(false);
+        return ParquetThriftFooterParser.ParseFooter(bytes).Metadata;
+    }
+
+    /// <summary>Reads a GeoParquet payload stream into a typed <see cref="VectorPayloadFeatureSet"/> with NetTopologySuite geometries.</summary>
+    public async Task<VectorPayloadFeatureSet> ReadAsync(
+        Stream stream,
+        VectorPayloadReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var bytes = await ReadAllBoundedAsync(stream, DefaultMaxPayloadBytes, cancellationToken).ConfigureAwait(false);
+        var parsed = ParquetThriftFooterParser.ParseFooter(bytes);
+
+        var primaryColumnName = parsed.Metadata.Geo?.PrimaryColumn;
+        GeoParquetColumnMetadata? primaryColumnMeta = null;
+        if (primaryColumnName is not null && parsed.Metadata.Geo is { } geo)
+        {
+            geo.Columns.TryGetValue(primaryColumnName, out primaryColumnMeta);
+        }
+
+        var schemaByName = parsed.Metadata.Columns.ToDictionary(static c => c.Name, StringComparer.Ordinal);
+        var srid = primaryColumnMeta?.Srid ?? 4326;
+        var wkbReader = new WKBReader(NtsGeometryServices.Instance);
+        var features = new List<VectorPayloadFeature>();
+        var decodePlan = new RowGroupDecodePlan(schemaByName, primaryColumnName, primaryColumnMeta, srid, wkbReader);
+
+        foreach (var rowGroup in parsed.RowGroups)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            DecodeRowGroup(bytes, rowGroup, decodePlan, features);
+        }
+
+        return new VectorPayloadFeatureSet
+        {
+            Format = VectorPayloadFormat.GeoParquet,
+            Features = features,
+            NumberMatched = parsed.Metadata.RowCount,
+            NumberReturned = features.Count,
+            Extent = primaryColumnMeta?.BoundingBox,
+            Crs = primaryColumnMeta?.Crs,
+        };
+    }
+
+    private static void DecodeRowGroup(
+        byte[] fileBytes,
+        ParquetRowGroupMeta rowGroup,
+        RowGroupDecodePlan plan,
+        List<VectorPayloadFeature> output)
+    {
+        var rowCount = checked((int)rowGroup.NumRows);
+        if (rowCount == 0)
+        {
+            return;
+        }
+
+        var decodedColumns = new Dictionary<string, object?[]>(StringComparer.Ordinal);
+        foreach (var chunk in rowGroup.Columns)
+        {
+            plan.SchemaByName.TryGetValue(chunk.ColumnName, out var schemaCol);
+            var ctx = new ParquetColumnDecodeContext(chunk, rowCount, schemaCol, DefaultMaxPayloadBytes);
+            decodedColumns[chunk.ColumnName] = ParquetPageDecoder.DecodeColumnChunk(fileBytes, ctx);
+        }
+
+        for (var r = 0; r < rowCount; r++)
+        {
+            output.Add(BuildFeatureRow(decodedColumns, r, plan));
+        }
+    }
+
+    private static VectorPayloadFeature BuildFeatureRow(
+        Dictionary<string, object?[]> decodedColumns,
+        int rowIndex,
+        RowGroupDecodePlan plan)
+    {
+        NtsGeometry? geometry = null;
+        var attributes = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var (colName, values) in decodedColumns)
+        {
+            var value = rowIndex < values.Length ? values[rowIndex] : null;
+            if (plan.PrimaryColumnName is not null
+                && string.Equals(colName, plan.PrimaryColumnName, StringComparison.Ordinal))
+            {
+                geometry = DecodeGeometryCell(value, plan.Srid, plan.WkbReader);
+                continue;
+            }
+
+            attributes[colName] = ToJsonElement(value);
+        }
+
+        return new VectorPayloadFeature
+        {
+            Attributes = attributes,
+            Geometry = geometry,
+            Crs = plan.PrimaryColumnMeta?.Crs,
+        };
+    }
+
+    private static NtsGeometry? DecodeGeometryCell(object? value, int srid, WKBReader wkbReader)
+    {
+        if (value is not byte[] wkb || wkb.Length == 0)
+        {
+            return null;
+        }
+
+        var geom = wkbReader.Read(wkb);
+        if (geom.SRID <= 0 && srid > 0)
+        {
+            geom.SRID = srid;
+        }
+
+        return geom;
+    }
+
+    private static JsonElement ToJsonElement(object? value)
+    {
+        using var ms = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(ms))
+        {
+            switch (value)
+            {
+                case null: writer.WriteNullValue(); break;
+                case bool b: writer.WriteBooleanValue(b); break;
+                case int i: writer.WriteNumberValue(i); break;
+                case long l: writer.WriteNumberValue(l); break;
+                case double d when double.IsFinite(d): writer.WriteNumberValue(d); break;
+                case double: writer.WriteNullValue(); break;
+                case string s: writer.WriteStringValue(s); break;
+                case byte[] bytes: writer.WriteStringValue(Convert.ToBase64String(bytes)); break;
+                default: writer.WriteStringValue(value.ToString()); break;
+            }
+        }
+
+        using var doc = JsonDocument.Parse(ms.GetBuffer().AsMemory(0, (int)ms.Length));
+        return doc.RootElement.Clone();
+    }
+
+    private static async Task<byte[]> ReadAllBoundedAsync(Stream stream, int maxBytes, CancellationToken cancellationToken)
+    {
+        using var output = new MemoryStream();
+        var buffer = new byte[16384];
+        var total = 0;
+        int read;
+        while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (read > maxBytes - total)
+            {
+                throw new InvalidDataException($"GeoParquet payload exceeds maximum allowed size of {maxBytes} bytes.");
+            }
+
+            total += read;
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+        }
+
+        return output.ToArray();
+    }
+
+    private sealed record RowGroupDecodePlan(
+        Dictionary<string, ParquetSchemaColumn> SchemaByName,
+        string? PrimaryColumnName,
+        GeoParquetColumnMetadata? PrimaryColumnMeta,
+        int Srid,
+        WKBReader WkbReader);
+}

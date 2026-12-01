@@ -5,18 +5,186 @@
   "trackingIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
   "complete": false,
   "summary": {
-    "total": 442,
+    "total": 471,
     "exercised": 60,
-    "gap": 369,
+    "gap": 398,
     "non-addressable": 13
   },
   "releaseProfile": {
     "id": "honua-sdk-dotnet-2026.1",
     "policy": "All concrete public client operations except the explicitly enumerated 2026.1 candidate-fixture exclusions below. Exclusions are unsupported by this release profile, remain owned gaps, and are not passing evidence.",
-    "denominator": 429,
+    "denominator": 458,
     "excluded": []
   },
   "operations": [
+    {
+      "id": "Honua.Sdk.AI.Mcp.IHonuaMcpClient.CallToolAsync(string,JsonElement?,CancellationToken)",
+      "surface": "ai",
+      "client": "Honua.Sdk.AI.Mcp.IHonuaMcpClient",
+      "operation": "CallToolAsync",
+      "signature": "CallToolAsync(string,JsonElement?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.AI.Mcp.IHonuaMcpClient.InitializeAsync(McpInitializeRequest?,CancellationToken)",
+      "surface": "ai",
+      "client": "Honua.Sdk.AI.Mcp.IHonuaMcpClient",
+      "operation": "InitializeAsync",
+      "signature": "InitializeAsync(McpInitializeRequest?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.AI.Mcp.IHonuaMcpClient.ListResourcesAsync(string?,CancellationToken)",
+      "surface": "ai",
+      "client": "Honua.Sdk.AI.Mcp.IHonuaMcpClient",
+      "operation": "ListResourcesAsync",
+      "signature": "ListResourcesAsync(string?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.AI.Mcp.IHonuaMcpClient.ListToolsAsync(string?,CancellationToken)",
+      "surface": "ai",
+      "client": "Honua.Sdk.AI.Mcp.IHonuaMcpClient",
+      "operation": "ListToolsAsync",
+      "signature": "ListToolsAsync(string?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.AI.Mcp.IHonuaMcpClient.ReadResourceAsync(string,CancellationToken)",
+      "surface": "ai",
+      "client": "Honua.Sdk.AI.Mcp.IHonuaMcpClient",
+      "operation": "ReadResourceAsync",
+      "signature": "ReadResourceAsync(string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.AI.Mcp.IHonuaMcpClient.TerminateSessionAsync(CancellationToken)",
+      "surface": "ai",
+      "client": "Honua.Sdk.AI.Mcp.IHonuaMcpClient",
+      "operation": "TerminateSessionAsync",
+      "signature": "TerminateSessionAsync(CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.AI.Mcp.HonuaMcpClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
     {
       "id": "Honua.Sdk.Abstractions.Auth.IHonuaActorSessionClient.GetSessionAsync(HonuaActorSessionRequest?,CancellationToken)",
       "surface": "abstractions",
@@ -6402,6 +6570,342 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
+      "id": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient.GetHeaderAsync(Uri,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient",
+      "operation": "GetHeaderAsync",
+      "signature": "GetHeaderAsync(Uri,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient.GetHeaderAsync(string,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient",
+      "operation": "GetHeaderAsync",
+      "signature": "GetHeaderAsync(string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient.GetMetadataAsync(Uri,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient",
+      "operation": "GetMetadataAsync",
+      "signature": "GetMetadataAsync(Uri,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient.GetMetadataAsync(string,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient",
+      "operation": "GetMetadataAsync",
+      "signature": "GetMetadataAsync(string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient.GetTileAsync(Uri,PmTilesTileRequest,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient",
+      "operation": "GetTileAsync",
+      "signature": "GetTileAsync(Uri,PmTilesTileRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient.GetTileAsync(string,PmTilesTileRequest,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient",
+      "operation": "GetTileAsync",
+      "signature": "GetTileAsync(string,PmTilesTileRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.PmTiles.HonuaPmTilesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient.GetAttributesAsync(Uri,string?,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient",
+      "operation": "GetAttributesAsync",
+      "signature": "GetAttributesAsync(Uri,string?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient.GetAttributesAsync(string?,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient",
+      "operation": "GetAttributesAsync",
+      "signature": "GetAttributesAsync(string?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient.GetMetadataAsync(Uri,string?,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient",
+      "operation": "GetMetadataAsync",
+      "signature": "GetMetadataAsync(Uri,string?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient.GetMetadataAsync(string?,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient",
+      "operation": "GetMetadataAsync",
+      "signature": "GetMetadataAsync(string?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient.ReadChunkAsync(Uri,ZarrChunkRequest,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient",
+      "operation": "ReadChunkAsync",
+      "signature": "ReadChunkAsync(Uri,ZarrChunkRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient.ReadChunkAsync(ZarrChunkRequest,CancellationToken)",
+      "surface": "cog",
+      "client": "Honua.Sdk.Cog.Zarr.IHonuaZarrClient",
+      "operation": "ReadChunkAsync",
+      "signature": "ReadChunkAsync(ZarrChunkRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
       "id": "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync(string,HonuaEmbedTokenRequest,CancellationToken)",
       "surface": "consoleshare",
       "client": "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient",
@@ -8754,6 +9258,174 @@
       "releaseDenominator": "included",
       "missingImplementations": [
         "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.ExportMapAsync(string,MapServerExportRequest,CancellationToken)",
+      "surface": "geoservices",
+      "client": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient",
+      "operation": "ExportMapAsync",
+      "signature": "ExportMapAsync(string,MapServerExportRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.FindAsync(string,MapServerFindRequest,CancellationToken)",
+      "surface": "geoservices",
+      "client": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient",
+      "operation": "FindAsync",
+      "signature": "FindAsync(string,MapServerFindRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.GetLegendAsync(string,MapServerLegendRequest?,CancellationToken)",
+      "surface": "geoservices",
+      "client": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient",
+      "operation": "GetLegendAsync",
+      "signature": "GetLegendAsync(string,MapServerLegendRequest?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.GetServiceInfoAsync(string,CancellationToken)",
+      "surface": "geoservices",
+      "client": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient",
+      "operation": "GetServiceInfoAsync",
+      "signature": "GetServiceInfoAsync(string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.GetTileAsync(string,MapServerTileRequest,CancellationToken)",
+      "surface": "geoservices",
+      "client": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient",
+      "operation": "GetTileAsync",
+      "signature": "GetTileAsync(string,MapServerTileRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.IdentifyAsync(string,MapServerIdentifyRequest,CancellationToken)",
+      "surface": "geoservices",
+      "client": "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient",
+      "operation": "IdentifyAsync",
+      "signature": "IdentifyAsync(string,MapServerIdentifyRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
       ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
       "disposition": "Concrete public SDK operation has no canonical live certification test."
@@ -11282,6 +11954,146 @@
         ]
       },
       "releaseDenominator": "included"
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient.GetCapabilitiesAsync(string,string?,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient",
+      "operation": "GetCapabilitiesAsync",
+      "signature": "GetCapabilitiesAsync(string,string?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient.GetFeatureInfoAsync(string,WmsGetFeatureInfoRequest,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient",
+      "operation": "GetFeatureInfoAsync",
+      "signature": "GetFeatureInfoAsync(string,WmsGetFeatureInfoRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient.GetMapAsync(string,WmsGetMapRequest,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient",
+      "operation": "GetMapAsync",
+      "signature": "GetMapAsync(string,WmsGetMapRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient.GetCapabilitiesAsync(string,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient",
+      "operation": "GetCapabilitiesAsync",
+      "signature": "GetCapabilitiesAsync(string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient.GetTileAsync(string,WmtsGetTileRequest,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient",
+      "operation": "GetTileAsync",
+      "signature": "GetTileAsync(string,WmtsGetTileRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
       "id": "Honua.Sdk.Processes.IHonuaProcessesClient.DismissJobAsync(string,CancellationToken)",
