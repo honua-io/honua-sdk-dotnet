@@ -70,7 +70,9 @@ public sealed class ClientOptionsTests
         });
 
         Assert.Single(services, descriptor =>
-            descriptor.ServiceType == typeof(IOptions<HonuaGeoServicesClientOptions>));
+            descriptor.ServiceType == typeof(IConfigureOptions<HonuaGeoServicesClientOptions>)
+            && descriptor.ImplementationInstance is ConfigureNamedOptions<HonuaGeoServicesClientOptions> named
+            && named.Name == Options.DefaultName);
 
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptions<HonuaGeoServicesClientOptions>>().Value;

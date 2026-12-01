@@ -15,15 +15,14 @@ public static class HonuaOfflineServiceCollectionExtensions
     /// <summary>Registers <see cref="OfflineSyncEngine"/> and <see cref="IOfflineSyncRunner"/> using DI-registered offline stores and feature clients.</summary>
     public static IServiceCollection AddHonuaOffline(
         this IServiceCollection services,
-        Action<OfflineSyncEngineOptions>? configure = null)
+        OfflineSyncEngineOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        var options = new OfflineSyncEngineOptions();
-        configure?.Invoke(options);
-        options.Validate();
+        var effective = options ?? new OfflineSyncEngineOptions();
+        effective.Validate();
 
-        services.AddSingleton(options);
+        services.AddSingleton(effective);
         services.TryAddTransient(sp => new OfflineSyncStores(
             sp.GetRequiredService<IOfflineFeatureStore>(),
             sp.GetRequiredService<IOfflineChangeJournal>(),

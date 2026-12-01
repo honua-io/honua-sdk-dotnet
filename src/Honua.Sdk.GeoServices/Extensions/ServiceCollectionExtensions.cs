@@ -193,7 +193,7 @@ public static class ServiceCollectionExtensions
             snapshot,
             () => HonuaPortalClient.CreateValidatedFeatureServerPrimaryHandler(snapshot.PrimaryHttpMessageHandlerFactory));
         services.AddHttpClient(PortalFeatureServerPrimaryHttpClientName)
-            .ConfigureHonuaRestHttpClient(featureServerOptions, ConfigureGeoServicesRetry);
+            .ConfigureHonuaRestHttpClient((IHonuaClientOptions)featureServerOptions, ConfigureGeoServicesRetry);
 
         services.AddScoped(sp => new HonuaPortalClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),

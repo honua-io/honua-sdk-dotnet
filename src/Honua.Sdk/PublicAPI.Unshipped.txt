@@ -34,7 +34,7 @@ static Honua.Sdk.HonuaBuilderExtensions.AddConsoleShare(this Honua.Sdk.IHonuaBui
 static Honua.Sdk.HonuaBuilderExtensions.AddCoverages(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Coverages.HonuaCoveragesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
 static Honua.Sdk.HonuaBuilderExtensions.AddGeoServicesInterop(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
 static Honua.Sdk.HonuaBuilderExtensions.AddImageServer(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
-static Honua.Sdk.HonuaBuilderExtensions.AddOffline(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Offline.OfflineSyncEngineOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddOffline(this Honua.Sdk.IHonuaBuilder! builder, Honua.Sdk.Offline.OfflineSyncEngineOptions? options = null) -> Honua.Sdk.IHonuaBuilder!
 static Honua.Sdk.HonuaBuilderExtensions.AddOgcRecords(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Catalogs.Records.HonuaOgcRecordsClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
 static Honua.Sdk.HonuaBuilderExtensions.AddOgcTiles(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
 static Honua.Sdk.HonuaBuilderExtensions.AddPortal(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!

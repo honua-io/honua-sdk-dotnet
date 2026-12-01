@@ -16,7 +16,7 @@ public sealed class OfflineSyncDiTests
         var store = new StubStore();
         var stores = new OfflineSyncStores(store, store, store)
         {
-            Options = new OfflineSyncEngineOptions { PullPageSize = 50 },
+            Options = new OfflineSyncEngineOptions { BatchSize = 50 },
         };
 
         var engine = new OfflineSyncEngine(new StubFeatureClient(), new StubFeatureClient(), stores);
@@ -32,7 +32,7 @@ public sealed class OfflineSyncDiTests
         services.AddScoped<IOfflineSyncCheckpointStore, StubStore>();
         services.AddSingleton<IHonuaFeatureQueryClient, StubFeatureClient>();
         services.AddSingleton<IHonuaFeatureEditClient, StubFeatureClient>();
-        services.AddHonuaOffline(o => o.PullPageSize = 25);
+        services.AddHonuaOffline(new OfflineSyncEngineOptions { BatchSize = 25 });
 
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var scope = provider.CreateScope();
@@ -45,10 +45,12 @@ public sealed class OfflineSyncDiTests
     {
         public string ProviderName => "stub";
 
+        public FeatureEditCapabilities EditCapabilities { get; } = new();
+
         public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
             => Task.FromResult(new FeatureQueryResult());
 
-        public async IAsyncEnumerable<FeatureRecord> StreamAsync(
+        public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
             FeatureQueryRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
@@ -56,28 +58,32 @@ public sealed class OfflineSyncDiTests
             yield break;
         }
 
-        public Task<FeatureEditResult> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
-            => Task.FromResult(new FeatureEditResult());
+        public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
+            => Task.FromResult(new FeatureEditResponse());
     }
 
     private sealed class StubStore : IOfflineFeatureStore, IOfflineChangeJournal, IOfflineSyncCheckpointStore
     {
-        public Task UpsertFeaturesAsync(string layerKey, IReadOnlyList<OfflineFeatureRecord> features, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task DeleteFeaturesAsync(string layerKey, IReadOnlyList<string> featureIds, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeleteFeaturesAsync(string packageId, string sourceId, IReadOnlyList<string> featureIds, IReadOnlyList<long> objectIds, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<IReadOnlyList<OfflineFeatureRecord>> GetFeaturesAsync(string layerKey, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<OfflineFeatureRecord>>([]);
-
-        public Task EnqueueAsync(OfflinePendingChange change, CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<IReadOnlyList<OfflinePendingChange>> GetPendingChangesAsync(string layerKey, int maxCount, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<OfflinePendingChange>>([]);
-
-        public Task MarkCompletedAsync(IReadOnlyList<string> changeIds, CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task MarkFailedAsync(string changeId, string errorMessage, bool isConflict = false, CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<OfflineSyncCheckpoint?> GetCheckpointAsync(string layerKey, CancellationToken cancellationToken = default) => Task.FromResult<OfflineSyncCheckpoint?>(null);
+        public Task<OfflineSyncCheckpoint?> GetCheckpointAsync(string packageId, string sourceId, CancellationToken cancellationToken = default) => Task.FromResult<OfflineSyncCheckpoint?>(null);
 
         public Task SaveCheckpointAsync(OfflineSyncCheckpoint checkpoint, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetPendingAsync(string packageId, int maxCount, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>([]);
+
+        public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

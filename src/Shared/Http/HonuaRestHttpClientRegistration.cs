@@ -31,14 +31,13 @@ internal static class HonuaRestHttpClientRegistration
         Action<HttpRetryStrategyOptions>? configureRetry = null)
         where TOptions : class, IHonuaClientOptions
     {
-        ConfigureHonuaRestHttpClient(httpBuilder, (IHonuaClientOptions)snapshot, configureRetry);
+        ArgumentNullException.ThrowIfNull(httpBuilder);
+        ArgumentNullException.ThrowIfNull(snapshot);
         httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
-        {
-            var live = sp.GetService<IOptions<TOptions>>()?.Value;
-            var factory = live?.PrimaryHttpMessageHandlerFactory ?? snapshot.PrimaryHttpMessageHandlerFactory;
-            return factory is not null ? factory() : HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
-        });
-        return httpBuilder;
+            (sp.GetService<IOptions<TOptions>>()?.Value.PrimaryHttpMessageHandlerFactory
+                ?? snapshot.PrimaryHttpMessageHandlerFactory
+                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler)());
+        return ConfigureTelemetryAndResilience(httpBuilder, snapshot, configureRetry);
     }
 
     public static IHttpClientBuilder ConfigureNamedHonuaRestHttpClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
@@ -47,14 +46,13 @@ internal static class HonuaRestHttpClientRegistration
         HonuaNamedHttpOptions<TOptions> registration)
         where TOptions : class, IHonuaClientOptions
     {
-        ConfigureHonuaRestHttpClient(httpBuilder, (IHonuaClientOptions)registration.Snapshot, registration.ConfigureRetry);
+        ArgumentNullException.ThrowIfNull(httpBuilder);
+        ArgumentNullException.ThrowIfNull(registration.Snapshot);
         httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
-        {
-            var live = sp.GetService<IOptionsMonitor<TOptions>>()?.Get(optionsName);
-            var factory = live?.PrimaryHttpMessageHandlerFactory ?? registration.Snapshot.PrimaryHttpMessageHandlerFactory;
-            return factory is not null ? factory() : HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
-        });
-        return httpBuilder;
+            (sp.GetService<IOptionsMonitor<TOptions>>()?.Get(optionsName).PrimaryHttpMessageHandlerFactory
+                ?? registration.Snapshot.PrimaryHttpMessageHandlerFactory
+                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler)());
+        return ConfigureTelemetryAndResilience(httpBuilder, registration.Snapshot, registration.ConfigureRetry);
     }
 
     internal static readonly HttpRequestOptionsKey<bool> BypassAttemptResponseTimeoutKey =
@@ -98,6 +96,14 @@ internal static class HonuaRestHttpClientRegistration
                 HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler);
         }
 
+        return ConfigureTelemetryAndResilience(httpBuilder, options, configureRetry);
+    }
+
+    private static IHttpClientBuilder ConfigureTelemetryAndResilience(
+        IHttpClientBuilder httpBuilder,
+        IHonuaClientOptions options,
+        Action<HttpRetryStrategyOptions>? configureRetry)
+    {
         // Emit OpenTelemetry traces and metrics for each logical SDK HTTP call.
         httpBuilder.AddHttpMessageHandler(() => new HonuaTelemetryHandler());
 

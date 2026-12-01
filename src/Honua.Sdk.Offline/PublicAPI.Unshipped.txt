@@ -16,4 +16,4 @@ Honua.Sdk.Offline.OfflineSyncStores.StateStore.init -> void
 Honua.Sdk.Offline.ReplicaSyncClient.ReplicaSyncClient(System.Net.Http.HttpClient! httpClient, long maxResponseBytes) -> void
 Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions
 const Honua.Sdk.Offline.ReplicaSyncClient.DefaultMaxResponseBytes = 67108864 -> long
-static Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions.AddHonuaOffline(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Offline.OfflineSyncEngineOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions.AddHonuaOffline(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Honua.Sdk.Offline.OfflineSyncEngineOptions? options = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

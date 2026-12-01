@@ -103,10 +103,10 @@ public static class HonuaBuilderExtensions
         => Apply(builder, (s, o) => s.AddHonuaOgcRecords(opts => { HonuaSdkOptionsApplier.Apply(opts, o); configure?.Invoke(opts); }));
 
     /// <summary>Registers the provider-neutral Honua offline sync engine and runner.</summary>
-    public static IHonuaBuilder AddOffline(this IHonuaBuilder builder, Action<OfflineSyncEngineOptions>? configure = null)
+    public static IHonuaBuilder AddOffline(this IHonuaBuilder builder, OfflineSyncEngineOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.Services.AddHonuaOffline(configure);
+        builder.Services.AddHonuaOffline(options);
         return builder;
     }
 

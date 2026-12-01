@@ -5,15 +5,15 @@
   "trackingIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
   "complete": false,
   "summary": {
-    "total": 446,
+    "total": 442,
     "exercised": 60,
-    "gap": 373,
+    "gap": 369,
     "non-addressable": 13
   },
   "releaseProfile": {
     "id": "honua-sdk-dotnet-2026.1",
     "policy": "All concrete public client operations except the explicitly enumerated 2026.1 candidate-fixture exclusions below. Exclusions are unsupported by this release profile, remain owned gaps, and are not passing evidence.",
-    "denominator": 433,
+    "denominator": 429,
     "excluded": []
   },
   "operations": [
@@ -9404,62 +9404,6 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
-      "id": "Honua.Sdk.Grpc.HonuaGrpcClient.DisposeAsync()",
-      "surface": "grpc",
-      "client": "Honua.Sdk.Grpc.HonuaGrpcClient",
-      "operation": "DisposeAsync",
-      "signature": "DisposeAsync()",
-      "status": "gap",
-      "requiredTiers": [
-        "nightly",
-        "release"
-      ],
-      "scenarioFacets": [
-        "read-only"
-      ],
-      "tests": [],
-      "implementations": [
-        "Honua.Sdk.Grpc.HonuaGrpcClient"
-      ],
-      "implementationTests": {
-        "Honua.Sdk.Grpc.HonuaGrpcClient": []
-      },
-      "releaseDenominator": "included",
-      "missingImplementations": [
-        "Honua.Sdk.Grpc.HonuaGrpcClient"
-      ],
-      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
-      "disposition": "Concrete public SDK operation has no canonical live certification test."
-    },
-    {
-      "id": "Honua.Sdk.Grpc.HonuaProcessGrpcClient.DisposeAsync()",
-      "surface": "grpc",
-      "client": "Honua.Sdk.Grpc.HonuaProcessGrpcClient",
-      "operation": "DisposeAsync",
-      "signature": "DisposeAsync()",
-      "status": "gap",
-      "requiredTiers": [
-        "nightly",
-        "release"
-      ],
-      "scenarioFacets": [
-        "read-only"
-      ],
-      "tests": [],
-      "implementations": [
-        "Honua.Sdk.Grpc.HonuaProcessGrpcClient"
-      ],
-      "implementationTests": {
-        "Honua.Sdk.Grpc.HonuaProcessGrpcClient": []
-      },
-      "releaseDenominator": "included",
-      "missingImplementations": [
-        "Honua.Sdk.Grpc.HonuaProcessGrpcClient"
-      ],
-      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
-      "disposition": "Concrete public SDK operation has no canonical live certification test."
-    },
-    {
       "id": "Honua.Sdk.Grpc.IFeatureReplicaPageClient.DownloadReplicaPageAsync(Models.DownloadReplicaPageRequest,CancellationToken)",
       "surface": "grpc",
       "client": "Honua.Sdk.Grpc.IFeatureReplicaPageClient",
@@ -10136,34 +10080,6 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
-      "id": "Honua.Sdk.HonuaClient.DisposeAsync()",
-      "surface": "honua-sdk",
-      "client": "Honua.Sdk.HonuaClient",
-      "operation": "DisposeAsync",
-      "signature": "DisposeAsync()",
-      "status": "gap",
-      "requiredTiers": [
-        "nightly",
-        "release"
-      ],
-      "scenarioFacets": [
-        "read-only"
-      ],
-      "tests": [],
-      "implementations": [
-        "Honua.Sdk.HonuaClient"
-      ],
-      "implementationTests": {
-        "Honua.Sdk.HonuaClient": []
-      },
-      "releaseDenominator": "included",
-      "missingImplementations": [
-        "Honua.Sdk.HonuaClient"
-      ],
-      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
-      "disposition": "Concrete public SDK operation has no canonical live certification test."
-    },
-    {
       "id": "Honua.Sdk.Offline.Abstractions.IReplicaSyncClient.CreateReplicaAsync(string,string,IReadOnlyList<int>?,CancellationToken)",
       "surface": "abstractions",
       "client": "Honua.Sdk.Offline.Abstractions.IReplicaSyncClient",
@@ -10832,34 +10748,6 @@
       "releaseDenominator": "included",
       "missingImplementations": [
         "Honua.Sdk.OgcFeatures.HonuaOgcFeaturesClient"
-      ],
-      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
-      "disposition": "Concrete public SDK operation has no canonical live certification test."
-    },
-    {
-      "id": "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient.DisposeAsync()",
-      "surface": "ogcfeatures",
-      "client": "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient",
-      "operation": "DisposeAsync",
-      "signature": "DisposeAsync()",
-      "status": "gap",
-      "requiredTiers": [
-        "nightly",
-        "release"
-      ],
-      "scenarioFacets": [
-        "read-only"
-      ],
-      "tests": [],
-      "implementations": [
-        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
-      ],
-      "implementationTests": {
-        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient": []
-      },
-      "releaseDenominator": "included",
-      "missingImplementations": [
-        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
       ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
       "disposition": "Concrete public SDK operation has no canonical live certification test."
