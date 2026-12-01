@@ -8,6 +8,7 @@
     ".specifica/",
     "AGENTS.md",
     "CHANGELOG.md",
+    "COMPATIBILITY.md",
     "CONTRIBUTING.md",
     "Directory.Build.props",
     "Directory.Build.targets",
