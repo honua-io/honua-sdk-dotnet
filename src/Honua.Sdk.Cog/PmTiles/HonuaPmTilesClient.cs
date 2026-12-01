@@ -292,9 +292,23 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
     private Uri ResolveArtifactUri(string artifactId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(artifactId);
+        if (artifactId.Contains('\\', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("PMTiles artifactId must not contain backslashes.", nameof(artifactId));
+        }
+
         var trimmed = artifactId.Trim().TrimStart('/');
+        var segments = trimmed.Split('/');
+        foreach (var segment in segments)
+        {
+            if (string.IsNullOrEmpty(segment) || segment is "." or "..")
+            {
+                throw new ArgumentException("PMTiles artifactId must not contain empty or path-traversal segments.", nameof(artifactId));
+            }
+        }
+
         var prefix = _options.PmTilesApiPath.TrimEnd('/');
-        var encoded = string.Join('/', trimmed.Split('/').Select(Uri.EscapeDataString));
+        var encoded = string.Join('/', segments.Select(Uri.EscapeDataString));
         return new Uri($"{prefix}/{encoded}", UriKind.Relative);
     }
 

@@ -5,6 +5,7 @@ using System.Globalization;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Internal.Ogc;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wmts.Internal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -134,45 +135,17 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
     }
 
     private Uri BuildQueryUri(string serviceId, IEnumerable<(string Key, string? Value)> parameters)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
-        var endpointPath = _options.EndpointPathTemplate.Replace(
-            "{serviceId}",
-            Uri.EscapeDataString(serviceId.Trim()),
-            StringComparison.Ordinal);
+        => OgcClassicClientHelpers.BuildQueryUri(_options.EndpointPathTemplate, serviceId, parameters);
 
-        var parts = new List<string>();
-        foreach (var (key, value) in parameters)
-        {
-            if (value is null)
-            {
-                continue;
-            }
-
-            parts.Add($"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value)}");
-        }
-
-        var separator = endpointPath.Contains('?', StringComparison.Ordinal) ? '&' : '?';
-        return new Uri($"{endpointPath}{separator}{string.Join('&', parts)}", UriKind.RelativeOrAbsolute);
-    }
-
-    private static async Task<string> ReadTextOrThrowAsync(
+    private static Task<string> ReadTextOrThrowAsync(
         HttpResponseMessage response,
         long maxBytes,
         CancellationToken cancellationToken)
-    {
-        var read = await BoundedHttpContentReader
-            .TryReadStringAsync(response.Content, maxBytes, cancellationToken)
-            .ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaWmtsException(
-                response.StatusCode,
-                $"WMTS response exceeded maximum allowed size of {maxBytes} bytes.");
-        }
-
-        return read.Text ?? string.Empty;
-    }
+        => OgcClassicClientHelpers.ReadTextOrThrowAsync(
+            response,
+            maxBytes,
+            static (status, msg) => new HonuaWmtsException(status, msg),
+            cancellationToken);
 
     private static void EnsureNotWmtsException(HttpResponseMessage response, string body)
     {

@@ -35,8 +35,8 @@ internal static class FlatGeobufBinaryDecoder
             Name = table.ReadString(0),
             Envelope = envelope,
             GeometryType = (FlatGeobufGeometryType)table.ReadByte(2),
-            HasZ = table.ReadBool(3),
-            HasM = table.ReadBool(4),
+            HasZ = table.ReadBoolOrFalse(3),
+            HasM = table.ReadBoolOrFalse(4),
             Columns = columns,
             FeaturesCount = table.ReadUInt64(8),
             IndexNodeSize = table.ReadUInt16(9, 16),
@@ -107,7 +107,7 @@ internal static class FlatGeobufBinaryDecoder
             {
                 Name = colTable.ReadString(0) ?? $"column_{i}",
                 Type = (FlatGeobufColumnType)colTable.ReadByte(1),
-                Nullable = colTable.ReadBool(7, true),
+                Nullable = colTable.ReadBoolOrTrue(7),
             };
         }
 

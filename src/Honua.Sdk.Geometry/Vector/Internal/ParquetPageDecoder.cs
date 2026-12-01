@@ -49,28 +49,28 @@ internal static class ParquetPageDecoder
             }
 
             var remaining = Math.Min(header.NumValues, ctx.RowCount - values.Count);
+            var input = new PageDecodeInput(ctx, header, remaining, dictionary);
             var pageValues = header.PageType == ParquetThriftFooterParser.PageTypeDataPageV2
-                ? DecodeDataPageV2(pageSlice, ctx, header, remaining, dictionary)
-                : DecodeDataPageV1(pageSlice, ctx, header, remaining, dictionary);
+                ? DecodeDataPageV2(pageSlice, input)
+                : DecodeDataPageV1(pageSlice, input);
             values.AddRange(pageValues);
         }
 
         return [.. values];
     }
 
-    private static object?[] DecodeDataPageV1(
-        ReadOnlySpan<byte> pageSlice,
-        ParquetColumnDecodeContext ctx,
-        ParquetPageHeaderInfo header,
-        int count,
-        object?[]? dictionary)
+    private static object?[] DecodeDataPageV1(ReadOnlySpan<byte> pageSlice, PageDecodeInput input)
     {
-        var pageBytes = ParquetThriftFooterParser.DecompressPage(pageSlice, ctx.Chunk.Codec, header.UncompressedSize, ctx.MaxBytes);
+        var pageBytes = ParquetThriftFooterParser.DecompressPage(
+            pageSlice,
+            input.Context.Chunk.Codec,
+            input.Header.UncompressedSize,
+            input.Context.MaxBytes);
         var span = pageBytes.AsSpan();
-        bool[]? presentMask = null;
-        var nonNullCount = count;
+        byte[]? presentFlags = null;
+        var nonNullCount = input.Count;
 
-        if (ctx.IsOptional)
+        if (input.Context.IsOptional)
         {
             if (span.Length < 4)
             {
@@ -84,72 +84,62 @@ internal static class ParquetPageDecoder
                 throw new InvalidDataException("Invalid Parquet V1 definition levels length.");
             }
 
-            presentMask = DecodeDefinitionLevelsBitWidth1(span[..defByteLen], count, out nonNullCount);
+            presentFlags = DecodeDefinitionLevelsBitWidth1(span[..defByteLen], input.Count, out nonNullCount);
             span = span[defByteLen..];
         }
 
-        var nonNullValues = DecodeEncodedValues(span, ctx, header.Encoding, nonNullCount, dictionary);
-        return ApplyPresenceMask(presentMask, nonNullValues, count);
+        var nonNullValues = DecodeEncodedValues(span, input, nonNullCount);
+        return ExpandPresenceFlags(presentFlags, nonNullValues, input.Count);
     }
 
-    private static object?[] DecodeDataPageV2(
-        ReadOnlySpan<byte> pageSlice,
-        ParquetColumnDecodeContext ctx,
-        ParquetPageHeaderInfo header,
-        int count,
-        object?[]? dictionary)
+    private static object?[] DecodeDataPageV2(ReadOnlySpan<byte> pageSlice, PageDecodeInput input)
     {
-        var levelsLen = checked(header.RepLevelsByteLen + header.DefLevelsByteLen);
+        var levelsLen = checked(input.Header.RepLevelsByteLen + input.Header.DefLevelsByteLen);
         if (levelsLen > pageSlice.Length)
         {
             throw new InvalidDataException("Parquet V2 level bytes exceed page size.");
         }
 
-        bool[]? presentMask = null;
-        var nonNullCount = count;
-        if (ctx.IsOptional && header.DefLevelsByteLen > 0)
+        byte[]? presentFlags = null;
+        var nonNullCount = input.Count;
+        if (input.Context.IsOptional && input.Header.DefLevelsByteLen > 0)
         {
-            var defSlice = pageSlice.Slice(header.RepLevelsByteLen, header.DefLevelsByteLen);
-            presentMask = DecodeDefinitionLevelsBitWidth1(defSlice, count, out nonNullCount);
+            var defSlice = pageSlice.Slice(input.Header.RepLevelsByteLen, input.Header.DefLevelsByteLen);
+            presentFlags = DecodeDefinitionLevelsBitWidth1(defSlice, input.Count, out nonNullCount);
         }
 
         var dataBytes = ParquetThriftFooterParser.DecompressPage(
             pageSlice[levelsLen..],
-            ctx.Chunk.Codec,
-            Math.Max(0, header.UncompressedSize - levelsLen),
-            ctx.MaxBytes);
-        var nonNullValues = DecodeEncodedValues(dataBytes, ctx, header.Encoding, nonNullCount, dictionary);
-        return ApplyPresenceMask(presentMask, nonNullValues, count);
+            input.Context.Chunk.Codec,
+            Math.Max(0, input.Header.UncompressedSize - levelsLen),
+            input.Context.MaxBytes);
+        var nonNullValues = DecodeEncodedValues(dataBytes, input, nonNullCount);
+        return ExpandPresenceFlags(presentFlags, nonNullValues, input.Count);
     }
 
-    private static object?[] DecodeEncodedValues(
-        ReadOnlySpan<byte> data,
-        ParquetColumnDecodeContext ctx,
-        int encoding,
-        int count,
-        object?[]? dictionary)
+    private static object?[] DecodeEncodedValues(ReadOnlySpan<byte> data, PageDecodeInput input, int count)
     {
         if (count == 0)
         {
             return [];
         }
 
-        if (encoding == ParquetThriftFooterParser.EncodingPlain)
+        if (input.Header.Encoding == ParquetThriftFooterParser.EncodingPlain)
         {
-            return ReadPlainValues(data, ctx, count);
+            return ReadPlainValues(data, input.Context, count);
         }
 
-        if (encoding is ParquetThriftFooterParser.EncodingRleDictionary or ParquetThriftFooterParser.EncodingPlainDictionary)
+        if (input.Header.Encoding is ParquetThriftFooterParser.EncodingRleDictionary or ParquetThriftFooterParser.EncodingPlainDictionary)
         {
-            if (dictionary is null)
+            if (input.Dictionary is null)
             {
                 throw new InvalidDataException("Parquet dictionary-encoded page encountered without a dictionary page.");
             }
 
-            return ReadDictionaryIndices(data, count, dictionary);
+            return ReadDictionaryIndices(data, count, input.Dictionary);
         }
 
-        throw new NotSupportedException($"Parquet page encoding '{encoding}' is not supported by the built-in GeoParquet reader.");
+        throw new NotSupportedException($"Parquet page encoding '{input.Header.Encoding}' is not supported by the built-in GeoParquet reader.");
     }
 
     private static object?[] ReadPlainValues(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count) => ctx.Chunk.PhysicalType switch
@@ -205,9 +195,9 @@ internal static class ParquetPageDecoder
         return result;
     }
 
-    private static bool[] DecodeDefinitionLevelsBitWidth1(ReadOnlySpan<byte> rle, int count, out int nonNullCount)
+    private static byte[] DecodeDefinitionLevelsBitWidth1(ReadOnlySpan<byte> rle, int count, out int nonNullCount)
     {
-        var mask = new bool[count];
+        var flags = new byte[count];
         nonNullCount = 0;
         var pos = 0;
         var outIdx = 0;
@@ -218,14 +208,11 @@ internal static class ParquetPageDecoder
             if ((header & 1) == 0)
             {
                 var runLen = (int)(header >> 1);
-                var val = pos < rle.Length && rle[pos++] != 0;
+                var flag = pos < rle.Length && rle[pos++] != 0 ? (byte)1 : (byte)0;
                 for (var i = 0; i < runLen && outIdx < count; i++)
                 {
-                    mask[outIdx++] = val;
-                    if (val)
-                    {
-                        nonNullCount++;
-                    }
+                    flags[outIdx++] = flag;
+                    nonNullCount += flag;
                 }
             }
             else
@@ -236,18 +223,15 @@ internal static class ParquetPageDecoder
                     var packed = rle[pos++];
                     for (var bit = 0; bit < 8 && outIdx < count; bit++)
                     {
-                        var val = ((packed >> bit) & 1) != 0;
-                        mask[outIdx++] = val;
-                        if (val)
-                        {
-                            nonNullCount++;
-                        }
+                        var flag = (byte)((packed >> bit) & 1);
+                        flags[outIdx++] = flag;
+                        nonNullCount += flag;
                     }
                 }
             }
         }
 
-        return mask;
+        return flags;
     }
 
     private static object?[] ReadDictionaryIndices(ReadOnlySpan<byte> data, int count, object?[] dictionary)
@@ -344,9 +328,9 @@ internal static class ParquetPageDecoder
         return result;
     }
 
-    private static object?[] ApplyPresenceMask(bool[]? mask, object?[] nonNullValues, int count)
+    private static object?[] ExpandPresenceFlags(byte[]? presenceFlags, object?[] nonNullValues, int count)
     {
-        if (mask is null)
+        if (presenceFlags is null)
         {
             return nonNullValues;
         }
@@ -355,9 +339,15 @@ internal static class ParquetPageDecoder
         var srcIdx = 0;
         for (var i = 0; i < count; i++)
         {
-            result[i] = mask[i] && srcIdx < nonNullValues.Length ? nonNullValues[srcIdx++] : null;
+            result[i] = presenceFlags[i] != 0 && srcIdx < nonNullValues.Length ? nonNullValues[srcIdx++] : null;
         }
 
         return result;
     }
+
+    private readonly record struct PageDecodeInput(
+        ParquetColumnDecodeContext Context,
+        ParquetPageHeaderInfo Header,
+        int Count,
+        object?[]? Dictionary);
 }

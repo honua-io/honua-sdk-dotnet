@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.AI.Mcp.Internal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -197,7 +198,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
             ThrowForErrorResponse(response, body);
         }
 
-        var jsonPayload = ExtractJsonPayload(response, body);
+        var jsonPayload = ExtractJsonPayload(response, body, id);
         var rpc = JsonSerializer.Deserialize(jsonPayload, McpJsonContext.Default.McpJsonRpcResponseEnvelope)
             ?? throw new HonuaMcpException($"MCP server returned an empty JSON-RPC envelope for '{call.Method}'.", response.StatusCode);
 
@@ -316,43 +317,16 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         }
     }
 
-    private static string ExtractJsonPayload(HttpResponseMessage response, string body)
+    private static string ExtractJsonPayload(HttpResponseMessage response, string body, long? expectedId = null)
     {
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (string.Equals(mediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
         {
-            return ExtractSseMessageData(body)
-                ?? throw new HonuaMcpException("MCP SSE stream did not contain a JSON-RPC data event.", response.StatusCode);
+            return McpSseResponseParser.ExtractResponsePayload(body, expectedId)
+                ?? throw new HonuaMcpException("MCP SSE stream did not contain a JSON-RPC response event.", response.StatusCode);
         }
 
         return body;
-    }
-
-    private static string? ExtractSseMessageData(string sseBody)
-    {
-        var dataLines = new List<string>();
-        using var reader = new StringReader(sseBody);
-        string? line;
-        while ((line = reader.ReadLine()) is not null)
-        {
-            if (line.Length == 0)
-            {
-                if (dataLines.Count > 0)
-                {
-                    return string.Join('\n', dataLines);
-                }
-
-                continue;
-            }
-
-            if (line.StartsWith("data:", StringComparison.Ordinal))
-            {
-                var value = line.Length > 5 && line[5] == ' ' ? line[6..] : line[5..];
-                dataLines.Add(value);
-            }
-        }
-
-        return dataLines.Count > 0 ? string.Join('\n', dataLines) : null;
     }
 
     private static void ThrowForErrorResponse(HttpResponseMessage response, string body)

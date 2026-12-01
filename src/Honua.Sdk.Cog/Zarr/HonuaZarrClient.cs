@@ -222,10 +222,32 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
     private static Uri BuildItemUri(Uri storeUrl, string? arrayPath, string itemName)
     {
         var baseText = (storeUrl.IsAbsoluteUri ? storeUrl.AbsoluteUri : storeUrl.OriginalString).TrimEnd('/');
-        var subPath = string.IsNullOrWhiteSpace(arrayPath)
-            ? string.Empty
-            : "/" + arrayPath.Trim().Trim('/');
+        var subPath = NormalizeArrayPath(arrayPath);
         var key = itemName.TrimStart('/');
         return new Uri($"{baseText}{subPath}/{key}", UriKind.RelativeOrAbsolute);
+    }
+
+    private static string NormalizeArrayPath(string? arrayPath)
+    {
+        if (string.IsNullOrWhiteSpace(arrayPath))
+        {
+            return string.Empty;
+        }
+
+        if (arrayPath.Contains('\\', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Zarr arrayPath must not contain backslashes.", nameof(arrayPath));
+        }
+
+        var segments = arrayPath.Trim().Trim('/').Split('/');
+        foreach (var segment in segments)
+        {
+            if (string.IsNullOrEmpty(segment) || segment is "." or "..")
+            {
+                throw new ArgumentException("Zarr arrayPath must not contain empty or path-traversal segments.", nameof(arrayPath));
+            }
+        }
+
+        return "/" + string.Join('/', segments.Select(Uri.EscapeDataString));
     }
 }

@@ -78,8 +78,11 @@ internal readonly ref struct FlatBufferTableReader
     internal byte ReadByte(int slot, byte defaultValue = 0)
         => TryGetFieldPos(slot, out var pos) ? _buffer[pos] : defaultValue;
 
-    internal bool ReadBool(int slot, bool defaultValue = false)
-        => TryGetFieldPos(slot, out var pos) ? _buffer[pos] != 0 : defaultValue;
+    internal bool ReadBoolOrFalse(int slot)
+        => TryGetFieldPos(slot, out var pos) && _buffer[pos] != 0;
+
+    internal bool ReadBoolOrTrue(int slot)
+        => !TryGetFieldPos(slot, out var pos) || _buffer[pos] != 0;
 
     internal ushort ReadUInt16(int slot, ushort defaultValue = 0)
         => TryGetFieldPos(slot, out var pos) && pos + 2 <= _buffer.Length

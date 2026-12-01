@@ -2,9 +2,10 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Xml;
 using System.Xml.Linq;
 using Honua.Sdk.Internal.Ogc;
+using Honua.Sdk.OgcFeatures.Internal;
+using static Honua.Sdk.OgcFeatures.Internal.OgcClassicClientHelpers;
 
 namespace Honua.Sdk.OgcFeatures.Wms.Internal;
 
@@ -22,28 +23,21 @@ internal static class WmsXmlParser
             return null;
         }
 
-        try
-        {
-            var root = XDocument.Parse(body).Root;
-            if (root is null || root.Name.LocalName != "ServiceExceptionReport")
-            {
-                return null;
-            }
-
-            var ex = FindChild(root, "ServiceException");
-            if (ex is null)
-            {
-                return null;
-            }
-
-            var code = ex.Attribute("code")?.Value ?? "ServiceException";
-            var message = string.IsNullOrWhiteSpace(ex.Value) ? code : ex.Value.Trim();
-            return (code, message);
-        }
-        catch (XmlException)
+        var root = TryParseXmlRoot(body);
+        if (root is null || root.Name.LocalName != "ServiceExceptionReport")
         {
             return null;
         }
+
+        var ex = FindChild(root, "ServiceException");
+        if (ex is null)
+        {
+            return null;
+        }
+
+        var code = ex.Attribute("code")?.Value ?? "ServiceException";
+        var message = string.IsNullOrWhiteSpace(ex.Value) ? code : ex.Value.Trim();
+        return (code, message);
     }
 
     internal static WmsCapabilities ParseCapabilities(string xml)
@@ -149,37 +143,6 @@ internal static class WmsXmlParser
 
         return null;
     }
-
-    private static XElement ParseXmlRoot(string xml, string label)
-    {
-        try
-        {
-            return XDocument.Parse(xml).Root
-                ?? throw new InvalidDataException($"{label} XML document had no root element.");
-        }
-        catch (XmlException ex)
-        {
-            throw new InvalidDataException($"Failed to parse {label} XML response.", ex);
-        }
-    }
-
-    private static XElement? FindChild(XElement? parent, string localName)
-        => parent?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);
-
-    private static string? FindChildValue(XElement? parent, string localName)
-    {
-        var raw = FindChild(parent, localName)?.Value;
-        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
-    }
-
-    private static List<string> ReadChildValues(XElement? parent, string localName)
-        => parent is null
-            ? []
-            : parent.Elements()
-                .Where(e => e.Name.LocalName == localName)
-                .Select(static e => e.Value.Trim())
-                .Where(static v => !string.IsNullOrEmpty(v))
-                .ToList();
 
     private static bool TryParseDouble(string? raw, out double value)
         => double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value);

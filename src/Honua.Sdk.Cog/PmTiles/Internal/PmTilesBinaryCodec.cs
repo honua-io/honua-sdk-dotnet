@@ -77,10 +77,11 @@ internal static class PmTilesBinaryCodec
         }
 
         var count = (int)countValue;
-        var tileIds = ReadDeltaTileIds(span, ref offset, count);
-        var runLengths = ReadUInt32Array(span, ref offset, count);
-        var lengths = ReadUInt32Array(span, ref offset, count);
-        return AssembleEntries(span, ref offset, tileIds, runLengths, lengths);
+        var columns = new DirectoryColumns(
+            ReadDeltaTileIds(span, ref offset, count),
+            ReadUInt32Array(span, ref offset, count),
+            ReadUInt32Array(span, ref offset, count));
+        return AssembleEntries(span, ref offset, columns);
     }
 
     internal static PmTilesDirectoryEntry? FindEntry(
@@ -207,11 +208,9 @@ internal static class PmTilesBinaryCodec
     private static PmTilesDirectoryEntry[] AssembleEntries(
         ReadOnlySpan<byte> span,
         ref int offset,
-        ulong[] tileIds,
-        uint[] runLengths,
-        uint[] lengths)
+        DirectoryColumns columns)
     {
-        var count = tileIds.Length;
+        var count = columns.TileIds.Length;
         var entries = new PmTilesDirectoryEntry[count];
         for (var i = 0; i < count; i++)
         {
@@ -219,7 +218,7 @@ internal static class PmTilesBinaryCodec
             var entryOffset = rawOffset == 0 && i > 0
                 ? entries[i - 1].Offset + entries[i - 1].Length
                 : rawOffset - 1;
-            entries[i] = new PmTilesDirectoryEntry(tileIds[i], entryOffset, lengths[i], runLengths[i]);
+            entries[i] = new PmTilesDirectoryEntry(columns.TileIds[i], entryOffset, columns.Lengths[i], columns.RunLengths[i]);
         }
 
         return entries;
@@ -287,28 +286,31 @@ internal static class PmTilesBinaryCodec
         var ty = y;
         for (var s = n / 2; s > 0; s /= 2)
         {
-            var rx = (tx & s) > 0 ? 1 : 0;
-            var ry = (ty & s) > 0 ? 1 : 0;
-            d += (long)s * s * ((3 * rx) ^ ry);
-            Rotate(s, ref tx, ref ty, rx, ry);
+            var quadrant = new HilbertQuadrant((tx & s) > 0 ? 1 : 0, (ty & s) > 0 ? 1 : 0);
+            d += (long)s * s * ((3 * quadrant.Rx) ^ quadrant.Ry);
+            (tx, ty) = Rotate(s, tx, ty, quadrant);
         }
 
         return d;
     }
 
-    private static void Rotate(int n, ref int x, ref int y, int rx, int ry)
+    private static (int X, int Y) Rotate(int n, int x, int y, HilbertQuadrant quadrant)
     {
-        if (ry != 0)
+        if (quadrant.Ry != 0)
         {
-            return;
+            return (x, y);
         }
 
-        if (rx == 1)
+        if (quadrant.Rx == 1)
         {
             x = n - 1 - x;
             y = n - 1 - y;
         }
 
-        (x, y) = (y, x);
+        return (y, x);
     }
+
+    private readonly record struct DirectoryColumns(ulong[] TileIds, uint[] RunLengths, uint[] Lengths);
+
+    private readonly record struct HilbertQuadrant(int Rx, int Ry);
 }

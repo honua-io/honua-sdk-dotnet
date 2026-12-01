@@ -113,6 +113,20 @@ public sealed class PmTilesAndZarrClientTests
         Assert.Equal(chunkBytes, chunk.Data);
     }
 
+    [Theory]
+    [InlineData("../secret.pmtiles")]
+    [InlineData("public/../secret.pmtiles")]
+    [InlineData("./basemap.pmtiles")]
+    [InlineData("public\\basemap.pmtiles")]
+    public async Task PmTilesAndZarr_RejectPathTraversalSegments(string badPath)
+    {
+        using var handler = new DelegateHandler(_ => throw new InvalidOperationException("HTTP should not be invoked."));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example.com") };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => new HonuaPmTilesClient(http).GetHeaderAsync(badPath));
+        await Assert.ThrowsAsync<ArgumentException>(() => new HonuaZarrClient(http).GetMetadataAsync(badPath));
+    }
+
     [Fact]
     public void DiRegistration_AddHonuaPmTilesAndAddHonuaZarr_ResolveClientsAndValidateOptions()
     {

@@ -70,6 +70,25 @@ public sealed class HonuaMcpClientTests
     }
 
     [Fact]
+    public async Task McpClient_SkipsInterleavedSseNotificationsBeforeJsonRpcResponse()
+    {
+        const string interleavedSse =
+            "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progress\":50}}\n\n" +
+            "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"list_layers\",\"description\":\"List layers\"}]}}\n\n";
+
+        using var handler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(interleavedSse, Encoding.UTF8, "text/event-stream"),
+        }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+        var client = new HonuaMcpClient(http);
+
+        var tools = await client.ListToolsAsync();
+        Assert.Single(tools.Tools);
+        Assert.Equal("list_layers", tools.Tools[0].Name);
+    }
+
+    [Fact]
     public async Task McpClient_ThrowsHonuaMcpExceptionOnJsonRpcError()
     {
         using var handler = new DelegateHandler(_ => Task.FromResult(

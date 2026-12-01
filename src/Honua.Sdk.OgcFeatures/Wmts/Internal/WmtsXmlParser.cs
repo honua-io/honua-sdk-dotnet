@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Xml;
 using System.Xml.Linq;
+using static Honua.Sdk.OgcFeatures.Internal.OgcClassicClientHelpers;
 
 namespace Honua.Sdk.OgcFeatures.Wmts.Internal;
 
@@ -137,37 +137,6 @@ internal static class WmtsXmlParser
             ? (ParseDouble(parts[0]), ParseDouble(parts[1]))
             : (0, 0);
     }
-
-    private static XElement ParseXmlRoot(string xml, string label)
-    {
-        try
-        {
-            return XDocument.Parse(xml).Root
-                ?? throw new InvalidDataException($"{label} XML document had no root element.");
-        }
-        catch (XmlException ex)
-        {
-            throw new InvalidDataException($"Failed to parse {label} XML response.", ex);
-        }
-    }
-
-    private static XElement? FindChild(XElement? parent, string localName)
-        => parent?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);
-
-    private static string? FindChildValue(XElement? parent, string localName)
-    {
-        var raw = FindChild(parent, localName)?.Value;
-        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
-    }
-
-    private static List<string> ReadChildValues(XElement? parent, string localName)
-        => parent is null
-            ? []
-            : parent.Elements()
-                .Where(e => e.Name.LocalName == localName)
-                .Select(static e => e.Value.Trim())
-                .Where(static v => !string.IsNullOrEmpty(v))
-                .ToList();
 
     private static double ParseDouble(string? raw)
         => double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;

@@ -166,6 +166,20 @@ def _coverages_request_path(
     }.get(operation["operation"], f"/ogc/coverages/collections/{collection}/coverage")
 
 
+def _extra_protocol_request_path(client: str, service: str) -> str | None:
+    if ".Wms." in client:
+        return f"/ogc/services/{service}/wms"
+    if ".Wmts." in client:
+        return f"/ogc/services/{service}/wmts"
+    if ".PmTiles." in client:
+        return "/api/v1/tiles/pmtiles"
+    if ".Zarr." in client:
+        return "/api/v1/zarr"
+    if ".MapServer." in client:
+        return f"/rest/services/{service}/MapServer"
+    return None
+
+
 def _certification_request_url(
     operation: dict[str, Any], identity: dict[str, Any]
 ) -> str | None:
@@ -273,16 +287,8 @@ def _certification_request_url(
             path = f"/ogc/tiles/collections/{collection}/tiles/WebMercatorQuad/0/0/0"
         else:
             return None
-    elif ".Wms." in client:
-        path = f"/ogc/services/{service}/wms"
-    elif ".Wmts." in client:
-        path = f"/ogc/services/{service}/wmts"
-    elif ".PmTiles." in client:
-        path = "/api/v1/tiles/pmtiles"
-    elif ".Zarr." in client:
-        path = "/api/v1/zarr"
-    elif ".MapServer." in client:
-        path = f"/rest/services/{service}/MapServer"
+    elif (extra_path := _extra_protocol_request_path(client, service)) is not None:
+        path = extra_path
     elif operation["surface"] == "ogcfeatures":
         path = {
             "GetLandingPageAsync": "/ogc/features",

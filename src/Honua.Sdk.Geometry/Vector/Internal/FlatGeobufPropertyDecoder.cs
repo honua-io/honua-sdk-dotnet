@@ -57,7 +57,7 @@ internal static class FlatGeobufPropertyDecoder
         {
             FlatGeobufColumnType.Int8 => CreateNumberElement((sbyte)slice[0]),
             FlatGeobufColumnType.UInt8 => CreateNumberElement(slice[0]),
-            FlatGeobufColumnType.Boolean => CreateBoolElement(slice[0] != 0),
+            FlatGeobufColumnType.Boolean => ParseJsonLiteral(slice[0] != 0 ? "true" : "false"),
             FlatGeobufColumnType.Int16 => CreateNumberElement(BinaryPrimitives.ReadInt16LittleEndian(slice)),
             FlatGeobufColumnType.UInt16 => CreateNumberElement(BinaryPrimitives.ReadUInt16LittleEndian(slice)),
             FlatGeobufColumnType.Int32 => CreateNumberElement(BinaryPrimitives.ReadInt32LittleEndian(slice)),
@@ -139,9 +139,9 @@ internal static class FlatGeobufPropertyDecoder
         return doc.RootElement.Clone();
     }
 
-    private static JsonElement CreateBoolElement(bool value)
+    private static JsonElement ParseJsonLiteral(string literal)
     {
-        using var doc = JsonDocument.Parse(value ? "true" : "false");
+        using var doc = JsonDocument.Parse(literal);
         return doc.RootElement.Clone();
     }
 

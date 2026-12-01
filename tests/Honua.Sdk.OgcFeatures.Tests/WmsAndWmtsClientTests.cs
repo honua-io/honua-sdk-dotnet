@@ -158,6 +158,25 @@ public sealed class WmsAndWmtsClientTests
     }
 
     [Fact]
+    public async Task Wms_RejectsDtdInCapabilitiesXml()
+    {
+        const string dtdXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE WMS_Capabilities [<!ENTITY xxe "blocked">]>
+            <WMS_Capabilities version="1.3.0"><Service><Title>&xxe;</Title></Service></WMS_Capabilities>
+            """;
+
+        using var handler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(dtdXml, Encoding.UTF8, "text/xml"),
+        }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+        var client = new HonuaWmsClient(http);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => client.GetCapabilitiesAsync("parcels"));
+    }
+
+    [Fact]
     public void DiRegistration_AddHonuaWmsAndAddHonuaWmts_ResolveClientsAndValidateOptions()
     {
         var services = new ServiceCollection();
