@@ -182,6 +182,18 @@ public sealed class HonuaAgentNativeClientTests
         Assert.Equal("id,name", capturedFs?.OutFields);
         Assert.True(capturedFs?.ReturnGeometry);
         Assert.Equal(4326, capturedFs?.OutSR);
+
+        var urnResult = await fsToolkit.InvokeAsync(
+            "honua_query_features",
+            Parse("""{"service_id":"parcels","layer_id":0,"include_geometry":true,"output_crs":"urn:ogc:def:crs:EPSG::3857"}"""));
+        Assert.True(urnResult.Ok);
+        Assert.Equal(3857, capturedFs?.OutSR);
+
+        var unsupportedResult = await fsToolkit.InvokeAsync(
+            "honua_query_features",
+            Parse("""{"service_id":"parcels","layer_id":0,"include_geometry":true,"output_crs":"CUSTOM:LOCAL"}"""));
+        Assert.False(unsupportedResult.Ok);
+        Assert.Contains("CUSTOM:LOCAL", unsupportedResult.Error?.Message, StringComparison.Ordinal);
     }
 
     private static IReadOnlyDictionary<string, JsonElement> Parse(string json)

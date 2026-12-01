@@ -81,6 +81,7 @@ public sealed class HonuaClientAndBuilderTests
 
         Assert.NotNull(client.Cog);
         Assert.NotNull(client.FeatureStream);
+        Assert.Same(client.FeatureStream, client.FeatureStream);
         Assert.NotNull(client.Temporal);
         Assert.NotNull(client.StaticMap);
         Assert.NotNull(client.Printing);

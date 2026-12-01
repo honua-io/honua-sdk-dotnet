@@ -135,6 +135,8 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 {
     private readonly IServiceProvider _serviceProvider =
         serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+    private readonly object _featureStreamLock = new();
+    private IHonuaFeatureStreamClient? _featureStream;
 
     public IHonuaSourceFactory Sources => ResolveRequired<IHonuaSourceFactory>("AddHonua");
 
@@ -150,7 +152,7 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 
     public IHonuaOgcFeaturesClient OgcFeatures => ResolveRequired<IHonuaOgcFeaturesClient>("UseOgcFeatures / AddHonuaOgcFeatures");
 
-    public IHonuaFeatureStreamClient FeatureStream => ResolveRequired<IHonuaFeatureStreamClient>("UseFeatureStream / AddFeatureStream");
+    public IHonuaFeatureStreamClient FeatureStream => GetOrResolveFeatureStream();
 
     public IHonuaTemporalClient Temporal => ResolveRequired<IHonuaTemporalClient>("UseTemporal / AddTemporal");
 
@@ -166,6 +168,19 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 
     public IHonuaSource FromDescriptor(SourceDescriptor descriptor)
         => Sources.FromDescriptor(descriptor);
+
+    private IHonuaFeatureStreamClient GetOrResolveFeatureStream()
+    {
+        if (_featureStream is { } cached)
+        {
+            return cached;
+        }
+
+        lock (_featureStreamLock)
+        {
+            return _featureStream ??= ResolveRequired<IHonuaFeatureStreamClient>("UseFeatureStream / AddFeatureStream");
+        }
+    }
 
     private TClient ResolveRequired<TClient>(string registrationHint)
         where TClient : class
