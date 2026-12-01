@@ -40,8 +40,8 @@ internal static partial class HonuaSceneJsonParser
             var root = document.RootElement;
             var sceneId = GetString(root, "sceneId", "id") ?? fallbackSceneId;
             var access = ParseAccessEnvelope(root);
-            var tileset = ParseEndpoint(root, HonuaSceneCapabilities.ThreeDimensionalTiles, "tileset", "tilesetUrl", access);
-            var terrain = ParseEndpoint(root, HonuaSceneCapabilities.Terrain, "terrain", "terrainUrl", access);
+            var tileset = ParseEndpoint(root, EndpointSpec.Tileset, access);
+            var terrain = ParseEndpoint(root, EndpointSpec.Terrain, access);
             var endpoints = ParseEndpointArray(root, access)
                 .Concat(
                     new[] { tileset, terrain }
@@ -75,8 +75,8 @@ internal static partial class HonuaSceneJsonParser
         var id = GetString(element, "id", "sceneId")
             ?? throw new InvalidOperationException("Scene item is missing an id.");
         var access = ParseAccessEnvelope(element);
-        var tileset = ParseEndpoint(element, HonuaSceneCapabilities.ThreeDimensionalTiles, "tileset", "tilesetUrl", access);
-        var terrain = ParseEndpoint(element, HonuaSceneCapabilities.Terrain, "terrain", "terrainUrl", access);
+        var tileset = ParseEndpoint(element, EndpointSpec.Tileset, access);
+        var terrain = ParseEndpoint(element, EndpointSpec.Terrain, access);
         var endpoints = new[] { tileset, terrain }.Where(endpoint => endpoint is not null).Cast<HonuaSceneEndpoint>().ToArray();
 
         return new HonuaSceneSummary
@@ -98,8 +98,8 @@ internal static partial class HonuaSceneJsonParser
         var id = GetString(element, "id", "sceneId")
             ?? throw new InvalidOperationException("Scene metadata is missing an id.");
         var access = ParseAccessEnvelope(element);
-        var tileset = ParseEndpoint(element, HonuaSceneCapabilities.ThreeDimensionalTiles, "tileset", "tilesetUrl", access);
-        var terrain = ParseEndpoint(element, HonuaSceneCapabilities.Terrain, "terrain", "terrainUrl", access);
+        var tileset = ParseEndpoint(element, EndpointSpec.Tileset, access);
+        var terrain = ParseEndpoint(element, EndpointSpec.Terrain, access);
         var endpoints = new[] { tileset, terrain }
             .Where(endpoint => endpoint is not null)
             .Cast<HonuaSceneEndpoint>()
@@ -143,27 +143,30 @@ internal static partial class HonuaSceneJsonParser
 
     private static HonuaSceneEndpoint? ParseEndpoint(
         JsonElement root,
-        string defaultKind,
-        string objectPropertyName,
-        string urlPropertyName,
+        EndpointSpec spec,
         HonuaSceneAccessEnvelope? inheritedAccess)
     {
-        var inheritedRequiresAuthentication = ParseAuth(root).RequiresAuthentication;
-
-        if (TryGetProperty(root, objectPropertyName, out var endpoint) && endpoint.ValueKind == JsonValueKind.Object)
+        var defaults = new EndpointDefaults
         {
-            return ParseEndpointObject(endpoint, defaultKind, inheritedRequiresAuthentication, inheritedAccess);
+            Kind = spec.DefaultKind,
+            RequiresAuthentication = ParseAuth(root).RequiresAuthentication,
+            Access = inheritedAccess,
+        };
+
+        if (TryGetProperty(root, spec.ObjectPropertyName, out var endpoint) && endpoint.ValueKind == JsonValueKind.Object)
+        {
+            return ParseEndpointObject(endpoint, defaults);
         }
 
         if (TryGetProperty(root, "endpoints", out var endpoints) &&
             endpoints.ValueKind == JsonValueKind.Object &&
-            TryGetProperty(endpoints, objectPropertyName, out endpoint) &&
+            TryGetProperty(endpoints, spec.ObjectPropertyName, out endpoint) &&
             endpoint.ValueKind == JsonValueKind.Object)
         {
-            return ParseEndpointObject(endpoint, defaultKind, inheritedRequiresAuthentication, inheritedAccess);
+            return ParseEndpointObject(endpoint, defaults);
         }
 
-        var url = GetUri(root, urlPropertyName);
+        var url = GetUri(root, spec.UrlPropertyName);
         if (url is null)
         {
             return null;
@@ -171,34 +174,30 @@ internal static partial class HonuaSceneJsonParser
 
         return new HonuaSceneEndpoint
         {
-            Kind = defaultKind,
+            Kind = spec.DefaultKind,
             Url = url,
-            MediaType = defaultKind == HonuaSceneCapabilities.ThreeDimensionalTiles
+            MediaType = spec.DefaultKind == HonuaSceneCapabilities.ThreeDimensionalTiles
                 ? "application/json"
                 : null,
-            Format = defaultKind,
-            RequiresAuthentication = ParseAuth(root).RequiresAuthentication,
+            Format = spec.DefaultKind,
+            RequiresAuthentication = defaults.RequiresAuthentication,
             Access = inheritedAccess,
         };
     }
 
-    private static HonuaSceneEndpoint ParseEndpointObject(
-        JsonElement endpoint,
-        string defaultKind,
-        bool inheritedRequiresAuthentication,
-        HonuaSceneAccessEnvelope? inheritedAccess)
+    private static HonuaSceneEndpoint ParseEndpointObject(JsonElement endpoint, EndpointDefaults defaults)
     {
         var url = GetUri(endpoint, "url", "href")
-            ?? throw new InvalidOperationException($"Scene endpoint '{defaultKind}' is missing a url.");
-        var access = ParseAccessEnvelope(endpoint) ?? inheritedAccess;
+            ?? throw new InvalidOperationException($"Scene endpoint '{defaults.Kind}' is missing a url.");
+        var access = ParseAccessEnvelope(endpoint) ?? defaults.Access;
 
         return new HonuaSceneEndpoint
         {
-            Kind = GetString(endpoint, "kind", "type") ?? defaultKind,
+            Kind = GetString(endpoint, "kind", "type") ?? defaults.Kind,
             Url = url,
             MediaType = GetString(endpoint, "mediaType", "contentType"),
-            Format = GetString(endpoint, "format") ?? defaultKind,
-            RequiresAuthentication = GetBool(endpoint, "requiresAuthentication", "requiresAuth") ?? inheritedRequiresAuthentication,
+            Format = GetString(endpoint, "format") ?? defaults.Kind,
+            RequiresAuthentication = GetBool(endpoint, "requiresAuthentication", "requiresAuth") ?? defaults.RequiresAuthentication,
             Headers = ParseHeaders(endpoint),
             Access = access,
         };
@@ -218,10 +217,26 @@ internal static partial class HonuaSceneJsonParser
             .Where(endpoint => endpoint.ValueKind == JsonValueKind.Object)
             .Select(endpoint => ParseEndpointObject(
                 endpoint,
-                GetString(endpoint, "kind", "type") ?? "resource",
-                inheritedRequiresAuthentication,
-                inheritedAccess))
+                new EndpointDefaults
+                {
+                    Kind = GetString(endpoint, "kind", "type") ?? "resource",
+                    RequiresAuthentication = inheritedRequiresAuthentication,
+                    Access = inheritedAccess,
+                }))
             .ToArray();
+    }
+
+    private readonly record struct EndpointSpec(string DefaultKind, string ObjectPropertyName, string UrlPropertyName)
+    {
+        public static readonly EndpointSpec Tileset = new(HonuaSceneCapabilities.ThreeDimensionalTiles, "tileset", "tilesetUrl");
+        public static readonly EndpointSpec Terrain = new(HonuaSceneCapabilities.Terrain, "terrain", "terrainUrl");
+    }
+
+    private readonly record struct EndpointDefaults
+    {
+        public required string Kind { get; init; }
+        public bool RequiresAuthentication { get; init; }
+        public HonuaSceneAccessEnvelope? Access { get; init; }
     }
 
     private static Uri? FindEndpointUrl(IReadOnlyList<HonuaSceneEndpoint> endpoints, string kind)

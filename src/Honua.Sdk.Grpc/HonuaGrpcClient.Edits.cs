@@ -10,7 +10,7 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
-    /// <inheritdoc />
+    /// <summary>Applies add, update, and delete edits to a feature layer over gRPC.</summary>
     public Task<Models.ApplyEditsResponse> ApplyEditsAsync(
         Models.ApplyEditsRequest request, CancellationToken cancellationToken = default)
     {
@@ -24,7 +24,7 @@ public sealed partial class HonuaGrpcClient
             cancellationToken);
     }
 
-    /// <inheritdoc />
+    /// <summary>Applies provider-neutral feature edits over gRPC.</summary>
     public async Task<FeatureEditResponse> ApplyEditsAsync(
         FeatureEditRequest request, CancellationToken cancellationToken = default)
     {
@@ -65,47 +65,59 @@ public sealed partial class HonuaGrpcClient
         {
             ServiceId = request.Source.ServiceId,
             LayerId = request.Source.LayerId.Value,
-            Adds = request.Adds.Select(feature => ToGrpcEditFeature(feature, requireObjectId: false)).ToList(),
-            Updates = request.Updates.Select(feature => ToGrpcEditFeature(feature, requireObjectId: true)).ToList(),
+            Adds = request.Adds.Select(ToGrpcAddFeature).ToList(),
+            Updates = request.Updates.Select(ToGrpcUpdateFeature).ToList(),
             Deletes = ResolveDeleteObjectIds(request),
             RollbackOnFailure = request.RollbackOnFailure,
             ForceWrite = request.ForceWrite,
         };
     }
 
-    private static Models.Feature ToGrpcEditFeature(FeatureEditFeature feature, bool requireObjectId)
+    private static Models.Feature ToGrpcAddFeature(FeatureEditFeature feature)
     {
         ArgumentNullException.ThrowIfNull(feature);
-
-        return new Models.Feature
-        {
-            Id = ResolveObjectId(feature, requireObjectId),
-            Attributes = feature.Attributes.ToDictionary(
-                kvp => kvp.Key,
-                kvp => ProtoAdapter.UnwrapJsonValue(kvp.Value)),
-            Geometry = ToGrpcGeometry(feature.Geometry),
-        };
+        return ToGrpcEditFeature(feature, ResolveOptionalObjectId(feature));
     }
 
-    private static long ResolveObjectId(FeatureEditFeature feature, bool required)
+    private static Models.Feature ToGrpcUpdateFeature(FeatureEditFeature feature)
+    {
+        ArgumentNullException.ThrowIfNull(feature);
+        return ToGrpcEditFeature(feature, RequireObjectId(feature));
+    }
+
+    private static Models.Feature ToGrpcEditFeature(FeatureEditFeature feature, long objectId) => new()
+    {
+        Id = objectId,
+        Attributes = feature.Attributes.ToDictionary(
+            kvp => kvp.Key,
+            kvp => ProtoAdapter.UnwrapJsonValue(kvp.Value)),
+        Geometry = ToGrpcGeometry(feature.Geometry),
+    };
+
+    private static long ResolveOptionalObjectId(FeatureEditFeature feature)
+        => TryParseObjectId(feature, out var objectId) ? objectId : 0;
+
+    private static long RequireObjectId(FeatureEditFeature feature)
+        => TryParseObjectId(feature, out var objectId)
+            ? objectId
+            : throw new ArgumentException("gRPC feature updates require a numeric feature ID or object ID.");
+
+    private static bool TryParseObjectId(FeatureEditFeature feature, out long objectId)
     {
         if (feature.ObjectId.HasValue)
         {
-            return feature.ObjectId.Value;
+            objectId = feature.ObjectId.Value;
+            return true;
         }
 
         if (!string.IsNullOrWhiteSpace(feature.Id) &&
-            long.TryParse(feature.Id, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var objectId))
+            long.TryParse(feature.Id, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out objectId))
         {
-            return objectId;
+            return true;
         }
 
-        if (required)
-        {
-            throw new ArgumentException("gRPC feature updates require a numeric feature ID or object ID.");
-        }
-
-        return 0;
+        objectId = 0;
+        return false;
     }
 
     private static List<long> ResolveDeleteObjectIds(FeatureEditRequest request)

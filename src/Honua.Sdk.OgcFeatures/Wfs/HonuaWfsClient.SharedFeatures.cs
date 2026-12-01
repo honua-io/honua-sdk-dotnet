@@ -12,7 +12,7 @@ namespace Honua.Sdk.OgcFeatures.Wfs;
 
 public sealed partial class HonuaWfsClient
 {
-    /// <inheritdoc />
+    /// <summary>Discovers WFS schema and capabilities for a feature source descriptor.</summary>
     public async Task<SourceDescriptor> GetDescriptorAsync(SourceDescriptor descriptor, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
@@ -36,7 +36,7 @@ public sealed partial class HonuaWfsClient
         };
     }
 
-    /// <inheritdoc />
+    /// <summary>Executes a provider-neutral feature query over WFS.</summary>
     public async Task<FeatureQueryResult> QueryAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
     {
@@ -44,7 +44,7 @@ public sealed partial class HonuaWfsClient
         return ToFeatureQueryResult(response);
     }
 
-    /// <inheritdoc />
+    /// <summary>Executes a provider-neutral feature query and streams pages over WFS.</summary>
     public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
         FeatureQueryRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -84,7 +84,7 @@ public sealed partial class HonuaWfsClient
             "Use protocol-specific manual paging for larger result sets.");
     }
 
-    /// <inheritdoc />
+    /// <summary>Throws <see cref="NotSupportedException"/> because WFS-T transactions are not supported.</summary>
     public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -92,31 +92,31 @@ public sealed partial class HonuaWfsClient
         throw new NotSupportedException(UnsupportedEditReason);
     }
 
-    /// <inheritdoc />
+    /// <summary>Throws <see cref="NotSupportedException"/> because WFS does not expose attachments.</summary>
     public Task<IReadOnlyList<FeatureAttachmentInfo>> ListAttachmentsAsync(
         FeatureAttachmentListRequest request,
         CancellationToken cancellationToken = default)
         => ThrowUnsupportedAttachmentAsync<IReadOnlyList<FeatureAttachmentInfo>>(request, cancellationToken);
 
-    /// <inheritdoc />
+    /// <summary>Throws <see cref="NotSupportedException"/> because WFS does not expose attachments.</summary>
     public Task<FeatureAttachmentContent> DownloadAttachmentAsync(
         FeatureAttachmentDownloadRequest request,
         CancellationToken cancellationToken = default)
         => ThrowUnsupportedAttachmentAsync<FeatureAttachmentContent>(request, cancellationToken);
 
-    /// <inheritdoc />
+    /// <summary>Throws <see cref="NotSupportedException"/> because WFS does not expose attachments.</summary>
     public Task<FeatureAttachmentResult> AddAttachmentAsync(
         FeatureAttachmentAddRequest request,
         CancellationToken cancellationToken = default)
         => ThrowUnsupportedAttachmentAsync<FeatureAttachmentResult>(request, cancellationToken);
 
-    /// <inheritdoc />
+    /// <summary>Throws <see cref="NotSupportedException"/> because WFS does not expose attachments.</summary>
     public Task<FeatureAttachmentResult> UpdateAttachmentAsync(
         FeatureAttachmentUpdateRequest request,
         CancellationToken cancellationToken = default)
         => ThrowUnsupportedAttachmentAsync<FeatureAttachmentResult>(request, cancellationToken);
 
-    /// <inheritdoc />
+    /// <summary>Throws <see cref="NotSupportedException"/> because WFS does not expose attachments.</summary>
     public Task<FeatureAttachmentResult> DeleteAttachmentAsync(
         FeatureAttachmentDeleteRequest request,
         CancellationToken cancellationToken = default)

@@ -12,7 +12,7 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
-    /// <inheritdoc />
+    /// <summary>Executes a provider-neutral feature query and streams pages over gRPC.</summary>
     public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
         FeatureQueryRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -23,7 +23,7 @@ public sealed partial class HonuaGrpcClient
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Executes a gRPC feature query and streams results as feature pages.</summary>
     public async IAsyncEnumerable<Models.FeaturePage> QueryFeaturesStreamAsync(
         Models.QueryFeaturesRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -31,7 +31,7 @@ public sealed partial class HonuaGrpcClient
 
         var protoRequest = ProtoAdapter.ToProtoRequest(request);
         var metadata = await BuildMetadataAsync("QueryFeaturesStream", cancellationToken).ConfigureAwait(false);
-        var call = _client.QueryFeaturesStream(
+        using var call = _client.QueryFeaturesStream(
             protoRequest,
             metadata,
             deadline: CreateDeadline(),
@@ -39,54 +39,48 @@ public sealed partial class HonuaGrpcClient
         IReadOnlyList<Proto.FieldDefinition>? streamFields = null;
         Proto.CoordinateTransform? streamTransform = null;
         HonuaSpatialReference? streamSpatialReference = null;
-        try
+
+        while (await MoveNextStreamPageAsync(call, cancellationToken).ConfigureAwait(false) is { } protoPage)
         {
-            while (true)
+            if (protoPage.Fields.Count > 0)
             {
-                Proto.FeaturePage protoPage;
-                try
-                {
-                    if (!await call.ResponseStream.MoveNext(cancellationToken).ConfigureAwait(false))
-                    {
-                        yield break;
-                    }
+                streamFields = protoPage.Fields;
+            }
 
-                    protoPage = call.ResponseStream.Current;
-                }
-                catch (RpcException ex)
-                {
-                    throw HonuaGrpcException.FromRpcException(
-                        ex,
-                        await HonuaGrpcException.TryGetInitialMetadataAsync(call.ResponseHeadersAsync).ConfigureAwait(false));
-                }
+            if (protoPage.CoordinateTransform is not null)
+            {
+                streamTransform = protoPage.CoordinateTransform;
+            }
 
-                if (protoPage.Fields.Count > 0)
-                {
-                    streamFields = protoPage.Fields;
-                }
+            if (protoPage.SpatialReference is not null)
+            {
+                streamSpatialReference = GrpcGeometryConverter.ReadSpatialReference(protoPage.SpatialReference);
+            }
 
-                if (protoPage.CoordinateTransform is not null)
-                {
-                    streamTransform = protoPage.CoordinateTransform;
-                }
-
-                if (protoPage.SpatialReference is not null)
-                {
-                    streamSpatialReference = GrpcGeometryConverter.ReadSpatialReference(protoPage.SpatialReference);
-                }
-
-                var context = new ProtoAdapter.FeatureDecodeContext(streamFields, streamTransform, streamSpatialReference);
-                var page = ProtoAdapter.FromProtoPage(protoPage, context);
-                yield return page;
-                if (protoPage.IsLastPage)
-                {
-                    yield break;
-                }
+            var context = new ProtoAdapter.FeatureDecodeContext(streamFields, streamTransform, streamSpatialReference);
+            yield return ProtoAdapter.FromProtoPage(protoPage, context);
+            if (protoPage.IsLastPage)
+            {
+                yield break;
             }
         }
-        finally
+    }
+
+    private static async Task<Proto.FeaturePage?> MoveNextStreamPageAsync(
+        AsyncServerStreamingCall<Proto.FeaturePage> call,
+        CancellationToken cancellationToken)
+    {
+        try
         {
-            call.Dispose();
+            return await call.ResponseStream.MoveNext(cancellationToken).ConfigureAwait(false)
+                ? call.ResponseStream.Current
+                : null;
+        }
+        catch (RpcException ex)
+        {
+            throw HonuaGrpcException.FromRpcException(
+                ex,
+                await HonuaGrpcException.TryGetInitialMetadataAsync(call.ResponseHeadersAsync).ConfigureAwait(false));
         }
     }
 }

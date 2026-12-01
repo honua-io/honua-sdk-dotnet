@@ -10,7 +10,7 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
-    /// <inheritdoc />
+    /// <summary>Executes a gRPC feature query and returns all results in a single response.</summary>
     public Task<Models.QueryFeaturesResponse> QueryFeaturesAsync(
         Models.QueryFeaturesRequest request, CancellationToken cancellationToken = default)
     {
@@ -24,13 +24,15 @@ public sealed partial class HonuaGrpcClient
             cancellationToken);
     }
 
-    /// <inheritdoc />
+    /// <summary>Executes a provider-neutral feature query over gRPC.</summary>
     public async Task<FeatureQueryResult> QueryAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
     {
         var grpcRequest = BuildGrpcQuery(request);
         var response = await QueryFeaturesAsync(grpcRequest, cancellationToken).ConfigureAwait(false);
-        return ToFeatureQueryResult(response, grpcRequest.ReturnCountOnly);
+        return grpcRequest.ReturnCountOnly
+            ? ToCountFeatureQueryResult(response)
+            : ToFeatureQueryResult(response);
     }
 
     private static Models.QueryFeaturesRequest BuildGrpcQuery(FeatureQueryRequest request)
@@ -323,15 +325,21 @@ public sealed partial class HonuaGrpcClient
         crs.EndsWith("/CRS84", StringComparison.OrdinalIgnoreCase) ||
         crs.EndsWith(":CRS84", StringComparison.OrdinalIgnoreCase);
 
-    private FeatureQueryResult ToFeatureQueryResult(
+    private FeatureQueryResult ToCountFeatureQueryResult(Models.QueryFeaturesResponse response)
+        => BuildFeatureQueryResult(response, numberMatched: response.Count);
+
+    private FeatureQueryResult ToFeatureQueryResult(Models.QueryFeaturesResponse response)
+        => BuildFeatureQueryResult(response, numberMatched: response.Count > 0 ? response.Count : null);
+
+    private FeatureQueryResult BuildFeatureQueryResult(
         Models.QueryFeaturesResponse response,
-        bool countRequested = false)
+        long? numberMatched)
     {
         return new FeatureQueryResult
         {
             ProviderName = ProviderName,
             Features = response.Features.Select(feature => ToFeatureRecord(feature)).ToList(),
-            NumberMatched = countRequested || response.Count > 0 ? response.Count : null,
+            NumberMatched = numberMatched,
             NumberReturned = response.Features.Count,
             ObjectIds = response.ObjectIds,
             Extent = response.Extent is not null ? ToFeatureBoundingBox(response.Extent) : null,

@@ -43,21 +43,21 @@ public sealed class RouteDirectionsBuilder
     /// <summary>Requests traffic-aware routing.</summary>
     public RouteDirectionsBuilder WithTraffic()
     {
-        _options = CopyOptions(useTraffic: true);
+        _options = CopyOptions(new RouteOptionsPatch { UseTraffic = true });
         return this;
     }
 
     /// <summary>Requests toll-road avoidance when supported.</summary>
     public RouteDirectionsBuilder AvoidTolls()
     {
-        _options = CopyOptions(avoidTolls: true);
+        _options = CopyOptions(new RouteOptionsPatch { AvoidTolls = true });
         return this;
     }
 
     /// <summary>Requests highway avoidance when supported.</summary>
     public RouteDirectionsBuilder AvoidHighways()
     {
-        _options = CopyOptions(avoidHighways: true);
+        _options = CopyOptions(new RouteOptionsPatch { AvoidHighways = true });
         return this;
     }
 
@@ -69,7 +69,7 @@ public sealed class RouteDirectionsBuilder
             throw new ArgumentException("Travel mode cannot be empty.", nameof(travelMode));
         }
 
-        _options = CopyOptions(travelMode: travelMode);
+        _options = CopyOptions(new RouteOptionsPatch { TravelMode = travelMode });
         return this;
     }
 
@@ -96,11 +96,7 @@ public sealed class RouteDirectionsBuilder
         return _client.GetDirectionsAsync(_origin, _destination, _waypoints, _options, cancellationToken);
     }
 
-    private RouteSolveOptions CopyOptions(
-        bool? useTraffic = null,
-        bool? avoidTolls = null,
-        bool? avoidHighways = null,
-        string? travelMode = null)
+    private RouteSolveOptions CopyOptions(RouteOptionsPatch patch)
         => new()
         {
             ServiceId = _options.ServiceId,
@@ -108,10 +104,10 @@ public sealed class RouteDirectionsBuilder
             ResponseFormat = _options.ResponseFormat,
             ReturnDirections = _options.ReturnDirections,
             ReturnRoutes = _options.ReturnRoutes,
-            UseTraffic = useTraffic ?? _options.UseTraffic,
-            AvoidTolls = avoidTolls ?? _options.AvoidTolls,
-            AvoidHighways = avoidHighways ?? _options.AvoidHighways,
-            TravelMode = travelMode ?? _options.TravelMode,
+            UseTraffic = patch.UseTraffic ?? _options.UseTraffic,
+            AvoidTolls = patch.AvoidTolls ?? _options.AvoidTolls,
+            AvoidHighways = patch.AvoidHighways ?? _options.AvoidHighways,
+            TravelMode = patch.TravelMode ?? _options.TravelMode,
             StartTime = _options.StartTime,
             DirectionsLanguage = _options.DirectionsLanguage,
             DirectionsLengthUnits = _options.DirectionsLengthUnits,
@@ -119,4 +115,12 @@ public sealed class RouteDirectionsBuilder
             PointBarriers = _options.PointBarriers,
             AdditionalParameters = _options.AdditionalParameters,
         };
+
+    private readonly record struct RouteOptionsPatch
+    {
+        public bool? UseTraffic { get; init; }
+        public bool? AvoidTolls { get; init; }
+        public bool? AvoidHighways { get; init; }
+        public string? TravelMode { get; init; }
+    }
 }

@@ -22,7 +22,7 @@ public sealed partial class OfflineSyncEngine
 
         if (_options.ConflictStrategy == OfflineConflictStrategy.ClientWins)
         {
-            var forced = await UploadOperationAsync(operation, forceWrite: true, cancellationToken).ConfigureAwait(false);
+            var forced = await UploadOperationAsync(operation, EditWriteMode.Forced, cancellationToken).ConfigureAwait(false);
             if (forced.Outcome != UploadEvaluationOutcome.Conflict)
             {
                 return await ApplyUploadOutcomeAsync(operation, forced, cancellationToken).ConfigureAwait(false);
@@ -47,7 +47,7 @@ public sealed partial class OfflineSyncEngine
             await _conflictStore.SaveConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
         }
 
-        return UploadApplicationResult.Conflict(ToFailure(operation, reason, retryable: false));
+        return UploadApplicationResult.Conflict(ToFatalFailure(operation, reason));
     }
 
     private static FeatureEditError? FindFirstError(FeatureEditResponse response)
@@ -70,15 +70,31 @@ public sealed partial class OfflineSyncEngine
     private static string FormatException(Exception exception)
         => exception.ToString();
 
-    private static OfflineSyncFailure ToFailure(OfflineChangeJournalEntry operation, string reason, bool retryable)
+    private static OfflineSyncFailure ToRetryableFailure(OfflineChangeJournalEntry operation, string reason)
         => new()
         {
             OperationId = operation.OperationId,
             PackageId = operation.PackageId,
             SourceId = operation.SourceId,
-            Retryable = retryable,
+            Retryable = true,
             Reason = reason,
         };
+
+    private static OfflineSyncFailure ToFatalFailure(OfflineChangeJournalEntry operation, string reason)
+        => new()
+        {
+            OperationId = operation.OperationId,
+            PackageId = operation.PackageId,
+            SourceId = operation.SourceId,
+            Retryable = false,
+            Reason = reason,
+        };
+
+    private enum EditWriteMode
+    {
+        Normal,
+        Forced,
+    }
 
     private sealed record EditRequestBuildResult
     {

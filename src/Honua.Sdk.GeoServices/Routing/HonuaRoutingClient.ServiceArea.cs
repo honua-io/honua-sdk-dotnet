@@ -27,7 +27,7 @@ public sealed partial class HonuaRoutingClient
             cancellationToken);
     }
 
-    /// <inheritdoc />
+    /// <summary>Gets a service area polygon for a structured service-area request.</summary>
     public async Task<ServiceAreaResult> GetServiceAreaAsync(ServiceAreaRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);

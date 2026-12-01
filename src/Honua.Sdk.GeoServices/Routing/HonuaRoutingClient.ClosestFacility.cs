@@ -25,7 +25,7 @@ public sealed partial class HonuaRoutingClient
             cancellationToken);
     }
 
-    /// <inheritdoc />
+    /// <summary>Finds the closest facilities for one or more incident locations using a structured request.</summary>
     public async Task<ClosestFacilityResult> FindClosestFacilityAsync(ClosestFacilityRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);

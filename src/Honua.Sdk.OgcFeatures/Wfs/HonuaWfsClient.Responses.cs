@@ -43,48 +43,57 @@ public sealed partial class HonuaWfsClient
         HttpResponseMessage response, string requestedMediaType, CancellationToken cancellationToken)
     {
         var contentType = response.Content.Headers.ContentType?.MediaType ?? "";
-        bool requestedXml = requestedMediaType.Contains("xml", StringComparison.OrdinalIgnoreCase);
-        bool unexpectedXml = !requestedXml &&
+        var unexpectedXml = !requestedMediaType.Contains("xml", StringComparison.OrdinalIgnoreCase) &&
             contentType.Contains("xml", StringComparison.OrdinalIgnoreCase);
 
         if (!response.IsSuccessStatusCode || unexpectedXml)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-
-            var exceptionReport = WfsExceptionParser.TryParse(body);
-            if (exceptionReport is not null)
-            {
-                throw new HonuaWfsException(
-                    response.StatusCode,
-                    exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
-                    body,
-                    exceptionReport.ExceptionCode)
-                    .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
-                        response, body, exceptionReport.ExceptionCode));
-            }
-
-            if (unexpectedXml)
-            {
-                throw new HonuaWfsException(
-                    response.StatusCode,
-                    $"Expected content type '{requestedMediaType}' but received '{contentType}'.",
-                    body)
-                    .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new HonuaWfsException(
-                    response.StatusCode,
-                    $"WFS request failed with status {(int)response.StatusCode}.",
-                    body)
-                    .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
-            }
+            await ThrowForInvalidGetFeatureResponseAsync(response, requestedMediaType, contentType, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         // Peek only the leading prefix so large GML responses stay streaming while detecting HTTP 200 ExceptionReports.
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         var prefix = new byte[ExceptionReportPeekBytes];
+        var bytesRead = await ReadPrefixAsync(stream, prefix, cancellationToken).ConfigureAwait(false);
+
+        if (bytesRead > 0 && LooksLikeExceptionReport(prefix.AsSpan(0, bytesRead)))
+        {
+            return await BufferAndValidateExceptionReportAsync(
+                response, stream, prefix.AsMemory(0, bytesRead), cancellationToken).ConfigureAwait(false);
+        }
+
+        return bytesRead == 0 ? stream : new PrefixedStream(prefix, bytesRead, stream);
+    }
+
+    private static async Task ThrowForInvalidGetFeatureResponseAsync(
+        HttpResponseMessage response,
+        string requestedMediaType,
+        string contentType,
+        CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var exceptionReport = WfsExceptionParser.TryParse(body);
+        if (exceptionReport is not null)
+        {
+            throw new HonuaWfsException(
+                response.StatusCode,
+                exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
+                body,
+                exceptionReport.ExceptionCode)
+                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
+                    response, body, exceptionReport.ExceptionCode));
+        }
+
+        var message = !response.IsSuccessStatusCode
+            ? $"WFS request failed with status {(int)response.StatusCode}."
+            : $"Expected content type '{requestedMediaType}' but received '{contentType}'.";
+        throw new HonuaWfsException(response.StatusCode, message, body)
+            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+    }
+
+    private static async Task<int> ReadPrefixAsync(Stream stream, byte[] prefix, CancellationToken cancellationToken)
+    {
         var bytesRead = 0;
         while (bytesRead < prefix.Length)
         {
@@ -97,30 +106,34 @@ public sealed partial class HonuaWfsClient
             bytesRead += read;
         }
 
-        if (bytesRead > 0 && LooksLikeExceptionReport(prefix.AsSpan(0, bytesRead)))
+        return bytesRead;
+    }
+
+    private static async Task<Stream> BufferAndValidateExceptionReportAsync(
+        HttpResponseMessage response,
+        Stream stream,
+        ReadOnlyMemory<byte> prefix,
+        CancellationToken cancellationToken)
+    {
+        using var fullBuffer = new MemoryStream(prefix.Length * 2);
+        await fullBuffer.WriteAsync(prefix, cancellationToken).ConfigureAwait(false);
+        await stream.CopyToAsync(fullBuffer, cancellationToken).ConfigureAwait(false);
+        await stream.DisposeAsync().ConfigureAwait(false);
+
+        var body = DecodeText(fullBuffer.GetBuffer().AsSpan(0, (int)fullBuffer.Length), response.Content.Headers.ContentType?.CharSet);
+        var exceptionReport = WfsExceptionParser.TryParse(body);
+        if (exceptionReport is not null)
         {
-            using var fullBuffer = new MemoryStream(bytesRead * 2);
-            await fullBuffer.WriteAsync(prefix.AsMemory(0, bytesRead), cancellationToken).ConfigureAwait(false);
-            await stream.CopyToAsync(fullBuffer, cancellationToken).ConfigureAwait(false);
-            await stream.DisposeAsync().ConfigureAwait(false);
-
-            var body = DecodeText(fullBuffer.GetBuffer().AsSpan(0, (int)fullBuffer.Length), response.Content.Headers.ContentType?.CharSet);
-            var exceptionReport = WfsExceptionParser.TryParse(body);
-            if (exceptionReport is not null)
-            {
-                throw new HonuaWfsException(
-                    response.StatusCode,
-                    exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
-                    body,
-                    exceptionReport.ExceptionCode)
-                    .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
-                        response, body, exceptionReport.ExceptionCode));
-            }
-
-            return new MemoryStream(fullBuffer.ToArray(), writable: false);
+            throw new HonuaWfsException(
+                response.StatusCode,
+                exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
+                body,
+                exceptionReport.ExceptionCode)
+                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
+                    response, body, exceptionReport.ExceptionCode));
         }
 
-        return bytesRead == 0 ? stream : new PrefixedStream(prefix, bytesRead, stream);
+        return new MemoryStream(fullBuffer.ToArray(), writable: false);
     }
 
     private static bool LooksLikeExceptionReport(ReadOnlySpan<byte> prefix)

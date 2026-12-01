@@ -30,7 +30,7 @@ public sealed partial class HonuaRoutingClient
             cancellationToken);
     }
 
-    /// <inheritdoc />
+    /// <summary>Gets directions for a structured route directions request.</summary>
     public async Task<RouteResult> GetDirectionsAsync(RouteDirectionsRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
