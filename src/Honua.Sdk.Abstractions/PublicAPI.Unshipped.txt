@@ -1,4 +1,79 @@
 #nullable enable
+Honua.Sdk.Abstractions.Routing.IHonuaRoutingClient.SolveOriginDestinationCostMatrixAsync(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult!>!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.<Clone>$() -> Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.DestinationId.get -> int
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.DestinationId.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.DestinationRank.get -> int
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.DestinationRank.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.Equals(Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? other) -> bool
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.OriginDestinationCostEntry() -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.OriginId.get -> int
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.OriginId.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.Paths.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Routing.RoutingCoordinate>!>?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.Paths.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.TotalDistance.get -> double?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.TotalDistance.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.TotalTime.get -> System.TimeSpan?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.TotalTime.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.<Clone>$() -> Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.Deconstruct(out int? Type, out string? Description) -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.Description.get -> string?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.Description.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.Equals(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage? other) -> bool
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.OriginDestinationCostMatrixMessage(int? Type, string? Description) -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.Type.get -> int?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.Type.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.AdditionalParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string?>?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.AdditionalParameters.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.DefaultCutoff.get -> double?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.DefaultCutoff.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.OriginDestinationCostMatrixOptions() -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.OriginDestinationLayerName.get -> string?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.OriginDestinationLayerName.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.OutSpatialReferenceWkid.get -> int?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.OutSpatialReferenceWkid.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.OutputType.get -> Honua.Sdk.Abstractions.Routing.OriginDestinationOutputType
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.OutputType.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.PointBarriers.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Routing.RoutingLocation!>?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.PointBarriers.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.ResponseFormat.get -> string!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.ResponseFormat.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.ServiceId.get -> string?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.ServiceId.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.TargetDestinationCount.get -> int?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.TargetDestinationCount.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.TravelMode.get -> string?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions.TravelMode.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.<Clone>$() -> Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.Destinations.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Routing.RoutingLocation!>!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.Destinations.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.Equals(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest? other) -> bool
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.Options.get -> Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixOptions!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.Options.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.OriginDestinationCostMatrixRequest() -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.Origins.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Routing.RoutingLocation!>!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.Origins.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.<Clone>$() -> Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.Entries.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry!>!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.Entries.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.Equals(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult? other) -> bool
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.Messages.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage!>!
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.Messages.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.OriginDestinationCostMatrixResult() -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.RawResponse.get -> System.Text.Json.JsonElement
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.RawResponse.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.SpatialReferenceWkid.get -> int?
+Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.SpatialReferenceWkid.init -> void
+Honua.Sdk.Abstractions.Routing.OriginDestinationOutputType
+Honua.Sdk.Abstractions.Routing.OriginDestinationOutputType.NoLines = 0 -> Honua.Sdk.Abstractions.Routing.OriginDestinationOutputType
+Honua.Sdk.Abstractions.Routing.OriginDestinationOutputType.StraightLines = 1 -> Honua.Sdk.Abstractions.Routing.OriginDestinationOutputType
+Honua.Sdk.Abstractions.Routing.RoutingCapabilities.SupportsOriginDestinationCostMatrix.get -> bool
+Honua.Sdk.Abstractions.Routing.RoutingCapabilities.SupportsOriginDestinationCostMatrix.init -> void
 Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails
 Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.<Clone>$() -> Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails!
 Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Code.get -> string?
@@ -63,6 +138,18 @@ Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ProcessId.init -> void
 Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.SubmitUrl.get -> string?
 Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.SubmitUrl.init -> void
 const Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.DefaultProcessId = "raster.resample" -> string!
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.Equals(object? obj) -> bool
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.GetHashCode() -> int
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.ToString() -> string!
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.Equals(object? obj) -> bool
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.GetHashCode() -> int
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.ToString() -> string!
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.GetHashCode() -> int
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.ToString() -> string!
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.Equals(object? obj) -> bool
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.GetHashCode() -> int
+override Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.ToString() -> string!
 override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Equals(object? obj) -> bool
 override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.GetHashCode() -> int
 override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.ToString() -> string!
@@ -74,6 +161,14 @@ override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.GetHashCode() -
 override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ToString() -> string!
 override Honua.Sdk.Offline.Abstractions.ReplicaSyncException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Offline.Abstractions.ReplicaSyncException.HttpStatus.get -> int?
+static Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.operator !=(Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? right) -> bool
+static Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.operator ==(Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? right) -> bool
+static Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.operator !=(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage? right) -> bool
+static Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.operator ==(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage? right) -> bool
+static Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.operator !=(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest? right) -> bool
+static Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest.operator ==(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest? right) -> bool
+static Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.operator !=(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult? right) -> bool
+static Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult.operator ==(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult? right) -> bool
 static Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.operator !=(Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? right) -> bool
 static Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.operator ==(Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? left, Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails? right) -> bool
 static Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.TryExtractProcessId(string? submitUrl) -> string?

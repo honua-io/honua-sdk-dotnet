@@ -76,6 +76,9 @@ public sealed class HonuaGeoServicesClientOptions : Honua.Sdk.Abstractions.Honua
     /// </summary>
     public string RoutingClosestFacilityLayerName { get; set; } = "ClosestFacility";
 
+    /// <summary>Default NAServer origin-destination cost matrix layer name.</summary>
+    public string RoutingOriginDestinationLayerName { get; set; } = "ODCostMatrix";
+
     /// <summary>
     /// Default GeoServices GeometryServer service id used by the geometry client.
     /// </summary>

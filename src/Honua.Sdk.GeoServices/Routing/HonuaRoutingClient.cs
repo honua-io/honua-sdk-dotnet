@@ -14,7 +14,7 @@ namespace Honua.Sdk.GeoServices.Routing;
 /// <summary>
 /// GeoServices NAServer implementation of routing and network-analysis operations.
 /// </summary>
-public sealed class HonuaRoutingClient : IHonuaRoutingClient
+public sealed partial class HonuaRoutingClient : IHonuaRoutingClient
 {
     private static readonly RoutingCapabilities ProviderCapabilities = new()
     {
@@ -22,6 +22,7 @@ public sealed class HonuaRoutingClient : IHonuaRoutingClient
         SupportsRouteOptimization = true,
         SupportsServiceAreas = true,
         SupportsClosestFacility = true,
+        SupportsOriginDestinationCostMatrix = true,
         SupportsTravelModes = true,
         SupportsPointBarriers = true,
         SupportsDirectionsLanguage = true,
@@ -844,7 +845,7 @@ public sealed class RouteDirectionsBuilder
         };
 }
 
-internal static class RoutingResultParser
+internal static partial class RoutingResultParser
 {
     public static RouteResult ParseRoute(string body)
     {

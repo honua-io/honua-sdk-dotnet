@@ -97,4 +97,18 @@ public interface IHonuaOgcFeaturesClient
         var response = await GetItemsRawAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
         return await HonuaOgcFeaturesClient.OpenValidatedStreamAsync(response, query?.Format, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Aggregates collection features into H3 hexagonal grid cells at the given resolution.</summary>
+    Task<OgcFeatureCollection> QueryH3Async(
+        string collectionId,
+        int resolution,
+        CancellationToken cancellationToken = default)
+        => QueryH3Async(collectionId, new OgcH3Params { Resolution = resolution }, cancellationToken);
+
+    /// <summary>Aggregates collection features into H3 hexagonal grid cells using typed H3 query parameters.</summary>
+    Task<OgcFeatureCollection> QueryH3Async(
+        string collectionId,
+        OgcH3Params query,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This implementation does not support OGC API Features H3 aggregation.");
 }
