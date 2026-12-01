@@ -219,8 +219,20 @@ public sealed class HonuaSdkOptions
     /// <summary>Registers the OGC WCS 2.0 client (<c>IHonuaWcsClient</c>) and <c>IHonuaRasterDataClient</c>. Defaults to <c>false</c>.</summary>
     public bool UseWcs { get; set; }
 
-    /// <summary>Registers the Cloud-Optimized GeoTIFF (COG) client (<c>IHonuaCogClient</c>); defaults to <c>false</c> in <c>AddHonua</c> and <c>true</c> in <c>HonuaClient.Create</c>.</summary>
-    public bool UseCog { get; set; }
+    /// <summary>Registers the Cloud-Optimized GeoTIFF (COG) client (<c>IHonuaCogClient</c>). Defaults to <c>true</c>.</summary>
+    public bool UseCog { get; set; } = true;
+
+    /// <summary>Registers the real-time WebSocket feature stream client (<c>IHonuaFeatureStreamClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseFeatureStream { get; set; }
+
+    /// <summary>Registers the temporal history, diff, timeline, and rollback client (<c>IHonuaTemporalClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseTemporal { get; set; }
+
+    /// <summary>Registers the StaticMap image rendering client (<c>IHonuaStaticMapClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseStaticMap { get; set; }
+
+    /// <summary>Registers the PrintingTools PDF and image layout export client (<c>IHonuaPrintingClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UsePrinting { get; set; }
 
     /// <summary>When <c>true</c>, registers the geoprocessing feature profile (<c>IHonuaFeatureGateway</c> plus GeoServices FeatureServer for streaming attachment downloads and time/having queries); defaults to <c>false</c>.</summary>
     public bool UseGeoprocessingProfile { get; set; }
@@ -246,6 +258,10 @@ public sealed class HonuaSdkOptions
         UseCoverages ||
         UseWcs ||
         UseCog ||
+        UseFeatureStream ||
+        UseTemporal ||
+        UseStaticMap ||
+        UsePrinting ||
         UseGeoprocessingProfile;
 
     /// <summary>

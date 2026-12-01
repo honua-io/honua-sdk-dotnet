@@ -38,6 +38,9 @@ public sealed class ClientOptionsTests
         var client = provider.GetRequiredService<IHonuaAdminClient>();
 
         Assert.Equal(timeout, GetHttpClient(client, "_http").Timeout);
+        Assert.IsAssignableFrom<IHonuaAdminExportClient>(client);
+        Assert.IsAssignableFrom<IHonuaAdminImportClient>(client);
+        Assert.IsAssignableFrom<IHonuaAdminApiKeysClient>(client);
     }
 
     [Fact]

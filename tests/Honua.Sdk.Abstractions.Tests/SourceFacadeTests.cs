@@ -367,6 +367,29 @@ public sealed class SourceFacadeTests
     }
 
     [Fact]
+    public void FeatureQueryBase_IdsAndObjectIdsShareBackingFieldAndFlowThroughSourceQuery()
+    {
+        var canonical = new SourceQuery
+        {
+            Where = "1=1",
+            Ids = [101, 202],
+        };
+        var legacy = new SourceQuery
+        {
+            Where = "1=1",
+            ObjectIds = [101, 202],
+        };
+
+        Assert.Equal([101L, 202L], canonical.Ids);
+        Assert.Equal([101L, 202L], canonical.ObjectIds);
+        Assert.Equal([101L, 202L], legacy.Ids);
+
+        var mapped = canonical.ToFeatureQueryRequest(new FeatureSource { ServiceId = "parcels", LayerId = 0 });
+        Assert.Equal([101L, 202L], mapped.Ids);
+        Assert.Equal([101L, 202L], mapped.ObjectIds);
+    }
+
+    [Fact]
     public async Task HonuaSource_QueryObjectIdsAsync_ZeroLimitReturnsEmpty()
     {
         var queryClient = new FakeQueryClient(

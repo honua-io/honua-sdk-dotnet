@@ -1,12 +1,16 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Cog;
+using Honua.Sdk.GeoServices.Printing;
+using Honua.Sdk.GeoServices.StaticMap;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.OgcFeatures;
+using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.Processes;
 
 namespace Honua.Sdk;
@@ -35,6 +39,18 @@ public interface IHonuaClient
     /// <summary>OGC API Features client for standards-based feature collections.</summary>
     IHonuaOgcFeaturesClient OgcFeatures { get; }
 
+    /// <summary>Real-time WebSocket feature stream client.</summary>
+    IHonuaFeatureStreamClient FeatureStream => ThrowNotConfigured<IHonuaFeatureStreamClient>();
+
+    /// <summary>Temporal history, diff, timeline, and rollback client.</summary>
+    IHonuaTemporalClient Temporal => ThrowNotConfigured<IHonuaTemporalClient>();
+
+    /// <summary>Static map image rendering client.</summary>
+    IHonuaStaticMapClient StaticMap => ThrowNotConfigured<IHonuaStaticMapClient>();
+
+    /// <summary>PrintingTools PDF and image layout export client.</summary>
+    IHonuaPrintingClient Printing => ThrowNotConfigured<IHonuaPrintingClient>();
+
     /// <summary>Opens a feature layer source (preferring native gRPC when registered).</summary>
     IHonuaSource Layer(string serviceId, int layerId, string? protocol = null);
 
@@ -43,4 +59,8 @@ public interface IHonuaClient
 
     /// <summary>Opens a feature source from an explicit protocol descriptor.</summary>
     IHonuaSource FromDescriptor(SourceDescriptor descriptor);
+
+    private static TClient ThrowNotConfigured<TClient>()
+        => throw new HonuaConfigurationException(
+            $"{typeof(TClient).Name} is not configured on this {nameof(IHonuaClient)} implementation.");
 }

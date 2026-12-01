@@ -95,23 +95,23 @@ public sealed class HonuaAgentToolRegistry
     {
         Name = "honua_query_features",
         Title = "Query features",
-        Description = "Query features from a Honua GeoServices FeatureServer layer with SQL WHERE filtering and bounded limits.",
+        Description = "Query features from a Honua feature layer with SQL WHERE filtering and bounded limits.",
         Effect = HonuaToolEffect.Read,
-        Tags = ["data", "geoservices"],
+        Tags = ["data", "features"],
         InputSchema = ParseSchema("""
         {
           "type": "object",
           "additionalProperties": false,
           "required": ["service_id", "layer_id"],
           "properties": {
-            "service_id": { "type": "string", "description": "FeatureServer service identifier." },
+            "service_id": { "type": "string", "description": "Feature service identifier." },
             "layer_id": { "type": "integer", "minimum": 0, "description": "Zero-based numeric layer index within the service." },
-            "where": { "type": "string", "description": "GeoServices SQL WHERE predicate (defaults to '1=1')." },
-            "out_fields": { "type": "array", "items": { "type": "string" }, "description": "Field names to return (defaults to ['*'])." },
-            "return_geometry": { "type": "boolean", "description": "Include feature geometries in the response (defaults to false)." },
+            "where": { "type": "string", "description": "SQL WHERE predicate (defaults to '1=1')." },
+            "fields": { "type": "array", "items": { "type": "string" }, "description": "Field names to return (defaults to ['*'])." },
+            "include_geometry": { "type": "boolean", "description": "Include feature geometries in the response (defaults to false)." },
             "limit": { "type": "integer", "minimum": 1, "description": "Maximum features to return; capped by policy MaxFeatures." },
             "offset": { "type": "integer", "minimum": 0, "description": "Zero-based record offset for pagination." },
-            "out_sr": { "type": "integer", "minimum": 1, "description": "Optional output spatial reference WKID." }
+            "output_crs": { "type": "string", "description": "Optional output coordinate reference system (for example 'EPSG:4326' or numeric WKID)." }
           }
         }
         """),

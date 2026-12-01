@@ -19,6 +19,10 @@ using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.Offline;
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Extensions;
+using Honua.Sdk.OgcFeatures.Streaming;
+using Honua.Sdk.OgcFeatures.Streaming.Extensions;
+using Honua.Sdk.OgcFeatures.Temporal;
+using Honua.Sdk.OgcFeatures.Temporal.Extensions;
 using Honua.Sdk.Scenes;
 using Honua.Sdk.Scenes.Extensions;
 using Honua.Sdk.Spec;
@@ -34,6 +38,9 @@ public interface IHonuaBuilder
 {
     /// <summary>The underlying service collection being configured.</summary>
     IServiceCollection Services { get; }
+
+    /// <summary>Shared umbrella options inherited by chained module registrations.</summary>
+    HonuaSdkOptions SharedOptions => new();
 }
 
 internal sealed class HonuaBuilder(IServiceCollection services, HonuaSdkOptions sharedOptions) : IHonuaBuilder
@@ -102,6 +109,22 @@ public static class HonuaBuilderExtensions
     public static IHonuaBuilder AddOgcRecords(this IHonuaBuilder builder, Action<HonuaOgcRecordsClientOptions>? configure = null)
         => Apply(builder, (s, o) => s.AddHonuaOgcRecords(opts => { HonuaSdkOptionsApplier.Apply(opts, o); configure?.Invoke(opts); }));
 
+    /// <summary>Registers the Honua real-time WebSocket feature stream client inheriting shared connection and auth settings.</summary>
+    public static IHonuaBuilder AddFeatureStream(this IHonuaBuilder builder, Action<HonuaFeatureStreamClientOptions>? configure = null)
+        => Apply(builder, (s, o) => s.AddHonuaFeatureStream(opts => { HonuaSdkOptionsApplier.Apply(opts, o); configure?.Invoke(opts); }));
+
+    /// <summary>Registers the Honua temporal history client inheriting shared connection and auth settings.</summary>
+    public static IHonuaBuilder AddTemporal(this IHonuaBuilder builder, Action<HonuaTemporalClientOptions>? configure = null)
+        => Apply(builder, (s, o) => s.AddHonuaTemporal(opts => { HonuaSdkOptionsApplier.Apply(opts, o); configure?.Invoke(opts); }));
+
+    /// <summary>Registers the Honua StaticMap rendering client inheriting shared connection and auth settings.</summary>
+    public static IHonuaBuilder AddStaticMap(this IHonuaBuilder builder, Action<HonuaGeoServicesClientOptions>? configure = null)
+        => Apply(builder, (s, o) => s.AddHonuaStaticMap(opts => { HonuaSdkOptionsApplier.Apply(opts, o); configure?.Invoke(opts); }));
+
+    /// <summary>Registers the Honua PrintingTools layout export client inheriting shared connection and auth settings.</summary>
+    public static IHonuaBuilder AddPrinting(this IHonuaBuilder builder, Action<HonuaGeoServicesClientOptions>? configure = null)
+        => Apply(builder, (s, o) => s.AddHonuaPrinting(opts => { HonuaSdkOptionsApplier.Apply(opts, o); configure?.Invoke(opts); }));
+
     /// <summary>Registers the provider-neutral Honua offline sync engine and runner.</summary>
     public static IHonuaBuilder AddOffline(this IHonuaBuilder builder, OfflineSyncEngineOptions? options = null)
     {
@@ -113,8 +136,7 @@ public static class HonuaBuilderExtensions
     private static IHonuaBuilder Apply(IHonuaBuilder builder, Action<IServiceCollection, HonuaSdkOptions> register)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        var sharedOptions = builder is HonuaBuilder concrete ? concrete.SharedOptions : new HonuaSdkOptions();
-        register(builder.Services, sharedOptions);
+        register(builder.Services, builder.SharedOptions);
         return builder;
     }
 }

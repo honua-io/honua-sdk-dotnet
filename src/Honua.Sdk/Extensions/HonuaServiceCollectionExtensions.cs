@@ -3,6 +3,8 @@
 
 using Honua.Sdk;
 using Honua.Sdk.Extensions;
+using Honua.Sdk.GeoServices;
+using Honua.Sdk.GeoServices.Extensions;
 using Microsoft.Extensions.Configuration;
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -52,5 +54,64 @@ public static class HonuaServiceCollectionExtensions
         configure?.Invoke(snapshot);
         Honua.Sdk.ServiceCollectionExtensions.RegisterModules(services, snapshot);
         return new HonuaBuilder(services, snapshot);
+    }
+
+    /// <summary>Registers the Honua StaticMap client targeting <paramref name="baseAddress"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaStaticMap(
+        this IServiceCollection services,
+        Uri baseAddress,
+        Action<HonuaGeoServicesClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        return services.AddHonuaStaticMap(options =>
+        {
+            options.BaseAddress = baseAddress;
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua StaticMap client configured from an <see cref="IConfigurationSection"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaStaticMap(
+        this IServiceCollection services,
+        IConfigurationSection configurationSection,
+        Action<HonuaGeoServicesClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(configurationSection);
+        return services.AddHonuaStaticMap(options => BindGeoServicesSection(configurationSection, options, configure));
+    }
+
+    /// <summary>Registers the Honua PrintingTools client targeting <paramref name="baseAddress"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaPrinting(
+        this IServiceCollection services,
+        Uri baseAddress,
+        Action<HonuaGeoServicesClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        return services.AddHonuaPrinting(options =>
+        {
+            options.BaseAddress = baseAddress;
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua PrintingTools client configured from an <see cref="IConfigurationSection"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaPrinting(
+        this IServiceCollection services,
+        IConfigurationSection configurationSection,
+        Action<HonuaGeoServicesClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(configurationSection);
+        return services.AddHonuaPrinting(options => BindGeoServicesSection(configurationSection, options, configure));
+    }
+
+    private static void BindGeoServicesSection(
+        IConfigurationSection configurationSection,
+        HonuaGeoServicesClientOptions options,
+        Action<HonuaGeoServicesClientOptions>? configure)
+    {
+        var shared = new HonuaSdkOptions();
+        HonuaSdkConfigurationBinder.Bind(configurationSection, shared);
+        HonuaSdkOptionsApplier.Apply(options, shared);
+        configure?.Invoke(options);
     }
 }

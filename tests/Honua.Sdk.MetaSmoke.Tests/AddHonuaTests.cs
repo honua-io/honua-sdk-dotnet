@@ -10,11 +10,15 @@ using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Admin.Geocoding;
+using Honua.Sdk.Cog;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.ImageServer;
 using Honua.Sdk.GeoServices.Portal;
+using Honua.Sdk.GeoServices.Printing;
+using Honua.Sdk.GeoServices.StaticMap;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.OgcFeatures;
+using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.OgcFeatures.Tiles;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Catalogs.Records;
@@ -52,8 +56,8 @@ public sealed class AddHonuaTests
 
         using var provider = services.BuildServiceProvider();
 
-        // Defaults register the core native/OGC query/edit/admin clients
-        // (Grpc, Admin, Geocoding, OgcFeatures, Processes). WFS is opt-in (UseWfs = true).
+        // Defaults register the core native/OGC query/edit/admin/COG clients
+        // (Grpc, Admin, Geocoding, OgcFeatures, Processes, Cog). WFS and Wave 2 opt-in clients stay opt-in.
         Assert.NotNull(provider.GetRequiredService<IHonuaGrpcClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaAdminClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaCatalogClient>());
@@ -61,8 +65,15 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaOgcFeaturesClient>());
         Assert.Null(provider.GetService<IHonuaOgcTilesClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaProcessesClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaCogClient>());
         Assert.Null(provider.GetService<IHonuaWfsClient>());
+        Assert.Null(provider.GetService<IHonuaFeatureStreamClient>());
+        Assert.Null(provider.GetService<IHonuaTemporalClient>());
+        Assert.Null(provider.GetService<IHonuaStaticMapClient>());
+        Assert.Null(provider.GetService<IHonuaPrintingClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaSourceFactory>());
+        var honua = provider.GetRequiredService<IHonuaClient>();
+        Assert.NotNull(honua.Cog);
     }
 
     [Fact]
@@ -74,30 +85,68 @@ public sealed class AddHonuaTests
         {
             o.BaseAddress = TestBaseAddress;
             o.EnableRetry = false;
-            o.UseGrpc = true;
-            o.UseAdmin = true;
-            o.UseGeocoding = true;
-            o.UseOgcFeatures = true;
-            o.UseOgcTiles = true;
-            o.UseProcesses = true;
-            o.UseWfs = true;
-            o.UseGeoServices = true;
-            o.UsePortal = true;
-            o.UseRouting = true;
-            o.UseImageServer = true;
-            o.UseScenes = true;
-            o.UseSpec = true;
-            o.UseStac = true;
-            o.UseOgcRecords = true;
-            o.UseStudio = true;
-            o.UseConsoleShare = true;
-            o.UseCoverages = true;
-            o.UseWcs = true;
-            o.UseGeoprocessingProfile = true;
+            SetAllModules(o, ModuleToggle.Enable);
         });
 
         using var provider = services.BuildServiceProvider();
 
+        AssertCoreAndInteropClientsRegistered(provider);
+        AssertDomainAndWave2ClientsRegistered(provider);
+    }
+
+    [Fact]
+    public void AddHonua_WithNoModulesEnabled_Throws()
+    {
+        var services = new ServiceCollection();
+
+        var ex = Assert.Throws<HonuaConfigurationException>(() =>
+            services.AddHonua(o =>
+            {
+                o.BaseAddress = TestBaseAddress;
+                SetAllModules(o, ModuleToggle.Disable);
+            }));
+
+        Assert.Contains("at least one Honua module", ex.Message, StringComparison.Ordinal);
+    }
+
+    private enum ModuleToggle
+    {
+        Disable,
+        Enable,
+    }
+
+    private static void SetAllModules(HonuaSdkOptions options, ModuleToggle toggle)
+    {
+        var enabled = toggle == ModuleToggle.Enable;
+        options.UseGrpc = enabled;
+        options.UseAdmin = enabled;
+        options.UseGeocoding = enabled;
+        options.UseOgcFeatures = enabled;
+        options.UseOgcTiles = enabled;
+        options.UseProcesses = enabled;
+        options.UseWfs = enabled;
+        options.UseGeoServices = enabled;
+        options.UsePortal = enabled;
+        options.UseRouting = enabled;
+        options.UseImageServer = enabled;
+        options.UseScenes = enabled;
+        options.UseSpec = enabled;
+        options.UseStac = enabled;
+        options.UseOgcRecords = enabled;
+        options.UseStudio = enabled;
+        options.UseConsoleShare = enabled;
+        options.UseCoverages = enabled;
+        options.UseWcs = enabled;
+        options.UseCog = enabled;
+        options.UseFeatureStream = enabled;
+        options.UseTemporal = enabled;
+        options.UseStaticMap = enabled;
+        options.UsePrinting = enabled;
+        options.UseGeoprocessingProfile = enabled;
+    }
+
+    private static void AssertCoreAndInteropClientsRegistered(IServiceProvider provider)
+    {
         Assert.NotNull(provider.GetRequiredService<IHonuaGrpcClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaFeatureGateway>());
         Assert.NotNull(provider.GetRequiredService<IHonuaAdminClient>());
@@ -112,6 +161,10 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaRoutingClient>());
         Assert.NotNull(provider.GetRequiredService<HonuaImageServerClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaRasterDataClient>());
+    }
+
+    private static void AssertDomainAndWave2ClientsRegistered(IServiceProvider provider)
+    {
         Assert.NotNull(provider.GetRequiredService<IHonuaSceneClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaSpecClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaStacClient>());
@@ -120,40 +173,16 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaConsoleShareClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaOgcCoveragesClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaWcsClient>());
-    }
-
-    [Fact]
-    public void AddHonua_WithNoModulesEnabled_Throws()
-    {
-        var services = new ServiceCollection();
-
-        var ex = Assert.Throws<HonuaConfigurationException>(() =>
-            services.AddHonua(o =>
-            {
-                o.BaseAddress = TestBaseAddress;
-                o.UseGrpc = false;
-                o.UseAdmin = false;
-                o.UseGeocoding = false;
-                o.UseOgcFeatures = false;
-                o.UseOgcTiles = false;
-                o.UseProcesses = false;
-                o.UseWfs = false;
-                o.UseGeoServices = false;
-                o.UsePortal = false;
-                o.UseRouting = false;
-                o.UseImageServer = false;
-                o.UseScenes = false;
-                o.UseSpec = false;
-                o.UseStac = false;
-                o.UseOgcRecords = false;
-                o.UseStudio = false;
-                o.UseConsoleShare = false;
-                o.UseCoverages = false;
-                o.UseWcs = false;
-                o.UseGeoprocessingProfile = false;
-            }));
-
-        Assert.Contains("at least one Honua module", ex.Message, StringComparison.Ordinal);
+        Assert.NotNull(provider.GetRequiredService<IHonuaCogClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaFeatureStreamClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaTemporalClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaStaticMapClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaPrintingClient>());
+        var honua = provider.GetRequiredService<IHonuaClient>();
+        Assert.NotNull(honua.FeatureStream);
+        Assert.NotNull(honua.Temporal);
+        Assert.NotNull(honua.StaticMap);
+        Assert.NotNull(honua.Printing);
     }
 
     [Fact]
@@ -224,8 +253,14 @@ public sealed class AddHonuaTests
 
         using var provider = services.BuildServiceProvider();
 
-        // UseImageServer defaults to false, so the raster clients are not registered.
+        // UseImageServer defaults to false, so ImageServer raster clients are not registered
+        // (while COG raster access is registered by default).
         Assert.Null(provider.GetService<HonuaImageServerClient>());
-        Assert.Null(provider.GetService<IHonuaRasterDataClient>());
+        Assert.DoesNotContain(
+            provider.GetServices<IHonuaRasterDataClient>(),
+            c => c.ProviderName == "honua.geoservices.imageserver");
+        Assert.Contains(
+            provider.GetServices<IHonuaRasterDataClient>(),
+            c => c.ProviderName == "cog");
     }
 }

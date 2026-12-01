@@ -16,24 +16,24 @@ internal static partial class ProtoAdapter
             LayerId = request.LayerId,
             RelationshipId = request.RelationshipId,
             Where = request.Where ?? string.Empty,
-            ReturnGeometry = request.ReturnGeometry,
+            ReturnGeometry = request.IncludeGeometry,
             PageSize = request.PageSize,
             PageToken = request.PageToken ?? string.Empty,
         };
 
-        if (request.ObjectIds is not null)
+        if (request.Ids is not null)
         {
-            proto.ObjectIds.AddRange(request.ObjectIds);
+            proto.ObjectIds.AddRange(request.Ids);
         }
 
-        if (request.OutFields is not null)
+        if (request.Fields is not null)
         {
-            proto.OutFields.AddRange(request.OutFields);
+            proto.OutFields.AddRange(request.Fields);
         }
 
-        if (request.OutSr is not null)
+        if (request.OutputCrs is not null)
         {
-            proto.OutSr = ToProtoSpatialReference(request.OutSr);
+            proto.OutSr = ToProtoSpatialReference(request.OutputCrs);
         }
 
         return proto;
