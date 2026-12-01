@@ -81,6 +81,15 @@ public sealed class HonuaGeoServicesClientOptions : Honua.Sdk.Abstractions.Honua
     /// </summary>
     public string GeometryServiceId { get; set; } = "Utilities/Geometry";
 
+    /// <summary>Default maximum static map image size in bytes read by <see cref="StaticMap.HonuaStaticMapClient"/>.</summary>
+    public long StaticMapMaxResponseBytes { get; set; } = StaticMap.HonuaStaticMapClient.DefaultMaxResponseBytes;
+
+    /// <summary>Default GeoServices PrintingTools GPServer service id used by <see cref="Printing.HonuaPrintingClient"/>.</summary>
+    public string PrintingServiceId { get; set; } = Printing.HonuaPrintingClient.DefaultServiceId;
+
+    /// <summary>Default maximum output artifact size in bytes read by <see cref="Printing.HonuaPrintingClient"/>.</summary>
+    public long PrintingMaxResponseBytes { get; set; } = Printing.HonuaPrintingClient.DefaultMaxResponseBytes;
+
     internal static void ValidateBaseAddress(Uri? baseAddress)
         => Honua.Sdk.Abstractions.HonuaClientOptionsValidation.ValidateBaseAddress(baseAddress, "Honua GeoServices");
 
