@@ -25,10 +25,11 @@ public static class ServiceCollectionExtensions
         HonuaOptionsRegistration.RegisterOrigin<HonuaGrpcClientOptions>(services, nameof(IHonuaFeatureQueryClient));
 
         services.TryAddSingleton<HonuaSharedGrpcChannel>();
-        services.AddSingleton<IHonuaGrpcClient>(sp =>
+        services.AddSingleton(sp =>
             new HonuaGrpcClient(sp.GetRequiredService<HonuaSharedGrpcChannel>()));
-        services.AddSingleton<IHonuaGrpcFeatureClient>(sp => (IHonuaGrpcFeatureClient)sp.GetRequiredService<IHonuaGrpcClient>());
-        services.AddSingleton<IFeatureReplicaPageClient>(sp => (IFeatureReplicaPageClient)sp.GetRequiredService<IHonuaGrpcClient>());
+        services.AddSingleton<IHonuaGrpcClient>(sp => sp.GetRequiredService<HonuaGrpcClient>());
+        services.AddSingleton<IHonuaGrpcFeatureClient>(sp => sp.GetRequiredService<HonuaGrpcClient>());
+        services.AddSingleton<IFeatureReplicaPageClient>(sp => sp.GetRequiredService<HonuaGrpcClient>());
         services.AddSingleton<IHonuaProcessGrpcClient>(sp =>
             new HonuaProcessGrpcClient(sp.GetRequiredService<HonuaSharedGrpcChannel>()));
         RegisterFeatureInterfaces(services);
@@ -43,18 +44,18 @@ public static class ServiceCollectionExtensions
 
     private static void RegisterFeatureInterfaces(IServiceCollection services)
     {
-        services.AddSingleton<IHonuaFeatureQueryClient>(sp => (IHonuaFeatureQueryClient)sp.GetRequiredService<IHonuaGrpcClient>());
+        services.AddSingleton<IHonuaFeatureQueryClient>(sp => sp.GetRequiredService<HonuaGrpcClient>());
         services.AddKeyedSingleton<IHonuaFeatureQueryClient>(
             FeatureProtocolIds.Grpc,
-            (sp, _) => (IHonuaFeatureQueryClient)sp.GetRequiredService<IHonuaGrpcClient>());
-        services.AddSingleton<IHonuaFeatureEditClient>(sp => (IHonuaFeatureEditClient)sp.GetRequiredService<IHonuaGrpcClient>());
+            (sp, _) => sp.GetRequiredService<HonuaGrpcClient>());
+        services.AddSingleton<IHonuaFeatureEditClient>(sp => sp.GetRequiredService<HonuaGrpcClient>());
         services.AddKeyedSingleton<IHonuaFeatureEditClient>(
             FeatureProtocolIds.Grpc,
-            (sp, _) => (IHonuaFeatureEditClient)sp.GetRequiredService<IHonuaGrpcClient>());
-        services.AddSingleton<IHonuaFeatureDescriptorClient>(sp => (IHonuaFeatureDescriptorClient)sp.GetRequiredService<IHonuaGrpcClient>());
+            (sp, _) => sp.GetRequiredService<HonuaGrpcClient>());
+        services.AddSingleton<IHonuaFeatureDescriptorClient>(sp => sp.GetRequiredService<HonuaGrpcClient>());
         services.AddKeyedSingleton<IHonuaFeatureDescriptorClient>(
             FeatureProtocolIds.Grpc,
-            (sp, _) => (IHonuaFeatureDescriptorClient)sp.GetRequiredService<IHonuaGrpcClient>());
-        services.AddSingleton<IHonuaFeatureAttachmentClient>(sp => (IHonuaFeatureAttachmentClient)sp.GetRequiredService<IHonuaGrpcClient>());
+            (sp, _) => sp.GetRequiredService<HonuaGrpcClient>());
+        services.AddSingleton<IHonuaFeatureAttachmentClient>(sp => sp.GetRequiredService<HonuaGrpcClient>());
     }
 }

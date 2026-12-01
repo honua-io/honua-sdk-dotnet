@@ -190,11 +190,13 @@ public static class ServiceCollectionExtensions
             return new HonuaPortalAuthHandler(options, options.ValidateAndResolveAddress().RootAddress);
         });
 
-        var featureServerOptions = new PortalFeatureServerRestOptions(
-            snapshot,
-            () => HonuaPortalClient.CreateValidatedFeatureServerPrimaryHandler(snapshot.PrimaryHttpMessageHandlerFactory));
+        services.AddSingleton<IOptions<PortalFeatureServerRestOptions>>(sp =>
+            Options.Create(new PortalFeatureServerRestOptions(
+                sp.GetRequiredService<IOptions<HonuaPortalClientOptions>>().Value)));
         services.AddHttpClient(PortalFeatureServerPrimaryHttpClientName)
-            .ConfigureHonuaRestHttpClient((IHonuaClientOptions)featureServerOptions, ConfigureGeoServicesRetry);
+            .ConfigureHonuaRestHttpClient<PortalFeatureServerRestOptions>(
+                new PortalFeatureServerRestOptions(snapshot),
+                ConfigureGeoServicesRetry);
 
         services.AddScoped(sp => new HonuaPortalClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),
@@ -312,10 +314,13 @@ public static class ServiceCollectionExtensions
             args.Context.CancellationToken);
     }
 
-    private sealed class PortalFeatureServerRestOptions(
-        HonuaPortalClientOptions inner,
-        Func<HttpMessageHandler> primaryHandlerFactory) : IHonuaClientOptions
+    internal sealed class PortalFeatureServerRestOptions(HonuaPortalClientOptions inner) : IHonuaClientOptions
     {
+        public PortalFeatureServerRestOptions()
+            : this(new HonuaPortalClientOptions())
+        {
+        }
+
         public Uri? BaseAddress
         {
             get => inner.BaseAddress;
@@ -342,8 +347,11 @@ public static class ServiceCollectionExtensions
 
         public Func<HttpMessageHandler>? PrimaryHttpMessageHandlerFactory
         {
-            get => primaryHandlerFactory;
-            set => _ = value;
+            get => CreateValidatedPrimaryHandler;
+            set => inner.PrimaryHttpMessageHandlerFactory = value;
         }
+
+        private HttpMessageHandler CreateValidatedPrimaryHandler()
+            => HonuaPortalClient.CreateValidatedFeatureServerPrimaryHandler(inner.PrimaryHttpMessageHandlerFactory);
     }
 }
