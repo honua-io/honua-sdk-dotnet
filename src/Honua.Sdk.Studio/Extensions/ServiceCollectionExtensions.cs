@@ -23,12 +23,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new HonuaStudioClientOptions();
-        configure(snapshot);
-        HonuaStudioClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
-        HonuaStudioClientOptions.ValidateTimeout(snapshot.Timeout);
-
-        services.AddSingleton<IOptions<HonuaStudioClientOptions>>(Options.Create(snapshot));
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaStudioClientOptions.ValidateBaseAddress(o.BaseAddress);
+        HonuaStudioClientOptions.ValidateTimeout(o.Timeout); });
         services.AddTransient<HonuaStudioAuthHandler>();
 
         RegisterClient<IHonuaStudioReportsClient, HonuaStudioReportsClient>(services, snapshot);
@@ -53,6 +49,6 @@ public static class ServiceCollectionExtensions
                 client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
             })
             .AddHttpMessageHandler<HonuaStudioAuthHandler>()
-            .ConfigureHonuaRestHttpClient(snapshot);
+            .ConfigureHonuaRestHttpClient<HonuaStudioClientOptions>(snapshot);
     }
 }

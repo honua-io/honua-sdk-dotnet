@@ -28,12 +28,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new HonuaOgcRecordsClientOptions();
-        configure(snapshot);
-        HonuaOgcRecordsClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
-        HonuaOgcRecordsClientOptions.ValidateTimeout(snapshot.Timeout);
-
-        services.AddSingleton<IOptions<HonuaOgcRecordsClientOptions>>(Options.Create(snapshot));
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaOgcRecordsClientOptions.ValidateBaseAddress(o.BaseAddress);
+        HonuaOgcRecordsClientOptions.ValidateTimeout(o.Timeout); });
         services.AddTransient<HonuaOgcRecordsAuthHandler>();
         var httpBuilder = services.AddHttpClient<HonuaOgcRecordsClient>((sp, client) =>
         {
@@ -44,7 +40,7 @@ public static class ServiceCollectionExtensions
         .AddHttpMessageHandler<HonuaOgcRecordsAuthHandler>();
         services.AddTransient<IHonuaOgcRecordsClient>(sp => sp.GetRequiredService<HonuaOgcRecordsClient>());
 
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        httpBuilder.ConfigureHonuaRestHttpClient<HonuaOgcRecordsClientOptions>(snapshot);
 
         return services;
     }

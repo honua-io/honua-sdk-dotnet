@@ -79,7 +79,6 @@ Every `Honua.Sdk*` package is on
 # Easiest: the umbrella pulls in the core Honua.Sdk.* client packages.
 dotnet add package Honua.Sdk
 # Optional add-ons (install separately when needed):
-# dotnet add package Honua.Sdk.Cog
 # dotnet add package Honua.Sdk.Arrow
 # dotnet add package Honua.Sdk.AI
 ```

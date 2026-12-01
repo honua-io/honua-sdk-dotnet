@@ -150,7 +150,7 @@ public sealed partial class HonuaSceneClient
         }
         catch
         {
-            session.Dispose();
+            await session.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }

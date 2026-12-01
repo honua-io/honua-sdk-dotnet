@@ -56,12 +56,11 @@ local development.
 
 ## 60-second hello-features
 
-Single package, single async call:
+Single package, single async call — no DI host boilerplate required:
 
 ```bash
 dotnet new console -o HonuaHello
-dotnet add HonuaHello package Honua.Sdk.Grpc
-dotnet add HonuaHello package Microsoft.Extensions.Hosting
+dotnet add HonuaHello package Honua.Sdk
 ```
 
 An unversioned `dotnet add package` resolves to the newest stable release on nuget.org (the
@@ -73,32 +72,19 @@ Replace `HonuaHello/Program.cs` with:
 
 <!-- doc-run: file=HonuaHello/Program.cs -->
 ```csharp
-using Honua.Sdk.Grpc;
-using Honua.Sdk.Grpc.Extensions;
-using Honua.Sdk.Grpc.Models;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
+using Honua.Sdk;
+using Honua.Sdk.Abstractions.Features;
 
-var builder = Host.CreateApplicationBuilder(args);
-builder.Logging.SetMinimumLevel(LogLevel.Warning);   // keep per-request logs out of the output
-builder.Services.AddHonuaGrpc(o =>
+await using var honua = HonuaClient.Create(new Uri(Env("HONUA_URL")), o =>
 {
-    o.BaseAddress = new Uri(Env("HONUA_GRPC_URL"));
+    o.GrpcBaseAddress = new Uri(Env("HONUA_GRPC_URL"));
     o.ApiKey = Env("HONUA_API_KEY");
 });
 
-using var host = builder.Build();
-var grpc = host.Services.GetRequiredService<IHonuaGrpcClient>();
+var page = await honua.Layer(Env("HONUA_SERVICE_ID"), int.Parse(Env("HONUA_LAYER_ID")))
+    .QueryAsync(new SourceQuery { Limit = 5 });
 
-var response = await grpc.QueryFeaturesAsync(new QueryFeaturesRequest
-{
-    ServiceId = Env("HONUA_SERVICE_ID"),
-    LayerId = int.Parse(Env("HONUA_LAYER_ID")),
-    ResultRecordCount = 5,
-});
-
-Console.WriteLine($"Got {response.Features.Count} features.");
+Console.WriteLine($"Got {page.Features.Count} features.");
 
 static string Env(string name) =>
     Environment.GetEnvironmentVariable(name) ?? throw new InvalidOperationException($"Set {name} first.");

@@ -59,6 +59,7 @@ internal static class HonuaSdkConfigurationBinder
         TryReadBool(section, nameof(HonuaSdkOptions.UseConsoleShare), value => options.UseConsoleShare = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseCoverages), value => options.UseCoverages = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseWcs), value => options.UseWcs = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseCog), value => options.UseCog = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseGeoprocessingProfile), value => options.UseGeoprocessingProfile = value);
     }
 

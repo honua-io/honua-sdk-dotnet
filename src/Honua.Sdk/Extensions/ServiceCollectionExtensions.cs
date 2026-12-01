@@ -7,6 +7,7 @@ using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.Catalogs.Records.Extensions;
 using Honua.Sdk.Catalogs.Stac.Extensions;
 using Honua.Sdk.ConsoleShare.Extensions;
+using Honua.Sdk.Cog.Extensions;
 using Honua.Sdk.Coverages.Extensions;
 using Honua.Sdk.Extensions;
 using Honua.Sdk.GeoServices.Extensions;
@@ -56,7 +57,7 @@ public static class ServiceCollectionExtensions
         return RegisterModules(services, snapshot);
     }
 
-    private static IServiceCollection RegisterModules(IServiceCollection services, HonuaSdkOptions snapshot)
+    internal static IServiceCollection RegisterModules(IServiceCollection services, HonuaSdkOptions snapshot)
     {
         if (!snapshot.AnyModuleEnabled)
         {
@@ -64,13 +65,14 @@ public static class ServiceCollectionExtensions
                 "Configure at least one Honua module via AddHonua(...) before resolving clients. " +
                 "Every Use* flag (UseGrpc, UseAdmin, UseGeocoding, UseOgcFeatures, UseOgcTiles, UseWfs, UseGeoServices, " +
                 "UsePortal, UseProcesses, UseRouting, UseImageServer, UseScenes, UseSpec, UseStac, UseOgcRecords, " +
-                "UseStudio, UseConsoleShare, UseCoverages, UseWcs, UseGeoprocessingProfile) is currently false.");
+                "UseStudio, UseConsoleShare, UseCoverages, UseWcs, UseCog, UseGeoprocessingProfile) is currently false.");
         }
 
         AddCoreModules(services, snapshot);
         AddGeoServicesModules(services, snapshot);
         AddDomainModules(services, snapshot);
         services.TryAddTransient<IHonuaSourceFactory, HonuaSourceFactory>();
+        services.TryAddTransient<IHonuaClient, DiHonuaClient>();
 
         return services;
     }
@@ -183,6 +185,11 @@ public static class ServiceCollectionExtensions
         if (snapshot.UseWcs)
         {
             services.AddHonuaWcs(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UseCog)
+        {
+            services.AddHonuaCog(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
     }
 }

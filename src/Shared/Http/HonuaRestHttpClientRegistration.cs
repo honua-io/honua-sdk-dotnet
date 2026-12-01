@@ -1,12 +1,14 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using Honua.Sdk.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
 using Polly.Timeout;
 
 namespace Honua.Sdk.Internal.Http;
@@ -23,6 +25,38 @@ namespace Honua.Sdk.Internal.Http;
 /// </summary>
 internal static class HonuaRestHttpClientRegistration
 {
+    public static IHttpClientBuilder ConfigureHonuaRestHttpClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
+        this IHttpClientBuilder httpBuilder,
+        TOptions snapshot,
+        Action<HttpRetryStrategyOptions>? configureRetry = null)
+        where TOptions : class, IHonuaClientOptions
+    {
+        ConfigureHonuaRestHttpClient(httpBuilder, (IHonuaClientOptions)snapshot, configureRetry);
+        httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
+        {
+            var live = sp.GetService<IOptions<TOptions>>()?.Value;
+            var factory = live?.PrimaryHttpMessageHandlerFactory ?? snapshot.PrimaryHttpMessageHandlerFactory;
+            return factory is not null ? factory() : HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        });
+        return httpBuilder;
+    }
+
+    public static IHttpClientBuilder ConfigureNamedHonuaRestHttpClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
+        this IHttpClientBuilder httpBuilder,
+        string optionsName,
+        HonuaNamedHttpOptions<TOptions> registration)
+        where TOptions : class, IHonuaClientOptions
+    {
+        ConfigureHonuaRestHttpClient(httpBuilder, (IHonuaClientOptions)registration.Snapshot, registration.ConfigureRetry);
+        httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
+        {
+            var live = sp.GetService<IOptionsMonitor<TOptions>>()?.Get(optionsName);
+            var factory = live?.PrimaryHttpMessageHandlerFactory ?? registration.Snapshot.PrimaryHttpMessageHandlerFactory;
+            return factory is not null ? factory() : HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        });
+        return httpBuilder;
+    }
+
     internal static readonly HttpRequestOptionsKey<bool> BypassAttemptResponseTimeoutKey =
         new("Honua.Sdk.BypassAttemptResponseTimeout");
     /// <summary>
@@ -514,3 +548,7 @@ internal static class HonuaRestHttpClientRegistration
         }
     }
 }
+
+internal readonly record struct HonuaNamedHttpOptions<TOptions>(
+    TOptions Snapshot,
+    Action<HttpRetryStrategyOptions>? ConfigureRetry = null);

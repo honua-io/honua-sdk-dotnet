@@ -19,9 +19,7 @@ using Polly;
 
 namespace Honua.Sdk.GeoServices.Extensions;
 
-/// <summary>
-/// Extension methods for registering Honua GeoServices clients with dependency injection.
-/// </summary>
+/// <summary>Extension methods for registering Honua GeoServices clients with dependency injection.</summary>
 public static class ServiceCollectionExtensions
 {
     private const string FeatureServerHttpClientName = "Honua.Sdk.GeoServices.FeatureServer";
@@ -31,15 +29,7 @@ public static class ServiceCollectionExtensions
     private const string PortalHttpClientName = "Honua.Sdk.GeoServices.Portal";
     internal const string PortalFeatureServerPrimaryHttpClientName = "Honua.Sdk.GeoServices.Portal.FeatureServerPrimary";
 
-    /// <summary>
-    /// Registers the Honua FeatureServer client and related services with the DI container.
-    /// The supplied <paramref name="configure"/> delegate is invoked exactly once to capture
-    /// options; primary HTTP handler and resilience pipeline configuration are derived from
-    /// that snapshot.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
+    /// <summary>Registers the Honua FeatureServer client and shared feature interfaces with the DI container.</summary>
     public static IServiceCollection AddHonuaFeatureServer(
         this IServiceCollection services,
         Action<HonuaGeoServicesClientOptions> configure)
@@ -47,12 +37,130 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = CaptureSnapshot(configure);
+        var snapshot = RegisterGeoServicesNamedOptions(services, FeatureServerHttpClientName, configure);
+        HonuaOptionsRegistration.RegisterNamedOrigin<HonuaGeoServicesClientOptions>(
+            services, nameof(IHonuaFeatureServerClient), FeatureServerHttpClientName);
 
-        TryAddGeoServicesOptions(services, snapshot);
-        var httpBuilder = AddGeoServicesHttpClient(services, FeatureServerHttpClientName, snapshot);
+        var httpBuilder = AddGeoServicesHttpClient(services, FeatureServerHttpClientName);
         services.AddTransient(sp =>
             new HonuaFeatureServerClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(FeatureServerHttpClientName)));
+        RegisterFeatureServerInterfaces(services);
+
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            FeatureServerHttpClientName,
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+        return services;
+    }
+
+    /// <summary>Registers the Honua GeoServices NAServer routing client with the DI container.</summary>
+    public static IServiceCollection AddHonuaRouting(
+        this IServiceCollection services,
+        Action<HonuaGeoServicesClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = RegisterGeoServicesNamedOptions(services, RoutingHttpClientName, configure);
+        var httpBuilder = AddGeoServicesHttpClient(services, RoutingHttpClientName);
+        services.AddTransient(sp =>
+            new HonuaRoutingClient(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(RoutingHttpClientName),
+                GetNamedOptions(sp, RoutingHttpClientName)));
+        services.AddTransient<IHonuaRoutingClient>(sp => sp.GetRequiredService<HonuaRoutingClient>());
+
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            RoutingHttpClientName,
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+        return services;
+    }
+
+    /// <summary>Registers the Honua GeoServices ImageServer client and raster data adapters with the DI container.</summary>
+    public static IServiceCollection AddHonuaImageServer(
+        this IServiceCollection services,
+        Action<HonuaGeoServicesClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = RegisterGeoServicesNamedOptions(services, ImageServerHttpClientName, configure);
+        var httpBuilder = AddGeoServicesHttpClient(services, ImageServerHttpClientName);
+        services.AddTransient(sp =>
+            new HonuaImageServerClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(ImageServerHttpClientName)));
+        RegisterImageServerRasterAdapters(services);
+
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            ImageServerHttpClientName,
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+        return services;
+    }
+
+    /// <summary>Registers the Honua GeoServices GeometryServer client with the DI container.</summary>
+    public static IServiceCollection AddHonuaGeometryServer(
+        this IServiceCollection services,
+        Action<HonuaGeoServicesClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = RegisterGeoServicesNamedOptions(services, GeometryServerHttpClientName, configure);
+        var httpBuilder = AddGeoServicesHttpClient(services, GeometryServerHttpClientName);
+        services.AddTransient(sp =>
+            new HonuaGeometryServerClient(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(GeometryServerHttpClientName),
+                GetNamedOptions(sp, GeometryServerHttpClientName)));
+
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            GeometryServerHttpClientName,
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+        return services;
+    }
+
+    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client as a scoped service matching its scoped token holder.</summary>
+    public static IServiceCollection AddHonuaPortal(
+        this IServiceCollection services,
+        Action<HonuaPortalClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(
+            services, configure, static o => _ = o.ValidateAndResolveAddress());
+        HonuaOptionsRegistration.RegisterOrigin<HonuaPortalClientOptions>(services, nameof(IHonuaPortalClient));
+
+        services.AddScoped(sp => new PortalTokenStore(sp.GetRequiredService<IOptions<HonuaPortalClientOptions>>().Value.Token));
+        var httpBuilder = services.AddHttpClient(PortalHttpClientName, (sp, client) =>
+        {
+            var options = sp.GetRequiredService<IOptions<HonuaPortalClientOptions>>().Value;
+            var address = options.ValidateAndResolveAddress();
+            client.BaseAddress = address.SharingRestAddress;
+            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
+        })
+        .AddHttpMessageHandler(sp =>
+        {
+            var options = sp.GetRequiredService<IOptions<HonuaPortalClientOptions>>().Value;
+            return new HonuaPortalAuthHandler(options, options.ValidateAndResolveAddress().RootAddress);
+        });
+
+        var featureServerOptions = new PortalFeatureServerRestOptions(
+            snapshot,
+            () => HonuaPortalClient.CreateValidatedFeatureServerPrimaryHandler(snapshot.PrimaryHttpMessageHandlerFactory));
+        services.AddHttpClient(PortalFeatureServerPrimaryHttpClientName)
+            .ConfigureHonuaRestHttpClient(featureServerOptions, ConfigureGeoServicesRetry);
+
+        services.AddScoped(sp => new HonuaPortalClient(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),
+            sp.GetRequiredService<IOptions<HonuaPortalClientOptions>>().Value,
+            new PortalClientServices(
+                sp.GetRequiredService<IHttpMessageHandlerFactory>(),
+                sp.GetRequiredService<PortalTokenStore>())));
+        services.AddScoped<IHonuaPortalClient>(sp => sp.GetRequiredService<HonuaPortalClient>());
+
+        httpBuilder.ConfigureHonuaRestHttpClient<HonuaPortalClientOptions>(snapshot);
+        return services;
+    }
+
+    private static void RegisterFeatureServerInterfaces(IServiceCollection services)
+    {
         services.AddTransient<IHonuaFeatureServerClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
         services.AddTransient<IHonuaFeatureServerEditClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
         services.AddTransient<IHonuaFeatureQueryClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
@@ -70,61 +178,10 @@ public static class ServiceCollectionExtensions
             FeatureProtocolIds.GeoServicesFeatureServer,
             (sp, _) => sp.GetRequiredService<HonuaFeatureServerClient>());
         services.AddTransient<IHonuaFeatureAttachmentClient>(sp => sp.GetRequiredService<HonuaFeatureServerClient>());
-
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
-        return services;
     }
 
-    /// <summary>
-    /// Registers the Honua GeoServices NAServer routing client with the DI container.
-    /// The supplied <paramref name="configure"/> delegate is invoked exactly once to capture
-    /// options; primary HTTP handler and resilience pipeline configuration are derived from
-    /// that snapshot.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
-    public static IServiceCollection AddHonuaRouting(
-        this IServiceCollection services,
-        Action<HonuaGeoServicesClientOptions> configure)
+    private static void RegisterImageServerRasterAdapters(IServiceCollection services)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        var snapshot = CaptureSnapshot(configure);
-
-        TryAddGeoServicesOptions(services, snapshot);
-        var httpBuilder = AddGeoServicesHttpClient(services, RoutingHttpClientName, snapshot);
-        services.AddTransient(sp =>
-            new HonuaRoutingClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(RoutingHttpClientName), snapshot));
-        services.AddTransient<IHonuaRoutingClient>(sp => sp.GetRequiredService<HonuaRoutingClient>());
-
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
-        return services;
-    }
-
-    /// <summary>
-    /// Registers the Honua GeoServices ImageServer client with the DI container.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
-    public static IServiceCollection AddHonuaImageServer(
-        this IServiceCollection services,
-        Action<HonuaGeoServicesClientOptions> configure)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        var snapshot = CaptureSnapshot(configure);
-
-        TryAddGeoServicesOptions(services, snapshot);
-        var httpBuilder = AddGeoServicesHttpClient(services, ImageServerHttpClientName, snapshot);
-        services.AddTransient(sp =>
-            new HonuaImageServerClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(ImageServerHttpClientName)));
-
-        // Provider-neutral raster data client (metadata, coverage statistics, windowed
-        // reads) so a raster geoprocessing tool can resolve IHonuaRasterDataClient from DI.
         services.AddTransient<HonuaImageServerRasterDataClient>();
         services.AddTransient<IHonuaRasterDataClient>(
             sp => sp.GetRequiredService<HonuaImageServerRasterDataClient>());
@@ -134,76 +191,55 @@ public static class ServiceCollectionExtensions
         services.AddKeyedTransient<IHonuaRasterDataClient>(
             "honua.geoservices.imageserver",
             (sp, _) => sp.GetRequiredService<HonuaImageServerRasterDataClient>());
-
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
-        return services;
     }
 
-    /// <summary>
-    /// Registers the Honua GeoServices GeometryServer client with the DI container.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
-    public static IServiceCollection AddHonuaGeometryServer(
-        this IServiceCollection services,
+    private static HonuaGeoServicesClientOptions RegisterGeoServicesNamedOptions(
+        IServiceCollection services,
+        string name,
         Action<HonuaGeoServicesClientOptions> configure)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configure);
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegisterNamed(
+            services,
+            name,
+            new HonuaNamedOptionsRegistration<HonuaGeoServicesClientOptions>(configure, ValidateGeoServicesOptions));
+        if (!services.Any(d => d.ServiceType == typeof(IConfigureOptions<HonuaGeoServicesClientOptions>)
+            && d.ImplementationInstance is ConfigureNamedOptions<HonuaGeoServicesClientOptions> named
+            && named.Name == Options.DefaultName))
+        {
+            services.AddOptions<HonuaGeoServicesClientOptions>().Configure(configure);
+        }
 
-        var snapshot = CaptureSnapshot(configure);
-
-        TryAddGeoServicesOptions(services, snapshot);
-        var httpBuilder = AddGeoServicesHttpClient(services, GeometryServerHttpClientName, snapshot);
-        services.AddTransient(sp =>
-            new HonuaGeometryServerClient(
-                sp.GetRequiredService<IHttpClientFactory>().CreateClient(GeometryServerHttpClientName),
-                snapshot));
-
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
-        return services;
+        services.TryAddTransient<HonuaGeoServicesAuthHandler>();
+        return snapshot;
     }
 
-    /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client as a scoped service matching its scoped token holder.</summary>
-    public static IServiceCollection AddHonuaPortal(
-        this IServiceCollection services,
-        Action<HonuaPortalClientOptions> configure)
+    private static HonuaGeoServicesClientOptions GetNamedOptions(IServiceProvider sp, string name)
+        => sp.GetRequiredService<IOptionsMonitor<HonuaGeoServicesClientOptions>>().Get(name);
+
+    private static void ValidateGeoServicesOptions(HonuaGeoServicesClientOptions options)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configure);
+        HonuaGeoServicesClientOptions.ValidateBaseAddress(options.BaseAddress);
+        HonuaGeoServicesClientOptions.ValidateTimeout(options.Timeout);
+    }
 
-        var snapshot = new HonuaPortalClientOptions();
-        configure(snapshot);
-        var address = snapshot.ValidateAndResolveAddress();
-
-        services.TryAddSingleton<IOptions<HonuaPortalClientOptions>>(Options.Create(snapshot));
-        services.AddScoped(_ => new PortalTokenStore(snapshot.Token));
-        var httpBuilder = services.AddHttpClient(PortalHttpClientName, client =>
+    private static IHttpClientBuilder AddGeoServicesHttpClient(IServiceCollection services, string name)
+        => services.AddHttpClient(name, (sp, client) =>
         {
-            client.BaseAddress = address.SharingRestAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(
-                snapshot.Timeout,
-                snapshot.EnableRetry);
+            var options = GetNamedOptions(sp, name);
+            client.BaseAddress = options.BaseAddress;
+            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler(_ => new HonuaPortalAuthHandler(snapshot, address.RootAddress));
+        .AddHttpMessageHandler(sp => new HonuaGeoServicesAuthHandler(GetNamedOptions(sp, name)));
 
-        var featureServerOptions = new PortalFeatureServerRestOptions(
-            snapshot,
-            () => HonuaPortalClient.CreateValidatedFeatureServerPrimaryHandler(snapshot.PrimaryHttpMessageHandlerFactory));
-        services.AddHttpClient(PortalFeatureServerPrimaryHttpClientName)
-            .ConfigureHonuaRestHttpClient(featureServerOptions, ConfigureGeoServicesRetry);
-
-        services.AddScoped(sp => new HonuaPortalClient(
-            sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),
-            snapshot,
-            new PortalClientServices(
-                sp.GetRequiredService<IHttpMessageHandlerFactory>(),
-                sp.GetRequiredService<PortalTokenStore>())));
-        services.AddScoped<IHonuaPortalClient>(sp => sp.GetRequiredService<HonuaPortalClient>());
-
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
-        return services;
+    private static void ConfigureGeoServicesRetry(HttpRetryStrategyOptions retry)
+    {
+        retry.ShouldHandle = args => GeoServicesRetryPolicy.ShouldRetryAsync(
+            args.Outcome,
+            args.Context.GetRequestMessage(),
+            args.Context.CancellationToken);
+        retry.DelayGenerator = args => GeoServicesRetryPolicy.TryGetRetryDelayAsync(
+            args.Outcome.Result,
+            args.Context.CancellationToken);
     }
 
     private sealed class PortalFeatureServerRestOptions(
@@ -240,48 +276,4 @@ public static class ServiceCollectionExtensions
             set => _ = value;
         }
     }
-
-    private static void ConfigureGeoServicesRetry(HttpRetryStrategyOptions retry)
-    {
-        // Retry idempotent methods plus the idempotent /query POST fallback, honor
-        // Honua-Retryable: false on 503 responses, and retry HTTP 200 GeoServices error
-        // envelopes carrying 429/503 or Honua-Retryable: true (honoring Retry-After).
-        retry.ShouldHandle = args => GeoServicesRetryPolicy.ShouldRetryAsync(
-            args.Outcome,
-            args.Context.GetRequestMessage(),
-            args.Context.CancellationToken);
-        retry.DelayGenerator = args => GeoServicesRetryPolicy.TryGetRetryDelayAsync(
-            args.Outcome.Result,
-            args.Context.CancellationToken);
-    }
-
-    private static HonuaGeoServicesClientOptions CaptureSnapshot(Action<HonuaGeoServicesClientOptions> configure)
-    {
-        var snapshot = new HonuaGeoServicesClientOptions();
-        configure(snapshot);
-        HonuaGeoServicesClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
-        HonuaGeoServicesClientOptions.ValidateTimeout(snapshot.Timeout);
-        return snapshot;
-    }
-
-    private static void TryAddGeoServicesOptions(IServiceCollection services, HonuaGeoServicesClientOptions snapshot)
-    {
-        // Keep a first-registration IOptions<T> fallback for consumers that resolve
-        // options directly; typed GeoServices clients use their own captured snapshot.
-        services.TryAddSingleton<IOptions<HonuaGeoServicesClientOptions>>(Options.Create(snapshot));
-        services.TryAddTransient<HonuaGeoServicesAuthHandler>();
-    }
-
-    private static IHttpClientBuilder AddGeoServicesHttpClient(
-        IServiceCollection services,
-        string name,
-        HonuaGeoServicesClientOptions snapshot)
-        => services.AddHttpClient(name, client =>
-        {
-            client.BaseAddress = snapshot.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(
-                snapshot.Timeout,
-                snapshot.EnableRetry);
-        })
-        .AddHttpMessageHandler(_ => new HonuaGeoServicesAuthHandler(snapshot));
 }

@@ -10,20 +10,10 @@ using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.Admin.Extensions;
 
-/// <summary>
-/// Extension methods for registering the Honua Admin client with dependency injection.
-/// </summary>
+/// <summary>Extension methods for registering Honua Admin, Catalog, and Geocoding clients with dependency injection.</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>
-    /// Registers the Honua Admin client and related services with the DI container.
-    /// The supplied <paramref name="configure"/> delegate is invoked exactly once to capture
-    /// options; primary HTTP handler and resilience pipeline configuration are derived from
-    /// that snapshot.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
+    /// <summary>Registers the Honua Admin client, its role-segregated facet interfaces, and the catalog client.</summary>
     public static IServiceCollection AddHonuaAdmin(
         this IServiceCollection services,
         Action<HonuaAdminClientOptions> configure)
@@ -31,24 +21,69 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = CaptureSnapshot(configure);
+        var snapshot = RegisterAdminNamedOptions(services, nameof(IHonuaAdminClient), configure);
+        HonuaOptionsRegistration.RegisterNamedOrigin<HonuaAdminClientOptions>(
+            services, nameof(IHonuaAdminClient), nameof(IHonuaAdminClient));
+        HonuaOptionsRegistration.RegisterNamedOrigin<HonuaAdminClientOptions>(
+            services, nameof(IHonuaCatalogClient), nameof(IHonuaAdminClient));
 
-        TryAddAdminOptions(services, snapshot);
-        var httpBuilder = services.AddHttpClient<IHonuaAdminClient, HonuaAdminClient>(client =>
-        {
-            ConfigureClientFromSnapshot(client, snapshot);
-        })
-        .AddHttpMessageHandler(_ => new HonuaAdminAuthHandler(Options.Create(snapshot)));
+        var httpBuilder = services.AddHttpClient<IHonuaAdminClient, HonuaAdminClient>((sp, client) =>
+            ConfigureClientFromOptions(client, GetNamedOptions(sp, nameof(IHonuaAdminClient))))
+            .AddHttpMessageHandler(sp => new HonuaAdminAuthHandler(
+                Options.Create(GetNamedOptions(sp, nameof(IHonuaAdminClient)))));
         httpBuilder.AddTypedClient<IHonuaCatalogClient>(httpClient => new HonuaCatalogClient(httpClient));
         httpBuilder.AddTypedClient<IHonuaAdminApiKeysClient>(httpClient => new HonuaAdminClient(httpClient));
 
-        // Register each role-segregated sub-interface as a forwarding alias to
-        // IHonuaAdminClient so consumers can inject the narrowest contract they
-        // need (Services, Connections, Deploy, etc.) without taking a dependency
-        // on the full aggregate surface.
         RegisterAdminFacetAliases(services);
 
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            nameof(IHonuaAdminClient),
+            new HonuaNamedHttpOptions<HonuaAdminClientOptions>(snapshot));
+        return services;
+    }
+
+    /// <summary>Registers the Honua catalog discovery client with the DI container.</summary>
+    public static IServiceCollection AddHonuaCatalog(
+        this IServiceCollection services,
+        Action<HonuaAdminClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = RegisterAdminNamedOptions(services, nameof(IHonuaCatalogClient), configure);
+        HonuaOptionsRegistration.RegisterNamedOrigin<HonuaAdminClientOptions>(
+            services, nameof(IHonuaCatalogClient), nameof(IHonuaCatalogClient));
+
+        var httpBuilder = services.AddHttpClient<IHonuaCatalogClient, HonuaCatalogClient>((sp, client) =>
+            ConfigureClientFromOptions(client, GetNamedOptions(sp, nameof(IHonuaCatalogClient))))
+            .AddHttpMessageHandler(sp => new HonuaAdminAuthHandler(
+                Options.Create(GetNamedOptions(sp, nameof(IHonuaCatalogClient)))));
+
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            nameof(IHonuaCatalogClient),
+            new HonuaNamedHttpOptions<HonuaAdminClientOptions>(snapshot));
+        return services;
+    }
+
+    /// <summary>Registers the Honua Geocoding client and batch geocoding interface with the DI container.</summary>
+    public static IServiceCollection AddHonuaGeocoding(
+        this IServiceCollection services,
+        Action<HonuaAdminClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = RegisterAdminNamedOptions(services, nameof(HonuaGeocodingClient), configure);
+        var httpBuilder = services.AddHttpClient(nameof(HonuaGeocodingClient), (sp, client) =>
+            ConfigureClientFromOptions(client, GetNamedOptions(sp, nameof(HonuaGeocodingClient))))
+            .AddHttpMessageHandler(sp => new HonuaAdminAuthHandler(
+                Options.Create(GetNamedOptions(sp, nameof(HonuaGeocodingClient)))));
+        httpBuilder.AddTypedClient<IHonuaGeocodingClient>(httpClient => new HonuaGeocodingClient(httpClient));
+        httpBuilder.AddTypedClient<IHonuaBatchGeocodingClient>(httpClient => new HonuaGeocodingClient(httpClient));
+
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            nameof(HonuaGeocodingClient),
+            new HonuaNamedHttpOptions<HonuaAdminClientOptions>(snapshot));
         return services;
     }
 
@@ -76,80 +111,40 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IHonuaAdminRasterImportClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
     }
 
-    /// <summary>
-    /// Registers the Honua catalog discovery client with the DI container.
-    /// Uses the same <see cref="HonuaAdminClientOptions"/> and <see cref="HonuaAdminAuthHandler"/>
-    /// as the Admin client for authentication and base address configuration.
-    /// The supplied <paramref name="configure"/> delegate is invoked exactly once.
-    /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
-    public static IServiceCollection AddHonuaCatalog(
-        this IServiceCollection services,
+    private static HonuaAdminClientOptions RegisterAdminNamedOptions(
+        IServiceCollection services,
+        string name,
         Action<HonuaAdminClientOptions> configure)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        var snapshot = CaptureSnapshot(configure);
-
-        TryAddAdminOptions(services, snapshot);
-        var httpBuilder = services.AddHttpClient<IHonuaCatalogClient, HonuaCatalogClient>(client =>
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegisterNamed(
+            services,
+            name,
+            new HonuaNamedOptionsRegistration<HonuaAdminClientOptions>(configure, ValidateOptions));
+        if (!services.Any(d => d.ServiceType == typeof(IConfigureOptions<HonuaAdminClientOptions>)
+            && d.ImplementationInstance is ConfigureNamedOptions<HonuaAdminClientOptions> named
+            && named.Name == Options.DefaultName))
         {
-            ConfigureClientFromSnapshot(client, snapshot);
-        })
-        .AddHttpMessageHandler(_ => new HonuaAdminAuthHandler(Options.Create(snapshot)));
+            services.AddOptions<HonuaAdminClientOptions>().Configure(configure);
+        }
 
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
-        return services;
-    }
-
-    /// <summary>Registers the Honua Geocoding client and related services with the DI container using the captured options snapshot.</summary>
-    public static IServiceCollection AddHonuaGeocoding(
-        this IServiceCollection services,
-        Action<HonuaAdminClientOptions> configure)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        var snapshot = CaptureSnapshot(configure);
-
-        TryAddAdminOptions(services, snapshot);
-        var httpBuilder = services.AddHttpClient(nameof(HonuaGeocodingClient), client =>
-        {
-            ConfigureClientFromSnapshot(client, snapshot);
-        })
-        .AddHttpMessageHandler(_ => new HonuaAdminAuthHandler(Options.Create(snapshot)));
-        httpBuilder.AddTypedClient<IHonuaGeocodingClient>(httpClient => new HonuaGeocodingClient(httpClient));
-        httpBuilder.AddTypedClient<IHonuaBatchGeocodingClient>(httpClient => new HonuaGeocodingClient(httpClient));
-
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
-        return services;
-    }
-
-    private static void TryAddAdminOptions(IServiceCollection services, HonuaAdminClientOptions snapshot)
-    {
-        // Keep a first-registration IOptions<T> fallback for consumers that resolve
-        // options directly; typed Admin/Catalog/Geocoding clients close over their own snapshot.
-        services.TryAddSingleton<IOptions<HonuaAdminClientOptions>>(Options.Create(snapshot));
         services.TryAddTransient<HonuaAdminAuthHandler>();
-    }
-
-    private static void ConfigureClientFromSnapshot(HttpClient client, HonuaAdminClientOptions snapshot)
-    {
-        client.BaseAddress = snapshot.BaseAddress;
-        client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(
-            snapshot.Timeout,
-            snapshot.EnableRetry);
-    }
-
-    private static HonuaAdminClientOptions CaptureSnapshot(Action<HonuaAdminClientOptions> configure)
-    {
-        var snapshot = new HonuaAdminClientOptions();
-        configure(snapshot);
-        HonuaAdminClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
-        HonuaAdminClientOptions.ValidateTimeout(snapshot.Timeout);
         return snapshot;
+    }
+
+    private static HonuaAdminClientOptions GetNamedOptions(IServiceProvider sp, string name)
+        => sp.GetRequiredService<IOptionsMonitor<HonuaAdminClientOptions>>().Get(name);
+
+    private static void ConfigureClientFromOptions(HttpClient client, HonuaAdminClientOptions options)
+    {
+        client.BaseAddress = options.BaseAddress;
+        client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(
+            options.Timeout,
+            options.EnableRetry);
+    }
+
+    private static void ValidateOptions(HonuaAdminClientOptions options)
+    {
+        HonuaAdminClientOptions.ValidateBaseAddress(options.BaseAddress);
+        HonuaAdminClientOptions.ValidateTimeout(options.Timeout);
     }
 }

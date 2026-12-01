@@ -1,13 +1,18 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Collections.Concurrent;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin;
+using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.AI.Internal;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.Processes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 
@@ -32,85 +37,132 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton(options);
         services.AddSingleton(options.Policy);
+        services.TryAddSingleton<HonuaTargetOriginResolver>();
         services.AddTransient(sp =>
         {
-            var clients = new HonuaAgentClients
-            {
-                FeatureServerClient = sp.GetService<IHonuaFeatureServerClient>(),
-                SceneClient = sp.GetService<IHonuaSceneClient>(),
-                PortalClient = sp.GetService<IHonuaPortalClient>(),
-                ProcessesClient = sp.GetService<IHonuaProcessesClient>(),
-                AdminOpsClient = sp.GetService<IHonuaAdminOpsClient>(),
-                AdminObservabilityClient = sp.GetService<IHonuaAdminObservabilityClient>(),
-            };
-            clients = clients with { TargetOrigin = options.TargetOrigin ?? InferTargetOrigin(sp, clients) };
+            var clients = ResolveAgentClients(sp);
+            var resolver = sp.GetRequiredService<HonuaTargetOriginResolver>();
+            clients = clients with { TargetOrigin = options.TargetOrigin ?? resolver.InferTargetOrigin(sp, clients) };
             return new HonuaAgentToolkit(clients, options);
         });
 
         return services;
     }
 
-    private static Uri? InferTargetOrigin(IServiceProvider sp, HonuaAgentClients clients)
+    private static HonuaAgentClients ResolveAgentClients(IServiceProvider sp) => new()
     {
-        ReadOnlySpan<Uri?> candidates =
-        [
-            clients.FeatureServerClient is not null ? ResolveHttpClientBaseAddress(sp, FeatureServerHttpClientName) : null,
-            clients.SceneClient is not null ? ResolveHttpClientBaseAddress(sp, SceneHttpClientName) : null,
-            clients.PortalClient is not null ? ResolveHttpClientBaseAddress(sp, PortalHttpClientName) ?? sp.GetService<IOptions<HonuaPortalClientOptions>>()?.Value.BaseAddress : null,
-            clients.ProcessesClient is not null ? ResolveHttpClientBaseAddress(sp, nameof(IHonuaProcessesClient)) ?? sp.GetService<IOptions<HonuaProcessesClientOptions>>()?.Value.BaseAddress : null,
-            (clients.AdminOpsClient is not null || clients.AdminObservabilityClient is not null) ? ResolveHttpClientBaseAddress(sp, nameof(IHonuaAdminClient)) ?? sp.GetService<IOptions<HonuaAdminClientOptions>>()?.Value.BaseAddress : null,
-        ];
+        SourceFactory = sp.GetService<IHonuaSourceFactory>(),
+        FeatureQueryClient = sp.GetKeyedService<IHonuaFeatureQueryClient>(FeatureProtocolIds.Grpc)
+            ?? sp.GetService<IHonuaFeatureQueryClient>(),
+        FeatureDescriptorClient = sp.GetKeyedService<IHonuaFeatureDescriptorClient>(FeatureProtocolIds.Grpc)
+            ?? sp.GetService<IHonuaFeatureDescriptorClient>(),
+        FeatureServerClient = sp.GetService<IHonuaFeatureServerClient>(),
+        SceneClient = sp.GetService<IHonuaSceneClient>(),
+        PortalClient = sp.GetService<IHonuaPortalClient>(),
+        CatalogClient = sp.GetService<IHonuaCatalogClient>(),
+        ProcessesClient = sp.GetService<IHonuaProcessesClient>(),
+        AdminOpsClient = sp.GetService<IHonuaAdminOpsClient>(),
+        AdminObservabilityClient = sp.GetService<IHonuaAdminObservabilityClient>(),
+    };
 
-        return SelectSingleOrigin(candidates);
-    }
-
-    private static Uri? SelectSingleOrigin(ReadOnlySpan<Uri?> candidates)
+    private sealed class HonuaTargetOriginResolver
     {
-        Uri? inferred = null;
-        string? normalizedOrigin = null;
+        private readonly ConcurrentDictionary<string, Uri?> _legacyHttpClientOriginCache = new(StringComparer.Ordinal);
 
-        foreach (var candidate in candidates)
+        public Uri? InferTargetOrigin(IServiceProvider sp, HonuaAgentClients clients)
         {
-            if (candidate is null || !candidate.IsAbsoluteUri || string.IsNullOrWhiteSpace(candidate.Host))
+            var lookup = new OriginLookup(sp, BuildOriginMap(sp));
+            ReadOnlySpan<Uri?> candidates =
+            [
+                clients.SourceFactory is not null || clients.FeatureQueryClient is not null ? ResolveOrigin(lookup, new(nameof(IHonuaFeatureQueryClient), null)) : null,
+                clients.FeatureServerClient is not null ? ResolveOrigin(lookup, new(nameof(IHonuaFeatureServerClient), FeatureServerHttpClientName)) : null,
+                clients.SceneClient is not null ? ResolveOrigin(lookup, new(nameof(IHonuaSceneClient), SceneHttpClientName)) : null,
+                clients.PortalClient is not null ? ResolveOrigin(lookup, new(nameof(IHonuaPortalClient), PortalHttpClientName)) : null,
+                clients.CatalogClient is not null ? ResolveOrigin(lookup, new(nameof(IHonuaCatalogClient), null)) : null,
+                clients.ProcessesClient is not null ? ResolveOrigin(lookup, new(nameof(IHonuaProcessesClient), nameof(IHonuaProcessesClient))) : null,
+                clients.AdminOpsClient is not null || clients.AdminObservabilityClient is not null ? ResolveOrigin(lookup, new(nameof(IHonuaAdminClient), nameof(IHonuaAdminClient))) : null,
+            ];
+
+            return SelectSingleOrigin(candidates);
+        }
+
+        private readonly record struct OriginLookup(IServiceProvider Services, Dictionary<string, Uri?> OriginsByKey);
+
+        private readonly record struct OriginKey(string ClientKey, string? LegacyHttpClientName);
+
+        private static Dictionary<string, Uri?> BuildOriginMap(IServiceProvider sp)
+        {
+            var map = new Dictionary<string, Uri?>(StringComparer.Ordinal);
+            foreach (var entry in sp.GetServices<HonuaClientOrigin>())
             {
-                continue;
+                map[entry.ClientKey] = entry.ResolveBaseAddress(sp);
             }
 
-            var origin = HonuaOriginGuard.NormalizeOrigin(candidate);
-            if (normalizedOrigin is null)
+            return map;
+        }
+
+        private Uri? ResolveOrigin(OriginLookup lookup, OriginKey key)
+        {
+            if (lookup.OriginsByKey.TryGetValue(key.ClientKey, out var registered) && registered is not null)
             {
-                normalizedOrigin = origin;
-                inferred = candidate;
+                return registered;
             }
-            else if (!string.Equals(normalizedOrigin, origin, StringComparison.OrdinalIgnoreCase))
+
+            return key.LegacyHttpClientName is not null
+                ? _legacyHttpClientOriginCache.GetOrAdd(
+                    key.LegacyHttpClientName,
+                    name => ProbeLegacyNamedHttpClient(lookup.Services, name))
+                : null;
+        }
+
+        private static Uri? ProbeLegacyNamedHttpClient(IServiceProvider sp, string clientName)
+        {
+            var monitor = sp.GetService<IOptionsMonitor<HttpClientFactoryOptions>>();
+            if (monitor is null)
             {
                 return null;
             }
+
+            var actions = monitor.Get(clientName).HttpClientActions;
+            if (actions.Count == 0)
+            {
+                return null;
+            }
+
+            using var probe = new HttpClient();
+            foreach (var action in actions)
+            {
+                action(probe);
+            }
+
+            return probe.BaseAddress;
         }
 
-        return inferred;
-    }
-
-    private static Uri? ResolveHttpClientBaseAddress(IServiceProvider sp, string clientName)
-    {
-        var monitor = sp.GetService<IOptionsMonitor<HttpClientFactoryOptions>>();
-        if (monitor is null)
+        private static Uri? SelectSingleOrigin(ReadOnlySpan<Uri?> candidates)
         {
-            return null;
-        }
+            Uri? inferred = null;
+            string? normalizedOrigin = null;
 
-        var actions = monitor.Get(clientName).HttpClientActions;
-        if (actions.Count == 0)
-        {
-            return null;
-        }
+            foreach (var candidate in candidates)
+            {
+                if (candidate is null || !candidate.IsAbsoluteUri || string.IsNullOrWhiteSpace(candidate.Host))
+                {
+                    continue;
+                }
 
-        using var probe = new HttpClient();
-        foreach (var action in actions)
-        {
-            action(probe);
-        }
+                var origin = HonuaOriginGuard.NormalizeOrigin(candidate);
+                if (normalizedOrigin is null)
+                {
+                    normalizedOrigin = origin;
+                    inferred = candidate;
+                }
+                else if (!string.Equals(normalizedOrigin, origin, StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+            }
 
-        return probe.BaseAddress;
+            return inferred;
+        }
     }
 }

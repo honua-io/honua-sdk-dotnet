@@ -1,7 +1,17 @@
 #nullable enable
+Honua.Sdk.AI.HonuaAgentClients.CatalogClient.get -> Honua.Sdk.Admin.Catalog.IHonuaCatalogClient?
+Honua.Sdk.AI.HonuaAgentClients.CatalogClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.FeatureDescriptorClient.get -> Honua.Sdk.Abstractions.Features.IHonuaFeatureDescriptorClient?
+Honua.Sdk.AI.HonuaAgentClients.FeatureDescriptorClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.FeatureQueryClient.get -> Honua.Sdk.Abstractions.Features.IHonuaFeatureQueryClient?
+Honua.Sdk.AI.HonuaAgentClients.FeatureQueryClient.init -> void
+Honua.Sdk.AI.HonuaAgentClients.SourceFactory.get -> Honua.Sdk.Abstractions.Features.IHonuaSourceFactory?
+Honua.Sdk.AI.HonuaAgentClients.SourceFactory.init -> void
 Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.HostAddressResolver.get -> Honua.Sdk.AI.Safety.HonuaHostAddressResolver?
 Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.HostAddressResolver.init -> void
 Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.ValidateOriginAsync(System.Uri! targetUri, string! toolName = "", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string!>
 Honua.Sdk.AI.Safety.HonuaHostAddressResolver
+Microsoft.Extensions.DependencyInjection.HonuaAIServiceCollectionExtensions
 static Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy.CreateNoRedirectHttpHandler() -> System.Net.Http.HttpMessageHandler!
+static Microsoft.Extensions.DependencyInjection.HonuaAIServiceCollectionExtensions.AddHonuaAI(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! targetOrigin, System.Action<Honua.Sdk.AI.HonuaAgentToolkitOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 virtual Honua.Sdk.AI.Safety.HonuaHostAddressResolver.Invoke(string! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.Net.IPAddress!>!>

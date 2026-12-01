@@ -1,0 +1,56 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using Honua.Sdk;
+using Honua.Sdk.Extensions;
+using Microsoft.Extensions.Configuration;
+
+namespace Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Root-namespace dependency injection entrypoints returning composable <see cref="IHonuaBuilder"/> instances.</summary>
+public static class HonuaServiceCollectionExtensions
+{
+    /// <summary>Registers enabled Honua SDK clients and returns a composable <see cref="IHonuaBuilder"/>.</summary>
+    public static IHonuaBuilder AddHonuaClient(
+        this IServiceCollection services,
+        Action<HonuaSdkOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = new HonuaSdkOptions();
+        configure(snapshot);
+        Honua.Sdk.ServiceCollectionExtensions.RegisterModules(services, snapshot);
+        return new HonuaBuilder(services, snapshot);
+    }
+
+    /// <summary>Registers enabled Honua SDK clients targeting <paramref name="baseAddress"/> and returns a composable <see cref="IHonuaBuilder"/>.</summary>
+    public static IHonuaBuilder AddHonuaClient(
+        this IServiceCollection services,
+        Uri baseAddress,
+        Action<HonuaSdkOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        return services.AddHonuaClient(options =>
+        {
+            options.BaseAddress = baseAddress;
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers enabled Honua SDK clients bound from <paramref name="configurationSection"/> and returns a composable <see cref="IHonuaBuilder"/>.</summary>
+    public static IHonuaBuilder AddHonuaClient(
+        this IServiceCollection services,
+        IConfigurationSection configurationSection,
+        Action<HonuaSdkOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configurationSection);
+
+        var snapshot = new HonuaSdkOptions();
+        HonuaSdkConfigurationBinder.Bind(configurationSection, snapshot);
+        configure?.Invoke(snapshot);
+        Honua.Sdk.ServiceCollectionExtensions.RegisterModules(services, snapshot);
+        return new HonuaBuilder(services, snapshot);
+    }
+}

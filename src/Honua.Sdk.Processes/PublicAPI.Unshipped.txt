@@ -1,1 +1,4 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.HonuaProcessesServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.HonuaProcessesServiceCollectionExtensions.AddHonuaProcesses(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Processes.HonuaProcessesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaProcessesServiceCollectionExtensions.AddHonuaProcesses(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Processes.HonuaProcessesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

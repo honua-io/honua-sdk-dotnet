@@ -1,4 +1,9 @@
 #nullable enable
+Honua.Sdk.Grpc.HonuaGrpcClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Honua.Sdk.Grpc.HonuaProcessGrpcClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.MaxPages.get -> int?
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.MaxPages.init -> void
+Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions
 const Honua.Sdk.Grpc.ReplicaPageExtensions.DefaultMaxPages = 10000 -> int
+static Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions.AddHonuaGrpc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Grpc.HonuaGrpcClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions.AddHonuaGrpc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Grpc.HonuaGrpcClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

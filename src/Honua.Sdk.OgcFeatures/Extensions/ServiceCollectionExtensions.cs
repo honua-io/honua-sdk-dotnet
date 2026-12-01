@@ -32,12 +32,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new HonuaOgcFeaturesClientOptions();
-        configure(snapshot);
-        HonuaOgcFeaturesClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
-        HonuaOgcFeaturesClientOptions.ValidateTimeout(snapshot.Timeout);
-
-        services.AddSingleton<IOptions<HonuaOgcFeaturesClientOptions>>(Options.Create(snapshot));
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, ValidateOptions);
+        HonuaOptionsRegistration.RegisterOrigin<HonuaOgcFeaturesClientOptions>(services, nameof(IHonuaOgcFeaturesClient));
         services.AddTransient<HonuaOgcFeaturesAuthHandler>();
         var httpBuilder = services.AddHttpClient<HonuaOgcFeaturesClient>((sp, client) =>
         {
@@ -59,7 +55,7 @@ public static class ServiceCollectionExtensions
             (sp, _) => sp.GetRequiredService<HonuaOgcFeaturesClient>());
         services.AddTransient<IHonuaFeatureAttachmentClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
 
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        httpBuilder.ConfigureHonuaRestHttpClient<HonuaOgcFeaturesClientOptions>(snapshot);
 
         var stylesBuilder = services.AddHttpClient<HonuaOgcStylesClient>((sp, client) =>
         {
@@ -70,7 +66,7 @@ public static class ServiceCollectionExtensions
         .AddHttpMessageHandler<HonuaOgcFeaturesAuthHandler>();
         services.AddTransient<IHonuaOgcStylesClient>(sp => sp.GetRequiredService<HonuaOgcStylesClient>());
 
-        stylesBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        stylesBuilder.ConfigureHonuaRestHttpClient<HonuaOgcFeaturesClientOptions>(snapshot);
 
         return services;
     }
@@ -83,26 +79,31 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new HonuaOgcFeaturesClientOptions();
-        configure(snapshot);
-        HonuaOgcFeaturesClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
-        HonuaOgcFeaturesClientOptions.ValidateTimeout(snapshot.Timeout);
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegisterNamed(
+            services,
+            nameof(HonuaOgcTilesClient),
+            new HonuaNamedOptionsRegistration<HonuaOgcFeaturesClientOptions>(configure, ValidateOptions));
 
-        // Tiles-only hosts still expose the shared options type; a features
-        // registration (before or after) keeps ownership of that singleton.
-        services.TryAddSingleton<IOptions<HonuaOgcFeaturesClientOptions>>(Options.Create(snapshot));
-
-        var tilesOptions = Options.Create(snapshot);
-        var httpBuilder = services.AddHttpClient<HonuaOgcTilesClient>(client =>
+        var httpBuilder = services.AddHttpClient<HonuaOgcTilesClient>((sp, client) =>
         {
-            client.BaseAddress = snapshot.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(snapshot.Timeout, snapshot.EnableRetry);
+            var options = sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient));
+            client.BaseAddress = options.BaseAddress;
+            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler(() => new HonuaOgcFeaturesAuthHandler(tilesOptions));
+        .AddHttpMessageHandler(sp => new HonuaOgcFeaturesAuthHandler(
+            Options.Create(sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient)))));
         services.AddTransient<IHonuaOgcTilesClient>(sp => sp.GetRequiredService<HonuaOgcTilesClient>());
 
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        httpBuilder.ConfigureNamedHonuaRestHttpClient(
+            nameof(HonuaOgcTilesClient),
+            new HonuaNamedHttpOptions<HonuaOgcFeaturesClientOptions>(snapshot));
 
         return services;
+    }
+
+    private static void ValidateOptions(HonuaOgcFeaturesClientOptions options)
+    {
+        HonuaOgcFeaturesClientOptions.ValidateBaseAddress(options.BaseAddress);
+        HonuaOgcFeaturesClientOptions.ValidateTimeout(options.Timeout);
     }
 }

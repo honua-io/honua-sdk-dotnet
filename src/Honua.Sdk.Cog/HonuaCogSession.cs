@@ -12,7 +12,7 @@ using Honua.Sdk.Cog.Models;
 namespace Honua.Sdk.Cog;
 
 /// <summary>Lazy bounded Cloud-Optimized GeoTIFF session for direct HTTP Range reads and managed Honua COG tiles.</summary>
-public sealed class HonuaCogSession : IDisposable
+public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
 {
     private static readonly HashSet<string> SensitiveHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -232,6 +232,13 @@ public sealed class HonuaCogSession : IDisposable
         {
             _httpClient?.Dispose();
         }
+    }
+
+    /// <summary>Asynchronously disposes the session's owned HTTP client, when created internally.</summary>
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     private readonly record struct RangeRead(string Purpose, long Offset, long Length);

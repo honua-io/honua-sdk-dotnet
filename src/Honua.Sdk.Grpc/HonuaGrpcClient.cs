@@ -24,7 +24,8 @@ public sealed partial class HonuaGrpcClient :
     IHonuaIdempotentFeatureEditClient,
     IHonuaFeatureDescriptorClient,
     IHonuaFeatureAttachmentClient,
-    IDisposable
+    IDisposable,
+    IAsyncDisposable
 {
     private const string FeatureServiceName = "geospatial.v1.FeatureService";
     private const string UnsupportedQueryFacetReason =
@@ -123,6 +124,14 @@ public sealed partial class HonuaGrpcClient :
 
         _client = new Proto.FeatureService.FeatureServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
+    }
+
+    internal HonuaGrpcClient(HonuaSharedGrpcChannel sharedChannel)
+    {
+        ArgumentNullException.ThrowIfNull(sharedChannel);
+        _client = new Proto.FeatureService.FeatureServiceClient(
+            sharedChannel.Channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
+        _options = sharedChannel.Options;
     }
 
     // For testing - inject the generated client stub directly
@@ -290,6 +299,16 @@ public sealed partial class HonuaGrpcClient :
     public void Dispose()
     {
         _ownedChannel?.Dispose();
+    }
+
+    /// <summary>Asynchronously shuts down and disposes the owned gRPC channel, if any.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_ownedChannel is not null)
+        {
+            await _ownedChannel.ShutdownAsync().ConfigureAwait(false);
+            _ownedChannel.Dispose();
+        }
     }
 
     private sealed record UnaryRpcSpec<TProtoResponse, TResult>(
