@@ -1,8 +1,48 @@
 #nullable enable
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Grpc.HonuaGrpcClientOptions.BearerTokenProvider.set -> void
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ObjectIds.get -> System.Collections.Generic.IReadOnlyList<long>?
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ObjectIds.init -> void
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutFields.init -> void
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutSr.get -> Honua.Sdk.Grpc.Models.SpatialReference?
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutSr.init -> void
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ResultOffset.get -> int
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ResultOffset.init -> void
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ResultRecordCount.get -> int?
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ResultRecordCount.init -> void
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnGeometry.get -> bool
+*REMOVED*Honua.Sdk.Grpc.Models.QueryFeaturesRequest.ReturnGeometry.init -> void
 Honua.Sdk.Grpc.HonuaGrpcClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Honua.Sdk.Grpc.HonuaProcessGrpcClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.MaxPages.get -> int?
 Honua.Sdk.Grpc.Models.DownloadReplicaPageRequest.MaxPages.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Fields.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Ids.get -> System.Collections.Generic.IReadOnlyList<long>?
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Ids.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.IncludeGeometry.get -> bool
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.IncludeGeometry.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Limit.get -> int?
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Limit.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Offset.get -> int
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Offset.init -> void
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutputCrs.get -> Honua.Sdk.Grpc.Models.SpatialReference?
+Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutputCrs.init -> void
 Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions
 const Honua.Sdk.Grpc.ReplicaPageExtensions.DefaultMaxPages = 10000 -> int
 static Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions.AddHonuaGrpc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Grpc.HonuaGrpcClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

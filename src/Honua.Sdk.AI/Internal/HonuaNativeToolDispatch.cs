@@ -103,8 +103,8 @@ internal static class HonuaNativeToolDispatch
         return new SourceQuery
         {
             Where = HonuaToolArgParser.OptionalString(input.Arguments, "where") ?? "1=1",
-            OutFields = outFields is { Count: > 0 } ? outFields : null,
-            ReturnGeometry = HonuaToolArgParser.OptionalBool(input.Arguments, "return_geometry") ?? false,
+            Fields = outFields is { Count: > 0 } ? outFields : null,
+            IncludeGeometry = HonuaToolArgParser.OptionalBool(input.Arguments, "return_geometry") ?? false,
             Limit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(input.Arguments, "limit", input.MaxFeatures), input.MaxFeatures),
             Offset = HonuaToolArgParser.OptionalNonNegativeInt(input.Arguments, "offset"),
             OutputCrs = outSr is { } wkid ? $"EPSG:{wkid.ToString(CultureInfo.InvariantCulture)}" : null,
@@ -122,8 +122,8 @@ internal static class HonuaNativeToolDispatch
                 LayerId = HonuaToolArgParser.RequireNonNegativeInt(input.Arguments, "layer_id"),
             },
             Filter = query.Where,
-            OutFields = query.OutFields,
-            ReturnGeometry = query.ReturnGeometry,
+            Fields = query.Fields,
+            IncludeGeometry = query.IncludeGeometry,
             Limit = query.Limit,
             Offset = query.Offset,
             OutputCrs = query.OutputCrs,

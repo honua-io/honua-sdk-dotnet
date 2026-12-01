@@ -125,11 +125,11 @@ public sealed class BootstrapWorkflowTests
                     request.ServiceId == options.ServiceName &&
                     request.LayerId == layer.LayerId &&
                     request.Where == "1=1" &&
-                    request.ReturnGeometry == false &&
-                    request.ResultRecordCount == 3 &&
+                    request.IncludeGeometry == false &&
+                    request.Limit == 3 &&
                     request.OrderBy == "id" &&
-                    request.OutFields != null &&
-                    request.OutFields.SequenceEqual(new[] { "id", "name", "status" })),
+                    request.Fields != null &&
+                    request.Fields.SequenceEqual(new[] { "id", "name", "status" })),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new QueryFeaturesResponse
             {

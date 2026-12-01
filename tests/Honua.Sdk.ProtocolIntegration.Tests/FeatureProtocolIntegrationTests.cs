@@ -25,8 +25,8 @@ public sealed class FeatureProtocolIntegrationTests(ProtocolIntegrationFixture f
                 ServiceId = _fixture.Options.ServiceName,
                 LayerId = _fixture.Options.LayerId,
                 Where = "1=1",
-                ReturnGeometry = false,
-                ResultRecordCount = 3
+                IncludeGeometry = false,
+                Limit = 3
             },
             timeout.Token).ConfigureAwait(false);
 
@@ -194,7 +194,7 @@ public sealed class FeatureProtocolIntegrationTests(ProtocolIntegrationFixture f
                 {
                     Where = BuildWhere(source.Descriptor.CanonicalProtocol),
                     FilterLanguage = BuildFilterLanguage(source.Descriptor.CanonicalProtocol),
-                    ReturnGeometry = false,
+                    IncludeGeometry = false,
                     Limit = 1
                 },
                 timeout.Token).ConfigureAwait(false);

@@ -309,7 +309,7 @@ public class HonuaOgcFeaturesClientTests
             Filter = "height > 10",
             FilterLanguage = FeatureFilterLanguage.Cql2Text,
             FeatureIds = ["building-7"],
-            OutFields = ["name", "height"],
+            Fields = ["name", "height"],
             Limit = 5,
             Offset = 10,
             OrderBy = "+name",

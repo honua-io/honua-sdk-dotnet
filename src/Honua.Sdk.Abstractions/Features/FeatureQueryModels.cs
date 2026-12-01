@@ -218,10 +218,10 @@ public sealed record FeatureQueryRequest
     public IReadOnlyList<long>? ObjectIds { get; init; }
 
     /// <summary>Fields/properties to include in the response.</summary>
-    public IReadOnlyList<string>? OutFields { get; init; }
+    public IReadOnlyList<string>? Fields { get; init; }
 
-    /// <summary>Whether to return geometry.</summary>
-    public bool? ReturnGeometry { get; init; }
+    /// <summary>Whether to include geometry in the response.</summary>
+    public bool? IncludeGeometry { get; init; }
 
     /// <summary>Number of records to skip.</summary>
     public int? Offset { get; init; }

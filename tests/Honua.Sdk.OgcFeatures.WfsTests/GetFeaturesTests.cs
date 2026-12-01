@@ -163,7 +163,7 @@ public sealed class GetFeaturesTests
             Filter = """<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" />""",
             FilterLanguage = FeatureFilterLanguage.FesXml,
             FeatureIds = ["parcels.1"],
-            OutFields = ["parcel_id", "owner"],
+            Fields = ["parcel_id", "owner"],
             Limit = 10,
             Offset = 20,
             OrderBy = "owner ASC",

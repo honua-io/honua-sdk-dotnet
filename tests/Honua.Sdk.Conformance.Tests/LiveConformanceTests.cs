@@ -40,9 +40,9 @@ public sealed class LiveConformanceTests(LiveConformanceFixture fixture)
                 ServiceId = _fixture.Options.ServiceName,
                 LayerId = _fixture.Options.LayerId,
                 Where = "1=1",
-                ReturnGeometry = true,
-                OutFields = ["*"],
-                ResultRecordCount = 1,
+                IncludeGeometry = true,
+                Fields = ["*"],
+                Limit = 1,
             },
             timeout.Token).ConfigureAwait(false);
 
@@ -68,8 +68,8 @@ public sealed class LiveConformanceTests(LiveConformanceFixture fixture)
                 ServiceId = _fixture.Options.ServiceName,
                 LayerId = _fixture.Options.LayerId,
                 Where = "1=1",
-                ReturnGeometry = false,
-                ResultRecordCount = 1,
+                IncludeGeometry = false,
+                Limit = 1,
             },
             timeout.Token).ConfigureAwait(false);
 

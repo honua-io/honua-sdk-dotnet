@@ -1,9 +1,62 @@
 #nullable enable
+*REMOVED*Honua.Sdk.Abstractions.Features.FeatureQueryRequest.OutFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+*REMOVED*Honua.Sdk.Abstractions.Features.FeatureQueryRequest.OutFields.init -> void
+*REMOVED*Honua.Sdk.Abstractions.Features.FeatureQueryRequest.ReturnGeometry.get -> bool?
+*REMOVED*Honua.Sdk.Abstractions.Features.FeatureQueryRequest.ReturnGeometry.init -> void
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.ObjectIds.get -> System.Collections.Generic.IReadOnlyList<long>?
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.ObjectIds.init -> void
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.OutFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.OutFields.init -> void
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.ResultOffset.get -> int?
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.ResultOffset.init -> void
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.ResultRecordCount.get -> int?
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.ResultRecordCount.init -> void
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.ReturnGeometry.get -> bool
+*REMOVED*Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.ReturnGeometry.init -> void
+*REMOVED*Honua.Sdk.Abstractions.Features.SourceQuery.OutFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+*REMOVED*Honua.Sdk.Abstractions.Features.SourceQuery.OutFields.init -> void
+*REMOVED*Honua.Sdk.Abstractions.Features.SourceQuery.ReturnGeometry.get -> bool?
+*REMOVED*Honua.Sdk.Abstractions.Features.SourceQuery.ReturnGeometry.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryRequest.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Abstractions.Features.FeatureQueryRequest.Fields.init -> void
+Honua.Sdk.Abstractions.Features.FeatureQueryRequest.IncludeGeometry.get -> bool?
+Honua.Sdk.Abstractions.Features.FeatureQueryRequest.IncludeGeometry.init -> void
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.Fields.init -> void
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.Ids.get -> System.Collections.Generic.IReadOnlyList<long>?
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.Ids.init -> void
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.IncludeGeometry.get -> bool
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.IncludeGeometry.init -> void
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.Limit.get -> int?
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.Limit.init -> void
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.Offset.get -> int?
+Honua.Sdk.Abstractions.Features.QueryFeaturesRequest.Offset.init -> void
+Honua.Sdk.Abstractions.Features.SourceQuery.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Abstractions.Features.SourceQuery.Fields.init -> void
+Honua.Sdk.Abstractions.Features.SourceQuery.IncludeGeometry.get -> bool?
+Honua.Sdk.Abstractions.Features.SourceQuery.IncludeGeometry.init -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AccessTokenProvider.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.ApiKey.get -> string?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.ApiKey.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.ApiKeyProvider.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationAudience.get -> string?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationAudience.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationDiagnostics.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.AuthenticationScopes.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.BearerToken.get -> string?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.BearerToken.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.BearerTokenProvider.set -> void
+Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase.HonuaAuthenticatedClientOptionsBase() -> void
 Honua.Sdk.Abstractions.HonuaClientOrigin
 Honua.Sdk.Abstractions.HonuaClientOrigin.ClientKey.get -> string!
 Honua.Sdk.Abstractions.HonuaClientOrigin.HonuaClientOrigin(string! clientKey, System.Func<System.IServiceProvider!, System.Uri?>! resolver) -> void
 Honua.Sdk.Abstractions.HonuaClientOrigin.ResolveBaseAddress(System.IServiceProvider! serviceProvider) -> System.Uri?
-static Honua.Sdk.Abstractions.HonuaProtocolMetadata.Empty.get -> Honua.Sdk.Abstractions.HonuaProtocolMetadata!
 Honua.Sdk.Abstractions.Routing.IHonuaRoutingClient.SolveOriginDestinationCostMatrixAsync(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult!>!
 Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry
 Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.<Clone>$() -> Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry!
@@ -166,6 +219,7 @@ override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.GetHashCode() -
 override Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ToString() -> string!
 override Honua.Sdk.Offline.Abstractions.ReplicaSyncException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Offline.Abstractions.ReplicaSyncException.HttpStatus.get -> int?
+static Honua.Sdk.Abstractions.HonuaProtocolMetadata.Empty.get -> Honua.Sdk.Abstractions.HonuaProtocolMetadata!
 static Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.operator !=(Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? right) -> bool
 static Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.operator ==(Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry? right) -> bool
 static Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage.operator !=(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage? left, Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixMessage? right) -> bool

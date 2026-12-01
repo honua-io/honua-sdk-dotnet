@@ -1,40 +1,14 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Geometry;
 using NetTopologySuite.Geometries;
 using Proto = Geospatial.V1;
 
-namespace Honua.Sdk.Geometry;
+namespace Honua.Sdk.Grpc;
 
-#pragma warning disable CS0618 // Internal codec backing obsolete Honua.Sdk.Geometry.GrpcGeometryConverter until 6.0.0 removal.
-internal static class CoordinateSequenceCodec
+internal static partial class CoordinateSequenceCodec
 {
-    private readonly record struct CoordinateLayout(int Stride, bool HasZ, bool HasM);
-
-    internal readonly record struct OrdinatePresence(bool HasZ, bool HasM);
-
-    internal readonly record struct OrdinateValues(double X, double Y, double Z, double M);
-
-    private sealed class TransformAxes
-    {
-        public double ScaleX { get; init; }
-        public double ScaleY { get; init; }
-        public double ScaleZ { get; init; }
-        public double ScaleM { get; init; }
-        public double TranslateX { get; init; }
-        public double TranslateY { get; init; }
-        public double TranslateZ { get; init; }
-        public double TranslateM { get; init; }
-    }
-
-    private struct QuantizedAccumulator
-    {
-        public long X;
-        public long Y;
-        public long Z;
-        public long M;
-    }
-
     public static Coordinate[] Read(
         Proto.CoordinateSequence sequence,
         Proto.CoordinateTransform? transform)
@@ -91,8 +65,8 @@ internal static class CoordinateSequenceCodec
         {
             var c = sequence.Coords[i];
             coordinates[i] = CreateCoordinate(
-                new OrdinatePresence(c.HasZ, c.HasM),
-                new OrdinateValues(c.X, c.Y, c.Z, c.M));
+                new OrdinatePresence { HasZ = c.HasZ, HasM = c.HasM },
+                new OrdinateValues { X = c.X, Y = c.Y, Z = c.Z, M = c.M });
         }
 
         return coordinates;
@@ -106,14 +80,14 @@ internal static class CoordinateSequenceCodec
 
         var count = values.Count / layout.Stride;
         var coordinates = new Coordinate[count];
-        var presence = new OrdinatePresence(layout.HasZ, layout.HasM);
+        var presence = new OrdinatePresence { HasZ = layout.HasZ, HasM = layout.HasM };
         var mOffset = layout.HasZ ? 3 : 2;
         for (var i = 0; i < count; i++)
         {
             var baseIndex = i * layout.Stride;
             var z = layout.HasZ ? values[baseIndex + 2] : Coordinate.NullOrdinate;
             var m = layout.HasM ? values[baseIndex + mOffset] : Coordinate.NullOrdinate;
-            var ordinates = new OrdinateValues(values[baseIndex], values[baseIndex + 1], z, m);
+            var ordinates = new OrdinateValues { X = values[baseIndex], Y = values[baseIndex + 1], Z = z, M = m };
             coordinates[i] = CreateCoordinate(presence, ordinates);
         }
 
@@ -131,7 +105,7 @@ internal static class CoordinateSequenceCodec
 
         var count = deltas.Count / layout.Stride;
         var coordinates = new Coordinate[count];
-        var presence = new OrdinatePresence(layout.HasZ, layout.HasM);
+        var presence = new OrdinatePresence { HasZ = layout.HasZ, HasM = layout.HasM };
         var mOffset = layout.HasZ ? 3 : 2;
         var acc = new QuantizedAccumulator();
         for (var i = 0; i < count; i++)
@@ -143,7 +117,7 @@ internal static class CoordinateSequenceCodec
             var y = acc.Y * axes.ScaleY + axes.TranslateY;
             var z = layout.HasZ ? (acc.Z = checked(acc.Z + deltas[baseIndex + 2])) * axes.ScaleZ + axes.TranslateZ : Coordinate.NullOrdinate;
             var m = layout.HasM ? (acc.M = checked(acc.M + deltas[baseIndex + mOffset])) * axes.ScaleM + axes.TranslateM : Coordinate.NullOrdinate;
-            coordinates[i] = CreateCoordinate(presence, new OrdinateValues(x, y, z, m));
+            coordinates[i] = CreateCoordinate(presence, new OrdinateValues { X = x, Y = y, Z = z, M = m });
         }
 
         return coordinates;
@@ -256,17 +230,19 @@ internal static class CoordinateSequenceCodec
     {
         return sequence.Stride switch
         {
-            0 => new CoordinateLayout(
-                2 + (sequence.HasZ ? 1 : 0) + (sequence.HasM ? 1 : 0),
-                sequence.HasZ,
-                sequence.HasM),
-            2 when !sequence.HasZ && !sequence.HasM => new CoordinateLayout(2, false, false),
+            0 => new CoordinateLayout
+            {
+                Stride = 2 + (sequence.HasZ ? 1 : 0) + (sequence.HasM ? 1 : 0),
+                HasZ = sequence.HasZ,
+                HasM = sequence.HasM,
+            },
+            2 when !sequence.HasZ && !sequence.HasM => new CoordinateLayout { Stride = 2, HasZ = false, HasM = false },
             3 when sequence.HasZ && sequence.HasM => throw new ArgumentException(
                 "CoordinateSequence stride 3 cannot specify both has_z and has_m.",
                 nameof(sequence)),
-            3 when sequence.HasM => new CoordinateLayout(3, false, true),
-            3 => new CoordinateLayout(3, true, false),
-            4 => new CoordinateLayout(4, true, true),
+            3 when sequence.HasM => new CoordinateLayout { Stride = 3, HasZ = false, HasM = true },
+            3 => new CoordinateLayout { Stride = 3, HasZ = true, HasM = false },
+            4 => new CoordinateLayout { Stride = 4, HasZ = true, HasM = true },
             _ => throw new ArgumentException(
                 $"CoordinateSequence stride {sequence.Stride} is invalid for has_z={sequence.HasZ}, has_m={sequence.HasM}.",
                 nameof(sequence)),
@@ -278,7 +254,7 @@ internal static class CoordinateSequenceCodec
         var hasZ = HasAnyOrdinate(sequence, Ordinate.Z);
         var hasM = HasAnyOrdinate(sequence, Ordinate.M);
         var stride = 2 + (hasZ ? 1 : 0) + (hasM ? 1 : 0);
-        return new CoordinateLayout(stride, hasZ, hasM);
+        return new CoordinateLayout { Stride = stride, HasZ = hasZ, HasM = hasM };
     }
 
     private static bool HasAnyOrdinate(CoordinateSequence sequence, Ordinate ordinate)
@@ -296,11 +272,13 @@ internal static class CoordinateSequenceCodec
 
     private static OrdinateValues ReadOrdinates(CoordinateSequence sequence, int index)
     {
-        return new OrdinateValues(
-            sequence.GetX(index),
-            sequence.GetY(index),
-            sequence.GetOrdinate(index, Ordinate.Z),
-            sequence.GetOrdinate(index, Ordinate.M));
+        return new OrdinateValues
+        {
+            X = sequence.GetX(index),
+            Y = sequence.GetY(index),
+            Z = sequence.GetOrdinate(index, Ordinate.Z),
+            M = sequence.GetOrdinate(index, Ordinate.M),
+        };
     }
 
     private static void WriteOptionalOrdinates(

@@ -76,8 +76,8 @@ public sealed class StagingReadOnlyIntegrationTests(StagingIntegrationFixture fi
                         ServiceId = _fixture.Options.ServiceName,
                         LayerId = _fixture.Options.LayerId,
                         Where = "1=1",
-                        ReturnGeometry = false,
-                        ResultRecordCount = 3
+                        IncludeGeometry = false,
+                        Limit = 3
                     },
                     cancellationToken).ConfigureAwait(false);
 
@@ -230,7 +230,7 @@ public sealed class StagingReadOnlyIntegrationTests(StagingIntegrationFixture fi
                         {
                             Where = BuildWhere(source.Descriptor.CanonicalProtocol),
                             FilterLanguage = BuildFilterLanguage(source.Descriptor.CanonicalProtocol),
-                            ReturnGeometry = false,
+                            IncludeGeometry = false,
                             Limit = 1
                         },
                         cancellationToken).ConfigureAwait(false);

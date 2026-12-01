@@ -59,7 +59,7 @@ public sealed partial class HonuaOgcFeaturesClient
                     : null,
             Datetime = BuildOgcDatetime(request.TimeFilter),
             Ids = BuildIds(request),
-            Properties = request.OutFields is { Count: > 0 } ? string.Join(",", request.OutFields) : null,
+            Properties = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
             Sortby = request.OrderBy,
         };
 

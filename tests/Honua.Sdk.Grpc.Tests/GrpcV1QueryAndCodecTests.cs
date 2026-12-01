@@ -20,7 +20,7 @@ public class GrpcV1QueryAndCodecTests
             ServiceId = "geodesy",
             LayerId = 4,
             GlobalIds = ["11111111-1111-1111-1111-111111111111"],
-            OutSr = new SpatialReference
+            OutputCrs = new SpatialReference
             {
                 Wkid = 4326,
                 LatestWkid = 4326,

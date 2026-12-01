@@ -21,10 +21,10 @@ public sealed record SourceQuery
     public IReadOnlyList<long>? ObjectIds { get; init; }
 
     /// <summary>Fields/properties to include in the response.</summary>
-    public IReadOnlyList<string>? OutFields { get; init; }
+    public IReadOnlyList<string>? Fields { get; init; }
 
-    /// <summary>Whether to return geometry.</summary>
-    public bool? ReturnGeometry { get; init; }
+    /// <summary>Whether to include geometry in the response.</summary>
+    public bool? IncludeGeometry { get; init; }
 
     /// <summary>Zero-based offset of the first returned record.</summary>
     public int? Offset { get; init; }
@@ -76,8 +76,8 @@ public sealed record SourceQuery
             FilterLanguage = FilterLanguage,
             FeatureIds = FeatureIds,
             ObjectIds = ObjectIds,
-            OutFields = OutFields,
-            ReturnGeometry = ReturnGeometry,
+            Fields = Fields,
+            IncludeGeometry = IncludeGeometry,
             Offset = Offset,
             Limit = Limit,
             OrderBy = OrderBy,

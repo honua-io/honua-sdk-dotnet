@@ -1,4 +1,36 @@
 #nullable enable
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.BearerTokenProvider.set -> void
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient.QueryH3Async(string! serviceId, int layerId, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerQueryResponse!>!
 Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient.QueryH3Async(string! serviceId, int layerId, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerQueryResponse!>!
 Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params

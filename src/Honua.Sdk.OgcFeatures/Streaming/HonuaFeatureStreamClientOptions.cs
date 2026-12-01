@@ -7,37 +7,13 @@ using Honua.Sdk.Abstractions.Authentication;
 namespace Honua.Sdk.OgcFeatures.Streaming;
 
 /// <summary>Configuration options for the Honua real-time feature stream WebSocket client.</summary>
-public sealed class HonuaFeatureStreamClientOptions : HonuaClientOptionsBase, IHonuaAuthenticationOptions
+public sealed class HonuaFeatureStreamClientOptions : Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase
 {
     /// <summary>Default maximum size in bytes accepted for a single incoming WebSocket text message.</summary>
     public const int DefaultMaxMessageBytes = 4 * 1024 * 1024;
 
     /// <summary>Default receive chunk buffer size in bytes for WebSocket reads.</summary>
     public const int DefaultReceiveBufferBytes = 16 * 1024;
-
-    /// <summary>API key for authentication.</summary>
-    public string? ApiKey { get; set; }
-
-    /// <summary>Optional API key provider invoked before opening a WebSocket connection.</summary>
-    public Func<CancellationToken, Task<string?>>? ApiKeyProvider { get; set; }
-
-    /// <summary>Bearer token for authentication.</summary>
-    public string? BearerToken { get; set; }
-
-    /// <summary>Optional bearer token provider invoked before opening a WebSocket connection.</summary>
-    public Func<CancellationToken, Task<string?>>? BearerTokenProvider { get; set; }
-
-    /// <summary>Optional request-aware access token provider for WebSocket upgrade requests.</summary>
-    public IHonuaAccessTokenProvider? AccessTokenProvider { get; set; }
-
-    /// <summary>Default OAuth/OIDC scopes requested when opening feature streams.</summary>
-    public IReadOnlyList<string> AuthenticationScopes { get; set; } = [];
-
-    /// <summary>Default OAuth/OIDC audience or resource requested when opening feature streams.</summary>
-    public string? AuthenticationAudience { get; set; }
-
-    /// <summary>Optional sanitized authentication diagnostics callback.</summary>
-    public HonuaAuthenticationDiagnosticHandler? AuthenticationDiagnostics { get; set; }
 
     /// <summary>Maximum allowed size in bytes for a single incoming WebSocket message.</summary>
     public int MaxMessageBytes { get; set; } = DefaultMaxMessageBytes;

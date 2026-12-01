@@ -38,9 +38,9 @@ public sealed class OfflineSyncEngineTests
         Assert.Equal("status = 'open'", request.Filter);
         Assert.Equal(FeatureFilterLanguage.Cql2Text, request.FilterLanguage);
         Assert.Equal(100, request.Limit);
-        Assert.True(request.ReturnGeometry);
-        Assert.NotNull(request.OutFields);
-        Assert.Equal(["name", "status"], request.OutFields);
+        Assert.True(request.IncludeGeometry);
+        Assert.NotNull(request.Fields);
+        Assert.Equal(["name", "status"], request.Fields);
         Assert.Equal("parks", request.Source.CollectionId);
         Assert.Equal(-158.5, request.Bbox?.MinX);
 

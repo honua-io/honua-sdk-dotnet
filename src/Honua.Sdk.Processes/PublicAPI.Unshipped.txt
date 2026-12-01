@@ -1,4 +1,20 @@
 #nullable enable
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.ApiKey.set -> void
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.BearerToken.set -> void
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Processes.HonuaProcessesClientOptions.BearerTokenProvider.set -> void
 Honua.Sdk.Processes.HonuaClusterOptions
 Honua.Sdk.Processes.HonuaClusterOptions.<Clone>$() -> Honua.Sdk.Processes.HonuaClusterOptions!
 Honua.Sdk.Processes.HonuaClusterOptions.Algorithm.get -> string!

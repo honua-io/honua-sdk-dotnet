@@ -149,7 +149,7 @@ var response = await grpc.QueryFeaturesAsync(
     {
         ServiceId = "parks",
         LayerId = 0,
-        ResultRecordCount = 5,
+        Limit = 5,
     },
     cancellationToken: default);
 

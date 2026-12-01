@@ -20,19 +20,19 @@ public sealed record QueryFeaturesRequest
     public string? Where { get; init; }
 
     /// <summary>Optional explicit object-id filter; mutually exclusive with <see cref="Where"/> semantics depending on server.</summary>
-    public IReadOnlyList<long>? ObjectIds { get; init; }
+    public IReadOnlyList<long>? Ids { get; init; }
 
     /// <summary>Optional list of output field names; <see langword="null"/> returns all fields.</summary>
-    public IReadOnlyList<string>? OutFields { get; init; }
+    public IReadOnlyList<string>? Fields { get; init; }
 
     /// <summary>When <see langword="true"/>, geometry is included in the response.</summary>
-    public bool ReturnGeometry { get; init; } = true;
+    public bool IncludeGeometry { get; init; } = true;
 
     /// <summary>Optional zero-based offset for pagination.</summary>
-    public int? ResultOffset { get; init; }
+    public int? Offset { get; init; }
 
     /// <summary>Optional maximum number of records per page. <see langword="null"/> means the server default (typically unlimited within server policy).</summary>
-    public int? ResultRecordCount { get; init; }
+    public int? Limit { get; init; }
 
     /// <summary>Optional ORDER BY clause.</summary>
     public string? OrderBy { get; init; }
@@ -82,8 +82,8 @@ public sealed record ApplyEditsRequest
     /// <summary>Optional comma-separated object identifiers to delete, used when <see cref="Deletes"/> is <see langword="null"/>.</summary>
     public string? DeletesCsv { get; init; }
 
-    /// <summary>When <see langword="true"/>, fail the entire batch if any single edit fails.</summary>
-    public bool RollbackOnFailure { get; init; }
+    /// <summary>When <see langword="true"/> (default), fail the entire batch if any single edit fails.</summary>
+    public bool RollbackOnFailure { get; init; } = true;
 
     /// <summary>When <see langword="true"/>, bypass server-side conflict checks.</summary>
     public bool ForceWrite { get; init; }

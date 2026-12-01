@@ -110,6 +110,7 @@ public sealed class AddHonuaFrontDoorTests
         {
             o.BaseAddress = HttpBaseAddress;
             o.EnableRetry = false;
+            o.UseWfs = true;
             o.UseGeoServices = true;
             o.UseImageServer = true;
             o.UseCoverages = true;
@@ -143,6 +144,7 @@ public sealed class AddHonuaFrontDoorTests
         {
             o.BaseAddress = HttpBaseAddress;
             o.EnableRetry = false;
+            o.UseWfs = true;
             o.UseGeoServices = true;
         });
 

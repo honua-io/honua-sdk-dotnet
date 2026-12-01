@@ -37,8 +37,8 @@ public sealed record ApplyServiceEditsRequest
     /// <summary>Ordered per-layer edit batches targeting distinct layers.</summary>
     public IReadOnlyList<ServiceLayerEdits> Edits { get; init; } = [];
 
-    /// <summary>Whether any failure rolls back the complete multi-layer transaction.</summary>
-    public bool RollbackOnFailure { get; init; }
+    /// <summary>Whether any failure rolls back the complete multi-layer transaction (default: true).</summary>
+    public bool RollbackOnFailure { get; init; } = true;
 
     /// <summary>Optional client-generated idempotency key deduplicating the complete request.</summary>
     public string? IdempotencyKey { get; init; }

@@ -92,7 +92,7 @@ internal static class HonuaOptionsRegistration
     }
 
     public static void BindAuthenticatedOptions<TOptions>(IConfigurationSection section, TOptions target)
-        where TOptions : HonuaClientOptionsBase, IHonuaMutableAuthenticationOptions
+        where TOptions : HonuaAuthenticatedClientOptionsBase
     {
         ArgumentNullException.ThrowIfNull(section);
         ArgumentNullException.ThrowIfNull(target);

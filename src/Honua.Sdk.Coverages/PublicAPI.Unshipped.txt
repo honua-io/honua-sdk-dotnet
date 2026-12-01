@@ -62,6 +62,22 @@
 *REMOVED*Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.ProcessId.init -> void
 *REMOVED*Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.SubmitUrl.get -> string?
 *REMOVED*Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.SubmitUrl.init -> void
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AccessTokenProvider.get -> Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider?
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AccessTokenProvider.set -> void
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.ApiKey.get -> string?
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.ApiKey.set -> void
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.ApiKeyProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.ApiKeyProvider.set -> void
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationAudience.get -> string?
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationAudience.set -> void
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationDiagnostics.get -> Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler?
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationDiagnostics.set -> void
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationScopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.AuthenticationScopes.set -> void
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.BearerToken.get -> string?
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.BearerToken.set -> void
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
+*REMOVED*Honua.Sdk.Coverages.HonuaCoverageClientOptionsBase.BearerTokenProvider.set -> void
 *REMOVED*const Honua.Sdk.Coverages.Exceptions.HonuaRasterPromotionHint.DefaultProcessId = "raster.resample" -> string!
 *REMOVED*override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.Equals(object? obj) -> bool
 *REMOVED*override Honua.Sdk.Coverages.Exceptions.HonuaRasterBudgetDetails.GetHashCode() -> int
