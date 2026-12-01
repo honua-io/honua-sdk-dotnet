@@ -90,11 +90,7 @@ PAGINATED_OPERATIONS = frozenset(
 RC_UNAVAILABLE_TESTS: frozenset[str] = frozenset()
 
 
-RC_UNAVAILABLE_OPERATIONS = frozenset(
-    {
-        "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient.SubscribeAsync(FeatureStreamSubscribeRequest,CancellationToken)",
-    }
-)
+RC_UNAVAILABLE_OPERATIONS: frozenset[str] = frozenset()
 
 
 def _certification_protocol_context(operation: dict[str, Any]) -> tuple[str, str]:
@@ -113,6 +109,10 @@ def _certification_protocol_context(operation: dict[str, Any]) -> tuple[str, str
         return "1.0", "OGC API - Styles core"
     if ".Tiles." in client:
         return "1.0", "OGC API - Tiles core"
+    if ".Streaming." in client:
+        return "1.0", "Honua Feature Stream WebSocket"
+    if ".Temporal." in client:
+        return "1.0", "Honua Temporal History REST"
     if surface == "ogcfeatures":
         return "1.0", "OGC API - Features core"
     if ".Records." in client:

@@ -5,15 +5,15 @@
   "trackingIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
   "complete": false,
   "summary": {
-    "total": 409,
+    "total": 416,
     "exercised": 60,
-    "gap": 331,
-    "non-addressable": 18
+    "gap": 343,
+    "non-addressable": 13
   },
   "releaseProfile": {
     "id": "honua-sdk-dotnet-2026.1",
     "policy": "All concrete public client operations except the explicitly enumerated 2026.1 candidate-fixture exclusions below. Exclusions are unsupported by this release profile, remain owned gaps, and are not passing evidence.",
-    "denominator": 391,
+    "denominator": 403,
     "excluded": []
   },
   "operations": [
@@ -673,17 +673,27 @@
       "client": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient",
       "operation": "ConnectAsync",
       "signature": "ConnectAsync(FeatureStreamConnectRequest,CancellationToken)",
-      "status": "non-addressable",
-      "requiredTiers": [],
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
       "scenarioFacets": [
         "mutation"
       ],
       "tests": [],
-      "implementations": [],
-      "implementationTests": {},
-      "releaseDenominator": "non-addressable",
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
-      "disposition": "Public provider-neutral contract has no concrete Honua client implementation."
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
       "id": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient.HeartbeatAsync(FeatureStreamHeartbeatRequest,CancellationToken)",
@@ -691,17 +701,27 @@
       "client": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient",
       "operation": "HeartbeatAsync",
       "signature": "HeartbeatAsync(FeatureStreamHeartbeatRequest,CancellationToken)",
-      "status": "non-addressable",
-      "requiredTiers": [],
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
       "scenarioFacets": [
         "read-only"
       ],
       "tests": [],
-      "implementations": [],
-      "implementationTests": {},
-      "releaseDenominator": "non-addressable",
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
-      "disposition": "Public provider-neutral contract has no concrete Honua client implementation."
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
       "id": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient.ReconnectAsync(FeatureStreamReconnectRequest,CancellationToken)",
@@ -709,17 +729,27 @@
       "client": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient",
       "operation": "ReconnectAsync",
       "signature": "ReconnectAsync(FeatureStreamReconnectRequest,CancellationToken)",
-      "status": "non-addressable",
-      "requiredTiers": [],
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
       "scenarioFacets": [
         "mutation"
       ],
       "tests": [],
-      "implementations": [],
-      "implementationTests": {},
-      "releaseDenominator": "non-addressable",
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
-      "disposition": "Public provider-neutral contract has no concrete Honua client implementation."
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
       "id": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient.SubscribeAsync(FeatureStreamSubscribeRequest,CancellationToken)",
@@ -727,17 +757,27 @@
       "client": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient",
       "operation": "SubscribeAsync",
       "signature": "SubscribeAsync(FeatureStreamSubscribeRequest,CancellationToken)",
-      "status": "non-addressable",
-      "requiredTiers": [],
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
       "scenarioFacets": [
         "mutation"
       ],
       "tests": [],
-      "implementations": [],
-      "implementationTests": {},
-      "releaseDenominator": "non-addressable",
-      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/308",
-      "disposition": "Public provider-neutral contract has no concrete Honua client implementation."
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
       "id": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient.UnsubscribeAsync(FeatureStreamUnsubscribeRequest,CancellationToken)",
@@ -745,17 +785,27 @@
       "client": "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient",
       "operation": "UnsubscribeAsync",
       "signature": "UnsubscribeAsync(FeatureStreamUnsubscribeRequest,CancellationToken)",
-      "status": "non-addressable",
-      "requiredTiers": [],
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
       "scenarioFacets": [
         "mutation"
       ],
       "tests": [],
-      "implementations": [],
-      "implementationTests": {},
-      "releaseDenominator": "non-addressable",
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
-      "disposition": "Public provider-neutral contract has no concrete Honua client implementation."
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
       "id": "Honua.Sdk.Abstractions.Features.IHonuaIdempotentFeatureEditClient.ApplyIdempotentEditsAsync(FeatureEditRequest,string,CancellationToken)",
@@ -9947,6 +9997,34 @@
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {
+      "id": "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient.DisposeAsync()",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient",
+      "operation": "DisposeAsync",
+      "signature": "DisposeAsync()",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
       "id": "Honua.Sdk.OgcFeatures.Styles.IHonuaOgcStylesClient.GetStyleMetadataAsync(string,CancellationToken)",
       "surface": "ogcfeatures",
       "client": "Honua.Sdk.OgcFeatures.Styles.IHonuaOgcStylesClient",
@@ -10054,6 +10132,174 @@
       "releaseDenominator": "included",
       "missingImplementations": [
         "Honua.Sdk.OgcFeatures.Styles.HonuaOgcStylesClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient.DiffAsync(string,int,TemporalDiffRequest,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient",
+      "operation": "DiffAsync",
+      "signature": "DiffAsync(string,int,TemporalDiffRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient.ExecuteRollbackAsync(string,int,TemporalRollbackExecuteRequest,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient",
+      "operation": "ExecuteRollbackAsync",
+      "signature": "ExecuteRollbackAsync(string,int,TemporalRollbackExecuteRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "mutation"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient.GetCapabilitiesAsync(string,int,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient",
+      "operation": "GetCapabilitiesAsync",
+      "signature": "GetCapabilitiesAsync(string,int,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient.GetFeatureTimelineAsync(string,int,TemporalTimelineRequest,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient",
+      "operation": "GetFeatureTimelineAsync",
+      "signature": "GetFeatureTimelineAsync(string,int,TemporalTimelineRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient.PlanRollbackAsync(string,int,TemporalRollbackPlanRequest,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient",
+      "operation": "PlanRollbackAsync",
+      "signature": "PlanRollbackAsync(string,int,TemporalRollbackPlanRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient.QueryAsOfAsync(string,int,TemporalAsOfRequest?,CancellationToken)",
+      "surface": "ogcfeatures",
+      "client": "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient",
+      "operation": "QueryAsOfAsync",
+      "signature": "QueryAsOfAsync(string,int,TemporalAsOfRequest?,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
       ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
       "disposition": "Concrete public SDK operation has no canonical live certification test."
