@@ -105,6 +105,8 @@ var featureInfo = await wmsClient.GetFeatureInfoAsync(
     {
         Layers = ["parcels"],
         BoundingBox = "-13636000,4538000,-13614000,4552000",
+        Width = 256,
+        Height = 256,
         Column = 128,
         Row = 64,
     },

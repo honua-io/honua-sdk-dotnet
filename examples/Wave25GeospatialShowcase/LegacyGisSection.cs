@@ -57,7 +57,15 @@ internal static class LegacyGisSection
             cancellationToken);
         var featureInfo = await client.GetFeatureInfoAsync(
             "parcels",
-            new WmsGetFeatureInfoRequest { Layers = ["parcels"], BoundingBox = "-13636000,4538000,-13614000,4552000", Column = 128, Row = 64 },
+            new WmsGetFeatureInfoRequest
+            {
+                Layers = ["parcels"],
+                BoundingBox = "-13636000,4538000,-13614000,4552000",
+                Width = 256,
+                Height = 256,
+                Column = 128,
+                Row = 64,
+            },
             cancellationToken);
 
         await output.WriteLineAsync(

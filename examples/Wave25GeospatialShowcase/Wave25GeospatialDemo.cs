@@ -3,15 +3,17 @@
 
 namespace Wave25GeospatialShowcase;
 
-public sealed record Wave25ShowcaseSummary(
-    int BranchPostedChanges,
-    int CloudNativeFeaturesDecoded,
-    float TerrainMaxHeightMeters,
-    int VectorTileBytes,
-    int LegacyGisTileBytes,
-    string PrintOutputPath,
-    int H3TotalCellCount,
-    int StreamBufferedAccepted);
+public sealed record Wave25ShowcaseSummary
+{
+    public required int BranchPostedChanges { get; init; }
+    public required int CloudNativeFeaturesDecoded { get; init; }
+    public required float TerrainMaxHeightMeters { get; init; }
+    public required int VectorTileBytes { get; init; }
+    public required int LegacyGisTileBytes { get; init; }
+    public required string PrintOutputPath { get; init; }
+    public required int H3TotalCellCount { get; init; }
+    public required int StreamBufferedAccepted { get; init; }
+}
 
 public static class Wave25GeospatialDemo
 {
@@ -30,14 +32,16 @@ public static class Wave25GeospatialDemo
         var legacyTileBytes = await LegacyGisSection.RunAsync(output, cancellationToken);
         var (printUrl, h3Cells, streamAccepted) = await PrintingTemporalH3StreamSection.RunAsync(output, cancellationToken);
 
-        return new Wave25ShowcaseSummary(
-            branchPosted,
-            cloudFeatures,
-            maxHeight,
-            vectorTileBytes,
-            legacyTileBytes,
-            printUrl,
-            h3Cells,
-            streamAccepted);
+        return new Wave25ShowcaseSummary
+        {
+            BranchPostedChanges = branchPosted,
+            CloudNativeFeaturesDecoded = cloudFeatures,
+            TerrainMaxHeightMeters = maxHeight,
+            VectorTileBytes = vectorTileBytes,
+            LegacyGisTileBytes = legacyTileBytes,
+            PrintOutputPath = printUrl,
+            H3TotalCellCount = h3Cells,
+            StreamBufferedAccepted = streamAccepted,
+        };
     }
 }

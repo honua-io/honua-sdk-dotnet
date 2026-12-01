@@ -3,13 +3,15 @@
 
 namespace AdminOpsAndMcpConsole;
 
-public sealed record AdminOpsAndMcpSummary(
-    int McpAdaptedFunctions,
-    int McpFeatureCount,
-    int RedrivenDeadLetters,
-    string ScheduledRunJobId,
-    int ImportedFeatureCount,
-    int ExportedBytes);
+public sealed record AdminOpsAndMcpSummary
+{
+    public required int McpAdaptedFunctions { get; init; }
+    public required int McpFeatureCount { get; init; }
+    public required int RedrivenDeadLetters { get; init; }
+    public required string ScheduledRunJobId { get; init; }
+    public required int ImportedFeatureCount { get; init; }
+    public required int ExportedBytes { get; init; }
+}
 
 public static class AdminOpsAndMcpDemo
 {
@@ -25,12 +27,14 @@ public static class AdminOpsAndMcpDemo
         var (mcpFunctions, mcpCount) = await McpBridgeSection.RunAsync(output, cancellationToken);
         var (redriven, runJobId, importedCount, exportedBytes) = await AdminOpsSection.RunAsync(output, cancellationToken);
 
-        return new AdminOpsAndMcpSummary(
-            mcpFunctions,
-            mcpCount,
-            redriven,
-            runJobId,
-            importedCount,
-            exportedBytes);
+        return new AdminOpsAndMcpSummary
+        {
+            McpAdaptedFunctions = mcpFunctions,
+            McpFeatureCount = mcpCount,
+            RedrivenDeadLetters = redriven,
+            ScheduledRunJobId = runJobId,
+            ImportedFeatureCount = importedCount,
+            ExportedBytes = exportedBytes,
+        };
     }
 }
