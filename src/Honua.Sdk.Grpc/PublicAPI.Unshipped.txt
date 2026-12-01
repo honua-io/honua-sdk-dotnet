@@ -43,6 +43,14 @@ Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Offset.get -> int
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.Offset.init -> void
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutputCrs.get -> Honua.Sdk.Grpc.Models.SpatialReference?
 Honua.Sdk.Grpc.Models.QueryFeaturesRequest.OutputCrs.init -> void
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Fields.init -> void
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Ids.get -> System.Collections.Generic.IReadOnlyList<long>?
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.Ids.init -> void
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.IncludeGeometry.get -> bool
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.IncludeGeometry.init -> void
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutputCrs.get -> Honua.Sdk.Grpc.Models.SpatialReference?
+Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutputCrs.init -> void
 Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions
 const Honua.Sdk.Grpc.ReplicaPageExtensions.DefaultMaxPages = 10000 -> int
 static Microsoft.Extensions.DependencyInjection.HonuaGrpcServiceCollectionExtensions.AddHonuaGrpc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Grpc.HonuaGrpcClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

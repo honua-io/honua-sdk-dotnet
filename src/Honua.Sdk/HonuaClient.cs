@@ -6,8 +6,11 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Cog;
+using Honua.Sdk.GeoServices.Printing;
+using Honua.Sdk.GeoServices.StaticMap;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.OgcFeatures;
+using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.Processes;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,7 +36,6 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
         return Create(options =>
         {
             options.BaseAddress = baseAddress;
-            options.UseCog = true;
             configure?.Invoke(options);
         });
     }
@@ -55,11 +57,7 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(configure);
         var services = new ServiceCollection();
-        services.AddHonua(options =>
-        {
-            options.UseCog = true;
-            configure(options);
-        });
+        services.AddHonua(configure);
         return new HonuaClient(services.BuildServiceProvider());
     }
 
@@ -83,6 +81,18 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
 
     /// <summary>Gets the OGC API - Features client.</summary>
     public IHonuaOgcFeaturesClient OgcFeatures => GetInner().OgcFeatures;
+
+    /// <summary>Gets the real-time WebSocket feature stream client.</summary>
+    public IHonuaFeatureStreamClient FeatureStream => GetInner().FeatureStream;
+
+    /// <summary>Gets the temporal history, diff, timeline, and rollback client.</summary>
+    public IHonuaTemporalClient Temporal => GetInner().Temporal;
+
+    /// <summary>Gets the static map image rendering client.</summary>
+    public IHonuaStaticMapClient StaticMap => GetInner().StaticMap;
+
+    /// <summary>Gets the PrintingTools PDF and image layout export client.</summary>
+    public IHonuaPrintingClient Printing => GetInner().Printing;
 
     /// <summary>Opens a feature layer using native gRPC by default or the specified protocol.</summary>
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
@@ -125,6 +135,8 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 {
     private readonly IServiceProvider _serviceProvider =
         serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+    private readonly object _featureStreamLock = new();
+    private IHonuaFeatureStreamClient? _featureStream;
 
     public IHonuaSourceFactory Sources => ResolveRequired<IHonuaSourceFactory>("AddHonua");
 
@@ -140,6 +152,14 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 
     public IHonuaOgcFeaturesClient OgcFeatures => ResolveRequired<IHonuaOgcFeaturesClient>("UseOgcFeatures / AddHonuaOgcFeatures");
 
+    public IHonuaFeatureStreamClient FeatureStream => GetOrResolveFeatureStream();
+
+    public IHonuaTemporalClient Temporal => ResolveRequired<IHonuaTemporalClient>("UseTemporal / AddTemporal");
+
+    public IHonuaStaticMapClient StaticMap => ResolveRequired<IHonuaStaticMapClient>("UseStaticMap / AddStaticMap");
+
+    public IHonuaPrintingClient Printing => ResolveRequired<IHonuaPrintingClient>("UsePrinting / AddPrinting");
+
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
         => Sources.Layer(serviceId, layerId, protocol);
 
@@ -148,6 +168,19 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 
     public IHonuaSource FromDescriptor(SourceDescriptor descriptor)
         => Sources.FromDescriptor(descriptor);
+
+    private IHonuaFeatureStreamClient GetOrResolveFeatureStream()
+    {
+        if (_featureStream is { } cached)
+        {
+            return cached;
+        }
+
+        lock (_featureStreamLock)
+        {
+            return _featureStream ??= ResolveRequired<IHonuaFeatureStreamClient>("UseFeatureStream / AddFeatureStream");
+        }
+    }
 
     private TClient ResolveRequired<TClient>(string registrationHint)
         where TClient : class

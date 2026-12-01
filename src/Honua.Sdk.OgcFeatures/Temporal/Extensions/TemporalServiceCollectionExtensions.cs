@@ -20,12 +20,8 @@ public static class TemporalServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new HonuaTemporalClientOptions();
-        configure(snapshot);
-        HonuaTemporalClientOptions.ValidateBaseAddress(snapshot.BaseAddress);
-        HonuaTemporalClientOptions.ValidateTimeout(snapshot.Timeout);
-
-        services.AddSingleton<IOptions<HonuaTemporalClientOptions>>(Options.Create(snapshot));
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, ValidateOptions);
+        HonuaOptionsRegistration.RegisterOrigin<HonuaTemporalClientOptions>(services, nameof(IHonuaTemporalClient));
 
         var httpBuilder = services.AddHttpClient<HonuaTemporalClient>((sp, client) =>
         {
@@ -39,5 +35,11 @@ public static class TemporalServiceCollectionExtensions
         httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
 
         return services;
+    }
+
+    private static void ValidateOptions(HonuaTemporalClientOptions options)
+    {
+        HonuaTemporalClientOptions.ValidateBaseAddress(options.BaseAddress);
+        HonuaTemporalClientOptions.ValidateTimeout(options.Timeout);
     }
 }

@@ -130,7 +130,8 @@ public sealed class AddHonuaFrontDoorTests
         Assert.Equal("honua.geoservices.imageserver", provider.GetRequiredKeyedService<IHonuaRasterDataClient>(HonuaRasterProviderKeys.ImageServer).ProviderName);
 
         var allRasterProviders = provider.GetServices<IHonuaRasterDataClient>().Select(c => c.ProviderName).ToArray();
-        Assert.Equal(3, allRasterProviders.Length);
+        Assert.Equal(4, allRasterProviders.Length);
+        Assert.Contains("cog", allRasterProviders);
         Assert.Contains("honua.ogc.coverages", allRasterProviders);
         Assert.Contains("honua.wcs", allRasterProviders);
         Assert.Contains("honua.geoservices.imageserver", allRasterProviders);

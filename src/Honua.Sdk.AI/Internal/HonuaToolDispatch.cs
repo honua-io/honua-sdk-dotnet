@@ -98,16 +98,23 @@ internal static class HonuaToolDispatch
 
     private static FeatureServerQueryParams BuildQueryParams(IReadOnlyDictionary<string, JsonElement> args, int maxFeatures)
     {
-        var outFields = HonuaToolArgParser.OptionalStringList(args, "out_fields");
+        var fields = HonuaToolArgParser.OptionalStringList(args, "fields", "out_fields");
         var limit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "limit", maxFeatures), maxFeatures);
+        var outputCrs = HonuaToolArgParser.OptionalOutputCrs(args);
+        if (outputCrs.Crs is not null && outputCrs.Wkid is null)
+        {
+            throw new ArgumentException(
+                $"FeatureServer fallback does not support output_crs '{outputCrs.Crs}'; supply an EPSG WKID (for example 'EPSG:4326' or 4326).");
+        }
+
         return new FeatureServerQueryParams
         {
             Where = HonuaToolArgParser.OptionalString(args, "where") ?? "1=1",
-            OutFields = outFields is { Count: > 0 } ? string.Join(",", outFields) : "*",
-            ReturnGeometry = HonuaToolArgParser.OptionalBool(args, "return_geometry") ?? false,
+            OutFields = fields is { Count: > 0 } ? string.Join(",", fields) : "*",
+            ReturnGeometry = HonuaToolArgParser.OptionalBool(args, "include_geometry", "return_geometry") ?? false,
             ResultRecordCount = limit,
             ResultOffset = HonuaToolArgParser.OptionalNonNegativeInt(args, "offset"),
-            OutSR = HonuaToolArgParser.OptionalPositiveIntNullable(args, "out_sr"),
+            OutSR = outputCrs.Wkid,
         };
     }
 

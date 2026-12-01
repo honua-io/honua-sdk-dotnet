@@ -3,6 +3,10 @@
 
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Extensions;
+using Honua.Sdk.OgcFeatures.Streaming;
+using Honua.Sdk.OgcFeatures.Streaming.Extensions;
+using Honua.Sdk.OgcFeatures.Temporal;
+using Honua.Sdk.OgcFeatures.Temporal.Extensions;
 using Honua.Sdk.OgcFeatures.Wfs;
 using Honua.Sdk.OgcFeatures.Wfs.Extensions;
 using Honua.Sdk.Internal.Http;
@@ -91,6 +95,62 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaWfs(options =>
+        {
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua WebSocket feature stream client targeting <paramref name="baseAddress"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaFeatureStream(
+        this IServiceCollection services,
+        Uri baseAddress,
+        Action<HonuaFeatureStreamClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        return services.AddHonuaFeatureStream(options =>
+        {
+            options.BaseAddress = baseAddress;
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua WebSocket feature stream client configured from an <see cref="IConfigurationSection"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaFeatureStream(
+        this IServiceCollection services,
+        IConfigurationSection configurationSection,
+        Action<HonuaFeatureStreamClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(configurationSection);
+        return services.AddHonuaFeatureStream(options =>
+        {
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua temporal history client targeting <paramref name="baseAddress"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaTemporal(
+        this IServiceCollection services,
+        Uri baseAddress,
+        Action<HonuaTemporalClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        return services.AddHonuaTemporal(options =>
+        {
+            options.BaseAddress = baseAddress;
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua temporal history client configured from an <see cref="IConfigurationSection"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaTemporal(
+        this IServiceCollection services,
+        IConfigurationSection configurationSection,
+        Action<HonuaTemporalClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(configurationSection);
+        return services.AddHonuaTemporal(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);

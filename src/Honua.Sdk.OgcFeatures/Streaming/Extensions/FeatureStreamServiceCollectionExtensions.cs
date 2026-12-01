@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Streaming.Extensions;
 
@@ -18,11 +18,14 @@ public static class FeatureStreamServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = new HonuaFeatureStreamClientOptions();
-        configure(snapshot);
-        HonuaFeatureStreamClientOptions.Validate(snapshot);
+        _ = HonuaOptionsRegistration.CaptureAndRegister(
+            services,
+            configure,
+            HonuaFeatureStreamClientOptions.Validate);
+        HonuaOptionsRegistration.RegisterOrigin<HonuaFeatureStreamClientOptions>(
+            services,
+            nameof(IHonuaFeatureStreamClient));
 
-        services.AddSingleton<IOptions<HonuaFeatureStreamClientOptions>>(Options.Create(snapshot));
         services.AddTransient<HonuaFeatureStreamClient>();
         services.AddTransient<IHonuaFeatureStreamClient>(sp => sp.GetRequiredService<HonuaFeatureStreamClient>());
 

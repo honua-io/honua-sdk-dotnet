@@ -60,6 +60,10 @@ internal static class HonuaSdkConfigurationBinder
         TryReadBool(section, nameof(HonuaSdkOptions.UseCoverages), value => options.UseCoverages = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseWcs), value => options.UseWcs = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseCog), value => options.UseCog = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseFeatureStream), value => options.UseFeatureStream = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseTemporal), value => options.UseTemporal = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseStaticMap), value => options.UseStaticMap = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UsePrinting), value => options.UsePrinting = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseGeoprocessingProfile), value => options.UseGeoprocessingProfile = value);
     }
 

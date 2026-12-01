@@ -9,6 +9,7 @@ using Honua.Sdk.OgcFeatures.Streaming;
 using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 using Honua.Sdk.OgcFeatures.Streaming.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Tests.Streaming;
 
@@ -382,4 +383,28 @@ public sealed class HonuaFeatureStreamClientTests
 
     private static string ConnectedFrame(Guid sessionId)
         => $$"""{"type":"status","status":"connected","message":"Feature stream connected.","sessionId":"{{sessionId}}","timestamp":"2026-05-01T12:00:00Z"}""";
+
+    [Fact]
+    public async Task AddHonuaFeatureStream_SupportsConfigurePostConfigureAndValidateOnStart()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaFeatureStream(new Uri("https://maps.honua.test/"), o => o.ApiKey = "initial");
+        services.Configure<HonuaFeatureStreamClientOptions>(o => o.HeartbeatTimeout = TimeSpan.FromSeconds(15));
+        services.PostConfigure<HonuaFeatureStreamClientOptions>(o => o.ApiKey = "post-configured");
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<HonuaFeatureStreamClientOptions>>().Value;
+        await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
+
+        Assert.Equal("post-configured", options.ApiKey);
+        Assert.Equal(TimeSpan.FromSeconds(15), options.HeartbeatTimeout);
+        Assert.NotNull(provider.GetRequiredService<IHonuaFeatureStreamClient>());
+
+        var invalidServices = new ServiceCollection();
+        invalidServices.AddHonuaFeatureStream(new Uri("https://maps.honua.test/"));
+        invalidServices.PostConfigure<HonuaFeatureStreamClientOptions>(o => o.MaxMessageBytes = 0);
+        using var invalidProvider = invalidServices.BuildServiceProvider();
+        await Assert.ThrowsAsync<OptionsValidationException>(
+            () => invalidProvider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None));
+    }
 }

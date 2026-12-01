@@ -65,10 +65,10 @@ public sealed record QueryFeaturesRequest
     /// <summary>Optional spatial filter for geometry-constrained queries.</summary>
     public SpatialFilter? SpatialFilter { get; init; }
 
-    /// <summary>Specific global UUIDs to return; mutually exclusive with ObjectIds.</summary>
+    /// <summary>Specific global UUIDs to return; mutually exclusive with <see cref="Ids"/>.</summary>
     public IReadOnlyList<string>? GlobalIds { get; init; }
 
-    /// <summary>Optional explicit datum transformation WKID when reprojecting via OutSr.</summary>
+    /// <summary>Optional explicit datum transformation WKID when reprojecting via <see cref="OutputCrs"/>.</summary>
     public int DatumTransformationWkid { get; init; }
 
     /// <summary>Request positional attribute values aligned with response fields instead of attribute maps.</summary>

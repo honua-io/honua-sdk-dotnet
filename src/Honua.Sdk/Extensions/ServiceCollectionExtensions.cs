@@ -13,6 +13,8 @@ using Honua.Sdk.Extensions;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.Grpc.Extensions;
 using Honua.Sdk.OgcFeatures.Extensions;
+using Honua.Sdk.OgcFeatures.Streaming.Extensions;
+using Honua.Sdk.OgcFeatures.Temporal.Extensions;
 using Honua.Sdk.OgcFeatures.Wfs.Extensions;
 using Honua.Sdk.Processes.Extensions;
 using Honua.Sdk.Scenes.Extensions;
@@ -65,7 +67,8 @@ public static class ServiceCollectionExtensions
                 "Configure at least one Honua module via AddHonua(...) before resolving clients. " +
                 "Every Use* flag (UseGrpc, UseAdmin, UseGeocoding, UseOgcFeatures, UseOgcTiles, UseWfs, UseGeoServices, " +
                 "UsePortal, UseProcesses, UseRouting, UseImageServer, UseScenes, UseSpec, UseStac, UseOgcRecords, " +
-                "UseStudio, UseConsoleShare, UseCoverages, UseWcs, UseCog, UseGeoprocessingProfile) is currently false.");
+                "UseStudio, UseConsoleShare, UseCoverages, UseWcs, UseCog, UseFeatureStream, UseTemporal, " +
+                "UseStaticMap, UsePrinting, UseGeoprocessingProfile) is currently false.");
         }
 
         AddCoreModules(services, snapshot);
@@ -113,6 +116,16 @@ public static class ServiceCollectionExtensions
         {
             services.AddHonuaWfs(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
+
+        if (snapshot.UseFeatureStream)
+        {
+            services.AddHonuaFeatureStream(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UseTemporal)
+        {
+            services.AddHonuaTemporal(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
     }
 
     private static void AddGeoServicesModules(IServiceCollection services, HonuaSdkOptions snapshot)
@@ -142,6 +155,16 @@ public static class ServiceCollectionExtensions
         if (snapshot.UseImageServer)
         {
             services.AddHonuaImageServer(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UseStaticMap)
+        {
+            services.AddHonuaStaticMap(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UsePrinting)
+        {
+            services.AddHonuaPrinting(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
     }
 

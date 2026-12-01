@@ -71,8 +71,8 @@ public sealed class SharedSemanticContractFixtureTests
         Assert.Equal("QueryPagesAsync()", bindings["stream"].Dotnet.Split(" or ")[^1]);
         Assert.Equal("QueryObjectIdsAsync()", bindings["queryObjectIds"].Dotnet);
         Assert.Equal("ApplyEditsAsync()", bindings["applyEdits"].Dotnet);
-        Assert.Equal("ReturnGeometry", bindings["returnGeometry"].Dotnet);
-        Assert.Equal("OutFields", bindings["outFields"].Dotnet);
+        Assert.Equal("IncludeGeometry", bindings["includeGeometry"].Dotnet);
+        Assert.Equal("Fields", bindings["fields"].Dotnet);
         Assert.Equal("source.Protocol(...)", bindings["protocolEscapeHatch"].Dotnet);
     }
 
