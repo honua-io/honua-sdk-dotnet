@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Internal.Http;
@@ -22,14 +23,13 @@ public static class ServiceCollectionExtensions
 
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaCogClientOptions.Validate(o); });
         HonuaOptionsRegistration.RegisterOrigin<HonuaCogClientOptions>(services, nameof(IHonuaCogClient));
-        services.AddTransient<HonuaCogAuthHandler>();
         var httpBuilder = services.AddHttpClient<HonuaCogClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaCogClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
             client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaCogAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaCogClientOptions>(sp.GetRequiredService<IOptions<HonuaCogClientOptions>>().Value, "cog", HonuaCogClientOptions.ValidateBaseAddress));
 
         services.AddTransient<IHonuaCogClient>(sp => sp.GetRequiredService<HonuaCogClient>());
         services.AddTransient<IHonuaRasterDataClient>(sp => sp.GetRequiredService<HonuaCogClient>());

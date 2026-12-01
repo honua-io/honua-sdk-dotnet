@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,14 +32,13 @@ public static class ServiceCollectionExtensions
 
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaWfsClientOptions.ValidateBaseAddress(o.BaseAddress);
         HonuaWfsClientOptions.ValidateTimeout(o.Timeout); });
-        services.AddTransient<HonuaWfsAuthHandler>();
         var httpBuilder = services.AddHttpClient<HonuaWfsClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaWfsClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
             client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaWfsAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaWfsClientOptions>(sp.GetRequiredService<IOptions<HonuaWfsClientOptions>>().Value, "wfs", HonuaWfsClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaWfsClient>(sp => sp.GetRequiredService<HonuaWfsClient>());
         services.AddTransient<IHonuaFeatureQueryClient>(sp => sp.GetRequiredService<HonuaWfsClient>());
         services.AddKeyedTransient<IHonuaFeatureQueryClient>(

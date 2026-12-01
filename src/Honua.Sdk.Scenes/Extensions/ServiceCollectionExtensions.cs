@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,14 +33,13 @@ public static class ServiceCollectionExtensions
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaSceneClientOptions.ValidateBaseAddress(o.BaseAddress);
         HonuaSceneClientOptions.ValidateTimeout(o.Timeout); });
         HonuaOptionsRegistration.RegisterOrigin<HonuaSceneClientOptions>(services, nameof(IHonuaSceneClient));
-        services.AddTransient<HonuaSceneAuthHandler>();
         var httpBuilder = services.AddHttpClient<HonuaSceneClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaSceneClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
             client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaSceneAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaSceneClientOptions>(sp.GetRequiredService<IOptions<HonuaSceneClientOptions>>().Value, "scenes", HonuaSceneClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaSceneClient>(sp => sp.GetRequiredService<HonuaSceneClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient<HonuaSceneClientOptions>(snapshot);

@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using System.Diagnostics.CodeAnalysis;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,8 +70,10 @@ public static class ServiceCollectionExtensions
                 options.Timeout,
                 options.EnableRetry);
         })
-        .AddHttpMessageHandler(sp => new HonuaConsoleShareAuthHandler(
-            sp.GetRequiredService<IOptionsMonitor<HonuaConsoleShareClientOptions>>().Get(name)));
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaConsoleShareClientOptions>(
+            sp.GetRequiredService<IOptionsMonitor<HonuaConsoleShareClientOptions>>().Get(name),
+            "console-share",
+            HonuaConsoleShareClientOptions.ValidateBaseAddress));
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             name,

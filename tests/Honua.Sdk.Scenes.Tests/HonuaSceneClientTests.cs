@@ -399,7 +399,7 @@ public sealed class HonuaSceneClientTests
             BaseAddress = new Uri("https://api.honua.test"),
         };
 
-        var authHandler = new HonuaSceneAuthHandler(Options.Create(options))
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaSceneClientOptions>(options, "scenes", HonuaSceneClientOptions.ValidateBaseAddress)
         {
             InnerHandler = handler,
         };

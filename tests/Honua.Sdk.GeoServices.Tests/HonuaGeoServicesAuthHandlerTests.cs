@@ -30,7 +30,8 @@ public sealed class HonuaGeoServicesAuthHandlerTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
         });
 
-        var authHandler = new HonuaGeoServicesAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaGeoServicesClientOptions>(
+            options.Value, "geoservices", HonuaGeoServicesClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };

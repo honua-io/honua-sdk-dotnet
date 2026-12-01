@@ -30,7 +30,8 @@ public sealed class HonuaWfsAuthHandlerTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
         });
 
-        var authHandler = new HonuaWfsAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaWfsClientOptions>(
+            options.Value, "wfs", HonuaWfsClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };

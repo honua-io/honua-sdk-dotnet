@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -30,14 +31,13 @@ public static class ServiceCollectionExtensions
 
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaOgcRecordsClientOptions.ValidateBaseAddress(o.BaseAddress);
         HonuaOgcRecordsClientOptions.ValidateTimeout(o.Timeout); });
-        services.AddTransient<HonuaOgcRecordsAuthHandler>();
         var httpBuilder = services.AddHttpClient<HonuaOgcRecordsClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaOgcRecordsClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
             client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaOgcRecordsAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcRecordsClientOptions>(sp.GetRequiredService<IOptions<HonuaOgcRecordsClientOptions>>().Value, "ogc-records", HonuaOgcRecordsClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaOgcRecordsClient>(sp => sp.GetRequiredService<HonuaOgcRecordsClient>());
 
         httpBuilder.ConfigureHonuaRestHttpClient<HonuaOgcRecordsClientOptions>(snapshot);

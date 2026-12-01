@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Internal.Http;
 using Honua.Sdk.OgcFeatures.Styles;
@@ -34,14 +35,13 @@ public static class ServiceCollectionExtensions
 
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, ValidateOptions);
         HonuaOptionsRegistration.RegisterOrigin<HonuaOgcFeaturesClientOptions>(services, nameof(IHonuaOgcFeaturesClient));
-        services.AddTransient<HonuaOgcFeaturesAuthHandler>();
         var httpBuilder = services.AddHttpClient<HonuaOgcFeaturesClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
             client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaOgcFeaturesAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcFeaturesClientOptions>(sp.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value, "ogc-features", HonuaOgcFeaturesClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaOgcFeaturesClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
         services.AddTransient<IHonuaOgcFeaturesEditClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
         services.AddTransient<IHonuaOgcFeaturesPatchClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
@@ -63,7 +63,7 @@ public static class ServiceCollectionExtensions
             client.BaseAddress = options.BaseAddress;
             client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaOgcFeaturesAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcFeaturesClientOptions>(sp.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value, "ogc-features", HonuaOgcFeaturesClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaOgcStylesClient>(sp => sp.GetRequiredService<HonuaOgcStylesClient>());
 
         stylesBuilder.ConfigureHonuaRestHttpClient<HonuaOgcFeaturesClientOptions>(snapshot);
@@ -90,8 +90,10 @@ public static class ServiceCollectionExtensions
             client.BaseAddress = options.BaseAddress;
             client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler(sp => new HonuaOgcFeaturesAuthHandler(
-            Options.Create(sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient)))));
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcFeaturesClientOptions>(
+            sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient)),
+            "ogc-features",
+            HonuaOgcFeaturesClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaOgcTilesClient>(sp => sp.GetRequiredService<HonuaOgcTilesClient>());
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(

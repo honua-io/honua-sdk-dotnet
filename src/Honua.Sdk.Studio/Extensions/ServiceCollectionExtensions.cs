@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using System.Diagnostics.CodeAnalysis;
 using Honua.Sdk.Internal.Http;
 using Honua.Sdk.Studio.Capabilities;
@@ -25,7 +26,6 @@ public static class ServiceCollectionExtensions
 
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaStudioClientOptions.ValidateBaseAddress(o.BaseAddress);
         HonuaStudioClientOptions.ValidateTimeout(o.Timeout); });
-        services.AddTransient<HonuaStudioAuthHandler>();
 
         RegisterClient<IHonuaStudioReportsClient, HonuaStudioReportsClient>(services, snapshot);
         RegisterClient<IHonuaCapabilityManifestClient, HonuaCapabilityManifestClient>(services, snapshot);
@@ -48,7 +48,7 @@ public static class ServiceCollectionExtensions
                 client.BaseAddress = options.BaseAddress;
                 client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
             })
-            .AddHttpMessageHandler<HonuaStudioAuthHandler>()
+            .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaStudioClientOptions>(sp.GetRequiredService<IOptions<HonuaStudioClientOptions>>().Value, "studio", HonuaStudioClientOptions.ValidateBaseAddress))
             .ConfigureHonuaRestHttpClient<HonuaStudioClientOptions>(snapshot);
     }
 }

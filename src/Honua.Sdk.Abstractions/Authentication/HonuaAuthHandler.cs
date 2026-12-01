@@ -8,25 +8,14 @@ using Honua.Sdk.Abstractions.Http;
 namespace Honua.Sdk.Abstractions.Authentication;
 
 /// <summary>Shared authentication handler for Honua REST clients; rejects credentials over plain HTTP to non-loopback hosts.</summary>
-public abstract class HonuaAuthHandler<TOptions> : DelegatingHandler
+public class HonuaAuthHandler<TOptions> : DelegatingHandler
     where TOptions : class, IHonuaClientOptions, IHonuaAuthenticationOptions
 {
     private readonly TOptions _options;
     private readonly string _serviceName;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaAuthHandler{TOptions}"/> class.
-    /// </summary>
-    /// <param name="options">The resolved client options carrying credentials and base address.</param>
-    /// <param name="serviceName">
-    /// The logical Honua service name used in authentication diagnostics (for example
-    /// <c>"stac"</c> or <c>"admin"</c>).
-    /// </param>
-    /// <param name="validateBaseAddress">
-    /// The owning package's base-address validation callback, invoked once at construction so the
-    /// failure carries the client-specific display name.
-    /// </param>
-    protected HonuaAuthHandler(TOptions options, string serviceName, Action<Uri?> validateBaseAddress)
+    /// <summary>Initializes a new instance of the <see cref="HonuaAuthHandler{TOptions}"/> class.</summary>
+    public HonuaAuthHandler(TOptions options, string serviceName, Action<Uri?> validateBaseAddress)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceName);

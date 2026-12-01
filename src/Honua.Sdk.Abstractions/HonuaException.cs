@@ -44,7 +44,7 @@ public abstract class HonuaException : Exception
     public IReadOnlyList<HonuaFieldFailure> FieldErrors => FailureReceipt?.FieldErrors ?? [];
 
     /// <summary>Safe protocol response headers and trailers.</summary>
-    public HonuaProtocolMetadata ProtocolMetadata => FailureReceipt?.ProtocolMetadata ?? new();
+    public HonuaProtocolMetadata ProtocolMetadata => FailureReceipt?.ProtocolMetadata ?? HonuaProtocolMetadata.Empty;
 
     /// <summary>
     /// Creates a new <see cref="HonuaException"/> with no message.

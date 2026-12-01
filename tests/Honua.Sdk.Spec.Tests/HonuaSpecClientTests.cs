@@ -37,7 +37,7 @@ public sealed class HonuaSpecClientTests
             return JsonResponse(PlanJson);
         });
 
-        var authHandler = new HonuaSpecAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaSpecClientOptions>(options.Value, "spec", HonuaSpecClientOptions.ValidateBaseAddress)
         {
             InnerHandler = innerHandler
         };
@@ -79,7 +79,7 @@ public sealed class HonuaSpecClientTests
             }
         });
 
-        var authHandler = new HonuaSpecAuthHandler(options)
+        var authHandler = new Honua.Sdk.Abstractions.Authentication.HonuaAuthHandler<HonuaSpecClientOptions>(options.Value, "spec", HonuaSpecClientOptions.ValidateBaseAddress)
         {
             InnerHandler = new MockHttpHandler(_ => JsonResponse(PlanJson))
         };

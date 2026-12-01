@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -25,14 +26,13 @@ public static class ServiceCollectionExtensions
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaProcessesClientOptions.ValidateBaseAddress(o.BaseAddress);
         HonuaProcessesClientOptions.ValidateTimeout(o.Timeout); });
         HonuaOptionsRegistration.RegisterOrigin<HonuaProcessesClientOptions>(services, nameof(IHonuaProcessesClient));
-        services.AddTransient<HonuaProcessesAuthHandler>();
         var httpBuilder = services.AddHttpClient<IHonuaProcessesClient, HonuaProcessesClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaProcessesClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
             client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
-        .AddHttpMessageHandler<HonuaProcessesAuthHandler>();
+        .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaProcessesClientOptions>(sp.GetRequiredService<IOptions<HonuaProcessesClientOptions>>().Value, "processes", HonuaProcessesClientOptions.ValidateBaseAddress));
 
         httpBuilder.ConfigureHonuaRestHttpClient<HonuaProcessesClientOptions>(snapshot);
 

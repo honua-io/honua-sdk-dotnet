@@ -3,6 +3,7 @@ Honua.Sdk.Abstractions.HonuaClientOrigin
 Honua.Sdk.Abstractions.HonuaClientOrigin.ClientKey.get -> string!
 Honua.Sdk.Abstractions.HonuaClientOrigin.HonuaClientOrigin(string! clientKey, System.Func<System.IServiceProvider!, System.Uri?>! resolver) -> void
 Honua.Sdk.Abstractions.HonuaClientOrigin.ResolveBaseAddress(System.IServiceProvider! serviceProvider) -> System.Uri?
+static Honua.Sdk.Abstractions.HonuaProtocolMetadata.Empty.get -> Honua.Sdk.Abstractions.HonuaProtocolMetadata!
 Honua.Sdk.Abstractions.Routing.IHonuaRoutingClient.SolveOriginDestinationCostMatrixAsync(Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Abstractions.Routing.OriginDestinationCostMatrixResult!>!
 Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry
 Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry.<Clone>$() -> Honua.Sdk.Abstractions.Routing.OriginDestinationCostEntry!
