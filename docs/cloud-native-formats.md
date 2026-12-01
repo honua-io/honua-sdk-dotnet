@@ -1,0 +1,162 @@
+---
+type: guide
+title: "Read PMTiles, Zarr, FlatGeobuf, and GeoParquet"
+description: "Stream PMTiles v3 archives and Zarr v2/v3 multidimensional arrays over HTTP, and decode FlatGeobuf and GeoParquet payloads into NetTopologySuite features."
+tags: [cloud-native, pmtiles, zarr, flatgeobuf, geoparquet]
+---
+# Cloud-Native Geospatial Formats
+
+> **Native application path:** [gRPC for live data and edits; PMTiles, GeoParquet and COG through the CDN](native-data-paths.md). Start there for native .NET gRPC setup, signed private URLs and regeneration after changes.
+
+Honua provides pure .NET, NativeAOT- and trim-safe readers for cloud-native tile, multidimensional
+array, and vector file formats across two packages:
+
+- `Honua.Sdk.Cog`: `HonuaPmTilesClient` (`IHonuaPmTilesClient`) for PMTiles v3 archives,
+  `HonuaZarrClient` (`IHonuaZarrClient`) for Zarr v2 and v3 stores, and `IHonuaCogClient` for
+  Cloud-Optimized GeoTIFF tiles.
+- `Honua.Sdk.Geometry`: `FlatGeobufVectorPayloadReader` and `GeoParquetVectorPayloadReader`
+  (also accessible through `VectorPayloadReaders.ForFormat` / `VectorPayloadReaders.ReadAsync`) for
+  decoding vector files into `NetTopologySuite` geometries and typed attributes.
+
+## Install and Register
+
+```bash
+dotnet add package Honua.Sdk.Cog
+dotnet add package Honua.Sdk.Geometry
+```
+
+```csharp
+using Honua.Sdk.Cog.Extensions;
+
+builder.Services.AddHonuaPmTiles(options =>
+{
+    options.BaseAddress = new Uri("https://your-honua-server.example");
+    options.ApiKey = apiKey;
+});
+
+builder.Services.AddHonuaZarr(options =>
+{
+    options.BaseAddress = new Uri("https://your-honua-server.example/data/store.zarr");
+});
+```
+
+## PMTiles v3 Archives (`HonuaPmTilesClient`)
+
+`IHonuaPmTilesClient` fetches only the needed HTTP byte ranges from direct archive URLs (public CDN
+objects or short-lived signed URLs) or from Honua managed artifact IDs
+(`/api/v1/tiles/pmtiles/{artifactId}`). Gzip-compressed directory entries and tiles are decompressed
+transparently.
+
+```csharp
+using Honua.Sdk.Cog.PmTiles;
+
+var archiveUrl = new Uri("https://cdn.your-honua-server.example/maps/parcels.pmtiles");
+
+var header = await pmTilesClient.GetHeaderAsync(archiveUrl, cancellationToken);
+var metadata = await pmTilesClient.GetMetadataAsync(archiveUrl, cancellationToken);
+var tile = await pmTilesClient.GetTileAsync(
+    archiveUrl,
+    new PmTilesTileRequest { Z = 10, X = 163, Y = 395 },
+    cancellationToken);
+
+if (tile is not null)
+{
+    Console.WriteLine($"Tile {tile.ContentType}: {tile.Data.Length} bytes (decompressed={tile.IsDecompressed})");
+}
+```
+
+Pass a managed artifact ID string (for example `"public/basemap.pmtiles"`) instead of a `Uri` to
+read through the authenticated Honua proxy endpoint. Path traversal segments (`..`, `.`, `\`) are
+rejected before any HTTP request is issued.
+
+## Zarr v2 and v3 Stores (`HonuaZarrClient`)
+
+`IHonuaZarrClient` inspects Zarr v3 (`zarr.json`) metadata first and falls back automatically to
+Zarr v2 (`.zarray` / `.zgroup` and `.zattrs`). Query strings on signed object-storage URLs are
+preserved when resolving sub-paths and chunk keys.
+
+```csharp
+using Honua.Sdk.Cog.Zarr;
+
+var storeUrl = new Uri("https://cdn.your-honua-server.example/weather.zarr");
+
+var metadata = await zarrClient.GetMetadataAsync(storeUrl, arrayPath: "temperature", cancellationToken);
+var attributes = await zarrClient.GetAttributesAsync(storeUrl, arrayPath: "temperature", cancellationToken);
+var chunk = await zarrClient.ReadChunkAsync(
+    storeUrl,
+    new ZarrChunkRequest
+    {
+        ArrayPath = "temperature",
+        ChunkCoordinates = [0, 1],
+        Metadata = metadata,
+    },
+    cancellationToken);
+
+if (chunk is not null)
+{
+    Console.WriteLine($"Chunk {chunk.ChunkKey}: {chunk.Data.Length} bytes (format={metadata.Format})");
+}
+```
+
+Missing chunks return `null` instead of throwing, matching standard sparse Zarr store semantics.
+
+## FlatGeobuf (`FlatGeobufVectorPayloadReader`)
+
+`FlatGeobufVectorPayloadReader` parses FlatGeobuf v3 headers, skips optional Hilbert R-tree spatial
+indexes automatically, and decodes features into `VectorPayloadFeature` instances with
+`NetTopologySuite` geometries and `JsonElement` attribute values.
+
+```csharp
+using Honua.Sdk.Geometry.Vector;
+
+await using var headerStream = File.OpenRead("parks.fgb");
+var header = await FlatGeobufVectorPayloadReader.ReadHeaderAsync(headerStream, cancellationToken);
+Console.WriteLine($"{header.Name}: {header.FeaturesCount} features ({header.Crs})");
+
+await using var featureStream = File.OpenRead("parks.fgb");
+await foreach (var feature in FlatGeobufVectorPayloadReader.ReadStreamingAsync(featureStream, cancellationToken: cancellationToken))
+{
+    Console.WriteLine($"{feature.Geometry?.GeometryType}: {feature.Attributes["name"].GetString()}");
+}
+```
+
+To materialize an entire feature set using the unified format dispatcher:
+
+```csharp
+await using var stream = File.OpenRead("parks.fgb");
+var featureSet = await VectorPayloadReaders.ReadAsync(stream, VectorPayloadFormat.FlatGeobuf, cancellationToken: cancellationToken);
+```
+
+## GeoParquet (`GeoParquetVectorPayloadReader`)
+
+`GeoParquetVectorPayloadReader` reads GeoParquet footer metadata (`geo` JSON key, primary geometry
+column, CRS, and bounding boxes) and decodes uncompressed or gzip-compressed WKB geometry columns
+and attribute columns without reflection or native binaries.
+
+```csharp
+using Honua.Sdk.Geometry.Vector;
+
+await using var metaStream = File.OpenRead("cities.parquet");
+var metadata = await GeoParquetVectorPayloadReader.ReadMetadataAsync(metaStream, cancellationToken);
+Console.WriteLine($"GeoParquet {metadata.Geo?.Version}: {metadata.RowCount} rows, primary={metadata.Geo?.PrimaryColumn}");
+
+await using var dataStream = File.OpenRead("cities.parquet");
+var featureSet = await VectorPayloadReaders.ReadAsync(dataStream, VectorPayloadFormat.GeoParquet, cancellationToken: cancellationToken);
+foreach (var feature in featureSet.Features)
+{
+    Console.WriteLine($"{feature.Geometry?.ToText()} -> {feature.Attributes["city"].GetString()}");
+}
+```
+
+If a GeoParquet file uses a compression codec that requires an external native decompressor (such as
+Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable
+`NotSupportedException` naming the codec.
+
+## Runnable Sample
+
+See all four cloud-native readers running end-to-end with synthetic in-memory fixtures in
+[examples/Wave25GeospatialShowcase](https://github.com/honua-io/honua-sdk-dotnet/tree/trunk/examples/Wave25GeospatialShowcase):
+
+```bash
+dotnet run --project examples/Wave25GeospatialShowcase/Wave25GeospatialShowcase.csproj
+```

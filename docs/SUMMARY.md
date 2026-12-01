@@ -11,15 +11,22 @@
 
 ## Guides
 
+* [Automate Admin alerts, webhook channels, schedules, and dataset import/export](admin-ops-automation.md)
 * [Authenticate a client](authentication.md)
+* [Manage branch versions, edit sessions, reconcile, and post](branch-versioning.md)
+* [Read PMTiles, Zarr, FlatGeobuf, and GeoParquet](cloud-native-formats.md)
 * [Collect a support bundle](diagnostic-bundles.md)
 * [Read and write features](feature-edits.md)
 * [Evaluate geofences](geofencing.md)
 * [Analyse geometry locally](geometry-analysis.md)
+* [Query MapServer, WMS, and WMTS compatibility services](map-wms-wmts.md)
+* [Connect to MCP servers and adapt tools for Microsoft.Extensions.AI](mcp-and-ai-tools.md)
 * [Upgrading to 6.0.0](migration-6.0.md)
 * [Start with gRPC and cloud-native files](native-data-paths.md)
+* [Print maps, render static images, query temporal history, H3, and WebSocket streams](printing-static-temporal-h3-streaming.md)
 * [Author a geoprocessing process](process-authoring.md)
 * [Discover and open 3D scenes](scenes.md)
+* [Consume Terrain-RGB, Quantized-Mesh, and VectorTileServer](terrain-and-vector-tiles.md)
 * [When integration does not work](troubleshooting.md)
 * [Import and export XLSForm workbooks from the command line](xlsform-cli.md)
 
