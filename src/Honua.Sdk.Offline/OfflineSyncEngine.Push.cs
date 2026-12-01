@@ -27,7 +27,6 @@ public sealed partial class OfflineSyncEngine
 
         for (var index = 0; index < pending.Count; index++)
         {
-            var operation = pending[index];
             cancellationToken.ThrowIfCancellationRequested();
 
             var outcome = await ProcessPendingOperationAsync(packageId, pending, index, cancellationToken).ConfigureAwait(false);
