@@ -154,10 +154,9 @@ public sealed class HonuaRoutingClientOriginDestinationTests
     [Fact]
     public async Task SolveOriginDestinationCostMatrixAsync_ThrowsOnServerError()
     {
-        var client = CreateClient((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
-        {
-            Content = new StringContent("""{"error":{"code":400,"message":"OD cost matrix unsupported"}}""", Encoding.UTF8, "application/json")
-        }));
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse(
+            """{"error":{"code":400,"message":"OD cost matrix unsupported"}}""",
+            HttpStatusCode.BadRequest)));
 
         var point = RoutingLocation.FromLongitudeLatitude(-157.85, 21.30);
         await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
@@ -210,8 +209,8 @@ public sealed class HonuaRoutingClientOriginDestinationTests
         return new HonuaRoutingClient(httpClient, options);
     }
 
-    private static HttpResponseMessage JsonResponse(string json)
-        => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+    private static HttpResponseMessage JsonResponse(string json, HttpStatusCode statusCode = HttpStatusCode.OK)
+        => new(statusCode) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
     private static async Task<Dictionary<string, string>> ReadFormAsync(HttpRequestMessage request, CancellationToken ct)
     {

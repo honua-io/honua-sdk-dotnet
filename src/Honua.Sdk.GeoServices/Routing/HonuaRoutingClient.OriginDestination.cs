@@ -171,15 +171,11 @@ internal static partial class RoutingResultParser
             return null;
         }
 
-        var paths = new List<IReadOnlyList<RoutingCoordinate>>();
-        foreach (var pathElement in pathsElement.EnumerateArray())
-        {
-            var points = ParseCoordinatePath(pathElement);
-            if (points.Count > 0)
-            {
-                paths.Add(points);
-            }
-        }
+        var paths = pathsElement.EnumerateArray()
+            .Select(ParseCoordinatePath)
+            .Where(points => points.Count > 0)
+            .Cast<IReadOnlyList<RoutingCoordinate>>()
+            .ToList();
 
         return paths.Count > 0 ? paths : null;
     }
@@ -192,12 +188,10 @@ internal static partial class RoutingResultParser
             return points;
         }
 
-        foreach (var vertex in pathElement.EnumerateArray())
+        foreach (var vertex in pathElement.EnumerateArray().Where(
+            v => v.ValueKind == JsonValueKind.Array && v.GetArrayLength() >= 2))
         {
-            if (vertex.ValueKind == JsonValueKind.Array &&
-                vertex.GetArrayLength() >= 2 &&
-                vertex[0].TryGetDouble(out var x) &&
-                vertex[1].TryGetDouble(out var y))
+            if (vertex[0].TryGetDouble(out var x) && vertex[1].TryGetDouble(out var y))
             {
                 points.Add(new RoutingCoordinate(x, y));
             }
@@ -208,23 +202,17 @@ internal static partial class RoutingResultParser
 
     private static List<OriginDestinationCostMatrixMessage> ParseOdMessages(JsonElement root)
     {
-        var result = new List<OriginDestinationCostMatrixMessage>();
         if (!TryGetProperty(root, "messages", out var messages) || messages.ValueKind != JsonValueKind.Array)
         {
-            return result;
+            return [];
         }
 
-        foreach (var item in messages.EnumerateArray())
-        {
-            if (item.ValueKind == JsonValueKind.Object)
-            {
-                result.Add(new OriginDestinationCostMatrixMessage(
-                    ReadInt(item, "type"),
-                    ReadString(item, "description")));
-            }
-        }
-
-        return result;
+        return messages.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.Object)
+            .Select(item => new OriginDestinationCostMatrixMessage(
+                ReadInt(item, "type"),
+                ReadString(item, "description")))
+            .ToList();
     }
 
     private static int? ReadSpatialReferenceWkid(JsonElement odLines)

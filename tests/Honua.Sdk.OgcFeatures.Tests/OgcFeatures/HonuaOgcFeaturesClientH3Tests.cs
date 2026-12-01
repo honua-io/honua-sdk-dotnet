@@ -39,10 +39,7 @@ public sealed class HonuaOgcFeaturesClientH3Tests
         var client = TestHelpers.CreateOgcFeaturesClient(req =>
         {
             captured = req;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(SampleH3Response, Encoding.UTF8, "application/geo+json")
-            });
+            return Task.FromResult(CreateResponse(HttpStatusCode.OK, SampleH3Response, "application/geo+json"));
         });
 
         var result = await client.QueryH3Async("parcels", 7);
@@ -105,15 +102,15 @@ public sealed class HonuaOgcFeaturesClientH3Tests
     public async Task QueryH3Async_PropagatesServerErrorsWithReceipt(HttpStatusCode statusCode)
     {
         var client = TestHelpers.CreateOgcFeaturesClient(_ =>
-            Task.FromResult(new HttpResponseMessage(statusCode)
-            {
-                Content = new StringContent("""{"title":"H3 unavailable","status":503}""", Encoding.UTF8, "application/problem+json")
-            }));
+            Task.FromResult(CreateResponse(statusCode, """{"title":"H3 unavailable","status":503}""", "application/problem+json")));
 
         var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(() => client.QueryH3Async("parcels", 15));
         Assert.Equal(statusCode, ex.StatusCode);
         Assert.NotNull(ex.FailureReceipt);
     }
+
+    private static HttpResponseMessage CreateResponse(HttpStatusCode statusCode, string body, string mediaType)
+        => new(statusCode) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
 
     [Fact]
     public async Task InterfaceDefaultImplementation_ThrowsNotSupportedException()
