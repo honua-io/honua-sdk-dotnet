@@ -9,7 +9,9 @@ using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.GeometryServer;
 using Honua.Sdk.GeoServices.ImageServer;
 using Honua.Sdk.GeoServices.Portal;
+using Honua.Sdk.GeoServices.Printing;
 using Honua.Sdk.GeoServices.Routing;
+using Honua.Sdk.GeoServices.StaticMap;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -28,6 +30,8 @@ public static class ServiceCollectionExtensions
     private const string RoutingHttpClientName = "Honua.Sdk.GeoServices.Routing";
     private const string ImageServerHttpClientName = "Honua.Sdk.GeoServices.ImageServer";
     private const string GeometryServerHttpClientName = "Honua.Sdk.GeoServices.GeometryServer";
+    private const string StaticMapHttpClientName = "Honua.Sdk.GeoServices.StaticMap";
+    private const string PrintingHttpClientName = "Honua.Sdk.GeoServices.Printing";
     private const string PortalHttpClientName = "Honua.Sdk.GeoServices.Portal";
     internal const string PortalFeatureServerPrimaryHttpClientName = "Honua.Sdk.GeoServices.Portal.FeatureServerPrimary";
 
@@ -165,6 +169,53 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Registers the Honua StaticMap client with the DI container.</summary>
+    public static IServiceCollection AddHonuaStaticMap(
+        this IServiceCollection services,
+        Action<HonuaGeoServicesClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = CaptureSnapshot(configure);
+        ValidatePositiveByteLimit(snapshot.StaticMapMaxResponseBytes, nameof(HonuaGeoServicesClientOptions.StaticMapMaxResponseBytes));
+
+        TryAddGeoServicesOptions(services, snapshot);
+        var httpBuilder = AddGeoServicesHttpClient(services, StaticMapHttpClientName, snapshot);
+        services.AddTransient(sp =>
+            new HonuaStaticMapClient(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(StaticMapHttpClientName),
+                snapshot));
+        services.AddTransient<IHonuaStaticMapClient>(sp => sp.GetRequiredService<HonuaStaticMapClient>());
+
+        httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
+        return services;
+    }
+
+    /// <summary>Registers the Honua PrintingTools GPServer client with the DI container.</summary>
+    public static IServiceCollection AddHonuaPrinting(
+        this IServiceCollection services,
+        Action<HonuaGeoServicesClientOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var snapshot = CaptureSnapshot(configure);
+        ValidatePositiveByteLimit(snapshot.PrintingMaxResponseBytes, nameof(HonuaGeoServicesClientOptions.PrintingMaxResponseBytes));
+        ValidatePrintingServiceId(snapshot.PrintingServiceId);
+
+        TryAddGeoServicesOptions(services, snapshot);
+        var httpBuilder = AddGeoServicesHttpClient(services, PrintingHttpClientName, snapshot);
+        services.AddTransient(sp =>
+            new HonuaPrintingClient(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(PrintingHttpClientName),
+                snapshot));
+        services.AddTransient<IHonuaPrintingClient>(sp => sp.GetRequiredService<HonuaPrintingClient>());
+
+        httpBuilder.ConfigureHonuaRestHttpClient(snapshot, ConfigureGeoServicesRetry);
+        return services;
+    }
+
     /// <summary>Registers the Honua <c>/sharing/rest</c> Portal facade client as a scoped service matching its scoped token holder.</summary>
     public static IServiceCollection AddHonuaPortal(
         this IServiceCollection services,
@@ -284,4 +335,22 @@ public static class ServiceCollectionExtensions
                 snapshot.EnableRetry);
         })
         .AddHttpMessageHandler(_ => new HonuaGeoServicesAuthHandler(snapshot));
+
+    private static void ValidatePositiveByteLimit(long limit, string propertyName)
+    {
+        if (limit <= 0)
+        {
+            throw new HonuaConfigurationException($"{propertyName} must be greater than zero.");
+        }
+    }
+
+    private static void ValidatePrintingServiceId(string? serviceId)
+    {
+        if (string.IsNullOrWhiteSpace(serviceId)
+            || !HonuaFeatureServerClient.AreValidServiceIdSegments(serviceId.Trim().Trim('/').Split('/')))
+        {
+            throw new HonuaConfigurationException(
+                "PrintingServiceId must be one or more non-empty folder/name segments without '.' or '..'.");
+        }
+    }
 }

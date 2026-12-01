@@ -1,1 +1,554 @@
 #nullable enable
+Honua.Sdk.Admin.HonuaAdminClient.CancelExportJobAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportCancelResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.CancelImportJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportCancelResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.DownloadExportArtifactAsync(System.Uri! downloadUrl, long? maxDownloadBytes = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!
+Honua.Sdk.Admin.HonuaAdminClient.ExportLayerAsync(Honua.Sdk.Admin.Models.LayerExportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetExportJobStatusAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportJobProgress!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetImportJobStatusAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetImportLimitsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportLimits!>!
+Honua.Sdk.Admin.HonuaAdminClient.GetSupportedImportFormatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportFormatsResponse!>!
+Honua.Sdk.Admin.HonuaAdminClient.ImportDatasetAsync(Honua.Sdk.Admin.Models.DatasetImportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportOutcome!>!
+Honua.Sdk.Admin.HonuaAdminClient.ListImportJobsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!>!
+Honua.Sdk.Admin.HonuaAdminClient.WaitForExportJobAsync(string! operationId, Honua.Sdk.Admin.Models.DatasetJobPollOptions? pollOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportJobProgress!>!
+Honua.Sdk.Admin.HonuaAdminClient.WaitForImportJobAsync(string! jobId, Honua.Sdk.Admin.Models.DatasetJobPollOptions? pollOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient
+Honua.Sdk.Admin.IHonuaAdminExportClient.CancelExportJobAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportCancelResponse!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient.DownloadExportArtifactAsync(System.Uri! downloadUrl, long? maxDownloadBytes = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient.ExportLayerAsync(Honua.Sdk.Admin.Models.LayerExportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportResult!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient.GetExportJobStatusAsync(string! operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportJobProgress!>!
+Honua.Sdk.Admin.IHonuaAdminExportClient.WaitForExportJobAsync(string! operationId, Honua.Sdk.Admin.Models.DatasetJobPollOptions? pollOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.LayerExportJobProgress!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient
+Honua.Sdk.Admin.IHonuaAdminImportClient.CancelImportJobAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportCancelResponse!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.GetImportJobStatusAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.GetImportLimitsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportLimits!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.GetSupportedImportFormatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportFormatsResponse!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.ImportDatasetAsync(Honua.Sdk.Admin.Models.DatasetImportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportOutcome!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.ListImportJobsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!>!
+Honua.Sdk.Admin.IHonuaAdminImportClient.WaitForImportJobAsync(string! jobId, Honua.Sdk.Admin.Models.DatasetJobPollOptions? pollOptions = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Admin.Models.DatasetImportJobProgress!>!
+Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Csv = 7 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.FileGdb = 9 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.FlatGeobuf = 10 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.GeoJson = 0 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.GeoPackage = 2 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.GeoParquet = 11 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.GeoServicesJson = 12 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Gml = 5 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Gpx = 3 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Kml = 4 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Shapefile = 1 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Wkb = 13 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetFileFormat.Wkt = 6 -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportAcceptedJob!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.AuditId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.AuditId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.CancelUrl.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.CancelUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.CorrelationId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.CorrelationId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.DatasetImportAcceptedJob() -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.Equals(Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.JobId.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.JobId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.Message.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.Message.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.OperationInstanceId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.OperationInstanceId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.ProposalId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.ProposalId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.StatusUrl.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.StatusUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.UploadId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.UploadId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportCancelResponse!
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.DatasetImportCancelResponse() -> void
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.Equals(Honua.Sdk.Admin.Models.DatasetImportCancelResponse? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.JobId.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.JobId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.Message.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportCancelResponse.Message.init -> void
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportFormatsResponse!
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.DatasetImportFormatsResponse() -> void
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.Equals(Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.FormatDescriptions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.FormatDescriptions.init -> void
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.SupportedExtensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.SupportedExtensions.init -> void
+Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode.Accept = 0 -> Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode.Repair = 2 -> Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode.Strict = 1 -> Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportJobProgress
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportJobProgress!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.AuditId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.AuditId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.BatchesCommitted.get -> int
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.BatchesCommitted.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.BytesRead.get -> long
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.BytesRead.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CloudFileId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CloudFileId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CompletedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CompletedAt.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ConnectionId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ConnectionId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CorrelationId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CorrelationId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CurrentPhase.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.CurrentPhase.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.DatasetImportJobProgress() -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.DetectedSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.DetectedSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Duration.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Duration.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Equals(Honua.Sdk.Admin.Models.DatasetImportJobProgress? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ErrorCode.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ErrorCode.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ErrorMessage.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ErrorMessage.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.EstimatedTotalFeatures.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.EstimatedTotalFeatures.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FailedFeatures.get -> int
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FailedFeatures.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FeaturesProcessed.get -> int
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FeaturesProcessed.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FileName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.FileName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Format.get -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Format.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.InstanceId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.InstanceId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.JobId.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.JobId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.OperationInstanceId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.OperationInstanceId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PercentComplete.get -> double?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PercentComplete.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PhysicalTableName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PhysicalTableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ProposalId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ProposalId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PublishedLayerId.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.PublishedLayerId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.RepairedFeatures.get -> int
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.RepairedFeatures.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Reprojected.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Reprojected.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Runner.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Runner.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Schema.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Schema.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ServiceName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.ServiceName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceKind.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceKind.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceUrl.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.SourceUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.StartedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.StartedAt.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Status.get -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Status.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.StoredSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.StoredSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.TableName.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.TableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.TotalBytes.get -> long?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.TotalBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.UploadId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.UploadId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.DatasetImportJobProgress.Warnings.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits
+Honua.Sdk.Admin.Models.DatasetImportLimits.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportLimits!
+Honua.Sdk.Admin.Models.DatasetImportLimits.BackgroundJobThresholdBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.BackgroundJobThresholdBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.BatchSize.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.BatchSize.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.ContinueOnError.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.ContinueOnError.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.DatasetImportLimits() -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.Equals(Honua.Sdk.Admin.Models.DatasetImportLimits? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.GeometryValidityMode.get -> Honua.Sdk.Admin.Models.DatasetImportGeometryValidityMode
+Honua.Sdk.Admin.Models.DatasetImportLimits.GeometryValidityMode.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveCompressionRatio.get -> double
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveCompressionRatio.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveEntries.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveEntries.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveEntryBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveEntryBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveExtractedBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxArchiveExtractedBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxBackgroundJobQueueDepth.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxBackgroundJobQueueDepth.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxConcurrentBackgroundJobs.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxConcurrentBackgroundJobs.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxFeaturesPerFile.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxFeaturesPerFile.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxMemoryBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxMemoryBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxObjectStoreImportBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxObjectStoreImportBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewCountScan.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewCountScan.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewFeatures.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewFeatures.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewSizeBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxPreviewSizeBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxRings.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxRings.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxSingleFeatureBytes.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxSingleFeatureBytes.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxVertices.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxVertices.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxWkbSize.get -> long
+Honua.Sdk.Admin.Models.DatasetImportLimits.MaxWkbSize.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.SkipInvalidGeometry.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.SkipInvalidGeometry.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.StreamBufferSize.get -> int
+Honua.Sdk.Admin.Models.DatasetImportLimits.StreamBufferSize.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.UseTransactions.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.UseTransactions.init -> void
+Honua.Sdk.Admin.Models.DatasetImportLimits.ValidateGeometry.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportLimits.ValidateGeometry.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome
+Honua.Sdk.Admin.Models.DatasetImportOutcome.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportOutcome!
+Honua.Sdk.Admin.Models.DatasetImportOutcome.AcceptedJob.get -> Honua.Sdk.Admin.Models.DatasetImportAcceptedJob?
+Honua.Sdk.Admin.Models.DatasetImportOutcome.AcceptedJob.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.DatasetImportOutcome() -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.Equals(Honua.Sdk.Admin.Models.DatasetImportOutcome? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportOutcome.IsBackgroundJob.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportOutcome.IsBackgroundJob.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.JobProgress.get -> Honua.Sdk.Admin.Models.DatasetImportJobProgress?
+Honua.Sdk.Admin.Models.DatasetImportOutcome.JobProgress.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.Result.get -> Honua.Sdk.Admin.Models.DatasetImportResult?
+Honua.Sdk.Admin.Models.DatasetImportOutcome.Result.init -> void
+Honua.Sdk.Admin.Models.DatasetImportOutcome.Succeeded.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest
+Honua.Sdk.Admin.Models.DatasetImportRequest.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportRequest!
+Honua.Sdk.Admin.Models.DatasetImportRequest.Content.get -> System.IO.Stream?
+Honua.Sdk.Admin.Models.DatasetImportRequest.Content.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.ContentType.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.ContentType.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.CoordinateEpoch.get -> double?
+Honua.Sdk.Admin.Models.DatasetImportRequest.CoordinateEpoch.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatasetImportRequest() -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatumTransformationName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatumTransformationName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatumTransformationWkid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportRequest.DatumTransformationWkid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.Equals(Honua.Sdk.Admin.Models.DatasetImportRequest? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.FileName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.FileName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.FilePath.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.FilePath.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.ForceBackground.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.ForceBackground.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.OverwriteExisting.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.OverwriteExisting.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.PollOptions.get -> Honua.Sdk.Admin.Models.DatasetJobPollOptions?
+Honua.Sdk.Admin.Models.DatasetImportRequest.PollOptions.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceLayer.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceLayer.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceUrl.get -> System.Uri?
+Honua.Sdk.Admin.Models.DatasetImportRequest.SourceUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.TableName.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportRequest.TableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.TargetSchema.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.TargetSchema.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.TargetSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportRequest.TargetSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.TrackProgress.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.TrackProgress.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.UploadId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportRequest.UploadId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportRequest.WaitForCompletion.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportRequest.WaitForCompletion.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult
+Honua.Sdk.Admin.Models.DatasetImportResult.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportResult!
+Honua.Sdk.Admin.Models.DatasetImportResult.CloudFileId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.CloudFileId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.DatasetImportResult() -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.DetectedSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportResult.DetectedSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Duration.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.DatasetImportResult.Duration.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Equals(Honua.Sdk.Admin.Models.DatasetImportResult? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportResult.ErrorCode.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.ErrorCode.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.ErrorMessage.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.ErrorMessage.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.FeatureCount.get -> int
+Honua.Sdk.Admin.Models.DatasetImportResult.FeatureCount.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Format.get -> Honua.Sdk.Admin.Models.DatasetFileFormat
+Honua.Sdk.Admin.Models.DatasetImportResult.Format.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.PhysicalTableName.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.PhysicalTableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.RepairedGeometryCount.get -> int
+Honua.Sdk.Admin.Models.DatasetImportResult.RepairedGeometryCount.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Reprojected.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportResult.Reprojected.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Schema.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.Schema.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceKind.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceKind.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceUrl.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.SourceUrl.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.StorageCrsCoordinateEpoch.get -> double?
+Honua.Sdk.Admin.Models.DatasetImportResult.StorageCrsCoordinateEpoch.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.StoredSrid.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportResult.StoredSrid.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Success.get -> bool
+Honua.Sdk.Admin.Models.DatasetImportResult.Success.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.TableName.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportResult.TableName.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.TypedColumns.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.DatasetImportTypedColumn!>!
+Honua.Sdk.Admin.Models.DatasetImportResult.TypedColumns.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.UploadId.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportResult.UploadId.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.ValidationErrors.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Admin.Models.DatasetImportValidationIssue!>!
+Honua.Sdk.Admin.Models.DatasetImportResult.ValidationErrors.init -> void
+Honua.Sdk.Admin.Models.DatasetImportResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.DatasetImportResult.Warnings.init -> void
+Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Cancelled = 4 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Completed = 2 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Failed = 3 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Processing = 1 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportStatus.Queued = 0 -> Honua.Sdk.Admin.Models.DatasetImportStatus
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportTypedColumn!
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.DatasetImportTypedColumn() -> void
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.Equals(Honua.Sdk.Admin.Models.DatasetImportTypedColumn? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.Name.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.Name.init -> void
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.PostgresType.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportTypedColumn.PostgresType.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetImportValidationIssue!
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Code.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Code.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.DatasetImportValidationIssue() -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Equals(Honua.Sdk.Admin.Models.DatasetImportValidationIssue? other) -> bool
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.FeatureIndex.get -> int?
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.FeatureIndex.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Field.get -> string?
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Field.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Message.get -> string!
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Message.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Severity.get -> Honua.Sdk.Admin.Models.DatasetImportValidationSeverity
+Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Severity.init -> void
+Honua.Sdk.Admin.Models.DatasetImportValidationSeverity
+Honua.Sdk.Admin.Models.DatasetImportValidationSeverity.Error = 0 -> Honua.Sdk.Admin.Models.DatasetImportValidationSeverity
+Honua.Sdk.Admin.Models.DatasetImportValidationSeverity.Warning = 1 -> Honua.Sdk.Admin.Models.DatasetImportValidationSeverity
+Honua.Sdk.Admin.Models.DatasetJobPollOptions
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.<Clone>$() -> Honua.Sdk.Admin.Models.DatasetJobPollOptions!
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.DatasetJobPollOptions() -> void
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.Equals(Honua.Sdk.Admin.Models.DatasetJobPollOptions? other) -> bool
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.PollInterval.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.PollInterval.init -> void
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.Timeout.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.DatasetJobPollOptions.Timeout.init -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportAcceptedJob!
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.Equals(Honua.Sdk.Admin.Models.LayerExportAcceptedJob? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.LayerExportAcceptedJob() -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.Message.get -> string!
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.Message.init -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.OperationId.get -> string!
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.OperationId.init -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.StatusUrl.get -> string!
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.StatusUrl.init -> void
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.TotalFeatures.get -> long
+Honua.Sdk.Admin.Models.LayerExportAcceptedJob.TotalFeatures.init -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportBoundingBox!
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.Equals(Honua.Sdk.Admin.Models.LayerExportBoundingBox? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.LayerExportBoundingBox() -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.XMax.get -> double
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.XMax.init -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.XMin.get -> double
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.XMin.init -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.YMax.get -> double
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.YMax.init -> void
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.YMin.get -> double
+Honua.Sdk.Admin.Models.LayerExportBoundingBox.YMin.init -> void
+Honua.Sdk.Admin.Models.LayerExportCancelResponse
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportCancelResponse!
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.Equals(Honua.Sdk.Admin.Models.LayerExportCancelResponse? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.LayerExportCancelResponse() -> void
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.Message.get -> string!
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.Message.init -> void
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.OperationId.get -> string!
+Honua.Sdk.Admin.Models.LayerExportCancelResponse.OperationId.init -> void
+Honua.Sdk.Admin.Models.LayerExportFormats
+Honua.Sdk.Admin.Models.LayerExportJobProgress
+Honua.Sdk.Admin.Models.LayerExportJobProgress.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportJobProgress!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.CompletedAt.get -> System.DateTimeOffset?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.CompletedAt.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.CurrentPhase.get -> string?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.CurrentPhase.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.DownloadUrl.get -> string?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.DownloadUrl.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Duration.get -> System.TimeSpan
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Duration.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Equals(Honua.Sdk.Admin.Models.LayerExportJobProgress? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ErrorMessage.get -> string?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ErrorMessage.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Format.get -> string!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Format.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.JobId.get -> string!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.JobId.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.LayerExportJobProgress() -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.OutputSizeBytes.get -> long
+Honua.Sdk.Admin.Models.LayerExportJobProgress.OutputSizeBytes.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.PercentComplete.get -> double?
+Honua.Sdk.Admin.Models.LayerExportJobProgress.PercentComplete.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ProcessedFeatures.get -> long
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ProcessedFeatures.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ServiceLayerIndex.get -> int
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ServiceLayerIndex.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ServiceName.get -> string!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.ServiceName.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.StartedAt.get -> System.DateTimeOffset
+Honua.Sdk.Admin.Models.LayerExportJobProgress.StartedAt.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Status.get -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Status.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.TotalFeatures.get -> long
+Honua.Sdk.Admin.Models.LayerExportJobProgress.TotalFeatures.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Admin.Models.LayerExportJobProgress.Warnings.init -> void
+Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Cancelled = 4 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Completed = 2 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Failed = 3 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Processing = 1 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportJobStatus.Queued = 0 -> Honua.Sdk.Admin.Models.LayerExportJobStatus
+Honua.Sdk.Admin.Models.LayerExportRequest
+Honua.Sdk.Admin.Models.LayerExportRequest.<Clone>$() -> Honua.Sdk.Admin.Models.LayerExportRequest!
+Honua.Sdk.Admin.Models.LayerExportRequest.BoundingBox.get -> Honua.Sdk.Admin.Models.LayerExportBoundingBox?
+Honua.Sdk.Admin.Models.LayerExportRequest.BoundingBox.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.Equals(Honua.Sdk.Admin.Models.LayerExportRequest? other) -> bool
+Honua.Sdk.Admin.Models.LayerExportRequest.Format.get -> string!
+Honua.Sdk.Admin.Models.LayerExportRequest.Format.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.LayerExportRequest() -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.LayerId.get -> int
+Honua.Sdk.Admin.Models.LayerExportRequest.LayerId.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.MaxDownloadBytes.get -> long
+Honua.Sdk.Admin.Models.LayerExportRequest.MaxDownloadBytes.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.OutFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.Admin.Models.LayerExportRequest.OutFields.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.OutputSrid.get -> int?
+Honua.Sdk.Admin.Models.LayerExportRequest.OutputSrid.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.PollOptions.get -> Honua.Sdk.Admin.Models.DatasetJobPollOptions?
+Honua.Sdk.Admin.Models.LayerExportRequest.PollOptions.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.ServiceName.get -> string!
+Honua.Sdk.Admin.Models.LayerExportRequest.ServiceName.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.WaitForCompletion.get -> bool
+Honua.Sdk.Admin.Models.LayerExportRequest.WaitForCompletion.init -> void
+Honua.Sdk.Admin.Models.LayerExportRequest.Where.get -> string?
+Honua.Sdk.Admin.Models.LayerExportRequest.Where.init -> void
+Honua.Sdk.Admin.Models.LayerExportResult
+Honua.Sdk.Admin.Models.LayerExportResult.AcceptedJob.get -> Honua.Sdk.Admin.Models.LayerExportAcceptedJob?
+Honua.Sdk.Admin.Models.LayerExportResult.Content.get -> System.IO.Stream?
+Honua.Sdk.Admin.Models.LayerExportResult.ContentLength.get -> long?
+Honua.Sdk.Admin.Models.LayerExportResult.ContentType.get -> string?
+Honua.Sdk.Admin.Models.LayerExportResult.Dispose() -> void
+Honua.Sdk.Admin.Models.LayerExportResult.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Honua.Sdk.Admin.Models.LayerExportResult.FileName.get -> string?
+Honua.Sdk.Admin.Models.LayerExportResult.IsQueued.get -> bool
+Honua.Sdk.Admin.Models.LayerExportResult.JobProgress.get -> Honua.Sdk.Admin.Models.LayerExportJobProgress?
+const Honua.Sdk.Admin.Models.LayerExportFormats.Csv = "csv" -> string!
+const Honua.Sdk.Admin.Models.LayerExportFormats.GeoPackage = "gpkg" -> string!
+const Honua.Sdk.Admin.Models.LayerExportFormats.GeoParquet = "geoparquet" -> string!
+const Honua.Sdk.Admin.Models.LayerExportFormats.Shapefile = "shapefile" -> string!
+const Honua.Sdk.Admin.Models.LayerExportRequest.DefaultMaxDownloadBytes = 268435456 -> long
+override Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportCancelResponse.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportCancelResponse.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportCancelResponse.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportJobProgress.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportJobProgress.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportJobProgress.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportLimits.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportLimits.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportLimits.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportOutcome.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportOutcome.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportOutcome.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportRequest.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportResult.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportResult.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportResult.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportTypedColumn.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportTypedColumn.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportTypedColumn.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetImportValidationIssue.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetImportValidationIssue.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetImportValidationIssue.ToString() -> string!
+override Honua.Sdk.Admin.Models.DatasetJobPollOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.DatasetJobPollOptions.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.DatasetJobPollOptions.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportAcceptedJob.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportAcceptedJob.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportAcceptedJob.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportBoundingBox.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportBoundingBox.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportBoundingBox.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportCancelResponse.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportCancelResponse.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportCancelResponse.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportJobProgress.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportJobProgress.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportJobProgress.ToString() -> string!
+override Honua.Sdk.Admin.Models.LayerExportRequest.Equals(object? obj) -> bool
+override Honua.Sdk.Admin.Models.LayerExportRequest.GetHashCode() -> int
+override Honua.Sdk.Admin.Models.LayerExportRequest.ToString() -> string!
+static Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.operator !=(Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? left, Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportAcceptedJob.operator ==(Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? left, Honua.Sdk.Admin.Models.DatasetImportAcceptedJob? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportCancelResponse.operator !=(Honua.Sdk.Admin.Models.DatasetImportCancelResponse? left, Honua.Sdk.Admin.Models.DatasetImportCancelResponse? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportCancelResponse.operator ==(Honua.Sdk.Admin.Models.DatasetImportCancelResponse? left, Honua.Sdk.Admin.Models.DatasetImportCancelResponse? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.operator !=(Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? left, Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportFormatsResponse.operator ==(Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? left, Honua.Sdk.Admin.Models.DatasetImportFormatsResponse? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportJobProgress.operator !=(Honua.Sdk.Admin.Models.DatasetImportJobProgress? left, Honua.Sdk.Admin.Models.DatasetImportJobProgress? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportJobProgress.operator ==(Honua.Sdk.Admin.Models.DatasetImportJobProgress? left, Honua.Sdk.Admin.Models.DatasetImportJobProgress? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportLimits.operator !=(Honua.Sdk.Admin.Models.DatasetImportLimits? left, Honua.Sdk.Admin.Models.DatasetImportLimits? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportLimits.operator ==(Honua.Sdk.Admin.Models.DatasetImportLimits? left, Honua.Sdk.Admin.Models.DatasetImportLimits? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportOutcome.operator !=(Honua.Sdk.Admin.Models.DatasetImportOutcome? left, Honua.Sdk.Admin.Models.DatasetImportOutcome? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportOutcome.operator ==(Honua.Sdk.Admin.Models.DatasetImportOutcome? left, Honua.Sdk.Admin.Models.DatasetImportOutcome? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportRequest.operator !=(Honua.Sdk.Admin.Models.DatasetImportRequest? left, Honua.Sdk.Admin.Models.DatasetImportRequest? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportRequest.operator ==(Honua.Sdk.Admin.Models.DatasetImportRequest? left, Honua.Sdk.Admin.Models.DatasetImportRequest? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportResult.operator !=(Honua.Sdk.Admin.Models.DatasetImportResult? left, Honua.Sdk.Admin.Models.DatasetImportResult? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportResult.operator ==(Honua.Sdk.Admin.Models.DatasetImportResult? left, Honua.Sdk.Admin.Models.DatasetImportResult? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportTypedColumn.operator !=(Honua.Sdk.Admin.Models.DatasetImportTypedColumn? left, Honua.Sdk.Admin.Models.DatasetImportTypedColumn? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportTypedColumn.operator ==(Honua.Sdk.Admin.Models.DatasetImportTypedColumn? left, Honua.Sdk.Admin.Models.DatasetImportTypedColumn? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportValidationIssue.operator !=(Honua.Sdk.Admin.Models.DatasetImportValidationIssue? left, Honua.Sdk.Admin.Models.DatasetImportValidationIssue? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetImportValidationIssue.operator ==(Honua.Sdk.Admin.Models.DatasetImportValidationIssue? left, Honua.Sdk.Admin.Models.DatasetImportValidationIssue? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetJobPollOptions.Default.get -> Honua.Sdk.Admin.Models.DatasetJobPollOptions!
+static Honua.Sdk.Admin.Models.DatasetJobPollOptions.operator !=(Honua.Sdk.Admin.Models.DatasetJobPollOptions? left, Honua.Sdk.Admin.Models.DatasetJobPollOptions? right) -> bool
+static Honua.Sdk.Admin.Models.DatasetJobPollOptions.operator ==(Honua.Sdk.Admin.Models.DatasetJobPollOptions? left, Honua.Sdk.Admin.Models.DatasetJobPollOptions? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportAcceptedJob.operator !=(Honua.Sdk.Admin.Models.LayerExportAcceptedJob? left, Honua.Sdk.Admin.Models.LayerExportAcceptedJob? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportAcceptedJob.operator ==(Honua.Sdk.Admin.Models.LayerExportAcceptedJob? left, Honua.Sdk.Admin.Models.LayerExportAcceptedJob? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportBoundingBox.operator !=(Honua.Sdk.Admin.Models.LayerExportBoundingBox? left, Honua.Sdk.Admin.Models.LayerExportBoundingBox? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportBoundingBox.operator ==(Honua.Sdk.Admin.Models.LayerExportBoundingBox? left, Honua.Sdk.Admin.Models.LayerExportBoundingBox? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportCancelResponse.operator !=(Honua.Sdk.Admin.Models.LayerExportCancelResponse? left, Honua.Sdk.Admin.Models.LayerExportCancelResponse? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportCancelResponse.operator ==(Honua.Sdk.Admin.Models.LayerExportCancelResponse? left, Honua.Sdk.Admin.Models.LayerExportCancelResponse? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportJobProgress.operator !=(Honua.Sdk.Admin.Models.LayerExportJobProgress? left, Honua.Sdk.Admin.Models.LayerExportJobProgress? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportJobProgress.operator ==(Honua.Sdk.Admin.Models.LayerExportJobProgress? left, Honua.Sdk.Admin.Models.LayerExportJobProgress? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportRequest.operator !=(Honua.Sdk.Admin.Models.LayerExportRequest? left, Honua.Sdk.Admin.Models.LayerExportRequest? right) -> bool
+static Honua.Sdk.Admin.Models.LayerExportRequest.operator ==(Honua.Sdk.Admin.Models.LayerExportRequest? left, Honua.Sdk.Admin.Models.LayerExportRequest? right) -> bool
