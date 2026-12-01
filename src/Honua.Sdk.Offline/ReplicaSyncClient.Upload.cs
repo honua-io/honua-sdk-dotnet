@@ -36,7 +36,7 @@ public sealed partial class ReplicaSyncClient
         };
 
         using var response = await PostAsync(url, parameters, cancellationToken).ConfigureAwait(false);
-        return ReadUploadResult(response.RootElement, request.LayerId, objectId);
+        return ReadUploadResult(response.RootElement, request, objectId);
     }
 
     private static string WriteUpdate(ReplicaUpdateRequest request, long objectId)
@@ -122,9 +122,12 @@ public sealed partial class ReplicaSyncClient
         return element.EnumerateObject().All(property => names.Add(property.Name));
     }
 
-    private static ReplicaUpdateResult ReadUploadResult(JsonElement root, int layerId, long objectId)
+    private static ReplicaUpdateResult ReadUploadResult(JsonElement root, ReplicaUpdateRequest request, long objectId)
     {
         if (!HasUniqueProperties(root) ||
+            !MatchesIfPresent(root, "replicaID", request.ReplicaId) ||
+            !MatchesIfPresent(root, "syncDirection", "upload") ||
+            !IsZeroIfPresent(root, "appliedAdds") || !IsZeroIfPresent(root, "appliedDeletes") ||
             !root.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True ||
             ReadNumber(root, "appliedUpdates") is not long applied)
         {
@@ -142,7 +145,7 @@ public sealed partial class ReplicaSyncClient
         {
             var conflict = conflicts[0];
             if (HasUniqueProperties(conflict) &&
-                ReadNumber(conflict, "layerId") == layerId &&
+                ReadNumber(conflict, "layerId") == request.LayerId &&
                 ReadNumber(conflict, "objectId") == objectId &&
                 conflict.TryGetProperty("applied", out var appliedFlag) && appliedFlag.ValueKind == JsonValueKind.False &&
                 conflict.TryGetProperty("conflictId", out var id) && id.ValueKind == JsonValueKind.String &&
@@ -154,6 +157,13 @@ public sealed partial class ReplicaSyncClient
 
         throw new ReplicaSyncException("Replica upload did not confirm a single applied update or a durable withheld conflict for the submitted feature.");
     }
+
+    private static bool MatchesIfPresent(JsonElement root, string name, string expected) =>
+        !root.TryGetProperty(name, out var property) ||
+        (property.ValueKind == JsonValueKind.String && property.ValueEquals(expected));
+
+    private static bool IsZeroIfPresent(JsonElement root, string name) =>
+        !root.TryGetProperty(name, out _) || ReadNumber(root, name) == 0;
 
     private static long? ReadNumber(JsonElement element, string name)
     {

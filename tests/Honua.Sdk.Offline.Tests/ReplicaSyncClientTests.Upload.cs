@@ -33,7 +33,7 @@ public sealed partial class ReplicaSyncClientTests
             Assert.Equal(2, attributes.EnumerateObject().Count());
             Assert.Equal(3, update.GetProperty("geometry").GetProperty("x").GetInt32());
             calls++;
-            return JsonResponse("""{"success":true,"appliedUpdates":1}""");
+            return JsonResponse("""{"success":true,"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedUpdates":1,"appliedDeletes":0}""");
         });
         IReplicaUpdateClient client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
         using var data = JsonDocument.Parse("""{"name":"Pump 2","OBJECTID":4294967296,"geometry":{"x":3,"y":4}}""");
@@ -104,6 +104,11 @@ public sealed partial class ReplicaSyncClientTests
 
     [Theory]
     [InlineData("""{"success":true}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"replicaID":"other-replica"}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"syncDirection":"download"}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"appliedAdds":1}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"appliedDeletes":1}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"appliedDeletes":"0"}""")]
     [InlineData("""{"success":false,"appliedUpdates":1}""")]
     [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[]}""")]
     [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":18,"objectId":2,"applied":false,"conflictId":"other"}]}""")]
