@@ -10,6 +10,8 @@ using Honua.Sdk.AI.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
+using Xunit;
+
 namespace Honua.Sdk.AI.Tests;
 
 public sealed class HonuaAgentNativeClientTests

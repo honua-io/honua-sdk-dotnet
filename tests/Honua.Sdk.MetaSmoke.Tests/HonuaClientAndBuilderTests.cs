@@ -12,6 +12,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+using Xunit;
+
 namespace Honua.Sdk.MetaSmoke.Tests;
 
 public sealed class HonuaClientAndBuilderTests
