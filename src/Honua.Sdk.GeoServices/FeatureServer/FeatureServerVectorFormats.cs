@@ -13,7 +13,7 @@ public static class FeatureServerVectorFormats
 {
     /// <summary>Vector payload formats supported by FeatureServer typed vector queries.</summary>
     public static IReadOnlyList<VectorPayloadFormat> SupportedFormats { get; } =
-        [VectorPayloadFormat.GeoServicesJson, VectorPayloadFormat.GeoJson];
+        [VectorPayloadFormat.GeoServicesJson, VectorPayloadFormat.GeoJson, VectorPayloadFormat.FlatGeobuf, VectorPayloadFormat.GeoParquet];
 
     /// <summary>
     /// Converts a shared vector format to the FeatureServer query format value.
@@ -24,6 +24,8 @@ public static class FeatureServerVectorFormats
     {
         VectorPayloadFormat.GeoServicesJson => FeatureServerFormat.Json,
         VectorPayloadFormat.GeoJson => FeatureServerFormat.GeoJson,
+        VectorPayloadFormat.FlatGeobuf => FeatureServerFormat.FlatGeobuf,
+        VectorPayloadFormat.GeoParquet => FeatureServerFormat.Parquet,
         VectorPayloadFormat.Gml => throw new NotSupportedException("FeatureServer does not expose GML query output."),
         _ => throw new NotSupportedException($"Vector payload format '{format}' is not supported by FeatureServer.")
     };
@@ -37,10 +39,9 @@ public static class FeatureServerVectorFormats
     {
         null or FeatureServerFormat.Json => VectorPayloadFormat.GeoServicesJson,
         FeatureServerFormat.GeoJson => VectorPayloadFormat.GeoJson,
+        FeatureServerFormat.FlatGeobuf => VectorPayloadFormat.FlatGeobuf,
+        FeatureServerFormat.Parquet => VectorPayloadFormat.GeoParquet,
         FeatureServerFormat.Pbf => throw new NotSupportedException("PBF vector payload parsing is not implemented by this SDK."),
-        FeatureServerFormat.FlatGeobuf => throw new NotSupportedException("FlatGeobuf vector payload parsing is not implemented by this SDK."),
-        FeatureServerFormat.Parquet => throw new NotSupportedException(
-            "GeoParquet payloads are stream-only in this package. Use IHonuaFeatureServerClient.QueryStreamAsync or QueryRawAsync to stream Parquet payloads."),
         FeatureServerFormat.Arrow => throw new NotSupportedException(
             "Arrow IPC payloads are stream-only in this package. Use IHonuaFeatureServerClient.QueryStreamAsync or Honua.Sdk.Arrow QueryArrowBatchesAsync."),
         _ => throw new NotSupportedException($"FeatureServer format '{format}' is not supported by typed vector queries.")

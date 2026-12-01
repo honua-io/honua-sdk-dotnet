@@ -96,6 +96,11 @@ RC_UNAVAILABLE_OPERATIONS: frozenset[str] = frozenset()
 _CLIENT_FRAGMENT_PROFILES: tuple[tuple[str, tuple[str, str]], ...] = (
     (".Wfs.", ("2.0.0", "core")),
     (".Wcs.", ("2.0.1", "WCS 2.0 core")),
+    (".Wms.", ("1.3.0", "OGC WMS 1.3.0/1.1.1")),
+    (".Wmts.", ("1.0.0", "OGC WMTS 1.0.0")),
+    (".PmTiles.", ("3.0", "PMTiles v3 HTTP Range")),
+    (".Zarr.", ("3.0", "Zarr v2/v3 HTTP")),
+    (".Mcp.", ("2025-06-18", "MCP Streamable-HTTP JSON-RPC 2.0")),
     (".Styles.", ("1.0", "OGC API - Styles core")),
     (".Tiles.", ("1.0", "OGC API - Tiles core")),
     (".Streaming.", ("1.0", "Honua Feature Stream WebSocket")),
@@ -105,6 +110,7 @@ _CLIENT_FRAGMENT_PROFILES: tuple[tuple[str, tuple[str, str]], ...] = (
 )
 
 _SURFACE_PROFILES: dict[str, tuple[str, str]] = {
+    "ai": ("2025-06-18", "Honua AI / MCP"),
     "grpc": ("1.0", "protobuf/gRPC"),
     "geoservices": ("11.0", "GeoServices REST"),
     "ogcfeatures": ("1.0", "OGC API - Features core"),
@@ -158,6 +164,20 @@ def _coverages_request_path(
         "GetCollectionAsync": f"/ogc/coverages/collections/{collection}",
         "GetSchemaAsync": f"/ogc/coverages/collections/{collection}/schema",
     }.get(operation["operation"], f"/ogc/coverages/collections/{collection}/coverage")
+
+
+def _extra_protocol_request_path(client: str, service: str) -> str | None:
+    if ".Wms." in client:
+        return f"/ogc/services/{service}/wms"
+    if ".Wmts." in client:
+        return f"/ogc/services/{service}/wmts"
+    if ".PmTiles." in client:
+        return "/api/v1/tiles/pmtiles"
+    if ".Zarr." in client:
+        return "/api/v1/zarr"
+    if ".MapServer." in client:
+        return f"/rest/services/{service}/MapServer"
+    return None
 
 
 def _certification_request_url(
@@ -267,6 +287,8 @@ def _certification_request_url(
             path = f"/ogc/tiles/collections/{collection}/tiles/WebMercatorQuad/0/0/0"
         else:
             return None
+    elif (extra_path := _extra_protocol_request_path(client, service)) is not None:
+        path = extra_path
     elif operation["surface"] == "ogcfeatures":
         path = {
             "GetLandingPageAsync": "/ogc/features",
@@ -292,6 +314,7 @@ def _certification_request_url(
         }.get(method, "/api/v1/admin")
     else:
         prefixes = {
+            "ai": "/mcp",
             "catalogs": "/stac",
             "cog": "/api/v1/cloud-rasters",
             "consoleshare": "/api/v1/console",

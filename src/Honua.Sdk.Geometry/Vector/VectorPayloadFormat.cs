@@ -18,5 +18,11 @@ public enum VectorPayloadFormat
     GeoJson = 2,
 
     /// <summary>GML feature or feature collection payloads.</summary>
-    Gml = 3
+    Gml = 3,
+
+    /// <summary>FlatGeobuf v3 binary feature collection payloads.</summary>
+    FlatGeobuf = 4,
+
+    /// <summary>GeoParquet columnar geospatial feature payloads.</summary>
+    GeoParquet = 5
 }

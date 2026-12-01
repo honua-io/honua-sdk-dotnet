@@ -13,7 +13,7 @@ public static class OgcFeaturesVectorFormats
 {
     /// <summary>Vector payload formats supported by OGC API Features typed vector queries.</summary>
     public static IReadOnlyList<VectorPayloadFormat> SupportedFormats { get; } =
-        [VectorPayloadFormat.GeoJson, VectorPayloadFormat.Gml];
+        [VectorPayloadFormat.GeoJson, VectorPayloadFormat.Gml, VectorPayloadFormat.FlatGeobuf, VectorPayloadFormat.GeoParquet];
 
     /// <summary>
     /// Converts a shared vector format to the OGC API Features format value.
@@ -24,6 +24,8 @@ public static class OgcFeaturesVectorFormats
     {
         VectorPayloadFormat.GeoJson => OgcFeaturesFormat.GeoJson,
         VectorPayloadFormat.Gml => OgcFeaturesFormat.Gml,
+        VectorPayloadFormat.FlatGeobuf => OgcFeaturesFormat.FlatGeobuf,
+        VectorPayloadFormat.GeoParquet => OgcFeaturesFormat.Parquet,
         VectorPayloadFormat.GeoServicesJson => throw new NotSupportedException("OGC API Features does not expose GeoServices JSON item output."),
         _ => throw new NotSupportedException($"Vector payload format '{format}' is not supported by OGC API Features.")
     };
@@ -37,11 +39,10 @@ public static class OgcFeaturesVectorFormats
     {
         null or OgcFeaturesFormat.GeoJson or OgcFeaturesFormat.Json => VectorPayloadFormat.GeoJson,
         OgcFeaturesFormat.Gml => VectorPayloadFormat.Gml,
+        OgcFeaturesFormat.FlatGeobuf => VectorPayloadFormat.FlatGeobuf,
+        OgcFeaturesFormat.Parquet => VectorPayloadFormat.GeoParquet,
         OgcFeaturesFormat.Html => throw new NotSupportedException("HTML item output is not a typed vector payload."),
         OgcFeaturesFormat.Csv => throw new NotSupportedException("CSV vector payload parsing is not implemented by this SDK."),
-        OgcFeaturesFormat.FlatGeobuf => throw new NotSupportedException("FlatGeobuf vector payload parsing is not implemented by this SDK."),
-        OgcFeaturesFormat.Parquet => throw new NotSupportedException(
-            "GeoParquet payloads are stream-only in this SDK. Use IHonuaOgcFeaturesClient.GetItemsStreamAsync(..., OgcFeaturesFormat.Parquet) or GetItemsRawAsync and decode with your chosen Parquet/Arrow reader."),
         OgcFeaturesFormat.Arrow => throw new NotSupportedException(
             "Arrow IPC payloads are stream-only in this SDK. Use IHonuaOgcFeaturesClient.GetItemsStreamAsync(..., OgcFeaturesFormat.Arrow) or GetItemsRawAsync and decode with your chosen Arrow reader."),
         _ => throw new NotSupportedException($"OGC API Features format '{format}' is not supported by typed vector queries.")

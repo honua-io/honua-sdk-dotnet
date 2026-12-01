@@ -31,6 +31,9 @@
 *REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerToken.set -> void
 *REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>?
 *REMOVED*Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions.BearerTokenProvider.set -> void
+Honua.Sdk.GeoServices.Extensions.MapServerServiceCollectionExtensions
+Honua.Sdk.GeoServices.Extensions.VectorTileServerServiceCollectionExtensions
+Honua.Sdk.GeoServices.Extensions.VersionManagementServiceCollectionExtensions
 Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient.QueryH3Async(string! serviceId, int layerId, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerQueryResponse!>!
 Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient.QueryH3Async(string! serviceId, int layerId, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerQueryResponse!>!
 Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params
@@ -55,6 +58,308 @@ Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.RoutingOriginDestinationLaye
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.RoutingOriginDestinationLayerName.set -> void
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.StaticMapMaxResponseBytes.get -> long
 Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions.StaticMapMaxResponseBytes.set -> void
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient.ExportMapAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerExportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerExportResult!>!
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient.FindAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerFindRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerFindResponse!>!
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient.GetLegendAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse!>!
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient.GetServiceInfoAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo!>!
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient.GetTileAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerTileRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerTileResult!>!
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient.HonuaMapServerClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions? options = null) -> void
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient.HonuaMapServerClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions!>! options) -> void
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient.IdentifyAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse!>!
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions.HonuaMapServerClientOptions() -> void
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions.MaxImageBytes.get -> long
+Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions.MaxImageBytes.set -> void
+Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient
+Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.ExportMapAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerExportRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerExportResult!>!
+Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.FindAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerFindRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerFindResponse!>!
+Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.GetLegendAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse!>!
+Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.GetServiceInfoAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo!>!
+Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.GetTileAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerTileRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerTileResult!>!
+Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient.IdentifyAsync(string! serviceId, Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse!>!
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata!
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Equals(Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Extent.get -> Honua.Sdk.GeoServices.MapServer.MapServerExtent?
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Extent.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Height.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Height.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Href.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Href.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.MapServerExportImageMetadata() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Scale.get -> double?
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Scale.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Width.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Width.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerExportRequest!
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.BackgroundColor.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.BackgroundColor.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.BoundingBox.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.BoundingBox.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.BoundingBoxCrs.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.BoundingBoxCrs.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Dpi.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Dpi.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Equals(Honua.Sdk.GeoServices.MapServer.MapServerExportRequest? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Height.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Height.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.ImageCrs.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.ImageCrs.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.ImageFormat.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.ImageFormat.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Layers.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Layers.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.MapServerExportRequest() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.ResponseFormat.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.ResponseFormat.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Transparent.get -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Transparent.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Width.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Width.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerExportResult!
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.ContentType.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.ContentType.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.Equals(Honua.Sdk.GeoServices.MapServer.MapServerExportResult? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.ImageBytes.get -> byte[]!
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.ImageBytes.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.MapServerExportResult() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.Metadata.get -> Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata?
+Honua.Sdk.GeoServices.MapServer.MapServerExportResult.Metadata.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExtent
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerExtent!
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.Equals(Honua.Sdk.GeoServices.MapServer.MapServerExtent? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.MapServerExtent() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.SpatialReference.get -> Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference?
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.SpatialReference.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.XMax.get -> double
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.XMax.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.XMin.get -> double
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.XMin.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.YMax.get -> double
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.YMax.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.YMin.get -> double
+Honua.Sdk.GeoServices.MapServer.MapServerExtent.YMin.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerFindRequest!
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.Contains.get -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.Contains.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.Equals(Honua.Sdk.GeoServices.MapServer.MapServerFindRequest? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.IncludeGeometry.get -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.IncludeGeometry.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.LayerDefinitions.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.LayerDefinitions.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.LayerIds.get -> System.Collections.Generic.IReadOnlyList<int>!
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.LayerIds.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.MapServerFindRequest() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.OutputCrs.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.OutputCrs.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.SearchFields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.SearchFields.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.SearchText.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.SearchText.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResponse
+Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerFindResponse!
+Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.Equals(Honua.Sdk.GeoServices.MapServer.MapServerFindResponse? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.MapServerFindResponse() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.Results.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem!>!
+Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.Results.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem!
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.Attributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.Attributes.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.DisplayFieldName.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.DisplayFieldName.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.Equals(Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.FoundFieldName.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.FoundFieldName.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.Geometry.get -> System.Text.Json.JsonElement?
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.Geometry.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.GeometryType.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.GeometryType.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.LayerId.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.LayerId.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.LayerName.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.LayerName.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.MapServerFindResultItem() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.Value.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.Value.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest!
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Crs.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Crs.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Equals(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Geometry.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Geometry.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.GeometryType.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.GeometryType.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.ImageDisplay.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.ImageDisplay.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.IncludeGeometry.get -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.IncludeGeometry.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.LayerDefinitions.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.LayerDefinitions.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Layers.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Layers.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.MapExtent.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.MapExtent.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.MapServerIdentifyRequest() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Tolerance.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Tolerance.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse!
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.Equals(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.MapServerIdentifyResponse() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.Results.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem!>!
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.Results.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem!
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.Attributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.Attributes.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.DisplayFieldName.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.DisplayFieldName.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.Equals(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.Geometry.get -> System.Text.Json.JsonElement?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.Geometry.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.GeometryType.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.GeometryType.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.LayerId.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.LayerId.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.LayerName.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.LayerName.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.MapServerIdentifyResultItem() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.Value.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.Value.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary!
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.DefaultVisibility.get -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.DefaultVisibility.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.Equals(Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.Id.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.Id.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.MapServerLayerSummary() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.MaxScale.get -> double?
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.MaxScale.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.MinScale.get -> double?
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.MinScale.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.Name.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.Name.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.ParentLayerId.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.ParentLayerId.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry!
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.ContentType.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.ContentType.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Equals(Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Height.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Height.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.ImageData.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.ImageData.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Label.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Label.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.MapServerLegendEntry() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Values.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Values.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Width.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Width.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer!
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.Equals(Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.LayerId.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.LayerId.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.LayerName.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.LayerName.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.LayerType.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.LayerType.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.Legend.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry!>!
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.Legend.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.MapServerLegendLayer() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.MaxScale.get -> double?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.MaxScale.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.MinScale.get -> double?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.MinScale.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest
+Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest!
+Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.DynamicLayers.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.DynamicLayers.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.Equals(Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.MapServerLegendRequest() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.Size.get -> int?
+Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.Size.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse
+Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse!
+Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.Equals(Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.Layers.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer!>!
+Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.Layers.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.MapServerLegendResponse() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo!
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Capabilities.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Capabilities.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.CopyrightText.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.CopyrightText.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Description.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Description.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Equals(Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.FullExtent.get -> Honua.Sdk.GeoServices.MapServer.MapServerExtent?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.FullExtent.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.InitialExtent.get -> Honua.Sdk.GeoServices.MapServer.MapServerExtent?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.InitialExtent.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Layers.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary!>!
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Layers.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MapName.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MapName.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MapServerServiceInfo() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MaxImageHeight.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MaxImageHeight.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MaxImageWidth.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MaxImageWidth.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MaxRecordCount.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.MaxRecordCount.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.ServiceDescription.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.ServiceDescription.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.SingleFusedMapCache.get -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.SingleFusedMapCache.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.SpatialReference.get -> Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.SpatialReference.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.SupportedImageFormatTypes.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.SupportedImageFormatTypes.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.SupportsDynamicLayers.get -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.SupportsDynamicLayers.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Units.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Units.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference!
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.Equals(Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.LatestWkid.get -> int?
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.LatestWkid.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.MapServerSpatialReference() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.Wkid.get -> int?
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.Wkid.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.Wkt.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.Wkt.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerTileRequest!
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.Equals(Honua.Sdk.GeoServices.MapServer.MapServerTileRequest? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.MapServerTileRequest() -> void
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.X.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.X.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.Y.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.Y.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.Z.get -> int
+Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.Z.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.<Clone>$() -> Honua.Sdk.GeoServices.MapServer.MapServerTileResult!
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.ContentType.get -> string!
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.ContentType.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.Data.get -> byte[]!
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.Data.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.ETag.get -> string?
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.ETag.init -> void
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.Equals(Honua.Sdk.GeoServices.MapServer.MapServerTileResult? other) -> bool
+Honua.Sdk.GeoServices.MapServer.MapServerTileResult.MapServerTileResult() -> void
 Honua.Sdk.GeoServices.Printing.HonuaPrintingClient
 Honua.Sdk.GeoServices.Printing.HonuaPrintingClient.DownloadOutputFileAsync(System.Uri! outputUrl, long? maxResponseBytes = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Printing.PrintOutputFile!>!
 Honua.Sdk.GeoServices.Printing.HonuaPrintingClient.ExportMapAsync(Honua.Sdk.GeoServices.Printing.PrintMapRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.Printing.PrintExportResult!>!
@@ -415,173 +720,6 @@ Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.ServiceId.init -> void
 Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.StaticMapRequest() -> void
 Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.Width.get -> int
 Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.Width.init -> void
-Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions
-const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MaxKRingDistance = 20 -> int
-const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MaxResolution = 15 -> int
-const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MinResolution = 0 -> int
-const Honua.Sdk.GeoServices.Printing.HonuaPrintingClient.DefaultMaxResponseBytes = 67108864 -> long
-const Honua.Sdk.GeoServices.Printing.HonuaPrintingClient.DefaultServiceId = "Utilities/PrintingTools" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Cancelled = "esriJobCancelled" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Executing = "esriJobExecuting" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Failed = "esriJobFailed" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Submitted = "esriJobSubmitted" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Succeeded = "esriJobSucceeded" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.A3Landscape = "A3 Landscape" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.A3Portrait = "A3 Portrait" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.A4Landscape = "A4 Landscape" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.A4Portrait = "A4 Portrait" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.LetterAnsiALandscape = "Letter ANSI A Landscape" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.LetterAnsiAPortrait = "Letter ANSI A Portrait" -> string!
-const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.MapOnly = "MAP_ONLY" -> string!
-const Honua.Sdk.GeoServices.StaticMap.HonuaStaticMapClient.DefaultMaxResponseBytes = 33554432 -> long
-const Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.DefaultHeight = 400 -> int
-const Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.DefaultWidth = 600 -> int
-override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.GetHashCode() -> int
-override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintExportOptions.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintExportOptions.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintExportOptions.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintExportResult.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintExportResult.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintExportResult.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintJobMessage.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintJobMessage.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintJobMessage.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintJobStatus.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintJobStatus.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintJobStatus.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintJobSubmission.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintJobSubmission.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintJobSubmission.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintMapDefinition.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintMapDefinition.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintMapDefinition.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintMapExtent.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintMapExtent.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintMapExtent.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintMapOptions.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintMapOptions.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintMapOptions.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintMapRequest.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintMapRequest.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintMapRequest.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintOutputParameter.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintOutputParameter.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintOutputParameter.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintServiceInfo.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintServiceInfo.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintServiceInfo.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.ToString() -> string!
-override Honua.Sdk.GeoServices.Printing.PrintSpatialReference.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.Printing.PrintSpatialReference.GetHashCode() -> int
-override Honua.Sdk.GeoServices.Printing.PrintSpatialReference.ToString() -> string!
-override Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.GetHashCode() -> int
-override Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.GetHashCode() -> int
-override Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.GetHashCode() -> int
-override Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.GetHashCode() -> int
-override Honua.Sdk.GeoServices.StaticMap.StaticMapPath.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.StaticMap.StaticMapPath.GetHashCode() -> int
-override Honua.Sdk.GeoServices.StaticMap.StaticMapPath.ToString() -> string!
-override Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.Equals(object? obj) -> bool
-override Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.GetHashCode() -> int
-override Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.ToString() -> string!
-static Honua.Sdk.GeoServices.Extensions.ServiceCollectionExtensions.AddHonuaPrinting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Honua.Sdk.GeoServices.Extensions.ServiceCollectionExtensions.AddHonuaStaticMap(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.operator !=(Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? left, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? right) -> bool
-static Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.operator ==(Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? left, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintExportOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintExportOptions? left, Honua.Sdk.GeoServices.Printing.PrintExportOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintExportOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintExportOptions? left, Honua.Sdk.GeoServices.Printing.PrintExportOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintExportResult.operator !=(Honua.Sdk.GeoServices.Printing.PrintExportResult? left, Honua.Sdk.GeoServices.Printing.PrintExportResult? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintExportResult.operator ==(Honua.Sdk.GeoServices.Printing.PrintExportResult? left, Honua.Sdk.GeoServices.Printing.PrintExportResult? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintJobMessage.operator !=(Honua.Sdk.GeoServices.Printing.PrintJobMessage? left, Honua.Sdk.GeoServices.Printing.PrintJobMessage? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintJobMessage.operator ==(Honua.Sdk.GeoServices.Printing.PrintJobMessage? left, Honua.Sdk.GeoServices.Printing.PrintJobMessage? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintJobPollOptions? left, Honua.Sdk.GeoServices.Printing.PrintJobPollOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintJobPollOptions? left, Honua.Sdk.GeoServices.Printing.PrintJobPollOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintJobStatus.operator !=(Honua.Sdk.GeoServices.Printing.PrintJobStatus? left, Honua.Sdk.GeoServices.Printing.PrintJobStatus? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintJobStatus.operator ==(Honua.Sdk.GeoServices.Printing.PrintJobStatus? left, Honua.Sdk.GeoServices.Printing.PrintJobStatus? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintJobSubmission.operator !=(Honua.Sdk.GeoServices.Printing.PrintJobSubmission? left, Honua.Sdk.GeoServices.Printing.PrintJobSubmission? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintJobSubmission.operator ==(Honua.Sdk.GeoServices.Printing.PrintJobSubmission? left, Honua.Sdk.GeoServices.Printing.PrintJobSubmission? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.operator !=(Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo? left, Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.operator ==(Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo? left, Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintLayoutOptions? left, Honua.Sdk.GeoServices.Printing.PrintLayoutOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintLayoutOptions? left, Honua.Sdk.GeoServices.Printing.PrintLayoutOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.operator !=(Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo? left, Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.operator ==(Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo? left, Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions? left, Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions? left, Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintMapDefinition.operator !=(Honua.Sdk.GeoServices.Printing.PrintMapDefinition? left, Honua.Sdk.GeoServices.Printing.PrintMapDefinition? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintMapDefinition.operator ==(Honua.Sdk.GeoServices.Printing.PrintMapDefinition? left, Honua.Sdk.GeoServices.Printing.PrintMapDefinition? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintMapExtent.operator !=(Honua.Sdk.GeoServices.Printing.PrintMapExtent? left, Honua.Sdk.GeoServices.Printing.PrintMapExtent? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintMapExtent.operator ==(Honua.Sdk.GeoServices.Printing.PrintMapExtent? left, Honua.Sdk.GeoServices.Printing.PrintMapExtent? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintMapOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintMapOptions? left, Honua.Sdk.GeoServices.Printing.PrintMapOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintMapOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintMapOptions? left, Honua.Sdk.GeoServices.Printing.PrintMapOptions? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintMapRequest.operator !=(Honua.Sdk.GeoServices.Printing.PrintMapRequest? left, Honua.Sdk.GeoServices.Printing.PrintMapRequest? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintMapRequest.operator ==(Honua.Sdk.GeoServices.Printing.PrintMapRequest? left, Honua.Sdk.GeoServices.Printing.PrintMapRequest? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.operator !=(Honua.Sdk.GeoServices.Printing.PrintOperationalLayer? left, Honua.Sdk.GeoServices.Printing.PrintOperationalLayer? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.operator ==(Honua.Sdk.GeoServices.Printing.PrintOperationalLayer? left, Honua.Sdk.GeoServices.Printing.PrintOperationalLayer? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintOutputParameter.operator !=(Honua.Sdk.GeoServices.Printing.PrintOutputParameter? left, Honua.Sdk.GeoServices.Printing.PrintOutputParameter? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintOutputParameter.operator ==(Honua.Sdk.GeoServices.Printing.PrintOutputParameter? left, Honua.Sdk.GeoServices.Printing.PrintOutputParameter? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintServiceInfo.operator !=(Honua.Sdk.GeoServices.Printing.PrintServiceInfo? left, Honua.Sdk.GeoServices.Printing.PrintServiceInfo? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintServiceInfo.operator ==(Honua.Sdk.GeoServices.Printing.PrintServiceInfo? left, Honua.Sdk.GeoServices.Printing.PrintServiceInfo? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.operator !=(Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo? left, Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.operator ==(Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo? left, Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintSpatialReference.operator !=(Honua.Sdk.GeoServices.Printing.PrintSpatialReference? left, Honua.Sdk.GeoServices.Printing.PrintSpatialReference? right) -> bool
-static Honua.Sdk.GeoServices.Printing.PrintSpatialReference.operator ==(Honua.Sdk.GeoServices.Printing.PrintSpatialReference? left, Honua.Sdk.GeoServices.Printing.PrintSpatialReference? right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapBounds left, Honua.Sdk.GeoServices.StaticMap.StaticMapBounds right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapBounds left, Honua.Sdk.GeoServices.StaticMap.StaticMapBounds right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapCenter left, Honua.Sdk.GeoServices.StaticMap.StaticMapCenter right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapCenter left, Honua.Sdk.GeoServices.StaticMap.StaticMapCenter right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate left, Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate left, Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapMarker left, Honua.Sdk.GeoServices.StaticMap.StaticMapMarker right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapMarker left, Honua.Sdk.GeoServices.StaticMap.StaticMapMarker right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapPath.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapPath? left, Honua.Sdk.GeoServices.StaticMap.StaticMapPath? right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapPath.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapPath? left, Honua.Sdk.GeoServices.StaticMap.StaticMapPath? right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapRequest? left, Honua.Sdk.GeoServices.StaticMap.StaticMapRequest? right) -> bool
-static Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapRequest? left, Honua.Sdk.GeoServices.StaticMap.StaticMapRequest? right) -> bool
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaFeatureServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaFeatureServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaGeometryServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaGeometryServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaImageServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaImageServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaPortal(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaPortal(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaRouting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaRouting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static readonly Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.DefaultPollInterval -> System.TimeSpan
-static readonly Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.DefaultTimeout -> System.TimeSpan
-~override Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.Equals(object obj) -> bool
-~override Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.ToString() -> string
-~override Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.Equals(object obj) -> bool
-~override Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.ToString() -> string
-~override Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.Equals(object obj) -> bool
-~override Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.ToString() -> string
-~override Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.Equals(object obj) -> bool
-~override Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.ToString() -> string
-Honua.Sdk.GeoServices.Extensions.VectorTileServerServiceCollectionExtensions
-Honua.Sdk.GeoServices.Extensions.VersionManagementServiceCollectionExtensions
 Honua.Sdk.GeoServices.VectorTileServer.HonuaVectorTileServerClient
 Honua.Sdk.GeoServices.VectorTileServer.HonuaVectorTileServerClient.GetFontGlyphsAsync(string! serviceId, Honua.Sdk.GeoServices.VectorTileServer.VectorTileFontRangeRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VectorTileServer.VectorTileBinaryResource!>!
 Honua.Sdk.GeoServices.VectorTileServer.HonuaVectorTileServerClient.GetRootStyleJsonAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
@@ -769,11 +907,13 @@ Honua.Sdk.GeoServices.VersionManagement.CreateVersionResponse.Success.init -> vo
 Honua.Sdk.GeoServices.VersionManagement.CreateVersionResponse.VersionInfo.get -> Honua.Sdk.GeoServices.VersionManagement.VersionInfo!
 Honua.Sdk.GeoServices.VersionManagement.CreateVersionResponse.VersionInfo.init -> void
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient
+Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.AlterVersionAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.AlterVersionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.BeginEditSessionAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionEditSession!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.BeginReadSessionAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionReadSession!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.CreateVersionAsync(string! serviceId, Honua.Sdk.GeoServices.VersionManagement.CreateVersionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.CreateVersionResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.DeleteVersionAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.DeleteVersionByNameAsync(string! serviceId, string! versionName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
+Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.GetJobStatusAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.GetServiceInfoAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionManagementServiceInfo!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.GetVersionAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionInfo!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.GetVersionInfosAsync(string! serviceId, string? ownerFilter = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionInfosResponse!>!
@@ -781,26 +921,34 @@ Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.HonuaVersio
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.InspectConflictsAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.InspectConflictsResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.ListVersionsAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionListResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.PostAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.PostVersionResponse!>!
+Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.ReconcileAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionResponse!>!
+Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.ResolveConflictsAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution!>! resolutions, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.ResolveConflictsResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.StartEditingAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.StartPostJobAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.StartReadingAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
+Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.StartReconcileJobAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.StopEditingAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.StopReadingAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient
+Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.AlterVersionAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.AlterVersionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.BeginEditSessionAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionEditSession!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.BeginReadSessionAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionReadSession!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.CreateVersionAsync(string! serviceId, Honua.Sdk.GeoServices.VersionManagement.CreateVersionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.CreateVersionResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.DeleteVersionAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.DeleteVersionByNameAsync(string! serviceId, string! versionName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
+Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.GetJobStatusAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.GetServiceInfoAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionManagementServiceInfo!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.GetVersionAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionInfo!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.GetVersionInfosAsync(string! serviceId, string? ownerFilter = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionInfosResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.InspectConflictsAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.InspectConflictsResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ListVersionsAsync(string! serviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionListResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.PostAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.PostVersionResponse!>!
+Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ReconcileAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionResponse!>!
+Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ResolveConflictsAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution!>! resolutions, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.ResolveConflictsResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StartEditingAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StartPostJobAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StartReadingAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
+Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StartReconcileJobAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StopEditingAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StopReadingAsync(string! serviceId, string! versionGuid, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
 Honua.Sdk.GeoServices.VersionManagement.InspectConflictsResponse
@@ -1050,7 +1198,165 @@ Honua.Sdk.GeoServices.VersionManagement.VersionReconcilePolicy.DefaultWins = 3 -
 Honua.Sdk.GeoServices.VersionManagement.VersionReconcilePolicy.LastWriteWins = 1 -> Honua.Sdk.GeoServices.VersionManagement.VersionReconcilePolicy
 Honua.Sdk.GeoServices.VersionManagement.VersionReconcilePolicy.None = 0 -> Honua.Sdk.GeoServices.VersionManagement.VersionReconcilePolicy
 Honua.Sdk.GeoServices.VersionManagement.VersionReconcilePolicy.VersionWins = 2 -> Honua.Sdk.GeoServices.VersionManagement.VersionReconcilePolicy
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget.Deconstruct(out string! ServiceId, out string! VersionGuid) -> void
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget.Equals(Honua.Sdk.GeoServices.VersionManagement.VersionTarget other) -> bool
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget.ServiceId.get -> string!
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget.ServiceId.init -> void
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget.VersionGuid.get -> string!
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget.VersionGuid.init -> void
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget.VersionTarget() -> void
+Honua.Sdk.GeoServices.VersionManagement.VersionTarget.VersionTarget(string! ServiceId, string! VersionGuid) -> void
+Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions
+const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MaxKRingDistance = 20 -> int
+const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MaxResolution = 15 -> int
+const Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.MinResolution = 0 -> int
+const Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions.DefaultMaxImageBytes = 33554432 -> long
+const Honua.Sdk.GeoServices.Printing.HonuaPrintingClient.DefaultMaxResponseBytes = 67108864 -> long
+const Honua.Sdk.GeoServices.Printing.HonuaPrintingClient.DefaultServiceId = "Utilities/PrintingTools" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Cancelled = "esriJobCancelled" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Executing = "esriJobExecuting" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Failed = "esriJobFailed" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Submitted = "esriJobSubmitted" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintJobStatuses.Succeeded = "esriJobSucceeded" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.A3Landscape = "A3 Landscape" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.A3Portrait = "A3 Portrait" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.A4Landscape = "A4 Landscape" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.A4Portrait = "A4 Portrait" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.LetterAnsiALandscape = "Letter ANSI A Landscape" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.LetterAnsiAPortrait = "Letter ANSI A Portrait" -> string!
+const Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates.MapOnly = "MAP_ONLY" -> string!
+const Honua.Sdk.GeoServices.StaticMap.HonuaStaticMapClient.DefaultMaxResponseBytes = 33554432 -> long
+const Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.DefaultHeight = 400 -> int
+const Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.DefaultWidth = 600 -> int
 const Honua.Sdk.GeoServices.VectorTileServer.HonuaVectorTileServerClient.DefaultMaxPayloadBytes = 16777216 -> long
+override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.GetHashCode() -> int
+override Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerExportResult.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerExportResult.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerExportResult.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerExtent.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerExtent.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerExtent.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.ToString() -> string!
+override Honua.Sdk.GeoServices.MapServer.MapServerTileResult.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.MapServer.MapServerTileResult.GetHashCode() -> int
+override Honua.Sdk.GeoServices.MapServer.MapServerTileResult.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintExportOptions.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintExportOptions.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintExportOptions.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintExportResult.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintExportResult.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintExportResult.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintJobMessage.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintJobMessage.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintJobMessage.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintJobStatus.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintJobStatus.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintJobStatus.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintJobSubmission.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintJobSubmission.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintJobSubmission.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintMapDefinition.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintMapDefinition.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintMapDefinition.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintMapExtent.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintMapExtent.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintMapExtent.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintMapOptions.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintMapOptions.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintMapOptions.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintMapRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintMapRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintMapRequest.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintOutputParameter.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintOutputParameter.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintOutputParameter.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintServiceInfo.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintServiceInfo.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintServiceInfo.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.ToString() -> string!
+override Honua.Sdk.GeoServices.Printing.PrintSpatialReference.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.Printing.PrintSpatialReference.GetHashCode() -> int
+override Honua.Sdk.GeoServices.Printing.PrintSpatialReference.ToString() -> string!
+override Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.GetHashCode() -> int
+override Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.GetHashCode() -> int
+override Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.GetHashCode() -> int
+override Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.GetHashCode() -> int
+override Honua.Sdk.GeoServices.StaticMap.StaticMapPath.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.StaticMap.StaticMapPath.GetHashCode() -> int
+override Honua.Sdk.GeoServices.StaticMap.StaticMapPath.ToString() -> string!
+override Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.Equals(object? obj) -> bool
+override Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.GetHashCode() -> int
+override Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.ToString() -> string!
 override Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates.GetHashCode() -> int
 override Honua.Sdk.GeoServices.VectorTileServer.VectorTileFontRangeRequest.Equals(object? obj) -> bool
 override Honua.Sdk.GeoServices.VectorTileServer.VectorTileFontRangeRequest.GetHashCode() -> int
@@ -1070,8 +1376,102 @@ override Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest.ToStrin
 override Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution.Equals(object? obj) -> bool
 override Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution.GetHashCode() -> int
 override Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution.ToString() -> string!
+override Honua.Sdk.GeoServices.VersionManagement.VersionTarget.GetHashCode() -> int
+static Honua.Sdk.GeoServices.Extensions.MapServerServiceCollectionExtensions.AddHonuaMapServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.GeoServices.Extensions.ServiceCollectionExtensions.AddHonuaPrinting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.GeoServices.Extensions.ServiceCollectionExtensions.AddHonuaStaticMap(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.GeoServices.Extensions.VectorTileServerServiceCollectionExtensions.AddHonuaVectorTileServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Honua.Sdk.GeoServices.Extensions.VersionManagementServiceCollectionExtensions.AddHonuaVersionManagement(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.operator !=(Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? left, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? right) -> bool
+static Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params.operator ==(Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? left, Honua.Sdk.GeoServices.FeatureServer.Models.FeatureServerH3Params? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata? left, Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata? left, Honua.Sdk.GeoServices.MapServer.MapServerExportImageMetadata? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerExportRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerExportRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerExportRequest.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerExportRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerExportRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerExportResult.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerExportResult? left, Honua.Sdk.GeoServices.MapServer.MapServerExportResult? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerExportResult.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerExportResult? left, Honua.Sdk.GeoServices.MapServer.MapServerExportResult? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerExtent.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerExtent? left, Honua.Sdk.GeoServices.MapServer.MapServerExtent? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerExtent.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerExtent? left, Honua.Sdk.GeoServices.MapServer.MapServerExtent? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerFindRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerFindRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerFindRequest.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerFindRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerFindRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerFindResponse? left, Honua.Sdk.GeoServices.MapServer.MapServerFindResponse? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerFindResponse.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerFindResponse? left, Honua.Sdk.GeoServices.MapServer.MapServerFindResponse? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem? left, Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem? left, Honua.Sdk.GeoServices.MapServer.MapServerFindResultItem? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerIdentifyRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse? left, Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse? left, Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResponse? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem? left, Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem? left, Honua.Sdk.GeoServices.MapServer.MapServerIdentifyResultItem? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary? left, Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary? left, Honua.Sdk.GeoServices.MapServer.MapServerLayerSummary? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry? left, Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry? left, Honua.Sdk.GeoServices.MapServer.MapServerLegendEntry? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer? left, Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer? left, Honua.Sdk.GeoServices.MapServer.MapServerLegendLayer? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerLegendRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse? left, Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse? left, Honua.Sdk.GeoServices.MapServer.MapServerLegendResponse? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo? left, Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo? left, Honua.Sdk.GeoServices.MapServer.MapServerServiceInfo? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference? left, Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference? left, Honua.Sdk.GeoServices.MapServer.MapServerSpatialReference? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerTileRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerTileRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerTileRequest.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerTileRequest? left, Honua.Sdk.GeoServices.MapServer.MapServerTileRequest? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerTileResult.operator !=(Honua.Sdk.GeoServices.MapServer.MapServerTileResult? left, Honua.Sdk.GeoServices.MapServer.MapServerTileResult? right) -> bool
+static Honua.Sdk.GeoServices.MapServer.MapServerTileResult.operator ==(Honua.Sdk.GeoServices.MapServer.MapServerTileResult? left, Honua.Sdk.GeoServices.MapServer.MapServerTileResult? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintExportOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintExportOptions? left, Honua.Sdk.GeoServices.Printing.PrintExportOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintExportOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintExportOptions? left, Honua.Sdk.GeoServices.Printing.PrintExportOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintExportResult.operator !=(Honua.Sdk.GeoServices.Printing.PrintExportResult? left, Honua.Sdk.GeoServices.Printing.PrintExportResult? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintExportResult.operator ==(Honua.Sdk.GeoServices.Printing.PrintExportResult? left, Honua.Sdk.GeoServices.Printing.PrintExportResult? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintJobMessage.operator !=(Honua.Sdk.GeoServices.Printing.PrintJobMessage? left, Honua.Sdk.GeoServices.Printing.PrintJobMessage? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintJobMessage.operator ==(Honua.Sdk.GeoServices.Printing.PrintJobMessage? left, Honua.Sdk.GeoServices.Printing.PrintJobMessage? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintJobPollOptions? left, Honua.Sdk.GeoServices.Printing.PrintJobPollOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintJobPollOptions? left, Honua.Sdk.GeoServices.Printing.PrintJobPollOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintJobStatus.operator !=(Honua.Sdk.GeoServices.Printing.PrintJobStatus? left, Honua.Sdk.GeoServices.Printing.PrintJobStatus? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintJobStatus.operator ==(Honua.Sdk.GeoServices.Printing.PrintJobStatus? left, Honua.Sdk.GeoServices.Printing.PrintJobStatus? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintJobSubmission.operator !=(Honua.Sdk.GeoServices.Printing.PrintJobSubmission? left, Honua.Sdk.GeoServices.Printing.PrintJobSubmission? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintJobSubmission.operator ==(Honua.Sdk.GeoServices.Printing.PrintJobSubmission? left, Honua.Sdk.GeoServices.Printing.PrintJobSubmission? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.operator !=(Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo? left, Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo.operator ==(Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo? left, Honua.Sdk.GeoServices.Printing.PrintLayoutElementInfo? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintLayoutOptions? left, Honua.Sdk.GeoServices.Printing.PrintLayoutOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintLayoutOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintLayoutOptions? left, Honua.Sdk.GeoServices.Printing.PrintLayoutOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.operator !=(Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo? left, Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo.operator ==(Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo? left, Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateInfo? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions? left, Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions? left, Honua.Sdk.GeoServices.Printing.PrintLayoutTemplateOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintMapDefinition.operator !=(Honua.Sdk.GeoServices.Printing.PrintMapDefinition? left, Honua.Sdk.GeoServices.Printing.PrintMapDefinition? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintMapDefinition.operator ==(Honua.Sdk.GeoServices.Printing.PrintMapDefinition? left, Honua.Sdk.GeoServices.Printing.PrintMapDefinition? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintMapExtent.operator !=(Honua.Sdk.GeoServices.Printing.PrintMapExtent? left, Honua.Sdk.GeoServices.Printing.PrintMapExtent? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintMapExtent.operator ==(Honua.Sdk.GeoServices.Printing.PrintMapExtent? left, Honua.Sdk.GeoServices.Printing.PrintMapExtent? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintMapOptions.operator !=(Honua.Sdk.GeoServices.Printing.PrintMapOptions? left, Honua.Sdk.GeoServices.Printing.PrintMapOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintMapOptions.operator ==(Honua.Sdk.GeoServices.Printing.PrintMapOptions? left, Honua.Sdk.GeoServices.Printing.PrintMapOptions? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintMapRequest.operator !=(Honua.Sdk.GeoServices.Printing.PrintMapRequest? left, Honua.Sdk.GeoServices.Printing.PrintMapRequest? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintMapRequest.operator ==(Honua.Sdk.GeoServices.Printing.PrintMapRequest? left, Honua.Sdk.GeoServices.Printing.PrintMapRequest? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.operator !=(Honua.Sdk.GeoServices.Printing.PrintOperationalLayer? left, Honua.Sdk.GeoServices.Printing.PrintOperationalLayer? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintOperationalLayer.operator ==(Honua.Sdk.GeoServices.Printing.PrintOperationalLayer? left, Honua.Sdk.GeoServices.Printing.PrintOperationalLayer? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintOutputParameter.operator !=(Honua.Sdk.GeoServices.Printing.PrintOutputParameter? left, Honua.Sdk.GeoServices.Printing.PrintOutputParameter? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintOutputParameter.operator ==(Honua.Sdk.GeoServices.Printing.PrintOutputParameter? left, Honua.Sdk.GeoServices.Printing.PrintOutputParameter? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintServiceInfo.operator !=(Honua.Sdk.GeoServices.Printing.PrintServiceInfo? left, Honua.Sdk.GeoServices.Printing.PrintServiceInfo? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintServiceInfo.operator ==(Honua.Sdk.GeoServices.Printing.PrintServiceInfo? left, Honua.Sdk.GeoServices.Printing.PrintServiceInfo? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.operator !=(Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo? left, Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo.operator ==(Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo? left, Honua.Sdk.GeoServices.Printing.PrintServiceParameterInfo? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintSpatialReference.operator !=(Honua.Sdk.GeoServices.Printing.PrintSpatialReference? left, Honua.Sdk.GeoServices.Printing.PrintSpatialReference? right) -> bool
+static Honua.Sdk.GeoServices.Printing.PrintSpatialReference.operator ==(Honua.Sdk.GeoServices.Printing.PrintSpatialReference? left, Honua.Sdk.GeoServices.Printing.PrintSpatialReference? right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapBounds left, Honua.Sdk.GeoServices.StaticMap.StaticMapBounds right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapBounds left, Honua.Sdk.GeoServices.StaticMap.StaticMapBounds right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapCenter left, Honua.Sdk.GeoServices.StaticMap.StaticMapCenter right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapCenter left, Honua.Sdk.GeoServices.StaticMap.StaticMapCenter right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate left, Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate left, Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapMarker left, Honua.Sdk.GeoServices.StaticMap.StaticMapMarker right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapMarker left, Honua.Sdk.GeoServices.StaticMap.StaticMapMarker right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapPath.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapPath? left, Honua.Sdk.GeoServices.StaticMap.StaticMapPath? right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapPath.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapPath? left, Honua.Sdk.GeoServices.StaticMap.StaticMapPath? right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.operator !=(Honua.Sdk.GeoServices.StaticMap.StaticMapRequest? left, Honua.Sdk.GeoServices.StaticMap.StaticMapRequest? right) -> bool
+static Honua.Sdk.GeoServices.StaticMap.StaticMapRequest.operator ==(Honua.Sdk.GeoServices.StaticMap.StaticMapRequest? left, Honua.Sdk.GeoServices.StaticMap.StaticMapRequest? right) -> bool
 static Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates.operator !=(Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates left, Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates right) -> bool
 static Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates.operator ==(Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates left, Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates right) -> bool
 static Honua.Sdk.GeoServices.VectorTileServer.VectorTileFontRangeRequest.operator !=(Honua.Sdk.GeoServices.VectorTileServer.VectorTileFontRangeRequest? left, Honua.Sdk.GeoServices.VectorTileServer.VectorTileFontRangeRequest? right) -> bool
@@ -1086,29 +1486,29 @@ static Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest.operator 
 static Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest.operator ==(Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? left, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? right) -> bool
 static Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution.operator !=(Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution? left, Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution? right) -> bool
 static Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution.operator ==(Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution? left, Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution? right) -> bool
-~override Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates.Equals(object obj) -> bool
-~override Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates.ToString() -> string
-Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.AlterVersionAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.AlterVersionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.GetJobStatusAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.ReconcileAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.ResolveConflictsAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution!>! resolutions, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.ResolveConflictsResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient.StartReconcileJobAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.AlterVersionAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.AlterVersionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionMomentResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.GetJobStatusAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ReconcileAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.ResolveConflictsAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, System.Collections.Generic.IReadOnlyList<Honua.Sdk.GeoServices.VersionManagement.VersionConflictResolution!>! resolutions, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.ResolveConflictsResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient.StartReconcileJobAsync(Honua.Sdk.GeoServices.VersionManagement.VersionTarget target, Honua.Sdk.GeoServices.VersionManagement.ReconcileVersionRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.GeoServices.VersionManagement.VersionJobResponse!>!
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget.Deconstruct(out string! ServiceId, out string! VersionGuid) -> void
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget.Equals(Honua.Sdk.GeoServices.VersionManagement.VersionTarget other) -> bool
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget.ServiceId.get -> string!
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget.ServiceId.init -> void
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget.VersionGuid.get -> string!
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget.VersionGuid.init -> void
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget.VersionTarget() -> void
-Honua.Sdk.GeoServices.VersionManagement.VersionTarget.VersionTarget(string! ServiceId, string! VersionGuid) -> void
-override Honua.Sdk.GeoServices.VersionManagement.VersionTarget.GetHashCode() -> int
 static Honua.Sdk.GeoServices.VersionManagement.VersionTarget.operator !=(Honua.Sdk.GeoServices.VersionManagement.VersionTarget left, Honua.Sdk.GeoServices.VersionManagement.VersionTarget right) -> bool
 static Honua.Sdk.GeoServices.VersionManagement.VersionTarget.operator ==(Honua.Sdk.GeoServices.VersionManagement.VersionTarget left, Honua.Sdk.GeoServices.VersionManagement.VersionTarget right) -> bool
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaFeatureServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaFeatureServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaGeometryServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaGeometryServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaImageServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaImageServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaPortal(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaPortal(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.Portal.HonuaPortalClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaRouting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaGeoServicesServiceCollectionExtensions.AddHonuaRouting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static readonly Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.DefaultPollInterval -> System.TimeSpan
+static readonly Honua.Sdk.GeoServices.Printing.PrintJobPollOptions.DefaultTimeout -> System.TimeSpan
+~override Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.Equals(object obj) -> bool
+~override Honua.Sdk.GeoServices.StaticMap.StaticMapBounds.ToString() -> string
+~override Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.Equals(object obj) -> bool
+~override Honua.Sdk.GeoServices.StaticMap.StaticMapCenter.ToString() -> string
+~override Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.Equals(object obj) -> bool
+~override Honua.Sdk.GeoServices.StaticMap.StaticMapCoordinate.ToString() -> string
+~override Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.Equals(object obj) -> bool
+~override Honua.Sdk.GeoServices.StaticMap.StaticMapMarker.ToString() -> string
+~override Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates.Equals(object obj) -> bool
+~override Honua.Sdk.GeoServices.VectorTileServer.VectorTileCoordinates.ToString() -> string
 ~override Honua.Sdk.GeoServices.VersionManagement.VersionTarget.Equals(object obj) -> bool
 ~override Honua.Sdk.GeoServices.VersionManagement.VersionTarget.ToString() -> string
