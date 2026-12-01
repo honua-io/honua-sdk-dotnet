@@ -66,14 +66,10 @@ internal sealed class BoundedReadStream : Stream
         return read;
     }
 
-    protected override void Dispose(bool disposing)
+    public override void Close()
     {
-        if (disposing)
-        {
-            _inner.Dispose();
-        }
-
-        base.Dispose(disposing);
+        _inner.Dispose();
+        base.Close();
     }
 
     public override async ValueTask DisposeAsync()

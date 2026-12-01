@@ -131,10 +131,6 @@ internal static class PrintingRequestHelpers
         return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim('"');
     }
 
-    internal static bool IsJsonMediaType(string? mediaType)
-        => string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase)
-           || string.Equals(mediaType, "application/problem+json", StringComparison.OrdinalIgnoreCase);
-
     private static string ResolveMapJson(PrintMapRequest request)
     {
         var hasMap = request.Map is not null;

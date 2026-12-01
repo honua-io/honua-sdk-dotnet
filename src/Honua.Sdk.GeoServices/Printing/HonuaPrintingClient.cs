@@ -178,21 +178,30 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         _ = HonuaPathSegment.Escape(jobId, nameof(jobId));
         var options = PrintingRequestHelpers.ValidatePollOptions(pollOptions);
         var stopwatch = Stopwatch.StartNew();
+        using var timeoutCts = new CancellationTokenSource(options.Timeout);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
-        for (var poll = 1; ; poll++)
+        try
         {
-            var status = await GetJobStatusAsync(jobId, cancellationToken).ConfigureAwait(false);
-            if (status.IsTerminal)
+            for (var poll = 1; ; poll++)
             {
-                return status;
-            }
+                var status = await GetJobStatusAsync(jobId, linkedCts.Token).ConfigureAwait(false);
+                if (status.IsTerminal)
+                {
+                    return status;
+                }
 
-            PrintingRequestHelpers.EnsureWithinPollBudget(
-                new PrintingRequestHelpers.PrintPollProgress(jobId, poll, stopwatch.Elapsed),
-                options);
-            var remaining = options.Timeout - stopwatch.Elapsed;
-            var delay = remaining < options.PollInterval ? remaining : options.PollInterval;
-            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                PrintingRequestHelpers.EnsureWithinPollBudget(
+                    new PrintingRequestHelpers.PrintPollProgress(jobId, poll, stopwatch.Elapsed),
+                    options);
+                await Task.Delay(options.PollInterval, linkedCts.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new HonuaFeatureServerException(
+                System.Net.HttpStatusCode.RequestTimeout,
+                $"Print job '{jobId}' did not complete within the configured polling budget.");
         }
     }
 
@@ -275,7 +284,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
             .ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType;
-        if (!response.IsSuccessStatusCode || PrintingRequestHelpers.IsJsonMediaType(contentType))
+        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(contentType))
         {
             await ThrowForNonBinaryResponseAsync(response, cancellationToken).ConfigureAwait(false);
         }

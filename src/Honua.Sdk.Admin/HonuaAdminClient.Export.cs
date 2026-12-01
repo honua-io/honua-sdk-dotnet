@@ -130,7 +130,9 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             IsTerminalExportStatus,
             $"Layer export operation '{accepted.OperationId}'");
         var progress = await DatasetJobPoller.PollUntilTerminalAsync(spec, request.PollOptions, cancellationToken).ConfigureAwait(false);
-        return await DownloadCompletedExportAsync(accepted, progress, request.MaxDownloadBytes, cancellationToken).ConfigureAwait(false);
+        return await DownloadCompletedExportAsync(
+            new ExportStreamContext(request.MaxDownloadBytes, accepted, progress),
+            cancellationToken).ConfigureAwait(false);
     }
 
     [SuppressMessage(
@@ -138,11 +140,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         "CA2000:Dispose objects before losing scope",
         Justification = "HTTP response lifetime is transferred to the ResponseOwningStream owned by the returned LayerExportResult.")]
     private async Task<LayerExportResult> DownloadCompletedExportAsync(
-        LayerExportAcceptedJob accepted,
-        LayerExportJobProgress progress,
-        long maxDownloadBytes,
+        ExportStreamContext context,
         CancellationToken cancellationToken)
     {
+        var progress = context.JobProgress!;
         if (progress.Status == LayerExportJobStatus.Failed)
         {
             throw new HonuaAdminOperationException(
@@ -172,10 +173,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
-        return await CreateStreamingExportResultAsync(
-            response,
-            new ExportStreamContext(maxDownloadBytes, accepted, progress),
-            cancellationToken).ConfigureAwait(false);
+        return await CreateStreamingExportResultAsync(response, context, cancellationToken).ConfigureAwait(false);
     }
 
     private readonly record struct ExportStreamContext(

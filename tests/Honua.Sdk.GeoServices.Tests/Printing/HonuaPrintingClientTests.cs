@@ -272,6 +272,33 @@ public sealed class HonuaPrintingClientTests
     }
 
     [Fact]
+    public async Task WaitForJobAsync_CancelsSlowInFlightStatusRequestAtTimeout()
+    {
+        var client = new HonuaPrintingClient(
+            new HttpClient(new SlowStatusHandler()) { BaseAddress = new Uri("http://localhost:5000") });
+
+        var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
+            client.WaitForJobAsync(
+                "slow-inflight",
+                new PrintJobPollOptions
+                {
+                    PollInterval = TimeSpan.FromMilliseconds(5),
+                    Timeout = TimeSpan.FromMilliseconds(40),
+                }));
+
+        Assert.Equal(HttpStatusCode.RequestTimeout, ex.StatusCode);
+    }
+
+    private sealed class SlowStatusHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+            return TestHelpers.CreateRawJsonResponse("""{"jobId":"slow-inflight","jobStatus":"esriJobSucceeded","messages":[]}""");
+        }
+    }
+
+    [Fact]
     public async Task DownloadOutputFileAsync_ExceedingByteCapAndInvalidScheme_FailsSafely()
     {
         var client = CreateClient(_ => Task.FromResult(CreateBinaryResponse(new byte[128], "application/pdf")));

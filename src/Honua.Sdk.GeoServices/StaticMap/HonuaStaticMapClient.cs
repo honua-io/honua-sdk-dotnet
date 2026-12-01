@@ -72,7 +72,7 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
         }
 
         var contentType = response.Content.Headers.ContentType?.MediaType;
-        if (!response.IsSuccessStatusCode || IsJsonMediaType(contentType))
+        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(contentType))
         {
             await ThrowErrorAsync(response, cancellationToken).ConfigureAwait(false);
         }
@@ -197,8 +197,4 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
            && !string.IsNullOrWhiteSpace(prop.GetString())
             ? prop.GetString()
             : null;
-
-    private static bool IsJsonMediaType(string? mediaType)
-        => string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase)
-           || string.Equals(mediaType, "application/problem+json", StringComparison.OrdinalIgnoreCase);
 }
