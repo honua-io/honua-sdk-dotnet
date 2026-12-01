@@ -1,0 +1,101 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Honua.Sdk.Offline.Abstractions;
+
+namespace Honua.Sdk.Offline;
+
+public sealed partial class ReplicaSyncClient
+{
+    /// <inheritdoc />
+    public async Task<ReplicaFeatureSnapshot> CreateFeatureReplicaAsync(
+        ReplicaFeatureRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.ReplicaName);
+        ArgumentOutOfRangeException.ThrowIfNegative(request.LayerId);
+        var field = request.ObjectIdField;
+        ArgumentException.ThrowIfNullOrWhiteSpace(field);
+        if (!(char.IsAsciiLetter(field[0]) || field[0] == '_') ||
+            !field.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'))
+        {
+            throw new ArgumentException("The object ID field must be an unquoted identifier.", nameof(request));
+        }
+
+        var layer = request.LayerId.ToString(CultureInfo.InvariantCulture);
+        var filter = new JsonObject
+        {
+            [layer] = new JsonObject
+            {
+                ["queryOption"] = "useFilter",
+                ["where"] = string.Create(CultureInfo.InvariantCulture, $"{field}={request.ObjectId}"),
+            },
+        };
+        var parameters = new Dictionary<string, string>
+        {
+            ["replicaName"] = request.ReplicaName,
+            ["layers"] = layer,
+            ["layerQueries"] = filter.ToJsonString(),
+        };
+        using var registration = await RegisterReplicaAsync(request.ServiceId, parameters, cancellationToken).ConfigureAwait(false);
+        return ReadFeatureSnapshot(registration.RootElement, request);
+    }
+
+    private static ReplicaFeatureSnapshot ReadFeatureSnapshot(JsonElement root, ReplicaFeatureRequest request)
+    {
+        if (!HasUniqueProperties(root) || !root.TryGetProperty("replicaID", out var id) || id.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(id.GetString()) || ReadNumber(root, "serverGen") is not long generation || generation < 0 ||
+            !root.TryGetProperty("layers", out var layers) || layers.ValueKind != JsonValueKind.Array || layers.GetArrayLength() != 1)
+        {
+            throw new ReplicaSyncException("Registration did not return the requested replica snapshot.");
+        }
+
+        var layer = layers[0];
+        if (!HasUniqueProperties(layer) || ReadNumber(layer, "id") != request.LayerId ||
+            (layer.TryGetProperty("serverGen", out _) && ReadNumber(layer, "serverGen") != generation) ||
+            !layer.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Array || features.GetArrayLength() > 1)
+        {
+            throw new ReplicaSyncException("Registration did not return a snapshot scoped to the requested layer and feature.");
+        }
+
+        string? featureJson = null;
+        if (features.GetArrayLength() == 1)
+        {
+            var feature = features[0];
+            if (!HasUniqueProperties(feature) || !feature.TryGetProperty("attributes", out var attributes) || !HasUniqueProperties(attributes))
+            {
+                throw new ReplicaSyncException("Registration returned a feature without a valid attribute set.");
+            }
+
+            var ids = attributes.EnumerateObject().Where(property =>
+                string.Equals(property.Name, request.ObjectIdField, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (ids.Length != 1 || ids[0].Value.ValueKind != JsonValueKind.Number || !ids[0].Value.TryGetInt64(out var objectId) ||
+                objectId != request.ObjectId)
+            {
+                throw new ReplicaSyncException("Registration returned a feature with an unexpected object ID.");
+            }
+
+            featureJson = feature.GetRawText();
+        }
+
+        return new ReplicaFeatureSnapshot
+        {
+            ReplicaId = id.GetString()!,
+            ServerGen = generation,
+            FeatureJson = featureJson,
+            ExceededTransferLimit = ReadSnapshotLimit(root) | ReadSnapshotLimit(layer),
+        };
+    }
+
+    private static bool ReadSnapshotLimit(JsonElement element)
+        => !element.TryGetProperty("exceededTransferLimit", out var limit) ? false : limit.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => throw new ReplicaSyncException("Registration returned an invalid transfer-limit flag."),
+        };
+}

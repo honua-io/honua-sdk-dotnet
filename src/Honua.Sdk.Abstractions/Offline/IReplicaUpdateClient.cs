@@ -5,9 +5,12 @@ using Honua.Sdk.Abstractions.Features;
 
 namespace Honua.Sdk.Offline.Abstractions;
 
-/// <summary>Uploads a single update against a replica's acknowledged download generation.</summary>
+/// <summary>Registers a feature for offline editing and uploads an edit against its acknowledged generation.</summary>
 public interface IReplicaUpdateClient
 {
+    /// <summary>Registers a replica filtered to one object ID and returns its initial snapshot.</summary>
+    Task<ReplicaFeatureSnapshot> CreateFeatureReplicaAsync(ReplicaFeatureRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Applies an update or returns the durable conflict withheld for manual review.</summary>
     Task<ReplicaUpdateResult> UploadUpdateAsync(ReplicaUpdateRequest request, CancellationToken cancellationToken = default);
 }

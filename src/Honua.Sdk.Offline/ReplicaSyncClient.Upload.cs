@@ -125,9 +125,9 @@ public sealed partial class ReplicaSyncClient
     private static ReplicaUpdateResult ReadUploadResult(JsonElement root, ReplicaUpdateRequest request, long objectId)
     {
         if (!HasUniqueProperties(root) ||
-            !MatchesIfPresent(root, "replicaID", request.ReplicaId) ||
-            !MatchesIfPresent(root, "syncDirection", "upload") ||
-            !IsZeroIfPresent(root, "appliedAdds") || !IsZeroIfPresent(root, "appliedDeletes") ||
+            !Matches(root, "replicaID", request.ReplicaId) ||
+            !Matches(root, "syncDirection", "upload") ||
+            ReadNumber(root, "appliedAdds") != 0 || ReadNumber(root, "appliedDeletes") != 0 ||
             !root.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True ||
             ReadNumber(root, "appliedUpdates") is not long applied)
         {
@@ -158,12 +158,8 @@ public sealed partial class ReplicaSyncClient
         throw new ReplicaSyncException("Replica upload did not confirm a single applied update or a durable withheld conflict for the submitted feature.");
     }
 
-    private static bool MatchesIfPresent(JsonElement root, string name, string expected) =>
-        !root.TryGetProperty(name, out var property) ||
-        (property.ValueKind == JsonValueKind.String && property.ValueEquals(expected));
-
-    private static bool IsZeroIfPresent(JsonElement root, string name) =>
-        !root.TryGetProperty(name, out _) || ReadNumber(root, name) == 0;
+    private static bool Matches(JsonElement root, string name, string expected) =>
+        root.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String && property.ValueEquals(expected);
 
     private static long? ReadNumber(JsonElement element, string name)
     {

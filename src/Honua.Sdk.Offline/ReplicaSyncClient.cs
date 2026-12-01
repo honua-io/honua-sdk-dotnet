@@ -47,13 +47,9 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         IReadOnlyList<int>? layerIds = null,
         CancellationToken cancellationToken = default)
     {
-        ValidateServiceId(serviceId);
-        var url = $"rest/services/{HonuaPathSegment.Escape(serviceId, nameof(serviceId))}/FeatureServer/createReplica";
         var parameters = new Dictionary<string, string>
         {
             ["replicaName"] = replicaName,
-            ["syncModel"] = "perReplica",
-            ["f"] = "json",
         };
 
         if (layerIds is { Count: > 0 })
@@ -63,7 +59,7 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
                 layerIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
         }
 
-        using var doc = await PostAsync(url, parameters, cancellationToken).ConfigureAwait(false);
+        using var doc = await RegisterReplicaAsync(serviceId, parameters, cancellationToken).ConfigureAwait(false);
         var root = doc.RootElement;
 
         var replicaId = root.GetProperty("replicaID").GetString()
@@ -71,6 +67,15 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         var serverGen = root.GetProperty("serverGen").GetInt64();
 
         return new CreateReplicaResult(replicaId, serverGen);
+    }
+
+    private Task<JsonDocument> RegisterReplicaAsync(string serviceId, Dictionary<string, string> parameters, CancellationToken cancellationToken)
+    {
+        ValidateServiceId(serviceId);
+        var url = $"rest/services/{HonuaPathSegment.Escape(serviceId, nameof(serviceId))}/FeatureServer/createReplica";
+        parameters["syncModel"] = "perReplica";
+        parameters["f"] = "json";
+        return PostAsync(url, parameters, cancellationToken);
     }
 
     /// <inheritdoc />

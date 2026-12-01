@@ -61,7 +61,7 @@ public sealed partial class ReplicaSyncClientTests
         var handler = new StubHttpMessageHandler(async (request, token) =>
         {
             payloads.Add(ParseForm(await request.Content!.ReadAsStringAsync(token))["edits"]);
-            return JsonResponse("""{"success":true,"appliedUpdates":1}""");
+            return JsonResponse("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":1}""");
         });
         var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
         string[] snapshots =
@@ -94,7 +94,7 @@ public sealed partial class ReplicaSyncClientTests
     public async Task UploadUpdateAsync_WithheldUpdateReturnsDurableConflictId()
     {
         var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(JsonResponse(
-            """{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":4294967296,"applied":false,"conflictId":"conflict-b"}]}""")));
+            """{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":4294967296,"applied":false,"conflictId":"conflict-b"}]}""")));
         var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
 
         var result = await client.UploadUpdateAsync(MakeUpdate(new FeatureEditFeature { ObjectId = 4294967296L }));
@@ -103,20 +103,24 @@ public sealed partial class ReplicaSyncClientTests
     }
 
     [Theory]
-    [InlineData("""{"success":true}""")]
-    [InlineData("""{"success":true,"appliedUpdates":1,"replicaID":"other-replica"}""")]
-    [InlineData("""{"success":true,"appliedUpdates":1,"syncDirection":"download"}""")]
-    [InlineData("""{"success":true,"appliedUpdates":1,"appliedAdds":1}""")]
-    [InlineData("""{"success":true,"appliedUpdates":1,"appliedDeletes":1}""")]
-    [InlineData("""{"success":true,"appliedUpdates":1,"appliedDeletes":"0"}""")]
-    [InlineData("""{"success":false,"appliedUpdates":1}""")]
-    [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[]}""")]
-    [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":18,"objectId":2,"applied":false,"conflictId":"other"}]}""")]
-    [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":3,"applied":false,"conflictId":"other"}]}""")]
-    [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":2,"applied":false}]}""")]
-    [InlineData("""{"success":true,"appliedUpdates":1,"conflicts":[{}]}""")]
-    [InlineData("""{"success":true,"appliedUpdates":1,"conflicts":[{}],"conflicts":[]}""")]
-    [InlineData("""{"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":2,"applied":false,"conflictId":"","conflictId":"conflict-b"}]}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"replicaID":"replica-a","syncDirection":"upload","appliedDeletes":0}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"replicaID":"replica-a","appliedAdds":0,"appliedDeletes":0}""")]
+    [InlineData("""{"success":true,"appliedUpdates":1,"syncDirection":"upload","appliedAdds":0,"appliedDeletes":0}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true}""")]
+    [InlineData("""{"syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":1,"replicaID":"other-replica"}""")]
+    [InlineData("""{"replicaID":"replica-a","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":1,"syncDirection":"download"}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedDeletes":0,"success":true,"appliedUpdates":1,"appliedAdds":1}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"success":true,"appliedUpdates":1,"appliedDeletes":1}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"success":true,"appliedUpdates":1,"appliedDeletes":"0"}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":false,"appliedUpdates":1}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":0,"conflicts":[]}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":0,"conflicts":[{"layerId":18,"objectId":2,"applied":false,"conflictId":"other"}]}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":3,"applied":false,"conflictId":"other"}]}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":2,"applied":false}]}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":1,"conflicts":[{}]}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":1,"conflicts":[{}],"conflicts":[]}""")]
+    [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":0,"conflicts":[{"layerId":17,"objectId":2,"applied":false,"conflictId":"","conflictId":"conflict-b"}]}""")]
     public async Task UploadUpdateAsync_RejectsUnconfirmedOutcome(string response)
     {
         var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(JsonResponse(response)));

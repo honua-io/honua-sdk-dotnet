@@ -1,6 +1,29 @@
 #nullable enable
 Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient
+Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient.CreateFeatureReplicaAsync(Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot!>!
 Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient.UploadUpdateAsync(Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ReplicaUpdateResult!>!
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.LayerId.get -> int
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.LayerId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ObjectId.get -> long
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ObjectId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ObjectIdField.get -> string!
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ObjectIdField.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ReplicaFeatureRequest() -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ReplicaName.get -> string!
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ReplicaName.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ServiceId.get -> string!
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.ServiceId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ExceededTransferLimit.get -> bool
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ExceededTransferLimit.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.FeatureJson.get -> string?
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.FeatureJson.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ReplicaFeatureSnapshot() -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ReplicaId.get -> string!
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ReplicaId.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ServerGen.get -> long
+Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ServerGen.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.Feature.get -> Honua.Sdk.Abstractions.Features.FeatureEditFeature!
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.Feature.init -> void
