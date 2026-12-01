@@ -527,7 +527,7 @@ class SdkCertificationTests(unittest.TestCase):
             if cell.get("unavailableTests") or cell["id"] in MODULE.RC_UNAVAILABLE_OPERATIONS
         ]
 
-        self.assertTrue(unavailable)
+        self.assertEqual([], unavailable)
         self.assertTrue(all(cell["status"] in {"gap", "non-addressable"} for cell in unavailable))
         self.assertTrue(all(cell["ownerIssue"] == MODULE.RC_FIXTURE_GAP_ISSUE for cell in unavailable))
         self.assertTrue(all(not cell["tests"] for cell in unavailable))
