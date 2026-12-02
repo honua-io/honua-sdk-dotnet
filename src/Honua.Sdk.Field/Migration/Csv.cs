@@ -17,55 +17,36 @@ internal static class Csv
 
         var field = new StringBuilder();
         var row = new List<string>();
-        var inQuotes = false;
         var sawAnyChar = false;
 
         for (var i = 0; i < text.Length; i++)
         {
             var ch = text[i];
-            if (inQuotes)
+            if (ch == '"')
             {
-                if (ch != '"')
-                {
-                    field.Append(ch);
-                }
-                else if (i + 1 < text.Length && text[i + 1] == '"')
-                {
-                    field.Append('"');
-                    i++;
-                }
-                else
-                {
-                    inQuotes = false;
-                }
-
+                sawAnyChar = true;
+                i = ReadQuotedSegment(text, i + 1, field);
                 continue;
             }
 
-            switch (ch)
+            if (ch == ',')
             {
-                case '"':
-                    inQuotes = true;
-                    sawAnyChar = true;
-                    break;
-                case ',':
-                    row.Add(field.ToString());
-                    field.Clear();
-                    sawAnyChar = true;
-                    break;
-                case '\r':
-                    break;
-                case '\n':
-                    row.Add(field.ToString());
-                    field.Clear();
-                    rows.Add(row);
-                    row = [];
-                    sawAnyChar = false;
-                    break;
-                default:
-                    field.Append(ch);
-                    sawAnyChar = true;
-                    break;
+                row.Add(field.ToString());
+                field.Clear();
+                sawAnyChar = true;
+            }
+            else if (ch == '\n')
+            {
+                row.Add(field.ToString());
+                field.Clear();
+                rows.Add(row);
+                row = [];
+                sawAnyChar = false;
+            }
+            else if (ch != '\r')
+            {
+                field.Append(ch);
+                sawAnyChar = true;
             }
         }
 
@@ -76,5 +57,29 @@ internal static class Csv
         }
 
         return rows;
+    }
+
+    private static int ReadQuotedSegment(string text, int startIndex, StringBuilder field)
+    {
+        for (var i = startIndex; i < text.Length; i++)
+        {
+            var ch = text[i];
+            if (ch != '"')
+            {
+                field.Append(ch);
+                continue;
+            }
+
+            if (i + 1 < text.Length && text[i + 1] == '"')
+            {
+                field.Append('"');
+                i++;
+                continue;
+            }
+
+            return i;
+        }
+
+        return text.Length - 1;
     }
 }

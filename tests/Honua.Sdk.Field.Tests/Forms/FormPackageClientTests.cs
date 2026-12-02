@@ -225,7 +225,7 @@ public sealed class FormPackageClientTests
     [Fact]
     public async Task DownloadPublishedAsync_maps_envelope_and_reopens_offline_cache()
     {
-        var cachePath = Path.Combine(Path.GetTempPath(), $"honua-form-cache-{Guid.NewGuid():N}.json");
+        var cachePath = Path.Join(Path.GetTempPath(), $"honua-form-cache-{Guid.NewGuid():N}.json");
         var handler = new StubHandler(PublishedPackage);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://s.example") };
 
@@ -262,7 +262,7 @@ public sealed class FormPackageClientTests
     [Fact]
     public async Task DownloadPublishedAsync_removes_cache_on_offline_disabled_or_not_found()
     {
-        var cachePath = Path.Combine(Path.GetTempPath(), $"honua-form-cache-{Guid.NewGuid():N}.json");
+        var cachePath = Path.Join(Path.GetTempPath(), $"honua-form-cache-{Guid.NewGuid():N}.json");
         await File.WriteAllTextAsync(cachePath, PublishedPackage);
         try
         {
@@ -385,10 +385,9 @@ public sealed class FormPackageClientTests
         {
             LastRequestUri = request.RequestUri;
             LastMethod = request.Method;
-            return Task.FromResult(new HttpResponseMessage(status)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json"),
-            });
+            var response = new HttpResponseMessage(status);
+            response.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            return Task.FromResult(response);
         }
     }
 }

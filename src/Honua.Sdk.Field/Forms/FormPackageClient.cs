@@ -148,7 +148,7 @@ public sealed class FormPackageClient
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(cachePath))!;
         Directory.CreateDirectory(directory);
-        var temporaryPath = Path.Combine(directory, Path.GetRandomFileName());
+        var temporaryPath = Path.Join(directory, Path.GetRandomFileName());
         try
         {
             await File.WriteAllTextAsync(temporaryPath, json, cancellationToken).ConfigureAwait(false);

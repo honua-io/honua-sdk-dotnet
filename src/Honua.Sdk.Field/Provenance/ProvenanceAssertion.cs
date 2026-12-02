@@ -64,7 +64,7 @@ public sealed record ProvenanceAssertion
         var builder = new StringBuilder();
         builder.Append(Version).Append('\n');
         builder.Append("seq=").Append(Sequence.ToString(CultureInfo.InvariantCulture)).Append('\n');
-        builder.Append("action=").Append(Action.ToString()).Append('\n');
+        builder.Append("action=").Append(Action).Append('\n');
         builder.Append("content=").Append(ContentSha256).Append('\n');
         builder.Append("prior=").Append(PriorAssertionSha256 ?? string.Empty).Append('\n');
         builder.Append("at=").Append(TimestampUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)).Append('\n');

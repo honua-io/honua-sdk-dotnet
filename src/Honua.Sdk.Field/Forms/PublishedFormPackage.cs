@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 
 namespace Honua.Sdk.Field.Forms;
@@ -206,13 +207,13 @@ public sealed class PublishedFormPackage
 
     private static string UniqueFallbackSectionId(List<FormSection> sections)
     {
-        var sectionId = "fields";
-        while (sections.Any(section => string.Equals(section.SectionId, sectionId, StringComparison.OrdinalIgnoreCase)))
+        var builder = new StringBuilder("fields");
+        while (sections.Any(section => string.Equals(section.SectionId, builder.ToString(), StringComparison.OrdinalIgnoreCase)))
         {
-            sectionId += "_";
+            builder.Append('_');
         }
 
-        return sectionId;
+        return builder.ToString();
     }
 
     private FormField MapField(JsonElement field, IReadOnlyDictionary<string, JsonElement> attachmentPolicy)

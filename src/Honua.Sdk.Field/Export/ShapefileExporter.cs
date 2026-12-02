@@ -54,9 +54,8 @@ public static class ShapefileExporter
         using var body = new MemoryStream();
         var recordNumber = 1;
         Span<byte> header = stackalloc byte[8];
-        foreach (var record in records)
+        foreach (var content in records.Select(ShapeContent))
         {
-            var content = ShapeContent(record);
             BinaryPrimitives.WriteInt32BigEndian(header[..4], recordNumber++);
             BinaryPrimitives.WriteInt32BigEndian(header[4..], content.Length / 2);
             body.Write(header);
@@ -95,9 +94,8 @@ public static class ShapefileExporter
         var file = new byte[100 + (records.Count * 8)];
         var offsetWords = 50;
         var index = 100;
-        foreach (var record in records)
+        foreach (var contentWords in records.Select(r => ShapeContent(r).Length / 2))
         {
-            var contentWords = ShapeContent(record).Length / 2;
             BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(index, 4), offsetWords);
             BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(index + 4, 4), contentWords);
             offsetWords += 4 + contentWords;

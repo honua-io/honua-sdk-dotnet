@@ -188,17 +188,18 @@ public static class ExcelExporter
 
     private static string ColumnName(int index)
     {
-        var name = string.Empty;
+        Span<char> buffer = stackalloc char[16];
+        var position = buffer.Length;
         for (var i = index; ; i = (i / 26) - 1)
         {
-            name = (char)('A' + (i % 26)) + name;
+            buffer[--position] = (char)('A' + (i % 26));
             if (i < 26)
             {
                 break;
             }
         }
 
-        return name;
+        return new string(buffer[position..]);
     }
 
     private static XmlWriterSettings Settings()
