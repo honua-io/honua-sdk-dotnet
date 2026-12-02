@@ -5,15 +5,15 @@
   "trackingIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
   "complete": false,
   "summary": {
-    "total": 530,
+    "total": 532,
     "exercised": 60,
-    "gap": 457,
+    "gap": 459,
     "non-addressable": 13
   },
   "releaseProfile": {
     "id": "honua-sdk-dotnet-2026.1",
     "policy": "All concrete public client operations except the explicitly enumerated 2026.1 candidate-fixture exclusions below. Exclusions are unsupported by this release profile, remain owned gaps, and are not passing evidence.",
-    "denominator": 517,
+    "denominator": 519,
     "excluded": []
   },
   "operations": [
@@ -12521,6 +12521,62 @@
       "client": "Honua.Sdk.Offline.Abstractions.IReplicaSyncClient",
       "operation": "UnRegisterReplicaAsync",
       "signature": "UnRegisterReplicaAsync(string,string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "mutation"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Offline.ReplicaSyncClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Offline.ReplicaSyncClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Offline.ReplicaSyncClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient.CreateFeatureReplicaAsync(ReplicaFeatureRequest,CancellationToken)",
+      "surface": "abstractions",
+      "client": "Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient",
+      "operation": "CreateFeatureReplicaAsync",
+      "signature": "CreateFeatureReplicaAsync(ReplicaFeatureRequest,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "mutation"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Offline.ReplicaSyncClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Offline.ReplicaSyncClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Offline.ReplicaSyncClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient.UploadUpdateAsync(ReplicaUpdateRequest,CancellationToken)",
+      "surface": "abstractions",
+      "client": "Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient",
+      "operation": "UploadUpdateAsync",
+      "signature": "UploadUpdateAsync(ReplicaUpdateRequest,CancellationToken)",
       "status": "gap",
       "requiredTiers": [
         "nightly",

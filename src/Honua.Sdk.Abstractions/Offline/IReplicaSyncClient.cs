@@ -270,6 +270,9 @@ public sealed class ReplicaSyncException : HonuaException
     /// </summary>
     public int? ServerErrorCode { get; }
 
+    /// <summary>True when the registered replica confirmed a different generation before uploading the edit.</summary>
+    public bool IsBaselineMismatch { get; init; }
+
     /// <summary>Normalized HTTP status code associated with this replica sync failure, if available.</summary>
     public override int? HttpStatus => StatusCode.HasValue ? (int)StatusCode.Value : null;
 
