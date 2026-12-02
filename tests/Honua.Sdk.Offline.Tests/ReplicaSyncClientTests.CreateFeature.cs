@@ -68,10 +68,15 @@ public sealed partial class ReplicaSyncClientTests
         await Assert.ThrowsAsync<ReplicaSyncException>(() => client.CreateFeatureReplicaAsync(SnapshotRequest()));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CreateFeatureReplicaAsync_RemovesInvalidRegistrationAndPreservesOriginalFailure(bool cleanupFails)
+    [Fact]
+    public Task CreateFeatureReplicaAsync_RemovesInvalidRegistration() =>
+        AssertInvalidRegistrationCleanupAsync(() => JsonResponse("{}"));
+
+    [Fact]
+    public Task CreateFeatureReplicaAsync_PreservesOriginalFailureWhenCleanupFails() =>
+        AssertInvalidRegistrationCleanupAsync(() => throw new HttpRequestException("Unavailable"));
+
+    private static async Task AssertInvalidRegistrationCleanupAsync(Func<HttpResponseMessage> cleanupResponse)
     {
         var cleanupRequests = 0;
         var handler = new StubHttpMessageHandler(async (message, token) =>
@@ -84,7 +89,7 @@ public sealed partial class ReplicaSyncClientTests
             Assert.Equal("/rest/services/assets/FeatureServer/unRegisterReplica", message.RequestUri.AbsolutePath);
             Assert.Equal("one", ParseForm(await message.Content!.ReadAsStringAsync(token))["replicaID"]);
             cleanupRequests++;
-            return cleanupFails ? throw new HttpRequestException("Unavailable") : JsonResponse("{}");
+            return cleanupResponse();
         });
         var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
 

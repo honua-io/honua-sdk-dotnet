@@ -70,11 +70,7 @@ public sealed partial class ReplicaSyncClient
         {
             if (string.Equals(name, request.ObjectIdField, StringComparison.OrdinalIgnoreCase))
             {
-                if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var attributeId) || attributeId != objectId)
-                {
-                    throw new ArgumentException("The feature's object ID attribute conflicts with its object ID.", nameof(request));
-                }
-
+                ValidateObjectIdAttribute(value, request);
                 continue;
             }
 
@@ -95,6 +91,14 @@ public sealed partial class ReplicaSyncClient
         writer.WriteEndArray();
         writer.Flush();
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static void ValidateObjectIdAttribute(JsonElement value, ReplicaUpdateRequest request)
+    {
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var attributeId) || attributeId != request.Feature.ObjectId)
+        {
+            throw new ArgumentException("The feature's object ID attribute conflicts with its object ID.", nameof(request));
+        }
     }
 
     // The server fingerprints the edits JSON when associating it with the persisted upload ID.
