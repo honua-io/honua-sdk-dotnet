@@ -175,11 +175,16 @@ public sealed partial class OfflineSyncEngine
                 : UploadEvaluation.Fatal(ex.Message);
         }
 
-        if (response.Succeeded && (_idempotentEditClient is not null || requestResult.Request.Patches.Count > 0) &&
-            (response.AddResults.Count != requestResult.Request.Adds.Count ||
-             response.UpdateResults.Count != requestResult.Request.Updates.Count ||
-             response.DeleteResults.Count != requestResult.Request.DeleteIds.Count + requestResult.Request.DeleteObjectIds.Count ||
-             response.PatchResults.Count != requestResult.Request.Patches.Count))
+        return EvaluateEditReceipt(requestResult.Request, response);
+    }
+
+    private UploadEvaluation EvaluateEditReceipt(FeatureEditRequest request, FeatureEditResponse response)
+    {
+        if (response.Succeeded && (_idempotentEditClient is not null || request.Patches.Count > 0) &&
+            (response.AddResults.Count != request.Adds.Count ||
+             response.UpdateResults.Count != request.Updates.Count ||
+             response.DeleteResults.Count != request.DeleteIds.Count + request.DeleteObjectIds.Count ||
+             response.PatchResults.Count != request.Patches.Count))
         {
             return UploadEvaluation.Retryable("provider did not return a complete edit receipt", null);
         }
