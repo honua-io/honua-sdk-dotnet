@@ -60,6 +60,7 @@ Honua.Sdk.Offline.OfflineSyncStores.Options.init -> void
 Honua.Sdk.Offline.OfflineSyncStores.StateStore.get -> Honua.Sdk.Offline.Abstractions.IOfflineSyncStateStore?
 Honua.Sdk.Offline.OfflineSyncStores.StateStore.init -> void
 Honua.Sdk.Offline.ReplicaSyncClient
+Honua.Sdk.Offline.ReplicaSyncClient.CreateFeatureReplicaAsync(Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot!>!
 Honua.Sdk.Offline.ReplicaSyncClient.CreateReplicaAsync(string! serviceId, string! replicaName, System.Collections.Generic.IReadOnlyList<int>? layerIds = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.CreateReplicaResult!>!
 Honua.Sdk.Offline.ReplicaSyncClient.ExtractChangesAsync(string! serviceId, string! replicaId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ExtractChangesResult!>!
 Honua.Sdk.Offline.ReplicaSyncClient.ExtractChangesAsync(string! serviceId, string! replicaId, string? sinceServerGen, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ExtractChangesResult!>!
@@ -68,6 +69,7 @@ Honua.Sdk.Offline.ReplicaSyncClient.ReplicaSyncClient(System.Net.Http.HttpClient
 Honua.Sdk.Offline.ReplicaSyncClient.SynchronizeReplicaAsync(string! serviceId, string! replicaId, long receivedServerGen, string! syncDirection = "download", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.SynchronizeResult!>!
 Honua.Sdk.Offline.ReplicaSyncClient.SynchronizeReplicaAsync(string! serviceId, string! replicaId, string! syncDirection = "download", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.SynchronizeResult!>!
 Honua.Sdk.Offline.ReplicaSyncClient.UnRegisterReplicaAsync(string! serviceId, string! replicaId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Honua.Sdk.Offline.ReplicaSyncClient.UploadUpdateAsync(Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ReplicaUpdateResult!>!
 Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions
 const Honua.Sdk.Offline.ReplicaSyncClient.DefaultMaxResponseBytes = 67108864 -> long
 override Honua.Sdk.Offline.OfflineDownloadPlan.Equals(object? obj) -> bool
