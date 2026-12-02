@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Honua.Sdk.Offline.Tests;
 
-public sealed class OfflineSyncEngineTests
+public sealed partial class OfflineSyncEngineTests
 {
     [Fact]
     public async Task PullAsync_PlansBoundedQueryAndStoresPages()
@@ -82,10 +82,12 @@ public sealed class OfflineSyncEngineTests
         Assert.Equal("parks", request.Source.CollectionId);
     }
 
-    [Fact]
-    public async Task PushAsync_ReusesKeyAfterRestartAndRequiresAnEditReceipt()
+    [Theory]
+    [InlineData(OfflineEditOperationKind.Add)]
+    [InlineData(OfflineEditOperationKind.Patch)]
+    public async Task PushAsync_ReusesKeyAfterRestartAndRequiresAnEditReceipt(OfflineEditOperationKind kind)
     {
-        var journal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var journal = new FakeChangeJournal([CreateOperation(kind)]);
         var options = new OfflineSyncEngineOptions { RequireIdempotentEdits = true };
         var client = new FakeIdempotentEditClient();
         var store = new FakeOfflineStore();
@@ -501,7 +503,12 @@ public sealed class OfflineSyncEngineTests
             SourceId = "parks",
             Source = new FeatureSource { CollectionId = "parks" },
             OperationKind = kind,
-            Feature = kind == OfflineEditOperationKind.Delete ? null : CreateEditFeature(),
+            Feature = kind is OfflineEditOperationKind.Add or OfflineEditOperationKind.Update ? CreateEditFeature() : null,
+            Patch = kind == OfflineEditOperationKind.Patch ? new FeatureEditPatch
+            {
+                Id = "park-42",
+                Patch = JsonSerializer.SerializeToElement(new { properties = new { name = (string?)null } }),
+            } : null,
             DeleteObjectIds = kind == OfflineEditOperationKind.Delete ? [42] : [],
         };
 
@@ -568,11 +575,12 @@ public sealed class OfflineSyncEngineTests
     {
         public string ProviderName => "fake";
 
-        public FeatureEditCapabilities EditCapabilities { get; } = new()
+        public FeatureEditCapabilities EditCapabilities { get; init; } = new()
         {
             SupportsAdds = true,
             SupportsUpdates = true,
             SupportsDeletes = true,
+            SupportsPatches = true,
             SupportsRollbackOnFailure = true,
         };
 
@@ -582,6 +590,8 @@ public sealed class OfflineSyncEngineTests
 
         public Exception? ApplyError { get; init; }
 
+        public bool RejectForceWrite { get; init; }
+
         public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
         {
             if (ApplyError is not null)
@@ -590,6 +600,11 @@ public sealed class OfflineSyncEngineTests
             }
 
             Requests.Add(request);
+            if (RejectForceWrite && request.ForceWrite)
+            {
+                throw new NotSupportedException("Forced write unavailable.");
+            }
+
             return Task.FromResult(Responses.Dequeue());
         }
     }
@@ -608,6 +623,10 @@ public sealed class OfflineSyncEngineTests
             {
                 1 => throw new TimeoutException("Reply lost"),
                 2 => Task.FromResult(new FeatureEditResponse()),
+                _ when request.Patches.Count == 1 => Task.FromResult(new FeatureEditResponse
+                {
+                    PatchResults = [new FeatureEditResult { Succeeded = true, Id = request.Patches[0].Id }],
+                }),
                 _ => Task.FromResult(new FeatureEditResponse
                 {
                     AddResults = [new FeatureEditResult { Succeeded = true, ObjectId = 42 }],

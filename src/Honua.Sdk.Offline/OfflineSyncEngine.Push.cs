@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -151,17 +152,39 @@ public sealed partial class OfflineSyncEngine
             return UploadEvaluation.Fatal(requestResult.FailureReason);
         }
 
-        var writeKind = writeMode == EditWriteMode.Forced ? "forced" : "initial";
-        var response = _idempotentEditClient is null
-            ? await _editClient.ApplyEditsAsync(requestResult.Request, cancellationToken).ConfigureAwait(false)
-            : await _idempotentEditClient.ApplyIdempotentEditsAsync(
-                requestResult.Request, BuildIdempotencyKey(operation, writeKind), cancellationToken).ConfigureAwait(false);
+        var isPatch = operation.OperationKind == OfflineEditOperationKind.Patch;
+        if (isPatch && !_editClient.EditCapabilities.SupportsPatches)
+        {
+            return UploadEvaluation.Fatal("provider does not support merge patches");
+        }
 
-        if (_idempotentEditClient is not null && response.Succeeded &&
-            (response.AddResults.Count != requestResult.Request.Adds.Count ||
-             response.UpdateResults.Count != requestResult.Request.Updates.Count ||
-             response.DeleteResults.Count != requestResult.Request.DeleteIds.Count + requestResult.Request.DeleteObjectIds.Count ||
-             response.PatchResults.Count != 0))
+        var writeKind = writeMode == EditWriteMode.Forced ? "forced" : "initial";
+        FeatureEditResponse response;
+        try
+        {
+            response = _idempotentEditClient is null
+                ? await _editClient.ApplyEditsAsync(requestResult.Request, cancellationToken).ConfigureAwait(false)
+                : await _idempotentEditClient.ApplyIdempotentEditsAsync(
+                    requestResult.Request, BuildIdempotencyKey(operation, writeKind), cancellationToken).ConfigureAwait(false);
+        }
+        catch (NotSupportedException ex) when (isPatch)
+        {
+            // A provider can support patches for only some sources, or reject a forced retry.
+            return writeMode == EditWriteMode.Forced
+                ? UploadEvaluation.Conflict(ex.Message, null)
+                : UploadEvaluation.Fatal(ex.Message);
+        }
+
+        return EvaluateEditReceipt(requestResult.Request, response);
+    }
+
+    private UploadEvaluation EvaluateEditReceipt(FeatureEditRequest request, FeatureEditResponse response)
+    {
+        if (response.Succeeded && (_idempotentEditClient is not null || request.Patches.Count > 0) &&
+            (response.AddResults.Count != request.Adds.Count ||
+             response.UpdateResults.Count != request.Updates.Count ||
+             response.DeleteResults.Count != request.DeleteIds.Count + request.DeleteObjectIds.Count ||
+             response.PatchResults.Count != request.Patches.Count))
         {
             return UploadEvaluation.Retryable("provider did not return a complete edit receipt", null);
         }
@@ -195,34 +218,27 @@ public sealed partial class OfflineSyncEngine
 
     private static EditRequestBuildResult TryCreateEditRequest(OfflineChangeJournalEntry operation, EditWriteMode writeMode)
     {
-        var forceWrite = writeMode == EditWriteMode.Forced;
+        var request = new FeatureEditRequest
+        {
+            Source = operation.Source,
+            RollbackOnFailure = false,
+            ForceWrite = writeMode == EditWriteMode.Forced,
+        };
         return operation.OperationKind switch
         {
-            OfflineEditOperationKind.Add when operation.Feature is not null => new EditRequestBuildResult(new FeatureEditRequest
-            {
-                Source = operation.Source,
-                Adds = [operation.Feature],
-                RollbackOnFailure = false,
-                ForceWrite = forceWrite,
-            }),
-            OfflineEditOperationKind.Update when operation.Feature is not null => new EditRequestBuildResult(new FeatureEditRequest
-            {
-                Source = operation.Source,
-                Updates = [operation.Feature],
-                RollbackOnFailure = false,
-                ForceWrite = forceWrite,
-            }),
+            OfflineEditOperationKind.Add when operation.Feature is not null =>
+                new EditRequestBuildResult(request with { Adds = [operation.Feature] }),
+            OfflineEditOperationKind.Update when operation.Feature is not null =>
+                new EditRequestBuildResult(request with { Updates = [operation.Feature] }),
+            OfflineEditOperationKind.Patch when operation.Patch is { } patch &&
+                (!string.IsNullOrWhiteSpace(patch.Id) || patch.ObjectId.HasValue) &&
+                patch.Patch.ValueKind != JsonValueKind.Undefined =>
+                new EditRequestBuildResult(request with { Patches = [patch] }),
             OfflineEditOperationKind.Delete when operation.DeleteIds.Count > 0 || operation.DeleteObjectIds.Count > 0 =>
-                new EditRequestBuildResult(new FeatureEditRequest
-                {
-                    Source = operation.Source,
-                    DeleteIds = operation.DeleteIds,
-                    DeleteObjectIds = operation.DeleteObjectIds,
-                    RollbackOnFailure = false,
-                    ForceWrite = forceWrite,
-                }),
+                new EditRequestBuildResult(request with { DeleteIds = operation.DeleteIds, DeleteObjectIds = operation.DeleteObjectIds }),
             OfflineEditOperationKind.Add => new EditRequestBuildResult("add operation requires a feature payload"),
             OfflineEditOperationKind.Update => new EditRequestBuildResult("update operation requires a feature payload"),
+            OfflineEditOperationKind.Patch => new EditRequestBuildResult("patch operation requires a feature identifier and merge document"),
             OfflineEditOperationKind.Delete => new EditRequestBuildResult("delete operation requires feature identifiers"),
             _ => new EditRequestBuildResult("unsupported offline operation kind"),
         };
