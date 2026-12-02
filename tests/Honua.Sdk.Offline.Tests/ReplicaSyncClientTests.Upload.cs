@@ -150,10 +150,13 @@ public sealed partial class ReplicaSyncClientTests
     }
 
     [Theory]
-    [InlineData("""{"replicaID":"replica-a","syncModel":"perReplica","replicaServerGen":43}""")]
-    [InlineData("""{"replicaID":"another","syncModel":"perReplica","replicaServerGen":42}""")]
-    [InlineData("""{"replicaID":"replica-a","syncModel":"perLayer","replicaServerGen":42}""")]
-    public async Task UploadUpdateAsync_StopsBeforePostingWhenRegistrationChanged(string metadata)
+    [InlineData("""{"replicaID":"replica-a","syncModel":"perReplica","replicaServerGen":43}""", true)]
+    [InlineData("""{"replicaID":"another","syncModel":"perReplica","replicaServerGen":42}""", false)]
+    [InlineData("""{"replicaID":"replica-a","syncModel":"perLayer","replicaServerGen":42}""", false)]
+    [InlineData("""{"replicaID":"replica-a","syncModel":"perReplica","replicaServerGen":-1}""", false)]
+    [InlineData("""{"replicaID":"replica-a","syncModel":"perReplica","replicaServerGen":"43"}""", false)]
+    [InlineData("""{"replicaID":"replica-a","syncModel":"perReplica"}""", false)]
+    public async Task UploadUpdateAsync_StopsBeforePostingWhenRegistrationChanged(string metadata, bool baselineMismatch)
     {
         var handler = new StubHttpMessageHandler((request, _) =>
         {
@@ -162,7 +165,8 @@ public sealed partial class ReplicaSyncClientTests
         });
         var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
 
-        await Assert.ThrowsAsync<ReplicaSyncException>(() => client.UploadUpdateAsync(MakeUpdate(new FeatureEditFeature { ObjectId = 2 })));
+        var error = await Assert.ThrowsAsync<ReplicaSyncException>(() => client.UploadUpdateAsync(MakeUpdate(new FeatureEditFeature { ObjectId = 2 })));
+        Assert.Equal(baselineMismatch, error.IsBaselineMismatch);
     }
 
     private static StubHttpMessageHandler WithCurrentRegistration(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> upload) =>

@@ -24,6 +24,8 @@ Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ReplicaId.get -> string!
 Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ReplicaId.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ServerGen.get -> long
 Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ServerGen.init -> void
+Honua.Sdk.Offline.Abstractions.ReplicaSyncException.IsBaselineMismatch.get -> bool
+Honua.Sdk.Offline.Abstractions.ReplicaSyncException.IsBaselineMismatch.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.BaseGeneration.get -> long
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.BaseGeneration.init -> void

@@ -33,7 +33,7 @@ public sealed class ReplicaUpdateRequest
     /// <summary>The name of the object ID attribute published by this layer.</summary>
     public string ObjectIdField { get; init; } = "objectid";
 
-    /// <summary>A unique key persisted with this edit and reused for retries of the same payload.</summary>
+    /// <summary>A unique key persisted with this edit. Retry the same payload only within the server receipt retention window.</summary>
     public required string UploadId { get; init; }
 
     /// <summary>The update, including its numeric object ID, attributes and optional Esri JSON geometry.</summary>

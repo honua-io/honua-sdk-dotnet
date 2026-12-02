@@ -40,9 +40,15 @@ public sealed partial class ReplicaSyncClient
         using var get = new HttpRequestMessage(HttpMethod.Get, new Uri(metadataUrl, UriKind.Relative));
         using var metadata = await SendAsync(get, metadataUrl, cancellationToken).ConfigureAwait(false);
         if (!HasUniqueProperties(metadata.RootElement) || !Matches(metadata.RootElement, "replicaID", request.ReplicaId) ||
-            !Matches(metadata.RootElement, "syncModel", "perReplica") || ReadNumber(metadata.RootElement, "replicaServerGen") != request.BaseGeneration)
+            !Matches(metadata.RootElement, "syncModel", "perReplica") ||
+            ReadNumber(metadata.RootElement, "replicaServerGen") is not long generation || generation < 0)
         {
-            throw new ReplicaSyncException("Replica registration no longer confirms the queued edit generation.");
+            throw new ReplicaSyncException("Replica registration did not confirm its identity, sync model and generation.");
+        }
+
+        if (generation != request.BaseGeneration)
+        {
+            throw new ReplicaSyncException("The registered generation differs from the queued edit generation.") { IsBaselineMismatch = true };
         }
 
         using var response = await PostAsync($"{featureServer}/synchronizeReplica", parameters, cancellationToken).ConfigureAwait(false);

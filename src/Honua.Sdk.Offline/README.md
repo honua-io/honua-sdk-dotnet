@@ -100,6 +100,7 @@ var result = await uploader.UploadUpdateAsync(new ReplicaUpdateRequest
 {
     ServiceId = serviceId,
     ReplicaId = replicaId,
+    BaseGeneration = snapshot.ServerGen,
     LayerId = layerId,
     UploadId = persistedUploadId,
     Feature = editedFeature,
@@ -109,8 +110,12 @@ var result = await uploader.UploadUpdateAsync(new ReplicaUpdateRequest
 Set `ObjectIdField` to the layer's published object ID field when it differs from `objectid`.
 
 A null `ConflictId` confirms the server applied the edit. Persist a returned
-conflict ID for manual review. Keep the edit queued after an ambiguous response
-or transport failure so it can be retried with the original key.
+conflict ID for manual review. Serialize access to the replica and defer downloads
+while an edit is pending. Persist the first attempt time before sending. After an
+ambiguous response, retry the exact payload and key within the server’s receipt
+retention window (24 hours by default). After expiry, or when
+`ReplicaSyncException.IsBaselineMismatch` is true, retain the payload and key for
+operator reconciliation.
 
 ## Documentation
 
