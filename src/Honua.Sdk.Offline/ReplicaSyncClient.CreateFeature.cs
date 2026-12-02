@@ -10,7 +10,7 @@ namespace Honua.Sdk.Offline;
 
 public sealed partial class ReplicaSyncClient
 {
-    /// <inheritdoc />
+    /// <summary>Registers a feature replica and reads its snapshot at the registered generation.</summary>
     public async Task<ReplicaFeatureSnapshot> CreateFeatureReplicaAsync(
         ReplicaFeatureRequest request,
         CancellationToken cancellationToken = default)
@@ -122,17 +122,19 @@ public sealed partial class ReplicaSyncClient
             featureJson = feature.GetRawText();
         }
 
+        var registrationLimit = ReadSnapshotLimit(root);
+        var layerLimit = ReadSnapshotLimit(layer);
         return new ReplicaFeatureSnapshot
         {
             ReplicaId = id.GetString()!,
             ServerGen = generation,
             FeatureJson = featureJson,
-            ExceededTransferLimit = ReadSnapshotLimit(root) | ReadSnapshotLimit(layer),
+            ExceededTransferLimit = registrationLimit || layerLimit,
         };
     }
 
     private static bool ReadSnapshotLimit(JsonElement element)
-        => !element.TryGetProperty("exceededTransferLimit", out var limit) ? false : limit.ValueKind switch
+        => element.TryGetProperty("exceededTransferLimit", out var limit) && limit.ValueKind switch
         {
             JsonValueKind.True => true,
             JsonValueKind.False => false,

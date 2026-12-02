@@ -64,12 +64,10 @@ public sealed partial class ReplicaSyncClientTests
             return JsonResponse("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":1}""");
         });
         var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
-        string[] snapshots =
-        [
-            """{"attributes":{"ASSET_OID":2,"z":1,"a":{"y":2,"x":1}},"geometry":{"rings":[[1,2]],"spatialReference":{"wkid":4326}}}""",
-            """{"geometry":{"spatialReference":{"wkid":4326},"rings":[[1,2]]},"attributes":{"a":{"x":1,"y":2},"z":1,"asset_oid":2}}""",
-        ];
-        foreach (var snapshot in snapshots)
+        await UploadSnapshotAsync("""{"attributes":{"ASSET_OID":2,"z":1,"a":{"y":2,"x":1}},"geometry":{"rings":[[1,2]],"spatialReference":{"wkid":4326}}}""");
+        await UploadSnapshotAsync("""{"geometry":{"spatialReference":{"wkid":4326},"rings":[[1,2]]},"attributes":{"a":{"x":1,"y":2},"z":1,"asset_oid":2}}""");
+
+        async Task UploadSnapshotAsync(string snapshot)
         {
             using var document = JsonDocument.Parse(snapshot);
             var attributes = document.RootElement.GetProperty("attributes").EnumerateObject();
