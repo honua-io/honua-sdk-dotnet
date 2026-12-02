@@ -112,7 +112,8 @@ Set `ObjectIdField` to the layer's published object ID field when it differs fro
 A null `ConflictId` confirms the server applied the edit. Persist a returned
 conflict ID for manual review. Serialize access to the replica and defer downloads
 while an edit is pending. Persist the first attempt time before sending. After an
-ambiguous response, retry the exact payload and key within the server’s receipt
+ambiguous response, use the original authenticated subject and retry the exact
+payload and key within the server’s receipt
 retention window (24 hours by default). After expiry, or when
 `ReplicaSyncException.IsBaselineMismatch` is true, retain the payload and key for
 operator reconciliation.

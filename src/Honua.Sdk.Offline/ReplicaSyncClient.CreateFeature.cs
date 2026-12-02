@@ -47,12 +47,28 @@ public sealed partial class ReplicaSyncClient
         {
             return ReadFeatureSnapshot(root, request);
         }
-        catch (ReplicaSyncException) when (HasUniqueProperties(root) && root.TryGetProperty("replicaID", out var id) &&
-            id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()))
+        catch (ReplicaSyncException) when (ReadCleanupReplicaId(root) is { } replicaId)
         {
-            await ReleaseMalformedRegistrationAsync(request.ServiceId, id.GetString()!).ConfigureAwait(false);
+            await ReleaseMalformedRegistrationAsync(request.ServiceId, replicaId).ConfigureAwait(false);
             throw;
         }
+    }
+
+    private static string? ReadCleanupReplicaId(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var matches = root.EnumerateObject().Where(property => property.NameEquals("replicaID")).Take(2).ToArray();
+        if (matches.Length != 1 || matches[0].Value.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var id = matches[0].Value.GetString();
+        return string.IsNullOrWhiteSpace(id) ? null : id;
     }
 
     private async Task ReleaseMalformedRegistrationAsync(string serviceId, string replicaId)
@@ -71,7 +87,8 @@ public sealed partial class ReplicaSyncClient
     private static ReplicaFeatureSnapshot ReadFeatureSnapshot(JsonElement root, ReplicaFeatureRequest request)
     {
         if (!HasUniqueProperties(root) || !root.TryGetProperty("replicaID", out var id) || id.ValueKind != JsonValueKind.String ||
-            string.IsNullOrWhiteSpace(id.GetString()) || ReadNumber(root, "serverGen") is not long generation || generation < 0 ||
+            string.IsNullOrWhiteSpace(id.GetString()) || (root.TryGetProperty("syncModel", out _) && !Matches(root, "syncModel", "perReplica")) ||
+            ReadNumber(root, "serverGen") is not long generation || generation < 0 ||
             !root.TryGetProperty("layers", out var layers) || layers.ValueKind != JsonValueKind.Array || layers.GetArrayLength() != 1)
         {
             throw new ReplicaSyncException("Registration did not return the requested replica snapshot.");

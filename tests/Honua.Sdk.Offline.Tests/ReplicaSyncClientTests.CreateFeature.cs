@@ -94,6 +94,32 @@ public sealed partial class ReplicaSyncClientTests
         Assert.Equal(1, cleanupRequests);
     }
 
+    [Theory]
+    [InlineData("""{"replicaID":"one","serverGen":1,"serverGen":2,"layers":[{"id":17,"features":[]}]}""")]
+    [InlineData("""{"replicaID":"one","serverGen":1,"syncModel":"perLayer","layers":[{"id":17,"features":[]}]}""")]
+    public async Task CreateFeatureReplicaAsync_UnregistersUnambiguousIdForInvalidSnapshot(string response)
+    {
+        var cleanupRequests = 0;
+        var handler = new StubHttpMessageHandler(async (message, token) =>
+        {
+            if (message.RequestUri!.AbsolutePath.EndsWith("/createReplica", StringComparison.Ordinal))
+            {
+                return JsonResponse(response);
+            }
+
+            Assert.Equal("/rest/services/assets/FeatureServer/unRegisterReplica", message.RequestUri.AbsolutePath);
+            Assert.Equal("one", ParseForm(await message.Content!.ReadAsStringAsync(token))["replicaID"]);
+            cleanupRequests++;
+            return JsonResponse("""{"error":{"code":"unknown","message":"unregister unavailable"}}""");
+        });
+        var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
+
+        var error = await Assert.ThrowsAsync<ReplicaSyncException>(() => client.CreateFeatureReplicaAsync(SnapshotRequest()));
+
+        Assert.Contains("requested replica snapshot", error.Message);
+        Assert.Equal(1, cleanupRequests);
+    }
+
     [Fact]
     public async Task CreateFeatureReplicaAsync_AmbiguousReplicaIdCannotBeUnregistered()
     {

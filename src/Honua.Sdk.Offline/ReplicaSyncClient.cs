@@ -340,7 +340,7 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
             ? msg.GetString()
             : "Unknown server error";
 
-        var code = error.TryGetProperty("code", out var codeElement) && codeElement.TryGetInt32(out var parsedCode)
+        var code = error.TryGetProperty("code", out var codeElement) && codeElement.ValueKind == JsonValueKind.Number && codeElement.TryGetInt32(out var parsedCode)
             ? parsedCode
             : (int?)null;
 
