@@ -54,7 +54,8 @@ public sealed partial class OfflineSyncEngine
         => response.Error ??
            response.AddResults.FirstOrDefault(result => result.Error is not null)?.Error ??
            response.UpdateResults.FirstOrDefault(result => result.Error is not null)?.Error ??
-           response.DeleteResults.FirstOrDefault(result => result.Error is not null)?.Error;
+           response.DeleteResults.FirstOrDefault(result => result.Error is not null)?.Error ??
+           response.PatchResults.FirstOrDefault(result => result.Error is not null)?.Error;
 
     private static bool IsConflict(FeatureEditError? error)
         => error?.Code == 409 ||

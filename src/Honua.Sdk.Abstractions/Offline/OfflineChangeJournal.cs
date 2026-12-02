@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 
 namespace Honua.Sdk.Offline.Abstractions;
@@ -18,6 +19,9 @@ public enum OfflineEditOperationKind
 
     /// <summary>Delete an existing feature.</summary>
     Delete,
+
+    /// <summary>Apply a JSON Merge Patch to an existing feature.</summary>
+    Patch,
 }
 
 /// <summary>
@@ -42,6 +46,15 @@ public sealed record OfflineChangeJournalEntry
 
     /// <summary>Feature payload for add or update operations.</summary>
     public FeatureEditFeature? Feature { get; init; }
+
+    /// <summary>Identified feature and JSON Merge Patch document for a patch operation.</summary>
+    public FeatureEditPatch? Patch
+    {
+        get;
+        init => field = value is { Patch.ValueKind: not JsonValueKind.Undefined }
+            ? value with { Patch = value.Patch.Clone() }
+            : value;
+    }
 
     /// <summary>String feature identifiers for delete operations.</summary>
     public IReadOnlyList<string> DeleteIds { get; init; } = [];

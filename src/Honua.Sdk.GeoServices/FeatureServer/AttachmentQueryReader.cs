@@ -11,31 +11,37 @@ internal static class AttachmentQueryReader
 {
     internal static IReadOnlyList<FeatureAttachmentInfo> Read(JsonElement root, FeatureAttachmentListRequest request)
     {
-        var attachments = new List<FeatureAttachmentInfo>();
-        foreach (var group in ObjectsIn(root, "attachmentGroups"))
+        var grouped = ObjectsIn(root, "attachmentGroups").SelectMany(group =>
+            ObjectsIn(group, "attachmentInfos").Select(info => (Info: info, Parent: ReadParentId(group) ?? request.ObjectId)));
+        var flat = ObjectsIn(root, "attachmentInfos").Select(info => (Info: info, Parent: request.ObjectId));
+        var attachments = grouped.Concat(flat).Select((row, index) =>
         {
-            var parent = ReadParentId(group) ?? request.ObjectId;
-            attachments.AddRange(ObjectsIn(group, "attachmentInfos").Select(info => ReadInfo(info, request.Source, parent)));
-        }
+            var id = ReadInteger(Property(row.Info, "id", "attachmentId"));
+            // Rows without an ID have no shared identity, even within the same parent.
+            var key = (Parent: ReadParentId(row.Info) ?? row.Parent, Id: id ?? 0, UnidentifiedRow: id.HasValue ? 0 : index + 1);
+            return (Key: key, row.Info);
+        }).GroupBy(row => row.Key, row => row.Info);
 
-        var groupedIds = attachments.Select(info => (info.ParentObjectId, info.AttachmentId)).ToHashSet();
-        var flat = ObjectsIn(root, "attachmentInfos").Select(info => ReadInfo(info, request.Source, request.ObjectId));
-        attachments.AddRange(flat.Where(info => !groupedIds.Contains((info.ParentObjectId, info.AttachmentId))));
-        return attachments;
+        return attachments.Select(rows =>
+        {
+            // Grouped rows come first. Some servers put complementary fields only on their flat mirror.
+            string? FirstText(params string[] names) =>
+                rows.Select(row => ReadText(Property(row, names))).FirstOrDefault(value => value is not null);
+
+            return new FeatureAttachmentInfo
+            {
+                Source = request.Source,
+                ParentObjectId = rows.Key.Parent,
+                AttachmentId = rows.Key.Id,
+                GlobalId = FirstText("globalId"),
+                Name = FirstText("name") ?? string.Empty,
+                ContentType = FirstText("contentType") ?? "application/octet-stream",
+                Size = rows.Select(row => ReadInteger(Property(row, "size"))).FirstOrDefault(size => size.HasValue) ?? 0,
+                Keywords = FirstText("keywords"),
+                Url = FirstText("url") is { } url ? new Uri(url, UriKind.RelativeOrAbsolute) : null,
+            };
+        }).ToArray();
     }
-
-    private static FeatureAttachmentInfo ReadInfo(JsonElement info, FeatureSource source, long parentId) => new()
-    {
-        Source = source,
-        ParentObjectId = ReadParentId(info) ?? parentId,
-        AttachmentId = ReadInteger(Property(info, "id", "attachmentId")) ?? 0,
-        GlobalId = ReadText(Property(info, "globalId", "globalid")),
-        Name = ReadText(Property(info, "name")) ?? string.Empty,
-        ContentType = ReadText(Property(info, "contentType")) ?? "application/octet-stream",
-        Size = ReadInteger(Property(info, "size")) ?? 0,
-        Keywords = ReadText(Property(info, "keywords")),
-        Url = ReadText(Property(info, "url")) is { } url ? new Uri(url, UriKind.RelativeOrAbsolute) : null,
-    };
 
     private static long? ReadParentId(JsonElement info) =>
         ReadInteger(Property(info, "parentObjectId", "objectId", "objectid"));

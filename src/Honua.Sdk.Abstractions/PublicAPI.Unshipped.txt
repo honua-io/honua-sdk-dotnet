@@ -2,6 +2,9 @@
 Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient
 Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient.CreateFeatureReplicaAsync(Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot!>!
 Honua.Sdk.Offline.Abstractions.IReplicaUpdateClient.UploadUpdateAsync(Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Offline.Abstractions.ReplicaUpdateResult!>!
+Honua.Sdk.Offline.Abstractions.OfflineChangeJournalEntry.Patch.get -> Honua.Sdk.Abstractions.Features.FeatureEditPatch?
+Honua.Sdk.Offline.Abstractions.OfflineChangeJournalEntry.Patch.init -> void
+Honua.Sdk.Offline.Abstractions.OfflineEditOperationKind.Patch = 3 -> Honua.Sdk.Offline.Abstractions.OfflineEditOperationKind
 Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest
 Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.LayerId.get -> int
 Honua.Sdk.Offline.Abstractions.ReplicaFeatureRequest.LayerId.init -> void
