@@ -50,17 +50,21 @@ public sealed partial class ReplicaSyncClient
         catch (ReplicaSyncException) when (HasUniqueProperties(root) && root.TryGetProperty("replicaID", out var id) &&
             id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()))
         {
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            try
-            {
-                await UnRegisterReplicaAsync(request.ServiceId, id.GetString()!, cleanup.Token).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is ReplicaSyncException or HttpRequestException or IOException or JsonException or OperationCanceledException)
-            {
-                // Keep the malformed snapshot error if best-effort registration cleanup fails.
-            }
-
+            await ReleaseMalformedRegistrationAsync(request.ServiceId, id.GetString()!).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    private async Task ReleaseMalformedRegistrationAsync(string serviceId, string replicaId)
+    {
+        using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            await UnRegisterReplicaAsync(serviceId, replicaId, cleanup.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is ReplicaSyncException or HttpRequestException or IOException or JsonException or OperationCanceledException)
+        {
+            // Preserve the original malformed snapshot error if registration cleanup fails.
         }
     }
 
