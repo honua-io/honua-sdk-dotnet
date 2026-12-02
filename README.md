@@ -27,7 +27,7 @@ sharing one options/auth/resilience pattern.
 
 | | |
 |---|---|
-| Current version | 6.2.0 (single version across all packages, managed by Release Please; see [CHANGELOG.md](CHANGELOG.md)) | <!-- x-release-please-version -->
+| Current version | 6.3.0 (single version across all packages, managed by Release Please; see [CHANGELOG.md](CHANGELOG.md)) | <!-- x-release-please-version -->
 | Target frameworks | `net10.0;net11.0` across all packages — building this repository from source requires the pinned .NET 11 SDK (`global.json`) |
 | Package feed | Stable packages are publicly available on [nuget.org](https://www.nuget.org/packages/Honua.Sdk/) and install anonymously. GitHub Packages is the authenticated stable mirror and the only prerelease feed; see [Install](#install). |
 | API stability | SemVer with a formal [upgrade and breaking-change policy](COMPATIBILITY.md) and CI [public-API compatibility gate](docs/compatibility.md); breaking changes only in majors |
