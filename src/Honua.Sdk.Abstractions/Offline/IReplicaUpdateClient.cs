@@ -24,6 +24,9 @@ public sealed class ReplicaUpdateRequest
     /// <summary>The identifier returned when creating the replica.</summary>
     public required string ReplicaId { get; init; }
 
+    /// <summary>The registered snapshot generation. The caller serializes access to this edit replica and defers downloads until the upload settles.</summary>
+    public required long BaseGeneration { get; init; }
+
     /// <summary>The service-local layer identifier.</summary>
     public required int LayerId { get; init; }
 

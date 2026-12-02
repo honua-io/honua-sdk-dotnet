@@ -203,6 +203,11 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         {
             Content = new FormUrlEncodedContent(parameters),
         };
+        return await SendAsync(request, url, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<JsonDocument> SendAsync(HttpRequestMessage request, string url, CancellationToken cancellationToken)
+    {
         using var timeoutCts = BoundedHttpContentReader.CreateReadTimeoutSource(_httpClient.Timeout, cancellationToken);
         var effectiveToken = timeoutCts?.Token ?? cancellationToken;
         using var response = await _httpClient

@@ -42,7 +42,26 @@ public sealed partial class ReplicaSyncClient
             ["layerQueries"] = filter.ToJsonString(),
         };
         using var registration = await RegisterReplicaAsync(request.ServiceId, parameters, cancellationToken).ConfigureAwait(false);
-        return ReadFeatureSnapshot(registration.RootElement, request);
+        var root = registration.RootElement;
+        try
+        {
+            return ReadFeatureSnapshot(root, request);
+        }
+        catch (ReplicaSyncException) when (HasUniqueProperties(root) && root.TryGetProperty("replicaID", out var id) &&
+            id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()))
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                await UnRegisterReplicaAsync(request.ServiceId, id.GetString()!, cleanup.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is ReplicaSyncException or HttpRequestException or IOException or JsonException or OperationCanceledException)
+            {
+                // Keep the malformed snapshot error if best-effort registration cleanup fails.
+            }
+
+            throw;
+        }
     }
 
     private static ReplicaFeatureSnapshot ReadFeatureSnapshot(JsonElement root, ReplicaFeatureRequest request)

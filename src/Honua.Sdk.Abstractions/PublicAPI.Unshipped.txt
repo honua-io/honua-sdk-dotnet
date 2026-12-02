@@ -25,6 +25,8 @@ Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ReplicaId.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ServerGen.get -> long
 Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot.ServerGen.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.BaseGeneration.get -> long
+Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.BaseGeneration.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.Feature.get -> Honua.Sdk.Abstractions.Features.FeatureEditFeature!
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.Feature.init -> void
 Honua.Sdk.Offline.Abstractions.ReplicaUpdateRequest.LayerId.get -> int

@@ -68,6 +68,45 @@ public sealed partial class ReplicaSyncClientTests
         await Assert.ThrowsAsync<ReplicaSyncException>(() => client.CreateFeatureReplicaAsync(SnapshotRequest()));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateFeatureReplicaAsync_RemovesInvalidRegistrationAndPreservesOriginalFailure(bool cleanupFails)
+    {
+        var cleanupRequests = 0;
+        var handler = new StubHttpMessageHandler(async (message, token) =>
+        {
+            if (message.RequestUri!.AbsolutePath.EndsWith("/createReplica", StringComparison.Ordinal))
+            {
+                return JsonResponse("""{"replicaID":"one","serverGen":42,"layers":[{"id":17,"features":[{"attributes":{"asset_oid":12}}]}]}""");
+            }
+
+            Assert.Equal("/rest/services/assets/FeatureServer/unRegisterReplica", message.RequestUri.AbsolutePath);
+            Assert.Equal("one", ParseForm(await message.Content!.ReadAsStringAsync(token))["replicaID"]);
+            cleanupRequests++;
+            return cleanupFails ? throw new HttpRequestException("Unavailable") : JsonResponse("{}");
+        });
+        var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
+
+        var error = await Assert.ThrowsAsync<ReplicaSyncException>(() => client.CreateFeatureReplicaAsync(SnapshotRequest()));
+
+        Assert.Contains("unexpected object ID", error.Message);
+        Assert.Equal(1, cleanupRequests);
+    }
+
+    [Fact]
+    public async Task CreateFeatureReplicaAsync_AmbiguousReplicaIdCannotBeUnregistered()
+    {
+        var handler = new StubHttpMessageHandler((message, _) =>
+        {
+            Assert.Equal("/rest/services/assets/FeatureServer/createReplica", message.RequestUri!.AbsolutePath);
+            return Task.FromResult(JsonResponse("""{"replicaID":"first","replicaID":"second"}"""));
+        });
+        var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
+
+        await Assert.ThrowsAsync<ReplicaSyncException>(() => client.CreateFeatureReplicaAsync(SnapshotRequest()));
+    }
+
     [Fact]
     public async Task CreateFeatureReplicaAsync_RequiresAnUnquotedIdField()
     {

@@ -13,7 +13,7 @@ public sealed partial class ReplicaSyncClientTests
     public async Task UploadUpdateAsync_UsesManualReviewAndReusesPersistedKey()
     {
         var calls = 0;
-        var handler = new StubHttpMessageHandler(async (request, token) =>
+        var handler = WithCurrentRegistration(async (request, token) =>
         {
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.Equal("/rest/services/assets/FeatureServer/synchronizeReplica", request.RequestUri!.AbsolutePath);
@@ -58,7 +58,7 @@ public sealed partial class ReplicaSyncClientTests
     public async Task UploadUpdateAsync_PersistedFeatureRetainsIdenticalEditsAcrossPropertyOrders()
     {
         var payloads = new List<string>();
-        var handler = new StubHttpMessageHandler(async (request, token) =>
+        var handler = WithCurrentRegistration(async (request, token) =>
         {
             payloads.Add(ParseForm(await request.Content!.ReadAsStringAsync(token))["edits"]);
             return JsonResponse("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":1}""");
@@ -93,7 +93,7 @@ public sealed partial class ReplicaSyncClientTests
     [Fact]
     public async Task UploadUpdateAsync_WithheldUpdateReturnsDurableConflictId()
     {
-        var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(JsonResponse(
+        var handler = WithCurrentRegistration((_, _) => Task.FromResult(JsonResponse(
             """{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":0,"conflicts":[{"editIndex":0,"layerId":17,"objectId":4294967296,"applied":false,"conflictId":"conflict-b"}]}""")));
         var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
 
@@ -126,7 +126,7 @@ public sealed partial class ReplicaSyncClientTests
     [InlineData("""{"replicaID":"replica-a","syncDirection":"upload","appliedAdds":0,"appliedDeletes":0,"success":true,"appliedUpdates":0,"conflicts":[{"editIndex":0,"layerId":17,"objectId":2,"applied":false,"conflictId":"","conflictId":"conflict-b"}]}""")]
     public async Task UploadUpdateAsync_RejectsUnconfirmedOutcome(string response)
     {
-        var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(JsonResponse(response)));
+        var handler = WithCurrentRegistration((_, _) => Task.FromResult(JsonResponse(response)));
         var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
 
         await Assert.ThrowsAsync<ReplicaSyncException>(() => client.UploadUpdateAsync(MakeUpdate(new FeatureEditFeature { ObjectId = 2 })));
@@ -149,10 +149,39 @@ public sealed partial class ReplicaSyncClientTests
         await Assert.ThrowsAsync<ArgumentException>(() => client.UploadUpdateAsync(MakeUpdate(feature, objectIdField)));
     }
 
+    [Theory]
+    [InlineData("""{"replicaID":"replica-a","syncModel":"perReplica","replicaServerGen":43}""")]
+    [InlineData("""{"replicaID":"another","syncModel":"perReplica","replicaServerGen":42}""")]
+    [InlineData("""{"replicaID":"replica-a","syncModel":"perLayer","replicaServerGen":42}""")]
+    public async Task UploadUpdateAsync_StopsBeforePostingWhenRegistrationChanged(string metadata)
+    {
+        var handler = new StubHttpMessageHandler((request, _) =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            return Task.FromResult(JsonResponse(metadata));
+        });
+        var client = new ReplicaSyncClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.honua.test") });
+
+        await Assert.ThrowsAsync<ReplicaSyncException>(() => client.UploadUpdateAsync(MakeUpdate(new FeatureEditFeature { ObjectId = 2 })));
+    }
+
+    private static StubHttpMessageHandler WithCurrentRegistration(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> upload) =>
+        new((request, token) =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                Assert.Equal("/rest/services/assets/FeatureServer/replicas/replica-a?f=json", request.RequestUri!.PathAndQuery);
+                return Task.FromResult(JsonResponse("""{"replicaID":"replica-a","syncModel":"perReplica","replicaServerGen":42}"""));
+            }
+
+            return upload(request, token);
+        });
+
     private static ReplicaUpdateRequest MakeUpdate(FeatureEditFeature feature, string objectIdField = "objectid") => new()
     {
         ServiceId = "assets",
         ReplicaId = "replica-a",
+        BaseGeneration = 42,
         LayerId = 17,
         UploadId = "pending-edit-1",
         ObjectIdField = objectIdField,

@@ -24,7 +24,8 @@ public sealed partial class ReplicaSyncClient
         ArgumentNullException.ThrowIfNull(request.Feature);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ObjectIdField);
         var objectId = request.Feature.ObjectId ?? throw new ArgumentException("An update must include a numeric object ID.", nameof(request));
-        var url = $"rest/services/{HonuaPathSegment.Escape(request.ServiceId, nameof(request.ServiceId))}/FeatureServer/synchronizeReplica";
+        ArgumentOutOfRangeException.ThrowIfNegative(request.BaseGeneration);
+        var featureServer = $"rest/services/{HonuaPathSegment.Escape(request.ServiceId, nameof(request.ServiceId))}/FeatureServer";
         var parameters = new Dictionary<string, string>
         {
             ["replicaID"] = request.ReplicaId,
@@ -35,7 +36,16 @@ public sealed partial class ReplicaSyncClient
             ["f"] = "json",
         };
 
-        using var response = await PostAsync(url, parameters, cancellationToken).ConfigureAwait(false);
+        var metadataUrl = $"{featureServer}/replicas/{HonuaPathSegment.Escape(request.ReplicaId, nameof(request.ReplicaId))}?f=json";
+        using var get = new HttpRequestMessage(HttpMethod.Get, new Uri(metadataUrl, UriKind.Relative));
+        using var metadata = await SendAsync(get, metadataUrl, cancellationToken).ConfigureAwait(false);
+        if (!HasUniqueProperties(metadata.RootElement) || !Matches(metadata.RootElement, "replicaID", request.ReplicaId) ||
+            !Matches(metadata.RootElement, "syncModel", "perReplica") || ReadNumber(metadata.RootElement, "replicaServerGen") != request.BaseGeneration)
+        {
+            throw new ReplicaSyncException("Replica registration no longer confirms the queued edit generation.");
+        }
+
+        using var response = await PostAsync($"{featureServer}/synchronizeReplica", parameters, cancellationToken).ConfigureAwait(false);
         return ReadUploadResult(response.RootElement, request, objectId);
     }
 
