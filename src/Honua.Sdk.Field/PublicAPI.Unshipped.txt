@@ -1,1 +1,4 @@
 #nullable enable
+Honua.Sdk.Field.Tasks.WorkTaskClient.StageAttachmentAsync(System.Guid taskId, Honua.Sdk.Field.Forms.PublishedFormPart! attachment, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Guid>!
+Honua.Sdk.Field.Tasks.WorkTaskCompletionRequest.Attachments.get -> System.Collections.Generic.IReadOnlyList<System.Guid>?
+Honua.Sdk.Field.Tasks.WorkTaskCompletionRequest.Attachments.init -> void

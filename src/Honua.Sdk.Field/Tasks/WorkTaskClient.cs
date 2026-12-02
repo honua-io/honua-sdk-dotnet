@@ -10,6 +10,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Auth;
+using Honua.Sdk.Field.Forms;
 
 namespace Honua.Sdk.Field.Tasks;
 
@@ -103,6 +104,32 @@ public sealed class WorkTaskClient
         return PostAsync(
             (taskId, request.CommandId, $"{TaskRoute}/{taskId:D}/transitions", null),
             JsonContent.Create(request, WorkTaskJsonContext.Default.WorkTaskTransitionRequest), cancellationToken);
+    }
+
+    /// <summary>Stages evidence for one task and returns the identifier to persist before completing it.</summary>
+    public async Task<Guid> StageAttachmentAsync(Guid taskId, PublishedFormPart attachment, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(taskId, Guid.Empty);
+        ArgumentNullException.ThrowIfNull(attachment);
+        ArgumentException.ThrowIfNullOrWhiteSpace(attachment.PartName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(attachment.FileName);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var multipart = new MultipartFormDataContent();
+        using var field = new StringContent(attachment.PartName);
+        multipart.Add(field, "fieldId");
+        attachment.AddTo(multipart, "file");
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"{TaskRoute}/{taskId:D}/attachments", UriKind.Relative))
+        {
+            Content = multipart,
+        };
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var receipt = await ReadSuccessAsync(response, WorkTaskJsonContext.Default.WorkTaskAttachmentResponse, cancellationToken).ConfigureAwait(false);
+        if (receipt.AttachmentId == Guid.Empty)
+        {
+            throw InvalidResponse(response, "The attachment response is missing its staged identifier.");
+        }
+
+        return receipt.AttachmentId;
     }
 
     /// <summary>Submits a versioned completion with a caller-generated command identifier.</summary>
@@ -286,9 +313,12 @@ internal sealed record WorkTaskAssetRequestBody
     public string Type { get; } = "request";
 }
 
+internal sealed record WorkTaskAttachmentResponse(Guid AttachmentId);
+
 internal sealed record WorkTaskConflict(Guid CommandId, string Reason, long? CurrentVersion);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(WorkTaskAttachmentResponse))]
 [JsonSerializable(typeof(WorkTaskPage))]
 [JsonSerializable(typeof(WorkTaskReceipt))]
 [JsonSerializable(typeof(WorkTaskTransitionRequest))]
