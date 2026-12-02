@@ -54,7 +54,11 @@ OfflineSyncRunResult run = await engine.SyncAsync(manifest, cancellationToken);
 
 ## Replica delta downloads
 
-Use `ReplicaSyncClient` for server-driven replica changes. A synchronization
+Use `ReplicaSyncClient` for server-driven replica changes. The FeatureServer
+service must advertise `syncEnabled`, and the deployment must grant the
+`fieldops.offline-sync` entitlement for replica synchronization and upload.
+Provider-neutral query and edit synchronization can run independently.
+A synchronization
 downloads changes and advances the server's delivery cursor. The returned
 `ServerGen` describes that delivery; it does not mean the changes were applied
 to your local store.
