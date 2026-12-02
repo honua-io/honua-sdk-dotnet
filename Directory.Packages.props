@@ -38,6 +38,10 @@
     <PackageVersion Include="Apache.Arrow" Version="23.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Cryptography">
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+
   <ItemGroup Label="SourceLink (debug stepping)">
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.401" />
   </ItemGroup>

@@ -5,15 +5,15 @@
   "trackingIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
   "complete": false,
   "summary": {
-    "total": 533,
+    "total": 536,
     "exercised": 60,
-    "gap": 460,
+    "gap": 463,
     "non-addressable": 13
   },
   "releaseProfile": {
     "id": "honua-sdk-dotnet-2026.1",
     "policy": "All concrete public client operations except the explicitly enumerated 2026.1 candidate-fixture exclusions below. Exclusions are unsupported by this release profile, remain owned gaps, and are not passing evidence.",
-    "denominator": 520,
+    "denominator": 523,
     "excluded": []
   },
   "operations": [
@@ -8919,6 +8919,90 @@
         "Honua.Sdk.Coverages.Wcs.HonuaWcsClient"
       ],
       "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/294",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Field.Forms.FormPackageClient.DownloadAsync(string,string,CancellationToken)",
+      "surface": "field",
+      "client": "Honua.Sdk.Field.Forms.FormPackageClient",
+      "operation": "DownloadAsync",
+      "signature": "DownloadAsync(string,string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Field.Forms.FormPackageClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Field.Forms.FormPackageClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Field.Forms.FormPackageClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Field.Forms.FormPackageClient.DownloadPublishedAsync(string,CancellationToken)",
+      "surface": "field",
+      "client": "Honua.Sdk.Field.Forms.FormPackageClient",
+      "operation": "DownloadPublishedAsync",
+      "signature": "DownloadPublishedAsync(string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Field.Forms.FormPackageClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Field.Forms.FormPackageClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Field.Forms.FormPackageClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
+      "disposition": "Concrete public SDK operation has no canonical live certification test."
+    },
+    {
+      "id": "Honua.Sdk.Field.Forms.FormPackageClient.DownloadPublishedAsync(string,string,CancellationToken)",
+      "surface": "field",
+      "client": "Honua.Sdk.Field.Forms.FormPackageClient",
+      "operation": "DownloadPublishedAsync",
+      "signature": "DownloadPublishedAsync(string,string,CancellationToken)",
+      "status": "gap",
+      "requiredTiers": [
+        "nightly",
+        "release"
+      ],
+      "scenarioFacets": [
+        "read-only"
+      ],
+      "tests": [],
+      "implementations": [
+        "Honua.Sdk.Field.Forms.FormPackageClient"
+      ],
+      "implementationTests": {
+        "Honua.Sdk.Field.Forms.FormPackageClient": []
+      },
+      "releaseDenominator": "included",
+      "missingImplementations": [
+        "Honua.Sdk.Field.Forms.FormPackageClient"
+      ],
+      "ownerIssue": "https://github.com/honua-io/honua-sdk-dotnet/issues/473",
       "disposition": "Concrete public SDK operation has no canonical live certification test."
     },
     {

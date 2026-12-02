@@ -156,6 +156,14 @@ rows per sheet, 64 columns and 100,000 cells per sheet. Invalid workbooks return
 a workbook diagnostic; stream IO failures propagate to the caller. Writes
 validate and buffer the workbook before writing to the caller's stream.
 
+## Portable field modules
+
+- `Honua.Sdk.Field.Forms`: `FormPackageClient`, `PublishedFormPackage`, `PublishedXlsFormExpressions`, `FormFieldTypes`, `RepeatBounds`, and `FormPackageException` alongside `PublishedFormSubmissionClient`.
+- `Honua.Sdk.Field.Measurement`: `CameraScale`, `ReferenceScale`, and `PixelPoint` for pure-math image-scale calculations.
+- `Honua.Sdk.Field.Migration`: `Survey123LayerImporter`, `FulcrumImporter`, `MigratedForm`, and `MigrationImportException`.
+- `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`.
+- `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf` zip).
+
 ## Documentation
 
 - [Quickstart](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/quickstart.md)
