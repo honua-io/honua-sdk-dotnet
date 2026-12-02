@@ -2,6 +2,19 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [6.3.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.2.0...dotnet-sdk-v6.3.0) (2026-12-02)
+
+
+### Features
+
+* **field:** Stage and bind assigned inspection evidence ([#669](https://github.com/honua-io/honua-sdk-dotnet/issues/669)) ([5f2dfcf](https://github.com/honua-io/honua-sdk-dotnet/commit/5f2dfcfb3219691d0ee707e1dfafce913f9ba508))
+* **offline:** support scoped replica updates and conflict receipts ([#668](https://github.com/honua-io/honua-sdk-dotnet/issues/668)) ([0479704](https://github.com/honua-io/honua-sdk-dotnet/commit/04797041cd7c50da9d02301327c4c153a5fcafe6))
+
+
+### Bug Fixes
+
+* **offline:** replay persisted merge patches and attachment metadata ([#665](https://github.com/honua-io/honua-sdk-dotnet/issues/665), [#666](https://github.com/honua-io/honua-sdk-dotnet/issues/666)) ([#671](https://github.com/honua-io/honua-sdk-dotnet/issues/671)) ([cf3acd6](https://github.com/honua-io/honua-sdk-dotnet/commit/cf3acd619b7ac26437b3b2ee8e88c7112f2c4e85))
+
 ## [6.2.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.1.0...dotnet-sdk-v6.2.0) (2026-12-01)
 
 
