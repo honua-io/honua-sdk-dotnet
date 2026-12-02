@@ -128,6 +128,12 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "BouncyCastle.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[2.7.0, )",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
+      },
       "honua.sdk.abstractions": {
         "type": "Project"
       },
@@ -140,6 +146,7 @@
       "honua.sdk.field": {
         "type": "Project",
         "dependencies": {
+          "BouncyCastle.Cryptography": "[2.7.0, )",
           "Honua.Sdk.Abstractions": "[6.3.0, )"
         }
       }
