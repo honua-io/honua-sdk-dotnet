@@ -54,7 +54,11 @@ OfflineSyncRunResult run = await engine.SyncAsync(manifest, cancellationToken);
 
 ## Replica delta downloads
 
-Use `ReplicaSyncClient` for server-driven replica changes. A synchronization
+Use `ReplicaSyncClient` for server-driven replica changes. The FeatureServer
+service must advertise `syncEnabled`, and the deployment must grant the
+`fieldops.offline-sync` entitlement for replica synchronization and upload.
+Provider-neutral query and edit synchronization can run independently.
+A synchronization
 downloads changes and advances the server's delivery cursor. The returned
 `ServerGen` describes that delivery; it does not mean the changes were applied
 to your local store.
@@ -87,6 +91,36 @@ retains the generations delivered for individual layers. `ExtractChangesAsync`
 also exposes this metadata; after applying an extract, pass its delivered
 generation to synchronization and apply that synchronization's changes too,
 since remote edits may arrive between the two requests.
+
+## Upload an offline update for manual review
+
+For an existing downloaded feature, submit its numeric object ID and edits using
+the same replica that downloaded it. Persist a unique upload key with the
+queued edit and reuse it when retrying that exact payload.
+
+```csharp
+IReplicaUpdateClient uploader = new ReplicaSyncClient(httpClient);
+var result = await uploader.UploadUpdateAsync(new ReplicaUpdateRequest
+{
+    ServiceId = serviceId,
+    ReplicaId = replicaId,
+    BaseGeneration = snapshot.ServerGen,
+    LayerId = layerId,
+    UploadId = persistedUploadId,
+    Feature = editedFeature,
+}, cancellationToken);
+```
+
+Set `ObjectIdField` to the layer's published object ID field when it differs from `objectid`.
+
+A null `ConflictId` confirms the server applied the edit. Persist a returned
+conflict ID for manual review. Serialize access to the replica and defer downloads
+while an edit is pending. Persist the first attempt time before sending. After an
+ambiguous response, use the original authenticated subject and retry the exact
+payload and key within the server’s receipt
+retention window (24 hours by default). After expiry, or when
+`ReplicaSyncException.IsBaselineMismatch` is true, retain the payload and key for
+operator reconciliation.
 
 ## Documentation
 

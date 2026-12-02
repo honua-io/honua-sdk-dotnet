@@ -9,7 +9,7 @@ using Honua.Sdk.Offline.Abstractions;
 
 namespace Honua.Sdk.Offline.Tests;
 
-public sealed class ReplicaSyncClientTests
+public sealed partial class ReplicaSyncClientTests
 {
     [Fact]
     public async Task CreateReplicaAsync_RequestsPerReplicaAndReturnsScalarServerGen()
@@ -471,7 +471,7 @@ public sealed class ReplicaSyncClientTests
 
     private static Dictionary<string, string> ParseForm(string body)
         => body.Split('&').Select(pair => pair.Split('=', 2))
-            .ToDictionary(pair => Uri.UnescapeDataString(pair[0]), pair => Uri.UnescapeDataString(pair[1]));
+            .ToDictionary(pair => WebUtility.UrlDecode(pair[0]), pair => WebUtility.UrlDecode(pair[1]));
 
     [Fact]
     public async Task UnRegisterReplicaAsync_Success_CompletesWithoutError()
