@@ -26,9 +26,10 @@ public sealed class CameraScaleTests
     public void Recovers_focal_length_in_pixels_from_sensor_geometry()
     {
         var scale = CameraScale.FromSensor(
-            focalLengthMillimeters: 4,
-            sensorWidthMillimeters: 6,
-            imageWidthPixels: 6000,
+            new CameraSensorGeometry(
+                FocalLengthMillimeters: 4,
+                SensorWidthMillimeters: 6,
+                ImageWidthPixels: 6000),
             distanceMeters: 5);
 
         Assert.Equal(4000, scale.FocalLengthPixels, 6);

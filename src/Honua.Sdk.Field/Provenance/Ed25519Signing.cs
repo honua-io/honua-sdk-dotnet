@@ -32,7 +32,7 @@ public static class Ed25519Signing
     /// <summary>Derives the raw 32-byte public key corresponding to a raw private key.</summary>
     public static byte[] PublicKeyFromPrivate(byte[] privateKey)
     {
-        ArgumentNullException.ThrowIfNull(privateKey);
+        RequirePrivateKey(privateKey);
         return new Ed25519PrivateKeyParameters(privateKey, 0).GeneratePublicKey().GetEncoded();
     }
 
@@ -40,11 +40,20 @@ public static class Ed25519Signing
     public static byte[] Sign(byte[] message, byte[] privateKey)
     {
         ArgumentNullException.ThrowIfNull(message);
-        ArgumentNullException.ThrowIfNull(privateKey);
+        RequirePrivateKey(privateKey);
         var signer = new Ed25519Signer();
         signer.Init(forSigning: true, new Ed25519PrivateKeyParameters(privateKey, 0));
         signer.BlockUpdate(message, 0, message.Length);
         return signer.GenerateSignature();
+    }
+
+    private static void RequirePrivateKey(byte[] privateKey)
+    {
+        ArgumentNullException.ThrowIfNull(privateKey);
+        if (privateKey.Length != KeySize)
+        {
+            throw new ArgumentException($"Ed25519 private keys must be exactly {KeySize} bytes.", nameof(privateKey));
+        }
     }
 
     /// <summary>Verifies an Ed25519 signature against a message and raw 32-byte public key.</summary>

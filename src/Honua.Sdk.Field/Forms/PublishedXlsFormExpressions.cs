@@ -69,6 +69,7 @@ public sealed partial class PublishedXlsFormExpressions
 
         if (value is null or "" or JsonElement { ValueKind: JsonValueKind.Null })
         {
+            ClearAnswer(values, fieldId);
             return;
         }
 
@@ -83,6 +84,7 @@ public sealed partial class PublishedXlsFormExpressions
             };
             if (string.IsNullOrEmpty(codes))
             {
+                ClearAnswer(values, fieldId);
                 return;
             }
 
@@ -90,6 +92,15 @@ public sealed partial class PublishedXlsFormExpressions
         }
 
         values[fieldId] = value;
+    }
+
+    private void ClearAnswer(IDictionary<string, object?> values, string fieldId)
+    {
+        values.Remove(fieldId);
+        if (_multipleChoiceFields.Contains(fieldId))
+        {
+            values.Remove(Alias(fieldId));
+        }
     }
 
     private string NormalizeToken(Match token, string fieldId)

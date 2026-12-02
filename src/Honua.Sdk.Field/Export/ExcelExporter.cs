@@ -153,13 +153,13 @@ public static class ExcelExporter
             switch (value)
             {
                 case bool b:
-                    return Cell.Boolean(b);
+                    return b ? Cell.True : Cell.False;
                 case JsonElement { ValueKind: JsonValueKind.Number } element:
                     return Cell.Number(element.GetDouble());
                 case JsonElement { ValueKind: JsonValueKind.True }:
-                    return Cell.Boolean(true);
+                    return Cell.True;
                 case JsonElement { ValueKind: JsonValueKind.False }:
-                    return Cell.Boolean(false);
+                    return Cell.False;
                 case sbyte or byte or short or ushort or int or uint or long or ulong:
                     return Cell.Number(Convert.ToDouble(value, CultureInfo.InvariantCulture));
                 case float or double or decimal:
@@ -225,8 +225,9 @@ public static class ExcelExporter
         public static Cell Number(double value)
             => new(CellKind.Number, value.ToString("R", CultureInfo.InvariantCulture));
 
-        public static Cell Boolean(bool value)
-            => new(CellKind.Boolean, value ? "1" : "0");
+        public static Cell True => new(CellKind.Boolean, "1");
+
+        public static Cell False => new(CellKind.Boolean, "0");
 
         public static Cell Text(string value)
             => new(CellKind.InlineText, RecordExporter.NeutralizeFormula(value));

@@ -289,7 +289,56 @@ public sealed class FormPackageClientTests
     }
 
     [Fact]
-    public void PublishedXlsFormExpressions_compiles_selected_and_evaluates_in_sdk_evaluator()
+    public async Task DownloadAsync_preserves_base_address_path_prefix()
+    {
+        var handler = new StubHandler(SamplePackage);
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example/honua/") };
+
+        await new FormPackageClient(client).DownloadAsync("svc1", "inspection");
+        Assert.Equal(
+            "https://server.example/honua/rest/services/svc1/FormServer/inspection?f=json",
+            handler.LastRequestUri!.ToString());
+
+        var publishedHandler = new StubHandler(PublishedPackage);
+        using var publishedClient = new HttpClient(publishedHandler) { BaseAddress = new Uri("https://server.example/honua/") };
+        await new FormPackageClient(publishedClient).DownloadPublishedAsync("inspection");
+        Assert.Equal(
+            "https://server.example/honua/api/v1/forms/inspection",
+            publishedHandler.LastRequestUri!.ToString());
+    }
+
+    [Theory]
+    [InlineData("""[{"code": "1", "label": "Text One"}, {"code": 1, "label": "Num One"}]""")]
+    [InlineData("""[{"code": 1, "label": "Num One"}, {"code": "1", "label": "Text One"}]""")]
+    public void PublishedFormPackage_handles_string_and_numeric_choice_code_collisions_in_either_order(string choicesJson)
+    {
+        var json = $$"""
+            {
+              "formId": "inspection",
+              "version": 1,
+              "status": "published",
+              "package": {
+                "formId": "inspection",
+                "schemaVersion": "honua.form-package.v1",
+                "fields": [
+                  { "fieldId": "code", "type": "choice", "domain": { "choices": {{choicesJson}} } }
+                ]
+              }
+            }
+            """;
+
+        var package = PublishedFormPackage.Parse("inspection", json);
+        var field = Assert.Single(Assert.Single(package.Definition.Sections).Fields);
+        Assert.Equal(2, field.Choices.Count);
+        Assert.NotEqual(field.Choices[0].Value, field.Choices[1].Value);
+
+        var firstRaw = Assert.IsType<JsonElement>(package.GetValueForSubmission("code", field.Choices[0].Value));
+        var secondRaw = Assert.IsType<JsonElement>(package.GetValueForSubmission("code", field.Choices[1].Value));
+        Assert.NotEqual(firstRaw.ValueKind, secondRaw.ValueKind);
+    }
+
+    [Fact]
+    public void PublishedXlsFormExpressions_compiles_selected_and_clears_deselected_answers()
     {
         var expressions = new PublishedXlsFormExpressions(["status"], ["status", "total", "detail"]);
         var compiled = expressions.Compile("if(selected(${status}, \"open\"), 10 div 2, 7 mod 4)", "total");
@@ -299,10 +348,19 @@ public sealed class FormPackageClientTests
         var scope = PublishedXlsFormExpressions.CreateScope(record);
 
         expressions.SetAnswer(scope.Values, "status", new[] { "reopened" });
-        Assert.Equal(3d, ExpressionEvaluator.Evaluate(compiled!, scope));
+        Assert.Equal(3d, ExpressionEvaluator.Evaluate(compiled!, scope.Values));
 
         expressions.SetAnswer(scope.Values, "status", new[] { "open", "closed" });
-        Assert.Equal(5d, ExpressionEvaluator.Evaluate(compiled!, scope));
+        Assert.Equal(5d, ExpressionEvaluator.Evaluate(compiled!, scope.Values));
+
+        expressions.SetAnswer(scope.Values, "status", Array.Empty<string>());
+        Assert.False(scope.Values.ContainsKey("status"));
+        Assert.Equal(3d, ExpressionEvaluator.Evaluate(compiled!, scope.Values));
+
+        expressions.SetAnswer(scope.Values, "detail", "note");
+        Assert.Equal("note", scope.Values["detail"]);
+        expressions.SetAnswer(scope.Values, "detail", "");
+        Assert.False(scope.Values.ContainsKey("detail"));
     }
 
     [Fact]

@@ -3,6 +3,12 @@
 
 namespace Honua.Sdk.Field.Measurement;
 
+/// <summary>Physical lens and image-sensor parameters used to derive pixel focal length.</summary>
+public readonly record struct CameraSensorGeometry(
+    double FocalLengthMillimeters,
+    double SensorWidthMillimeters,
+    double ImageWidthPixels);
+
 /// <summary>Converts image pixel measurements into real-world metres from camera intrinsics and subject distance.</summary>
 public sealed class CameraScale
 {
@@ -29,17 +35,13 @@ public sealed class CameraScale
         return new CameraScale(focalLengthPixels, distanceMeters);
     }
 
-    /// <summary>Builds a scale from lens focal length, sensor width, image pixel width, and subject distance.</summary>
-    public static CameraScale FromSensor(
-        double focalLengthMillimeters,
-        double sensorWidthMillimeters,
-        double imageWidthPixels,
-        double distanceMeters)
+    /// <summary>Builds a scale from physical camera sensor geometry and a subject distance in metres.</summary>
+    public static CameraScale FromSensor(CameraSensorGeometry sensor, double distanceMeters)
     {
-        Require(focalLengthMillimeters, nameof(focalLengthMillimeters));
-        Require(sensorWidthMillimeters, nameof(sensorWidthMillimeters));
-        Require(imageWidthPixels, nameof(imageWidthPixels));
-        var focalLengthPixels = focalLengthMillimeters * imageWidthPixels / sensorWidthMillimeters;
+        Require(sensor.FocalLengthMillimeters, nameof(sensor));
+        Require(sensor.SensorWidthMillimeters, nameof(sensor));
+        Require(sensor.ImageWidthPixels, nameof(sensor));
+        var focalLengthPixels = sensor.FocalLengthMillimeters * sensor.ImageWidthPixels / sensor.SensorWidthMillimeters;
         return FromFocalLengthPixels(focalLengthPixels, distanceMeters);
     }
 

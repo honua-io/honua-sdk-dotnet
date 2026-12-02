@@ -150,11 +150,12 @@ public sealed class ProvenanceChainTests
 
         Assert.True(ProvenanceChainVerifier.VerifyChain(forged).IsValid);
 
-        var anchored = ProvenanceChainVerifier.VerifyChain(forged, [registeredDevicePub]);
+        var trust = new ProvenanceTrustOptions([registeredDevicePub]);
+        var anchored = ProvenanceChainVerifier.VerifyChain(forged, trust);
         Assert.Equal(ProvenanceChainStatus.UntrustedSigner, anchored.Status);
         Assert.Equal(0, anchored.BreakIndex);
 
-        var anchoredWithContent = ProvenanceChainVerifier.Verify(forged, Photo, [registeredDevicePub]);
+        var anchoredWithContent = ProvenanceChainVerifier.Verify(forged, Photo, trust);
         Assert.Equal(ProvenanceChainStatus.UntrustedSigner, anchoredWithContent.Status);
     }
 
@@ -166,14 +167,19 @@ public sealed class ProvenanceChainTests
 
         var chain = ProvenanceChainBuilder.AppendEdit(CaptureOnly(capPriv), EditStep(Redacted, 5, "blurred faces"), editPriv);
 
-        Assert.True(ProvenanceChainVerifier.VerifyChain(chain, [capPub]).IsValid);
-        Assert.Equal(ProvenanceChainStatus.Valid, ProvenanceChainVerifier.Verify(chain, Redacted, [capPub]).Status);
+        var genesisTrust = new ProvenanceTrustOptions([capPub]);
+        Assert.True(ProvenanceChainVerifier.VerifyChain(chain, genesisTrust).IsValid);
+        Assert.Equal(ProvenanceChainStatus.Valid, ProvenanceChainVerifier.Verify(chain, Redacted, genesisTrust).Status);
 
-        var strict = ProvenanceChainVerifier.VerifyChain(chain, [capPub], ProvenanceTrustPolicy.EveryStep);
+        var strict = ProvenanceChainVerifier.VerifyChain(
+            chain,
+            new ProvenanceTrustOptions([capPub], ProvenanceTrustPolicy.EveryStep));
         Assert.Equal(ProvenanceChainStatus.UntrustedSigner, strict.Status);
         Assert.Equal(1, strict.BreakIndex);
 
-        Assert.True(ProvenanceChainVerifier.VerifyChain(chain, [capPub, editPub], ProvenanceTrustPolicy.EveryStep).IsValid);
+        Assert.True(ProvenanceChainVerifier.VerifyChain(
+            chain,
+            new ProvenanceTrustOptions([capPub, editPub], ProvenanceTrustPolicy.EveryStep)).IsValid);
     }
 
     [Fact]
@@ -184,9 +190,9 @@ public sealed class ProvenanceChainTests
 
         Assert.Equal(ProvenanceChainStatus.Empty, ProvenanceChainVerifier.VerifyChain(new ProvenanceChain([])).Status);
         Assert.Equal(ProvenanceChainStatus.Empty, ProvenanceChainVerifier.VerifyChain(null).Status);
-        Assert.Throws<ArgumentException>(() => ProvenanceChainVerifier.VerifyChain(chain, []));
+        Assert.Throws<ArgumentException>(() => ProvenanceChainVerifier.VerifyChain(chain, new ProvenanceTrustOptions([])));
         Assert.Throws<ArgumentNullException>(() => ProvenanceChainVerifier.VerifyChain(chain, null!));
-        Assert.Throws<ArgumentException>(() => ProvenanceChainVerifier.Verify(chain, Photo, []));
+        Assert.Throws<ArgumentException>(() => ProvenanceChainVerifier.Verify(chain, Photo, new ProvenanceTrustOptions([])));
         Assert.Throws<InvalidOperationException>(() => ProvenanceChainBuilder.AppendSync(new ProvenanceChain([]), SyncStep(1), priv));
         Assert.Throws<ArgumentNullException>(() => ProvenanceChainVerifier.Verify(chain, null!));
     }

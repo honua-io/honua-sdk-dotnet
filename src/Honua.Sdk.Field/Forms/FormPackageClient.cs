@@ -29,9 +29,8 @@ public sealed class FormPackageClient
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
         ArgumentException.ThrowIfNullOrWhiteSpace(formId);
 
-        var uri = new Uri(
-            $"/rest/services/{Uri.EscapeDataString(serviceId)}/FormServer/{Uri.EscapeDataString(formId)}?f=json",
-            UriKind.Relative);
+        var uri = BuildUri(
+            $"rest/services/{Uri.EscapeDataString(serviceId)}/FormServer/{Uri.EscapeDataString(formId)}?f=json");
 
         using var response = await _httpClient
             .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -52,7 +51,7 @@ public sealed class FormPackageClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(formId);
 
-        var uri = new Uri($"/api/v1/forms/{Uri.EscapeDataString(formId)}", UriKind.Relative);
+        var uri = BuildUri($"api/v1/forms/{Uri.EscapeDataString(formId)}");
         using var response = await _httpClient
             .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
@@ -71,7 +70,7 @@ public sealed class FormPackageClient
         ArgumentException.ThrowIfNullOrWhiteSpace(formId);
         ArgumentException.ThrowIfNullOrWhiteSpace(cachePath);
 
-        var uri = new Uri($"/api/v1/forms/{Uri.EscapeDataString(formId)}", UriKind.Relative);
+        var uri = BuildUri($"api/v1/forms/{Uri.EscapeDataString(formId)}");
         using var response = await _httpClient
             .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
@@ -139,6 +138,11 @@ public sealed class FormPackageClient
             "FILE" => FormFieldType.File,
             _ => FormFieldType.Text,
         };
+
+    private Uri BuildUri(string route)
+        => _httpClient.BaseAddress is { } server
+            ? new Uri(server.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/" + route, UriKind.Absolute)
+            : new Uri(route, UriKind.Relative);
 
     private static async Task WritePublishedCacheAsync(string cachePath, string json, CancellationToken cancellationToken)
     {

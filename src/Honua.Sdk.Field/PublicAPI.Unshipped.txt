@@ -66,6 +66,17 @@ Honua.Sdk.Field.Measurement.CameraScale.DistanceMeters.get -> double
 Honua.Sdk.Field.Measurement.CameraScale.FocalLengthPixels.get -> double
 Honua.Sdk.Field.Measurement.CameraScale.LengthMeters(double pixelLength) -> double
 Honua.Sdk.Field.Measurement.CameraScale.MetersPerPixel.get -> double
+Honua.Sdk.Field.Measurement.CameraSensorGeometry
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.CameraSensorGeometry() -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.CameraSensorGeometry(double FocalLengthMillimeters, double SensorWidthMillimeters, double ImageWidthPixels) -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.Deconstruct(out double FocalLengthMillimeters, out double SensorWidthMillimeters, out double ImageWidthPixels) -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.Equals(Honua.Sdk.Field.Measurement.CameraSensorGeometry other) -> bool
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.FocalLengthMillimeters.get -> double
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.FocalLengthMillimeters.init -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.ImageWidthPixels.get -> double
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.ImageWidthPixels.init -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.SensorWidthMillimeters.get -> double
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.SensorWidthMillimeters.init -> void
 Honua.Sdk.Field.Measurement.PixelPoint
 Honua.Sdk.Field.Measurement.PixelPoint.Deconstruct(out double X, out double Y) -> void
 Honua.Sdk.Field.Measurement.PixelPoint.Equals(Honua.Sdk.Field.Measurement.PixelPoint other) -> bool
@@ -214,6 +225,15 @@ Honua.Sdk.Field.Provenance.ProvenanceSyncStep.Note.init -> void
 Honua.Sdk.Field.Provenance.ProvenanceSyncStep.ProvenanceSyncStep() -> void
 Honua.Sdk.Field.Provenance.ProvenanceSyncStep.SyncedAtUtc.get -> System.DateTimeOffset
 Honua.Sdk.Field.Provenance.ProvenanceSyncStep.SyncedAtUtc.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.<Clone>$() -> Honua.Sdk.Field.Provenance.ProvenanceTrustOptions!
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Deconstruct(out System.Collections.Generic.IReadOnlyCollection<byte[]!>! TrustedSignerKeys, out Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy Policy) -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Equals(Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? other) -> bool
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Policy.get -> Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Policy.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.ProvenanceTrustOptions(System.Collections.Generic.IReadOnlyCollection<byte[]!>! TrustedSignerKeys, Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy Policy = Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy.GenesisOnly) -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.TrustedSignerKeys.get -> System.Collections.Generic.IReadOnlyCollection<byte[]!>!
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.TrustedSignerKeys.init -> void
 Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy
 Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy.EveryStep = 1 -> Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy
 Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy.GenesisOnly = 0 -> Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy
@@ -259,6 +279,7 @@ override Honua.Sdk.Field.Export.ExportFieldMapping.ToString() -> string!
 override Honua.Sdk.Field.Forms.RepeatBounds.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Forms.RepeatBounds.GetHashCode() -> int
 override Honua.Sdk.Field.Forms.RepeatBounds.ToString() -> string!
+override Honua.Sdk.Field.Measurement.CameraSensorGeometry.GetHashCode() -> int
 override Honua.Sdk.Field.Measurement.PixelPoint.GetHashCode() -> int
 override Honua.Sdk.Field.Migration.MigratedForm.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Migration.MigratedForm.GetHashCode() -> int
@@ -281,6 +302,9 @@ override Honua.Sdk.Field.Provenance.ProvenanceEditStep.ToString() -> string!
 override Honua.Sdk.Field.Provenance.ProvenanceSyncStep.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Provenance.ProvenanceSyncStep.GetHashCode() -> int
 override Honua.Sdk.Field.Provenance.ProvenanceSyncStep.ToString() -> string!
+override Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.ToString() -> string!
 override Honua.Sdk.Field.Provenance.ProvenanceVerification.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Provenance.ProvenanceVerification.GetHashCode() -> int
 override Honua.Sdk.Field.Provenance.ProvenanceVerification.ToString() -> string!
@@ -313,7 +337,9 @@ static Honua.Sdk.Field.Forms.PublishedXlsFormExpressions.CreateScope(Honua.Sdk.F
 static Honua.Sdk.Field.Forms.RepeatBounds.operator !=(Honua.Sdk.Field.Forms.RepeatBounds? left, Honua.Sdk.Field.Forms.RepeatBounds? right) -> bool
 static Honua.Sdk.Field.Forms.RepeatBounds.operator ==(Honua.Sdk.Field.Forms.RepeatBounds? left, Honua.Sdk.Field.Forms.RepeatBounds? right) -> bool
 static Honua.Sdk.Field.Measurement.CameraScale.FromFocalLengthPixels(double focalLengthPixels, double distanceMeters) -> Honua.Sdk.Field.Measurement.CameraScale!
-static Honua.Sdk.Field.Measurement.CameraScale.FromSensor(double focalLengthMillimeters, double sensorWidthMillimeters, double imageWidthPixels, double distanceMeters) -> Honua.Sdk.Field.Measurement.CameraScale!
+static Honua.Sdk.Field.Measurement.CameraScale.FromSensor(Honua.Sdk.Field.Measurement.CameraSensorGeometry sensor, double distanceMeters) -> Honua.Sdk.Field.Measurement.CameraScale!
+static Honua.Sdk.Field.Measurement.CameraSensorGeometry.operator !=(Honua.Sdk.Field.Measurement.CameraSensorGeometry left, Honua.Sdk.Field.Measurement.CameraSensorGeometry right) -> bool
+static Honua.Sdk.Field.Measurement.CameraSensorGeometry.operator ==(Honua.Sdk.Field.Measurement.CameraSensorGeometry left, Honua.Sdk.Field.Measurement.CameraSensorGeometry right) -> bool
 static Honua.Sdk.Field.Measurement.PixelPoint.operator !=(Honua.Sdk.Field.Measurement.PixelPoint left, Honua.Sdk.Field.Measurement.PixelPoint right) -> bool
 static Honua.Sdk.Field.Measurement.PixelPoint.operator ==(Honua.Sdk.Field.Measurement.PixelPoint left, Honua.Sdk.Field.Measurement.PixelPoint right) -> bool
 static Honua.Sdk.Field.Measurement.ReferenceScale.FromReference(double referenceRealMeters, double referencePixelLength) -> Honua.Sdk.Field.Measurement.ReferenceScale!
@@ -341,14 +367,16 @@ static Honua.Sdk.Field.Provenance.ProvenanceChainBuilder.StartCapture(Honua.Sdk.
 static Honua.Sdk.Field.Provenance.ProvenanceChainVerification.operator !=(Honua.Sdk.Field.Provenance.ProvenanceChainVerification? left, Honua.Sdk.Field.Provenance.ProvenanceChainVerification? right) -> bool
 static Honua.Sdk.Field.Provenance.ProvenanceChainVerification.operator ==(Honua.Sdk.Field.Provenance.ProvenanceChainVerification? left, Honua.Sdk.Field.Provenance.ProvenanceChainVerification? right) -> bool
 static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.Verify(Honua.Sdk.Field.Provenance.ProvenanceChain? chain, byte[]! currentContent) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
-static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.Verify(Honua.Sdk.Field.Provenance.ProvenanceChain? chain, byte[]! currentContent, System.Collections.Generic.IReadOnlyCollection<byte[]!>! trustedSignerKeys, Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy trustPolicy = Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy.GenesisOnly) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
+static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.Verify(Honua.Sdk.Field.Provenance.ProvenanceChain? chain, byte[]! currentContent, Honua.Sdk.Field.Provenance.ProvenanceTrustOptions! trust) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
 static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.VerifyChain(Honua.Sdk.Field.Provenance.ProvenanceChain? chain) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
-static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.VerifyChain(Honua.Sdk.Field.Provenance.ProvenanceChain? chain, System.Collections.Generic.IReadOnlyCollection<byte[]!>! trustedSignerKeys, Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy trustPolicy = Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy.GenesisOnly) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
+static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.VerifyChain(Honua.Sdk.Field.Provenance.ProvenanceChain? chain, Honua.Sdk.Field.Provenance.ProvenanceTrustOptions! trust) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
 static Honua.Sdk.Field.Provenance.ProvenanceEditStep.operator !=(Honua.Sdk.Field.Provenance.ProvenanceEditStep? left, Honua.Sdk.Field.Provenance.ProvenanceEditStep? right) -> bool
 static Honua.Sdk.Field.Provenance.ProvenanceEditStep.operator ==(Honua.Sdk.Field.Provenance.ProvenanceEditStep? left, Honua.Sdk.Field.Provenance.ProvenanceEditStep? right) -> bool
 static Honua.Sdk.Field.Provenance.ProvenanceSigner.Sign(Honua.Sdk.Field.Provenance.CaptureProvenance! manifest, byte[]! privateKey) -> Honua.Sdk.Field.Provenance.SignedProvenance!
 static Honua.Sdk.Field.Provenance.ProvenanceSyncStep.operator !=(Honua.Sdk.Field.Provenance.ProvenanceSyncStep? left, Honua.Sdk.Field.Provenance.ProvenanceSyncStep? right) -> bool
 static Honua.Sdk.Field.Provenance.ProvenanceSyncStep.operator ==(Honua.Sdk.Field.Provenance.ProvenanceSyncStep? left, Honua.Sdk.Field.Provenance.ProvenanceSyncStep? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.operator !=(Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? left, Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.operator ==(Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? left, Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? right) -> bool
 static Honua.Sdk.Field.Provenance.ProvenanceVerification.operator !=(Honua.Sdk.Field.Provenance.ProvenanceVerification? left, Honua.Sdk.Field.Provenance.ProvenanceVerification? right) -> bool
 static Honua.Sdk.Field.Provenance.ProvenanceVerification.operator ==(Honua.Sdk.Field.Provenance.ProvenanceVerification? left, Honua.Sdk.Field.Provenance.ProvenanceVerification? right) -> bool
 static Honua.Sdk.Field.Provenance.ProvenanceVerifier.Verify(Honua.Sdk.Field.Provenance.SignedProvenance? provenance, byte[]! content, byte[]! publicKey) -> Honua.Sdk.Field.Provenance.ProvenanceVerification!
@@ -357,5 +385,7 @@ static Honua.Sdk.Field.Provenance.SignedProvenance.operator !=(Honua.Sdk.Field.P
 static Honua.Sdk.Field.Provenance.SignedProvenance.operator ==(Honua.Sdk.Field.Provenance.SignedProvenance? left, Honua.Sdk.Field.Provenance.SignedProvenance? right) -> bool
 static Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.operator !=(Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? left, Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? right) -> bool
 static Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.operator ==(Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? left, Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? right) -> bool
+~override Honua.Sdk.Field.Measurement.CameraSensorGeometry.Equals(object obj) -> bool
+~override Honua.Sdk.Field.Measurement.CameraSensorGeometry.ToString() -> string
 ~override Honua.Sdk.Field.Measurement.PixelPoint.Equals(object obj) -> bool
 ~override Honua.Sdk.Field.Measurement.PixelPoint.ToString() -> string

@@ -31,7 +31,7 @@ public sealed class ProvenanceTests
         var hash = ContentHash.Sha256Hex(Photo);
 
         Assert.Equal(64, hash.Length);
-        Assert.Equal(hash.ToLowerInvariant(), hash);
+        Assert.All(hash, c => Assert.True(char.IsDigit(c) || c is >= 'a' and <= 'f'));
         Assert.Equal(hash, ContentHash.Sha256Hex(Photo));
         Assert.True(ContentHash.Matches(Photo, hash));
         Assert.False(ContentHash.Matches(Encoding.UTF8.GetBytes("tampered"), hash));

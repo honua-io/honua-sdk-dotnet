@@ -24,7 +24,7 @@ public static class FulcrumImporter
             throw new MigrationImportException("Fulcrum app schema has no 'elements' array.");
         }
 
-        var appName = ReadString(app, "name") ?? "Fulcrum Import";
+        var appName = app.Text("name") ?? "Fulcrum Import";
         var skipped = new List<string>();
         var fields = new List<FormField>
         {
@@ -54,7 +54,7 @@ public static class FulcrumImporter
         ArgumentNullException.ThrowIfNull(form);
         ArgumentException.ThrowIfNullOrWhiteSpace(geoJson);
 
-        var fieldIds = FieldIds(form);
+        var context = new ImportContext(form.FormId, FieldIds(form));
         var records = new List<FieldRecord>();
         var skipped = new List<string>();
         var root = ParseGeoJsonRoot(geoJson);
@@ -74,7 +74,7 @@ public static class FulcrumImporter
                 continue;
             }
 
-            records.Add(MapGeoJsonRecord(form, feature, props, fieldIds));
+            records.Add(MapGeoJsonRecord(feature, props, context));
         }
 
         return new MigratedForm(form, records, skipped);
@@ -118,7 +118,7 @@ public static class FulcrumImporter
                 Location = ReadCsvPoint(cells, latIdx, lonIdx),
             };
 
-            CopyCsvValues(header, cells, fieldIds, record);
+            CopyCsvValues(header, cells, new CsvRowTarget(fieldIds, record));
             records.Add(record);
         }
 
@@ -151,27 +151,23 @@ public static class FulcrumImporter
         }
     }
 
-    private static FieldRecord MapGeoJsonRecord(
-        FormDefinition form,
-        JsonElement feature,
-        JsonElement props,
-        HashSet<string> fieldIds)
+    private static FieldRecord MapGeoJsonRecord(JsonElement feature, JsonElement props, ImportContext context)
     {
-        var recordId = ReadString(props, "fulcrum_id")
-            ?? ReadString(props, "_record_id")
+        var recordId = props.Text("fulcrum_id")
+            ?? props.Text("_record_id")
             ?? Guid.NewGuid().ToString("n");
 
         var record = new FieldRecord
         {
             RecordId = recordId,
-            FormId = form.FormId,
+            FormId = context.FormId,
             Status = RecordStatus.Submitted,
             Location = ReadPoint(feature),
         };
 
         foreach (var prop in props.EnumerateObject())
         {
-            if (IsFulcrumSystemColumn(prop.Name) || !fieldIds.Contains(prop.Name))
+            if (IsFulcrumSystemColumn(prop.Name) || !context.FieldIds.Contains(prop.Name))
             {
                 continue;
             }
@@ -185,13 +181,12 @@ public static class FulcrumImporter
     private static void CopyCsvValues(
         IReadOnlyList<string> header,
         IReadOnlyList<string> cells,
-        HashSet<string> fieldIds,
-        FieldRecord record)
+        CsvRowTarget target)
     {
         for (var c = 0; c < header.Count && c < cells.Count; c++)
         {
             var column = header[c];
-            if (IsFulcrumSystemColumn(column) || !fieldIds.Contains(column))
+            if (IsFulcrumSystemColumn(column) || !target.FieldIds.Contains(column))
             {
                 continue;
             }
@@ -199,7 +194,7 @@ public static class FulcrumImporter
             var raw = cells[c];
             if (!string.IsNullOrEmpty(raw))
             {
-                record.Values[column] = raw;
+                target.Record.Values[column] = raw;
             }
         }
     }
@@ -213,8 +208,8 @@ public static class FulcrumImporter
                 continue;
             }
 
-            var dataName = ReadString(element, "data_name") ?? ReadString(element, "key");
-            var elementType = ReadString(element, "type");
+            var dataName = element.Text("data_name") ?? element.Text("key");
+            var elementType = element.Text("type");
 
             if (string.Equals(elementType, "Section", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(elementType, "Repeatable", StringComparison.OrdinalIgnoreCase))
@@ -237,7 +232,7 @@ public static class FulcrumImporter
                 continue;
             }
 
-            if (!TryMapFulcrumType(elementType, out var fieldType))
+            if (MapFulcrumType(elementType) is not { } fieldType)
             {
                 skipped.Add($"{dataName} ({elementType ?? "unknown type"})");
                 continue;
@@ -246,7 +241,7 @@ public static class FulcrumImporter
             fields.Add(new FormField
             {
                 FieldId = dataName,
-                Label = ReadString(element, "label") ?? dataName,
+                Label = element.Text("label") ?? dataName,
                 Type = fieldType,
                 SourceFieldName = dataName,
                 Required = element.TryGetProperty("required", out var req) && req.ValueKind == JsonValueKind.True,
@@ -265,43 +260,38 @@ public static class FulcrumImporter
         var result = new List<FieldChoice>();
         foreach (var choice in choices.EnumerateArray())
         {
-            var value = ReadString(choice, "value");
+            var value = choice.Text("value");
             if (string.IsNullOrEmpty(value))
             {
                 continue;
             }
 
-            result.Add(new FieldChoice { Value = value, Label = ReadString(choice, "label") ?? value });
+            result.Add(new FieldChoice { Value = value, Label = choice.Text("label") ?? value });
         }
 
         return result;
     }
 
-    private static bool TryMapFulcrumType(string? type, out FormFieldType fieldType)
+    private static FormFieldType? MapFulcrumType(string? type) => type switch
     {
-        fieldType = type switch
-        {
-            "TextField" or "TextArea" or "TextAreaField" => FormFieldType.Text,
-            "CalculatedField" => FormFieldType.Calculated,
-            "ChoiceField" => FormFieldType.SingleChoice,
-            "ClassificationField" => FormFieldType.Classification,
-            "YesNoField" => FormFieldType.YesNo,
-            "DateTimeField" or "DateField" => FormFieldType.DateTime,
-            "TimeField" => FormFieldType.Time,
-            "PhotoField" => FormFieldType.Photo,
-            "VideoField" => FormFieldType.Video,
-            "AudioField" => FormFieldType.Audio,
-            "SignatureField" => FormFieldType.Signature,
-            "BarcodeField" => FormFieldType.Barcode,
-            "AddressField" => FormFieldType.Address,
-            "HyperlinkField" => FormFieldType.Hyperlink,
-            "RecordLinkField" => FormFieldType.RecordLink,
-            "IntegerField" or "DecimalField" or "NumericField" => FormFieldType.Numeric,
-            _ => (FormFieldType)(-1),
-        };
-
-        return (int)fieldType >= 0;
-    }
+        "TextField" or "TextArea" or "TextAreaField" => FormFieldType.Text,
+        "CalculatedField" => FormFieldType.Calculated,
+        "ChoiceField" => FormFieldType.SingleChoice,
+        "ClassificationField" => FormFieldType.Classification,
+        "YesNoField" => FormFieldType.YesNo,
+        "DateTimeField" or "DateField" => FormFieldType.DateTime,
+        "TimeField" => FormFieldType.Time,
+        "PhotoField" => FormFieldType.Photo,
+        "VideoField" => FormFieldType.Video,
+        "AudioField" => FormFieldType.Audio,
+        "SignatureField" => FormFieldType.Signature,
+        "BarcodeField" => FormFieldType.Barcode,
+        "AddressField" => FormFieldType.Address,
+        "HyperlinkField" => FormFieldType.Hyperlink,
+        "RecordLinkField" => FormFieldType.RecordLink,
+        "IntegerField" or "DecimalField" or "NumericField" => FormFieldType.Numeric,
+        _ => null,
+    };
 
     private static JsonElement ResolveApp(JsonElement root)
     {
@@ -380,15 +370,12 @@ public static class FulcrumImporter
         return -1;
     }
 
-    private static string? ReadString(JsonElement obj, string property)
-        => obj.ValueKind == JsonValueKind.Object
-            && obj.TryGetProperty(property, out var v)
-            && v.ValueKind == JsonValueKind.String
-            ? v.GetString()
-            : null;
-
     private static IEnumerable<JsonElement> Single(JsonElement element)
     {
         yield return element;
     }
+
+    private sealed record ImportContext(string FormId, HashSet<string> FieldIds);
+
+    private sealed record CsvRowTarget(HashSet<string> FieldIds, FieldRecord Record);
 }

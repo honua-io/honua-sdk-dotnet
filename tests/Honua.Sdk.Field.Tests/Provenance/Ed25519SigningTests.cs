@@ -59,12 +59,14 @@ public sealed class Ed25519SigningTests
     }
 
     [Fact]
-    public void Methods_guard_null_arguments()
+    public void Methods_guard_null_and_wrong_length_private_keys()
     {
         var (priv, pub) = Ed25519Signing.GenerateKeyPair();
         Assert.Throws<ArgumentNullException>(() => Ed25519Signing.Sign(null!, priv));
         Assert.Throws<ArgumentNullException>(() => Ed25519Signing.Sign([1], null!));
         Assert.Throws<ArgumentNullException>(() => Ed25519Signing.Verify(null!, [1], pub));
         Assert.Throws<ArgumentNullException>(() => Ed25519Signing.PublicKeyFromPrivate(null!));
+        Assert.Throws<ArgumentException>(() => Ed25519Signing.PublicKeyFromPrivate(new byte[33]));
+        Assert.Throws<ArgumentException>(() => Ed25519Signing.Sign([1], new byte[16]));
     }
 }

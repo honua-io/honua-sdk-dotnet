@@ -145,16 +145,16 @@ public sealed class PublishedFormPackage
         Dictionary<string, JsonElement> fields,
         Dictionary<string, JsonElement> attachmentPolicy)
     {
-        var assigned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var context = new SectionBuildContext(fields, attachmentPolicy, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         var sections = new List<FormSection>();
 
         foreach (var section in package.Property("sections").Items())
         {
-            sections.Add(BuildSection(section, fields, attachmentPolicy, assigned));
+            sections.Add(BuildSection(section, context));
         }
 
         var remaining = fields
-            .Where(pair => !assigned.Contains(pair.Key))
+            .Where(pair => !context.Assigned.Contains(pair.Key))
             .Select(pair => MapField(pair.Value, attachmentPolicy))
             .ToArray();
         if (remaining.Length > 0)
@@ -170,11 +170,7 @@ public sealed class PublishedFormPackage
         return sections;
     }
 
-    private FormSection BuildSection(
-        JsonElement section,
-        Dictionary<string, JsonElement> fields,
-        Dictionary<string, JsonElement> attachmentPolicy,
-        HashSet<string> assigned)
+    private FormSection BuildSection(JsonElement section, SectionBuildContext context)
     {
         var sectionId = section.RequiredText("sectionId");
         var repeatable = section.Property("repeatable").ValueKind == JsonValueKind.True;
@@ -188,7 +184,7 @@ public sealed class PublishedFormPackage
         var fieldIds = section.Property("fieldIds").Items().Select(id => id.GetString()!).ToArray();
         if (fieldIds.Length == 0)
         {
-            fieldIds = fields
+            fieldIds = context.Fields
                 .Where(pair => string.Equals(pair.Value.Text("sectionId"), sectionId, StringComparison.OrdinalIgnoreCase))
                 .Select(pair => pair.Key)
                 .ToArray();
@@ -199,9 +195,14 @@ public sealed class PublishedFormPackage
             SectionId = sectionId,
             Label = section.Text("label") ?? sectionId,
             Repeatable = repeatable,
-            Fields = fieldIds.Where(assigned.Add).Select(id => MapField(fields[id], attachmentPolicy)).ToArray(),
+            Fields = fieldIds.Where(context.Assigned.Add).Select(id => MapField(context.Fields[id], context.AttachmentPolicy)).ToArray(),
         };
     }
+
+    private sealed record SectionBuildContext(
+        Dictionary<string, JsonElement> Fields,
+        Dictionary<string, JsonElement> AttachmentPolicy,
+        HashSet<string> Assigned);
 
     private static string UniqueFallbackSectionId(List<FormSection> sections)
     {
@@ -266,17 +267,36 @@ public sealed class PublishedFormPackage
         foreach (var choice in domain.Property("choices").Items())
         {
             var code = choice.Property("code");
-            var token = code.ValueKind == JsonValueKind.String ? code.GetString()! : code.GetRawText();
-            if (codes.ContainsKey(token))
-            {
-                token = code.GetRawText();
-            }
-
+            var token = UniqueChoiceToken(code, codes);
             codes.Add(token, code.Clone());
             choices.Add(new FieldChoice { Value = token, Label = choice.Text("label") ?? token });
         }
 
         return (codes, choices);
+    }
+
+    private static string UniqueChoiceToken(JsonElement code, Dictionary<string, JsonElement> existing)
+    {
+        var token = code.ValueKind == JsonValueKind.String ? code.GetString()! : code.GetRawText();
+        if (!existing.ContainsKey(token))
+        {
+            return token;
+        }
+
+        var raw = code.GetRawText();
+        if (!existing.ContainsKey(raw))
+        {
+            return raw;
+        }
+
+        var typed = $"{code.ValueKind}:{raw}";
+        var suffix = 1;
+        while (existing.ContainsKey(typed))
+        {
+            typed = $"{code.ValueKind}:{raw}:{suffix++}";
+        }
+
+        return typed;
     }
 
     private void RecordDefault(JsonElement field, string fieldId, Dictionary<string, JsonElement> codes)
@@ -365,27 +385,4 @@ public sealed class PublishedFormPackage
         JsonValueKind.Number => value.GetDouble(),
         _ => value.Clone(),
     };
-}
-
-internal static class PublishedFormJson
-{
-    internal static JsonElement Property(this JsonElement node, string name) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var value) ? value : default;
-
-    internal static IEnumerable<JsonElement> Items(this JsonElement node) =>
-        node.ValueKind == JsonValueKind.Array ? node.EnumerateArray() : [];
-
-    internal static string? Text(this JsonElement node, string name) =>
-        node.Property(name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
-
-    internal static string RequiredText(this JsonElement node, string name) =>
-        node.Text(name) is { Length: > 0 } value
-            ? value
-            : throw new FormPackageException($"The published form package is missing {name}.");
-
-    internal static int? Integer(this JsonElement node) =>
-        node.ValueKind == JsonValueKind.Number && node.TryGetInt32(out var value) ? value : null;
-
-    internal static double? Number(this JsonElement node) =>
-        node.ValueKind == JsonValueKind.Number && node.TryGetDouble(out var value) ? value : null;
 }

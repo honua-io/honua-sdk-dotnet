@@ -25,7 +25,20 @@ internal static class Csv
             var ch = text[i];
             if (inQuotes)
             {
-                inQuotes = ReadQuotedChar(text, ref i, ch, field);
+                if (ch != '"')
+                {
+                    field.Append(ch);
+                }
+                else if (i + 1 < text.Length && text[i + 1] == '"')
+                {
+                    field.Append('"');
+                    i++;
+                }
+                else
+                {
+                    inQuotes = false;
+                }
+
                 continue;
             }
 
@@ -63,23 +76,5 @@ internal static class Csv
         }
 
         return rows;
-    }
-
-    private static bool ReadQuotedChar(string text, ref int index, char ch, StringBuilder field)
-    {
-        if (ch != '"')
-        {
-            field.Append(ch);
-            return true;
-        }
-
-        if (index + 1 < text.Length && text[index + 1] == '"')
-        {
-            field.Append('"');
-            index++;
-            return true;
-        }
-
-        return false;
     }
 }

@@ -22,21 +22,19 @@ public static class Survey123LayerImporter
             throw new MigrationImportException("Survey123 layer schema has no 'fields' array.");
         }
 
-        var layerName = ReadString(layer, "name") ?? "Survey123 Import";
-        var systemFields = new SystemFieldNames(
-            ReadString(layer, "objectIdField") ?? "objectid",
-            ReadString(layer, "globalIdField") ?? "globalid");
-        var formFields = new List<FormField>();
-        var skipped = new List<string>();
+        var layerName = layer.Text("name") ?? "Survey123 Import";
+        var context = new LayerImportContext(
+            layer.Text("objectIdField") ?? "objectid",
+            layer.Text("globalIdField") ?? "globalid");
 
         foreach (var fieldElement in fields.EnumerateArray())
         {
-            MapField(fieldElement, systemFields, formFields, skipped);
+            MapField(fieldElement, context);
         }
 
-        if (ReadString(layer, "geometryType") is { } geometryType && TryMapGeometryType(geometryType, out var geomType))
+        if (layer.Text("geometryType") is { } geometryType && MapGeometryType(geometryType) is { } geomType)
         {
-            formFields.Insert(0, new FormField { FieldId = "location", Label = "Location", Type = geomType });
+            context.FormFields.Insert(0, new FormField { FieldId = "location", Label = "Location", Type = geomType });
         }
 
         var resolvedFormId = string.IsNullOrWhiteSpace(formId) ? Slug.From(layerName) : formId;
@@ -45,10 +43,10 @@ public static class Survey123LayerImporter
             FormId = resolvedFormId,
             Name = layerName,
             Description = "Imported from a Survey123 feature layer.",
-            Sections = [new FormSection { SectionId = "imported", Label = layerName, Fields = formFields }],
+            Sections = [new FormSection { SectionId = "imported", Label = layerName, Fields = context.FormFields }],
         };
 
-        return new MigratedForm(form, [], skipped);
+        return new MigratedForm(form, [], context.Skipped);
     }
 
     private static JsonElement ParseLayer(string layerSchemaJson)
@@ -64,37 +62,33 @@ public static class Survey123LayerImporter
         }
     }
 
-    private static void MapField(
-        JsonElement fieldElement,
-        SystemFieldNames systemFields,
-        List<FormField> formFields,
-        List<string> skipped)
+    private static void MapField(JsonElement fieldElement, LayerImportContext context)
     {
-        var name = ReadString(fieldElement, "name");
+        var name = fieldElement.Text("name");
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
         }
 
-        if (IsSystemField(name, systemFields.ObjectIdField, systemFields.GlobalIdField))
+        if (IsSystemField(name, context.ObjectIdField, context.GlobalIdField))
         {
-            skipped.Add($"{name} (system field)");
+            context.Skipped.Add($"{name} (system field)");
             return;
         }
 
-        var fieldTypeToken = ReadString(fieldElement, "type");
-        if (!TryMapFieldType(fieldTypeToken, out var mapped))
+        var fieldTypeToken = fieldElement.Text("type");
+        if (MapFieldType(fieldTypeToken) is not { } mapped)
         {
-            skipped.Add($"{name} ({fieldTypeToken ?? "unknown type"})");
+            context.Skipped.Add($"{name} ({fieldTypeToken ?? "unknown type"})");
             return;
         }
 
-        var alias = ReadString(fieldElement, "alias");
+        var alias = fieldElement.Text("alias");
         var label = !string.IsNullOrWhiteSpace(alias) ? alias : name;
         var (type, choices) = ApplyDomain(fieldElement, mapped);
         var required = fieldElement.TryGetProperty("nullable", out var nl) && nl.ValueKind == JsonValueKind.False;
 
-        formFields.Add(new FormField
+        context.FormFields.Add(new FormField
         {
             FieldId = name,
             Label = label,
@@ -127,7 +121,7 @@ public static class Survey123LayerImporter
             return (fallback, []);
         }
 
-        var domainType = ReadString(domain, "type");
+        var domainType = domain.Text("type");
         if (!string.Equals(domainType, "codedValue", StringComparison.OrdinalIgnoreCase)
             || !domain.TryGetProperty("codedValues", out var coded)
             || coded.ValueKind != JsonValueKind.Array)
@@ -144,7 +138,7 @@ public static class Survey123LayerImporter
                 continue;
             }
 
-            var name = ReadString(cv, "name") ?? code;
+            var name = cv.Text("name") ?? code;
             choices.Add(new FieldChoice { Value = code, Label = name });
         }
 
@@ -157,13 +151,6 @@ public static class Survey123LayerImporter
         JsonValueKind.Number => code.GetRawText(),
         _ => null,
     };
-
-    private static string? ReadString(JsonElement obj, string property)
-        => obj.ValueKind == JsonValueKind.Object
-            && obj.TryGetProperty(property, out var value)
-            && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
 
     private static bool IsSystemField(string name, string? oidField, string? globalIdField)
     {
@@ -183,37 +170,31 @@ public static class Survey123LayerImporter
         };
     }
 
-    private static bool TryMapFieldType(string? fieldType, out FormFieldType type)
+    private static FormFieldType? MapFieldType(string? fieldType) => fieldType switch
     {
-        type = fieldType switch
-        {
-            "esriFieldTypeString" or "esriFieldTypeXML" => FormFieldType.Text,
-            "esriFieldTypeSmallInteger" or "esriFieldTypeInteger"
-                or "esriFieldTypeBigInteger"
-                or "esriFieldTypeSingle" or "esriFieldTypeDouble" => FormFieldType.Numeric,
-            "esriFieldTypeDate" or "esriFieldTypeTimestampOffset" => FormFieldType.DateTime,
-            "esriFieldTypeDateOnly" => FormFieldType.Date,
-            "esriFieldTypeTimeOnly" => FormFieldType.Time,
-            "esriFieldTypeGUID" or "esriFieldTypeGlobalID" => FormFieldType.Text,
-            "esriFieldTypeBlob" or "esriFieldTypeRaster" => FormFieldType.File,
-            _ => (FormFieldType)(-1),
-        };
+        "esriFieldTypeString" or "esriFieldTypeXML" => FormFieldType.Text,
+        "esriFieldTypeSmallInteger" or "esriFieldTypeInteger"
+            or "esriFieldTypeBigInteger"
+            or "esriFieldTypeSingle" or "esriFieldTypeDouble" => FormFieldType.Numeric,
+        "esriFieldTypeDate" or "esriFieldTypeTimestampOffset" => FormFieldType.DateTime,
+        "esriFieldTypeDateOnly" => FormFieldType.Date,
+        "esriFieldTypeTimeOnly" => FormFieldType.Time,
+        "esriFieldTypeGUID" or "esriFieldTypeGlobalID" => FormFieldType.Text,
+        "esriFieldTypeBlob" or "esriFieldTypeRaster" => FormFieldType.File,
+        _ => null,
+    };
 
-        return (int)type >= 0;
-    }
-
-    private static bool TryMapGeometryType(string? geometryType, out FormFieldType type)
+    private static FormFieldType? MapGeometryType(string? geometryType) => geometryType switch
     {
-        type = geometryType switch
-        {
-            "esriGeometryPoint" or "esriGeometryMultipoint" => FormFieldType.Location,
-            "esriGeometryPolyline" => FormFieldType.GeoTrace,
-            "esriGeometryPolygon" or "esriGeometryEnvelope" => FormFieldType.GeoShape,
-            _ => (FormFieldType)(-1),
-        };
+        "esriGeometryPoint" or "esriGeometryMultipoint" => FormFieldType.Location,
+        "esriGeometryPolyline" => FormFieldType.GeoTrace,
+        "esriGeometryPolygon" or "esriGeometryEnvelope" => FormFieldType.GeoShape,
+        _ => null,
+    };
 
-        return (int)type >= 0;
+    private sealed record LayerImportContext(string ObjectIdField, string GlobalIdField)
+    {
+        public List<FormField> FormFields { get; } = [];
+        public List<string> Skipped { get; } = [];
     }
-
-    private sealed record SystemFieldNames(string ObjectIdField, string GlobalIdField);
 }

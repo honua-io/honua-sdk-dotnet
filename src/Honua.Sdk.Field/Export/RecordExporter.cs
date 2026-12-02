@@ -132,9 +132,13 @@ public static class RecordExporter
         ArgumentNullException.ThrowIfNull(records);
 
         var fields = form.Sections.SelectMany(s => s.Fields).ToList();
-        var builder = new StringBuilder();
-        var settings = new XmlWriterSettings { Indent = true, Encoding = Encoding.UTF8 };
-        using (var writer = XmlWriter.Create(builder, settings))
+        using var buffer = new MemoryStream();
+        var settings = new XmlWriterSettings
+        {
+            Indent = true,
+            Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+        };
+        using (var writer = XmlWriter.Create(buffer, settings))
         {
             writer.WriteStartDocument();
             writer.WriteStartElement("kml", "http://www.opengis.net/kml/2.2");
@@ -150,7 +154,7 @@ public static class RecordExporter
             writer.WriteEndDocument();
         }
 
-        return builder.ToString();
+        return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
     internal static string CellText(FieldRecord record, FormField field)
