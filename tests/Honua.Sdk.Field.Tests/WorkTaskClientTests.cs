@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Field.Forms;
 using Honua.Sdk.Field.Tasks;
 
 namespace Honua.Sdk.Field.Tests;
@@ -165,6 +166,40 @@ public sealed class WorkTaskClientTests
     }
 
     [Fact]
+    public async Task StageAttachmentAsync_SendsTaskFieldAndExactFileBytes()
+    {
+        byte[] bytes = [0, 42, 255];
+        using var stream = new MemoryStream(bytes);
+        using var http = CreateHttp(_ => Response($$"""{"attachmentId":"{{ProfileId:D}}"}""", HttpStatusCode.Created),
+            async request =>
+            {
+                Assert.Equal(HttpMethod.Post, request.Method);
+                Assert.Equal($"/api/v1/tasks/{TaskId:D}/attachments", request.RequestUri!.AbsolutePath);
+                var parts = Assert.IsType<MultipartFormDataContent>(request.Content)
+                    .ToDictionary(item => item.Headers.ContentDisposition!.Name!.Trim('"'));
+                Assert.Equal("photo", await parts["fieldId"].ReadAsStringAsync());
+                Assert.Equal("inspection.jpg", parts["file"].Headers.ContentDisposition!.FileName!.Trim('"'));
+                Assert.Equal("image/jpeg", parts["file"].Headers.ContentType!.MediaType);
+                Assert.Equal(bytes, await parts["file"].ReadAsByteArrayAsync());
+            });
+
+        var client = new WorkTaskClient(http);
+        var id = await client.StageAttachmentAsync(TaskId, new PublishedFormPart("photo", "inspection.jpg", "image/jpeg", () => stream));
+        Assert.Equal(ProfileId, id);
+        Assert.False(stream.CanRead);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"attachmentId":"00000000-0000-0000-0000-000000000000"}""")]
+    public async Task StageAttachmentAsync_RequiresStagedIdentifier(string body)
+    {
+        using var http = CreateHttp(_ => Response(body));
+        var part = new PublishedFormPart("photo", "inspection.jpg", "image/jpeg", () => Stream.Null);
+        await Assert.ThrowsAsync<WorkTaskApiException>(() => new WorkTaskClient(http).StageAttachmentAsync(TaskId, part));
+    }
+
+    [Fact]
     public async Task CompleteAsync_ReplaysWithSameCommandAndReadsDuplicateReceipt()
     {
         using var http = CreateHttp(request => Response(
@@ -176,6 +211,7 @@ public sealed class WorkTaskClientTests
                 Assert.Equal(CommandId, body.RootElement.GetProperty("commandId").GetGuid());
                 Assert.Equal(2, body.RootElement.GetProperty("expectedVersion").GetInt64());
                 Assert.Equal("good", body.RootElement.GetProperty("answers").GetProperty("condition").GetString());
+                Assert.Equal(ProfileId, body.RootElement.GetProperty("attachments")[0].GetGuid());
             });
 
         var client = new WorkTaskClient(http);
@@ -184,6 +220,7 @@ public sealed class WorkTaskClientTests
             CommandId = CommandId,
             ExpectedVersion = 2,
             Answers = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["condition"] = "good" }),
+            Attachments = [ProfileId],
         };
 
         Assert.Equal("duplicate", (await client.CompleteAsync(TaskId, command)).Outcome);
