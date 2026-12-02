@@ -276,6 +276,7 @@ override Honua.Sdk.Field.Export.ExportColumn.ToString() -> string!
 override Honua.Sdk.Field.Export.ExportFieldMapping.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Export.ExportFieldMapping.GetHashCode() -> int
 override Honua.Sdk.Field.Export.ExportFieldMapping.ToString() -> string!
+override Honua.Sdk.Field.Forms.FormPackageException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Field.Forms.RepeatBounds.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Forms.RepeatBounds.GetHashCode() -> int
 override Honua.Sdk.Field.Forms.RepeatBounds.ToString() -> string!
@@ -284,6 +285,7 @@ override Honua.Sdk.Field.Measurement.PixelPoint.GetHashCode() -> int
 override Honua.Sdk.Field.Migration.MigratedForm.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Migration.MigratedForm.GetHashCode() -> int
 override Honua.Sdk.Field.Migration.MigratedForm.ToString() -> string!
+override Honua.Sdk.Field.Migration.MigrationImportException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Field.Provenance.CaptureProvenance.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Provenance.CaptureProvenance.GetHashCode() -> int
 override Honua.Sdk.Field.Provenance.CaptureProvenance.ToString() -> string!

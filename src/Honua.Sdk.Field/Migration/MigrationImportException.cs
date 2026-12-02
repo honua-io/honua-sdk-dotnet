@@ -24,4 +24,8 @@ public sealed class MigrationImportException : HonuaException
         : base(message, innerException)
     {
     }
+
+    /// <summary>Normalized failure receipt classifying this migration import error.</summary>
+    public override HonuaFailureReceipt? FailureReceipt { get; } =
+        HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Validation, "invalid_migration_import");
 }
