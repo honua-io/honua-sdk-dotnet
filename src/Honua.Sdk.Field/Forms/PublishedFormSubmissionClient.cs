@@ -104,21 +104,7 @@ public sealed class PublishedFormSubmissionClient
             foreach (var file in submission.Files)
             {
                 ArgumentNullException.ThrowIfNull(file);
-                var contentType = MediaTypeHeaderValue.Parse(file.ContentType);
-                // MultipartFormDataContent owns the content after Add succeeds.
-#pragma warning disable CA2000
-                var content = new StreamContent(file.OpenRead());
-#pragma warning restore CA2000
-                try
-                {
-                    content.Headers.ContentType = contentType;
-                    multipart.Add(content, file.PartName, file.FileName);
-                }
-                catch
-                {
-                    content.Dispose();
-                    throw;
-                }
+                file.AddTo(multipart, file.PartName);
             }
         }
     }
@@ -141,7 +127,27 @@ public sealed class PublishedFormSubmission
 }
 
 /// <summary>An evidence part whose opener returns a fresh stream owned and disposed by the client.</summary>
-public sealed record PublishedFormPart(string PartName, string FileName, string ContentType, Func<Stream> OpenRead);
+public sealed record PublishedFormPart(string PartName, string FileName, string ContentType, Func<Stream> OpenRead)
+{
+    internal void AddTo(MultipartFormDataContent multipart, string partName)
+    {
+        var contentType = MediaTypeHeaderValue.Parse(ContentType);
+        // MultipartFormDataContent owns the content after Add succeeds.
+#pragma warning disable CA2000
+        var content = new StreamContent(OpenRead());
+#pragma warning restore CA2000
+        try
+        {
+            content.Headers.ContentType = contentType;
+            multipart.Add(content, partName, FileName);
+        }
+        catch
+        {
+            content.Dispose();
+            throw;
+        }
+    }
+}
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(PublishedFormSubmissionReceipt))]

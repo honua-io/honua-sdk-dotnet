@@ -161,6 +161,9 @@ public sealed record WorkTaskCompletionRequest
     /// <summary>Form answers keyed by field identifier.</summary>
     public JsonElement? Answers { get; init; }
 
+    /// <summary>Identifiers of staged evidence to claim for this task completion.</summary>
+    public IReadOnlyList<Guid>? Attachments { get; init; }
+
     /// <summary>Worker notes.</summary>
     public string? Notes { get; init; }
 }
