@@ -15,7 +15,7 @@ public sealed partial class HonuaOgcFeaturesClient :
     IHonuaFeatureDescriptorClient,
     IHonuaFeatureAttachmentClient
 {
-    private const string BasePath = "/ogc/features";
+    private const string BasePath = "ogc/features";
     private const int MaxAutoPages = 100;
     private const string RollbackUnsupportedReason =
         "OGC API Features create, update, and delete endpoints do not support rollback-on-failure edit batches.";

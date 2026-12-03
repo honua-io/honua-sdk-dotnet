@@ -24,7 +24,7 @@ public sealed partial class HonuaOgcFeaturesClient
     private async Task<OgcFeature> SendFeatureAsync(
         HttpMethod method, string url, OgcFeature feature, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, url)
+        using var request = new HttpRequestMessage(method, CreateRequestUri(url))
         {
             Content = CreateGeoJsonContent(feature)
         };
@@ -59,7 +59,7 @@ public sealed partial class HonuaOgcFeaturesClient
 
     private async Task<string> SendMergePatchBodyAsync(string url, JsonElement patch, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Patch, url)
+        using var request = new HttpRequestMessage(HttpMethod.Patch, CreateRequestUri(url))
         {
             Content = CreateMergePatchContent(patch)
         };
@@ -123,5 +123,18 @@ public sealed partial class HonuaOgcFeaturesClient
         }
     }
 
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
+    private Uri CreateRequestUri(string url)
+    {
+        var uri = new Uri(url, UriKind.RelativeOrAbsolute);
+        if (uri.IsAbsoluteUri || _http.BaseAddress is null || url is ['/', ..])
+        {
+            return uri;
+        }
+
+        var baseAddress = _http.BaseAddress;
+        var baseUri = baseAddress.AbsolutePath is not [.., '/']
+            ? new Uri(baseAddress.GetLeftPart(UriPartial.Path) + "/", UriKind.Absolute)
+            : baseAddress;
+        return new Uri(baseUri, uri);
+    }
 }

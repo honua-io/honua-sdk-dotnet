@@ -456,6 +456,34 @@ public sealed class HonuaClientAndBuilderTests
     }
 
     [Fact]
+    public async Task HonuaClient_ConnectAsync_PreservesPrefixInOgcDiscoveryFallback()
+    {
+        var requestedPaths = new List<string>();
+        await using var client = await HonuaClient.ConnectAsync(
+            new Uri("https://honua.example.com/gis/rest/services/parcels/FeatureServer/0"),
+            o =>
+            {
+                o.EnableRetry = false;
+                o.UseStudio = false;
+                o.UseAdmin = false;
+                o.PrimaryHttpMessageHandlerFactory = () => new PathDispatchHandler(req =>
+                {
+                    requestedPaths.Add(req.RequestUri?.AbsolutePath ?? string.Empty);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            """{"title":"Honua OGC","links":[]}""",
+                            Encoding.UTF8,
+                            "application/json"),
+                    };
+                });
+            });
+
+        Assert.Equal(new Uri("https://honua.example.com/gis/"), client.BaseAddress);
+        Assert.Contains("/gis/ogc/features", requestedPaths);
+    }
+
+    [Fact]
     public async Task DiHonuaClient_FeatureStream_ReusesSingletonAcrossResolutions()
     {
         var services = new ServiceCollection();
