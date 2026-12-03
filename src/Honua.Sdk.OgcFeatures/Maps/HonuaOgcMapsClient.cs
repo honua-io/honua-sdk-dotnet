@@ -36,20 +36,24 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         _basePath = OgcClassicClientHelpers.NormalizeBasePath(_options.BasePath);
     }
 
+    private readonly record struct MetadataEndpoint<T>(string Path, JsonTypeInfo<T> TypeInfo, string Label);
+
     /// <summary>Retrieves the OGC API Maps landing page metadata.</summary>
     public Task<OgcMapsLandingPage> GetLandingPageAsync(CancellationToken cancellationToken = default)
         => GetMetadataJsonAsync(
-            $"{(_basePath.Length == 0 ? string.Empty : _basePath)}?f=json",
-            OgcMapsJsonContext.Default.OgcMapsLandingPage,
-            "landing page",
+            new MetadataEndpoint<OgcMapsLandingPage>(
+                $"{(_basePath.Length == 0 ? string.Empty : _basePath)}?f=json",
+                OgcMapsJsonContext.Default.OgcMapsLandingPage,
+                "landing page"),
             cancellationToken);
 
     /// <summary>Retrieves the OGC API Maps conformance declaration.</summary>
     public Task<OgcMapsConformance> GetConformanceAsync(CancellationToken cancellationToken = default)
         => GetMetadataJsonAsync(
-            $"{_basePath}/conformance?f=json",
-            OgcMapsJsonContext.Default.OgcMapsConformance,
-            "conformance",
+            new MetadataEndpoint<OgcMapsConformance>(
+                $"{_basePath}/conformance?f=json",
+                OgcMapsJsonContext.Default.OgcMapsConformance,
+                "conformance"),
             cancellationToken);
 
     /// <summary>Renders a dataset-level map image across one or more collections.</summary>
@@ -67,12 +71,12 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
     }
 
     private async Task<T> GetMetadataJsonAsync<T>(
-        string path,
-        JsonTypeInfo<T> typeInfo,
-        string label,
+        MetadataEndpoint<T> endpoint,
         CancellationToken cancellationToken)
     {
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(path.Length == 0 ? "/" : path, UriKind.Relative));
+        using var httpRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            new Uri(endpoint.Path.Length == 0 ? "/" : endpoint.Path, UriKind.Relative));
         httpRequest.Headers.Accept.ParseAdd("application/json");
         using var response = await _http
             .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -82,12 +86,12 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
 
         try
         {
-            return JsonSerializer.Deserialize(body, typeInfo)
-                ?? throw new HonuaOgcMapsException(HttpStatusCode.OK, $"OGC API Maps {label} response was empty.", body);
+            return JsonSerializer.Deserialize(body, endpoint.TypeInfo)
+                ?? throw new HonuaOgcMapsException(HttpStatusCode.OK, $"OGC API Maps {endpoint.Label} response was empty.", body);
         }
         catch (JsonException ex)
         {
-            throw new HonuaOgcMapsException(HttpStatusCode.OK, $"Invalid OGC API Maps {label} JSON: {ex.Message}", body);
+            throw new HonuaOgcMapsException(HttpStatusCode.OK, $"Invalid OGC API Maps {endpoint.Label} JSON: {ex.Message}", body);
         }
     }
 

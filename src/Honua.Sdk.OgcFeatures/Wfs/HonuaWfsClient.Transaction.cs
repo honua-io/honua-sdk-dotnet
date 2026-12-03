@@ -86,7 +86,7 @@ public sealed partial class HonuaWfsClient
             return new FeatureEditResponse { ProviderName = ProviderName };
         }
 
-        var txRequest = await BuildWfsTransactionRequestAsync(typeName, request, plan.Operations, cancellationToken)
+        var txRequest = await BuildWfsTransactionRequestAsync(typeName, plan, cancellationToken)
             .ConfigureAwait(false);
         var txResponse = await TransactionAsync(txRequest, cancellationToken).ConfigureAwait(false);
 
@@ -95,15 +95,14 @@ public sealed partial class HonuaWfsClient
 
     private async Task<WfsTransactionRequest> BuildWfsTransactionRequestAsync(
         string typeName,
-        FeatureEditRequest request,
-        List<WfsTransactionOperation> operations,
+        SharedEditPlan plan,
         CancellationToken cancellationToken)
     {
         var baseRequest = new WfsTransactionRequest
         {
             SrsName = DefaultGeoJsonCrs,
-            Operations = operations,
-            RollbackOnFailure = request.RollbackOnFailure,
+            Operations = plan.Operations,
+            RollbackOnFailure = plan.RollbackOnFailure,
         };
 
         var (sourcePrefix, _) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
@@ -148,7 +147,13 @@ public sealed partial class HonuaWfsClient
     private sealed record SharedEditPlan(
         List<WfsTransactionOperation> Operations,
         List<string> UpdateIds,
-        List<string> DeleteIds);
+        List<string> DeleteIds,
+        bool RollbackOnFailure);
+
+    private readonly record struct TargetedEditGroup(
+        string HandlePrefix,
+        List<string> TargetIds,
+        int? CommittedCount);
 
     private static SharedEditPlan BuildSharedEditOperations(
         string typeName,
@@ -194,7 +199,7 @@ public sealed partial class HonuaWfsClient
             });
         }
 
-        return new SharedEditPlan(operations, updateIds, deleteIds);
+        return new SharedEditPlan(operations, updateIds, deleteIds, request.RollbackOnFailure);
     }
 
     private static List<string> BuildDeleteResourceIds(string typeName, FeatureEditRequest request)
@@ -252,8 +257,8 @@ public sealed partial class HonuaWfsClient
         {
             ProviderName = ProviderName,
             AddResults = MapAddResults(response, addCount, receiptsByHandle),
-            UpdateResults = MapTargetedResults("update-", plan.UpdateIds, response.ReportedUpdatedOrReplaced, receiptsByHandle),
-            DeleteResults = MapTargetedResults("delete-", plan.DeleteIds, response.ReportedDeleted, receiptsByHandle),
+            UpdateResults = MapTargetedResults(new TargetedEditGroup("update-", plan.UpdateIds, response.ReportedUpdatedOrReplaced), receiptsByHandle),
+            DeleteResults = MapTargetedResults(new TargetedEditGroup("delete-", plan.DeleteIds, response.ReportedDeleted), receiptsByHandle),
         };
     }
 
@@ -303,34 +308,32 @@ public sealed partial class HonuaWfsClient
     }
 
     private static List<FeatureEditResult> MapTargetedResults(
-        string prefix,
-        List<string> targetIds,
-        int? committedCount,
+        TargetedEditGroup group,
         Dictionary<string, WfsTransactionOperationReceipt> receipts)
     {
-        var results = new List<FeatureEditResult>(targetIds.Count);
-        for (var i = 0; i < targetIds.Count; i++)
+        var results = new List<FeatureEditResult>(group.TargetIds.Count);
+        for (var i = 0; i < group.TargetIds.Count; i++)
         {
-            var handle = $"{prefix}{i}";
+            var handle = $"{group.HandlePrefix}{i}";
             if (receipts.TryGetValue(handle, out var receipt))
             {
-                results.Add(ToFeatureEditResult(receipt, receipt.ResourceId ?? targetIds[i]));
+                results.Add(ToFeatureEditResult(receipt, receipt.ResourceId ?? group.TargetIds[i]));
                 continue;
             }
 
-            if (committedCount is null || committedCount.Value >= targetIds.Count)
+            if (group.CommittedCount is null || group.CommittedCount.Value >= group.TargetIds.Count)
             {
-                results.Add(new FeatureEditResult { Id = targetIds[i], Succeeded = true });
+                results.Add(new FeatureEditResult { Id = group.TargetIds[i], Succeeded = true });
                 continue;
             }
 
             results.Add(new FeatureEditResult
             {
-                Id = targetIds[i],
+                Id = group.TargetIds[i],
                 Succeeded = false,
                 Error = new FeatureEditError
                 {
-                    Message = $"WFS-T transaction applied {committedCount.Value} of {targetIds.Count} operations without per-feature receipts.",
+                    Message = $"WFS-T transaction applied {group.CommittedCount.Value} of {group.TargetIds.Count} operations without per-feature receipts.",
                 },
             });
         }
