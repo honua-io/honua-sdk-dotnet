@@ -141,6 +141,15 @@ public sealed class HonuaODataCrudAndResilienceTests
             o.BaseAddress = new Uri("https://honua.test");
             o.MaxResponseBytes = 0;
         }));
+
+        var malformed = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["OData:BaseAddress"] = "https://honua.test",
+                ["OData:MaxAutoPages"] = "many",
+            })
+            .Build();
+        Assert.Throws<HonuaConfigurationException>(() => new ServiceCollection().AddHonuaOData(malformed.GetSection("OData")));
     }
 
     private static MockHttpHandler CreateCrudMockHandler(List<(HttpMethod Method, string Path, string? IfMatch, string? Body)> captured)

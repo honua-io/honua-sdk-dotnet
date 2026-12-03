@@ -176,5 +176,14 @@ public sealed class HonuaOgcMapsClientTests
             o.BaseAddress = new Uri("https://honua.test");
             o.MaxImageBytes = 0;
         }));
+
+        var malformed = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Maps:BaseAddress"] = "https://honua.test",
+                ["Maps:MaxImageBytes"] = "99999999999999999999",
+            })
+            .Build();
+        Assert.Throws<HonuaConfigurationException>(() => new ServiceCollection().AddHonuaOgcMaps(malformed.GetSection("Maps")));
     }
 }

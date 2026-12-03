@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Internal.Http;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -51,16 +49,4 @@ internal static class OgcRestRegistrationHelper
         httpBuilder.ConfigureHonuaRestHttpClient<TOptions>(snapshot);
         return services;
     }
-
-    public static string? ReadNonEmptyString(IConfigurationSection section, string key)
-    {
-        var raw = section[key];
-        return string.IsNullOrWhiteSpace(raw) ? null : raw;
-    }
-
-    public static long? ReadInt64(IConfigurationSection section, string key)
-        => long.TryParse(section[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
-
-    public static int? ReadInt32(IConfigurationSection section, string key)
-        => int.TryParse(section[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
 }

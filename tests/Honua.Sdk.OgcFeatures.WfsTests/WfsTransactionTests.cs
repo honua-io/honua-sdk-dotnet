@@ -208,6 +208,7 @@ public sealed class WfsTransactionTests
         Assert.Contains("gml:MultiCurve", capturedBody!, StringComparison.Ordinal);
         Assert.Contains("gml:MultiSurface", capturedBody!, StringComparison.Ordinal);
         Assert.Contains("PropertyIsEqualTo", capturedBody!, StringComparison.Ordinal);
+        Assert.Contains("<wfs:Delete typeName=\"honua:parcels\"", capturedBody!, StringComparison.Ordinal);
     }
 
     [Fact]

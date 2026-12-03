@@ -261,9 +261,7 @@ internal static class WfsTransactionXmlBuilder
 
     private static string QualifyTypeName(string typeName, WfsNamespaceContext context)
     {
-        var (prefix, local) = SplitTypeName(typeName);
-        EnsurePrefixMatchesContext(prefix, typeName, context);
-        return prefix is null ? local : $"{prefix}:{local}";
+        return $"{context.Prefix}:{ResolveLocalNameForContext(typeName, context)}";
     }
 
     private static void EnsurePrefixMatchesContext(string? prefix, string typeName, WfsNamespaceContext context)
