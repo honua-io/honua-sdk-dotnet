@@ -17,7 +17,6 @@ on:
       - "scripts/fetch-certification-requirements.py"
       - "scripts/check-certification-receipt-contract.py"
       - "scripts/tests/**"
-      - "contracts/sdk-certification.v1.json"
       - "Directory.Build.props"
       - "Directory.Packages.props"
       - ".github/workflows/sdk-certification.yml"
@@ -359,9 +358,6 @@ jobs:
             --output "${RUNNER_TEMP}/honua-sdk-installed-consumer" \
             --identity-output artifacts/package/installed-package.json
           echo "project=${RUNNER_TEMP}/honua-sdk-installed-consumer/Honua.Sdk.InstalledCertification.csproj" >> "${GITHUB_OUTPUT}"
-
-      - name: Validate operation ledger
-        run: python3 scripts/generate-sdk-certification.py --check
 
       - name: Fetch exact seed
         id: seed

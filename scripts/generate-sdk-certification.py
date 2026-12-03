@@ -27,7 +27,6 @@ TEST_ROOTS = (
     ROOT / "tests" / "Honua.Sdk.ProtocolIntegration.Tests",
     ROOT / "tests" / "Honua.Sdk.Conformance.Tests",
 )
-OUTPUT_PATH = ROOT / "contracts" / "sdk-certification.v1.json"
 # Closed #31 cannot own a gap. Untested governed rows stay non-pass under the open issue.
 TRACKING_ISSUE = "https://github.com/honua-io/honua-sdk-dotnet/issues/473"
 RASTER_ISSUE = "https://github.com/honua-io/honua-sdk-dotnet/issues/294"
@@ -1396,11 +1395,10 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true")
     parser.add_argument("--tier", choices=("pr", "nightly", "release"))
     parser.add_argument("--trx", type=Path, action="append", default=[])
     parser.add_argument("--trx-exit-code", type=int, action="append", default=[])
-    parser.add_argument("--evidence", type=Path)
+    parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--requirements", type=Path, help="Retained immutable full governed requirements catalog.")
     parser.add_argument("--requirements-revision", help="Independently expected governed catalog revision.")
     parser.add_argument("--started-at")
@@ -1441,28 +1439,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         operations_root = args.operations_source_root
         if operations_root is not None:
-            if args.check or not args.evidence:
-                parser.error("--operations-source-root applies only to --evidence")
             if not operations_root.is_dir() or not any(operations_root.rglob("*.cs")):
                 raise ValueError(f"operations source root has no C# sources: {operations_root}")
-        document = build_document(operations_root or SRC_ROOT)
-        rendered = _render(document)
-        if args.check:
-            if not OUTPUT_PATH.exists() or OUTPUT_PATH.read_text(encoding="utf-8") != rendered:
-                print(f"::error::{OUTPUT_PATH} is stale; run scripts/generate-sdk-certification.py", file=sys.stderr)
-                return 1
-        elif args.evidence:
-            if not args.tier or not args.trx:
-                parser.error("--evidence requires --tier and at least one --trx")
-            return write_evidence(args, document)
-        else:
-            OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-            OUTPUT_PATH.write_text(rendered, encoding="utf-8")
-            print(f"Wrote {OUTPUT_PATH}: {document['summary']}")
+        if not args.tier or not args.trx:
+            parser.error("--evidence requires --tier and at least one --trx")
+        return write_evidence(args, build_document(operations_root or SRC_ROOT))
     except (OSError, ValueError, ET.ParseError) as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1
-    return 0
 
 
 if __name__ == "__main__":

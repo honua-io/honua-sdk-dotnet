@@ -1,11 +1,10 @@
 # SDK protocol certification
 
 The .NET SDK certification lane proves public SDK operations against a real,
-deterministically seeded Honua Server. The source-derived ledger at
-`contracts/sdk-certification.v1.json` is authoritative for operation-level
-completeness. It catalogs every async member declared by a public
-`IHonua*Client` interface and fails CI when the public surface changes without a
-corresponding regenerated ledger.
+deterministically seeded Honua Server. Each run derives the operation ledger
+from source with `scripts/generate-sdk-certification.py` and publishes it with
+the evidence as a workflow artifact; the ledger is not committed. It catalogs
+every async member declared by a public `IHonua*Client` interface.
 For provider-neutral contracts, the ledger also records every concrete client
 implementation and binds canonical tests to each implementation. An operation
 is exercised only when every concrete implementation has live evidence.
@@ -75,8 +74,6 @@ The pinned server image and published `Honua.Sdk` package are recorded in
 A scheduled workflow follows the published honua-release package coordinate,
 and advances a server pin that has fallen behind the manifest snapshot, so
 that pin does not wait on a hand bump. A newer server pin is left in place.
-The operation ledger is regenerated
-only when the public client surface changes, not when the pin moves.
 Certification refuses floating `:nightly` and `:nightly-aot` tags.
 The earlier rc-cert image `e3ab87ce` / `sha256:d7a45c87` remains the historical
 unentitled 402 receipt and is not rewritten as a pass.
@@ -87,19 +84,8 @@ never becomes ready.
 
 ## Commands
 
-Regenerate the operation ledger after changing a public client:
-
-```bash
-python3 scripts/generate-sdk-certification.py
-```
-
-Check that the committed ledger matches source and canonical test calls:
-
-```bash
-python3 scripts/generate-sdk-certification.py --check
-```
-
-The workflow parses TRX results and publishes normalized cells containing the
+The workflow runs `scripts/generate-sdk-certification.py --evidence <path>
+--tier <tier> --trx <results.trx>`, which parses TRX results and publishes normalized cells containing the
 surface, operation, SDK version, exact deployment target, scenario facets,
 required tier, verdict, tests, and owned disposition. A gap, unowned skip,
 missing result, identity mismatch, or observed failure can never be converted
