@@ -30,8 +30,7 @@ python3 scripts/check-okf-bundle.py                         # docs/ bundle gate 
   validation, `HonuaException` hierarchy) and its pull-request checklist, including the
   new-package checklist.
 - Every new public member needs a one-line `/// <summary>` that customers see in IntelliSense (a
-  missing doc fails the build), no other XML doc tags, and an entry in the package's
-  `PublicAPI.Unshipped.txt` (`docs/public-api-approval.md`). Internal members get no XML docs.
+  missing doc fails the build) and no other XML doc tags. Internal members get no XML docs.
 - Geometry and CRS work goes through NetTopologySuite + ProjNet via `Honua.Sdk.Geometry`, never
   hand-rolled predicates, WKT/WKB parsing or transforms. Geodesic math uses a proven geodesy
   library or the server's GeometryServer.

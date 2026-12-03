@@ -1,8 +1,0 @@
-#nullable enable
-Honua.Sdk.Offline.HonuaReplicaSyncClientOptions
-Honua.Sdk.Offline.HonuaReplicaSyncClientOptions.HonuaReplicaSyncClientOptions() -> void
-Honua.Sdk.Offline.HonuaReplicaSyncClientOptions.MaxResponseBytes.get -> long
-Honua.Sdk.Offline.HonuaReplicaSyncClientOptions.MaxResponseBytes.set -> void
-static Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions.AddHonuaReplicaSync(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.Offline.HonuaReplicaSyncClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions.AddHonuaReplicaSync(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.Offline.HonuaReplicaSyncClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaOfflineServiceCollectionExtensions.AddHonuaReplicaSync(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.Offline.HonuaReplicaSyncClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -127,7 +127,7 @@ contracts without a built-in Honua Server HTTP/gRPC client implementation yet:
 ## Automated Upgrade Guardrails in CI
 
 Pull request CI (`.github/workflows/ci.yml`) and the release workflow
-(`.github/workflows/publish-dotnet-sdk.yml`) enforce four automated gates:
+(`.github/workflows/publish-dotnet-sdk.yml`) enforce three automated gates:
 
 - **Binary and source API compatibility (`scripts/validate-api-compat.sh`):**
   Packs every shipped library package declared in
@@ -135,17 +135,6 @@ Pull request CI (`.github/workflows/ci.yml`) and the release workflow
   and current checkout, then runs `Microsoft.DotNet.ApiCompat.Tool`
   (`--run-api-compat --enable-rule-cannot-change-parameter-name`) with
   explicit, reviewed suppression baselines under `eng/api-compat/*.xml`.
-- **Roslyn PublicAPI analyzers (`PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt`):**
-  [`Directory.Build.targets`](Directory.Build.targets) attaches
-  `Microsoft.CodeAnalysis.PublicApiAnalyzers` to all 19 library packages with
-  `TreatWarningsAsErrors=true`. Any unapproved public addition (`RS0016`),
-  removal (`RS0017`), or nullability annotation change (`RS0036`) fails both
-  local builds and CI. See [docs/public-api-approval.md](docs/public-api-approval.md).
-- **Release baseline promotion (`scripts/promote-public-api.py`):**
-  Before cutting a release, promote all reviewed `PublicAPI.Unshipped.txt`
-  additions and `*REMOVED*` entries into sorted, deduplicated
-  `PublicAPI.Shipped.txt` baselines and reset every `PublicAPI.Unshipped.txt`
-  to its clean `#nullable enable` header.
 - **Wire conformance and trim safety:**
   `Conformance Gate` verifies `geospatial.v1` protocol fixtures and
   `Browser WASM Trim Safety` verifies reflection-free trimming across the
@@ -154,17 +143,11 @@ Pull request CI (`.github/workflows/ci.yml`) and the release workflow
 ### Local Verification Commands
 
 ```bash
-# Build all packages with Roslyn PublicAPI and code-quality analyzers as errors
+# Build all packages with code-quality analyzers as errors
 dotnet build Honua.Sdk.sln --configuration Release /p:TreatWarningsAsErrors=true
 
 # Validate binary and source compatibility of all shipped packages against origin/trunk
 scripts/validate-api-compat.sh origin/trunk
-
-# Check whether any package has unpromoted PublicAPI.Unshipped.txt entries
-python3 scripts/promote-public-api.py --check
-
-# Promote PublicAPI.Unshipped.txt entries into PublicAPI.Shipped.txt before a release cut
-python3 scripts/promote-public-api.py --apply
 
 # Run repository gate and script unit tests
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'

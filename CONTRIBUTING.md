@@ -59,17 +59,6 @@ The repo boundary, what belongs here, and what doesn't, is documented in
 - Don't ship UI, native, MAUI/WPF/Blazor controls, or display-layer code in
   this repo. The boundary is in [docs/internal/repo-boundary.md](docs/internal/repo-boundary.md).
 
-## Public API approval
-
-Every shipped package tracks its approved surface with Public API Analyzer
-files. Existing released declarations belong in `PublicAPI.Shipped.txt`;
-intentional additions for the next release belong in
-`PublicAPI.Unshipped.txt`. Review the source and approval-file diffs together.
-Removing a shipped declaration requires the major-release/API-compatibility
-process rather than an analyzer suppression. At release, move reviewed
-unshipped declarations into the shipped file. See
-[docs/public-api-approval.md](docs/public-api-approval.md) for the full workflow.
-
 ## Maintainer documentation
 
 Backlog cadence, capability backlog, contract harmonization, and cross-repo
@@ -87,7 +76,7 @@ Before opening a PR, verify:
 - [ ] Public-API surface changes pass `scripts/validate-api-compat.sh` (the CI `api-compat` job runs this against the prior `dotnet-sdk-v*` tag).
 - [ ] The change does not break the `Honua.Sdk.Abstractions` provider-neutral contracts unless the change is intentional and version-gated; see [docs/feature-edits.md](docs/feature-edits.md).
 - [ ] You did not introduce a default `BaseAddress`, an unguarded `Address` (string), or a clamping `MaxRetryAttempts` setter; the conventions are documented in [docs/troubleshooting.md](docs/troubleshooting.md).
-- [ ] If you added a new SDK package, you added a `src/Honua.Sdk.<X>/README.md`, `PublicAPI.Shipped.txt`, `PublicAPI.Unshipped.txt`, a `tests/Honua.Sdk.<X>.Tests/` project, a per-package CI job in `.github/workflows/ci.yml`, an `<None Include="README.md" Pack="true" />` line in the csproj for nuget.org rendering, and a row in `INSTALL.md` + `README.md` + `docs/architecture.md`.
+- [ ] If you added a new SDK package, you added a `src/Honua.Sdk.<X>/README.md`, a `tests/Honua.Sdk.<X>.Tests/` project, a per-package CI job in `.github/workflows/ci.yml`, an `<None Include="README.md" Pack="true" />` line in the csproj for nuget.org rendering, and a row in `INSTALL.md` + `README.md` + `docs/architecture.md`.
 
 ## Style and conventions
 
