@@ -16,6 +16,46 @@ internal static class OgcClassicClientHelpers
         XmlResolver = null,
     };
 
+    internal static string NormalizeBasePath(string? basePath)
+    {
+        if (string.IsNullOrWhiteSpace(basePath))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = basePath.Trim().TrimEnd('/');
+        if (trimmed.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        return trimmed[0] == '/' ? trimmed : "/" + trimmed;
+    }
+
+    internal static void AddQueryParamIfValue(List<string> parts, string rawKey, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            parts.Add($"{rawKey}={Uri.EscapeDataString(value.Trim())}");
+        }
+    }
+
+    internal static void AddExtraParameters(List<string> parts, IReadOnlyDictionary<string, string>? extra)
+    {
+        if (extra is null || extra.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (key, value) in extra)
+        {
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                parts.Add($"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value ?? string.Empty)}");
+            }
+        }
+    }
+
     internal static Uri BuildQueryUri(
         string endpointPathTemplate,
         string serviceId,

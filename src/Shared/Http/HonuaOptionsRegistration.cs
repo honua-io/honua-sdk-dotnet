@@ -101,6 +101,7 @@ internal static class HonuaOptionsRegistration
         TryReadTimeSpan(section, nameof(HonuaClientOptionsBase.Timeout), value => target.Timeout = value);
         TryReadBool(section, nameof(HonuaClientOptionsBase.EnableRetry), value => target.EnableRetry = value);
         TryReadInt(section, nameof(HonuaClientOptionsBase.MaxRetryAttempts), value => target.MaxRetryAttempts = value);
+        TryReadInt(section, nameof(HonuaClientOptionsBase.RetryCount), value => target.RetryCount = value);
 
         if (ReadString(section, nameof(IHonuaAuthenticationOptions.ApiKey)) is { } apiKey)
         {

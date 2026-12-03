@@ -15,21 +15,23 @@ using Honua.Sdk.OgcFeatures.Wfs.Parsing;
 
 namespace Honua.Sdk.OgcFeatures.Wfs;
 
-/// <summary>WFS 2.0 read/query client for Honua Server.</summary>
+/// <summary>WFS 2.0 read, query, and WFS-T transaction client for Honua Server.</summary>
 public sealed partial class HonuaWfsClient :
-    IHonuaWfsClient,
+    IHonuaWfsTransactionClient,
     IHonuaFeatureQueryClient,
     IHonuaFeatureEditClient,
     IHonuaFeatureDescriptorClient,
     IHonuaFeatureAttachmentClient
 {
     private static readonly GeoJsonFeatureCollectionHandler DefaultGeoJsonHandler = new();
-    private const string UnsupportedEditReason = "Honua.Sdk.OgcFeatures.Wfs does not currently implement WFS-T transactions.";
     private const string UnsupportedAttachmentReason = "WFS does not expose attachment operations.";
-    private static readonly FeatureEditCapabilities UnsupportedEditCapabilities = new()
+    private static readonly FeatureEditCapabilities WfsEditCapabilities = new()
     {
+        SupportsAdds = true,
+        SupportsUpdates = true,
+        SupportsDeletes = true,
+        SupportsRollbackOnFailure = true,
         NativeSurface = "WFS-T Transaction",
-        UnsupportedReason = UnsupportedEditReason
     };
     private static readonly FeatureAttachmentCapabilities UnsupportedAttachmentCapabilities = new()
     {
@@ -60,7 +62,7 @@ public sealed partial class HonuaWfsClient :
     public string ProviderName => "wfs";
 
     /// <inheritdoc />
-    public FeatureEditCapabilities EditCapabilities => UnsupportedEditCapabilities;
+    public FeatureEditCapabilities EditCapabilities => WfsEditCapabilities;
 
     /// <inheritdoc />
     public FeatureAttachmentCapabilities AttachmentCapabilities => UnsupportedAttachmentCapabilities;

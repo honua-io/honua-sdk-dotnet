@@ -43,11 +43,7 @@ public abstract class HonuaClientOptionsBase : IHonuaClientOptions
     /// </summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
-    /// <summary>
-    /// Maximum number of total sends, including the original call (default: 3). Must be in the inclusive
-    /// range [2, 5]; the setter throws <see cref="ArgumentOutOfRangeException"/>
-    /// for values outside that range. Only applies when <see cref="EnableRetry"/> is <c>true</c>.
-    /// </summary>
+    /// <summary>Maximum number of total sends including the original call (default: 3, range [2, 5]); prefer <see cref="RetryCount"/> for retry-only semantics.</summary>
     public int MaxRetryAttempts
     {
         get => _maxRetryAttempts;
@@ -60,6 +56,30 @@ public abstract class HonuaClientOptionsBase : IHonuaClientOptions
                     "MaxRetryAttempts must be in the inclusive range [2, 5].");
             }
             _maxRetryAttempts = value;
+        }
+    }
+
+    /// <summary>Number of retries after the initial send (default: 2, range [0, 4]); setting <c>0</c> disables retries.</summary>
+    public int RetryCount
+    {
+        get => EnableRetry ? _maxRetryAttempts - 1 : 0;
+        set
+        {
+            if (value is < 0 or > 4)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(value), value,
+                    "RetryCount must be in the inclusive range [0, 4].");
+            }
+
+            if (value == 0)
+            {
+                EnableRetry = false;
+                return;
+            }
+
+            EnableRetry = true;
+            _maxRetryAttempts = value + 1;
         }
     }
 }

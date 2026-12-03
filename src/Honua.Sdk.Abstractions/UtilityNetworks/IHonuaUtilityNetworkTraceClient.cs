@@ -3,9 +3,7 @@
 
 namespace Honua.Sdk.Abstractions.UtilityNetworks;
 
-/// <summary>
-/// Provider-neutral utility-network trace client contract.
-/// </summary>
+/// <summary>Provider-neutral contract-only utility-network trace interface; no built-in Honua Server transport client is shipped yet.</summary>
 public interface IHonuaUtilityNetworkTraceClient
 {
     /// <summary>Stable provider name for diagnostics and adapter selection.</summary>

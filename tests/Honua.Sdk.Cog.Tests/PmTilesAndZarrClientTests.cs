@@ -52,7 +52,7 @@ public sealed class PmTilesAndZarrClientTests
         var tilePayload = new byte[] { 0x89, 0x50, 0x4E, 0x47 };
         var archive = BuildSyntheticPmTilesArchive(new SyntheticPmTilesSpec(0, 0, 0, tilePayload, "{}", PmTilesCompression.None, PmTilesCompression.None, PmTilesTileType.Png));
         string? capturedPath = null;
-        using var handler = new DelegateHandler(req =>
+        using var handler = new CogTestHttpHandler(req =>
         {
             capturedPath = req.RequestUri!.AbsolutePath;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(archive) });
@@ -120,7 +120,7 @@ public sealed class PmTilesAndZarrClientTests
     [InlineData("public\\basemap.pmtiles")]
     public async Task PmTilesAndZarr_RejectPathTraversalSegments(string badPath)
     {
-        using var handler = new DelegateHandler(_ => throw new InvalidOperationException("HTTP should not be invoked."));
+        using var handler = new CogTestHttpHandler(_ => throw new InvalidOperationException("HTTP should not be invoked."));
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example.com") };
 
         await Assert.ThrowsAsync<ArgumentException>(() => new HonuaPmTilesClient(http).GetHeaderAsync(badPath));
@@ -131,7 +131,7 @@ public sealed class PmTilesAndZarrClientTests
     public async Task Zarr_PreservesSignedUrlQueryStringWhenAppendingPaths()
     {
         Uri? capturedUri = null;
-        using var handler = new DelegateHandler(req =>
+        using var handler = new CogTestHttpHandler(req =>
         {
             capturedUri = req.RequestUri;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -162,7 +162,7 @@ public sealed class PmTilesAndZarrClientTests
         Assert.Throws<HonuaConfigurationException>(() => invalid.AddHonuaZarr(o => o.MaxChunkBytes = -1));
     }
 
-    private static DelegateHandler CreateRangeHandler(byte[] archive, List<string> seenRanges) => new(req =>
+    private static CogTestHttpHandler CreateRangeHandler(byte[] archive, List<string> seenRanges) => new(req =>
     {
         if (req.Headers.Range is not { } range)
         {
@@ -178,7 +178,7 @@ public sealed class PmTilesAndZarrClientTests
         return Task.FromResult(partial);
     });
 
-    private static DelegateHandler CreateZarrV3Handler(byte[] gzippedChunk) => new(req =>
+    private static CogTestHttpHandler CreateZarrV3Handler(byte[] gzippedChunk) => new(req =>
     {
         const string zarrJson = """
             {"zarr_format":3,"node_type":"array","shape":[100,200],"data_type":"float32",
@@ -200,7 +200,7 @@ public sealed class PmTilesAndZarrClientTests
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
     });
 
-    private static DelegateHandler CreateZarrV2Handler(byte[] chunkBytes) => new(req =>
+    private static CogTestHttpHandler CreateZarrV2Handler(byte[] chunkBytes) => new(req =>
     {
         const string zarray = """{"zarr_format":2,"shape":[64,64],"chunks":[32,32],"dtype":"<f4","order":"C","dimension_separator":".","compressor":null,"fill_value":0.0}""";
         var path = req.RequestUri!.AbsolutePath;
@@ -311,10 +311,4 @@ public sealed class PmTilesAndZarrClientTests
         PmTilesCompression InternalCompression,
         PmTilesCompression TileCompression,
         PmTilesTileType TileType);
-
-    private sealed class DelegateHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> responder) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => responder(request);
-    }
 }

@@ -76,7 +76,7 @@ public sealed class HonuaMcpClientTests
             "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progress\":50}}\n\n" +
             "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"list_layers\",\"description\":\"List layers\"}]}}\n\n";
 
-        using var handler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        using var handler = new McpTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(interleavedSse, Encoding.UTF8, "text/event-stream"),
         }));
@@ -91,7 +91,7 @@ public sealed class HonuaMcpClientTests
     [Fact]
     public async Task McpClient_ThrowsHonuaMcpExceptionOnJsonRpcError()
     {
-        using var handler = new DelegateHandler(_ => Task.FromResult(
+        using var handler = new McpTestHttpHandler(_ => Task.FromResult(
             JsonResponse("""{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params"}}""")));
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
         var client = new HonuaMcpClient(http);
@@ -114,7 +114,7 @@ public sealed class HonuaMcpClientTests
         Assert.Throws<HonuaConfigurationException>(() => invalid.AddHonuaMcpClient(_ => { }));
     }
 
-    private static DelegateHandler CreateMockMcpHandler(McpCallTracker tracker) => new(async req =>
+    private static McpTestHttpHandler CreateMockMcpHandler(McpCallTracker tracker) => new(async req =>
     {
         var sessionHeader = req.Headers.TryGetValues("Mcp-Session-Id", out var vals) ? vals.FirstOrDefault() : null;
         tracker.Sessions.Add(sessionHeader);
@@ -165,11 +165,5 @@ public sealed class HonuaMcpClientTests
         public List<string> Methods { get; } = [];
         public List<string?> Sessions { get; } = [];
         public bool Terminated { get; set; }
-    }
-
-    private sealed class DelegateHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> responder) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => responder(request);
     }
 }

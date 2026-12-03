@@ -251,7 +251,7 @@ public sealed class GetFeaturesTests
     }
 
     [Fact]
-    public async Task HonuaSourceFacade_QueriesWfsClientAndSuppressesUnsupportedEdits()
+    public async Task HonuaSourceFacade_QueriesWfsClientAndAdvertisesEditCapabilities()
     {
         string? capturedQuery = null;
         var client = TestHelpers.CreateClient(req =>
@@ -277,31 +277,50 @@ public sealed class GetFeaturesTests
         Assert.Contains("TYPENAMES=parcels", capturedQuery);
         Assert.Equal("wfs", result.ProviderName);
         Assert.Equal(["parcels.1", "parcels.2"], ids);
-        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, source.Capabilities);
+        Assert.Contains(FeatureCapabilities.ApplyEdits, source.Capabilities);
         Assert.Same(client, source.Protocol<HonuaWfsClient>());
     }
 
     [Fact]
-    public async Task ApplyEditsAsync_SharedAbstraction_ThrowsUnsupportedWithCapabilities()
+    public async Task ApplyEditsAsync_SharedAbstraction_AdvertisesWfsTCapabilitiesAndExecutesTransaction()
     {
-        var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("HTTP should not be called."));
+        const string txResponseXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:fes="http://www.opengis.net/fes/2.0" version="2.0.0">
+              <wfs:TransactionSummary>
+                <wfs:totalInserted>1</wfs:totalInserted>
+              </wfs:TransactionSummary>
+              <wfs:InsertResults>
+                <wfs:Feature handle="add-0"><fes:ResourceId rid="parcels.42"/></wfs:Feature>
+              </wfs:InsertResults>
+            </wfs:TransactionResponse>
+            """;
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(txResponseXml)));
         var editClient = (IHonuaFeatureEditClient)client;
 
-        var ex = await Assert.ThrowsAsync<NotSupportedException>(
-            () => editClient.ApplyEditsAsync(new FeatureEditRequest
-            {
-                Source = new FeatureSource { TypeName = "parcels" }
-            }));
+        using var nameDoc = System.Text.Json.JsonDocument.Parse("\"Oak\"");
+        var response = await editClient.ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            Adds =
+            [
+                new FeatureEditFeature
+                {
+                    Attributes = new Dictionary<string, System.Text.Json.JsonElement> { ["name"] = nameDoc.RootElement }
+                }
+            ]
+        });
 
         Assert.Equal("wfs", editClient.ProviderName);
-        Assert.False(editClient.EditCapabilities.SupportsAdds);
-        Assert.False(editClient.EditCapabilities.SupportsUpdates);
+        Assert.True(editClient.EditCapabilities.SupportsAdds);
+        Assert.True(editClient.EditCapabilities.SupportsUpdates);
         Assert.False(editClient.EditCapabilities.SupportsPatches);
-        Assert.False(editClient.EditCapabilities.SupportsDeletes);
-        Assert.False(editClient.EditCapabilities.SupportsRollbackOnFailure);
+        Assert.True(editClient.EditCapabilities.SupportsDeletes);
+        Assert.True(editClient.EditCapabilities.SupportsRollbackOnFailure);
         Assert.Equal("WFS-T Transaction", editClient.EditCapabilities.NativeSurface);
-        Assert.Equal(editClient.EditCapabilities.UnsupportedReason, ex.Message);
-        Assert.Contains("WFS-T", ex.Message);
+        Assert.Null(editClient.EditCapabilities.UnsupportedReason);
+        Assert.True(response.Succeeded);
+        Assert.Equal("parcels.42", Assert.Single(response.AddResults).Id);
     }
 
     [Fact]

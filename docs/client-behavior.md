@@ -48,9 +48,7 @@ to a per-call deadline. All public async methods also accept a
 
 ## Retries
 
-Retries are enabled by default and can be disabled per client with
-`EnableRetry = false`. `MaxRetryAttempts` must be in the supported range of
-2 to 5; setting a value outside that range throws `ArgumentOutOfRangeException`.
+Retries are enabled by default and can be configured via `RetryCount` (range `0` to `4`, default `2` retries = 3 total sends; setting `0` disables retries) or via the legacy `EnableRetry` + `MaxRetryAttempts` pair. `MaxRetryAttempts` counts total sends including the original call (range `2` to `5`); setting a value outside that range throws `ArgumentOutOfRangeException`.
 
 | Client family | Retried failures |
 |---------------|------------------|
@@ -160,23 +158,29 @@ Current typed endpoint coverage is:
 | `Honua.Sdk.Studio` | Analysis-report retrieval from `/api/v1/analysis/reports/{jobId}` and Markdown/HTML rendering from `/api/v1/analysis/reports/{jobId}/render`. |
 | `Honua.Sdk.Grpc` | Feature query, streaming feature query, feature edits, and native ProcessService validate/dry-run/submit/get/result/cancel job lifecycle calls. `ExecutePlanAsync` and `ExecutePlanStreamAsync` are proto wrappers that may return `Unimplemented` on current server deployments. |
 | `Honua.Sdk.Processes` | OGC API Processes landing page, conformance, process list/detail, async execution submission, job list/status, dismissal, and document-mode results. |
-| `Honua.Sdk.OgcFeatures.Wfs` | `GetCapabilities`, `DescribeFeatureType`, `GetFeature`, feature count via hits, custom output handlers, and auto-pagination. |
+| `Honua.Sdk.OgcFeatures` | Landing page, conformance, collections, collection details, queryables, items, item by ID, raw item responses, next-link pagination, create/update/patch/delete edits, OGC API Tiles, OGC API Styles, OGC API Maps (`IHonuaOgcMapsClient`), OData v4 read/CRUD/delta (`IHonuaODataClient`), WMS 1.3.0, WMTS 1.0.0, temporal history, and real-time feature streams. |
+| `Honua.Sdk.OgcFeatures.Wfs` | `GetCapabilities`, `DescribeFeatureType`, `GetFeature`, feature count via hits, custom output handlers, auto-pagination, and WFS-T 2.0 transactions (`IHonuaWfsTransactionClient` + `IHonuaFeatureEditClient`). |
 | `Honua.Sdk.GeoServices` | FeatureServer service/layer metadata, query, feature by object ID, count, IDs, extent, statistics, SQL validation, raw query, auto-pagination, layer edit capabilities, and applyEdits/add/update/delete feature edits; plus `/sharing/rest` Portal facade (`info`, `portals/self`, `generateToken`, paged `search`, item/data lookup, and authenticated FeatureServer handle resolution). |
 | `Honua.Sdk.Scenes` | Scene list, scene metadata detail, render endpoint resolution, access envelopes, attribution metadata, and offline scene package manifest parsing/validation. |
 | `Honua.Sdk.Field` | Provider-neutral form definitions, source-schema-to-form mapping, field validation, visibility rules, calculated fields, duplicate detection contracts, and record workflow transitions. No transport or display behavior. |
 | `Honua.Sdk.Geometry` | NTS/ProjNet-backed geometry conversion, CRS parsing/projection, planar geometry analysis helpers, and host-neutral geofence evaluation. |
-| `Honua.Sdk.OgcFeatures` | Landing page, conformance, collections, collection details, queryables, items, item by ID, raw item responses, next-link pagination, and create/update/patch/delete edits. |
 | `Honua.Sdk.Catalogs` (`Honua.Sdk.Catalogs.Records`) | Records landing page, conformance, record collections, collection details, record search, record detail, raw JSON access, query filters, and same-origin next-link pagination. |
 | `Honua.Sdk.Catalogs` (`Honua.Sdk.Catalogs.Stac`) | STAC catalog, collections, collection details, collection item pages, item detail, GET search, POST search, raw JSON/HTTP access, bbox/time/fields/filter parameters, and same-origin next-link pagination. |
 
 Shared read queries are available through `IHonuaFeatureQueryClient` for gRPC,
 WFS, GeoServices FeatureServer, and OGC API Features. Shared feature edit
 capabilities are available through `IHonuaFeatureEditClient`; gRPC,
-GeoServices FeatureServer, and OGC API Features currently advertise write
-support, while WFS reports unsupported edit capabilities with a reason.
+GeoServices FeatureServer, OGC API Features, and WFS (via WFS-T 2.0
+transactions) advertise write support.
 OGC API Features additionally supports shared RFC 7396 JSON Merge Patch edit
 payloads through `FeatureEditRequest.Patches` and native
 `IHonuaOgcFeaturesPatchClient.PatchItemAsync()`.
+
+Data-plane geocoding is available through `IHonuaGeocodingClient` and can be
+registered independently of admin options via `services.AddHonuaGeocodingClient(...)`
+using `HonuaGeocodingClientOptions`. `IHonuaUtilityNetworkTraceClient` in
+`Honua.Sdk.Abstractions` is currently a contract-only preview abstraction with
+no built-in Honua Server transport implementation.
 
 Shared real-time feed contracts are available through
 `IHonuaFeatureStreamClient` in `Honua.Sdk.Abstractions`. The SDK normalizes
