@@ -22,9 +22,9 @@ public sealed partial class HonuaGrpcClient :
     IAsyncDisposable
 {
     private const string UnsupportedQueryFacetReason =
-        "gRPC FeatureService does not expose time-filter or grouped-statistics having facets yet; " +
-        "route these queries through an attachment/query-capable provider (for example GeoServices FeatureServer) " +
-        "or the GP feature gateway.";
+        "gRPC FeatureService does not support time filters, statistics, group-by or having clauses; " +
+        "query the GeoServices FeatureServer (enable UseGeoServices) or route through IHonuaFeatureGateway, " +
+        "which sends these queries to a capable provider.";
 
     private static readonly FeatureEditCapabilities GrpcEditCapabilities = new()
     {
@@ -46,8 +46,8 @@ public sealed partial class HonuaGrpcClient :
     private static readonly FeatureQueryCapabilities GrpcQueryCapabilities = new()
     {
         SupportsTimeFilter = false,
-        SupportsStatistics = true,
-        SupportsGroupBy = true,
+        SupportsStatistics = false,
+        SupportsGroupBy = false,
         SupportsHaving = false,
         NativeSurface = "grpc FeatureService.QueryFeatures",
         UnsupportedReason = UnsupportedQueryFacetReason,

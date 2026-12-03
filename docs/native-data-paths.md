@@ -42,6 +42,18 @@ Responses up to 16 MiB are accepted by default, matching the server's default se
 (`Grpc:MaxSendMessageSize`). If the server raises that limit, raise
 `HonuaGrpcClientOptions.MaxReceiveMessageSize` to match, or set it to `null` for no limit.
 
+Statistics and group-by queries are not available over gRPC: `QueryCapabilities.SupportsStatistics`
+and `SupportsGroupBy` report `false`, and the shared `QueryAsync` fails with
+`NotSupportedException` before calling the server. Enable the GeoServices FeatureServer client
+(`UseGeoServices`) for aggregates, or route queries through `IHonuaFeatureGateway`, which sends
+them to a provider that supports them.
+
+`Honua.Sdk.Grpc` is **not supported in browser/WASM**; preserve the
+[browser support matrix](browser-wasm-support.md). Browser applications use the
+JavaScript gRPC-Web setup below, or a .NET service with native gRPC behind a
+browser-facing application boundary. Installing the .NET package does not add
+browser gRPC-Web support.
+
 ## Browser setup: gRPC-Web
 
 Browsers use gRPC-Web rather than a native HTTP/2 gRPC channel. The JavaScript

@@ -4,7 +4,8 @@ gRPC client for Honua native services. Provides typed FeatureService queries,
 server-side streaming for large result sets, apply-edits with spatial filters,
 and ProcessService job lifecycle access for native hosts. HTTPS addresses use
 gRPC-Web by default, so the client reaches deployments whose edge carries only
-gRPC-Web; set `Transport` to override.
+gRPC-Web; set `Transport` to override. Statistics and group-by queries need the
+GeoServices FeatureServer client.
 
 Part of the [Honua .NET SDK](https://github.com/honua-io/honua-sdk-dotnet) — see the
 repo README for the full package catalog, browser/WASM support, authentication, and

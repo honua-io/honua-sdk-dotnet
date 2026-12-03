@@ -67,8 +67,6 @@ public sealed partial class HonuaGrpcClient
             ReturnCountOnly = request.ReturnCountOnly ?? false,
             ReturnIdsOnly = request.ReturnIdsOnly ?? false,
             ReturnExtentOnly = request.ReturnExtentOnly ?? false,
-            OutStatistics = BuildGrpcStatistics(request.OutStatistics),
-            GroupBy = request.GroupBy,
             SpatialFilter = BuildSpatialFilter(request.SpatialFilter, request.Bbox),
         };
     }
@@ -98,38 +96,15 @@ public sealed partial class HonuaGrpcClient
                 "Check IHonuaFeatureQueryClient.QueryCapabilities.SupportsHaving or route the query through IHonuaFeatureGateway, " +
                 "which forwards having queries to a having-capable provider (for example GeoServices FeatureServer).");
         }
-    }
 
-    private static List<Models.StatisticDefinition>? BuildGrpcStatistics(
-        IReadOnlyList<FeatureQueryStatistic>? statistics)
-    {
-        if (statistics is not { Count: > 0 })
+        if (request.OutStatistics is { Count: > 0 } || request.GroupBy is { Count: > 0 })
         {
-            return null;
+            throw new NotSupportedException(
+                "gRPC feature queries do not support statistics or group-by. " +
+                "Query the GeoServices FeatureServer (enable UseGeoServices) with OutStatistics and GroupBy, " +
+                "or route the query through IHonuaFeatureGateway, which sends aggregate queries to a statistics-capable provider.");
         }
-
-        return statistics.Select(statistic => new Models.StatisticDefinition
-        {
-            OnStatisticField = statistic.OnField,
-            StatisticType = ToGrpcStatisticType(statistic.StatisticType),
-            OutStatisticFieldName = statistic.OutField,
-        }).ToList();
     }
-
-    private static Models.StatisticType ToGrpcStatisticType(FeatureStatisticType statisticType) => statisticType switch
-    {
-        FeatureStatisticType.Count => Models.StatisticType.Count,
-        FeatureStatisticType.Sum => Models.StatisticType.Sum,
-        FeatureStatisticType.Min => Models.StatisticType.Min,
-        FeatureStatisticType.Max => Models.StatisticType.Max,
-        FeatureStatisticType.Average => Models.StatisticType.Avg,
-        FeatureStatisticType.StandardDeviation => Models.StatisticType.Stddev,
-        FeatureStatisticType.Variance => Models.StatisticType.Var,
-        _ => throw new ArgumentOutOfRangeException(
-            nameof(statisticType),
-            statisticType,
-            "Feature statistic type must be specified."),
-    };
 
     private static IReadOnlyList<long>? ResolveObjectIds(FeatureQueryRequest request)
     {
