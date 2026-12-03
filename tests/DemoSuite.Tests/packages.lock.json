@@ -287,6 +287,139 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "adminopsandmcpconsole": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.AI": "[6.4.0, )",
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.Admin": "[6.4.0, )"
+        }
+      },
+      "fieldformconsole": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Field": "[6.4.0, )"
+        }
+      },
+      "honua.sdk.abstractions": {
+        "type": "Project"
+      },
+      "honua.sdk.admin": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.ai": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.Admin": "[6.4.0, )",
+          "Honua.Sdk.GeoServices": "[6.4.0, )",
+          "Honua.Sdk.Processes": "[6.4.0, )",
+          "Microsoft.Extensions.AI.Abstractions": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.cog": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.Coverages": "[6.4.0, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.coverages": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.field": {
+        "type": "Project",
+        "dependencies": {
+          "BouncyCastle.Cryptography": "[2.7.0, )",
+          "Honua.Sdk.Abstractions": "[6.4.0, )"
+        }
+      },
+      "honua.sdk.geometry": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "NetTopologySuite": "[2.6.0, )",
+          "NetTopologySuite.IO.GeoJSON4STJ": "[4.0.0, )",
+          "ProjNET": "[2.1.0, )"
+        }
+      },
+      "honua.sdk.geoservices": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.Geometry": "[6.4.0, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.offline": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Microsoft.Extensions.DependencyInjection": "[10.0.7, )"
+        }
+      },
+      "honua.sdk.ogcfeatures": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.Geometry": "[6.4.0, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "honua.sdk.processes": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Microsoft.Extensions.Http": "[10.0.7, )",
+          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
+        }
+      },
+      "offlineconflictconsole": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.Offline": "[6.4.0, )"
+        }
+      },
+      "realtimeworker": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )"
+        }
+      },
+      "routinggeofenceconsole": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.GeoServices": "[6.4.0, )",
+          "Honua.Sdk.Geometry": "[6.4.0, )"
+        }
+      },
+      "wave25geospatialshowcase": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.Cog": "[6.4.0, )",
+          "Honua.Sdk.Coverages": "[6.4.0, )",
+          "Honua.Sdk.GeoServices": "[6.4.0, )",
+          "Honua.Sdk.Geometry": "[6.4.0, )",
+          "Honua.Sdk.OgcFeatures": "[6.4.0, )"
+        }
+      },
       "BouncyCastle.Cryptography": {
         "type": "CentralTransitive",
         "requested": "[2.7.0, )",
@@ -347,139 +480,6 @@
         "requested": "[2.1.0, )",
         "resolved": "2.1.0",
         "contentHash": "4F0xEYe+cQCgWgnf1UaDlRPFm9RxTaSFt4C/axNnCgSCNWU1AFDNvTyVdN/RwNmTYoGEWxo4sOYMQrW9kQtwpg=="
-      },
-      "adminopsandmcpconsole": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.AI": "[6.3.0, )",
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Honua.Sdk.Admin": "[6.3.0, )"
-        }
-      },
-      "fieldformconsole": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Field": "[6.3.0, )"
-        }
-      },
-      "honua.sdk.abstractions": {
-        "type": "Project"
-      },
-      "honua.sdk.admin": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Microsoft.Extensions.Http": "[10.0.7, )",
-          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
-        }
-      },
-      "honua.sdk.ai": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Honua.Sdk.Admin": "[6.3.0, )",
-          "Honua.Sdk.GeoServices": "[6.3.0, )",
-          "Honua.Sdk.Processes": "[6.3.0, )",
-          "Microsoft.Extensions.AI.Abstractions": "[10.5.0, )"
-        }
-      },
-      "honua.sdk.cog": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Honua.Sdk.Coverages": "[6.3.0, )",
-          "Microsoft.Extensions.Http": "[10.0.7, )",
-          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
-        }
-      },
-      "honua.sdk.coverages": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Microsoft.Extensions.Http": "[10.0.7, )",
-          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
-        }
-      },
-      "honua.sdk.field": {
-        "type": "Project",
-        "dependencies": {
-          "BouncyCastle.Cryptography": "[2.7.0, )",
-          "Honua.Sdk.Abstractions": "[6.3.0, )"
-        }
-      },
-      "honua.sdk.geometry": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "NetTopologySuite": "[2.6.0, )",
-          "NetTopologySuite.IO.GeoJSON4STJ": "[4.0.0, )",
-          "ProjNET": "[2.1.0, )"
-        }
-      },
-      "honua.sdk.geoservices": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Honua.Sdk.Geometry": "[6.3.0, )",
-          "Microsoft.Extensions.Http": "[10.0.7, )",
-          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
-        }
-      },
-      "honua.sdk.offline": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Microsoft.Extensions.DependencyInjection": "[10.0.7, )"
-        }
-      },
-      "honua.sdk.ogcfeatures": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Honua.Sdk.Geometry": "[6.3.0, )",
-          "Microsoft.Extensions.Http": "[10.0.7, )",
-          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
-        }
-      },
-      "honua.sdk.processes": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Microsoft.Extensions.Http": "[10.0.7, )",
-          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
-        }
-      },
-      "offlineconflictconsole": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Honua.Sdk.Offline": "[6.3.0, )"
-        }
-      },
-      "realtimeworker": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )"
-        }
-      },
-      "routinggeofenceconsole": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Honua.Sdk.GeoServices": "[6.3.0, )",
-          "Honua.Sdk.Geometry": "[6.3.0, )"
-        }
-      },
-      "wave25geospatialshowcase": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[6.3.0, )",
-          "Honua.Sdk.Cog": "[6.3.0, )",
-          "Honua.Sdk.Coverages": "[6.3.0, )",
-          "Honua.Sdk.GeoServices": "[6.3.0, )",
-          "Honua.Sdk.Geometry": "[6.3.0, )",
-          "Honua.Sdk.OgcFeatures": "[6.3.0, )"
-        }
       }
     }
   }
