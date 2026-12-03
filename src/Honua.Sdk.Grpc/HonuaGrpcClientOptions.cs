@@ -35,9 +35,19 @@ public sealed class HonuaGrpcClientOptions : Honua.Sdk.Abstractions.HonuaAuthent
             return transport;
         }
 
-        throw new Honua.Sdk.Abstractions.HonuaConfigurationException(
-            "Honua gRPC Transport must be Automatic, Native or GrpcWeb.");
+        throw InvalidTransport();
     }
+
+    internal static void ValidateTransport(HonuaGrpcTransport transport)
+    {
+        if (!Enum.IsDefined(transport))
+        {
+            throw InvalidTransport();
+        }
+    }
+
+    private static Honua.Sdk.Abstractions.HonuaConfigurationException InvalidTransport()
+        => new("Honua gRPC Transport must be Automatic, Native or GrpcWeb.");
 
     internal static void ValidateMaxReceiveMessageSize(int? maxReceiveMessageSize)
     {

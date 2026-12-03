@@ -34,7 +34,10 @@ transport:
 
 The automatic choice follows the address scheme only; the SDK never switches transport after a
 failed call. The server accepts gRPC-Web on every endpoint, so `https` addresses work whether or
-not HTTP/2 reaches the server. Unary and server-streaming calls (`QueryFeaturesStreamAsync`,
+not HTTP/2 reaches the server. An `https` endpoint that accepts only native gRPC, such as a proxy
+in front of the HTTP/2 listener that does not pass gRPC-Web, needs `Transport = Native`. A handler
+from `PrimaryHttpMessageHandlerFactory` sits below the gRPC-Web layer, so with gRPC-Web it sees
+gRPC-Web requests (`application/grpc-web` content). Unary and server-streaming calls (`QueryFeaturesStreamAsync`,
 `QueryPagesAsync`, `ExecutePlanStreamAsync`) work over gRPC-Web. Client and bidirectional
 streaming do not; no SDK call uses them.
 

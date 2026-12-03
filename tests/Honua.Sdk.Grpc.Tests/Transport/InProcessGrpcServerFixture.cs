@@ -2,29 +2,30 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Honua.Sdk.Grpc.Tests.Transport;
 
-// Two endpoints: HTTPS speaking HTTP/1.1 only, which carries gRPC-Web and answers native gRPC
-// with 426 like the standard deployment edge, and cleartext HTTP/2 like the server's dedicated
-// native gRPC listener.
+// HTTPS speaking HTTP/1.1 only, which carries gRPC-Web and rejects native gRPC like the standard
+// deployment edge; cleartext HTTP/2 like the server's dedicated native gRPC listener; and
+// cleartext HTTP/1.1 for explicit gRPC-Web without TLS.
 public sealed class InProcessGrpcServerFixture : IAsyncLifetime
 {
     private readonly X509Certificate2 _certificate = CreateLoopbackCertificate();
     private WebApplication? _app;
 
-    public Uri GrpcWebOnlyAddress { get; private set; } = null!;
+    public Uri GrpcWebOnlyAddress { get; } = LoopbackAddress(Uri.UriSchemeHttps);
 
-    public Uri NativeAddress { get; private set; } = null!;
+    public Uri NativeAddress { get; } = LoopbackAddress(Uri.UriSchemeHttp);
+
+    public Uri CleartextGrpcWebOnlyAddress { get; } = LoopbackAddress(Uri.UriSchemeHttp);
 
     public async Task InitializeAsync()
     {
@@ -32,12 +33,13 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
-            kestrel.Listen(IPAddress.Loopback, 0, listen =>
+            kestrel.Listen(IPAddress.Loopback, GrpcWebOnlyAddress.Port, listen =>
             {
                 listen.Protocols = HttpProtocols.Http1;
                 listen.UseHttps(_certificate);
             });
-            kestrel.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http2);
+            kestrel.Listen(IPAddress.Loopback, NativeAddress.Port, listen => listen.Protocols = HttpProtocols.Http2);
+            kestrel.Listen(IPAddress.Loopback, CleartextGrpcWebOnlyAddress.Port, listen => listen.Protocols = HttpProtocols.Http1);
         });
         builder.Services.AddGrpc();
 
@@ -45,13 +47,6 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
         _app.UseGrpcWeb(new GrpcWebOptions { DefaultEnabled = true });
         _app.MapGrpcService<FakeFeatureService>();
         await _app.StartAsync();
-
-        var addresses = _app.Services.GetRequiredService<IServer>().Features
-            .Get<IServerAddressesFeature>()!.Addresses
-            .Select(address => new Uri(address))
-            .ToList();
-        GrpcWebOnlyAddress = addresses.Single(address => address.Scheme == Uri.UriSchemeHttps);
-        NativeAddress = addresses.Single(address => address.Scheme == Uri.UriSchemeHttp);
     }
 
     public async Task DisposeAsync()
@@ -75,6 +70,14 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
                     presented is not null && presented.GetCertHashString() == thumbprint,
             },
         };
+    }
+
+    private static Uri LoopbackAddress(string scheme)
+    {
+        using var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        return new Uri($"{scheme}://127.0.0.1:{port}");
     }
 
     private static X509Certificate2 CreateLoopbackCertificate()

@@ -43,6 +43,55 @@ public sealed class GrpcTransportOptionsTests(InProcessGrpcServerFixture server)
     }
 
     [Fact]
+    public async Task ExplicitGrpcWebTransport_OverCleartextHttp1Endpoint_Succeeds()
+    {
+        var options = new HonuaGrpcClientOptions
+        {
+            BaseAddress = server.CleartextGrpcWebOnlyAddress,
+            EnableRetry = false,
+            Transport = HonuaGrpcTransport.GrpcWeb,
+        };
+        using var client = new HonuaGrpcClient(Options.Create(options));
+
+        var response = await client.QueryFeaturesAsync(new Models.QueryFeaturesRequest { ServiceId = "parcels", LayerId = 0 });
+
+        Assert.Single(response.Features);
+    }
+
+    [Fact]
+    public async Task CallerSuppliedHandler_StaysUsableAfterTheClientIsDisposed()
+    {
+        using var callerHandler = server.CreateHandlerTrustingTestCertificate();
+        var options = new HonuaGrpcClientOptions
+        {
+            BaseAddress = server.GrpcWebOnlyAddress,
+            EnableRetry = false,
+            PrimaryHttpMessageHandlerFactory = () => callerHandler,
+        };
+        var client = new HonuaGrpcClient(Options.Create(options));
+        await client.QueryFeaturesAsync(new Models.QueryFeaturesRequest { ServiceId = "parcels", LayerId = 0 });
+
+        await client.DisposeAsync();
+
+        using var invoker = new HttpMessageInvoker(callerHandler, disposeHandler: false);
+        using var probe = new HttpRequestMessage(HttpMethod.Get, server.GrpcWebOnlyAddress);
+        using var response = await invoker.SendAsync(probe, CancellationToken.None);
+        Assert.NotNull(response);
+    }
+
+    [Fact]
+    public void UndefinedTransport_IsRejected()
+    {
+        var options = new HonuaGrpcClientOptions
+        {
+            BaseAddress = new Uri("https://honua.example.com"),
+            Transport = (HonuaGrpcTransport)42,
+        };
+
+        Assert.Throws<HonuaConfigurationException>(() => new HonuaGrpcClient(Options.Create(options)));
+    }
+
+    [Fact]
     public async Task MaxReceiveMessageSize_RejectsLargerResponsesWithResourceExhausted()
     {
         var options = new HonuaGrpcClientOptions

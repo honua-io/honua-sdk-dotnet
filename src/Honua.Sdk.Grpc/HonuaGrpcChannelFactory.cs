@@ -16,16 +16,25 @@ internal static class HonuaGrpcChannelFactory
         var address = HonuaGrpcClientOptions.ParseAndValidateAddress(options);
         HonuaGrpcClientOptions.ValidateTimeout(options.Timeout);
         HonuaGrpcClientOptions.ValidateMaxReceiveMessageSize(options.MaxReceiveMessageSize);
+        HonuaGrpcClientOptions.ValidateTransport(options.Transport);
         HonuaGrpcClientSupport.ValidateAuthenticationTransport(options, address);
 
-        return GrpcChannel.ForAddress(address, new GrpcChannelOptions
+        var channelOptions = new GrpcChannelOptions
         {
             UnsafeUseInsecureChannelCallCredentials =
                 HonuaGrpcClientSupport.HasCredentials(options) && HonuaGrpcClientOptions.IsLocalDevelopmentHttp(address),
             ServiceConfig = serviceConfig,
             MaxReceiveMessageSize = options.MaxReceiveMessageSize,
             HttpHandler = CreateHttpHandler(options, address),
-        });
+            DisposeHttpClient = options.PrimaryHttpMessageHandlerFactory is null,
+        };
+        if (ResolveTransport(options.Transport, address) is HonuaGrpcTransport.GrpcWeb && !IsHttps(address))
+        {
+            channelOptions.HttpVersion = System.Net.HttpVersion.Version11;
+            channelOptions.HttpVersionPolicy = HttpVersionPolicy.RequestVersionExact;
+        }
+
+        return GrpcChannel.ForAddress(address, channelOptions);
     }
 
     public static HonuaGrpcTransport ResolveTransport(HonuaGrpcTransport requested, Uri address)
@@ -35,7 +44,7 @@ internal static class HonuaGrpcChannelFactory
             return requested;
         }
 
-        return string.Equals(address.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+        return IsHttps(address)
             ? HonuaGrpcTransport.GrpcWeb
             : HonuaGrpcTransport.Native;
     }
@@ -43,7 +52,7 @@ internal static class HonuaGrpcChannelFactory
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
-        Justification = "The returned GrpcWebHandler owns its inner handler and the channel owns the GrpcWebHandler.")]
+        Justification = "The GrpcWebHandler disposes its inner handler; the channel disposes SDK-created handlers (DisposeHttpClient).")]
     private static HttpMessageHandler? CreateHttpHandler(HonuaGrpcClientOptions options, Uri address)
     {
         var primaryHandler = options.PrimaryHttpMessageHandlerFactory?.Invoke();
@@ -54,7 +63,21 @@ internal static class HonuaGrpcChannelFactory
 
         return new GrpcWebHandler(GrpcWebMode.GrpcWeb)
         {
-            InnerHandler = primaryHandler ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler(),
+            InnerHandler = primaryHandler ?? CreateDefaultGrpcWebInnerHandler(),
         };
     }
+
+    private static HttpMessageHandler CreateDefaultGrpcWebInnerHandler()
+    {
+        var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        if (handler is SocketsHttpHandler socketsHandler)
+        {
+            socketsHandler.EnableMultipleHttp2Connections = true;
+        }
+
+        return handler;
+    }
+
+    private static bool IsHttps(Uri address)
+        => string.Equals(address.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
 }
