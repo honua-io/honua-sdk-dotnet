@@ -2,6 +2,13 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [6.4.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.3.0...dotnet-sdk-v6.4.0) (2026-12-03)
+
+
+### Features
+
+* **field:** upstream portable forms, measurement, migration, provenance, and export surfaces ([#674](https://github.com/honua-io/honua-sdk-dotnet/issues/674)) ([e52f85d](https://github.com/honua-io/honua-sdk-dotnet/commit/e52f85db81d6f8a7f013835c3d38be0ade353d37))
+
 ## [6.3.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.2.0...dotnet-sdk-v6.3.0) (2026-12-02)
 
 
