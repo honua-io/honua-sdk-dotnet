@@ -61,8 +61,6 @@ public sealed record FieldProjectPackage
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Parses a package manifest JSON payload using the package contract defaults.</summary>
-    /// <param name="json">Manifest JSON.</param>
-    /// <returns>Parsed package manifest.</returns>
     public static FieldProjectPackage ParseJson(string json)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(json);
@@ -72,12 +70,10 @@ public sealed record FieldProjectPackage
     }
 
     /// <summary>Serializes this package manifest using the package contract defaults.</summary>
-    /// <returns>Manifest JSON.</returns>
     public string ToJson()
         => JsonSerializer.Serialize(this, FieldProjectPackageJsonContext.Default.FieldProjectPackage);
 
     /// <summary>Validates this package manifest.</summary>
-    /// <returns>Validation result with warnings and blocking errors.</returns>
     public FieldProjectPackageValidationResult Validate()
         => FieldProjectPackageValidator.Validate(this);
 }
@@ -444,8 +440,6 @@ public static class FieldProjectPackageValidationCodes
 public static class FieldProjectPackageValidator
 {
     /// <summary>Validates a field project package manifest.</summary>
-    /// <param name="package">Package to validate.</param>
-    /// <returns>Validation result.</returns>
     public static FieldProjectPackageValidationResult Validate(FieldProjectPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);

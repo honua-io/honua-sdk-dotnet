@@ -14,7 +14,7 @@ namespace Honua.Sdk.OgcFeatures.Styles;
 
 /// <summary>
 /// HTTP client implementation for the Honua OGC API - Styles surface keyed by
-/// <c>styleId</c> (ADR-0048).
+/// <c>styleId</c>.
 /// </summary>
 public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
 {
@@ -27,7 +27,6 @@ public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOgcStylesClient"/> class.
     /// </summary>
-    /// <param name="httpClient">The HTTP client configured with base address and auth handlers.</param>
     public HonuaOgcStylesClient(HttpClient httpClient)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -124,21 +123,7 @@ public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
     {
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, body);
+        HonuaOgcFeaturesClient.EnsureSuccess(response, body, "OGC API Styles request failed");
         return (body, response.Content.Headers.ContentType?.MediaType);
-    }
-
-    private static void EnsureSuccess(HttpResponseMessage response, string body)
-    {
-        if (response.IsSuccessStatusCode)
-        {
-            return;
-        }
-
-        var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
-            body, response.ReasonPhrase ?? "OGC API Styles request failed", out var problem);
-        throw new HonuaOgcFeaturesException(
-            response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
-            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 }

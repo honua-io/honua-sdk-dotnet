@@ -275,8 +275,6 @@ public sealed record HonuaProcessExecuteInputs
     /// <summary>
     /// Creates inputs for the canonical Honua geoprocessing plan contract.
     /// </summary>
-    /// <param name="plan">Analysis plan to submit.</param>
-    /// <returns>Execution inputs containing the supplied plan.</returns>
     public static HonuaProcessExecuteInputs FromPlan(HonuaAnalysisPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -290,8 +288,6 @@ public sealed record HonuaProcessExecuteInputs
     /// <summary>
     /// Creates inputs for a concrete process that accepts direct OGC input values.
     /// </summary>
-    /// <param name="inputs">Direct process inputs keyed by input identifier.</param>
-    /// <returns>Execution inputs containing the supplied direct input values.</returns>
     public static HonuaProcessExecuteInputs FromDirectInputs(IReadOnlyDictionary<string, JsonElement> inputs)
     {
         ArgumentNullException.ThrowIfNull(inputs);

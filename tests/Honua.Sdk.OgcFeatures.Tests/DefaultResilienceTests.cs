@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Honua.Sdk.OgcFeatures.Tests;
 
 /// <summary>
-/// Regression tests for issue #200: registering and using a client with the
+/// Registering and using a client with the
 /// SDK's default options (retry enabled, 100 s timeout) must not throw
 /// <c>OptionsValidationException</c> when the standard resilience pipeline is
 /// built on first use.

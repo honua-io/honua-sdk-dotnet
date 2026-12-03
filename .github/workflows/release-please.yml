@@ -355,7 +355,7 @@ jobs:
       # does not fire workflows from events created by GITHUB_TOKEN, so the tag
       # is inert and the release silently stops one step short of publishing -
       # dotnet-sdk-v1.6.4 was created and nothing ran; v1.6.3 only published
-      # because someone pushed its tag by hand (#365).
+      # because someone pushed its tag by hand.
       #
       # workflow_dispatch and repository_dispatch are the documented exceptions
       # to that guard, so dispatching explicitly works with the default token and

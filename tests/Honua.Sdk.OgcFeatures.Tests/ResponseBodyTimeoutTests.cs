@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Honua.Sdk.OgcFeatures.Tests;
 
 /// <summary>
-/// Regression tests for issue #414 (DN-001). With the default resilience pipeline
+/// With the default resilience pipeline
 /// enabled, <see cref="HttpClient.Timeout"/> is infinite and the standard attempt
 /// timeout ends when response headers arrive. A stalled body — buffered by
 /// <see cref="HttpCompletionOption.ResponseContentRead"/> or streamed after

@@ -173,8 +173,6 @@ public static class FeatureProtocolIds
     /// <summary>
     /// Normalizes a protocol identifier or provider name alias to its canonical protocol identifier.
     /// </summary>
-    /// <param name="protocolId">Protocol identifier or alias.</param>
-    /// <returns>The canonical protocol identifier.</returns>
     public static string Normalize(string protocolId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(protocolId);
@@ -187,17 +185,12 @@ public static class FeatureProtocolIds
     /// <summary>
     /// Returns whether two protocol identifiers refer to the same canonical protocol.
     /// </summary>
-    /// <param name="left">First protocol identifier or alias.</param>
-    /// <param name="right">Second protocol identifier or alias.</param>
-    /// <returns><see langword="true"/> when both identifiers normalize to the same protocol.</returns>
     public static bool Matches(string left, string right)
         => string.Equals(Normalize(left), Normalize(right), StringComparison.Ordinal);
 
     /// <summary>
     /// Returns the known aliases for a canonical protocol identifier.
     /// </summary>
-    /// <param name="protocolId">Canonical protocol identifier or alias.</param>
-    /// <returns>Known aliases, including the canonical identifier.</returns>
     public static IReadOnlyList<string> AliasesFor(string protocolId)
     {
         var canonical = Normalize(protocolId);

@@ -8,7 +8,7 @@ using Honua.Sdk.Abstractions.Serialization;
 namespace Honua.Sdk.Abstractions.Tests;
 
 /// <summary>
-/// AC2 coverage for ticket 169: a native Console host can inspect transport and
+/// A native Console host can inspect transport and
 /// mTLS capability state from the shared environment-profile contracts (no
 /// server "transport manifest" exists or is required). Exercises the same
 /// host-neutral DTOs Console reads at runtime.

@@ -16,18 +16,11 @@ public interface IHonuaStudioReportsClient
     /// Maps to <c>GET /api/v1/analysis/reports/{jobId}</c>. The response is
     /// returned unwrapped (no <c>ApiResponse&lt;T&gt;</c> envelope).
     /// </summary>
-    /// <param name="jobId">Originating geoprocessing job identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The analysis report envelope.</returns>
     Task<HonuaAnalysisReport> GetReportAsync(string jobId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Renders the analysis report for a completed job as Markdown or HTML.
     /// Maps to <c>GET /api/v1/analysis/reports/{jobId}/render?format=md|html</c>.
     /// </summary>
-    /// <param name="jobId">Originating geoprocessing job identifier.</param>
-    /// <param name="format">Render format (Markdown or HTML).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The rendered report body and its media type.</returns>
     Task<HonuaRenderedReport> RenderReportAsync(string jobId, HonuaReportRenderFormat format, CancellationToken cancellationToken = default);
 }

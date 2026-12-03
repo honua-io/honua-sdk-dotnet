@@ -21,7 +21,6 @@ public sealed class HonuaOgcRecordsException : Honua.Sdk.Abstractions.HonuaExcep
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOgcRecordsException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaOgcRecordsException(string message)
         : this(HttpStatusCode.InternalServerError, message)
     {
@@ -30,8 +29,6 @@ public sealed class HonuaOgcRecordsException : Honua.Sdk.Abstractions.HonuaExcep
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOgcRecordsException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaOgcRecordsException(string message, Exception innerException)
         : this(HttpStatusCode.InternalServerError, message, null, innerException)
     {

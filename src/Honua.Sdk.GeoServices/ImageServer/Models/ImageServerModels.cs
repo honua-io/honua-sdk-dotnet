@@ -135,9 +135,6 @@ public sealed class ExportImageResult : IDisposable, IAsyncDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="ExportImageResult"/> class.
     /// </summary>
-    /// <param name="content">The raster content stream (owned by this result).</param>
-    /// <param name="contentType">The response content type.</param>
-    /// <param name="contentLength">The response content length, if known.</param>
     public ExportImageResult(Stream content, string? contentType, long? contentLength)
     {
         _content = content ?? throw new ArgumentNullException(nameof(content));

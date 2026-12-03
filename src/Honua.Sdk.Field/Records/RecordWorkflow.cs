@@ -11,9 +11,6 @@ public static class RecordWorkflow
     /// <summary>
     /// Determines whether a status transition is allowed.
     /// </summary>
-    /// <param name="from">Current status.</param>
-    /// <param name="to">Target status.</param>
-    /// <returns><see langword="true"/> when the transition is valid.</returns>
     public static bool CanTransition(RecordStatus from, RecordStatus to)
     {
         return (from, to) switch
@@ -40,9 +37,6 @@ public static class RecordWorkflow
     /// <summary>
     /// Transitions a record and updates workflow timestamps.
     /// </summary>
-    /// <param name="record">Record to transition.</param>
-    /// <param name="targetStatus">Target status.</param>
-    /// <param name="transitionTimeUtc">Optional transition time. Defaults to current UTC time.</param>
     public static void Transition(FieldRecord record, RecordStatus targetStatus, DateTimeOffset? transitionTimeUtc = null)
     {
         ArgumentNullException.ThrowIfNull(record);

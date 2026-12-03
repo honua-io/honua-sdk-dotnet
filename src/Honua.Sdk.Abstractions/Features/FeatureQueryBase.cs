@@ -1,15 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.ComponentModel;
-
 namespace Honua.Sdk.Abstractions.Features;
 
 /// <summary>Shared query criteria for provider-neutral feature queries.</summary>
 public abstract record FeatureQueryBase
 {
-    private IReadOnlyList<long>? _ids;
-
     /// <summary>Filter language. Provider default uses the wrapped client's native default.</summary>
     public FeatureFilterLanguage FilterLanguage { get; init; } = FeatureFilterLanguage.ProviderDefault;
 
@@ -17,19 +13,7 @@ public abstract record FeatureQueryBase
     public IReadOnlyList<string>? FeatureIds { get; init; }
 
     /// <summary>Numeric feature identifiers to filter by.</summary>
-    public IReadOnlyList<long>? Ids
-    {
-        get => _ids;
-        init => _ids = value;
-    }
-
-    /// <summary>Legacy alias for <see cref="Ids"/>.</summary>
-    [EditorBrowsable(EditorBrowsableState.Never)]
-    public IReadOnlyList<long>? ObjectIds
-    {
-        get => _ids;
-        init => _ids = value;
-    }
+    public IReadOnlyList<long>? Ids { get; init; }
 
     /// <summary>Fields/properties to include in the response.</summary>
     public IReadOnlyList<string>? Fields { get; init; }

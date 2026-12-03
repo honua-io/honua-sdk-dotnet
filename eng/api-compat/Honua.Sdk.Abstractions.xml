@@ -183,4 +183,18 @@
     <Right>lib/net11.0/Honua.Sdk.Abstractions.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Honua.Sdk.Abstractions.Features.FeatureQueryBase.get_ObjectIds</Target>
+    <Left>lib/net11.0/Honua.Sdk.Abstractions.dll</Left>
+    <Right>lib/net11.0/Honua.Sdk.Abstractions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Honua.Sdk.Abstractions.Features.FeatureQueryBase.set_ObjectIds(System.Collections.Generic.IReadOnlyList{System.Int64})</Target>
+    <Left>lib/net11.0/Honua.Sdk.Abstractions.dll</Left>
+    <Right>lib/net11.0/Honua.Sdk.Abstractions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

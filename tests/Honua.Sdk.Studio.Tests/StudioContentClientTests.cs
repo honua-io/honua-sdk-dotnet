@@ -8,7 +8,6 @@ using Honua.Sdk.Abstractions.Operations;
 using Honua.Sdk.Studio.Exceptions;
 using Honua.Sdk.Studio.Extensions;
 using Honua.Sdk.Studio.Content;
-using Honua.Sdk.Studio.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.Studio.Tests;

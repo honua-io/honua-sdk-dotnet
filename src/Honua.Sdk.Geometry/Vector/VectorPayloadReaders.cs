@@ -11,8 +11,6 @@ public static class VectorPayloadReaders
     /// <summary>
     /// Gets a reader for a supported vector payload format.
     /// </summary>
-    /// <param name="format">The payload format.</param>
-    /// <returns>A reader for the requested format.</returns>
     public static IVectorPayloadReader ForFormat(VectorPayloadFormat format) => format switch
     {
         VectorPayloadFormat.GeoServicesJson => GeoServicesJsonVectorPayloadReader.Instance,
@@ -26,11 +24,6 @@ public static class VectorPayloadReaders
     /// <summary>
     /// Reads a vector payload stream with the reader selected by format.
     /// </summary>
-    /// <param name="stream">Payload stream.</param>
-    /// <param name="format">The payload format.</param>
-    /// <param name="options">Optional reader settings.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The typed feature collection.</returns>
     public static Task<VectorPayloadFeatureSet> ReadAsync(
         Stream stream,
         VectorPayloadFormat format,

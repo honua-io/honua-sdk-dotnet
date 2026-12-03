@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Honua.Sdk.OgcFeatures.Tests;
 
 /// <summary>
-/// Regression coverage for issue #214: the custom <c>X-API-Key</c> header must
+/// The custom <c>X-API-Key</c> header must
 /// never be forwarded to a cross-origin redirect target. The default primary
 /// HTTP handler disables auto-redirect, so a <c>30x</c> response surfaces to the
 /// caller instead of being silently followed with credentials attached.

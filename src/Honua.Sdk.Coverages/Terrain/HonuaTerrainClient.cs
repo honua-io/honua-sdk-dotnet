@@ -8,6 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Coverages.Exceptions;
+using Honua.Sdk.Coverages.Internal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -110,7 +111,7 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
         }
 
         var body = read.Text ?? string.Empty;
-        EnsureSuccess(response, body);
+        CoverageErrorHelper.EnsureSuccess(response, body, TerrainFailureMessage(response));
         return body;
     }
 
@@ -129,7 +130,7 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
         if (!response.IsSuccessStatusCode)
         {
             var errRead = await BoundedHttpContentReader.TryReadStringAsync(response.Content, MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
-            EnsureSuccess(response, errRead.Text ?? string.Empty);
+            CoverageErrorHelper.EnsureSuccess(response, errRead.Text ?? string.Empty, TerrainFailureMessage(response));
         }
 
         var read = await BoundedHttpContentReader.TryReadBytesAsync(response.Content, _maxTileBytes, cancellationToken).ConfigureAwait(false);
@@ -168,30 +169,6 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
         ArgumentOutOfRangeException.ThrowIfNegative(tile.Y, nameof(tile));
     }
 
-    private static void EnsureSuccess(HttpResponseMessage response, string body)
-    {
-        if (response.IsSuccessStatusCode)
-        {
-            return;
-        }
-
-        var fallback = string.IsNullOrWhiteSpace(response.ReasonPhrase)
-            ? $"Terrain request failed with HTTP {(int)response.StatusCode}."
-            : response.ReasonPhrase;
-        var message = HonuaProblemDetailsParser.ResolveMessage(body, fallback, out var problem);
-        throw new HonuaCoveragesException(
-            response.StatusCode,
-            message,
-            new HonuaCoveragesErrorDetails
-            {
-                ResponseBody = body,
-                ProblemType = problem?.Type,
-                ProblemTitle = problem?.Title,
-                ProblemDetail = problem?.Detail,
-                FailureReceipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body),
-            });
-    }
-
     private static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
     {
         try
@@ -215,4 +192,7 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
             $"Terrain endpoint returned an empty JSON payload for {label}.",
             new HonuaCoveragesErrorDetails { ResponseBody = body });
     }
+
+    private static string TerrainFailureMessage(HttpResponseMessage response) =>
+        $"Terrain request failed with HTTP {(int)response.StatusCode}.";
 }

@@ -19,4 +19,9 @@
     <ProjectReference Include="..\..\src\Honua.Sdk.Processes\Honua.Sdk.Processes.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\MockHttpHandler.cs" Link="Fixtures\MockHttpHandler.cs" />
+    <Using Include="Honua.Sdk.Testing" />
+  </ItemGroup>
+
 </Project>

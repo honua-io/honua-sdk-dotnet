@@ -11,10 +11,6 @@ public sealed class HonuaProcessExecutionResponse
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaProcessExecutionResponse"/> class.
     /// </summary>
-    /// <param name="document">Document-mode outputs, or null for raw mode.</param>
-    /// <param name="rawContent">Raw-mode bytes, or empty for document mode.</param>
-    /// <param name="mediaType">Original response Content-Type.</param>
-    /// <param name="job">Successful terminal job, when observed.</param>
     public HonuaProcessExecutionResponse(HonuaProcessResults? document, ReadOnlyMemory<byte> rawContent,
         string? mediaType, HonuaProcessJobStatus? job)
     {

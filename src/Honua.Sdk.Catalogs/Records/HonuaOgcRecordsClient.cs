@@ -30,7 +30,6 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOgcRecordsClient"/> class.
     /// </summary>
-    /// <param name="httpClient">The HTTP client configured with base address and auth handlers.</param>
     public HonuaOgcRecordsClient(HttpClient httpClient)
     {
         _http = httpClient;
@@ -210,21 +209,13 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
 
     private static void EnsureSuccess(HttpResponseMessage response, string body)
     {
-        if (response.IsSuccessStatusCode)
+        if (!response.IsSuccessStatusCode)
         {
-            return;
+            var failure = HttpProblemResponse.Describe(response, body, HttpProblemResponse.ReasonOr(response, "OGC Records request failed"));
+            throw new HonuaOgcRecordsException(
+                failure.StatusCode, failure.Message, failure.Body, failure.Problem?.Type, failure.Problem?.Title, failure.Problem?.Detail)
+                .WithFailureReceipt(failure.Receipt);
         }
-
-        var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
-            body, response.ReasonPhrase ?? "OGC Records request failed", out var problem);
-        throw new HonuaOgcRecordsException(
-            response.StatusCode,
-            message,
-            body,
-            problem?.Type,
-            problem?.Title,
-            problem?.Detail)
-            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 
     private void ValidateNextLinkOrigin(string nextUrl)

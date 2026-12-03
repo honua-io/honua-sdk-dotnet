@@ -28,10 +28,6 @@ public static class FeatureRecordGeometryExtensions
     /// <summary>
     /// Returns the record geometry as a NetTopologySuite <see cref="Nts.Geometry"/>.
     /// </summary>
-    /// <param name="record">The feature record.</param>
-    /// <param name="format">The geometry encoding, or <see cref="FeatureGeometryFormat.Auto"/> to infer it.</param>
-    /// <param name="geometryFactory">Optional factory used to construct the geometry.</param>
-    /// <returns>The NTS geometry, or <see langword="null"/> when the record carries no geometry.</returns>
     public static Nts.Geometry? GetGeometry(
         this FeatureRecord record,
         FeatureGeometryFormat format = FeatureGeometryFormat.Auto,

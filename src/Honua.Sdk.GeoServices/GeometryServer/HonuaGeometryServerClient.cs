@@ -27,8 +27,6 @@ public sealed class HonuaGeometryServerClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaGeometryServerClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and authentication handlers.</param>
-    /// <param name="options">GeoServices options used for the default GeometryServer service id.</param>
     [ActivatorUtilitiesConstructor]
     public HonuaGeometryServerClient(HttpClient httpClient, IOptions<HonuaGeoServicesClientOptions> options)
         : this(httpClient, GetOptionsValue(options))
@@ -38,8 +36,6 @@ public sealed class HonuaGeometryServerClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaGeometryServerClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and authentication handlers.</param>
-    /// <param name="options">GeoServices options used for the default GeometryServer service id.</param>
     public HonuaGeometryServerClient(HttpClient httpClient, HonuaGeoServicesClientOptions options)
     {
         _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
@@ -49,9 +45,6 @@ public sealed class HonuaGeometryServerClient
     /// <summary>
     /// Projects geometries between spatial references (<c>POST .../GeometryServer/project</c>).
     /// </summary>
-    /// <param name="request">Project parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The projected geometries.</returns>
     public async Task<GeometryCollectionResult> ProjectAsync(
         ProjectGeometriesRequest request, CancellationToken cancellationToken = default)
     {
@@ -74,9 +67,6 @@ public sealed class HonuaGeometryServerClient
     /// <summary>
     /// Buffers geometries (<c>POST .../GeometryServer/buffer</c>).
     /// </summary>
-    /// <param name="request">Buffer parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The buffer polygons.</returns>
     public async Task<GeometryCollectionResult> BufferAsync(
         BufferGeometriesRequest request, CancellationToken cancellationToken = default)
     {
@@ -108,9 +98,6 @@ public sealed class HonuaGeometryServerClient
     /// <summary>
     /// Computes polyline lengths (<c>POST .../GeometryServer/lengths</c>).
     /// </summary>
-    /// <param name="request">Lengths parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The computed lengths.</returns>
     public async Task<LengthsResult> LengthsAsync(
         LengthsRequest request, CancellationToken cancellationToken = default)
     {
@@ -138,9 +125,6 @@ public sealed class HonuaGeometryServerClient
     /// <summary>
     /// Computes polygon areas and perimeter lengths (<c>POST .../GeometryServer/areasAndLengths</c>).
     /// </summary>
-    /// <param name="request">Areas-and-lengths parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The computed areas and lengths.</returns>
     public async Task<AreasAndLengthsResult> AreasAndLengthsAsync(
         AreasAndLengthsRequest request, CancellationToken cancellationToken = default)
     {

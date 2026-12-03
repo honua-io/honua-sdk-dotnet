@@ -32,9 +32,6 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
     /// <summary>
     /// Reads a GeoJSON payload from a JSON element.
     /// </summary>
-    /// <param name="root">Payload root element.</param>
-    /// <param name="options">Optional reader settings.</param>
-    /// <returns>The typed feature collection.</returns>
     public VectorPayloadFeatureSet Read(JsonElement root, VectorPayloadReadOptions? options = null)
     {
         if (root.ValueKind != JsonValueKind.Object)

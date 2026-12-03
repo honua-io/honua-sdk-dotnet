@@ -48,7 +48,6 @@ public static class HonuaHttpHandlerDefaults
     /// unchanged, because <c>SocketsHttpHandler</c> is not supported there and the
     /// browser already governs cross-origin redirect credential forwarding.
     /// </summary>
-    /// <returns>A fresh <see cref="System.Net.Http.HttpMessageHandler"/>.</returns>
     public static System.Net.Http.HttpMessageHandler CreateNoRedirectPrimaryHandler()
     {
         if (System.OperatingSystem.IsBrowser())

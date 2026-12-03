@@ -5,13 +5,12 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using Honua.Sdk.Studio.Content;
-using Honua.Sdk.Studio.Tests.Fixtures;
 
 namespace Honua.Sdk.Studio.Tests;
 
 /// <summary>
-/// The canonical content-hash input (honua-server#5449) and the final publication URL
-/// (honua-server#5788) are optional, additive response fields: they deserialize when present,
+/// The canonical content-hash input and the final publication URL
+/// are optional, additive response fields: they deserialize when present,
 /// stay null when a server omits them, and the input recomputes the reported content hash.
 /// </summary>
 public sealed class StudioContentHashInputTests

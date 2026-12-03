@@ -19,9 +19,6 @@ public static class ExpressionEvaluator
     /// returns the raw object result, or <see langword="null"/> when the
     /// expression is empty, malformed, or fails to evaluate.
     /// </summary>
-    /// <param name="expression">Expression source text.</param>
-    /// <param name="context">Field values keyed by field id. May be <see langword="null"/>.</param>
-    /// <returns>The evaluated value, or <see langword="null"/>.</returns>
     public static object? Evaluate(string? expression, IReadOnlyDictionary<string, object?>? context)
         => EvaluateDetailed(expression, context).Value;
 
@@ -29,9 +26,6 @@ public static class ExpressionEvaluator
     /// Evaluates an expression and returns the value together with any diagnostic
     /// produced while tokenizing, parsing, or evaluating it.
     /// </summary>
-    /// <param name="expression">Expression source text.</param>
-    /// <param name="context">Field values keyed by field id. May be <see langword="null"/>.</param>
-    /// <returns>An <see cref="ExpressionResult"/> describing the outcome.</returns>
     public static ExpressionResult EvaluateDetailed(string? expression, IReadOnlyDictionary<string, object?>? context)
     {
         if (string.IsNullOrWhiteSpace(expression))
@@ -63,9 +57,6 @@ public static class ExpressionEvaluator
     /// Evaluates an expression and coerces the result to a boolean using truthiness
     /// rules. A failed or null evaluation yields <see langword="false"/>.
     /// </summary>
-    /// <param name="expression">Expression source text.</param>
-    /// <param name="context">Field values keyed by field id.</param>
-    /// <returns>The boolean interpretation of the result.</returns>
     public static bool EvaluateBoolean(string? expression, IReadOnlyDictionary<string, object?>? context)
         => Coercion.ToBoolean(Evaluate(expression, context));
 
@@ -115,15 +106,12 @@ public sealed class ExpressionException : Exception
     }
 
     /// <summary>Initializes a new instance with a diagnostic message.</summary>
-    /// <param name="message">Diagnostic message.</param>
     public ExpressionException(string message)
         : base(message)
     {
     }
 
     /// <summary>Initializes a new instance with a diagnostic message and inner exception.</summary>
-    /// <param name="message">Diagnostic message.</param>
-    /// <param name="innerException">Underlying cause.</param>
     public ExpressionException(string message, Exception innerException)
         : base(message, innerException)
     {

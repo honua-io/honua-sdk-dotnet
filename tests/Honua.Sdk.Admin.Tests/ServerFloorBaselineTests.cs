@@ -7,7 +7,7 @@ using Honua.Sdk.Admin;
 namespace Honua.Sdk.Admin.Tests;
 
 /// <summary>
-/// honua-release#233: the runtime server floor is a declaration of the capability baseline
+/// The runtime server floor is a declaration of the capability baseline
 /// file, so the two must never disagree.
 /// </summary>
 public sealed class ServerFloorBaselineTests

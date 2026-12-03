@@ -53,26 +53,17 @@ public interface IHonuaConsoleShareOpenDataClient
     /// Reads the STAC catalog root over all currently-published open-data items.
     /// Maps to <c>GET /api/v1/open-data/stac</c>.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The STAC catalog root.</returns>
     Task<HonuaStacCatalog> GetPublicStacCatalogAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Reads the STAC collection for a published item.
     /// Maps to <c>GET /api/v1/open-data/stac/collections/{collectionId}</c>.
     /// </summary>
-    /// <param name="collectionId">STAC collection identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The STAC collection.</returns>
     Task<HonuaStacCollection> GetPublicStacCollectionAsync(string collectionId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Reads the representative STAC item for a published collection.
     /// Maps to <c>GET /api/v1/open-data/stac/collections/{collectionId}/items/{itemId}</c>.
     /// </summary>
-    /// <param name="collectionId">STAC collection identifier.</param>
-    /// <param name="itemId">STAC item identifier (equals the collection id for the representative item).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The STAC item.</returns>
     Task<HonuaStacItem> GetPublicStacItemAsync(string collectionId, string itemId, CancellationToken cancellationToken = default);
 }

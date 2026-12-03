@@ -149,10 +149,6 @@ public sealed record SpatialDataPoint
     /// <summary>
     /// Creates a point from longitude/latitude ordered values.
     /// </summary>
-    /// <param name="longitude">Longitude in decimal degrees.</param>
-    /// <param name="latitude">Latitude in decimal degrees.</param>
-    /// <param name="pointId">Optional caller-stable point id.</param>
-    /// <returns>A WGS84 point.</returns>
     public static SpatialDataPoint FromLongitudeLatitude(double longitude, double latitude, string? pointId = null) => new()
     {
         X = longitude,
@@ -164,10 +160,6 @@ public sealed record SpatialDataPoint
     /// <summary>
     /// Creates a point from latitude/longitude ordered values, which is common for GPS APIs.
     /// </summary>
-    /// <param name="latitude">Latitude in decimal degrees.</param>
-    /// <param name="longitude">Longitude in decimal degrees.</param>
-    /// <param name="pointId">Optional caller-stable point id.</param>
-    /// <returns>A WGS84 point.</returns>
     public static SpatialDataPoint FromLatitudeLongitude(double latitude, double longitude, string? pointId = null)
         => FromLongitudeLatitude(longitude, latitude, pointId);
 }

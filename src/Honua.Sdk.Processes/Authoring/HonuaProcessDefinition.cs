@@ -66,7 +66,6 @@ public sealed record HonuaProcessDefinition
     /// Projects this authored definition to the server's OGC API Processes description
     /// shape (the body served at <c>GET /ogc/processes/processes/{id}</c>).
     /// </summary>
-    /// <returns>An OGC-shaped process description.</returns>
     public HonuaProcessDescription ToOgcDescription()
     {
         var inputs = new Dictionary<string, HonuaProcessInputDescription>(StringComparer.Ordinal);
@@ -148,7 +147,6 @@ public sealed record HonuaProcessParameter
     /// <summary>
     /// Projects this parameter to an OGC/JSON Schema fragment.
     /// </summary>
-    /// <returns>The schema fragment for this parameter.</returns>
     public HonuaProcessIoSchema ToSchema() => HonuaProcessSchemaFactory.ForValueType(ValueType);
 }
 
@@ -180,6 +178,5 @@ public sealed record HonuaProcessOutput
     /// <summary>
     /// Projects this output to an OGC/JSON Schema fragment.
     /// </summary>
-    /// <returns>The schema fragment for this output.</returns>
     public HonuaProcessIoSchema ToSchema() => HonuaProcessSchemaFactory.ForArtifactKind(ArtifactKind);
 }

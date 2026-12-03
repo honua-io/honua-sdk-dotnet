@@ -13,7 +13,6 @@ public sealed class HonuaFeatureReprojector
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaFeatureReprojector"/> class.
     /// </summary>
-    /// <param name="transformer">Optional coordinate transformer; a default ProjNET-backed one is used when omitted.</param>
     public HonuaFeatureReprojector(HonuaCoordinateTransformer? transformer = null)
     {
         this.transformer = transformer ?? new HonuaCoordinateTransformer();
@@ -22,13 +21,6 @@ public sealed class HonuaFeatureReprojector
     /// <summary>
     /// Reprojects a single geometry from its returned spatial reference to the requested output CRS.
     /// </summary>
-    /// <param name="geometry">The geometry to reproject.</param>
-    /// <param name="returnedSpatialReference">The spatial reference the geometry is currently expressed in.</param>
-    /// <param name="targetSpatialReference">The requested output spatial reference.</param>
-    /// <returns>
-    /// The geometry expressed in <paramref name="targetSpatialReference"/>. When the source and target
-    /// are equivalent the input instance is returned unchanged.
-    /// </returns>
     public Nts.Geometry Reproject(
         Nts.Geometry geometry,
         HonuaSpatialReference returnedSpatialReference,
@@ -49,10 +41,6 @@ public sealed class HonuaFeatureReprojector
     /// <summary>
     /// Reprojects a sequence of geometries from their returned spatial reference to the requested CRS.
     /// </summary>
-    /// <param name="geometries">The geometries to reproject (null entries are passed through).</param>
-    /// <param name="returnedSpatialReference">The spatial reference the geometries are expressed in.</param>
-    /// <param name="targetSpatialReference">The requested output spatial reference.</param>
-    /// <returns>The reprojected geometries in the same order. A no-op when source and target match.</returns>
     public IReadOnlyList<Nts.Geometry?> Reproject(
         IEnumerable<Nts.Geometry?> geometries,
         HonuaSpatialReference returnedSpatialReference,
@@ -96,9 +84,6 @@ public sealed class HonuaFeatureReprojector
     /// Determines whether a returned spatial reference already matches the requested output CRS,
     /// in which case no reprojection is required.
     /// </summary>
-    /// <param name="returnedSpatialReference">The spatial reference the data is expressed in.</param>
-    /// <param name="targetSpatialReference">The requested output spatial reference.</param>
-    /// <returns><see langword="true"/> when no reprojection is needed.</returns>
     public static bool AreEquivalent(
         HonuaSpatialReference? returnedSpatialReference,
         HonuaSpatialReference? targetSpatialReference)

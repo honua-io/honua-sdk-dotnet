@@ -168,7 +168,6 @@ public sealed record SourceDescriptor
     /// <summary>
     /// Converts this descriptor's locator into the existing provider-neutral feature source shape.
     /// </summary>
-    /// <returns>A <see cref="FeatureSource"/> for query and edit requests.</returns>
     public FeatureSource ToFeatureSource()
         => new()
         {

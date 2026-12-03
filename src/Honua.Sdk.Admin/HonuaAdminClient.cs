@@ -120,13 +120,6 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
     /// <summary>
     /// Scans a supported source environment and returns the migration source inventory artifact.
     /// </summary>
-    /// <param name="request">
-    /// The migration inventory scan request. <see cref="MigrationInventoryScanRequest.ArtifactSet"/> of
-    /// <c>all</c> is rejected; use the overload that returns <see cref="MigrationScanArtifactSet"/>.
-    /// </param>
-    /// <param name="exportJson">When true, requests the server's JSON attachment form with <c>export=json</c>.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The migration source inventory artifact returned by the server.</returns>
     public async Task<MigrationSourceInventoryArtifact> ScanMigrationSourceAsync(
         MigrationInventoryScanRequest request,
         bool exportJson = false,
@@ -154,14 +147,6 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
     /// <summary>
     /// Scans a supported source with <c>artifactSet=all</c> and returns the inventory, manifest, and parity evidence.
     /// </summary>
-    /// <param name="request">
-    /// The migration inventory scan request. <see cref="MigrationInventoryScanRequest.TargetServiceName"/> is forwarded
-    /// when set. <see cref="MigrationInventoryScanRequest.ArtifactSet"/> must be <c>all</c> or unset.
-    /// </param>
-    /// <param name="artifactSet">Must be <c>all</c>. The server then returns <c>{inventory, manifest, parityEvidence}</c>.</param>
-    /// <param name="exportJson">When true, requests the server's JSON attachment form with <c>export=json</c>.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The scan artifact envelope returned by the server.</returns>
     public async Task<MigrationScanArtifactSet> ScanMigrationSourceAsync(
         MigrationInventoryScanRequest request,
         string artifactSet,

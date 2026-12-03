@@ -17,9 +17,6 @@ public static class NextLinkOriginValidator
     /// against the same authority) are always safe, and any link that resolves to a different
     /// scheme or authority than the base address is rejected.
     /// </summary>
-    /// <param name="nextLink">The server-supplied next-page link.</param>
-    /// <param name="baseAddress">The client's configured base address, or <see langword="null"/>.</param>
-    /// <returns><see langword="true"/> when the link is same-origin (or cannot be cross-origin).</returns>
     public static bool IsSameOrigin(string? nextLink, Uri? baseAddress)
     {
         if (string.IsNullOrEmpty(nextLink))
@@ -64,8 +61,6 @@ public static class NextLinkOriginValidator
     /// <summary>
     /// Builds the canonical cross-origin rejection message for a rejected <c>next</c> link.
     /// </summary>
-    /// <param name="nextLink">The rejected next-page link.</param>
-    /// <returns>A human-readable message naming the offending authority.</returns>
     public static string CrossOriginMessage(string nextLink)
     {
         var authority = Uri.TryCreate(nextLink, UriKind.Absolute, out var nextUri) ? nextUri.Authority : nextLink;

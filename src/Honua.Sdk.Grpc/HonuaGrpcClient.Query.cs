@@ -133,9 +133,9 @@ public sealed partial class HonuaGrpcClient
 
     private static IReadOnlyList<long>? ResolveObjectIds(FeatureQueryRequest request)
     {
-        if (request.ObjectIds is { Count: > 0 })
+        if (request.Ids is { Count: > 0 })
         {
-            return request.ObjectIds;
+            return request.Ids;
         }
 
         if (request.FeatureIds is not { Count: > 0 })

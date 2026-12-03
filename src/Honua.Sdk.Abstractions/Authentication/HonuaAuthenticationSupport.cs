@@ -33,8 +33,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Determines whether any credential source is configured.
     /// </summary>
-    /// <param name="options">Authentication options.</param>
-    /// <returns><c>true</c> when at least one credential source is configured.</returns>
     public static bool HasCredentialSource(IHonuaAuthenticationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -49,10 +47,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Creates a request context for an HTTP request.
     /// </summary>
-    /// <param name="request">HTTP request.</param>
-    /// <param name="options">Authentication options.</param>
-    /// <param name="serviceName">Logical Honua service name.</param>
-    /// <returns>Request-aware authentication context.</returns>
     public static HonuaAuthenticationRequest CreateHttpRequest(
         HttpRequestMessage request,
         IHonuaAuthenticationOptions options,
@@ -80,10 +74,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Creates a request context for a gRPC request.
     /// </summary>
-    /// <param name="options">Authentication options.</param>
-    /// <param name="serviceName">Logical Honua service name.</param>
-    /// <param name="methodName">gRPC method name.</param>
-    /// <returns>Request-aware authentication context.</returns>
     public static HonuaAuthenticationRequest CreateGrpcRequest(
         IHonuaAuthenticationOptions options,
         string serviceName,
@@ -105,11 +95,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Applies API key and authorization credentials to an HTTP request.
     /// </summary>
-    /// <param name="request">HTTP request.</param>
-    /// <param name="options">Authentication options.</param>
-    /// <param name="serviceName">Logical Honua service name.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task that completes after credentials are applied.</returns>
     public static async Task ApplyHttpCredentialsAsync(
         HttpRequestMessage request,
         IHonuaAuthenticationOptions options,
@@ -146,9 +131,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Resolves an API key from configured static or provider-based credentials.
     /// </summary>
-    /// <param name="options">Authentication options.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>API key value, or null when omitted.</returns>
     public static Task<string?> ResolveApiKeyAsync(
         IHonuaAuthenticationOptions options,
         CancellationToken cancellationToken)
@@ -163,10 +145,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Resolves an access token from request-aware or legacy bearer-token providers.
     /// </summary>
-    /// <param name="options">Authentication options.</param>
-    /// <param name="request">Authentication request context.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An access token, or null when omitted.</returns>
     public static async ValueTask<HonuaAccessToken?> ResolveAccessTokenAsync(
         IHonuaAuthenticationOptions options,
         HonuaAuthenticationRequest request,
@@ -192,10 +170,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Emits a sanitized diagnostic for an insecure transport rejection.
     /// </summary>
-    /// <param name="options">Authentication options.</param>
-    /// <param name="context">Authentication request context.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A value task that completes when the diagnostic is handled.</returns>
     public static ValueTask EmitInsecureTransportRejectedDiagnosticAsync(
         IHonuaAuthenticationOptions options,
         HonuaAuthenticationRequest context,
@@ -218,8 +192,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Redacts a raw secret value for emergency caller-owned diagnostics.
     /// </summary>
-    /// <param name="value">Potential secret value.</param>
-    /// <returns>An empty string for empty values; otherwise a fixed redaction marker.</returns>
     public static string RedactSecret(string? value)
         => string.IsNullOrEmpty(value) ? string.Empty : "[redacted]";
 
@@ -230,8 +202,6 @@ public static class HonuaAuthenticationSupport
     /// development loopback targets (see <see cref="IsLocalDevelopmentHttp(Uri?)"/>),
     /// and a <c>null</c> URI is treated as requiring HTTPS (fail-closed).
     /// </summary>
-    /// <param name="uri">The request (or token endpoint) URI.</param>
-    /// <returns><c>true</c> when credentials must not be sent unless the transport is HTTPS.</returns>
     public static bool RequiresHttpsForAuthentication(Uri? uri)
     {
         if (uri is null)
@@ -252,8 +222,6 @@ public static class HonuaAuthenticationSupport
     /// (loopback or <c>localhost</c> over <c>http</c>) for which the SDK permits
     /// credentials to be sent without HTTPS.
     /// </summary>
-    /// <param name="uri">The request (or token endpoint) URI.</param>
-    /// <returns><c>true</c> for loopback/localhost HTTP endpoints; otherwise <c>false</c>.</returns>
     public static bool IsLocalDevelopmentHttp(Uri? uri)
     {
         if (uri is null || !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
@@ -268,8 +236,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Normalizes a scope sequence by trimming empty values.
     /// </summary>
-    /// <param name="scopes">Scope sequence.</param>
-    /// <returns>Normalized scopes.</returns>
     public static IReadOnlyList<string> NormalizeScopes(IEnumerable<string>? scopes)
         => scopes?
             .Where(scope => !string.IsNullOrWhiteSpace(scope))
@@ -280,13 +246,6 @@ public static class HonuaAuthenticationSupport
     /// <summary>
     /// Emits a sanitized credential-applied diagnostic.
     /// </summary>
-    /// <param name="options">Authentication options.</param>
-    /// <param name="context">Authentication request context.</param>
-    /// <param name="hasApiKey">Whether an API key was applied.</param>
-    /// <param name="authorizationScheme">Authorization scheme when applied.</param>
-    /// <param name="hasAuthorization">Whether authorization was applied.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A value task that completes when the diagnostic is handled.</returns>
     public static ValueTask EmitCredentialAppliedDiagnosticAsync(
         IHonuaAuthenticationOptions options,
         HonuaAuthenticationRequest context,

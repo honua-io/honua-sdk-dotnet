@@ -20,7 +20,6 @@ public sealed class HonuaCoordinateTransformer
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaCoordinateTransformer"/> class.
     /// </summary>
-    /// <param name="coordinateSystemServices">Optional ProjNET coordinate system catalog.</param>
     public HonuaCoordinateTransformer(CoordinateSystemServices? coordinateSystemServices = null)
     {
         // ProjNET's default catalog blocks on background initialization during lookup, which
@@ -32,10 +31,6 @@ public sealed class HonuaCoordinateTransformer
     /// <summary>
     /// Transforms a single coordinate between spatial references.
     /// </summary>
-    /// <param name="coordinate">The coordinate to transform.</param>
-    /// <param name="source">The source spatial reference.</param>
-    /// <param name="target">The target spatial reference.</param>
-    /// <returns>The transformed coordinate.</returns>
     public Coordinate Transform(
         Coordinate coordinate,
         HonuaSpatialReference source,
@@ -53,10 +48,6 @@ public sealed class HonuaCoordinateTransformer
     /// <summary>
     /// Transforms all coordinates in a geometry between spatial references.
     /// </summary>
-    /// <param name="geometry">The geometry to transform.</param>
-    /// <param name="source">The source spatial reference.</param>
-    /// <param name="target">The target spatial reference.</param>
-    /// <returns>A transformed geometry copy.</returns>
     public NetTopologySuite.Geometries.Geometry Transform(
         NetTopologySuite.Geometries.Geometry geometry,
         HonuaSpatialReference source,
@@ -80,9 +71,6 @@ public sealed class HonuaCoordinateTransformer
     /// <summary>
     /// Creates the ProjNET math transform for the supplied spatial references.
     /// </summary>
-    /// <param name="source">The source spatial reference.</param>
-    /// <param name="target">The target spatial reference.</param>
-    /// <returns>The math transform.</returns>
     public MathTransform CreateMathTransform(HonuaSpatialReference source, HonuaSpatialReference target)
     {
         ArgumentNullException.ThrowIfNull(source);

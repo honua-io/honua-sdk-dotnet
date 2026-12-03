@@ -96,9 +96,6 @@ public sealed class HonuaAccessToken
     /// <summary>
     /// Determines whether the token is usable after applying a refresh skew.
     /// </summary>
-    /// <param name="utcNow">Current UTC time.</param>
-    /// <param name="refreshSkew">Refresh skew to subtract from the expiration.</param>
-    /// <returns><c>true</c> when the token is non-empty and not close to expiration.</returns>
     public bool IsUsable(DateTimeOffset utcNow, TimeSpan refreshSkew)
         => !string.IsNullOrWhiteSpace(Token) &&
            (!ExpiresAtUtc.HasValue || ExpiresAtUtc.Value - refreshSkew > utcNow);
@@ -112,9 +109,6 @@ public interface IHonuaAccessTokenProvider
     /// <summary>
     /// Gets the current access token for the supplied SDK request context.
     /// </summary>
-    /// <param name="request">Authentication request context.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An access token, or null to omit the authorization credential.</returns>
     ValueTask<HonuaAccessToken?> GetAccessTokenAsync(
         HonuaAuthenticationRequest request,
         CancellationToken cancellationToken = default);
@@ -221,9 +215,6 @@ public sealed class HonuaAuthenticationDiagnostic
 /// <summary>
 /// Handles sanitized SDK authentication diagnostics.
 /// </summary>
-/// <param name="diagnostic">Sanitized authentication diagnostic.</param>
-/// <param name="cancellationToken">Cancellation token.</param>
-/// <returns>A value task that completes when the diagnostic is handled.</returns>
 public delegate ValueTask HonuaAuthenticationDiagnosticHandler(
     HonuaAuthenticationDiagnostic diagnostic,
     CancellationToken cancellationToken);

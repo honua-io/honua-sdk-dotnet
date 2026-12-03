@@ -35,8 +35,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Sets the operator-facing title.
     /// </summary>
-    /// <param name="title">Process title.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder WithTitle(string title)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -47,8 +45,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Sets the process description.
     /// </summary>
-    /// <param name="description">Process description.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder WithDescription(string description)
     {
         _description = description ?? string.Empty;
@@ -58,8 +54,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Sets the process version.
     /// </summary>
-    /// <param name="version">Semantic version string.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder WithVersion(string version)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
@@ -70,8 +64,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Sets the process category.
     /// </summary>
-    /// <param name="category">Category, for example <c>geometry</c>.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder WithCategory(string category)
     {
         _category = category;
@@ -81,8 +73,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Sets the runtime profile the process executes under.
     /// </summary>
-    /// <param name="runtimeProfile">Runtime profile, for example <c>managed</c> or <c>native</c>.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder WithRuntimeProfile(string runtimeProfile)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(runtimeProfile);
@@ -93,8 +83,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Overrides the advertised job control options.
     /// </summary>
-    /// <param name="jobControlOptions">Job control option identifiers.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder WithJobControlOptions(params string[] jobControlOptions)
     {
         ArgumentNullException.ThrowIfNull(jobControlOptions);
@@ -105,8 +93,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Overrides the advertised output transmission options.
     /// </summary>
-    /// <param name="outputTransmission">Output transmission identifiers.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder WithOutputTransmission(params string[] outputTransmission)
     {
         ArgumentNullException.ThrowIfNull(outputTransmission);
@@ -117,10 +103,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Declares an input parameter.
     /// </summary>
-    /// <param name="name">Parameter name (the key used in step inputs).</param>
-    /// <param name="valueType">Parameter value type.</param>
-    /// <param name="configure">Optional configuration for the parameter.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder AddInput(
         string name,
         HonuaProcessParameterValueType valueType,
@@ -141,10 +123,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Declares an output artifact.
     /// </summary>
-    /// <param name="name">Output name (the result document key).</param>
-    /// <param name="artifactKind">Artifact kind the output produces.</param>
-    /// <param name="configure">Optional configuration for the output.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessBuilder AddOutput(
         string name,
         HonuaProcessArtifactKind artifactKind,
@@ -165,7 +143,6 @@ public sealed class HonuaProcessBuilder
     /// <summary>
     /// Builds the immutable process definition.
     /// </summary>
-    /// <returns>The authored process definition.</returns>
     public HonuaProcessDefinition Build() => new()
     {
         ProcessId = _processId,
@@ -201,8 +178,6 @@ public sealed class HonuaProcessParameterBuilder
     }
 
     /// <summary>Sets the operator-facing display name.</summary>
-    /// <param name="displayName">Display name.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessParameterBuilder WithDisplayName(string displayName)
     {
         _displayName = displayName;
@@ -210,8 +185,6 @@ public sealed class HonuaProcessParameterBuilder
     }
 
     /// <summary>Sets the parameter description.</summary>
-    /// <param name="description">Description.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessParameterBuilder WithDescription(string description)
     {
         _description = description ?? string.Empty;
@@ -219,8 +192,6 @@ public sealed class HonuaProcessParameterBuilder
     }
 
     /// <summary>Marks the parameter as required.</summary>
-    /// <param name="required">Whether the parameter is required.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessParameterBuilder Required(bool required = true)
     {
         _required = required;
@@ -228,8 +199,6 @@ public sealed class HonuaProcessParameterBuilder
     }
 
     /// <summary>Sets a default value.</summary>
-    /// <param name="defaultValue">Default value rendered as a string.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessParameterBuilder WithDefault(string defaultValue)
     {
         _defaultValue = defaultValue;
@@ -237,8 +206,6 @@ public sealed class HonuaProcessParameterBuilder
     }
 
     /// <summary>Restricts the parameter to an enumeration of allowed values.</summary>
-    /// <param name="allowedValues">Allowed values.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessParameterBuilder WithAllowedValues(params string[] allowedValues)
     {
         ArgumentNullException.ThrowIfNull(allowedValues);
@@ -275,8 +242,6 @@ public sealed class HonuaProcessOutputBuilder
     }
 
     /// <summary>Sets the operator-facing display name.</summary>
-    /// <param name="displayName">Display name.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessOutputBuilder WithDisplayName(string displayName)
     {
         _displayName = displayName;
@@ -284,8 +249,6 @@ public sealed class HonuaProcessOutputBuilder
     }
 
     /// <summary>Sets the output description.</summary>
-    /// <param name="description">Description.</param>
-    /// <returns>The same builder.</returns>
     public HonuaProcessOutputBuilder WithDescription(string description)
     {
         _description = description ?? string.Empty;

@@ -19,7 +19,6 @@ public sealed class HonuaAdminOperationException : Honua.Sdk.Abstractions.HonuaE
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaAdminOperationException(string message)
         : this(message, operation: null)
     {
@@ -28,8 +27,6 @@ public sealed class HonuaAdminOperationException : Honua.Sdk.Abstractions.HonuaE
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaAdminOperationException(string message, Exception innerException)
         : this(message, operation: null, innerException: innerException)
     {
@@ -46,8 +43,6 @@ public sealed class HonuaAdminOperationException : Honua.Sdk.Abstractions.HonuaE
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="operation">The operation that failed.</param>
     public HonuaAdminOperationException(string message, string? operation = null)
         : base(message)
     {
@@ -58,9 +53,6 @@ public sealed class HonuaAdminOperationException : Honua.Sdk.Abstractions.HonuaE
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="operation">The operation that failed.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaAdminOperationException(string message, string? operation, Exception innerException)
         : base(message, innerException)
     {

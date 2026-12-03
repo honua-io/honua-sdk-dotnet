@@ -15,8 +15,7 @@ namespace Honua.Sdk.Abstractions.Studio;
 /// There is intentionally no retrieval client for this type. The server does
 /// not expose result packages over HTTP today (they are referenced by id from
 /// reports and surfaced over MCP); this projection lets Console deserialize the
-/// shape where it is embedded without re-declaring the DTO. A retrieval client
-/// is deferred to a server-gated child ticket.
+/// shape where it is embedded without re-declaring the DTO.
 /// </para>
 /// <para>
 /// Enum members mirror the server's numeric wire encoding (the control-plane

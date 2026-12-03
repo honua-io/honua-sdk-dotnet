@@ -376,43 +376,6 @@ public class GrpcV1RpcsTests
     }
 
     [Fact]
-    public void QueryRelatedRecordsRequest_LegacyObsoleteAliasesMapToCanonicalProperties()
-    {
-#pragma warning disable CS0618
-        var legacy = new QueryRelatedRecordsRequest
-        {
-            ServiceId = "parks",
-            LayerId = 2,
-            RelationshipId = 7,
-            ObjectIds = [10, 11],
-            OutFields = ["RATING"],
-            ReturnGeometry = true,
-            OutSr = new SpatialReference { Wkid = 4326 },
-        };
-#pragma warning restore CS0618
-
-        var canonical = new QueryRelatedRecordsRequest
-        {
-            ServiceId = "parks",
-            LayerId = 2,
-            RelationshipId = 7,
-            Ids = [10, 11],
-            Fields = ["RATING"],
-            IncludeGeometry = true,
-            OutputCrs = new SpatialReference { Wkid = 4326 },
-        };
-
-        Assert.Equal([10L, 11L], legacy.Ids);
-        Assert.Equal(["RATING"], legacy.Fields);
-        Assert.True(legacy.IncludeGeometry);
-        Assert.Equal(4326, legacy.OutputCrs?.Wkid);
-
-        var legacyProto = HonuaGrpcProtoConverter.ToProto(legacy);
-        var canonicalProto = HonuaGrpcProtoConverter.ToProto(canonical);
-        Assert.Equal(canonicalProto, legacyProto);
-    }
-
-    [Fact]
     public async Task ApplyServiceEditsAsync_MapsMultiLayerRequestAndResponse()
     {
         Proto.ApplyServiceEditsRequest? captured = null;

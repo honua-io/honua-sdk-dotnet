@@ -19,4 +19,9 @@
     <ProjectReference Include="..\..\src\Honua.Sdk.OgcFeatures\Honua.Sdk.OgcFeatures.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\MockHttpHandler.cs" Link="Fixtures\MockHttpHandler.cs" />
+    <Using Include="Honua.Sdk.Testing" />
+  </ItemGroup>
+
 </Project>

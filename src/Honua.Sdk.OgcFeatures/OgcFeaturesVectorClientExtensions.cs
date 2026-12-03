@@ -16,12 +16,6 @@ public static class OgcFeaturesVectorClientExtensions
     /// Gets items from a collection and parses supported vector payload formats into typed features
     /// with NetTopologySuite geometries.
     /// </summary>
-    /// <param name="client">OGC API Features client.</param>
-    /// <param name="collectionId">The collection identifier.</param>
-    /// <param name="query">Optional query parameters for filtering, paging, and projection.</param>
-    /// <param name="format">Optional shared vector format. Defaults to the format specified by <paramref name="query"/>, or GeoJSON.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The parsed typed vector payload.</returns>
     public static async Task<VectorPayloadFeatureSet> GetItemsVectorAsync(
         this IHonuaOgcFeaturesClient client,
         string collectionId,

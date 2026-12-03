@@ -21,7 +21,6 @@ public sealed class HonuaStudioApiException : Honua.Sdk.Abstractions.HonuaExcept
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioApiException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaStudioApiException(string message)
         : this(HttpStatusCode.InternalServerError, message)
     {
@@ -32,8 +31,6 @@ public sealed class HonuaStudioApiException : Honua.Sdk.Abstractions.HonuaExcept
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioApiException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaStudioApiException(string message, Exception innerException)
         : base(message, innerException)
     {
@@ -74,11 +71,6 @@ public sealed class HonuaStudioApiException : Honua.Sdk.Abstractions.HonuaExcept
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioApiException"/> class.
     /// </summary>
-    /// <param name="statusCode">The HTTP status code returned by the server.</param>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="responseBody">The raw response body, if available.</param>
-    /// <param name="problemTitle">Problem title supplied by the server, if any.</param>
-    /// <param name="problemDetail">Problem detail supplied by the server, if any.</param>
     public HonuaStudioApiException(
         HttpStatusCode statusCode,
         string message,

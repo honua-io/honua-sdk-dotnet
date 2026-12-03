@@ -69,8 +69,6 @@ public static class HonuaResilienceTimeouts
     /// read. Pair this with <see cref="SamplingDuration(TimeSpan)"/> when configuring
     /// the handler so that <c>SamplingDuration &gt;= 2 * AttemptTimeout</c> always holds.
     /// </summary>
-    /// <param name="totalTimeout">The overall request budget (the option <c>Timeout</c>).</param>
-    /// <returns>A per-attempt timeout suitable for <c>AttemptTimeout.Timeout</c>.</returns>
     public static TimeSpan AttemptTimeout(TimeSpan totalTimeout)
         => totalTimeout <= TimeSpan.Zero
             ? totalTimeout
@@ -84,8 +82,6 @@ public static class HonuaResilienceTimeouts
     /// the same budget, and strictly less than the total budget, so the handler's
     /// validation passes for any configured <c>Timeout</c>.
     /// </summary>
-    /// <param name="totalTimeout">The overall request budget (the option <c>Timeout</c>).</param>
-    /// <returns>A sampling duration suitable for <c>CircuitBreaker.SamplingDuration</c>.</returns>
     public static TimeSpan SamplingDuration(TimeSpan totalTimeout)
         => totalTimeout <= TimeSpan.Zero
             ? totalTimeout
@@ -96,8 +92,6 @@ public static class HonuaResilienceTimeouts
     /// <c>TotalRequestTimeout</c>. This is the caller's overall budget, which is
     /// guaranteed to be at least the per-attempt timeout.
     /// </summary>
-    /// <param name="totalTimeout">The overall request budget (the option <c>Timeout</c>).</param>
-    /// <returns>A total request timeout suitable for <c>TotalRequestTimeout.Timeout</c>.</returns>
     public static TimeSpan TotalRequestTimeout(TimeSpan totalTimeout) => totalTimeout;
 
     /// <summary>
@@ -110,9 +104,6 @@ public static class HonuaResilienceTimeouts
     /// option <paramref name="totalTimeout"/> is honored directly as
     /// <c>HttpClient.Timeout</c>, which bounds a buffered read.
     /// </summary>
-    /// <param name="totalTimeout">The overall request budget (the option <c>Timeout</c>).</param>
-    /// <param name="resilienceEnabled">Whether the standard resilience pipeline is registered.</param>
-    /// <returns>The value to assign to <c>HttpClient.Timeout</c>.</returns>
     public static TimeSpan HttpClientTimeout(TimeSpan totalTimeout, bool resilienceEnabled)
         => resilienceEnabled ? System.Threading.Timeout.InfiniteTimeSpan : totalTimeout;
 }

@@ -5,7 +5,6 @@ using System.Net;
 using System.Text;
 using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Extensions;
-using Honua.Sdk.ConsoleShare.Tests.Fixtures;
 using Honua.Sdk.ConsoleShare;
 using Microsoft.Extensions.DependencyInjection;
 

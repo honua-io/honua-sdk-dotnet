@@ -23,7 +23,6 @@ public sealed class HonuaFeatureServerResponseTooLargeException : Honua.Sdk.Abst
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaFeatureServerResponseTooLargeException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaFeatureServerResponseTooLargeException(string message)
         : base(message)
     {
@@ -32,8 +31,6 @@ public sealed class HonuaFeatureServerResponseTooLargeException : Honua.Sdk.Abst
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaFeatureServerResponseTooLargeException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaFeatureServerResponseTooLargeException(string message, Exception innerException)
         : base(message, innerException)
     {

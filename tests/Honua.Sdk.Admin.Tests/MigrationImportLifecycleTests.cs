@@ -11,7 +11,7 @@ using Honua.Sdk.Admin.Tests.Fixtures;
 namespace Honua.Sdk.Admin.Tests;
 
 /// <summary>
-/// Tests for the typed GeoServices/migration import lifecycle client (#340). Response fixtures are
+/// Tests for the typed GeoServices/migration import lifecycle client. Response fixtures are
 /// raw JSON strings written to match the server's actual wire contracts
 /// (<c>GeoservicesImportEndpoints</c>, <c>MigrationBatchEndpoints</c>, <c>MigrationRunAdminEndpoints</c>
 /// in honua-server) field-for-field, not a serialize/deserialize round trip of the SDK's own model, so

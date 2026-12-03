@@ -25,7 +25,6 @@ public sealed class HonuaConsoleShareClient : IHonuaConsoleShareClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and auth handlers.</param>
     public HonuaConsoleShareClient(HttpClient httpClient)
     {
         _http = httpClient;

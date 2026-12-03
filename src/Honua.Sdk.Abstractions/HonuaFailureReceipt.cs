@@ -94,10 +94,6 @@ public static partial class HonuaFailureReceiptFactory
         };
 
     /// <summary>Creates a receipt from an HTTP response and optional GeoServices protocol code.</summary>
-    /// <param name="response">Terminal HTTP response.</param>
-    /// <param name="body">Response body used only for structured machine fields.</param>
-    /// <param name="protocolCode">Independent body-level protocol code.</param>
-    /// <returns>The normalized receipt.</returns>
     public static HonuaFailureReceipt FromHttpResponse(
         HttpResponseMessage response,
         string? body,
@@ -114,10 +110,6 @@ public static partial class HonuaFailureReceiptFactory
     }
 
     /// <summary>Creates a receipt from a gRPC status and retained initial/trailing metadata.</summary>
-    /// <param name="protocolCode">Numeric gRPC status code.</param>
-    /// <param name="initialMetadata">Initial response metadata.</param>
-    /// <param name="trailingMetadata">Terminal trailers.</param>
-    /// <returns>The normalized receipt.</returns>
     public static HonuaFailureReceipt FromGrpc(
         int protocolCode,
         IReadOnlyDictionary<string, IReadOnlyList<string>>? initialMetadata,

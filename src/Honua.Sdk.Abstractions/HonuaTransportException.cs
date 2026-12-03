@@ -15,24 +15,18 @@ public sealed class HonuaTransportException : HonuaException
     }
 
     /// <summary>Initializes a transport exception.</summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaTransportException(string message)
         : base(message)
     {
     }
 
     /// <summary>Initializes a transport exception with an inner exception.</summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The underlying transport failure.</param>
     public HonuaTransportException(string message, Exception innerException)
         : this(message, innerException, null)
     {
     }
 
     /// <summary>Initializes a transport exception with an optional HTTP status.</summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The underlying transport failure.</param>
-    /// <param name="httpStatus">An HTTP status associated with the failure, if available.</param>
     public HonuaTransportException(string message, Exception innerException, int? httpStatus = null)
         : base(message, innerException)
     {

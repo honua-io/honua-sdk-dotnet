@@ -437,7 +437,7 @@ jobs:
           entitlement_profile="$(python3 scripts/observe-certification-entitlement.py profile --tier "${CERT_TIER}" --event "${EVENT_NAME}")"
           entitlement_mode="$(jq -er '.mode' <<< "${entitlement_profile}")"
           dev_grant="$(jq -er '.devGrantEdition | strings' <<< "${entitlement_profile}")"
-          # Every 2026.1 tier, including release, takes licensingMode from the profile (#472).
+          # Every 2026.1 tier, including release, takes licensingMode from the profile.
           licensing_mode="$(jq -er '.licensingMode | select(. == "Disabled" or . == "Enabled")' <<< "${entitlement_profile}")"
           echo "HONUA_ENTITLEMENT_MODE=${entitlement_mode}" >> "${GITHUB_ENV}"
           key="$(head -c 32 /dev/urandom | base64)"

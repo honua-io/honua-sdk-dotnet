@@ -27,10 +27,6 @@ public sealed record GeographicBoundingBox
     /// that all coordinates are finite and within the WGS84 ranges, and that the southern
     /// boundary is strictly less than the northern boundary.
     /// </summary>
-    /// <param name="minLongitude">Western boundary in decimal degrees, within [-180, 180].</param>
-    /// <param name="minLatitude">Southern boundary in decimal degrees, within [-90, 90].</param>
-    /// <param name="maxLongitude">Eastern boundary in decimal degrees, within [-180, 180].</param>
-    /// <param name="maxLatitude">Northern boundary in decimal degrees, within [-90, 90].</param>
     /// <remarks>
     /// A box whose <paramref name="minLongitude"/> is greater than its <paramref name="maxLongitude"/>
     /// is interpreted as an extent that crosses the antimeridian (±180°), spanning eastward from
@@ -116,12 +112,6 @@ public sealed record GeographicBoundingBox
     /// Determines whether the supplied WGS84 coordinate lies on or within this bounding box,
     /// accounting for antimeridian wrapping.
     /// </summary>
-    /// <param name="longitude">Longitude in decimal degrees.</param>
-    /// <param name="latitude">Latitude in decimal degrees.</param>
-    /// <returns>
-    /// <see langword="true"/> when the coordinate is on or inside the box; otherwise
-    /// <see langword="false"/>.
-    /// </returns>
     public bool Contains(double longitude, double latitude)
     {
         if (latitude < MinLatitude || latitude > MaxLatitude)
@@ -140,11 +130,6 @@ public sealed record GeographicBoundingBox
     /// Determines whether this bounding box intersects another WGS84 bounding box. Boxes that
     /// share only an edge are considered to intersect.
     /// </summary>
-    /// <param name="other">The other bounding box to test against.</param>
-    /// <returns>
-    /// <see langword="true"/> when the two boxes overlap or touch; otherwise
-    /// <see langword="false"/>.
-    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="other"/> is null.</exception>
     public bool Intersects(GeographicBoundingBox other)
     {
@@ -199,7 +184,6 @@ public sealed record GeographicBoundingBox
     /// Creates a CRS-aware <see cref="FeatureBoundingBox"/> representation of this geographic
     /// bounding box, tagged with the canonical WGS84 CRS identifier.
     /// </summary>
-    /// <returns>A <see cref="FeatureBoundingBox"/> with <c>Crs = "EPSG:4326"</c>.</returns>
     public FeatureBoundingBox ToFeatureBoundingBox()
     {
         return new FeatureBoundingBox
@@ -216,8 +200,6 @@ public sealed record GeographicBoundingBox
     /// Creates a <see cref="GeographicBoundingBox"/> from a CRS-aware
     /// <see cref="FeatureBoundingBox"/>, ensuring the source CRS is WGS84.
     /// </summary>
-    /// <param name="bbox">The CRS-aware bounding box to convert.</param>
-    /// <returns>An equivalent WGS84 <see cref="GeographicBoundingBox"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="bbox"/> is null.</exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="bbox"/> declares a non-WGS84 CRS, or when its coordinate

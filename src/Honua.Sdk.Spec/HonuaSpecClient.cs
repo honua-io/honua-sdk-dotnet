@@ -28,7 +28,6 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSpecClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and auth handlers.</param>
     public HonuaSpecClient(HttpClient httpClient)
     {
         _http = httpClient;

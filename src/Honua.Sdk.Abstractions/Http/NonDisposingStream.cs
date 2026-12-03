@@ -19,7 +19,6 @@ public sealed class NonDisposingStream : Stream
     /// <summary>
     /// Initializes a new instance of the <see cref="NonDisposingStream"/> class.
     /// </summary>
-    /// <param name="inner">The caller-owned stream to wrap; it is not disposed by this wrapper.</param>
     public NonDisposingStream(Stream inner)
     {
         _inner = inner;

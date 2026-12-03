@@ -14,10 +14,6 @@ public interface IHonuaCapabilityManifestClient
     /// <summary>
     /// Fetches the capability manifest for the current caller scope.
     /// </summary>
-    /// <param name="environment">Optional environment identifier to scope the manifest to.</param>
-    /// <param name="workspaceId">Optional workspace identifier to scope the manifest to.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The parsed capability manifest.</returns>
     Task<CapabilityManifest> GetManifestAsync(
         string? environment = null,
         string? workspaceId = null,

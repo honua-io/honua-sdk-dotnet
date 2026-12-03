@@ -51,7 +51,6 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaImageServerRasterDataClient"/> class.
     /// </summary>
-    /// <param name="imageServer">The underlying ImageServer client.</param>
     [ActivatorUtilitiesConstructor]
     public HonuaImageServerRasterDataClient(HonuaImageServerClient imageServer)
     {

@@ -14,7 +14,7 @@ using Honua.Sdk.GeoServices.Tests.Fixtures;
 namespace Honua.Sdk.GeoServices.Tests.FeatureServer;
 
 /// <summary>
-/// honua-sdk-dotnet#373: source JSON and error bodies are read under a caller-configurable byte ceiling
+/// Source JSON and error bodies are read under a caller-configurable byte ceiling
 /// (default equal to honua-server's <c>MigrationHttpContentReader.DefaultMaxResponseBytes</c>), an oversized
 /// body fails with a typed exception and is never fully buffered, and <c>queryAttachments</c> lists
 /// attachments for a batch of features in one request.

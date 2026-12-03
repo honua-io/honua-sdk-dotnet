@@ -19,8 +19,6 @@ public static class HonuaClientOptionsValidation
     /// Validates that a configured base address is present, absolute, and uses
     /// HTTP or HTTPS, throwing <see cref="HonuaConfigurationException"/> otherwise.
     /// </summary>
-    /// <param name="baseAddress">The configured base address.</param>
-    /// <param name="productLabel">Human-readable product prefix used in messages (e.g. <c>"Honua STAC"</c>).</param>
     public static void ValidateBaseAddress(Uri? baseAddress, string productLabel)
     {
         if (baseAddress is null)
@@ -44,8 +42,6 @@ public static class HonuaClientOptionsValidation
     /// Validates that a configured timeout is greater than 10 milliseconds and
     /// less than 24 hours, throwing <see cref="HonuaConfigurationException"/> otherwise.
     /// </summary>
-    /// <param name="timeout">The configured timeout.</param>
-    /// <param name="productLabel">Human-readable product prefix used in messages (e.g. <c>"Honua STAC"</c>).</param>
     public static void ValidateTimeout(TimeSpan timeout, string productLabel)
     {
         if (timeout <= MinTimeout || timeout >= MaxTimeout)

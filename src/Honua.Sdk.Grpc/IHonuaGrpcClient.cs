@@ -29,24 +29,15 @@ public interface IHonuaGrpcClient
     /// <summary>
     /// Executes a feature query and returns all results in a single response.
     /// </summary>
-    /// <param name="request">The query request parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The query response containing features, counts, or extent.</returns>
     Task<QueryFeaturesResponse> QueryFeaturesAsync(QueryFeaturesRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes a feature query and streams results as pages.
     /// </summary>
-    /// <param name="request">The query request parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An async enumerable of feature pages.</returns>
     IAsyncEnumerable<FeaturePage> QueryFeaturesStreamAsync(QueryFeaturesRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Applies add, update, and delete edits to a feature layer.
     /// </summary>
-    /// <param name="request">The edit request containing adds, updates, and deletes.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The edit response containing per-operation results.</returns>
     Task<ApplyEditsResponse> ApplyEditsAsync(ApplyEditsRequest request, CancellationToken cancellationToken = default);
 }

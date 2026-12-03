@@ -38,8 +38,6 @@ public static class HonuaAdminCompatibility
     /// <summary>
     /// Evaluates whether a server capabilities payload is supported by this SDK.
     /// </summary>
-    /// <param name="capabilities">Capabilities payload returned by the server.</param>
-    /// <returns>A compatibility result with support status and coarse feature metadata.</returns>
     public static ServerCompatibilityResult Evaluate(AdminCapabilitiesResponse capabilities)
     {
         ArgumentNullException.ThrowIfNull(capabilities);

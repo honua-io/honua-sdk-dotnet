@@ -17,8 +17,5 @@ public interface IHonuaElevationDataClient
     /// <summary>
     /// Samples elevation at points or along a provider-supported profile geometry.
     /// </summary>
-    /// <param name="request">Elevation sampling request.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Elevation sampling response.</returns>
     Task<ElevationSamplingResponse> SampleElevationAsync(ElevationSamplingRequest request, CancellationToken cancellationToken = default);
 }

@@ -19,9 +19,6 @@ public static class ServiceCollectionExtensions
     /// options; primary HTTP handler and resilience pipeline configuration are derived from
     /// that snapshot.
     /// </summary>
-    /// <param name="services">The service collection to register with.</param>
-    /// <param name="configure">Configuration delegate for client options.</param>
-    /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddHonuaStac(
         this IServiceCollection services,
         Action<HonuaStacClientOptions> configure)

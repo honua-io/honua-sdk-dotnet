@@ -122,8 +122,6 @@ public sealed class HonuaPluginManifest
     /// <summary>
     /// Parses a UTF-8 JSON plugin manifest into the shared SDK model.
     /// </summary>
-    /// <param name="json">Manifest JSON.</param>
-    /// <returns>The parsed plugin manifest.</returns>
     /// <exception cref="FormatException">The manifest is empty, malformed, or not a JSON object.</exception>
     public static HonuaPluginManifest ParseJson(string json)
     {
@@ -146,8 +144,6 @@ public sealed class HonuaPluginManifest
     /// <summary>
     /// Serializes this manifest as UTF-8 compatible JSON.
     /// </summary>
-    /// <param name="writeIndented">Whether to format the JSON with indentation.</param>
-    /// <returns>Serialized manifest JSON.</returns>
     public string ToJson(bool writeIndented = false)
         => JsonSerializer.Serialize(
             this,
@@ -156,7 +152,6 @@ public sealed class HonuaPluginManifest
     /// <summary>
     /// Validates this manifest using SDK-owned host-neutral rules.
     /// </summary>
-    /// <returns>Validation result with warnings and blocking errors.</returns>
     public HonuaPluginValidationResult Validate()
         => HonuaPluginManifestValidator.Validate(this);
 
@@ -494,8 +489,6 @@ public static class HonuaPluginHostKinds
     /// <summary>
     /// Returns whether <paramref name="hostKind"/> is understood by this SDK version.
     /// </summary>
-    /// <param name="hostKind">Host kind to check.</param>
-    /// <returns><see langword="true"/> if the host kind is supported.</returns>
     public static bool IsSupported(string? hostKind)
         => string.Equals(hostKind, Mobile, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(hostKind, Web, StringComparison.OrdinalIgnoreCase) ||
@@ -533,8 +526,6 @@ public static class HonuaPluginEditionGates
     /// <summary>
     /// Returns whether <paramref name="editionGate"/> is understood by this SDK version.
     /// </summary>
-    /// <param name="editionGate">Edition gate to check.</param>
-    /// <returns><see langword="true"/> if the edition gate is supported.</returns>
     public static bool IsSupported(string? editionGate)
         => string.Equals(editionGate, Community, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(editionGate, Pro, StringComparison.OrdinalIgnoreCase) ||
@@ -570,8 +561,6 @@ public static class HonuaPluginPermissionAccess
     /// <summary>
     /// Returns whether <paramref name="access"/> is understood by this SDK version.
     /// </summary>
-    /// <param name="access">Permission access value.</param>
-    /// <returns><see langword="true"/> if the access value is supported.</returns>
     public static bool IsSupported(string? access)
         => string.Equals(access, Read, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(access, Write, StringComparison.OrdinalIgnoreCase) ||
@@ -607,8 +596,6 @@ public static class HonuaPluginExtensionTypes
     /// <summary>
     /// Returns whether <paramref name="extensionType"/> is understood by this SDK version.
     /// </summary>
-    /// <param name="extensionType">Extension type to check.</param>
-    /// <returns><see langword="true"/> if the extension type is supported.</returns>
     public static bool IsSupported(string? extensionType)
         => string.Equals(extensionType, FieldValidator, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(extensionType, CalculatedField, StringComparison.OrdinalIgnoreCase) ||
@@ -654,8 +641,6 @@ public static class HonuaPluginConfigurationTypes
     /// <summary>
     /// Returns whether <paramref name="configurationType"/> is understood by this SDK version.
     /// </summary>
-    /// <param name="configurationType">Configuration field type to check.</param>
-    /// <returns><see langword="true"/> if the configuration type is supported.</returns>
     public static bool IsSupported(string? configurationType)
         => string.Equals(configurationType, Text, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(configurationType, Numeric, StringComparison.OrdinalIgnoreCase) ||
@@ -729,8 +714,6 @@ public static class HonuaPluginManifestValidator
     /// <summary>
     /// Validates a plugin manifest.
     /// </summary>
-    /// <param name="manifest">Manifest to validate.</param>
-    /// <returns>Validation result with warnings and blocking errors.</returns>
     public static HonuaPluginValidationResult Validate(HonuaPluginManifest manifest)
     {
         ArgumentNullException.ThrowIfNull(manifest);

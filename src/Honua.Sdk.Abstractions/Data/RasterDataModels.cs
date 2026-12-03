@@ -419,13 +419,6 @@ public sealed class RasterWindowReadResult : IDisposable, IAsyncDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="RasterWindowReadResult"/> class.
     /// </summary>
-    /// <param name="content">The raster window content stream (owned by this result).</param>
-    /// <param name="source">Source that produced the window.</param>
-    /// <param name="extent">Extent covered by the returned window.</param>
-    /// <param name="width">Window width in pixels.</param>
-    /// <param name="height">Window height in pixels.</param>
-    /// <param name="contentType">Response content type.</param>
-    /// <param name="contentLength">Response content length, when reported.</param>
     public RasterWindowReadResult(
         Stream content,
         SpatialDataSource source,

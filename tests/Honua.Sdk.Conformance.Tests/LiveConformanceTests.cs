@@ -14,7 +14,7 @@ namespace Honua.Sdk.Conformance.Tests;
 /// <c>honua-server:nightly</c>, and asserts the responses round-trip into the
 /// SDK models without contract drift.
 /// <para>
-/// This is the layer that would have caught honua-server#1238: a server-side
+/// This layer catches a server-side
 /// projection/shape change that the schema tier cannot see because it never
 /// reaches the live server. Assertions tied to already-tracked nightly gaps are
 /// marked known-expected-failing (see <see cref="LiveConformanceFactAttribute"/>
@@ -130,7 +130,7 @@ public sealed class LiveConformanceTests(LiveConformanceFixture fixture)
             timeout.Token).ConfigureAwait(false);
 
         var feature = Assert.Single(query.Features ?? []);
-        // The GeoServices contract (honua-server#5131, #5147): JSONB columns are
+        // The GeoServices contract: JSONB columns are
         // advertised as esriFieldTypeString, and their object or array values are
         // written as JSON text so GeoServices clients can materialise them. The text must
         // still carry the native JSON value, not an envelope or a lossy rendering.

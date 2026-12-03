@@ -59,9 +59,6 @@ public static class HonuaProblemDetailsParser
     /// <summary>
     /// Attempts to parse <paramref name="body"/> as an RFC 7807 problem-details document.
     /// </summary>
-    /// <param name="body">The raw response body.</param>
-    /// <param name="problem">The parsed problem, or <see langword="null"/> when the body is empty or not problem JSON.</param>
-    /// <returns><see langword="true"/> when a problem document was parsed.</returns>
     public static bool TryParse(string? body, out HonuaProblemDetails? problem)
     {
         problem = null;
@@ -97,10 +94,6 @@ public static class HonuaProblemDetailsParser
     /// Parses <paramref name="body"/> and selects the best human-readable message, falling back to
     /// <paramref name="fallback"/> when no problem detail/title is present.
     /// </summary>
-    /// <param name="body">The raw response body.</param>
-    /// <param name="fallback">The default message when the body carries no problem text.</param>
-    /// <param name="problem">The parsed problem, if any.</param>
-    /// <returns>The resolved error message.</returns>
     public static string ResolveMessage(string? body, string fallback, out HonuaProblemDetails? problem)
     {
         _ = TryParse(body, out problem);

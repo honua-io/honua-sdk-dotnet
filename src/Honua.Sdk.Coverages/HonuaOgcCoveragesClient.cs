@@ -199,21 +199,8 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
             throw CoverageErrorHelper.CreateBudgetException(response, body);
         }
 
-        var fallback = string.IsNullOrWhiteSpace(response.ReasonPhrase)
-            ? $"OGC API Coverages request failed with status {(int)response.StatusCode}."
-            : response.ReasonPhrase;
-        var message = HonuaProblemDetailsParser.ResolveMessage(body, fallback, out var problem);
-        throw new HonuaCoveragesException(
-            response.StatusCode,
-            message,
-            new HonuaCoveragesErrorDetails
-            {
-                ResponseBody = body,
-                ProblemType = problem?.Type,
-                ProblemTitle = problem?.Title,
-                ProblemDetail = problem?.Detail,
-                FailureReceipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body),
-            });
+        CoverageErrorHelper.EnsureSuccess(
+            response, body, $"OGC API Coverages request failed with status {(int)response.StatusCode}.");
     }
 
     private static string EscapeCollectionId(string collectionId)

@@ -16,8 +16,6 @@ public static class CalculatedFieldEvaluator
     /// dictionary, including each captured row of a repeatable section (where
     /// expressions resolve against the row's own values).
     /// </summary>
-    /// <param name="form">Form with calculated field definitions.</param>
-    /// <param name="record">Record containing input values and receiving calculated output values.</param>
     public static void ApplyCalculatedFields(FormDefinition form, FieldRecord record)
     {
         ArgumentNullException.ThrowIfNull(form);

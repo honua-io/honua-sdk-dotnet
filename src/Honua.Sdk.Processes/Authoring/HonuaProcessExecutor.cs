@@ -20,10 +20,6 @@ public interface IHonuaProcessExecutor
     /// <summary>
     /// Executes the process against the supplied job inputs.
     /// </summary>
-    /// <param name="job">The job inputs and metadata.</param>
-    /// <param name="context">Execution context for progress, logging, and artifacts.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The terminal execution result.</returns>
     Task<HonuaProcessJobResult> ExecuteAsync(
         HonuaProcessJobInput job,
         IHonuaProcessExecutionContext context,
@@ -54,8 +50,6 @@ public sealed record HonuaProcessJobInput
     /// <summary>
     /// Gets a required parameter, throwing when it is missing.
     /// </summary>
-    /// <param name="name">Parameter name.</param>
-    /// <returns>The parameter value.</returns>
     public string GetRequired(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -70,9 +64,6 @@ public sealed record HonuaProcessJobInput
     /// <summary>
     /// Gets an optional parameter, or <paramref name="fallback"/> when missing.
     /// </summary>
-    /// <param name="name">Parameter name.</param>
-    /// <param name="fallback">Fallback value.</param>
-    /// <returns>The parameter value or the fallback.</returns>
     public string? GetOptional(string name, string? fallback = null)
         => Parameters.TryGetValue(name, out var value) ? value : fallback;
 }
@@ -121,8 +112,6 @@ public sealed record HonuaProcessJobResult
     /// <summary>
     /// Creates a successful result.
     /// </summary>
-    /// <param name="outputs">Optional output values.</param>
-    /// <returns>A successful result.</returns>
     public static HonuaProcessJobResult Success(IReadOnlyDictionary<string, string>? outputs = null) => new()
     {
         State = HonuaProcessJobState.Succeeded,
@@ -132,8 +121,6 @@ public sealed record HonuaProcessJobResult
     /// <summary>
     /// Creates a failed result.
     /// </summary>
-    /// <param name="errorMessage">Failure message.</param>
-    /// <returns>A failed result.</returns>
     public static HonuaProcessJobResult Failure(string errorMessage) => new()
     {
         State = HonuaProcessJobState.Failed,
@@ -154,25 +141,15 @@ public interface IHonuaProcessExecutionContext
     /// <summary>
     /// Reports execution progress.
     /// </summary>
-    /// <param name="percentComplete">Optional completion percentage (0-100).</param>
-    /// <param name="phase">Optional phase description.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task that completes when the progress is recorded.</returns>
     Task ReportProgressAsync(double? percentComplete, string? phase, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Appends a log entry.
     /// </summary>
-    /// <param name="message">Log message.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task that completes when the message is recorded.</returns>
     Task AppendLogAsync(string message, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Publishes a produced artifact reference.
     /// </summary>
-    /// <param name="artifactReference">Artifact reference (URI, layer id, or data URI).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task that completes when the artifact is recorded.</returns>
     Task PublishArtifactAsync(string artifactReference, CancellationToken cancellationToken = default);
 }

@@ -13,16 +13,10 @@ public interface IHonuaAdminManifestClient
     /// <summary>
     /// Exports the metadata manifest.
     /// </summary>
-    /// <param name="ns">Optional namespace filter.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The metadata manifest.</returns>
     Task<MetadataManifest> GetManifestAsync(string? ns = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Applies a metadata manifest.
     /// </summary>
-    /// <param name="request">The manifest apply request.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The manifest apply result.</returns>
     Task<ManifestApplyResult> ApplyManifestAsync(ManifestApplyRequest request, CancellationToken cancellationToken = default);
 }

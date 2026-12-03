@@ -25,7 +25,6 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
     /// <summary>
     /// Initializes a new instance of the <see cref="ReplicaSyncClient"/> class.
     /// </summary>
-    /// <param name="httpClient">An <see cref="HttpClient"/> configured with the base address of the feature server.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="httpClient"/> is <see langword="null"/>.</exception>
     public ReplicaSyncClient(HttpClient httpClient)
         : this(httpClient, DefaultMaxResponseBytes)

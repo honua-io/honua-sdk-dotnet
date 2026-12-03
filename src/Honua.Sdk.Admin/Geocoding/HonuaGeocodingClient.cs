@@ -25,7 +25,6 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaGeocodingClient"/> class.
     /// </summary>
-    /// <param name="httpClient">The HTTP client configured with base address and auth handlers.</param>
     public HonuaGeocodingClient(HttpClient httpClient)
         : this(httpClient, DefaultLocatorName)
     {
@@ -35,8 +34,6 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
     /// Initializes a new instance of the <see cref="HonuaGeocodingClient"/> class
     /// with a custom locator name.
     /// </summary>
-    /// <param name="httpClient">The HTTP client configured with base address and auth handlers.</param>
-    /// <param name="locatorName">The geocode locator name. Defaults to "World".</param>
     public HonuaGeocodingClient(HttpClient httpClient, string locatorName)
     {
         _http = httpClient;

@@ -302,18 +302,11 @@ jobs:
             src: src/Honua.Sdk.Field/Honua.Sdk.Field.csproj
             tests:
               - tests/Honua.Sdk.Field.Tests/Honua.Sdk.Field.Tests.csproj
-          # OgcFeatures absorbed the standalone Honua.Sdk.Wfs package in the
-          # 14->12 consolidation. The WfsTests project still ships, so we keep
-          # exercising it here to guarantee Honua.Sdk.Wfs.* type-forwards stay
-          # green.
           - label: OgcFeatures
             src: src/Honua.Sdk.OgcFeatures/Honua.Sdk.OgcFeatures.csproj
             tests:
               - tests/Honua.Sdk.OgcFeatures.Tests/Honua.Sdk.OgcFeatures.Tests.csproj
               - tests/Honua.Sdk.OgcFeatures.WfsTests/Honua.Sdk.OgcFeatures.WfsTests.csproj
-          # Catalogs absorbed the standalone Honua.Sdk.Stac and Honua.Sdk.OgcRecords
-          # packages in the 12->11 consolidation. The StacTests and RecordsTests
-          # projects still ship and exercise the unified Honua.Sdk.Catalogs surface.
           - label: Catalogs
             src: src/Honua.Sdk.Catalogs/Honua.Sdk.Catalogs.csproj
             tests:
@@ -323,20 +316,19 @@ jobs:
             src: src/Honua.Sdk.Offline/Honua.Sdk.Offline.csproj
             tests:
               - tests/Honua.Sdk.Offline.Tests/Honua.Sdk.Offline.Tests.csproj
-          # Console Studio analysis-report read client (ticket 169). Report DTOs
-          # live in Honua.Sdk.Abstractions; this package ships the HTTP client.
+          # Console Studio analysis-report read client. Report DTOs live in
+          # Honua.Sdk.Abstractions; this package ships the HTTP client.
           - label: Studio
             src: src/Honua.Sdk.Studio/Honua.Sdk.Studio.csproj
             tests:
               - tests/Honua.Sdk.Studio.Tests/Honua.Sdk.Studio.Tests.csproj
-          # Console Share access/public-link/embed-token client (ticket 171).
-          # Share DTOs live in Honua.Sdk.Abstractions; this package ships the
-          # HTTP client.
+          # Console Share access/public-link/embed-token client. Share DTOs live
+          # in Honua.Sdk.Abstractions; this package ships the HTTP client.
           - label: ConsoleShare
             src: src/Honua.Sdk.ConsoleShare/Honua.Sdk.ConsoleShare.csproj
             tests:
               - tests/Honua.Sdk.ConsoleShare.Tests/Honua.Sdk.ConsoleShare.Tests.csproj
-          # OGC API Coverages and WCS 2.0 raster client (issue #294).
+          # OGC API Coverages and WCS 2.0 raster client.
           - label: Coverages
             src: src/Honua.Sdk.Coverages/Honua.Sdk.Coverages.csproj
             tests:

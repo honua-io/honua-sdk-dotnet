@@ -11,8 +11,8 @@ namespace Honua.Sdk.Conformance.Tests;
 /// client (<c>Geospatial.V1.*</c>) and its public converter
 /// (<see cref="HonuaGrpcProtoConverter"/>).
 /// <para>
-/// This is the mechanism that catches the class of contract drift #181 cares
-/// about at the SDK boundary: a renamed or removed field, a changed type, or a
+/// This is the mechanism that catches the class of contract drift that matters
+/// at the SDK boundary: a renamed or removed field, a changed type, or a
 /// dropped enum value makes the canonical JSON either fail to parse into the
 /// generated message or lose data when converted to the SDK model, so the
 /// assertion fails. It maps each fixture 1:1 to a <c>geospatial.v1</c> message

@@ -253,7 +253,7 @@ public class HonuaOgcStylesClientTests
             () => client.UpdateStyleAsync("topographic", "   "));
     }
 
-    // ── Encoding-id alignment with geospatial.v1.StyleEncoding (#184) ─
+    // ── Encoding-id alignment with geospatial.v1.StyleEncoding ─
 
     [Theory]
     [InlineData(OgcStyleEncoding.MapboxStyle, "mapbox-style")]

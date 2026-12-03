@@ -54,9 +54,6 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
     /// <summary>
     /// Reads a GML payload from an XML document.
     /// </summary>
-    /// <param name="document">GML or WFS XML document.</param>
-    /// <param name="options">Optional reader settings.</param>
-    /// <returns>The typed feature collection.</returns>
     public VectorPayloadFeatureSet Read(XDocument document, VectorPayloadReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(document);
