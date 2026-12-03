@@ -5,12 +5,18 @@ using System.Net;
 
 namespace Honua.Sdk.Abstractions.Http;
 
-internal readonly record struct HttpProblemFailure(
-    HttpStatusCode StatusCode,
-    string Message,
-    string Body,
-    HonuaProblemDetails? Problem,
-    HonuaFailureReceipt Receipt);
+internal readonly record struct HttpProblemFailure
+{
+    public required HttpStatusCode StatusCode { get; init; }
+
+    public required string Message { get; init; }
+
+    public required string Body { get; init; }
+
+    public HonuaProblemDetails? Problem { get; init; }
+
+    public required HonuaFailureReceipt Receipt { get; init; }
+}
 
 internal static class HttpProblemResponse
 {
@@ -20,11 +26,13 @@ internal static class HttpProblemResponse
     public static HttpProblemFailure Describe(HttpResponseMessage response, string body, string fallbackMessage)
     {
         var message = HonuaProblemDetailsParser.ResolveMessage(body, fallbackMessage, out var problem);
-        return new HttpProblemFailure(
-            response.StatusCode,
-            message,
-            body,
-            problem,
-            HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+        return new HttpProblemFailure
+        {
+            StatusCode = response.StatusCode,
+            Message = message,
+            Body = body,
+            Problem = problem,
+            Receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body),
+        };
     }
 }
