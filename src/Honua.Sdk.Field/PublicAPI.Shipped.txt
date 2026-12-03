@@ -1,4 +1,29 @@
 #nullable enable
+Honua.Sdk.Field.Export.ExcelExporter
+Honua.Sdk.Field.Export.ExportColumn
+Honua.Sdk.Field.Export.ExportColumn.<Clone>$() -> Honua.Sdk.Field.Export.ExportColumn!
+Honua.Sdk.Field.Export.ExportColumn.Deconstruct(out string! Source, out string? Header) -> void
+Honua.Sdk.Field.Export.ExportColumn.Equals(Honua.Sdk.Field.Export.ExportColumn? other) -> bool
+Honua.Sdk.Field.Export.ExportColumn.ExportColumn(string! Source, string? Header = null) -> void
+Honua.Sdk.Field.Export.ExportColumn.Header.get -> string?
+Honua.Sdk.Field.Export.ExportColumn.Header.init -> void
+Honua.Sdk.Field.Export.ExportColumn.ResolvedHeader.get -> string!
+Honua.Sdk.Field.Export.ExportColumn.Source.get -> string!
+Honua.Sdk.Field.Export.ExportColumn.Source.init -> void
+Honua.Sdk.Field.Export.ExportFieldMapping
+Honua.Sdk.Field.Export.ExportFieldMapping.<Clone>$() -> Honua.Sdk.Field.Export.ExportFieldMapping!
+Honua.Sdk.Field.Export.ExportFieldMapping.Columns.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Export.ExportColumn!>!
+Honua.Sdk.Field.Export.ExportFieldMapping.Columns.init -> void
+Honua.Sdk.Field.Export.ExportFieldMapping.Deconstruct(out System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Export.ExportColumn!>! Columns) -> void
+Honua.Sdk.Field.Export.ExportFieldMapping.Equals(Honua.Sdk.Field.Export.ExportFieldMapping? other) -> bool
+Honua.Sdk.Field.Export.ExportFieldMapping.ExportFieldMapping(System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Export.ExportColumn!>! Columns) -> void
+Honua.Sdk.Field.Export.ExportFormat
+Honua.Sdk.Field.Export.ExportFormat.Csv = 0 -> Honua.Sdk.Field.Export.ExportFormat
+Honua.Sdk.Field.Export.ExportFormat.GeoJson = 1 -> Honua.Sdk.Field.Export.ExportFormat
+Honua.Sdk.Field.Export.ExportFormat.Kml = 2 -> Honua.Sdk.Field.Export.ExportFormat
+Honua.Sdk.Field.Export.ExportFormat.Xlsx = 3 -> Honua.Sdk.Field.Export.ExportFormat
+Honua.Sdk.Field.Export.RecordExporter
+Honua.Sdk.Field.Export.ShapefileExporter
 Honua.Sdk.Field.Forms.Authoring.XlsFormConverter
 Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic
 Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic.<Clone>$() -> Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic!
@@ -206,6 +231,18 @@ Honua.Sdk.Field.Forms.FormFieldType.Text = 0 -> Honua.Sdk.Field.Forms.FormFieldT
 Honua.Sdk.Field.Forms.FormFieldType.Time = 3 -> Honua.Sdk.Field.Forms.FormFieldType
 Honua.Sdk.Field.Forms.FormFieldType.Video = 14 -> Honua.Sdk.Field.Forms.FormFieldType
 Honua.Sdk.Field.Forms.FormFieldType.YesNo = 5 -> Honua.Sdk.Field.Forms.FormFieldType
+Honua.Sdk.Field.Forms.FormFieldTypes
+Honua.Sdk.Field.Forms.FormPackageClient
+Honua.Sdk.Field.Forms.FormPackageClient.DownloadAsync(string! serviceId, string! formId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Field.Forms.FormDefinition!>!
+Honua.Sdk.Field.Forms.FormPackageClient.DownloadPublishedAsync(string! formId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Field.Forms.PublishedFormPackage!>!
+Honua.Sdk.Field.Forms.FormPackageClient.DownloadPublishedAsync(string! formId, string! cachePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.Field.Forms.PublishedFormPackage!>!
+Honua.Sdk.Field.Forms.FormPackageClient.FormPackageClient(System.Net.Http.HttpClient! httpClient) -> void
+Honua.Sdk.Field.Forms.FormPackageException
+Honua.Sdk.Field.Forms.FormPackageException.ErrorCode.get -> int?
+Honua.Sdk.Field.Forms.FormPackageException.FormPackageException() -> void
+Honua.Sdk.Field.Forms.FormPackageException.FormPackageException(string! message) -> void
+Honua.Sdk.Field.Forms.FormPackageException.FormPackageException(string! message, System.Exception! innerException) -> void
+Honua.Sdk.Field.Forms.FormPackageException.FormPackageException(string! message, int? errorCode) -> void
 Honua.Sdk.Field.Forms.FormSection
 Honua.Sdk.Field.Forms.FormSection.<Clone>$() -> Honua.Sdk.Field.Forms.FormSection!
 Honua.Sdk.Field.Forms.FormSection.Collapsible.get -> bool
@@ -284,6 +321,16 @@ Honua.Sdk.Field.Forms.PublishedFormEditOutcome.Succeeded.get -> bool
 Honua.Sdk.Field.Forms.PublishedFormEditOutcome.Succeeded.init -> void
 Honua.Sdk.Field.Forms.PublishedFormEditOutcome.Updated.get -> int
 Honua.Sdk.Field.Forms.PublishedFormEditOutcome.Updated.init -> void
+Honua.Sdk.Field.Forms.PublishedFormPackage
+Honua.Sdk.Field.Forms.PublishedFormPackage.Defaults.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+Honua.Sdk.Field.Forms.PublishedFormPackage.Definition.get -> Honua.Sdk.Field.Forms.FormDefinition!
+Honua.Sdk.Field.Forms.PublishedFormPackage.EnvelopeJson.get -> string!
+Honua.Sdk.Field.Forms.PublishedFormPackage.Expressions.get -> Honua.Sdk.Field.Forms.PublishedXlsFormExpressions?
+Honua.Sdk.Field.Forms.PublishedFormPackage.GetValueForSubmission(string! fieldId, object? value) -> object?
+Honua.Sdk.Field.Forms.PublishedFormPackage.OfflineEnabled.get -> bool
+Honua.Sdk.Field.Forms.PublishedFormPackage.RepeatBounds.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Honua.Sdk.Field.Forms.RepeatBounds!>!
+Honua.Sdk.Field.Forms.PublishedFormPackage.RequiresGeometry.get -> bool
+Honua.Sdk.Field.Forms.PublishedFormPackage.Version.get -> int
 Honua.Sdk.Field.Forms.PublishedFormPart
 Honua.Sdk.Field.Forms.PublishedFormPart.<Clone>$() -> Honua.Sdk.Field.Forms.PublishedFormPart!
 Honua.Sdk.Field.Forms.PublishedFormPart.ContentType.get -> string!
@@ -361,6 +408,68 @@ Honua.Sdk.Field.Forms.PublishedFormValidationIssue.Path.init -> void
 Honua.Sdk.Field.Forms.PublishedFormValidationIssue.PublishedFormValidationIssue(string? Code, string? Severity, string? FieldId, string? Path, string? Message) -> void
 Honua.Sdk.Field.Forms.PublishedFormValidationIssue.Severity.get -> string?
 Honua.Sdk.Field.Forms.PublishedFormValidationIssue.Severity.init -> void
+Honua.Sdk.Field.Forms.PublishedXlsFormExpressions
+Honua.Sdk.Field.Forms.PublishedXlsFormExpressions.Compile(string? expression, string! fieldId) -> string?
+Honua.Sdk.Field.Forms.PublishedXlsFormExpressions.FieldIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Field.Forms.PublishedXlsFormExpressions.PublishedXlsFormExpressions(System.Collections.Generic.IEnumerable<string!>! multipleChoiceFields, System.Collections.Generic.IEnumerable<string!>! fieldIds) -> void
+Honua.Sdk.Field.Forms.PublishedXlsFormExpressions.SetAnswer(System.Collections.Generic.IDictionary<string!, object?>! values, string! fieldId, object? value) -> void
+Honua.Sdk.Field.Forms.RepeatBounds
+Honua.Sdk.Field.Forms.RepeatBounds.<Clone>$() -> Honua.Sdk.Field.Forms.RepeatBounds!
+Honua.Sdk.Field.Forms.RepeatBounds.Deconstruct(out int? Min, out int? Max) -> void
+Honua.Sdk.Field.Forms.RepeatBounds.Equals(Honua.Sdk.Field.Forms.RepeatBounds? other) -> bool
+Honua.Sdk.Field.Forms.RepeatBounds.Max.get -> int?
+Honua.Sdk.Field.Forms.RepeatBounds.Max.init -> void
+Honua.Sdk.Field.Forms.RepeatBounds.Min.get -> int?
+Honua.Sdk.Field.Forms.RepeatBounds.Min.init -> void
+Honua.Sdk.Field.Forms.RepeatBounds.RepeatBounds(int? Min = null, int? Max = null) -> void
+Honua.Sdk.Field.Measurement.CameraScale
+Honua.Sdk.Field.Measurement.CameraScale.DistanceBetween(Honua.Sdk.Field.Measurement.PixelPoint first, Honua.Sdk.Field.Measurement.PixelPoint second) -> double
+Honua.Sdk.Field.Measurement.CameraScale.DistanceMeters.get -> double
+Honua.Sdk.Field.Measurement.CameraScale.FocalLengthPixels.get -> double
+Honua.Sdk.Field.Measurement.CameraScale.LengthMeters(double pixelLength) -> double
+Honua.Sdk.Field.Measurement.CameraScale.MetersPerPixel.get -> double
+Honua.Sdk.Field.Measurement.CameraSensorGeometry
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.CameraSensorGeometry() -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.CameraSensorGeometry(double FocalLengthMillimeters, double SensorWidthMillimeters, double ImageWidthPixels) -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.Deconstruct(out double FocalLengthMillimeters, out double SensorWidthMillimeters, out double ImageWidthPixels) -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.Equals(Honua.Sdk.Field.Measurement.CameraSensorGeometry other) -> bool
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.FocalLengthMillimeters.get -> double
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.FocalLengthMillimeters.init -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.ImageWidthPixels.get -> double
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.ImageWidthPixels.init -> void
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.SensorWidthMillimeters.get -> double
+Honua.Sdk.Field.Measurement.CameraSensorGeometry.SensorWidthMillimeters.init -> void
+Honua.Sdk.Field.Measurement.PixelPoint
+Honua.Sdk.Field.Measurement.PixelPoint.Deconstruct(out double X, out double Y) -> void
+Honua.Sdk.Field.Measurement.PixelPoint.Equals(Honua.Sdk.Field.Measurement.PixelPoint other) -> bool
+Honua.Sdk.Field.Measurement.PixelPoint.PixelPoint() -> void
+Honua.Sdk.Field.Measurement.PixelPoint.PixelPoint(double X, double Y) -> void
+Honua.Sdk.Field.Measurement.PixelPoint.X.get -> double
+Honua.Sdk.Field.Measurement.PixelPoint.X.init -> void
+Honua.Sdk.Field.Measurement.PixelPoint.Y.get -> double
+Honua.Sdk.Field.Measurement.PixelPoint.Y.init -> void
+Honua.Sdk.Field.Measurement.ReferenceScale
+Honua.Sdk.Field.Measurement.ReferenceScale.AreaSquareMeters(double pixelArea) -> double
+Honua.Sdk.Field.Measurement.ReferenceScale.DistanceMeters(Honua.Sdk.Field.Measurement.PixelPoint first, Honua.Sdk.Field.Measurement.PixelPoint second) -> double
+Honua.Sdk.Field.Measurement.ReferenceScale.LengthMeters(double pixelLength) -> double
+Honua.Sdk.Field.Measurement.ReferenceScale.MetersPerPixel.get -> double
+Honua.Sdk.Field.Migration.FulcrumImporter
+Honua.Sdk.Field.Migration.MigratedForm
+Honua.Sdk.Field.Migration.MigratedForm.<Clone>$() -> Honua.Sdk.Field.Migration.MigratedForm!
+Honua.Sdk.Field.Migration.MigratedForm.Deconstruct(out Honua.Sdk.Field.Forms.FormDefinition! Form, out System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Records.FieldRecord!>! Records, out System.Collections.Generic.IReadOnlyList<string!>! Skipped) -> void
+Honua.Sdk.Field.Migration.MigratedForm.Equals(Honua.Sdk.Field.Migration.MigratedForm? other) -> bool
+Honua.Sdk.Field.Migration.MigratedForm.Form.get -> Honua.Sdk.Field.Forms.FormDefinition!
+Honua.Sdk.Field.Migration.MigratedForm.Form.init -> void
+Honua.Sdk.Field.Migration.MigratedForm.MigratedForm(Honua.Sdk.Field.Forms.FormDefinition! Form, System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Records.FieldRecord!>! Records, System.Collections.Generic.IReadOnlyList<string!>! Skipped) -> void
+Honua.Sdk.Field.Migration.MigratedForm.Records.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Records.FieldRecord!>!
+Honua.Sdk.Field.Migration.MigratedForm.Records.init -> void
+Honua.Sdk.Field.Migration.MigratedForm.Skipped.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.Field.Migration.MigratedForm.Skipped.init -> void
+Honua.Sdk.Field.Migration.MigrationImportException
+Honua.Sdk.Field.Migration.MigrationImportException.MigrationImportException() -> void
+Honua.Sdk.Field.Migration.MigrationImportException.MigrationImportException(string! message) -> void
+Honua.Sdk.Field.Migration.MigrationImportException.MigrationImportException(string! message, System.Exception! innerException) -> void
+Honua.Sdk.Field.Migration.Survey123LayerImporter
 Honua.Sdk.Field.Projects.FieldAssignment
 Honua.Sdk.Field.Projects.FieldAssignment.<Clone>$() -> Honua.Sdk.Field.Projects.FieldAssignment!
 Honua.Sdk.Field.Projects.FieldAssignment.AssigneeUserId.get -> string?
@@ -569,6 +678,164 @@ Honua.Sdk.Field.Projects.FieldTaskPacket.Name.get -> string?
 Honua.Sdk.Field.Projects.FieldTaskPacket.Name.init -> void
 Honua.Sdk.Field.Projects.FieldTaskPacket.TaskPacketId.get -> string!
 Honua.Sdk.Field.Projects.FieldTaskPacket.TaskPacketId.init -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance
+Honua.Sdk.Field.Provenance.CaptureProvenance.<Clone>$() -> Honua.Sdk.Field.Provenance.CaptureProvenance!
+Honua.Sdk.Field.Provenance.CaptureProvenance.AccuracyMeters.get -> double?
+Honua.Sdk.Field.Provenance.CaptureProvenance.AccuracyMeters.init -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance.CaptureProvenance() -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance.CapturedAtUtc.get -> System.DateTimeOffset
+Honua.Sdk.Field.Provenance.CaptureProvenance.CapturedAtUtc.init -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance.CapturingUserId.get -> string!
+Honua.Sdk.Field.Provenance.CaptureProvenance.CapturingUserId.init -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance.ContentSha256.get -> string!
+Honua.Sdk.Field.Provenance.CaptureProvenance.ContentSha256.init -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance.DeviceId.get -> string!
+Honua.Sdk.Field.Provenance.CaptureProvenance.DeviceId.init -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance.Equals(Honua.Sdk.Field.Provenance.CaptureProvenance? other) -> bool
+Honua.Sdk.Field.Provenance.CaptureProvenance.Latitude.get -> double?
+Honua.Sdk.Field.Provenance.CaptureProvenance.Latitude.init -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance.Longitude.get -> double?
+Honua.Sdk.Field.Provenance.CaptureProvenance.Longitude.init -> void
+Honua.Sdk.Field.Provenance.CaptureProvenance.ToCanonicalBytes() -> byte[]!
+Honua.Sdk.Field.Provenance.ContentHash
+Honua.Sdk.Field.Provenance.Ed25519Signing
+Honua.Sdk.Field.Provenance.ProvenanceAction
+Honua.Sdk.Field.Provenance.ProvenanceAction.Capture = 0 -> Honua.Sdk.Field.Provenance.ProvenanceAction
+Honua.Sdk.Field.Provenance.ProvenanceAction.Edit = 1 -> Honua.Sdk.Field.Provenance.ProvenanceAction
+Honua.Sdk.Field.Provenance.ProvenanceAction.Sync = 2 -> Honua.Sdk.Field.Provenance.ProvenanceAction
+Honua.Sdk.Field.Provenance.ProvenanceAssertion
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.<Clone>$() -> Honua.Sdk.Field.Provenance.ProvenanceAssertion!
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.AccuracyMeters.get -> double?
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.AccuracyMeters.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Action.get -> Honua.Sdk.Field.Provenance.ProvenanceAction
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Action.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.ActorId.get -> string!
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.ActorId.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.ContentSha256.get -> string!
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.ContentSha256.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.DeviceId.get -> string!
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.DeviceId.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Equals(Honua.Sdk.Field.Provenance.ProvenanceAssertion? other) -> bool
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Latitude.get -> double?
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Latitude.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.LinkHash() -> string!
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Longitude.get -> double?
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Longitude.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Note.get -> string?
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Note.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.PriorAssertionSha256.get -> string?
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.PriorAssertionSha256.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.ProvenanceAssertion() -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Sequence.get -> int
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.Sequence.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.TimestampUtc.get -> System.DateTimeOffset
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.TimestampUtc.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceAssertion.ToCanonicalBytes() -> byte[]!
+Honua.Sdk.Field.Provenance.ProvenanceChain
+Honua.Sdk.Field.Provenance.ProvenanceChain.<Clone>$() -> Honua.Sdk.Field.Provenance.ProvenanceChain!
+Honua.Sdk.Field.Provenance.ProvenanceChain.Assertions.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Provenance.SignedProvenanceAssertion!>!
+Honua.Sdk.Field.Provenance.ProvenanceChain.Assertions.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceChain.Deconstruct(out System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Provenance.SignedProvenanceAssertion!>! Assertions) -> void
+Honua.Sdk.Field.Provenance.ProvenanceChain.Equals(Honua.Sdk.Field.Provenance.ProvenanceChain? other) -> bool
+Honua.Sdk.Field.Provenance.ProvenanceChain.Genesis.get -> Honua.Sdk.Field.Provenance.SignedProvenanceAssertion?
+Honua.Sdk.Field.Provenance.ProvenanceChain.Head.get -> Honua.Sdk.Field.Provenance.SignedProvenanceAssertion?
+Honua.Sdk.Field.Provenance.ProvenanceChain.HeadContentSha256.get -> string?
+Honua.Sdk.Field.Provenance.ProvenanceChain.ProvenanceChain(System.Collections.Generic.IReadOnlyList<Honua.Sdk.Field.Provenance.SignedProvenanceAssertion!>! Assertions) -> void
+Honua.Sdk.Field.Provenance.ProvenanceChainBuilder
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.ContentMismatch = 7 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.Empty = 1 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.GenesisInvalid = 6 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.LinkBroken = 5 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.Malformed = 2 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.SequenceBroken = 4 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.SignatureInvalid = 3 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.UntrustedSigner = 8 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainStatus.Valid = 0 -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.<Clone>$() -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.BreakIndex.get -> int?
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.BreakIndex.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.Deconstruct(out Honua.Sdk.Field.Provenance.ProvenanceChainStatus Status, out int? BreakIndex) -> void
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.Equals(Honua.Sdk.Field.Provenance.ProvenanceChainVerification? other) -> bool
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.IsValid.get -> bool
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.ProvenanceChainVerification(Honua.Sdk.Field.Provenance.ProvenanceChainStatus Status, int? BreakIndex = null) -> void
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.Status.get -> Honua.Sdk.Field.Provenance.ProvenanceChainStatus
+Honua.Sdk.Field.Provenance.ProvenanceChainVerification.Status.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceChainVerifier
+Honua.Sdk.Field.Provenance.ProvenanceEditStep
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.<Clone>$() -> Honua.Sdk.Field.Provenance.ProvenanceEditStep!
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.ActorId.get -> string!
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.ActorId.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.DeviceId.get -> string!
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.DeviceId.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.EditedAtUtc.get -> System.DateTimeOffset
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.EditedAtUtc.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.Equals(Honua.Sdk.Field.Provenance.ProvenanceEditStep? other) -> bool
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.NewContentSha256.get -> string!
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.NewContentSha256.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.Note.get -> string?
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.Note.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceEditStep.ProvenanceEditStep() -> void
+Honua.Sdk.Field.Provenance.ProvenanceSigner
+Honua.Sdk.Field.Provenance.ProvenanceStatus
+Honua.Sdk.Field.Provenance.ProvenanceStatus.ContentMismatch = 2 -> Honua.Sdk.Field.Provenance.ProvenanceStatus
+Honua.Sdk.Field.Provenance.ProvenanceStatus.Malformed = 3 -> Honua.Sdk.Field.Provenance.ProvenanceStatus
+Honua.Sdk.Field.Provenance.ProvenanceStatus.SignatureInvalid = 1 -> Honua.Sdk.Field.Provenance.ProvenanceStatus
+Honua.Sdk.Field.Provenance.ProvenanceStatus.Valid = 0 -> Honua.Sdk.Field.Provenance.ProvenanceStatus
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.<Clone>$() -> Honua.Sdk.Field.Provenance.ProvenanceSyncStep!
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.ActorId.get -> string!
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.ActorId.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.DeviceId.get -> string!
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.DeviceId.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.Equals(Honua.Sdk.Field.Provenance.ProvenanceSyncStep? other) -> bool
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.Note.get -> string?
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.Note.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.ProvenanceSyncStep() -> void
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.SyncedAtUtc.get -> System.DateTimeOffset
+Honua.Sdk.Field.Provenance.ProvenanceSyncStep.SyncedAtUtc.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.<Clone>$() -> Honua.Sdk.Field.Provenance.ProvenanceTrustOptions!
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Deconstruct(out System.Collections.Generic.IReadOnlyCollection<byte[]!>! TrustedSignerKeys, out Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy Policy) -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Equals(Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? other) -> bool
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Policy.get -> Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Policy.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.ProvenanceTrustOptions(System.Collections.Generic.IReadOnlyCollection<byte[]!>! TrustedSignerKeys, Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy Policy = Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy.GenesisOnly) -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.TrustedSignerKeys.get -> System.Collections.Generic.IReadOnlyCollection<byte[]!>!
+Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.TrustedSignerKeys.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy
+Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy.EveryStep = 1 -> Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy
+Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy.GenesisOnly = 0 -> Honua.Sdk.Field.Provenance.ProvenanceTrustPolicy
+Honua.Sdk.Field.Provenance.ProvenanceVerification
+Honua.Sdk.Field.Provenance.ProvenanceVerification.<Clone>$() -> Honua.Sdk.Field.Provenance.ProvenanceVerification!
+Honua.Sdk.Field.Provenance.ProvenanceVerification.Deconstruct(out Honua.Sdk.Field.Provenance.ProvenanceStatus Status) -> void
+Honua.Sdk.Field.Provenance.ProvenanceVerification.Equals(Honua.Sdk.Field.Provenance.ProvenanceVerification? other) -> bool
+Honua.Sdk.Field.Provenance.ProvenanceVerification.IsValid.get -> bool
+Honua.Sdk.Field.Provenance.ProvenanceVerification.ProvenanceVerification(Honua.Sdk.Field.Provenance.ProvenanceStatus Status) -> void
+Honua.Sdk.Field.Provenance.ProvenanceVerification.Status.get -> Honua.Sdk.Field.Provenance.ProvenanceStatus
+Honua.Sdk.Field.Provenance.ProvenanceVerification.Status.init -> void
+Honua.Sdk.Field.Provenance.ProvenanceVerifier
+Honua.Sdk.Field.Provenance.SignedProvenance
+Honua.Sdk.Field.Provenance.SignedProvenance.<Clone>$() -> Honua.Sdk.Field.Provenance.SignedProvenance!
+Honua.Sdk.Field.Provenance.SignedProvenance.Deconstruct(out Honua.Sdk.Field.Provenance.CaptureProvenance! Manifest, out string! SignatureBase64) -> void
+Honua.Sdk.Field.Provenance.SignedProvenance.Equals(Honua.Sdk.Field.Provenance.SignedProvenance? other) -> bool
+Honua.Sdk.Field.Provenance.SignedProvenance.Manifest.get -> Honua.Sdk.Field.Provenance.CaptureProvenance!
+Honua.Sdk.Field.Provenance.SignedProvenance.Manifest.init -> void
+Honua.Sdk.Field.Provenance.SignedProvenance.SignatureBase64.get -> string!
+Honua.Sdk.Field.Provenance.SignedProvenance.SignatureBase64.init -> void
+Honua.Sdk.Field.Provenance.SignedProvenance.SignedProvenance(Honua.Sdk.Field.Provenance.CaptureProvenance! Manifest, string! SignatureBase64) -> void
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.<Clone>$() -> Honua.Sdk.Field.Provenance.SignedProvenanceAssertion!
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.Assertion.get -> Honua.Sdk.Field.Provenance.ProvenanceAssertion!
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.Assertion.init -> void
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.Deconstruct(out Honua.Sdk.Field.Provenance.ProvenanceAssertion! Assertion, out string! SignatureBase64, out string! SignerPublicKeyBase64) -> void
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.Equals(Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? other) -> bool
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.SignatureBase64.get -> string!
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.SignatureBase64.init -> void
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.SignedProvenanceAssertion(Honua.Sdk.Field.Provenance.ProvenanceAssertion! Assertion, string! SignatureBase64, string! SignerPublicKeyBase64) -> void
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.SignerPublicKeyBase64.get -> string!
+Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.SignerPublicKeyBase64.init -> void
 Honua.Sdk.Field.Records.DuplicateDetectionOptions
 Honua.Sdk.Field.Records.DuplicateDetectionOptions.<Clone>$() -> Honua.Sdk.Field.Records.DuplicateDetectionOptions!
 Honua.Sdk.Field.Records.DuplicateDetectionOptions.DuplicateDetectionOptions() -> void
@@ -896,6 +1163,16 @@ const Honua.Sdk.Field.Projects.FieldProjectPackageValidationCodes.InvalidValue =
 const Honua.Sdk.Field.Projects.FieldProjectPackageValidationCodes.MissingReference = "missing-reference" -> string!
 const Honua.Sdk.Field.Projects.FieldProjectPackageValidationCodes.MissingRequiredValue = "missing-required-value" -> string!
 const Honua.Sdk.Field.Projects.FieldProjectPackageValidationCodes.UnsupportedSchemaVersion = "unsupported-schema-version" -> string!
+const Honua.Sdk.Field.Provenance.CaptureProvenance.Version = "HPRV1" -> string!
+const Honua.Sdk.Field.Provenance.Ed25519Signing.KeySize = 32 -> int
+const Honua.Sdk.Field.Provenance.Ed25519Signing.SignatureSize = 64 -> int
+const Honua.Sdk.Field.Provenance.ProvenanceAssertion.Version = "HPRA1" -> string!
+override Honua.Sdk.Field.Export.ExportColumn.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Export.ExportColumn.GetHashCode() -> int
+override Honua.Sdk.Field.Export.ExportColumn.ToString() -> string!
+override Honua.Sdk.Field.Export.ExportFieldMapping.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Export.ExportFieldMapping.GetHashCode() -> int
+override Honua.Sdk.Field.Export.ExportFieldMapping.ToString() -> string!
 override Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic.GetHashCode() -> int
 override Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic.ToString() -> string!
@@ -929,6 +1206,7 @@ override Honua.Sdk.Field.Forms.FormDefinition.ToString() -> string!
 override Honua.Sdk.Field.Forms.FormField.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Forms.FormField.GetHashCode() -> int
 override Honua.Sdk.Field.Forms.FormField.ToString() -> string!
+override Honua.Sdk.Field.Forms.FormPackageException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Field.Forms.FormSection.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Forms.FormSection.GetHashCode() -> int
 override Honua.Sdk.Field.Forms.FormSection.ToString() -> string!
@@ -953,6 +1231,15 @@ override Honua.Sdk.Field.Forms.PublishedFormRetryGuidance.ToString() -> string!
 override Honua.Sdk.Field.Forms.PublishedFormValidationIssue.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Forms.PublishedFormValidationIssue.GetHashCode() -> int
 override Honua.Sdk.Field.Forms.PublishedFormValidationIssue.ToString() -> string!
+override Honua.Sdk.Field.Forms.RepeatBounds.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Forms.RepeatBounds.GetHashCode() -> int
+override Honua.Sdk.Field.Forms.RepeatBounds.ToString() -> string!
+override Honua.Sdk.Field.Measurement.CameraSensorGeometry.GetHashCode() -> int
+override Honua.Sdk.Field.Measurement.PixelPoint.GetHashCode() -> int
+override Honua.Sdk.Field.Migration.MigratedForm.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Migration.MigratedForm.GetHashCode() -> int
+override Honua.Sdk.Field.Migration.MigratedForm.ToString() -> string!
+override Honua.Sdk.Field.Migration.MigrationImportException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Field.Projects.FieldAssignment.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Projects.FieldAssignment.GetHashCode() -> int
 override Honua.Sdk.Field.Projects.FieldAssignment.ToString() -> string!
@@ -986,6 +1273,36 @@ override Honua.Sdk.Field.Projects.FieldRecordLifecycleTransition.ToString() -> s
 override Honua.Sdk.Field.Projects.FieldTaskPacket.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Projects.FieldTaskPacket.GetHashCode() -> int
 override Honua.Sdk.Field.Projects.FieldTaskPacket.ToString() -> string!
+override Honua.Sdk.Field.Provenance.CaptureProvenance.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.CaptureProvenance.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.CaptureProvenance.ToString() -> string!
+override Honua.Sdk.Field.Provenance.ProvenanceAssertion.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.ProvenanceAssertion.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.ProvenanceAssertion.ToString() -> string!
+override Honua.Sdk.Field.Provenance.ProvenanceChain.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.ProvenanceChain.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.ProvenanceChain.ToString() -> string!
+override Honua.Sdk.Field.Provenance.ProvenanceChainVerification.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.ProvenanceChainVerification.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.ProvenanceChainVerification.ToString() -> string!
+override Honua.Sdk.Field.Provenance.ProvenanceEditStep.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.ProvenanceEditStep.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.ProvenanceEditStep.ToString() -> string!
+override Honua.Sdk.Field.Provenance.ProvenanceSyncStep.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.ProvenanceSyncStep.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.ProvenanceSyncStep.ToString() -> string!
+override Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.ToString() -> string!
+override Honua.Sdk.Field.Provenance.ProvenanceVerification.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.ProvenanceVerification.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.ProvenanceVerification.ToString() -> string!
+override Honua.Sdk.Field.Provenance.SignedProvenance.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.SignedProvenance.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.SignedProvenance.ToString() -> string!
+override Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.Equals(object? obj) -> bool
+override Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.GetHashCode() -> int
+override Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.ToString() -> string!
 override Honua.Sdk.Field.Records.DuplicateDetectionOptions.Equals(object? obj) -> bool
 override Honua.Sdk.Field.Records.DuplicateDetectionOptions.GetHashCode() -> int
 override Honua.Sdk.Field.Records.DuplicateDetectionOptions.ToString() -> string!
@@ -1038,6 +1355,21 @@ override Honua.Sdk.Field.Tasks.WorkTaskTransitionRequest.GetHashCode() -> int
 override Honua.Sdk.Field.Tasks.WorkTaskTransitionRequest.ToString() -> string!
 override Honua.Sdk.Field.Tasks.WorkTaskVersionConflictException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
 override Honua.Sdk.Field.Tasks.WorkTaskVersionConflictException.HttpStatus.get -> int?
+static Honua.Sdk.Field.Export.ExcelExporter.Export(Honua.Sdk.Field.Forms.FormDefinition! form, System.Collections.Generic.IEnumerable<Honua.Sdk.Field.Records.FieldRecord!>! records, string! sheetName = "Records") -> byte[]!
+static Honua.Sdk.Field.Export.ExportColumn.operator !=(Honua.Sdk.Field.Export.ExportColumn? left, Honua.Sdk.Field.Export.ExportColumn? right) -> bool
+static Honua.Sdk.Field.Export.ExportColumn.operator ==(Honua.Sdk.Field.Export.ExportColumn? left, Honua.Sdk.Field.Export.ExportColumn? right) -> bool
+static Honua.Sdk.Field.Export.ExportFieldMapping.FixedSources.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Honua.Sdk.Field.Export.ExportFieldMapping.Of(params (string! Source, string! Header)[]! columns) -> Honua.Sdk.Field.Export.ExportFieldMapping!
+static Honua.Sdk.Field.Export.ExportFieldMapping.operator !=(Honua.Sdk.Field.Export.ExportFieldMapping? left, Honua.Sdk.Field.Export.ExportFieldMapping? right) -> bool
+static Honua.Sdk.Field.Export.ExportFieldMapping.operator ==(Honua.Sdk.Field.Export.ExportFieldMapping? left, Honua.Sdk.Field.Export.ExportFieldMapping? right) -> bool
+static Honua.Sdk.Field.Export.RecordExporter.Export(Honua.Sdk.Field.Forms.FormDefinition! form, System.Collections.Generic.IEnumerable<Honua.Sdk.Field.Records.FieldRecord!>! records, Honua.Sdk.Field.Export.ExportFormat format) -> string!
+static Honua.Sdk.Field.Export.RecordExporter.ExportBinary(Honua.Sdk.Field.Forms.FormDefinition! form, System.Collections.Generic.IEnumerable<Honua.Sdk.Field.Records.FieldRecord!>! records, Honua.Sdk.Field.Export.ExportFormat format) -> byte[]!
+static Honua.Sdk.Field.Export.RecordExporter.IsBinary(Honua.Sdk.Field.Export.ExportFormat format) -> bool
+static Honua.Sdk.Field.Export.RecordExporter.ToCsv(Honua.Sdk.Field.Forms.FormDefinition! form, System.Collections.Generic.IEnumerable<Honua.Sdk.Field.Records.FieldRecord!>! records) -> string!
+static Honua.Sdk.Field.Export.RecordExporter.ToGeoJson(Honua.Sdk.Field.Forms.FormDefinition! form, System.Collections.Generic.IEnumerable<Honua.Sdk.Field.Records.FieldRecord!>! records) -> string!
+static Honua.Sdk.Field.Export.RecordExporter.ToKml(Honua.Sdk.Field.Forms.FormDefinition! form, System.Collections.Generic.IEnumerable<Honua.Sdk.Field.Records.FieldRecord!>! records) -> string!
+static Honua.Sdk.Field.Export.RecordExporter.ToMappedCsv(Honua.Sdk.Field.Forms.FormDefinition! form, System.Collections.Generic.IEnumerable<Honua.Sdk.Field.Records.FieldRecord!>! records, Honua.Sdk.Field.Export.ExportFieldMapping! mapping) -> string!
+static Honua.Sdk.Field.Export.ShapefileExporter.Export(Honua.Sdk.Field.Forms.FormDefinition! form, System.Collections.Generic.IEnumerable<Honua.Sdk.Field.Records.FieldRecord!>! records, string! layerName = "records") -> byte[]!
 static Honua.Sdk.Field.Forms.Authoring.XlsFormConverter.Export(Honua.Sdk.Field.Forms.FormDefinition! form) -> Honua.Sdk.Field.Forms.Authoring.XlsFormResult<Honua.Sdk.Field.Forms.Authoring.XlsFormWorkbook!>!
 static Honua.Sdk.Field.Forms.Authoring.XlsFormConverter.Import(Honua.Sdk.Field.Forms.Authoring.XlsFormWorkbook! workbook) -> Honua.Sdk.Field.Forms.Authoring.XlsFormResult<Honua.Sdk.Field.Forms.FormDefinition!>!
 static Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic.operator !=(Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic? left, Honua.Sdk.Field.Forms.Authoring.XlsFormDiagnostic? right) -> bool
@@ -1067,6 +1399,8 @@ static Honua.Sdk.Field.Forms.FormDefinition.operator !=(Honua.Sdk.Field.Forms.Fo
 static Honua.Sdk.Field.Forms.FormDefinition.operator ==(Honua.Sdk.Field.Forms.FormDefinition? left, Honua.Sdk.Field.Forms.FormDefinition? right) -> bool
 static Honua.Sdk.Field.Forms.FormField.operator !=(Honua.Sdk.Field.Forms.FormField? left, Honua.Sdk.Field.Forms.FormField? right) -> bool
 static Honua.Sdk.Field.Forms.FormField.operator ==(Honua.Sdk.Field.Forms.FormField? left, Honua.Sdk.Field.Forms.FormField? right) -> bool
+static Honua.Sdk.Field.Forms.FormFieldTypes.IsMedia(Honua.Sdk.Field.Forms.FormFieldType type) -> bool
+static Honua.Sdk.Field.Forms.FormPackageClient.ParseFormDefinition(string! json) -> Honua.Sdk.Field.Forms.FormDefinition!
 static Honua.Sdk.Field.Forms.FormSection.operator !=(Honua.Sdk.Field.Forms.FormSection? left, Honua.Sdk.Field.Forms.FormSection? right) -> bool
 static Honua.Sdk.Field.Forms.FormSection.operator ==(Honua.Sdk.Field.Forms.FormSection? left, Honua.Sdk.Field.Forms.FormSection? right) -> bool
 static Honua.Sdk.Field.Forms.FormTarget.operator !=(Honua.Sdk.Field.Forms.FormTarget? left, Honua.Sdk.Field.Forms.FormTarget? right) -> bool
@@ -1078,12 +1412,30 @@ static Honua.Sdk.Field.Forms.PublishedFormAttachmentOutcome.operator !=(Honua.Sd
 static Honua.Sdk.Field.Forms.PublishedFormAttachmentOutcome.operator ==(Honua.Sdk.Field.Forms.PublishedFormAttachmentOutcome? left, Honua.Sdk.Field.Forms.PublishedFormAttachmentOutcome? right) -> bool
 static Honua.Sdk.Field.Forms.PublishedFormEditOutcome.operator !=(Honua.Sdk.Field.Forms.PublishedFormEditOutcome? left, Honua.Sdk.Field.Forms.PublishedFormEditOutcome? right) -> bool
 static Honua.Sdk.Field.Forms.PublishedFormEditOutcome.operator ==(Honua.Sdk.Field.Forms.PublishedFormEditOutcome? left, Honua.Sdk.Field.Forms.PublishedFormEditOutcome? right) -> bool
+static Honua.Sdk.Field.Forms.PublishedFormPackage.LoadCached(string! formId, string! cachePath) -> Honua.Sdk.Field.Forms.PublishedFormPackage?
+static Honua.Sdk.Field.Forms.PublishedFormPackage.Parse(string! formId, string! json) -> Honua.Sdk.Field.Forms.PublishedFormPackage!
 static Honua.Sdk.Field.Forms.PublishedFormPart.operator !=(Honua.Sdk.Field.Forms.PublishedFormPart? left, Honua.Sdk.Field.Forms.PublishedFormPart? right) -> bool
 static Honua.Sdk.Field.Forms.PublishedFormPart.operator ==(Honua.Sdk.Field.Forms.PublishedFormPart? left, Honua.Sdk.Field.Forms.PublishedFormPart? right) -> bool
 static Honua.Sdk.Field.Forms.PublishedFormRetryGuidance.operator !=(Honua.Sdk.Field.Forms.PublishedFormRetryGuidance? left, Honua.Sdk.Field.Forms.PublishedFormRetryGuidance? right) -> bool
 static Honua.Sdk.Field.Forms.PublishedFormRetryGuidance.operator ==(Honua.Sdk.Field.Forms.PublishedFormRetryGuidance? left, Honua.Sdk.Field.Forms.PublishedFormRetryGuidance? right) -> bool
 static Honua.Sdk.Field.Forms.PublishedFormValidationIssue.operator !=(Honua.Sdk.Field.Forms.PublishedFormValidationIssue? left, Honua.Sdk.Field.Forms.PublishedFormValidationIssue? right) -> bool
 static Honua.Sdk.Field.Forms.PublishedFormValidationIssue.operator ==(Honua.Sdk.Field.Forms.PublishedFormValidationIssue? left, Honua.Sdk.Field.Forms.PublishedFormValidationIssue? right) -> bool
+static Honua.Sdk.Field.Forms.PublishedXlsFormExpressions.CreateScope(Honua.Sdk.Field.Records.FieldRecord! record, Honua.Sdk.Field.Records.FieldRecord? parent = null) -> Honua.Sdk.Field.Records.FieldRecord!
+static Honua.Sdk.Field.Forms.RepeatBounds.operator !=(Honua.Sdk.Field.Forms.RepeatBounds? left, Honua.Sdk.Field.Forms.RepeatBounds? right) -> bool
+static Honua.Sdk.Field.Forms.RepeatBounds.operator ==(Honua.Sdk.Field.Forms.RepeatBounds? left, Honua.Sdk.Field.Forms.RepeatBounds? right) -> bool
+static Honua.Sdk.Field.Measurement.CameraScale.FromFocalLengthPixels(double focalLengthPixels, double distanceMeters) -> Honua.Sdk.Field.Measurement.CameraScale!
+static Honua.Sdk.Field.Measurement.CameraScale.FromSensor(Honua.Sdk.Field.Measurement.CameraSensorGeometry sensor, double distanceMeters) -> Honua.Sdk.Field.Measurement.CameraScale!
+static Honua.Sdk.Field.Measurement.CameraSensorGeometry.operator !=(Honua.Sdk.Field.Measurement.CameraSensorGeometry left, Honua.Sdk.Field.Measurement.CameraSensorGeometry right) -> bool
+static Honua.Sdk.Field.Measurement.CameraSensorGeometry.operator ==(Honua.Sdk.Field.Measurement.CameraSensorGeometry left, Honua.Sdk.Field.Measurement.CameraSensorGeometry right) -> bool
+static Honua.Sdk.Field.Measurement.PixelPoint.operator !=(Honua.Sdk.Field.Measurement.PixelPoint left, Honua.Sdk.Field.Measurement.PixelPoint right) -> bool
+static Honua.Sdk.Field.Measurement.PixelPoint.operator ==(Honua.Sdk.Field.Measurement.PixelPoint left, Honua.Sdk.Field.Measurement.PixelPoint right) -> bool
+static Honua.Sdk.Field.Measurement.ReferenceScale.FromReference(double referenceRealMeters, double referencePixelLength) -> Honua.Sdk.Field.Measurement.ReferenceScale!
+static Honua.Sdk.Field.Migration.FulcrumImporter.ImportCsvRecords(Honua.Sdk.Field.Forms.FormDefinition! form, string! csv) -> Honua.Sdk.Field.Migration.MigratedForm!
+static Honua.Sdk.Field.Migration.FulcrumImporter.ImportForm(string! appSchemaJson, string? formId = null) -> Honua.Sdk.Field.Migration.MigratedForm!
+static Honua.Sdk.Field.Migration.FulcrumImporter.ImportGeoJsonRecords(Honua.Sdk.Field.Forms.FormDefinition! form, string! geoJson) -> Honua.Sdk.Field.Migration.MigratedForm!
+static Honua.Sdk.Field.Migration.MigratedForm.operator !=(Honua.Sdk.Field.Migration.MigratedForm? left, Honua.Sdk.Field.Migration.MigratedForm? right) -> bool
+static Honua.Sdk.Field.Migration.MigratedForm.operator ==(Honua.Sdk.Field.Migration.MigratedForm? left, Honua.Sdk.Field.Migration.MigratedForm? right) -> bool
+static Honua.Sdk.Field.Migration.Survey123LayerImporter.Import(string! layerSchemaJson, string? formId = null) -> Honua.Sdk.Field.Migration.MigratedForm!
 static Honua.Sdk.Field.Projects.FieldAssignment.operator !=(Honua.Sdk.Field.Projects.FieldAssignment? left, Honua.Sdk.Field.Projects.FieldAssignment? right) -> bool
 static Honua.Sdk.Field.Projects.FieldAssignment.operator ==(Honua.Sdk.Field.Projects.FieldAssignment? left, Honua.Sdk.Field.Projects.FieldAssignment? right) -> bool
 static Honua.Sdk.Field.Projects.FieldMediaRequirement.operator !=(Honua.Sdk.Field.Projects.FieldMediaRequirement? left, Honua.Sdk.Field.Projects.FieldMediaRequirement? right) -> bool
@@ -1109,6 +1461,42 @@ static Honua.Sdk.Field.Projects.FieldRecordLifecycleTransition.operator !=(Honua
 static Honua.Sdk.Field.Projects.FieldRecordLifecycleTransition.operator ==(Honua.Sdk.Field.Projects.FieldRecordLifecycleTransition? left, Honua.Sdk.Field.Projects.FieldRecordLifecycleTransition? right) -> bool
 static Honua.Sdk.Field.Projects.FieldTaskPacket.operator !=(Honua.Sdk.Field.Projects.FieldTaskPacket? left, Honua.Sdk.Field.Projects.FieldTaskPacket? right) -> bool
 static Honua.Sdk.Field.Projects.FieldTaskPacket.operator ==(Honua.Sdk.Field.Projects.FieldTaskPacket? left, Honua.Sdk.Field.Projects.FieldTaskPacket? right) -> bool
+static Honua.Sdk.Field.Provenance.CaptureProvenance.operator !=(Honua.Sdk.Field.Provenance.CaptureProvenance? left, Honua.Sdk.Field.Provenance.CaptureProvenance? right) -> bool
+static Honua.Sdk.Field.Provenance.CaptureProvenance.operator ==(Honua.Sdk.Field.Provenance.CaptureProvenance? left, Honua.Sdk.Field.Provenance.CaptureProvenance? right) -> bool
+static Honua.Sdk.Field.Provenance.ContentHash.Matches(byte[]! content, string? expectedHex) -> bool
+static Honua.Sdk.Field.Provenance.ContentHash.Sha256Hex(byte[]! content) -> string!
+static Honua.Sdk.Field.Provenance.Ed25519Signing.GenerateKeyPair() -> (byte[]! PrivateKey, byte[]! PublicKey)
+static Honua.Sdk.Field.Provenance.Ed25519Signing.PublicKeyFromPrivate(byte[]! privateKey) -> byte[]!
+static Honua.Sdk.Field.Provenance.Ed25519Signing.Sign(byte[]! message, byte[]! privateKey) -> byte[]!
+static Honua.Sdk.Field.Provenance.Ed25519Signing.Verify(byte[]! message, byte[]! signature, byte[]! publicKey) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceAssertion.operator !=(Honua.Sdk.Field.Provenance.ProvenanceAssertion? left, Honua.Sdk.Field.Provenance.ProvenanceAssertion? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceAssertion.operator ==(Honua.Sdk.Field.Provenance.ProvenanceAssertion? left, Honua.Sdk.Field.Provenance.ProvenanceAssertion? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceChain.operator !=(Honua.Sdk.Field.Provenance.ProvenanceChain? left, Honua.Sdk.Field.Provenance.ProvenanceChain? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceChain.operator ==(Honua.Sdk.Field.Provenance.ProvenanceChain? left, Honua.Sdk.Field.Provenance.ProvenanceChain? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceChainBuilder.AppendEdit(Honua.Sdk.Field.Provenance.ProvenanceChain! chain, Honua.Sdk.Field.Provenance.ProvenanceEditStep! edit, byte[]! privateKey) -> Honua.Sdk.Field.Provenance.ProvenanceChain!
+static Honua.Sdk.Field.Provenance.ProvenanceChainBuilder.AppendSync(Honua.Sdk.Field.Provenance.ProvenanceChain! chain, Honua.Sdk.Field.Provenance.ProvenanceSyncStep! sync, byte[]! privateKey) -> Honua.Sdk.Field.Provenance.ProvenanceChain!
+static Honua.Sdk.Field.Provenance.ProvenanceChainBuilder.StartCapture(Honua.Sdk.Field.Provenance.CaptureProvenance! capture, byte[]! privateKey) -> Honua.Sdk.Field.Provenance.ProvenanceChain!
+static Honua.Sdk.Field.Provenance.ProvenanceChainVerification.operator !=(Honua.Sdk.Field.Provenance.ProvenanceChainVerification? left, Honua.Sdk.Field.Provenance.ProvenanceChainVerification? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceChainVerification.operator ==(Honua.Sdk.Field.Provenance.ProvenanceChainVerification? left, Honua.Sdk.Field.Provenance.ProvenanceChainVerification? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.Verify(Honua.Sdk.Field.Provenance.ProvenanceChain? chain, byte[]! currentContent) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
+static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.Verify(Honua.Sdk.Field.Provenance.ProvenanceChain? chain, byte[]! currentContent, Honua.Sdk.Field.Provenance.ProvenanceTrustOptions! trust) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
+static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.VerifyChain(Honua.Sdk.Field.Provenance.ProvenanceChain? chain) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
+static Honua.Sdk.Field.Provenance.ProvenanceChainVerifier.VerifyChain(Honua.Sdk.Field.Provenance.ProvenanceChain? chain, Honua.Sdk.Field.Provenance.ProvenanceTrustOptions! trust) -> Honua.Sdk.Field.Provenance.ProvenanceChainVerification!
+static Honua.Sdk.Field.Provenance.ProvenanceEditStep.operator !=(Honua.Sdk.Field.Provenance.ProvenanceEditStep? left, Honua.Sdk.Field.Provenance.ProvenanceEditStep? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceEditStep.operator ==(Honua.Sdk.Field.Provenance.ProvenanceEditStep? left, Honua.Sdk.Field.Provenance.ProvenanceEditStep? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceSigner.Sign(Honua.Sdk.Field.Provenance.CaptureProvenance! manifest, byte[]! privateKey) -> Honua.Sdk.Field.Provenance.SignedProvenance!
+static Honua.Sdk.Field.Provenance.ProvenanceSyncStep.operator !=(Honua.Sdk.Field.Provenance.ProvenanceSyncStep? left, Honua.Sdk.Field.Provenance.ProvenanceSyncStep? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceSyncStep.operator ==(Honua.Sdk.Field.Provenance.ProvenanceSyncStep? left, Honua.Sdk.Field.Provenance.ProvenanceSyncStep? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.operator !=(Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? left, Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceTrustOptions.operator ==(Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? left, Honua.Sdk.Field.Provenance.ProvenanceTrustOptions? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceVerification.operator !=(Honua.Sdk.Field.Provenance.ProvenanceVerification? left, Honua.Sdk.Field.Provenance.ProvenanceVerification? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceVerification.operator ==(Honua.Sdk.Field.Provenance.ProvenanceVerification? left, Honua.Sdk.Field.Provenance.ProvenanceVerification? right) -> bool
+static Honua.Sdk.Field.Provenance.ProvenanceVerifier.Verify(Honua.Sdk.Field.Provenance.SignedProvenance? provenance, byte[]! content, byte[]! publicKey) -> Honua.Sdk.Field.Provenance.ProvenanceVerification!
+static Honua.Sdk.Field.Provenance.ProvenanceVerifier.VerifySignature(Honua.Sdk.Field.Provenance.SignedProvenance? provenance, byte[]! publicKey) -> Honua.Sdk.Field.Provenance.ProvenanceVerification!
+static Honua.Sdk.Field.Provenance.SignedProvenance.operator !=(Honua.Sdk.Field.Provenance.SignedProvenance? left, Honua.Sdk.Field.Provenance.SignedProvenance? right) -> bool
+static Honua.Sdk.Field.Provenance.SignedProvenance.operator ==(Honua.Sdk.Field.Provenance.SignedProvenance? left, Honua.Sdk.Field.Provenance.SignedProvenance? right) -> bool
+static Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.operator !=(Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? left, Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? right) -> bool
+static Honua.Sdk.Field.Provenance.SignedProvenanceAssertion.operator ==(Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? left, Honua.Sdk.Field.Provenance.SignedProvenanceAssertion? right) -> bool
 static Honua.Sdk.Field.Records.DuplicateDetectionOptions.operator !=(Honua.Sdk.Field.Records.DuplicateDetectionOptions? left, Honua.Sdk.Field.Records.DuplicateDetectionOptions? right) -> bool
 static Honua.Sdk.Field.Records.DuplicateDetectionOptions.operator ==(Honua.Sdk.Field.Records.DuplicateDetectionOptions? left, Honua.Sdk.Field.Records.DuplicateDetectionOptions? right) -> bool
 static Honua.Sdk.Field.Records.FieldAddressValue.operator !=(Honua.Sdk.Field.Records.FieldAddressValue? left, Honua.Sdk.Field.Records.FieldAddressValue? right) -> bool
@@ -1146,5 +1534,9 @@ static Honua.Sdk.Field.Tasks.WorkTaskTransitionRequest.operator !=(Honua.Sdk.Fie
 static Honua.Sdk.Field.Tasks.WorkTaskTransitionRequest.operator ==(Honua.Sdk.Field.Tasks.WorkTaskTransitionRequest? left, Honua.Sdk.Field.Tasks.WorkTaskTransitionRequest? right) -> bool
 ~Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>.<Clone>$() -> Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>!
 ~Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>.Equals(Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>? other) -> bool
+~override Honua.Sdk.Field.Measurement.CameraSensorGeometry.Equals(object obj) -> bool
+~override Honua.Sdk.Field.Measurement.CameraSensorGeometry.ToString() -> string
+~override Honua.Sdk.Field.Measurement.PixelPoint.Equals(object obj) -> bool
+~override Honua.Sdk.Field.Measurement.PixelPoint.ToString() -> string
 ~static Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>.operator !=(Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>? left, Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>? right) -> bool
 ~static Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>.operator ==(Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>? left, Honua.Sdk.Field.Forms.Authoring.XlsFormResult<T>? right) -> bool
