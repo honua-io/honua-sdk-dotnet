@@ -141,11 +141,7 @@ internal static class HonuaCli
         CliFiles.WriteAtomically(path, payload, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
-#if NET11_0_OR_GREATER
     private const string TargetFrameworkMoniker = "net11.0";
-#else
-    private const string TargetFrameworkMoniker = "net10.0";
-#endif
 
     private readonly record struct DoctorRunSummary(string Outcome, int EnvelopeCount, bool CapabilityProbe);
 

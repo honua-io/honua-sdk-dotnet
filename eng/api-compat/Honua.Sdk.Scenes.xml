@@ -95,118 +95,6 @@
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_AccessTokenProvider</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_ApiKey</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_ApiKeyProvider</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_AuthenticationAudience</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_AuthenticationDiagnostics</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_AuthenticationScopes</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_BearerToken</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_BearerTokenProvider</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.set_AccessTokenProvider(Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider)</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.set_ApiKey(System.String)</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.set_ApiKeyProvider(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.Task{System.String}})</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.set_AuthenticationAudience(System.String)</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.set_AuthenticationDiagnostics(Honua.Sdk.Abstractions.Authentication.HonuaAuthenticationDiagnosticHandler)</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.set_AuthenticationScopes(System.Collections.Generic.IReadOnlyList{System.String})</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.set_BearerToken(System.String)</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.set_BearerTokenProvider(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.Task{System.String}})</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Honua.Sdk.Scenes.HonuaSceneClientOptions.get_AccessTokenProvider</Target>
     <Left>lib/net11.0/Honua.Sdk.Scenes.dll</Left>
     <Right>lib/net11.0/Honua.Sdk.Scenes.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -319,22 +207,8 @@
   <Suppression>
     <DiagnosticId>CP0007</DiagnosticId>
     <Target>T:Honua.Sdk.Scenes.HonuaSceneClientOptions</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0007</DiagnosticId>
-    <Target>T:Honua.Sdk.Scenes.HonuaSceneClientOptions</Target>
     <Left>lib/net11.0/Honua.Sdk.Scenes.dll</Left>
     <Right>lib/net11.0/Honua.Sdk.Scenes.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0008</DiagnosticId>
-    <Target>T:Honua.Sdk.Scenes.HonuaSceneClientOptions</Target>
-    <Left>lib/net10.0/Honua.Sdk.Scenes.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Scenes.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>

@@ -4,41 +4,6 @@
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Honua.Sdk.Geometry.GrpcGeometryConverter</Target>
-    <Left>lib/net10.0/Honua.Sdk.Geometry.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Geometry.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Honua.Sdk.Geometry.HonuaGrpcCoordinateEncoding</Target>
-    <Left>lib/net10.0/Honua.Sdk.Geometry.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Geometry.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Honua.Sdk.Geometry.HonuaGrpcGeometryReadOptions</Target>
-    <Left>lib/net10.0/Honua.Sdk.Geometry.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Geometry.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions</Target>
-    <Left>lib/net10.0/Honua.Sdk.Geometry.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Geometry.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Honua.Sdk.Geometry.Vector.EsriJsonVectorPayloadReader</Target>
-    <Left>lib/net10.0/Honua.Sdk.Geometry.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Geometry.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Honua.Sdk.Geometry.GrpcGeometryConverter</Target>
     <Left>lib/net11.0/Honua.Sdk.Geometry.dll</Left>
     <Right>lib/net11.0/Honua.Sdk.Geometry.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -62,20 +27,6 @@
     <Target>T:Honua.Sdk.Geometry.HonuaGrpcGeometryWriteOptions</Target>
     <Left>lib/net11.0/Honua.Sdk.Geometry.dll</Left>
     <Right>lib/net11.0/Honua.Sdk.Geometry.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>F:Honua.Sdk.Geometry.FeatureGeometryFormat.EsriJson</Target>
-    <Left>lib/net10.0/Honua.Sdk.Geometry.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Geometry.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>F:Honua.Sdk.Geometry.Vector.VectorPayloadFormat.EsriJson</Target>
-    <Left>lib/net10.0/Honua.Sdk.Geometry.dll</Left>
-    <Right>lib/net10.0/Honua.Sdk.Geometry.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
 </Suppressions>
