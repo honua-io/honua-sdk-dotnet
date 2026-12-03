@@ -283,7 +283,8 @@ class SdkCertificationTests(unittest.TestCase):
             "GetFeaturesAsyncEnumerable": "WfsEnumeration_AdvancesPastTheFirstPage",
         }
         operations = [cell for cell in document["operations"]
-                      if "OgcFeatures" in cell["client"] and cell["operation"] in expected
+                      if cell["client"].endswith((".IHonuaOgcFeaturesClient", ".IHonuaWfsClient"))
+                      and cell["operation"] in expected
                       and (cell["operation"] != "GetFeaturesAsync" or "<TResult>" in cell["id"])]
         self.assertEqual(len(expected), len(operations))
         for cell in operations:

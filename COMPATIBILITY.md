@@ -115,6 +115,15 @@ The following `[Obsolete]` compatibility aliases are active in the `6.x` line
 | `Honua.Sdk.Grpc.Models.QueryRelatedRecordsRequest.OutSr` | `6.1.0` | `QueryRelatedRecordsRequest.OutputCrs` | `7.0.0` (after 2 minors) |
 | `Honua.Sdk.Admin.IHonuaAdminStylesClient` *(doc-deprecated)* | `6.x` | `Honua.Sdk.OgcFeatures.Styles.IHonuaOgcStylesClient` | `7.0.0` (after 2 minors) |
 
+## Contract-Only Preview Surfaces
+
+The following interfaces live in `Honua.Sdk.Abstractions` as host-implemented
+contracts without a built-in Honua Server HTTP/gRPC client implementation yet:
+
+| Contract | Status | Notes |
+|---|---|---|
+| `Honua.Sdk.Abstractions.UtilityNetworks.IHonuaUtilityNetworkTraceClient` | Contract-only preview | No server trace endpoint is shipped yet; applications or host adapters supply concrete implementations. Evaluated for concrete transport or removal in `7.0.0`. |
+
 ## Automated Upgrade Guardrails in CI
 
 Pull request CI (`.github/workflows/ci.yml`) and the release workflow

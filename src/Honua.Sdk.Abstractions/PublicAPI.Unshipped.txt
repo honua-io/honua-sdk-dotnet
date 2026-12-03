@@ -1,1 +1,3 @@
 #nullable enable
+Honua.Sdk.Abstractions.HonuaClientOptionsBase.RetryCount.get -> int
+Honua.Sdk.Abstractions.HonuaClientOptionsBase.RetryCount.set -> void

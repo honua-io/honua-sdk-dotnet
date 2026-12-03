@@ -8,12 +8,15 @@ namespace Honua.Sdk.OgcFeatures.Tests.Fixtures;
 /// </summary>
 internal sealed class MockHttpHandler : HttpMessageHandler
 {
-    private readonly Func<HttpRequestMessage, Task<HttpResponseMessage>> _handler;
+    private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _handler;
 
     public MockHttpHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> handler)
+        => _handler = (req, _) => handler(req);
+
+    public MockHttpHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
         => _handler = handler;
 
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
-        => _handler(request);
+        => _handler(request, cancellationToken);
 }

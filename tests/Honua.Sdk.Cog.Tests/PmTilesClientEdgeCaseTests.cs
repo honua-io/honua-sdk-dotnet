@@ -1,0 +1,261 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Honua.Sdk.Cog.Exceptions;
+using Honua.Sdk.Cog.Extensions;
+using Honua.Sdk.Cog.PmTiles;
+using Honua.Sdk.Cog.PmTiles.Internal;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Honua.Sdk.Cog.Tests;
+
+public sealed class PmTilesClientEdgeCaseTests
+{
+    [Fact]
+    public async Task HeaderParsing_RejectsTruncatedInvalidMagicAndUnsupportedVersion()
+    {
+        var url = new Uri("https://cdn.honua.test/bad.pmtiles");
+
+        using var shortHandler = new CogTestHttpHandler(_ => Task.FromResult(ByteResponse(new byte[32])));
+        using var shortHttp = new HttpClient(shortHandler);
+        await Assert.ThrowsAsync<InvalidDataException>(() => new HonuaPmTilesClient(shortHttp).GetHeaderAsync(url));
+
+        var badMagic = new byte[PmTilesBinaryCodec.HeaderSize];
+        "NOTPMT!"u8.CopyTo(badMagic);
+        using var magicHandler = new CogTestHttpHandler(_ => Task.FromResult(ByteResponse(badMagic)));
+        using var magicHttp = new HttpClient(magicHandler);
+        await Assert.ThrowsAsync<InvalidDataException>(() => new HonuaPmTilesClient(magicHttp).GetHeaderAsync(url));
+
+        var badVersion = new byte[PmTilesBinaryCodec.HeaderSize];
+        "PMTiles"u8.CopyTo(badVersion);
+        badVersion[7] = 2;
+        using var verHandler = new CogTestHttpHandler(_ => Task.FromResult(ByteResponse(badVersion)));
+        using var verHttp = new HttpClient(verHandler);
+        await Assert.ThrowsAsync<InvalidDataException>(() => new HonuaPmTilesClient(verHttp).GetHeaderAsync(url));
+    }
+
+    [Fact]
+    public async Task ZoomOutOfRangeEmptyMetadataAndDecompressFalse_BehaveAsSpecified()
+    {
+        var rawTile = "tile-content"u8.ToArray();
+        var gzippedTile = GzipCompress(rawTile);
+        var archive = BuildArchive(
+            minZoom: 2,
+            maxZoom: 4,
+            z: 2,
+            x: 1,
+            y: 1,
+            encodedTile: gzippedTile,
+            tileCompression: PmTilesCompression.Gzip,
+            metadataJson: string.Empty);
+
+        using var handler = CreateRangeHandler(archive);
+        using var http = new HttpClient(handler);
+        var client = new HonuaPmTilesClient(http);
+        var url = new Uri("https://cdn.honua.test/zoomed.pmtiles");
+
+        Assert.Null(await client.GetTileAsync(url, new PmTilesTileRequest { Z = 1, X = 0, Y = 0 }));
+        Assert.Null(await client.GetTileAsync(url, new PmTilesTileRequest { Z = 5, X = 0, Y = 0 }));
+
+        var metadata = await client.GetMetadataAsync(url);
+        Assert.Equal(JsonValueKind.Object, metadata.ValueKind);
+        Assert.Empty(metadata.EnumerateObject());
+
+        var rawResp = await client.GetTileAsync(url, new PmTilesTileRequest { Z = 2, X = 1, Y = 1, Decompress = false });
+        Assert.NotNull(rawResp);
+        Assert.False(rawResp.IsDecompressed);
+        Assert.Equal(gzippedTile, rawResp.Data);
+    }
+
+    [Fact]
+    public async Task BrotliDecompressionAndOversizedTileBounds_WorkCorrectly()
+    {
+        var rawTile = "brotli-tile-data"u8.ToArray();
+        var brotliTile = BrotliCompress(rawTile);
+        var archive = BuildArchive(0, 4, 0, 0, 0, brotliTile, PmTilesCompression.Brotli, """{"format":"mvt"}""");
+
+        using var handler = CreateRangeHandler(archive);
+        using var http = new HttpClient(handler);
+        var url = new Uri("https://cdn.honua.test/brotli.pmtiles");
+
+        var tile = await new HonuaPmTilesClient(http).GetTileAsync(url, new PmTilesTileRequest { Z = 0, X = 0, Y = 0 });
+        Assert.NotNull(tile);
+        Assert.True(tile.IsDecompressed);
+        Assert.Equal(rawTile, tile.Data);
+
+        var tinyClient = new HonuaPmTilesClient(http, new HonuaPmTilesClientOptions { MaxTileBytes = 4 });
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            tinyClient.GetTileAsync(url, new PmTilesTileRequest { Z = 0, X = 0, Y = 0 }));
+    }
+
+    [Fact]
+    public async Task HttpErrorsCancellationConcurrencyAndDiRetry_BehaveDeterministically()
+    {
+        var url = new Uri("https://cdn.honua.test/err.pmtiles");
+        using var errorHandler = new CogTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden)));
+        using var errorHttp = new HttpClient(errorHandler);
+        var ex = await Assert.ThrowsAsync<HonuaCogException>(() => new HonuaPmTilesClient(errorHttp).GetHeaderAsync(url));
+        Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        using var cancelHandler = new CogTestHttpHandler((_, ct) =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(ByteResponse([]));
+        });
+        using var cancelHttp = new HttpClient(cancelHandler);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new HonuaPmTilesClient(cancelHttp).GetHeaderAsync(url, cts.Token));
+
+        var rawTile = "concurrent-tile"u8.ToArray();
+        var archive = BuildArchive(0, 4, 0, 0, 0, rawTile, PmTilesCompression.None, "{}");
+        var requestCount = 0;
+        using var concurrentHandler = new CogTestHttpHandler(req =>
+        {
+            Interlocked.Increment(ref requestCount);
+            return ServeRange(req, archive);
+        });
+        using var concurrentHttp = new HttpClient(concurrentHandler);
+        var concurrentClient = new HonuaPmTilesClient(concurrentHttp);
+
+        var tiles = await Task.WhenAll(
+            Enumerable.Range(0, 6).Select(_ => concurrentClient.GetTileAsync(url, new PmTilesTileRequest { Z = 0, X = 0, Y = 0 })));
+        Assert.All(tiles, t => Assert.Equal(rawTile, t!.Data));
+
+        var retryAttempts = 0;
+        var services = new ServiceCollection();
+        services.AddHonuaPmTiles(o =>
+        {
+            o.BaseAddress = new Uri("https://cdn.honua.test");
+            o.RetryCount = 1;
+            o.PrimaryHttpMessageHandlerFactory = () => new CogTestHttpHandler(req =>
+            {
+                if (Interlocked.Increment(ref retryAttempts) == 1)
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+                }
+
+                return ServeRange(req, archive);
+            });
+        });
+        using var provider = services.BuildServiceProvider();
+        var header = await provider.GetRequiredService<IHonuaPmTilesClient>().GetHeaderAsync(url);
+        Assert.Equal(3, header.SpecVersion);
+        Assert.Equal(2, retryAttempts);
+    }
+
+    private static HttpResponseMessage ByteResponse(byte[] bytes) => new(HttpStatusCode.OK)
+    {
+        Content = new ByteArrayContent(bytes),
+    };
+
+    private static CogTestHttpHandler CreateRangeHandler(byte[] archive)
+        => new(req => ServeRange(req, archive));
+
+    private static Task<HttpResponseMessage> ServeRange(HttpRequestMessage req, byte[] archive)
+    {
+        if (req.Headers.Range is not { } range)
+        {
+            return Task.FromResult(ByteResponse(archive));
+        }
+
+        var r = range.Ranges.First();
+        var from = (int)(r.From ?? 0);
+        var to = (int)Math.Min(r.To ?? (archive.Length - 1), archive.Length - 1);
+        var partial = new HttpResponseMessage(HttpStatusCode.PartialContent)
+        {
+            Content = new ByteArrayContent(archive[from..(to + 1)]),
+        };
+        partial.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, to, archive.Length);
+        return Task.FromResult(partial);
+    }
+
+    private static byte[] BuildArchive(
+        byte minZoom,
+        byte maxZoom,
+        int z,
+        int x,
+        int y,
+        byte[] encodedTile,
+        PmTilesCompression tileCompression,
+        string metadataJson)
+    {
+        var tileId = PmTilesBinaryCodec.XyzToTileId(z, x, y);
+        using var dir = new MemoryStream();
+        WriteVarint(dir, 1);
+        WriteVarint(dir, tileId);
+        WriteVarint(dir, 1);
+        WriteVarint(dir, (ulong)encodedTile.Length);
+        WriteVarint(dir, 1);
+        var rawDir = dir.ToArray();
+        var rawMeta = Encoding.UTF8.GetBytes(metadataJson);
+
+        var rootOffset = (ulong)PmTilesBinaryCodec.HeaderSize;
+        var metaOffset = rootOffset + (ulong)rawDir.Length;
+        var tileOffset = metaOffset + (ulong)rawMeta.Length;
+
+        var header = new byte[PmTilesBinaryCodec.HeaderSize];
+        "PMTiles"u8.CopyTo(header);
+        header[7] = 3;
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(8), rootOffset);
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(16), (ulong)rawDir.Length);
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(24), metaOffset);
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(32), (ulong)rawMeta.Length);
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(56), tileOffset);
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(64), (ulong)encodedTile.Length);
+        header[96] = 1;
+        header[97] = (byte)PmTilesCompression.None;
+        header[98] = (byte)tileCompression;
+        header[99] = (byte)PmTilesTileType.Mvt;
+        header[100] = minZoom;
+        header[101] = maxZoom;
+
+        using var ms = new MemoryStream();
+        ms.Write(header);
+        ms.Write(rawDir);
+        ms.Write(rawMeta);
+        ms.Write(encodedTile);
+        return ms.ToArray();
+    }
+
+    private static void WriteVarint(Stream stream, ulong value)
+    {
+        while (value >= 0x80)
+        {
+            stream.WriteByte((byte)((value & 0x7F) | 0x80));
+            value >>= 7;
+        }
+
+        stream.WriteByte((byte)value);
+    }
+
+    private static byte[] GzipCompress(byte[] input)
+    {
+        using var ms = new MemoryStream();
+        using (var gzip = new GZipStream(ms, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            gzip.Write(input);
+        }
+
+        return ms.ToArray();
+    }
+
+    private static byte[] BrotliCompress(byte[] input)
+    {
+        using var ms = new MemoryStream();
+        using (var brotli = new BrotliStream(ms, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            brotli.Write(input);
+        }
+
+        return ms.ToArray();
+    }
+}

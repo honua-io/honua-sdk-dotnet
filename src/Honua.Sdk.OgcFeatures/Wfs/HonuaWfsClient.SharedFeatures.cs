@@ -84,12 +84,11 @@ public sealed partial class HonuaWfsClient
             "Use protocol-specific manual paging for larger result sets.");
     }
 
-    /// <summary>Throws <see cref="NotSupportedException"/> because WFS-T transactions are not supported.</summary>
+    /// <summary>Applies provider-neutral feature edits as a WFS-T 2.0 transaction.</summary>
     public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-        throw new NotSupportedException(UnsupportedEditReason);
+        return ApplyWfsEditsAsync(request, cancellationToken);
     }
 
     /// <summary>Throws <see cref="NotSupportedException"/> because WFS does not expose attachments.</summary>
@@ -127,7 +126,6 @@ public sealed partial class HonuaWfsClient
         var capabilities = new HashSet<string>(
             FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Wfs),
             StringComparer.Ordinal);
-        capabilities.Remove(FeatureCapabilities.ApplyEdits);
 
         return FeatureCapabilities.All
             .Where(capabilities.Contains)
@@ -150,7 +148,7 @@ public sealed partial class HonuaWfsClient
             GeometryType = geometryType,
             Extent = ToFeatureBoundingBox(featureType),
             SpatialReference = featureType?.DefaultCrs,
-            EditCapabilities = UnsupportedEditCapabilities,
+            EditCapabilities = WfsEditCapabilities,
             AttachmentCapabilities = UnsupportedAttachmentCapabilities,
         };
     }

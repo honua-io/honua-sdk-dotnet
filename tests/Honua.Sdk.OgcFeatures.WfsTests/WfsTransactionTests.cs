@@ -1,0 +1,257 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net;
+using System.Text.Json;
+using System.Xml.Linq;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.OgcFeatures.Wfs;
+using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
+using Honua.Sdk.OgcFeatures.Wfs.Models;
+using Honua.Sdk.OgcFeatures.WfsTests.Fixtures;
+using Xunit;
+
+namespace Honua.Sdk.OgcFeatures.WfsTests;
+
+public sealed class WfsTransactionTests
+{
+    private const string SuccessResponseXml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:fes="http://www.opengis.net/fes/2.0" version="2.0.0">
+          <wfs:TransactionSummary>
+            <wfs:totalInserted>1</wfs:totalInserted>
+            <wfs:totalUpdated>1</wfs:totalUpdated>
+            <wfs:totalReplaced>0</wfs:totalReplaced>
+            <wfs:totalDeleted>1</wfs:totalDeleted>
+          </wfs:TransactionSummary>
+          <wfs:InsertResults>
+            <wfs:Feature handle="ins-1"><fes:ResourceId rid="parcels.101"/></wfs:Feature>
+          </wfs:InsertResults>
+        </wfs:TransactionResponse>
+        """;
+
+    [Fact]
+    public async Task TransactionAsync_BuildsValidWfs20XmlForInsertUpdateDeleteAndParsesSummary()
+    {
+        string? capturedBody = null;
+        HttpMethod? capturedMethod = null;
+        string? capturedPath = null;
+        var client = TestHelpers.CreateClient(async req =>
+        {
+            capturedMethod = req.Method;
+            capturedPath = req.RequestUri!.PathAndQuery;
+            capturedBody = await req.Content!.ReadAsStringAsync();
+            return TestHelpers.CreateXmlResponse(SuccessResponseXml);
+        });
+
+        using var nameDoc = JsonDocument.Parse("\"North Parcel\"");
+        using var areaDoc = JsonDocument.Parse("1250.5");
+        using var statusDoc = JsonDocument.Parse("\"active\"");
+        using var ptCoords = JsonDocument.Parse("[-122.4, 37.8]");
+        using var polyCoords = JsonDocument.Parse("[[[-122.4,37.8],[-122.3,37.8],[-122.3,37.9],[-122.4,37.8]]]");
+
+        var response = await client.TransactionAsync(new WfsTransactionRequest
+        {
+            SrsName = "EPSG:4326",
+            ReleaseAction = "ALL",
+            Operations =
+            [
+                new WfsInsertOperation
+                {
+                    TypeName = "honua:parcels",
+                    Handle = "ins-1",
+                    Properties = new Dictionary<string, JsonElement>
+                    {
+                        ["name"] = nameDoc.RootElement,
+                        ["area"] = areaDoc.RootElement,
+                    },
+                    Geometry = new GeoJsonGeometry { Type = "Point", Coordinates = ptCoords.RootElement },
+                },
+                new WfsUpdateOperation
+                {
+                    TypeName = "honua:parcels",
+                    Handle = "upd-1",
+                    ResourceId = "parcels.5",
+                    Properties = new Dictionary<string, JsonElement> { ["status"] = statusDoc.RootElement },
+                    Geometry = new GeoJsonGeometry { Type = "Polygon", Coordinates = polyCoords.RootElement },
+                },
+                new WfsDeleteOperation
+                {
+                    TypeName = "honua:parcels",
+                    Handle = "del-1",
+                    ResourceId = "parcels.9",
+                },
+            ],
+        });
+
+        Assert.Equal(HttpMethod.Post, capturedMethod);
+        Assert.Equal("/wfs", capturedPath);
+        Assert.NotNull(capturedBody);
+
+        var doc = XDocument.Parse(capturedBody!);
+        Assert.Equal("Transaction", doc.Root!.Name.LocalName);
+        Assert.Equal("2.0.0", doc.Root.Attribute("version")?.Value);
+        Assert.Equal("ALL", doc.Root.Attribute("releaseAction")?.Value);
+        Assert.Contains("gml:Point", capturedBody, StringComparison.Ordinal);
+        Assert.Contains("-122.4 37.8", capturedBody, StringComparison.Ordinal);
+        Assert.Contains("gml:Polygon", capturedBody, StringComparison.Ordinal);
+        Assert.Contains("parcels.5", capturedBody, StringComparison.Ordinal);
+        Assert.Contains("parcels.9", capturedBody, StringComparison.Ordinal);
+
+        Assert.Equal(1, response.TotalInserted);
+        Assert.Equal(1, response.TotalUpdated);
+        Assert.Equal(1, response.TotalDeleted);
+        var inserted = Assert.Single(response.InsertedFeatures);
+        Assert.Equal("parcels.101", inserted.ResourceId);
+        Assert.Equal("ins-1", inserted.Handle);
+    }
+
+    [Fact]
+    public async Task TransactionAsync_BestEffortPartialCommit_ParsesHonuaOperationResults()
+    {
+        const string partialXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:honua="http://honua.io/wfs" version="2.0.0">
+              <wfs:TransactionSummary>
+                <wfs:totalInserted>1</wfs:totalInserted>
+                <wfs:totalDeleted>0</wfs:totalDeleted>
+              </wfs:TransactionSummary>
+              <wfs:InsertResults>
+                <wfs:Feature handle="add-0"><fes:ResourceId rid="parcels.50"/></wfs:Feature>
+              </wfs:InsertResults>
+              <honua:OperationResults>
+                <honua:OperationResult sequence="0" action="Insert" committed="true" handle="add-0">
+                  <fes:ResourceId rid="parcels.50"/>
+                </honua:OperationResult>
+                <honua:OperationResult sequence="1" action="Delete" committed="false" handle="delete-0">
+                  <honua:Error>Feature not found</honua:Error>
+                </honua:OperationResult>
+                <honua:OperationResult sequence="2" action="Update" committed="unknown" handle="update-0">
+                  <honua:Error>Commit acknowledgement lost</honua:Error>
+                </honua:OperationResult>
+              </honua:OperationResults>
+            </wfs:TransactionResponse>
+            """;
+
+        string? capturedPath = null;
+        string? capturedBody = null;
+        var client = TestHelpers.CreateClient(async req =>
+        {
+            capturedPath = req.RequestUri!.PathAndQuery;
+            capturedBody = await req.Content!.ReadAsStringAsync();
+            return TestHelpers.CreateXmlResponse(partialXml);
+        });
+
+        using var propDoc = JsonDocument.Parse("\"Test\"");
+        var editResponse = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            RollbackOnFailure = false,
+            Adds = [new FeatureEditFeature { Attributes = new Dictionary<string, JsonElement> { ["name"] = propDoc.RootElement } }],
+            Updates = [new FeatureEditFeature { ObjectId = 12, Attributes = new Dictionary<string, JsonElement> { ["name"] = propDoc.RootElement } }],
+            DeleteIds = ["parcels.999"],
+        });
+
+        Assert.Equal("/wfs?rollbackOnFailure=false", capturedPath);
+        Assert.Contains("rollbackOnFailure=\"false\"", capturedBody!, StringComparison.Ordinal);
+        Assert.False(editResponse.Succeeded);
+        Assert.True(Assert.Single(editResponse.AddResults).Succeeded);
+        Assert.Equal("parcels.50", editResponse.AddResults[0].Id);
+        Assert.False(Assert.Single(editResponse.UpdateResults).Succeeded);
+        Assert.Equal("Commit acknowledgement lost", editResponse.UpdateResults[0].Error?.Message);
+        Assert.False(Assert.Single(editResponse.DeleteResults).Succeeded);
+        Assert.Equal("Feature not found", editResponse.DeleteResults[0].Error?.Message);
+    }
+
+    [Fact]
+    public async Task TransactionAsync_SerializesMultiGeometriesAndCustomFilterXml()
+    {
+        string? capturedBody = null;
+        var client = TestHelpers.CreateClient(async req =>
+        {
+            capturedBody = await req.Content!.ReadAsStringAsync();
+            return TestHelpers.CreateXmlResponse(SuccessResponseXml);
+        });
+
+        using var lineCoords = JsonDocument.Parse("[[0,0],[1,1]]");
+        using var mpCoords = JsonDocument.Parse("[[0,0],[2,2]]");
+        using var mlCoords = JsonDocument.Parse("[[[0,0],[1,1]],[[2,2],[3,3]]]");
+        using var mpolyCoords = JsonDocument.Parse("[[[[0,0],[1,0],[1,1],[0,0]]]]");
+
+        await client.TransactionAsync(new WfsTransactionRequest
+        {
+            Operations =
+            [
+                new WfsInsertOperation { TypeName = "lines", Geometry = new GeoJsonGeometry { Type = "LineString", Coordinates = lineCoords.RootElement } },
+                new WfsInsertOperation { TypeName = "pts", Geometry = new GeoJsonGeometry { Type = "MultiPoint", Coordinates = mpCoords.RootElement } },
+                new WfsInsertOperation { TypeName = "mlines", Geometry = new GeoJsonGeometry { Type = "MultiLineString", Coordinates = mlCoords.RootElement } },
+                new WfsInsertOperation { TypeName = "mpolys", Geometry = new GeoJsonGeometry { Type = "MultiPolygon", Coordinates = mpolyCoords.RootElement } },
+                new WfsDeleteOperation
+                {
+                    TypeName = "parcels",
+                    FilterXml = "<fes:Filter xmlns:fes=\"http://www.opengis.net/fes/2.0\"><fes:PropertyIsEqualTo><fes:ValueReference>status</fes:ValueReference><fes:Literal>retired</fes:Literal></fes:PropertyIsEqualTo></fes:Filter>",
+                },
+            ],
+        });
+
+        Assert.Contains("gml:LineString", capturedBody!, StringComparison.Ordinal);
+        Assert.Contains("gml:MultiPoint", capturedBody!, StringComparison.Ordinal);
+        Assert.Contains("gml:MultiCurve", capturedBody!, StringComparison.Ordinal);
+        Assert.Contains("gml:MultiSurface", capturedBody!, StringComparison.Ordinal);
+        Assert.Contains("PropertyIsEqualTo", capturedBody!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SendRawTransactionAsync_AndExceptionReport_WorkAsExpected()
+    {
+        const string rawXml = "<wfs:Transaction xmlns:wfs=\"http://www.opengis.net/wfs/2.0\" service=\"WFS\" version=\"2.0.0\"/>";
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(SuccessResponseXml)));
+        var result = await client.SendRawTransactionAsync(rawXml);
+        Assert.Equal(1, result.TotalInserted);
+
+        const string owsError = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <ows:ExceptionReport xmlns:ows="http://www.opengis.net/ows/1.1" version="2.0.0">
+              <ows:Exception exceptionCode="OperationProcessingFailed" locator="Transaction">
+                <ows:ExceptionText>Constraint violation during insert.</ows:ExceptionText>
+              </ows:Exception>
+            </ows:ExceptionReport>
+            """;
+        var errorClient = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(owsError, HttpStatusCode.BadRequest)));
+        var ex = await Assert.ThrowsAsync<HonuaWfsException>(() => errorClient.SendRawTransactionAsync(rawXml));
+        Assert.Equal("OperationProcessingFailed", ex.ExceptionCode);
+        Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.Validation, ex.FailureReceipt?.Kind);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_RejectsUnsupportedPatchesValidateOnlyAndMissingTypeName()
+    {
+        var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("HTTP should not be invoked."));
+        using var patchDoc = JsonDocument.Parse("""{"name":"x"}""");
+
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+            {
+                Source = new FeatureSource { TypeName = "parcels" },
+                Patches = [new FeatureEditPatch { Id = "parcels.1", Patch = patchDoc.RootElement }],
+            }));
+
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+            {
+                Source = new FeatureSource { TypeName = "parcels" },
+                ValidateOnly = true,
+            }));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+            {
+                Source = new FeatureSource(),
+            }));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.TransactionAsync(new WfsTransactionRequest { Operations = [] }));
+    }
+}

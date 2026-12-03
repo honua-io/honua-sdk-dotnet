@@ -1,1 +1,514 @@
 #nullable enable
+Honua.Sdk.OgcFeatures.Maps.Extensions.OgcMapsServiceCollectionExtensions
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClient
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClient.GetCollectionMapAsync(string! collectionId, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage!>!
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClient.GetConformanceAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance!>!
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClient.GetLandingPageAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage!>!
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClient.GetMapAsync(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage!>!
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClient.HonuaOgcMapsClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions? options = null) -> void
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClient.HonuaOgcMapsClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions!>! options) -> void
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.BasePath.get -> string!
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.BasePath.set -> void
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.HonuaOgcMapsClientOptions() -> void
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.MaxImageBytes.get -> long
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.MaxImageBytes.set -> void
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.MaxMetadataBytes.get -> long
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.MaxMetadataBytes.set -> void
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsException
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsException.HonuaOgcMapsException() -> void
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsException.HonuaOgcMapsException(System.Net.HttpStatusCode statusCode, string! message, string? responseBody = null, Honua.Sdk.Abstractions.HonuaFailureReceipt? failureReceipt = null) -> void
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsException.ResponseBody.get -> string?
+Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsException.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.OgcFeatures.Maps.IHonuaOgcMapsClient
+Honua.Sdk.OgcFeatures.Maps.IHonuaOgcMapsClient.GetCollectionMapAsync(string! collectionId, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage!>!
+Honua.Sdk.OgcFeatures.Maps.IHonuaOgcMapsClient.GetConformanceAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance!>!
+Honua.Sdk.OgcFeatures.Maps.IHonuaOgcMapsClient.GetLandingPageAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage!>!
+Honua.Sdk.OgcFeatures.Maps.IHonuaOgcMapsClient.GetMapAsync(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage!>!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.<Clone>$() -> Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.ContentType.get -> string!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.ContentType.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.Data.get -> byte[]!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.Data.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.Equals(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage? other) -> bool
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.Height.get -> int?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.Height.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.OgcMapImage() -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.Width.get -> int?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.Width.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.<Clone>$() -> Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Bbox.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Bbox.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.BboxCrs.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.BboxCrs.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Collections.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Collections.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Crs.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Crs.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.DateTime.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.DateTime.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Equals(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? other) -> bool
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.ExtraParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.ExtraParameters.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Format.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Format.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Height.get -> int?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Height.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.OgcMapRequest() -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.StyleId.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.StyleId.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Transparent.get -> bool?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Transparent.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Width.get -> int?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Width.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.<Clone>$() -> Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.ConformsTo.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.ConformsTo.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.Equals(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance? other) -> bool
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.OgcMapsConformance() -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.<Clone>$() -> Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.Description.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.Description.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.Equals(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage? other) -> bool
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.Links.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink!>!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.Links.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.OgcMapsLandingPage() -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.Title.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.Title.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.<Clone>$() -> Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Equals(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink? other) -> bool
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Href.get -> string!
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Href.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.OgcMapsLink() -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Rel.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Rel.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Title.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Title.init -> void
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Type.get -> string?
+Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Type.init -> void
+Honua.Sdk.OgcFeatures.OData.Extensions.ODataServiceCollectionExtensions
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.CreateEntityAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.DeleteEntityAsync(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey! key, Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.GetCountAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.GetDeltaAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.GetDeltaByLinkAsync(System.Uri! deltaLink, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.GetEntityAsync(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey! key, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.GetMetadataAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.GetServiceDocumentAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.HonuaODataClient(System.Net.Http.HttpClient! httpClient, Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions? options = null) -> void
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.HonuaODataClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions!>! options) -> void
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.PatchEntityAsync(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey! key, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.QueryEntitiesAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.QueryNextPageAsync(System.Uri! nextLink, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.QueryPagesAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClient.UpdateEntityAsync(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey! key, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!>!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions
+Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.BasePath.get -> string!
+Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.BasePath.set -> void
+Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.HonuaODataClientOptions() -> void
+Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.MaxAutoPages.get -> int
+Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.MaxAutoPages.set -> void
+Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.MaxResponseBytes.get -> long
+Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.MaxResponseBytes.set -> void
+Honua.Sdk.OgcFeatures.OData.HonuaODataException
+Honua.Sdk.OgcFeatures.OData.HonuaODataException.ErrorCode.get -> string?
+Honua.Sdk.OgcFeatures.OData.HonuaODataException.HonuaODataException() -> void
+Honua.Sdk.OgcFeatures.OData.HonuaODataException.HonuaODataException(System.Net.HttpStatusCode statusCode, string! message, string? errorCode = null, string? responseBody = null, Honua.Sdk.Abstractions.HonuaFailureReceipt? failureReceipt = null) -> void
+Honua.Sdk.OgcFeatures.OData.HonuaODataException.ResponseBody.get -> string?
+Honua.Sdk.OgcFeatures.OData.HonuaODataException.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.CreateEntityAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.DeleteEntityAsync(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey! key, Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.GetCountAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.GetDeltaAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.GetDeltaByLinkAsync(System.Uri! deltaLink, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.GetEntityAsync(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey! key, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.GetMetadataAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.GetServiceDocumentAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.PatchEntityAsync(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey! key, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.QueryEntitiesAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.QueryNextPageAsync(System.Uri! nextLink, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.QueryPagesAsync(string! entitySet, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage!>!
+Honua.Sdk.OgcFeatures.OData.IHonuaODataClient.UpdateEntityAsync(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey! key, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!>!
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage!
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.Context.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.Context.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.DeltaLink.get -> System.Uri?
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.DeltaLink.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.Entities.get -> System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement>!
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.Entities.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.NextLink.get -> System.Uri?
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.NextLink.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.ODataDeltaPage() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.RemovedEntities.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity!>!
+Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.RemovedEntities.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.EntitySet.get -> string!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.KeyPredicate.get -> string!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.ODataEntityKey(string! entitySet, string! keyPredicate) -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.Context.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.Context.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.Count.get -> long?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.Count.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.DeltaLink.get -> System.Uri?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.DeltaLink.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.Entities.get -> System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement>!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.Entities.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.NextLink.get -> System.Uri?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.NextLink.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.ODataEntityPage() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.ETag.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.ETag.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.Entity.get -> System.Text.Json.JsonElement?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.Entity.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.Location.get -> System.Uri?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.Location.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.ODataEntityResult() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.StatusCode.get -> System.Net.HttpStatusCode
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.StatusCode.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.Kind.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.Kind.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.Name.get -> string!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.Name.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.ODataEntitySetInfo() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.Url.get -> string!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.Url.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest!
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.ODataEntityWriteRequest() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.Options.get -> Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions?
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.Options.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.Payload.get -> System.Text.Json.JsonElement
+Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.Payload.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions!
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Apply.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Apply.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Compute.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Compute.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Count.get -> bool?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Count.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.DeltaToken.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.DeltaToken.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Expand.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Expand.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.ExtraParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.ExtraParameters.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Filter.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Filter.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.ODataQueryOptions() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.OrderBy.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.OrderBy.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Search.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Search.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Select.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Select.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Skip.get -> int?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Skip.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.SkipToken.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.SkipToken.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Top.get -> int?
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Top.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.TrackChanges.get -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.TrackChanges.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity!
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.Id.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.Id.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.ODataRemovedEntity() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.Raw.get -> System.Text.Json.JsonElement
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.Raw.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.Reason.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.Reason.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument
+Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument!
+Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.Context.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.Context.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.EntitySets.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo!>!
+Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.EntitySets.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.ODataServiceDocument() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.<Clone>$() -> Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions!
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.Equals(Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions? other) -> bool
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.IfMatch.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.IfMatch.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.IfNoneMatch.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.IfNoneMatch.init -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.ODataWriteOptions() -> void
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.Prefer.get -> string?
+Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.Prefer.init -> void
+Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClient.SendRawTransactionAsync(string! transactionXml, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse!>!
+Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClient.TransactionAsync(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse!>!
+Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient
+Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.SendRawTransactionAsync(string! transactionXml, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse!>!
+Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.TransactionAsync(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse!>!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation? other) -> bool
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.FilterXml.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.FilterXml.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.ResourceId.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.ResourceId.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.WfsDeleteOperation() -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation? other) -> bool
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.Geometry.get -> Honua.Sdk.OgcFeatures.Wfs.Models.GeoJsonGeometry?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.Geometry.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.GeometryPropertyName.get -> string!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.GeometryPropertyName.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.Properties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.Properties.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.SrsName.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.SrsName.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.WfsInsertOperation() -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionCommitState
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionCommitState.Committed = 0 -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionCommitState
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionCommitState.Rejected = 1 -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionCommitState
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionCommitState.Unknown = 2 -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionCommitState
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.<Clone>$() -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult? other) -> bool
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.Handle.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.Handle.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.ResourceId.get -> string!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.ResourceId.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.WfsTransactionFeatureResult() -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.Handle.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.Handle.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.TypeName.get -> string!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.TypeName.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.WfsTransactionOperation() -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.WfsTransactionOperation(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation! original) -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.<Clone>$() -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.Action.get -> string!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.Action.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.CommitState.get -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionCommitState
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.CommitState.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt? other) -> bool
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.ErrorMessage.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.ErrorMessage.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.Handle.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.Handle.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.ResourceId.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.ResourceId.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.Sequence.get -> int
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.Sequence.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.WfsTransactionOperationReceipt() -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.<Clone>$() -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest? other) -> bool
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.FeatureNamespacePrefix.get -> string!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.FeatureNamespacePrefix.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.FeatureNamespaceUri.get -> string!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.FeatureNamespaceUri.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.Operations.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation!>!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.Operations.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.ReleaseAction.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.ReleaseAction.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.RollbackOnFailure.get -> bool
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.RollbackOnFailure.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.SrsName.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.SrsName.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.WfsTransactionRequest() -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.<Clone>$() -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse? other) -> bool
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.InsertedFeatures.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult!>!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.InsertedFeatures.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.OperationResults.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt!>!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.OperationResults.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.ReplacedFeatures.get -> System.Collections.Generic.IReadOnlyList<Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult!>!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.ReplacedFeatures.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.TotalDeleted.get -> int
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.TotalDeleted.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.TotalInserted.get -> int
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.TotalInserted.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.TotalReplaced.get -> int
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.TotalReplaced.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.TotalUpdated.get -> int
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.TotalUpdated.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.WfsTransactionResponse() -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation? other) -> bool
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.FilterXml.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.FilterXml.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.Geometry.get -> Honua.Sdk.OgcFeatures.Wfs.Models.GeoJsonGeometry?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.Geometry.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.GeometryPropertyName.get -> string!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.GeometryPropertyName.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.Properties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.Properties.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.ResourceId.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.ResourceId.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.SrsName.get -> string?
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.SrsName.init -> void
+Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.WfsUpdateOperation() -> void
+Microsoft.Extensions.DependencyInjection.HonuaODataServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.HonuaOgcMapsServiceCollectionExtensions
+abstract Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.<Clone>$() -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation!
+const Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.DefaultBasePath = "/ogc/maps" -> string!
+const Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.DefaultMaxImageBytes = 33554432 -> long
+const Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions.DefaultMaxMetadataBytes = 8388608 -> long
+const Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.DefaultBasePath = "/odata" -> string!
+const Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.DefaultMaxAutoPages = 100 -> int
+const Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions.DefaultMaxResponseBytes = 33554432 -> long
+override Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsException.HttpStatus.get -> int?
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.HonuaODataException.FailureReceipt.get -> Honua.Sdk.Abstractions.HonuaFailureReceipt?
+override Honua.Sdk.OgcFeatures.OData.HonuaODataException.HttpStatus.get -> int?
+override Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.ToString() -> string!
+override Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.<Clone>$() -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.<Clone>$() -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.ToString() -> string!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.<Clone>$() -> Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation!
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.Equals(object? obj) -> bool
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.GetHashCode() -> int
+override Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.ToString() -> string!
+override sealed Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation? other) -> bool
+override sealed Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation? other) -> bool
+override sealed Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation? other) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Extensions.OgcMapsServiceCollectionExtensions.AddHonuaOgcMaps(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.operator !=(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage.operator ==(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapImage? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.operator !=(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest.operator ==(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.operator !=(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance.operator ==(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsConformance? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.operator !=(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage.operator ==(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLandingPage? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.operator !=(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink? right) -> bool
+static Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink.operator ==(Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink? left, Honua.Sdk.OgcFeatures.Maps.Models.OgcMapsLink? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Extensions.ODataServiceCollectionExtensions.AddHonuaOData(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage? left, Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage? left, Honua.Sdk.OgcFeatures.OData.Models.ODataDeltaPage? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.ForComposite(string! entitySet, params (string! Name, string! Value)[]! keys) -> Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey!
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.ForFeature(int layerId, long objectId) -> Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey!
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityKey? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityPage? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityResult? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntitySetInfo? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest? left, Honua.Sdk.OgcFeatures.OData.Models.ODataEntityWriteRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? left, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? left, Honua.Sdk.OgcFeatures.OData.Models.ODataQueryOptions? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity? left, Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity? left, Honua.Sdk.OgcFeatures.OData.Models.ODataRemovedEntity? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument? left, Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument? left, Honua.Sdk.OgcFeatures.OData.Models.ODataServiceDocument? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.operator !=(Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions? left, Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions? right) -> bool
+static Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions.operator ==(Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions? left, Honua.Sdk.OgcFeatures.OData.Models.ODataWriteOptions? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.operator !=(Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation.operator ==(Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsDeleteOperation? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.operator !=(Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation.operator ==(Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsInsertOperation? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.operator !=(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult.operator ==(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionFeatureResult? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.operator !=(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.operator ==(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.operator !=(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt.operator ==(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperationReceipt? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.operator !=(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest.operator ==(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionRequest? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.operator !=(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse.operator ==(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionResponse? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.operator !=(Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation? right) -> bool
+static Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation.operator ==(Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation? left, Honua.Sdk.OgcFeatures.Wfs.Models.WfsUpdateOperation? right) -> bool
+static Microsoft.Extensions.DependencyInjection.HonuaODataServiceCollectionExtensions.AddHonuaOData(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaODataServiceCollectionExtensions.AddHonuaOData(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.OgcFeatures.OData.HonuaODataClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaOgcMapsServiceCollectionExtensions.AddHonuaOgcMaps(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.HonuaOgcMapsServiceCollectionExtensions.AddHonuaOgcMaps(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.OgcFeatures.Maps.HonuaOgcMapsClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+virtual Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.EqualityContract.get -> System.Type!
+virtual Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.Equals(Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation? other) -> bool
+virtual Honua.Sdk.OgcFeatures.Wfs.Models.WfsTransactionOperation.PrintMembers(System.Text.StringBuilder! builder) -> bool
