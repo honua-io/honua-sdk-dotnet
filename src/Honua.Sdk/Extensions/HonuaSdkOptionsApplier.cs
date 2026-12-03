@@ -22,7 +22,10 @@ internal static class HonuaSdkOptionsApplier
     }
 
     internal static void Apply(HonuaGrpcClientOptions target, HonuaSdkOptions source)
-        => ApplyAuthenticated(target, source, source.GrpcBaseAddress ?? source.BaseAddress);
+    {
+        ApplyAuthenticated(target, source, source.GrpcBaseAddress ?? source.BaseAddress);
+        target.Transport = source.GrpcTransport;
+    }
 
     internal static void Apply<TOptions>(TOptions target, HonuaSdkOptions source)
         where TOptions : HonuaAuthenticatedClientOptionsBase

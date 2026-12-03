@@ -21,7 +21,6 @@ public sealed partial class HonuaGrpcClient :
     IDisposable,
     IAsyncDisposable
 {
-    private const string FeatureServiceName = "geospatial.v1.FeatureService";
     private const string UnsupportedQueryFacetReason =
         "gRPC FeatureService does not expose time-filter or grouped-statistics having facets yet; " +
         "route these queries through an attachment/query-capable provider (for example GeoServices FeatureServer) " +
@@ -65,34 +64,12 @@ public sealed partial class HonuaGrpcClient :
         ArgumentNullException.ThrowIfNull(options);
 
         var opts = options.Value;
-        var address = HonuaGrpcClientOptions.ParseAndValidateAddress(opts);
-        HonuaGrpcClientOptions.ValidateTimeout(opts.Timeout);
-        HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, address);
-
-        var channelOptions = new GrpcChannelOptions
-        {
-            UnsafeUseInsecureChannelCallCredentials =
-                HonuaGrpcClientSupport.HasCredentials(opts) && HonuaGrpcClientOptions.IsLocalDevelopmentHttp(address),
-            ServiceConfig = HonuaGrpcClientSupport.BuildServiceConfig(
+        _ownedChannel = HonuaGrpcChannelFactory.Create(
+            opts,
+            HonuaGrpcClientSupport.BuildServiceConfig(
                 opts,
-                FeatureServiceName,
-                [
-                    "QueryFeatures",
-                    "DownloadReplicaPage",
-                    "QueryFeaturesStream",
-                    "DescribeService",
-                    "DescribeLayer",
-                    "QueryRelatedRecords",
-                    "ListAttachments",
-                    "GetAttachmentUrl"
-                ])
-        };
-        if (opts.PrimaryHttpMessageHandlerFactory is { } primaryHandlerFactory)
-        {
-            channelOptions.HttpHandler = primaryHandlerFactory();
-        }
-
-        _ownedChannel = GrpcChannel.ForAddress(address, channelOptions);
+                HonuaSharedGrpcChannel.FeatureServiceName,
+                HonuaSharedGrpcChannel.RetryableFeatureMethods));
         _client = new Proto.FeatureService.FeatureServiceClient(_ownedChannel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
     }

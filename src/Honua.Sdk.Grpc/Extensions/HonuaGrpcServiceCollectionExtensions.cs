@@ -35,6 +35,10 @@ public static class HonuaGrpcServiceCollectionExtensions
         return services.AddHonuaGrpc(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadString(
+                configurationSection,
+                nameof(HonuaGrpcClientOptions.Transport),
+                value => options.Transport = HonuaGrpcClientOptions.ParseTransport(value));
             configure?.Invoke(options);
         });
     }

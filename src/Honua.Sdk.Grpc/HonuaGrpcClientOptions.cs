@@ -20,6 +20,20 @@ public sealed class HonuaGrpcClientOptions : Honua.Sdk.Abstractions.HonuaAuthent
     /// </summary>
     public string AcceptedCompressionEncodings { get; set; } = "gzip,identity";
 
+    /// <summary>Wire transport (default <see cref="HonuaGrpcTransport.Automatic"/>: gRPC-Web for HTTPS addresses, native gRPC for HTTP addresses).</summary>
+    public HonuaGrpcTransport Transport { get; set; } = HonuaGrpcTransport.Automatic;
+
+    internal static HonuaGrpcTransport ParseTransport(string value)
+    {
+        if (Enum.TryParse<HonuaGrpcTransport>(value, ignoreCase: true, out var transport) && Enum.IsDefined(transport))
+        {
+            return transport;
+        }
+
+        throw new Honua.Sdk.Abstractions.HonuaConfigurationException(
+            "Honua gRPC Transport must be Automatic, Native or GrpcWeb.");
+    }
+
     internal static Uri ParseAndValidateAddress(HonuaGrpcClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);

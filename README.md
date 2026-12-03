@@ -140,7 +140,7 @@ explains where each value comes from):
 
 ```bash
 export HONUA_URL="http://localhost:8080"        # the server's HTTP address
-export HONUA_GRPC_URL="http://localhost:8081"   # the server's gRPC (HTTP/2 cleartext) address
+export HONUA_GRPC_URL="http://localhost:8081"   # the server's gRPC (HTTP/2 cleartext) address; an HTTPS deployment: its HTTPS URL
 export HONUA_API_KEY="<your-api-key>"           # an admin API key
 export HONUA_SERVICE_ID="<your-service-id>"     # the serviceName of a published layer
 export HONUA_LAYER_ID="<your-layer-id>"         # that layer's layerId (a number)
@@ -159,7 +159,8 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);   // keep per-request logs out of the output
 
 // One call registers every enabled Honua SDK client. Set GrpcBaseAddress when
-// honua-server serves HTTP and gRPC (HTTP/2 cleartext) on separate ports.
+// honua-server serves HTTP and gRPC (HTTP/2 cleartext) on separate ports; an HTTPS
+// deployment uses one URL for both and the SDK reaches it over gRPC-Web.
 // Flip the situational Use* flags to opt in to OgcTiles, Scenes, Spec, Studio,
 // ConsoleShare, Stac, OgcRecords, GeoServices, Routing, or ImageServer (raster).
 builder.Services.AddHonua(o =>

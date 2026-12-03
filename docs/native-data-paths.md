@@ -16,16 +16,27 @@ This follows the founder direction recorded in [ADR-0087](https://github.com/hon
 Start with the [60-second gRPC hello](quickstart.md#60-second-hello-features)
 using `Honua.Sdk.Grpc`. `HonuaGrpcClient` implements feature queries, streaming
 and `ApplyEditsAsync`; use the native gRPC implementation of the shared feature
-abstractions for new read/write applications. Configure HTTPS/TLS and the
-deployment's native gRPC listener for authenticated remote connections; local
-Compose h2c is a development configuration. See [authentication](authentication.md)
-and [feature edits](feature-edits.md).
+abstractions for new read/write applications. Point it at the deployment's HTTPS
+URL for authenticated remote connections; local Compose h2c is a development
+configuration. See [authentication](authentication.md) and
+[feature edits](feature-edits.md).
 
-`Honua.Sdk.Grpc` is **not supported in browser/WASM**; preserve the
-[browser support matrix](browser-wasm-support.md). Browser applications use the
-JavaScript gRPC-Web setup below, or a .NET service with native gRPC behind a
-browser-facing application boundary. Installing the .NET package does not add
-browser gRPC-Web support.
+### gRPC transports
+
+`HonuaGrpcClientOptions.Transport` (or `HonuaSdkOptions.GrpcTransport`) selects the wire
+transport:
+
+| Value | Behaviour |
+| --- | --- |
+| `Automatic` (default) | gRPC-Web for `https` addresses, native gRPC for `http` addresses. |
+| `GrpcWeb` | gRPC-Web over HTTP/1.1 or later. Needed behind an edge that carries only gRPC-Web, which answers native gRPC with HTTP 426. |
+| `Native` | Native gRPC over HTTP/2, such as the server's HTTP/2 cleartext listener (port 8081 in Compose). |
+
+The automatic choice follows the address scheme only; the SDK never switches transport after a
+failed call. The server accepts gRPC-Web on every endpoint, so `https` addresses work whether or
+not HTTP/2 reaches the server. Unary and server-streaming calls (`QueryFeaturesStreamAsync`,
+`QueryPagesAsync`, `ExecutePlanStreamAsync`) work over gRPC-Web. Client and bidirectional
+streaming do not; no SDK call uses them.
 
 ## Browser setup: gRPC-Web
 

@@ -16,7 +16,6 @@ namespace Honua.Sdk.Grpc;
 /// </summary>
 public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposable, IAsyncDisposable
 {
-    private const string ProcessServiceName = "geospatial.v1.ProcessService";
 
     private readonly Proto.ProcessService.ProcessServiceClient _client;
     private readonly GrpcChannel? _ownedChannel;
@@ -31,25 +30,12 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         ArgumentNullException.ThrowIfNull(options);
 
         var opts = options.Value;
-        var address = HonuaGrpcClientOptions.ParseAndValidateAddress(opts);
-        HonuaGrpcClientOptions.ValidateTimeout(opts.Timeout);
-        HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, address);
-
-        var channelOptions = new GrpcChannelOptions
-        {
-            UnsafeUseInsecureChannelCallCredentials =
-                HonuaGrpcClientSupport.HasCredentials(opts) && HonuaGrpcClientOptions.IsLocalDevelopmentHttp(address),
-            ServiceConfig = HonuaGrpcClientSupport.BuildServiceConfig(
+        _ownedChannel = HonuaGrpcChannelFactory.Create(
+            opts,
+            HonuaGrpcClientSupport.BuildServiceConfig(
                 opts,
-                ProcessServiceName,
-                ["ValidatePlan", "DryRunPlan", "GetJob", "GetJobResult"])
-        };
-        if (opts.PrimaryHttpMessageHandlerFactory is { } primaryHandlerFactory)
-        {
-            channelOptions.HttpHandler = primaryHandlerFactory();
-        }
-
-        _ownedChannel = GrpcChannel.ForAddress(address, channelOptions);
+                HonuaSharedGrpcChannel.ProcessServiceName,
+                HonuaSharedGrpcChannel.RetryableProcessMethods));
         _client = new Proto.ProcessService.ProcessServiceClient(_ownedChannel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
     }
