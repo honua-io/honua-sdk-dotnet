@@ -9,15 +9,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.OgcFeatures.Tests;
 
-/// <summary>
-/// With the default resilience pipeline
-/// enabled, <see cref="HttpClient.Timeout"/> is infinite and the standard attempt
-/// timeout ends when response headers arrive. A stalled body — buffered by
-/// <see cref="HttpCompletionOption.ResponseContentRead"/> or streamed after
-/// <see cref="HttpCompletionOption.ResponseHeadersRead"/> — must still be cancelled
-/// by the per-attempt budget (<c>HonuaResilienceTimeouts.AttemptTimeout</c>, 45% of
-/// <c>Timeout</c>; 45 seconds when <c>Timeout</c> keeps its 100 second default).
-/// </summary>
+// With the default resilience pipeline
+// enabled, Timeout is infinite and the standard attempt
+// timeout ends when response headers arrive. A stalled body — buffered by
+// ResponseContentRead or streamed after
+// ResponseHeadersRead — must still be cancelled
+// by the per-attempt budget (HonuaResilienceTimeouts.AttemptTimeout, 45% of
+// Timeout; 45 seconds when Timeout keeps its 100 second default).
 public sealed class ResponseBodyTimeoutTests
 {
     // One second overall budget => ~450 ms per attempt. The hang bound is several

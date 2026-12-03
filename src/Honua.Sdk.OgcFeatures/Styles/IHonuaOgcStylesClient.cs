@@ -5,12 +5,7 @@ using Honua.Sdk.OgcFeatures.Styles.Models;
 
 namespace Honua.Sdk.OgcFeatures.Styles;
 
-/// <summary>
-/// Client for the Honua OGC API - Styles surface (<c>/ogc/styles</c>), keyed by
-/// <c>styleId</c>. This is the canonical styles client; the
-/// per-layer admin styles client (<c>IHonuaAdminStylesClient</c>) keyed by
-/// <c>layerId</c> remains a back-compat alias for editing a layer's default style.
-/// </summary>
+/// <summary>Canonical client for the Honua OGC API - Styles surface (<c>/ogc/styles</c>), keyed by <c>styleId</c>.</summary>
 public interface IHonuaOgcStylesClient
 {
     /// <summary>

@@ -10,13 +10,11 @@ using Honua.Sdk.Admin.Tests.Fixtures;
 
 namespace Honua.Sdk.Admin.Tests;
 
-/// <summary>
-/// Tests for the typed GeoServices/migration import lifecycle client. Response fixtures are
-/// raw JSON strings written to match the server's actual wire contracts
-/// (<c>GeoservicesImportEndpoints</c>, <c>MigrationBatchEndpoints</c>, <c>MigrationRunAdminEndpoints</c>
-/// in honua-server) field-for-field, not a serialize/deserialize round trip of the SDK's own model, so
-/// a field-name or shape regression in the SDK model is caught.
-/// </summary>
+// Tests for the typed GeoServices/migration import lifecycle client. Response fixtures are
+// raw JSON strings written to match the server's actual wire contracts
+// (GeoservicesImportEndpoints, MigrationBatchEndpoints, MigrationRunAdminEndpoints
+// in honua-server) field-for-field, not a serialize/deserialize round trip of the SDK's own model, so
+// a field-name or shape regression in the SDK model is caught.
 public sealed class MigrationImportLifecycleTests
 {
     [Fact]

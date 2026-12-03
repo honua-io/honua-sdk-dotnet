@@ -7,12 +7,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.OgcFeatures.Tests;
 
-/// <summary>
-/// Registering and using a client with the
-/// SDK's default options (retry enabled, 100 s timeout) must not throw
-/// <c>OptionsValidationException</c> when the standard resilience pipeline is
-/// built on first use.
-/// </summary>
+// Registering and using a client with the
+// SDK's default options (retry enabled, 100 s timeout) must not throw
+// OptionsValidationException when the standard resilience pipeline is
+// built on first use.
 public sealed class DefaultResilienceTests
 {
     private static IServiceProvider BuildDefaultProvider(HttpStatusCode responseStatus)

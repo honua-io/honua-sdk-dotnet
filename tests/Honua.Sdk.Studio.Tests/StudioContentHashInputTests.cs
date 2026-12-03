@@ -8,11 +8,9 @@ using Honua.Sdk.Studio.Content;
 
 namespace Honua.Sdk.Studio.Tests;
 
-/// <summary>
-/// The canonical content-hash input and the final publication URL
-/// are optional, additive response fields: they deserialize when present,
-/// stay null when a server omits them, and the input recomputes the reported content hash.
-/// </summary>
+// The canonical content-hash input and the final publication URL
+// are optional, additive response fields: they deserialize when present,
+// stay null when a server omits them, and the input recomputes the reported content hash.
 public sealed class StudioContentHashInputTests
 {
     private const string AbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";

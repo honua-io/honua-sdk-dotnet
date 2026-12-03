@@ -7,20 +7,16 @@ using Honua.Sdk.OgcFeatures.Wfs.Models;
 
 namespace Honua.Sdk.Conformance.Tests;
 
-/// <summary>
-/// Live conformance tier: drives the canonical <c>geospatial-grpc</c> fixture
-/// workflows through the real SDK protocol clients (gRPC, GeoServices
-/// FeatureServer, WFS, OGC API Features) against a pinned, Testcontainers-managed
-/// <c>honua-server:nightly</c>, and asserts the responses round-trip into the
-/// SDK models without contract drift.
-/// <para>
-/// This layer catches a server-side
-/// projection/shape change that the schema tier cannot see because it never
-/// reaches the live server. Assertions tied to already-tracked nightly gaps are
-/// marked known-expected-failing (see <see cref="LiveConformanceFactAttribute"/>
-/// and <see cref="ConformanceKnownGaps"/>); any other drift fails the gate.
-/// </para>
-/// </summary>
+// Live conformance tier: drives the canonical geospatial-grpc fixture
+// workflows through the real SDK protocol clients (gRPC, GeoServices
+// FeatureServer, WFS, OGC API Features) against a pinned, Testcontainers-managed
+// honua-server:nightly, and asserts the responses round-trip into the
+// SDK models without contract drift.
+// This layer catches a server-side
+// projection/shape change that the schema tier cannot see because it never
+// reaches the live server. Assertions tied to already-tracked nightly gaps are
+// marked known-expected-failing (see LiveConformanceFactAttribute
+// and ConformanceKnownGaps); any other drift fails the gate.
 [Collection(LiveConformanceCollection.Name)]
 [Trait("Category", "Conformance")]
 public sealed class LiveConformanceTests(LiveConformanceFixture fixture)

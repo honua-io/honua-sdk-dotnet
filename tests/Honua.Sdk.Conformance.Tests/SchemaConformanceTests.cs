@@ -5,21 +5,17 @@ using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Conformance.Tests;
 
-/// <summary>
-/// Schema-level conformance: round-trips the shared <c>geospatial-grpc</c>
-/// canonical FeatureService fixtures through the SDK's pinned generated gRPC
-/// client (<c>Geospatial.V1.*</c>) and its public converter
-/// (<see cref="HonuaGrpcProtoConverter"/>).
-/// <para>
-/// This is the mechanism that catches the class of contract drift that matters
-/// at the SDK boundary: a renamed or removed field, a changed type, or a
-/// dropped enum value makes the canonical JSON either fail to parse into the
-/// generated message or lose data when converted to the SDK model, so the
-/// assertion fails. It maps each fixture 1:1 to a <c>geospatial.v1</c> message
-/// and needs no running server, so it runs in the normal CI matrix and as the
-/// schema half of the live conformance job.
-/// </para>
-/// </summary>
+// Schema-level conformance: round-trips the shared geospatial-grpc
+// canonical FeatureService fixtures through the SDK's pinned generated gRPC
+// client (Geospatial.V1.*) and its public converter
+// (HonuaGrpcProtoConverter).
+// This is the mechanism that catches the class of contract drift that matters
+// at the SDK boundary: a renamed or removed field, a changed type, or a
+// dropped enum value makes the canonical JSON either fail to parse into the
+// generated message or lose data when converted to the SDK model, so the
+// assertion fails. It maps each fixture 1:1 to a geospatial.v1 message
+// and needs no running server, so it runs in the normal CI matrix and as the
+// schema half of the live conformance job.
 [Trait("Category", "Conformance")]
 public sealed class SchemaConformanceTests
 {

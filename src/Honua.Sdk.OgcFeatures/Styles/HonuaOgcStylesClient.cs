@@ -12,10 +12,7 @@ using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.OgcFeatures.Styles;
 
-/// <summary>
-/// HTTP client implementation for the Honua OGC API - Styles surface keyed by
-/// <c>styleId</c>.
-/// </summary>
+/// <summary>HTTP client for the Honua OGC API - Styles surface keyed by <c>styleId</c>.</summary>
 public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
 {
     private const string BasePath = "/ogc/styles";
