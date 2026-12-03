@@ -10,6 +10,8 @@ namespace Honua.Sdk.Grpc;
 /// </summary>
 public sealed class HonuaGrpcClientOptions : Honua.Sdk.Abstractions.HonuaAuthenticatedClientOptionsBase
 {
+    private const int ServerDefaultMaxMessageSize = 16 * 1024 * 1024;
+
     /// <summary>
     /// Enables gRPC compression negotiation for responses.
     /// </summary>
@@ -23,6 +25,9 @@ public sealed class HonuaGrpcClientOptions : Honua.Sdk.Abstractions.HonuaAuthent
     /// <summary>Wire transport (default <see cref="HonuaGrpcTransport.Automatic"/>: gRPC-Web for HTTPS addresses, native gRPC for HTTP addresses).</summary>
     public HonuaGrpcTransport Transport { get; set; } = HonuaGrpcTransport.Automatic;
 
+    /// <summary>Largest response message accepted, in bytes (default 16 MiB, the server's default send limit); <c>null</c> removes the limit.</summary>
+    public int? MaxReceiveMessageSize { get; set; } = ServerDefaultMaxMessageSize;
+
     internal static HonuaGrpcTransport ParseTransport(string value)
     {
         if (Enum.TryParse<HonuaGrpcTransport>(value, ignoreCase: true, out var transport) && Enum.IsDefined(transport))
@@ -32,6 +37,15 @@ public sealed class HonuaGrpcClientOptions : Honua.Sdk.Abstractions.HonuaAuthent
 
         throw new Honua.Sdk.Abstractions.HonuaConfigurationException(
             "Honua gRPC Transport must be Automatic, Native or GrpcWeb.");
+    }
+
+    internal static void ValidateMaxReceiveMessageSize(int? maxReceiveMessageSize)
+    {
+        if (maxReceiveMessageSize is <= 0)
+        {
+            throw new Honua.Sdk.Abstractions.HonuaConfigurationException(
+                "Honua gRPC MaxReceiveMessageSize must be positive, or null for no limit.");
+        }
     }
 
     internal static Uri ParseAndValidateAddress(HonuaGrpcClientOptions options)

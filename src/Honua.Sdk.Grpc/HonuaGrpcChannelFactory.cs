@@ -15,6 +15,7 @@ internal static class HonuaGrpcChannelFactory
     {
         var address = HonuaGrpcClientOptions.ParseAndValidateAddress(options);
         HonuaGrpcClientOptions.ValidateTimeout(options.Timeout);
+        HonuaGrpcClientOptions.ValidateMaxReceiveMessageSize(options.MaxReceiveMessageSize);
         HonuaGrpcClientSupport.ValidateAuthenticationTransport(options, address);
 
         return GrpcChannel.ForAddress(address, new GrpcChannelOptions
@@ -22,6 +23,7 @@ internal static class HonuaGrpcChannelFactory
             UnsafeUseInsecureChannelCallCredentials =
                 HonuaGrpcClientSupport.HasCredentials(options) && HonuaGrpcClientOptions.IsLocalDevelopmentHttp(address),
             ServiceConfig = serviceConfig,
+            MaxReceiveMessageSize = options.MaxReceiveMessageSize,
             HttpHandler = CreateHttpHandler(options, address),
         });
     }

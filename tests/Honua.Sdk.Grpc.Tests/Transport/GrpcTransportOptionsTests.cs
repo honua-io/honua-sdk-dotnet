@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Grpc.Core;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Grpc.Extensions;
 using Microsoft.Extensions.Configuration;
@@ -42,13 +43,46 @@ public sealed class GrpcTransportOptionsTests(InProcessGrpcServerFixture server)
     }
 
     [Fact]
-    public void AddHonuaGrpc_FromConfiguration_BindsTransport()
+    public async Task MaxReceiveMessageSize_RejectsLargerResponsesWithResourceExhausted()
+    {
+        var options = new HonuaGrpcClientOptions
+        {
+            BaseAddress = server.NativeAddress,
+            EnableRetry = false,
+            MaxReceiveMessageSize = 1024 * 1024,
+        };
+        using var client = new HonuaGrpcClient(Options.Create(options));
+
+        var exception = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.QueryFeaturesAsync(
+            new Models.QueryFeaturesRequest
+            {
+                ServiceId = "parcels",
+                LayerId = 0,
+                Where = FakeFeatureService.PayloadBytesFilter(2 * 1024 * 1024),
+            }));
+
+        Assert.Equal(StatusCode.ResourceExhausted, exception.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void MaxReceiveMessageSize_MustBePositive(int size)
+    {
+        var options = new HonuaGrpcClientOptions { BaseAddress = new Uri("https://honua.example.com"), MaxReceiveMessageSize = size };
+
+        Assert.Throws<HonuaConfigurationException>(() => new HonuaGrpcClient(Options.Create(options)));
+    }
+
+    [Fact]
+    public void AddHonuaGrpc_FromConfiguration_BindsTransportAndReceiveLimit()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Grpc:BaseAddress"] = "https://honua.example.com",
                 ["Grpc:Transport"] = "grpcweb",
+                ["Grpc:MaxReceiveMessageSize"] = "33554432",
             })
             .Build();
         var services = new ServiceCollection();
@@ -58,6 +92,7 @@ public sealed class GrpcTransportOptionsTests(InProcessGrpcServerFixture server)
         var options = provider.GetRequiredService<IOptions<HonuaGrpcClientOptions>>().Value;
 
         Assert.Equal(HonuaGrpcTransport.GrpcWeb, options.Transport);
+        Assert.Equal(32 * 1024 * 1024, options.MaxReceiveMessageSize);
     }
 
     [Fact]

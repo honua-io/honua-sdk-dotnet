@@ -39,6 +39,10 @@ public static class HonuaGrpcServiceCollectionExtensions
                 configurationSection,
                 nameof(HonuaGrpcClientOptions.Transport),
                 value => options.Transport = HonuaGrpcClientOptions.ParseTransport(value));
+            HonuaOptionsRegistration.TryReadInt(
+                configurationSection,
+                nameof(HonuaGrpcClientOptions.MaxReceiveMessageSize),
+                value => options.MaxReceiveMessageSize = value);
             configure?.Invoke(options);
         });
     }

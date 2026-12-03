@@ -38,6 +38,10 @@ not HTTP/2 reaches the server. Unary and server-streaming calls (`QueryFeaturesS
 `QueryPagesAsync`, `ExecutePlanStreamAsync`) work over gRPC-Web. Client and bidirectional
 streaming do not; no SDK call uses them.
 
+Responses up to 16 MiB are accepted by default, matching the server's default send limit
+(`Grpc:MaxSendMessageSize`). If the server raises that limit, raise
+`HonuaGrpcClientOptions.MaxReceiveMessageSize` to match, or set it to `null` for no limit.
+
 ## Browser setup: gRPC-Web
 
 Browsers use gRPC-Web rather than a native HTTP/2 gRPC channel. The JavaScript

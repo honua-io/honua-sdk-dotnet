@@ -11,6 +11,8 @@ namespace Honua.Sdk.Grpc.Tests.Transport;
 public sealed class GrpcTransportReachabilityTests(InProcessGrpcServerFixture server)
     : IClassFixture<InProcessGrpcServerFixture>
 {
+    private const int SixMegabytes = 6 * 1024 * 1024;
+
     [Fact]
     public async Task DefaultOptions_HttpsEndpointCarryingOnlyGrpcWeb_QueryFeaturesSucceeds()
     {
@@ -40,6 +42,21 @@ public sealed class GrpcTransportReachabilityTests(InProcessGrpcServerFixture se
 
         Assert.Equal(FakeFeatureService.StreamPageCount, pages.Count);
         Assert.False(pages[^1].HasMoreResults);
+    }
+
+    [Theory]
+    [InlineData("https")]
+    [InlineData("http")]
+    public async Task DefaultOptions_ResponseAboveFourMegabytes_IsReceived(string scheme)
+    {
+        var address = scheme == Uri.UriSchemeHttps ? server.GrpcWebOnlyAddress : server.NativeAddress;
+        using var client = new HonuaGrpcClient(Options.Create(OptionsFor(address)));
+
+        var response = await client.QueryFeaturesAsync(
+            LayerQuery(FakeFeatureService.PayloadBytesFilter(SixMegabytes)));
+
+        var payload = Assert.Single(response.Features).Attributes[FakeFeatureService.PayloadField];
+        Assert.Equal(SixMegabytes, Assert.IsType<string>(payload).Length);
     }
 
     private HonuaGrpcClientOptions OptionsFor(Uri address) => new()
