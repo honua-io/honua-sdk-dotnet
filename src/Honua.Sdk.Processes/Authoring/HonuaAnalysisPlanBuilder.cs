@@ -27,8 +27,6 @@ public sealed class HonuaAnalysisPlanBuilder
     }
 
     /// <summary>Sets the spec/process version recorded on the plan.</summary>
-    /// <param name="specVersion">Spec version.</param>
-    /// <returns>The same builder.</returns>
     public HonuaAnalysisPlanBuilder WithSpecVersion(string specVersion)
     {
         _specVersion = specVersion;
@@ -36,8 +34,6 @@ public sealed class HonuaAnalysisPlanBuilder
     }
 
     /// <summary>Sets the workflow family, for example <c>analyze</c>.</summary>
-    /// <param name="workflowFamily">Workflow family.</param>
-    /// <returns>The same builder.</returns>
     public HonuaAnalysisPlanBuilder WithWorkflowFamily(string workflowFamily)
     {
         _workflowFamily = workflowFamily;
@@ -45,8 +41,6 @@ public sealed class HonuaAnalysisPlanBuilder
     }
 
     /// <summary>Declares the desired output artifact kinds for the plan.</summary>
-    /// <param name="outputs">Output artifact kind identifiers.</param>
-    /// <returns>The same builder.</returns>
     public HonuaAnalysisPlanBuilder WithOutputs(params string[] outputs)
     {
         ArgumentNullException.ThrowIfNull(outputs);
@@ -57,10 +51,6 @@ public sealed class HonuaAnalysisPlanBuilder
     /// <summary>
     /// Adds a geoprocessing step invoking a concrete process.
     /// </summary>
-    /// <param name="stepId">Unique step identifier.</param>
-    /// <param name="processId">Concrete process id, for example <c>geometry.buffer</c>.</param>
-    /// <param name="configure">Optional step configuration.</param>
-    /// <returns>The same builder.</returns>
     public HonuaAnalysisPlanBuilder AddGeoprocessStep(
         string stepId,
         string processId,
@@ -78,10 +68,6 @@ public sealed class HonuaAnalysisPlanBuilder
     /// Adds a step of an arbitrary kind, for example <c>queryFeatures</c>, <c>aggregate</c>,
     /// <c>renderMap</c>, or <c>export</c>.
     /// </summary>
-    /// <param name="stepId">Unique step identifier.</param>
-    /// <param name="kind">Step kind.</param>
-    /// <param name="configure">Optional step configuration.</param>
-    /// <returns>The same builder.</returns>
     public HonuaAnalysisPlanBuilder AddStep(
         string stepId,
         string kind,
@@ -103,7 +89,6 @@ public sealed class HonuaAnalysisPlanBuilder
     /// <summary>
     /// Builds the immutable analysis plan after validating step references.
     /// </summary>
-    /// <returns>The authored analysis plan.</returns>
     public HonuaAnalysisPlan Build()
     {
         ValidateDependencies();
@@ -122,7 +107,6 @@ public sealed class HonuaAnalysisPlanBuilder
     /// <see cref="IHonuaProcessesClient.SubmitJobAsync(string, HonuaProcessExecuteRequest, System.Threading.CancellationToken)"/>
     /// against the canonical <c>honua-geoprocessing</c> process.
     /// </summary>
-    /// <returns>The execute request.</returns>
     public HonuaProcessExecuteRequest BuildExecuteRequest() => new()
     {
         Inputs = HonuaProcessExecuteInputs.FromPlan(Build())
@@ -167,8 +151,6 @@ public sealed class HonuaPlanStepBuilder
     }
 
     /// <summary>Sets the concrete process id this step invokes.</summary>
-    /// <param name="processId">Process id.</param>
-    /// <returns>The same builder.</returns>
     public HonuaPlanStepBuilder WithProcessId(string processId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(processId);
@@ -177,9 +159,6 @@ public sealed class HonuaPlanStepBuilder
     }
 
     /// <summary>Sets a single step input.</summary>
-    /// <param name="name">Input name.</param>
-    /// <param name="value">Input value.</param>
-    /// <returns>The same builder.</returns>
     public HonuaPlanStepBuilder WithInput(string name, string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -188,9 +167,6 @@ public sealed class HonuaPlanStepBuilder
     }
 
     /// <summary>Sets a single step input from any formattable value using invariant culture.</summary>
-    /// <param name="name">Input name.</param>
-    /// <param name="value">Input value.</param>
-    /// <returns>The same builder.</returns>
     public HonuaPlanStepBuilder WithInput(string name, IFormattable value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -200,8 +176,6 @@ public sealed class HonuaPlanStepBuilder
     }
 
     /// <summary>Declares a dependency on another step.</summary>
-    /// <param name="stepIds">Step ids this step depends on.</param>
-    /// <returns>The same builder.</returns>
     public HonuaPlanStepBuilder DependsOn(params string[] stepIds)
     {
         ArgumentNullException.ThrowIfNull(stepIds);

@@ -20,9 +20,6 @@ public static class GeoServicesGeometryConverter
     /// <summary>
     /// Reads a GeoServices JSON geometry from a JSON element.
     /// </summary>
-    /// <param name="geometry">The GeoServices geometry object.</param>
-    /// <param name="geometryFactory">Optional factory used to construct the geometry.</param>
-    /// <returns>The parsed geometry.</returns>
     public static NetTopologySuite.Geometries.Geometry ReadGeometry(
         JsonElement geometry,
         GeometryFactory? geometryFactory = null)
@@ -91,9 +88,6 @@ public static class GeoServicesGeometryConverter
     /// <summary>
     /// Writes a geometry as a GeoServices JSON element.
     /// </summary>
-    /// <param name="geometry">The geometry to write.</param>
-    /// <param name="spatialReference">Optional spatial reference to emit on the wire object.</param>
-    /// <returns>The GeoServices geometry object.</returns>
     public static JsonElement WriteGeometry(
         NetTopologySuite.Geometries.Geometry geometry,
         HonuaSpatialReference? spatialReference = null)
@@ -113,9 +107,6 @@ public static class GeoServicesGeometryConverter
     /// <summary>
     /// Writes a geometry as a GeoServices JSON string.
     /// </summary>
-    /// <param name="geometry">The geometry to write.</param>
-    /// <param name="spatialReference">Optional spatial reference to emit on the wire object.</param>
-    /// <returns>The GeoServices geometry object.</returns>
     public static string WriteGeometryString(
         NetTopologySuite.Geometries.Geometry geometry,
         HonuaSpatialReference? spatialReference = null)

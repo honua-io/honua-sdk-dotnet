@@ -13,8 +13,6 @@ public static class GeometryText
     /// <summary>
     /// Reads a Well-Known Text geometry.
     /// </summary>
-    /// <param name="wkt">The WKT payload.</param>
-    /// <returns>The parsed geometry.</returns>
     public static NetTopologySuite.Geometries.Geometry ReadWkt(string wkt)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(wkt);
@@ -25,8 +23,6 @@ public static class GeometryText
     /// <summary>
     /// Writes a geometry as Well-Known Text.
     /// </summary>
-    /// <param name="geometry">The geometry to write.</param>
-    /// <returns>The WKT payload.</returns>
     public static string WriteWkt(NetTopologySuite.Geometries.Geometry geometry)
     {
         ArgumentNullException.ThrowIfNull(geometry);
@@ -37,8 +33,6 @@ public static class GeometryText
     /// <summary>
     /// Reads a Well-Known Binary geometry.
     /// </summary>
-    /// <param name="wkb">The WKB payload.</param>
-    /// <returns>The parsed geometry.</returns>
     public static NetTopologySuite.Geometries.Geometry ReadWkb(byte[] wkb)
     {
         ArgumentNullException.ThrowIfNull(wkb);
@@ -49,10 +43,6 @@ public static class GeometryText
     /// <summary>
     /// Writes a geometry as Well-Known Binary.
     /// </summary>
-    /// <param name="geometry">The geometry to write.</param>
-    /// <param name="byteOrder">The byte order to use.</param>
-    /// <param name="includeSrid">Whether to include the geometry SRID in the WKB payload.</param>
-    /// <returns>The WKB payload.</returns>
     public static byte[] WriteWkb(
         NetTopologySuite.Geometries.Geometry geometry,
         ByteOrder byteOrder = ByteOrder.LittleEndian,

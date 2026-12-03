@@ -68,20 +68,13 @@ for entry in "${entries[@]}"; do
   # Prereleases still publish to GitHub Packages only, which is why that feed
   # keeps a section in INSTALL.md - but it is not what these commands should be.
   if [[ "${is_tool}" == "true" ]]; then
-    # Tool packages ship an executable, not a referenceable library API, so
-    # they carry no PublicAPI approval files and install via `dotnet tool`.
+    # Tool packages ship an executable and install via `dotnet tool`.
     tool_install="dotnet tool install --global ${package_id}"
     grep -Fxq "${tool_install}" "${ROOT}/README.md" \
       || fail "README.md tool install command is missing ${package_id}."
     grep -Fxq "${tool_install}" "${ROOT}/INSTALL.md" \
       || fail "INSTALL.md tool install command is missing ${package_id}."
   else
-    if [[ ! -f "${package_dir}/PublicAPI.Shipped.txt" ]]; then
-      fail "${package_id} is missing PublicAPI.Shipped.txt."
-    fi
-    if [[ ! -f "${package_dir}/PublicAPI.Unshipped.txt" ]]; then
-      fail "${package_id} is missing PublicAPI.Unshipped.txt."
-    fi
     grep -Fxq "dotnet add package ${package_id}" "${ROOT}/README.md" \
       || fail "README.md install commands are missing ${package_id}."
     grep -Fxq "dotnet add package ${package_id}" "${ROOT}/INSTALL.md" \

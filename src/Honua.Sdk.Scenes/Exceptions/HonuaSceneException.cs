@@ -21,7 +21,6 @@ public sealed class HonuaSceneException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSceneException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaSceneException(string message)
         : this(HttpStatusCode.InternalServerError, message)
     {
@@ -30,8 +29,6 @@ public sealed class HonuaSceneException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSceneException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaSceneException(string message, Exception innerException)
         : this(HttpStatusCode.InternalServerError, message, null, innerException)
     {
@@ -66,9 +63,6 @@ public sealed class HonuaSceneException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSceneException"/> class.
     /// </summary>
-    /// <param name="statusCode">HTTP status code returned by the server.</param>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="responseBody">The raw response body, if available.</param>
     public HonuaSceneException(HttpStatusCode statusCode, string message, string? responseBody = null)
         : base(message)
     {
@@ -80,10 +74,6 @@ public sealed class HonuaSceneException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSceneException"/> class with an inner exception.
     /// </summary>
-    /// <param name="statusCode">HTTP status code returned by the server.</param>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="responseBody">The raw response body, if available.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaSceneException(
         HttpStatusCode statusCode,
         string message,

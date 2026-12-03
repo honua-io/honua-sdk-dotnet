@@ -98,18 +98,15 @@ public sealed partial class HonuaOgcFeaturesClient
         return new StringContent(json, Encoding.UTF8, "application/merge-patch+json");
     }
 
-    internal static void EnsureSuccess(HttpResponseMessage response, string body)
+    internal static void EnsureSuccess(HttpResponseMessage response, string body, string fallbackMessage = "OGC Features request failed")
     {
-        if (response.IsSuccessStatusCode)
+        if (!response.IsSuccessStatusCode)
         {
-            return;
+            var failure = HttpProblemResponse.Describe(response, body, HttpProblemResponse.ReasonOr(response, fallbackMessage));
+            throw new HonuaOgcFeaturesException(
+                failure.StatusCode, failure.Message, failure.Body, failure.Problem?.Type, failure.Problem?.Title, failure.Problem?.Detail)
+                .WithFailureReceipt(failure.Receipt);
         }
-
-        var message = HonuaProblemDetailsParser.ResolveMessage(
-            body, response.ReasonPhrase ?? "OGC Features request failed", out var problem);
-        throw new HonuaOgcFeaturesException(
-            response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
-            .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 
     private void ValidateNextLinkOrigin(string nextUrl)

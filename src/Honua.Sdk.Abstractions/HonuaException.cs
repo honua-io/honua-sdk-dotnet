@@ -64,7 +64,6 @@ public abstract class HonuaException : Exception
     /// <summary>
     /// Creates a new <see cref="HonuaException"/> with the specified message.
     /// </summary>
-    /// <param name="message">Human-readable description of the failure.</param>
     protected HonuaException(string? message) : base(message)
     {
     }
@@ -72,8 +71,6 @@ public abstract class HonuaException : Exception
     /// <summary>
     /// Creates a new <see cref="HonuaException"/> with the specified message and inner exception.
     /// </summary>
-    /// <param name="message">Human-readable description of the failure.</param>
-    /// <param name="innerException">The underlying transport, parsing, or domain error.</param>
     protected HonuaException(string? message, Exception? innerException) : base(message, innerException)
     {
     }

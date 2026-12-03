@@ -10,11 +10,6 @@ namespace Honua.Sdk.Admin.Geocoding;
 /// <summary>
 /// A single geocode result returned from a forward geocode operation.
 /// </summary>
-/// <param name="Address">The matched address string.</param>
-/// <param name="Latitude">The latitude (Y) of the matched location.</param>
-/// <param name="Longitude">The longitude (X) of the matched location.</param>
-/// <param name="Score">A confidence score for the match (0–100).</param>
-/// <param name="Attributes">Additional attributes returned by the geocoding service.</param>
 public sealed record GeocodeResult(
     string Address,
     double Latitude,
@@ -25,10 +20,6 @@ public sealed record GeocodeResult(
 /// <summary>
 /// The result of a reverse geocode operation.
 /// </summary>
-/// <param name="Address">The matched address string.</param>
-/// <param name="Latitude">The latitude (Y) of the matched location.</param>
-/// <param name="Longitude">The longitude (X) of the matched location.</param>
-/// <param name="Attributes">Additional address attributes returned by the geocoding service.</param>
 public sealed record ReverseGeocodeResult(
     string Address,
     double Latitude,
@@ -38,9 +29,6 @@ public sealed record ReverseGeocodeResult(
 /// <summary>
 /// A suggestion returned from the suggest/autocomplete endpoint.
 /// </summary>
-/// <param name="Text">The suggestion display text.</param>
-/// <param name="MagicKey">An opaque key that can be passed back to forward geocode for faster lookup.</param>
-/// <param name="IsCollection">Whether the suggestion represents a collection of results.</param>
 public sealed record GeocodeSuggestion(
     string Text,
     string MagicKey,
@@ -49,9 +37,6 @@ public sealed record GeocodeSuggestion(
 /// <summary>
 /// A point used to bias geocode and suggestion results.
 /// </summary>
-/// <param name="X">X coordinate, typically longitude for WGS84 inputs.</param>
-/// <param name="Y">Y coordinate, typically latitude for WGS84 inputs.</param>
-/// <param name="SpatialReferenceWkid">Optional spatial reference WKID for non-WGS84 coordinates.</param>
 public sealed record GeocodePoint(
     double X,
     double Y,
@@ -60,11 +45,6 @@ public sealed record GeocodePoint(
 /// <summary>
 /// A rectangular search extent used to constrain geocode and suggestion results.
 /// </summary>
-/// <param name="XMin">Minimum X coordinate.</param>
-/// <param name="YMin">Minimum Y coordinate.</param>
-/// <param name="XMax">Maximum X coordinate.</param>
-/// <param name="YMax">Maximum Y coordinate.</param>
-/// <param name="SpatialReferenceWkid">Optional spatial reference WKID for non-WGS84 coordinates.</param>
 public sealed record GeocodeExtent(
     double XMin,
     double YMin,
@@ -75,12 +55,6 @@ public sealed record GeocodeExtent(
 /// <summary>
 /// Per-input batch geocode result with partial-failure metadata.
 /// </summary>
-/// <param name="InputId">One-based input record identifier sent to the service.</param>
-/// <param name="InputAddress">Original input address.</param>
-/// <param name="Status">Provider status code when returned, such as M for matched or U for unmatched.</param>
-/// <param name="Result">Geocode result for matched inputs, or null for partial failures.</param>
-/// <param name="ErrorMessage">Failure message for unmatched or missing inputs.</param>
-/// <param name="Attributes">Provider attributes returned for the batch row.</param>
 public sealed record BatchGeocodeResult(
     int InputId,
     string InputAddress,

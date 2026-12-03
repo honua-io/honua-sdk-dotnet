@@ -6,38 +6,11 @@ using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures.Styles.Models;
 
-// Resolves TODO(#184) — relationship to Geospatial.Grpc StyleRef / StyleEncoding
-// (geospatial.v1, available from Geospatial.Grpc 0.1.0-alpha.2):
-//
-// These types intentionally stay separate from the generated proto messages and
-// the OgcFeatures package does NOT take a direct dependency on Geospatial.Grpc:
-//
-//   * Layering. OgcFeatures is the REST-over-HttpClient surface and ships to
-//     browser/WASM consumers that avoid the gRPC/proto stack. While
-//     Honua.Sdk.Geometry temporarily retains a transitive Geospatial.Grpc
-//     reference through the 5.x line for binary compatibility (scheduled for
-//     removal in 6.0.0; see docs/architecture.md), OgcFeatures must not couple
-//     its public REST DTOs to Geospatial.Grpc / Google.Protobuf so dropping
-//     that transitive reference in 6.0.0 remains clean.
-//   * Different wire shapes. The OGC API - Styles responses below are
-//     link-driven (HATEOAS) projections: a styles list / metadata document plus
-//     `links` that enumerate the available stylesheet encodings. StyleRef is a
-//     self-contained, encoding-list-centric message (an `encodings` collection
-//     of inline/stored bodies, no links). They model the same logical style at
-//     two different layers, so neither is a drop-in for the other.
-//   * No gRPC style surface exists in this SDK yet. There is currently no
-//     gRPC client that exposes StyleRef, so there is nothing in this repo for a
-//     REST DTO to be deduped against; StyleRef is consumed only inside
-//     Honua.Sdk.Grpc (the transport package that exposes the generated protocol
-//     client). Honua.Sdk.Geometry retains its legacy gRPC converter dependency
-//     through the 5.x line for binary compatibility (scheduled for removal in
-//     6.0.0); see docs/architecture.md.
-//
-// The one concept the two layers genuinely share is the *encoding identifier*
-// vocabulary. To keep that aligned without coupling packages, the
-// <see cref="OgcStyleEncoding"/> members below map 1:1 onto the canonical
-// StyleEncoding.encoding values defined by geospatial.v1.StyleEncoding
-// (`mapbox-style`, `sld-1.0.0`, `sld-1.1.0`); see
+// These REST DTOs stay separate from Geospatial.Grpc StyleRef/StyleEncoding: OgcFeatures
+// ships to browser/WASM consumers without the gRPC stack, and OGC API - Styles responses
+// are link-driven projections rather than StyleRef's inline encoding list. The shared
+// concept is the encoding identifier; <see cref="OgcStyleEncoding"/> maps 1:1 onto
+// geospatial.v1.StyleEncoding values through
 // <see cref="OgcStyleEncodingExtensions.ToCanonicalEncodingId"/>.
 
 /// <summary>
@@ -159,8 +132,6 @@ public static class OgcStyleEncodingExtensions
     /// (<c>geospatial.v1.StyleEncoding.encoding</c>). This keeps the REST and
     /// gRPC layers using one encoding vocabulary without coupling the packages.
     /// </summary>
-    /// <param name="encoding">The REST stylesheet encoding.</param>
-    /// <returns>The canonical <c>StyleEncoding.encoding</c> identifier.</returns>
     public static string ToCanonicalEncodingId(this OgcStyleEncoding encoding) => encoding switch
     {
         OgcStyleEncoding.MapboxStyle => MapboxStyleEncodingId,

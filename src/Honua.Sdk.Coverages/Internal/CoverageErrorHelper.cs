@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions.Raster;
 using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.Coverages.Wcs.Parsing;
@@ -61,6 +62,27 @@ internal static class CoverageErrorHelper
         };
 
         return new HonuaRasterBudgetException(response.StatusCode, message, details);
+    }
+
+    public static void EnsureSuccess(HttpResponseMessage response, string body, string fallbackMessage)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var failure = HttpProblemResponse.Describe(response, body, HttpProblemResponse.ReasonOr(response, fallbackMessage));
+        throw new HonuaCoveragesException(
+            failure.StatusCode,
+            failure.Message,
+            new HonuaCoveragesErrorDetails
+            {
+                ResponseBody = body,
+                ProblemType = failure.Problem?.Type,
+                ProblemTitle = failure.Problem?.Title,
+                ProblemDetail = failure.Problem?.Detail,
+                FailureReceipt = failure.Receipt,
+            });
     }
 
     public static HonuaRasterBudgetDetails ResolveBudgetDetails(

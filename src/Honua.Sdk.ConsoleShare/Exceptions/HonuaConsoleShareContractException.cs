@@ -22,7 +22,6 @@ public sealed class HonuaConsoleShareContractException : Honua.Sdk.Abstractions.
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareContractException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaConsoleShareContractException(string message)
         : this(message, operation: null)
     {
@@ -31,8 +30,6 @@ public sealed class HonuaConsoleShareContractException : Honua.Sdk.Abstractions.
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareContractException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaConsoleShareContractException(string message, Exception innerException)
         : base(message, innerException)
     {
@@ -56,9 +53,6 @@ public sealed class HonuaConsoleShareContractException : Honua.Sdk.Abstractions.
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareContractException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="operation">The operation that produced the malformed response.</param>
-    /// <param name="responseBody">The raw response body, if available.</param>
     public HonuaConsoleShareContractException(string message, string? operation, string? responseBody = null)
         : base(message)
     {
@@ -69,10 +63,6 @@ public sealed class HonuaConsoleShareContractException : Honua.Sdk.Abstractions.
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareContractException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="operation">The operation that produced the malformed response.</param>
-    /// <param name="responseBody">The raw response body, if available.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaConsoleShareContractException(string message, string? operation, string? responseBody, Exception innerException)
         : base(message, innerException)
     {

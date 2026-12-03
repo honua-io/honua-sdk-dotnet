@@ -123,8 +123,6 @@ public sealed class HonuaOAuthClientCredentialsTokenProvider : IHonuaAccessToken
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOAuthClientCredentialsTokenProvider"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client used to call the token endpoint.</param>
-    /// <param name="options">Provider options.</param>
     public HonuaOAuthClientCredentialsTokenProvider(
         HttpClient httpClient,
         HonuaOAuthClientCredentialsTokenProviderOptions options)
@@ -190,8 +188,6 @@ public sealed class HonuaOAuthAuthorizationCodeTokenProvider : IHonuaAccessToken
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOAuthAuthorizationCodeTokenProvider"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client used to call the token endpoint.</param>
-    /// <param name="options">Provider options.</param>
     public HonuaOAuthAuthorizationCodeTokenProvider(
         HttpClient httpClient,
         HonuaOAuthAuthorizationCodeTokenProviderOptions options)

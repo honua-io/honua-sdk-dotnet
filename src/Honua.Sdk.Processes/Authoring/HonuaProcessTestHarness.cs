@@ -20,10 +20,6 @@ public sealed class HonuaProcessTestHarness
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaProcessTestHarness"/> class.
     /// </summary>
-    /// <param name="executor">The executor under test.</param>
-    /// <param name="definition">
-    /// Optional process definition. When supplied, required-input validation runs before execution.
-    /// </param>
     public HonuaProcessTestHarness(IHonuaProcessExecutor executor, HonuaProcessDefinition? definition = null)
     {
         ArgumentNullException.ThrowIfNull(executor);
@@ -42,10 +38,6 @@ public sealed class HonuaProcessTestHarness
     /// <summary>
     /// Runs the executor against the supplied parameters.
     /// </summary>
-    /// <param name="parameters">Flattened string parameters.</param>
-    /// <param name="jobId">Optional job id; a deterministic test id is used when omitted.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The captured run, including the terminal result.</returns>
     public async Task<HonuaProcessHarnessRun> RunAsync(
         IReadOnlyDictionary<string, string> parameters,
         string? jobId = null,
@@ -83,10 +75,6 @@ public sealed class HonuaProcessTestHarness
     /// <summary>
     /// Runs the executor against inputs taken from an authored analysis-plan step.
     /// </summary>
-    /// <param name="step">The plan step supplying the inputs.</param>
-    /// <param name="jobId">Optional job id.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The captured run.</returns>
     public Task<HonuaProcessHarnessRun> RunAsync(
         HonuaPlanStep step,
         string? jobId = null,
@@ -189,7 +177,6 @@ public sealed record HonuaProcessHarnessRun
     /// <summary>
     /// Renders a single-line summary suitable for test diagnostics.
     /// </summary>
-    /// <returns>A diagnostic summary.</returns>
     public override string ToString()
         => string.Create(
             CultureInfo.InvariantCulture,

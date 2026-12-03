@@ -20,13 +20,6 @@ public static class FormValidator
     /// Validates every visible field in a form, including each captured row of a
     /// repeatable section.
     /// </summary>
-    /// <param name="form">Form definition.</param>
-    /// <param name="record">Record values to validate.</param>
-    /// <returns>
-    /// Validation result with field-level errors. Errors raised inside a
-    /// repeatable section are reported with a field id of the form
-    /// <c>sectionId[index].fieldId</c>.
-    /// </returns>
     public static FormValidationResult Validate(FormDefinition form, FieldRecord record)
     {
         ArgumentNullException.ThrowIfNull(form);
@@ -399,7 +392,6 @@ public sealed class FormValidationResult
     /// <summary>
     /// Initializes a validation result.
     /// </summary>
-    /// <param name="errors">Validation errors.</param>
     public FormValidationResult(IReadOnlyList<FormValidationError> errors)
     {
         Errors = errors;
@@ -415,6 +407,4 @@ public sealed class FormValidationResult
 /// <summary>
 /// Field-level validation error.
 /// </summary>
-/// <param name="FieldId">Field identifier.</param>
-/// <param name="Message">Validation message.</param>
 public sealed record FormValidationError(string FieldId, string Message);

@@ -7,7 +7,6 @@ using System.Text;
 using Honua.Sdk.Abstractions.Studio;
 using Honua.Sdk.Studio.Exceptions;
 using Honua.Sdk.Studio.Extensions;
-using Honua.Sdk.Studio.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.Studio.Tests;

@@ -65,8 +65,6 @@ public sealed record OfflineSourceDescriptor
     public string? LastSyncToken { get; init; }
 
     /// <summary>Creates a provider-neutral query request for the source.</summary>
-    /// <param name="lastSyncToken">Last sync token selected for this pull.</param>
-    /// <returns>A bounded feature query request.</returns>
     public FeatureQueryRequest ToQueryRequest(string? lastSyncToken = null)
     {
         _ = lastSyncToken;

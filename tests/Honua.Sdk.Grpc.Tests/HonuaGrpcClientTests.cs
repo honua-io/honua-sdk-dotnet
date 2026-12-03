@@ -207,7 +207,7 @@ public class HonuaGrpcClientTests
             Source = new FeatureSource { ServiceId = "test-svc", LayerId = 0 },
             Filter = "status = 'open'",
             FilterLanguage = FeatureFilterLanguage.SqlWhere,
-            ObjectIds = [42],
+            Ids = [42],
             Fields = ["name"],
             IncludeGeometry = false,
             Offset = 5,

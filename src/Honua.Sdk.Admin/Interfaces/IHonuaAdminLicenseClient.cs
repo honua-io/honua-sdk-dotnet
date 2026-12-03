@@ -13,22 +13,15 @@ public interface IHonuaAdminLicenseClient
     /// <summary>
     /// Gets the active license status.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The active license status.</returns>
     Task<LicenseStatusResponse> GetLicenseStatusAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets active license entitlements.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The active license entitlements.</returns>
     Task<IReadOnlyList<LicenseEntitlement>> GetLicenseEntitlementsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Uploads a replacement license file.
     /// </summary>
-    /// <param name="bytes">License file bytes.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The refreshed license status.</returns>
     Task<LicenseStatusResponse> UploadLicenseAsync(byte[] bytes, CancellationToken cancellationToken = default);
 }

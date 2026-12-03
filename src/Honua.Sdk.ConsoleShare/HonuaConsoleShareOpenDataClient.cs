@@ -30,7 +30,6 @@ public sealed class HonuaConsoleShareOpenDataClient : IHonuaConsoleShareOpenData
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareOpenDataClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and auth handlers.</param>
     public HonuaConsoleShareOpenDataClient(HttpClient httpClient)
     {
         _http = httpClient;

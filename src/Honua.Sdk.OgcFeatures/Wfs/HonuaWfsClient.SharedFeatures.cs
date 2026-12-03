@@ -297,8 +297,8 @@ public sealed partial class HonuaWfsClient
             return string.Join(",", request.FeatureIds);
         }
 
-        return request.ObjectIds is { Count: > 0 }
-            ? string.Join(",", request.ObjectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)))
+        return request.Ids is { Count: > 0 }
+            ? string.Join(",", request.Ids.Select(id => id.ToString(CultureInfo.InvariantCulture)))
             : null;
     }
 

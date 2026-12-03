@@ -1,3 +1,0 @@
-#nullable enable
-static Microsoft.Extensions.DependencyInjection.HonuaAIServiceCollectionExtensions.AddHonuaMcpClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationSection! configurationSection, System.Action<Honua.Sdk.AI.Mcp.HonuaMcpClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.HonuaAIServiceCollectionExtensions.AddHonuaMcpClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Uri! baseAddress, System.Action<Honua.Sdk.AI.Mcp.HonuaMcpClientOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

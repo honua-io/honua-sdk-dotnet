@@ -23,8 +23,6 @@ public sealed class HonuaImageServerClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaImageServerClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and authentication handlers.</param>
-    /// <param name="options">GeoServices options.</param>
     [ActivatorUtilitiesConstructor]
     public HonuaImageServerClient(HttpClient httpClient, IOptions<HonuaGeoServicesClientOptions> options)
         : this(httpClient)
@@ -36,7 +34,6 @@ public sealed class HonuaImageServerClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaImageServerClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and authentication handlers.</param>
     public HonuaImageServerClient(HttpClient httpClient)
     {
         _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
@@ -45,9 +42,6 @@ public sealed class HonuaImageServerClient
     /// <summary>
     /// Gets the ImageServer service metadata (<c>GET .../ImageServer?f=json</c>).
     /// </summary>
-    /// <param name="serviceId">The ImageServer service id.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Parsed image-service metadata.</returns>
     public async Task<ImageServerMetadata> GetServiceMetadataAsync(
         string serviceId, CancellationToken cancellationToken = default)
     {
@@ -81,9 +75,6 @@ public sealed class HonuaImageServerClient
     /// Exports a raster image (<c>POST .../ImageServer/exportImage</c> with <c>f=image</c>).
     /// The returned <see cref="ExportImageResult"/> owns the response stream; dispose it when done.
     /// </summary>
-    /// <param name="request">Export parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The raster image result.</returns>
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
@@ -146,9 +137,6 @@ public sealed class HonuaImageServerClient
     /// Exports image metadata (<c>POST .../ImageServer/exportImage</c> with <c>f=json</c>):
     /// returns the href and extent rather than the raster bytes.
     /// </summary>
-    /// <param name="request">Export parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Export metadata (href, size, extent, scale).</returns>
     public async Task<ExportImageMetadata> ExportImageMetadataAsync(
         ExportImageRequest request, CancellationToken cancellationToken = default)
     {
@@ -175,10 +163,6 @@ public sealed class HonuaImageServerClient
     /// (<c>POST .../ImageServer/computeStatisticsHistograms</c> with <c>f=json</c>).
     /// Returns the raw GeoServices statistics/histograms JSON payload.
     /// </summary>
-    /// <param name="serviceId">The ImageServer service id.</param>
-    /// <param name="parameters">Form parameters (geometry, mosaicRule, pixelSize, etc.).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Parsed statistics/histograms JSON document; the caller owns and disposes it.</returns>
     public async Task<JsonDocument> ComputeStatisticsHistogramsAsync(
         string serviceId,
         IEnumerable<(string Key, string? Value)> parameters,
@@ -194,9 +178,6 @@ public sealed class HonuaImageServerClient
     /// <summary>
     /// Identifies the pixel value at a point (<c>GET .../ImageServer/identify</c>).
     /// </summary>
-    /// <param name="request">Identify parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The identify result.</returns>
     public async Task<IdentifyImageResult> IdentifyAsync(
         IdentifyImageRequest request, CancellationToken cancellationToken = default)
     {

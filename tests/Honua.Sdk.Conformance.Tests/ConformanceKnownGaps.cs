@@ -11,13 +11,13 @@ namespace Honua.Sdk.Conformance.Tests;
 /// </summary>
 public static class ConformanceKnownGaps
 {
-    /// <summary>Temporal field query / round-trip (honua-server#1166).</summary>
+    /// <summary>Temporal field query / round-trip.</summary>
     public const string Temporal = "honua-server#1166";
 
-    /// <summary>Replica / offline sync surface (honua-server#1167).</summary>
+    /// <summary>Replica / offline sync surface.</summary>
     public const string Replica = "honua-server#1167";
 
-    /// <summary>Analysis list / estimate (honua-server#1237).</summary>
+    /// <summary>Analysis list / estimate.</summary>
     public const string AnalysisListEstimate = "honua-server#1237";
 
     /// <summary>

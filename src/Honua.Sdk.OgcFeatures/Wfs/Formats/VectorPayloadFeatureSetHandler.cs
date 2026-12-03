@@ -13,7 +13,6 @@ public sealed class VectorPayloadFeatureSetHandler : IWfsOutputFormatHandler<Vec
     /// <summary>
     /// Initializes a new instance of the <see cref="VectorPayloadFeatureSetHandler"/> class.
     /// </summary>
-    /// <param name="format">Shared vector payload format to request and parse.</param>
     public VectorPayloadFeatureSetHandler(VectorPayloadFormat format = VectorPayloadFormat.GeoJson)
     {
         Format = format;

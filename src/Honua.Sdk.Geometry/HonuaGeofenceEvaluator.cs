@@ -256,8 +256,6 @@ public sealed class HonuaGeofenceEvaluator
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaGeofenceEvaluator"/> class.
     /// </summary>
-    /// <param name="definitions">Geofence definitions to evaluate.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
     public HonuaGeofenceEvaluator(
         IEnumerable<HonuaGeofenceDefinition> definitions,
         PlanarGeometryAnalysisOptions? options = null)
@@ -275,9 +273,6 @@ public sealed class HonuaGeofenceEvaluator
     /// <summary>
     /// Evaluates one position against every geofence.
     /// </summary>
-    /// <param name="position">Position to evaluate.</param>
-    /// <param name="state">Optional transition state. When omitted, transitions are <see cref="HonuaGeofenceTransition.None"/>.</param>
-    /// <returns>Evaluation results for each geofence.</returns>
     public IReadOnlyList<HonuaGeofenceEvaluation> Evaluate(
         HonuaGeofencePosition position,
         HonuaGeofenceEvaluationState? state = null)
@@ -315,9 +310,6 @@ public sealed class HonuaGeofenceEvaluator
     /// <summary>
     /// Evaluates a sequence of positions using a shared transition state.
     /// </summary>
-    /// <param name="positions">Position sequence.</param>
-    /// <param name="state">Optional state object. A new state is created when omitted.</param>
-    /// <returns>Evaluation results in position order.</returns>
     public IEnumerable<HonuaGeofenceEvaluation> Evaluate(
         IEnumerable<HonuaGeofencePosition> positions,
         HonuaGeofenceEvaluationState? state = null)
@@ -337,10 +329,6 @@ public sealed class HonuaGeofenceEvaluator
     /// <summary>
     /// Evaluates an asynchronous position stream using a shared transition state.
     /// </summary>
-    /// <param name="positions">Asynchronous position stream.</param>
-    /// <param name="state">Optional state object. A new state is created when omitted.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Evaluation results in stream order.</returns>
     public async IAsyncEnumerable<HonuaGeofenceEvaluation> EvaluateAsync(
         IAsyncEnumerable<HonuaGeofencePosition> positions,
         HonuaGeofenceEvaluationState? state = null,
@@ -361,14 +349,6 @@ public sealed class HonuaGeofenceEvaluator
     /// <summary>
     /// Evaluates normalized feature stream events using a shared transition state and sequence rejection.
     /// </summary>
-    /// <param name="featureEvents">Feature stream events to evaluate.</param>
-    /// <param name="positionSelector">Maps accepted feature stream events to position samples. Return <see langword="null"/> to skip an event.</param>
-    /// <param name="state">Optional state object. A new state is created when omitted.</param>
-    /// <param name="sequenceProcessor">
-    /// Optional stream sequence processor. A new processor is created when omitted so duplicate and stale events are rejected by default.
-    /// </param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Evaluation results in accepted stream-event order.</returns>
     public async IAsyncEnumerable<HonuaGeofenceEvaluation> EvaluateFeatureStreamAsync(
         IAsyncEnumerable<FeatureStreamEvent> featureEvents,
         Func<FeatureStreamEvent, HonuaGeofencePosition?> positionSelector,
@@ -410,9 +390,6 @@ public sealed class HonuaGeofenceEvaluator
     /// <summary>
     /// Creates a position sample from a point feature stream event.
     /// </summary>
-    /// <param name="featureEvent">Feature stream event carrying point geometry.</param>
-    /// <param name="geometryFactory">Optional geometry factory used when the stream geometry omits a spatial reference.</param>
-    /// <returns>A position sample, or <see langword="null"/> when the event does not carry position geometry.</returns>
     public static HonuaGeofencePosition? CreatePositionFromFeatureEvent(
         FeatureStreamEvent featureEvent,
         GeometryFactory? geometryFactory = null)

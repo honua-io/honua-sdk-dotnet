@@ -16,8 +16,6 @@ internal static class HonuaProcessSchemaFactory
     /// <summary>
     /// Builds the JSON Schema fragment for an input parameter value type.
     /// </summary>
-    /// <param name="valueType">The parameter value type.</param>
-    /// <returns>The schema fragment.</returns>
     public static HonuaProcessIoSchema ForValueType(HonuaProcessParameterValueType valueType) => valueType switch
     {
         HonuaProcessParameterValueType.Text => new HonuaProcessIoSchema { Type = "string" },
@@ -34,8 +32,6 @@ internal static class HonuaProcessSchemaFactory
     /// <summary>
     /// Builds the JSON Schema fragment for an output artifact kind.
     /// </summary>
-    /// <param name="artifactKind">The artifact kind.</param>
-    /// <returns>The schema fragment.</returns>
     public static HonuaProcessIoSchema ForArtifactKind(HonuaProcessArtifactKind artifactKind) => artifactKind switch
     {
         HonuaProcessArtifactKind.Scalar => new HonuaProcessIoSchema { Type = "string" },

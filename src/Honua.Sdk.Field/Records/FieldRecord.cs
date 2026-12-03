@@ -180,9 +180,6 @@ public sealed record FieldGpsTrackReference
 /// <summary>
 /// Geographic point captured with a field record.
 /// </summary>
-/// <param name="Latitude">Latitude in decimal degrees.</param>
-/// <param name="Longitude">Longitude in decimal degrees.</param>
-/// <param name="AccuracyMeters">Horizontal accuracy in meters.</param>
 public sealed record FieldGeoPoint(double Latitude, double Longitude, double? AccuracyMeters = null);
 
 /// <summary>

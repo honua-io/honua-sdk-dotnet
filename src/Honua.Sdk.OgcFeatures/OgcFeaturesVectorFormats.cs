@@ -18,8 +18,6 @@ public static class OgcFeaturesVectorFormats
     /// <summary>
     /// Converts a shared vector format to the OGC API Features format value.
     /// </summary>
-    /// <param name="format">Shared vector payload format.</param>
-    /// <returns>The OGC API Features format value.</returns>
     public static OgcFeaturesFormat ToOgcFeaturesFormat(VectorPayloadFormat format) => format switch
     {
         VectorPayloadFormat.GeoJson => OgcFeaturesFormat.GeoJson,
@@ -33,8 +31,6 @@ public static class OgcFeaturesVectorFormats
     /// <summary>
     /// Resolves an OGC API Features item format to the shared vector payload reader format.
     /// </summary>
-    /// <param name="format">OGC API Features format value.</param>
-    /// <returns>The shared vector payload format.</returns>
     public static VectorPayloadFormat FromOgcFeaturesFormat(OgcFeaturesFormat? format) => format switch
     {
         null or OgcFeaturesFormat.GeoJson or OgcFeaturesFormat.Json => VectorPayloadFormat.GeoJson,

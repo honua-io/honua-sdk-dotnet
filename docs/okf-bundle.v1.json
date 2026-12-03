@@ -44,10 +44,6 @@
       "why": "The SDK-side Testcontainers suite, skipped by default. Describes this repository's own tests rather than anything a consumer calls."
     },
     {
-      "path": "docs/public-api-approval.md",
-      "why": "The checked-in public-API approval files every shipped project carries and how to update them. A contributor workflow enforced by an analyzer."
-    },
-    {
       "path": "docs/capability-coverage.md",
       "why": "Prose around contracts/sdk-coverage.v1.json, this SDK's producer snapshot for honua-server's cross-product capability matrix. Generated evidence feeding another repository's gate, the same reason honua-server excludes docs/gis."
     },

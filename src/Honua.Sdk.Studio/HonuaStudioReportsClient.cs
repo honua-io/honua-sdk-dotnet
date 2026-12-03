@@ -23,7 +23,6 @@ public sealed class HonuaStudioReportsClient : IHonuaStudioReportsClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioReportsClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and auth handlers.</param>
     public HonuaStudioReportsClient(HttpClient httpClient)
     {
         _http = httpClient;

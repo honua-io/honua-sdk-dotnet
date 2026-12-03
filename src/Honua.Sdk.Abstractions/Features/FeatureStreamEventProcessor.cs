@@ -49,8 +49,6 @@ public sealed class FeatureStreamEventProcessor
     /// <summary>
     /// Applies sequence tracking to a normalized feature stream event.
     /// </summary>
-    /// <param name="featureEvent">Event to evaluate.</param>
-    /// <returns>Processing decision and the current cursor state.</returns>
     public FeatureStreamEventProcessResult Process(FeatureStreamEvent featureEvent)
     {
         ArgumentNullException.ThrowIfNull(featureEvent);

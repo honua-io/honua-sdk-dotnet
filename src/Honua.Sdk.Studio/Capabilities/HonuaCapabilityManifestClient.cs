@@ -16,7 +16,6 @@ public sealed class HonuaCapabilityManifestClient : IHonuaCapabilityManifestClie
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaCapabilityManifestClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and auth handlers.</param>
     public HonuaCapabilityManifestClient(HttpClient httpClient)
     {
         _http = httpClient;

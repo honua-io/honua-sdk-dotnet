@@ -1,11 +1,9 @@
 name: Conformance Gate
 
 # Runs the shared geospatial-grpc conformance fixtures against a pinned
-# honua-server:nightly image and fails on contract drift. This is the
-# honua-sdk-dotnet child (#181) of the Compatibility Train epic
-# (geospatial-grpc#18). Fixtures are consumed from geospatial-grpc via the
-# mechanism delivered in geospatial-grpc#19 (conformance/fetch-fixtures.sh),
-# never copied into this repo. Pins live in conformance/PINS.md.
+# honua-server:nightly image and fails on contract drift. Fixtures are
+# consumed from geospatial-grpc through conformance/fetch-fixtures.sh, never
+# copied into this repo. Pins live in conformance/PINS.md.
 
 on:
   workflow_dispatch:
@@ -40,7 +38,7 @@ env:
   # The historical image sha256:d7a45c87 inserts honua.services.max_record_count,
   # which its migrations do not create, so that seed has to land before startup.
   # Every later image, including the pinned 199bce77 candidate, migrates first.
-  # Pre-seeding those trips the schema floor and /healthz/ready stays 503 (#339).
+  # Pre-seeding those trips the schema floor and /healthz/ready stays 503.
   LEGACY_SEED_BEFORE_START_IMAGE: "ghcr.io/honua-io/honua-server@sha256:d7a45c871bf318b4882ec8e1c32004803e6d0210246be30120751f05dee1a14d"
   # Seed identifiers (match tests/seed/base-schema.sql in honua-server).
   HONUA_PROTOCOL_SERVICE_NAME: "test_service"
@@ -78,7 +76,7 @@ jobs:
       schema-outcome: ${{ steps.schema.outcome }}
       live-outcome: ${{ steps.live.outcome }}
       # Harness surfaces: when one of these fails the contract surfaces never
-      # run, so the canary has no drift verdict to report (see #272).
+      # run, so the canary has no drift verdict to report.
       pins-outcome: ${{ steps.resolve-pins.outcome }}
       fixtures-outcome: ${{ steps.fetch-fixtures.outcome }}
       setup-outcome: ${{ steps.setup.outcome }}
@@ -89,7 +87,7 @@ jobs:
       server-start-outcome: ${{ steps.start-server.outcome }}
       # The canary verdict, computed by the "Enforce conformance outcomes"
       # step. On a scheduled (moving) run the job itself always concludes
-      # success -- see #300 -- so this output, NOT `needs.conformance.result`,
+      # success, so this output, NOT `needs.conformance.result`,
       # is what the alert job keys off. An empty value (job cancelled/timed
       # out before the enforce step) is deliberately not `clean`, so the alert
       # still fires.
@@ -115,7 +113,7 @@ jobs:
 
       - name: Resolve deterministic or moving pins
         id: resolve-pins
-        # See #300: on the scheduled moving-canary run every step is
+        # On the scheduled moving-canary run every step is
         # non-fatal so the job's check-run on trunk HEAD never carries a
         # failure conclusion. The verdict is enforced in
         # "Enforce conformance outcomes" and delivered by the alert job.
@@ -360,9 +358,8 @@ jobs:
 
       # 5. Live conformance: drive the canonical fixture workflows through the
       #    real SDK protocol clients against the pinned server. Known nightly
-      #    gaps (honua-server#1238/#1166/#1167/#1237) are marked
-      #    known-expected-failing in the suite (skipped with explicit issue
-      #    references); any new/untracked drift fails here.
+      #    gaps are marked known-expected-failing in the suite (skipped with
+      #    explicit issue references); any new/untracked drift fails here.
       - name: Run live conformance
         id: live
         continue-on-error: true
@@ -385,7 +382,7 @@ jobs:
       # before -- those runs are the commit's build verdict.
       #
       # On the scheduled moving-canary run it exits 0 and only publishes the
-      # verdict (#300). The canary deliberately runs *moving* fixtures against
+      # verdict. The canary deliberately runs *moving* fixtures against
       # the *pinned* package/server, so it is designed to be able to go red for
       # the reason it exists; a red check-run on trunk HEAD is indistinguishable
       # to honua-release's `gate_build_test` from a broken build. The early
@@ -457,7 +454,7 @@ jobs:
               echo
               echo "This scheduled run reports through the drift issue and the"
               echo "\`compatibility-canary-evidence\` artifact, and deliberately does not"
-              echo "fail its own check-run on trunk HEAD (#300)."
+              echo "fail its own check-run on trunk HEAD."
             } >> "${GITHUB_STEP_SUMMARY}"
             exit 0
           fi
@@ -484,8 +481,8 @@ jobs:
       contents: read
       issues: write
     env:
-      # The conformance job always concludes `success` on a scheduled run
-      # (#300), so the compatibility verdict comes from its `verdict` output,
+      # The conformance job always concludes `success` on a scheduled run,
+      # so the compatibility verdict comes from its `verdict` output,
       # not from its job result. An empty verdict (cancelled/timed-out job)
       # is not `clean` and therefore raises the alert.
       CANARY_RESULT: ${{ needs.conformance.outputs.verdict || 'unknown' }}
@@ -594,7 +591,7 @@ jobs:
           # Harness surfaces run before the contract surfaces. If one of them
           # fails, `schema`/`live` are skipped and the canary has no drift
           # verdict at all — report that as a harness failure instead of
-          # dressing it up as contract drift (#272).
+          # dressing it up as contract drift.
           harness = [
               ("pin resolution", outcome("PINS_OUTCOME")),
               ("fixture download", outcome("FIXTURES_OUTCOME")),
@@ -654,7 +651,7 @@ jobs:
 
           Run: {os.environ['RUN_URL']}
 
-          This scheduled canary intentionally does not fail its own check-run on `trunk` HEAD (#300): it runs *moving* fixtures against the *pinned* package and server image, so a red verdict here is an early warning about the pins, not a verdict on the commit. This issue and the run's `compatibility-canary-evidence` artifact are the signal.
+          This scheduled canary intentionally does not fail its own check-run on `trunk` HEAD: it runs *moving* fixtures against the *pinned* package and server image, so a red verdict here is an early warning about the pins, not a verdict on the commit. This issue and the run's `compatibility-canary-evidence` artifact are the signal.
 
           Review the run and its `compatibility-canary-evidence` artifact. If the change is compatible, promote the exact canary pins in a dedicated pull request; otherwise link the upstream protocol/server regression before closing this alert.
           """

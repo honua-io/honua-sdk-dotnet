@@ -13,7 +13,5 @@ public interface IHonuaAdminConfigClient
     /// <summary>
     /// Gets the server configuration documentation.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The configuration as a JSON element.</returns>
     Task<JsonElement> GetConfigAsync(CancellationToken cancellationToken = default);
 }

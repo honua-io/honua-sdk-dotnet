@@ -508,11 +508,11 @@ class SdkCertificationTests(unittest.TestCase):
             trunk_ids = {operation["id"] for operation in MODULE.build_document()["operations"]}
             self.assertNotIn(operations[0]["id"], trunk_ids)
 
-    def test_operations_source_root_is_evidence_only_and_must_hold_sources(self):
+    def test_operations_source_root_must_hold_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             empty = Path(directory)
             with self.assertRaises(SystemExit):
-                MODULE.main(["--check", "--operations-source-root", str(empty)])
+                MODULE.main(["--operations-source-root", str(empty)])
             trx = empty / "fixture.trx"
             trx.write_text("<TestRun><Results /></TestRun>")
             self.assertEqual(1, MODULE.main([

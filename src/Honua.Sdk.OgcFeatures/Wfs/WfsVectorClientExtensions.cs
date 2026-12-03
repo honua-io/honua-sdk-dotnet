@@ -16,11 +16,6 @@ public static class WfsVectorClientExtensions
     /// Retrieves features using a supported typed vector output format and parses geometries
     /// with NetTopologySuite.
     /// </summary>
-    /// <param name="client">WFS client.</param>
-    /// <param name="request">The feature request parameters.</param>
-    /// <param name="format">Vector payload format to request. Defaults to GeoJSON.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The parsed typed vector payload.</returns>
     public static Task<VectorPayloadFeatureSet> GetFeaturesVectorAsync(
         this IHonuaWfsClient client,
         GetFeaturesRequest request,

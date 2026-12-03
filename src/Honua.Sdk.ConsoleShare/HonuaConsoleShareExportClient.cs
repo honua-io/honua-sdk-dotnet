@@ -29,7 +29,6 @@ public sealed class HonuaConsoleShareExportClient : IHonuaConsoleShareExportClie
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareExportClient"/> class.
     /// </summary>
-    /// <param name="httpClient">HTTP client configured with base address and auth handlers.</param>
     public HonuaConsoleShareExportClient(HttpClient httpClient)
     {
         _http = httpClient;

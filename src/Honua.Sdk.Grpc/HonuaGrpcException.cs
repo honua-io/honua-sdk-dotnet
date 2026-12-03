@@ -21,7 +21,6 @@ public sealed class HonuaGrpcException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Creates a new gRPC exception.
     /// </summary>
-    /// <param name="message">The error detail message.</param>
     public HonuaGrpcException(string message)
         : this(StatusCode.Unknown, message)
     {
@@ -30,8 +29,6 @@ public sealed class HonuaGrpcException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Creates a new gRPC exception.
     /// </summary>
-    /// <param name="message">The error detail message.</param>
-    /// <param name="innerException">The original exception.</param>
     public HonuaGrpcException(string message, Exception innerException)
         : this(StatusCode.Unknown, message, innerException)
     {
@@ -60,20 +57,12 @@ public sealed class HonuaGrpcException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Creates a new gRPC exception.
     /// </summary>
-    /// <param name="statusCode">The gRPC status code.</param>
-    /// <param name="message">The error detail message.</param>
-    /// <param name="innerException">The original exception, if any.</param>
     public HonuaGrpcException(StatusCode statusCode, string message, Exception? innerException = null)
         : this(statusCode, message, innerException, null, null)
     {
     }
 
     /// <summary>Creates a new gRPC exception with its protocol metadata intact.</summary>
-    /// <param name="statusCode">The gRPC status code.</param>
-    /// <param name="message">The error detail message.</param>
-    /// <param name="innerException">The original exception, if any.</param>
-    /// <param name="initialMetadata">Initial response metadata.</param>
-    /// <param name="trailingMetadata">Terminal response trailers.</param>
     internal HonuaGrpcException(
         StatusCode statusCode,
         string message,

@@ -28,7 +28,7 @@ sharing one options/auth/resilience pattern.
 | | |
 |---|---|
 | Current version | 6.4.0 (single version across all packages, managed by Release Please; see [CHANGELOG.md](CHANGELOG.md)) | <!-- x-release-please-version -->
-| Target frameworks | `net10.0;net11.0` across all packages — building this repository from source requires the pinned .NET 11 SDK (`global.json`) |
+| Target frameworks | `net11.0` across all packages — building this repository from source requires the pinned .NET 11 SDK (`global.json`) |
 | Package feed | Stable packages are publicly available on [nuget.org](https://www.nuget.org/packages/Honua.Sdk/) and install anonymously. GitHub Packages is the authenticated stable mirror and the only prerelease feed; see [Install](#install). |
 | API stability | SemVer with a formal [upgrade and breaking-change policy](COMPATIBILITY.md) and CI [public-API compatibility gate](docs/compatibility.md); breaking changes only in majors |
 | License | [Apache 2.0](LICENSE) |
@@ -395,7 +395,7 @@ Hosted product docs live at [honua.gitbook.io/honuaio](https://honua.gitbook.io/
 This repository does not accept outside code contributions. Bug reports, feature
 requests, and interoperability reports are welcome through GitHub Issues. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for the policy and security-reporting guidance.
-The same guide documents maintainer setup, house rules, public-API approval, and
+The same guide documents maintainer setup, house rules and
 the pull-request checklist. The build is strict
 (warnings as errors, XML docs required on public members), commits follow
 Conventional Commits, and the default branch is `trunk`.

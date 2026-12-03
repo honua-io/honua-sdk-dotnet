@@ -17,7 +17,6 @@ public sealed class RawStreamHandler : IWfsOutputFormatHandler<Stream>
     /// <summary>
     /// Initializes a new instance with the specified media type.
     /// </summary>
-    /// <param name="mediaType">The MIME type to request (default: GML 3.2).</param>
     public RawStreamHandler(string mediaType = "application/gml+xml; version=3.2")
     {
         _mediaType = mediaType;

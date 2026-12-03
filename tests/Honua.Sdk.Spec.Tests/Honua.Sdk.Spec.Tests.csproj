@@ -22,4 +22,9 @@
     <Content Include="Fixtures\Json\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\MockHttpHandler.cs" Link="Fixtures\MockHttpHandler.cs" />
+    <Using Include="Honua.Sdk.Testing" />
+  </ItemGroup>
+
 </Project>

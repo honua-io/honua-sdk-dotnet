@@ -50,9 +50,6 @@ public static class OfflineDownloadPlanner
     /// <summary>
     /// Creates a download plan for every source in an offline package manifest.
     /// </summary>
-    /// <param name="manifest">Offline package manifest.</param>
-    /// <param name="checkpoints">Source checkpoints keyed by source identifier.</param>
-    /// <returns>A download plan.</returns>
     public static OfflineDownloadPlan CreatePlan(
         OfflinePackageManifest manifest,
         IReadOnlyDictionary<string, OfflineSyncCheckpoint?>? checkpoints = null)
@@ -82,10 +79,6 @@ public static class OfflineDownloadPlanner
     /// <summary>
     /// Creates a download request for one source in an offline package manifest.
     /// </summary>
-    /// <param name="manifest">Offline package manifest.</param>
-    /// <param name="source">Offline source descriptor.</param>
-    /// <param name="checkpoint">Persisted source checkpoint, when available.</param>
-    /// <returns>A planned source download request.</returns>
     public static OfflineDownloadRequest CreateRequest(
         OfflinePackageManifest manifest,
         OfflineSourceDescriptor source,

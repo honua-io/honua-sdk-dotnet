@@ -92,9 +92,6 @@ public sealed record HonuaSpatialReference
     /// <summary>
     /// Creates a spatial reference from a well-known ID.
     /// </summary>
-    /// <param name="wkid">The well-known ID.</param>
-    /// <param name="latestWkid">Optional latest well-known ID.</param>
-    /// <returns>The spatial reference.</returns>
     public static HonuaSpatialReference FromWkid(int wkid, int? latestWkid = null)
     {
         if (wkid <= 0)
@@ -116,9 +113,6 @@ public sealed record HonuaSpatialReference
     /// <summary>
     /// Creates a spatial reference from an authority/code pair.
     /// </summary>
-    /// <param name="authority">The coordinate reference system authority.</param>
-    /// <param name="code">The authority code.</param>
-    /// <returns>The spatial reference.</returns>
     public static HonuaSpatialReference FromAuthorityCode(string authority, int code)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(authority);
@@ -137,10 +131,6 @@ public sealed record HonuaSpatialReference
     /// <summary>
     /// Creates a spatial reference from Well-Known Text.
     /// </summary>
-    /// <param name="wkt">The WKT coordinate system definition.</param>
-    /// <param name="authority">Optional authority name.</param>
-    /// <param name="code">Optional authority code.</param>
-    /// <returns>The spatial reference.</returns>
     public static HonuaSpatialReference FromWkt(string wkt, string? authority = null, int? code = null)
     {
         return FromWktWithLatestWkid(wkt, authority, code, latestWkid: null);
@@ -205,8 +195,6 @@ public sealed record HonuaSpatialReference
     /// <summary>
     /// Parses a common CRS identifier such as EPSG:4326, WKID:3857, or an OGC CRS URI.
     /// </summary>
-    /// <param name="value">The CRS identifier.</param>
-    /// <returns>The parsed spatial reference.</returns>
     public static HonuaSpatialReference Parse(string value)
     {
         if (TryParse(value, out var spatialReference))
@@ -220,9 +208,6 @@ public sealed record HonuaSpatialReference
     /// <summary>
     /// Tries to parse a common CRS identifier.
     /// </summary>
-    /// <param name="value">The CRS identifier.</param>
-    /// <param name="spatialReference">The parsed spatial reference when parsing succeeds.</param>
-    /// <returns>True when parsing succeeds.</returns>
     public static bool TryParse(
         string? value,
         [NotNullWhen(true)] out HonuaSpatialReference? spatialReference)
@@ -261,7 +246,6 @@ public sealed record HonuaSpatialReference
     /// <summary>
     /// Converts the spatial reference to an OGC CRS identifier when an authority/code pair is available.
     /// </summary>
-    /// <returns>The OGC CRS identifier, or null when the spatial reference is WKT-only.</returns>
     public string? ToOgcCrsIdentifier()
     {
         return !string.IsNullOrWhiteSpace(Authority) && Code is int code

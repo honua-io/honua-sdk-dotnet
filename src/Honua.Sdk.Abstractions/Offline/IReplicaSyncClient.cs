@@ -16,11 +16,6 @@ public interface IReplicaSyncClient
     /// <summary>
     /// Creates a new server-side replica for the specified service.
     /// </summary>
-    /// <param name="serviceId">The feature service identifier.</param>
-    /// <param name="replicaName">A name for the new replica.</param>
-    /// <param name="layerIds">Optional layer IDs to include. When <see langword="null"/>, all layers are included.</param>
-    /// <param name="cancellationToken">A token to observe while waiting for the task to complete.</param>
-    /// <returns>The created replica ID and initial server generation number.</returns>
     Task<CreateReplicaResult> CreateReplicaAsync(
         string serviceId,
         string replicaName,
@@ -30,10 +25,6 @@ public interface IReplicaSyncClient
     /// <summary>
     /// Extracts feature changes (adds, updates, deletes) from the server's recorded replica cursor.
     /// </summary>
-    /// <param name="serviceId">The feature service identifier.</param>
-    /// <param name="replicaId">The replica ID obtained from <see cref="CreateReplicaAsync"/>.</param>
-    /// <param name="cancellationToken">A token to observe while waiting for the task to complete.</param>
-    /// <returns>Layer-level changes, delivered generations, and transfer-limit metadata.</returns>
     Task<ExtractChangesResult> ExtractChangesAsync(
         string serviceId,
         string replicaId,
@@ -50,15 +41,6 @@ public interface IReplicaSyncClient
     /// download that was not applied locally. The default implementation delegates to the
     /// generation-less overload for backward compatibility with existing implementations.
     /// </remarks>
-    /// <param name="serviceId">The feature service identifier.</param>
-    /// <param name="replicaId">The replica ID obtained from <see cref="CreateReplicaAsync"/>.</param>
-    /// <param name="sinceServerGen">
-    /// The server generation the local replica last applied, used as the lower bound
-    /// ("since") for the extract. When <see langword="null"/> or whitespace, the server returns
-    /// changes since its recorded replica cursor.
-    /// </param>
-    /// <param name="cancellationToken">A token to observe while waiting for the task to complete.</param>
-    /// <returns>Layer-level changes, delivered generations, and transfer-limit metadata.</returns>
     Task<ExtractChangesResult> ExtractChangesAsync(
         string serviceId,
         string replicaId,
@@ -74,11 +56,6 @@ public interface IReplicaSyncClient
     /// that the caller applied the changes locally. Apply every returned change before persisting
     /// the returned generation; use the generation-aware overload to retry an unapplied delivery.
     /// </remarks>
-    /// <param name="serviceId">The feature service identifier.</param>
-    /// <param name="replicaId">The replica ID.</param>
-    /// <param name="syncDirection">Sync direction (for example, <c>"download"</c>).</param>
-    /// <param name="cancellationToken">A token to observe while waiting for the task to complete.</param>
-    /// <returns>The replica ID, delivered generation, changes, and transfer-limit metadata.</returns>
     Task<SynchronizeResult> SynchronizeReplicaAsync(
         string serviceId,
         string replicaId,
@@ -97,12 +74,6 @@ public interface IReplicaSyncClient
     /// this window. This downloads intervening edits; it does not merely acknowledge an extract.
     /// Implementations that do not support an explicit generation throw rather than ignore it.
     /// </remarks>
-    /// <param name="serviceId">The feature service identifier.</param>
-    /// <param name="replicaId">The replica ID.</param>
-    /// <param name="receivedServerGen">The nonnegative server generation already applied locally.</param>
-    /// <param name="syncDirection">Sync direction (for example, <c>"download"</c>).</param>
-    /// <param name="cancellationToken">A token to observe while waiting for the task to complete.</param>
-    /// <returns>The replica ID, delivered generation, changes, and transfer-limit metadata.</returns>
     Task<SynchronizeResult> SynchronizeReplicaAsync(
         string serviceId,
         string replicaId,
@@ -114,9 +85,6 @@ public interface IReplicaSyncClient
     /// <summary>
     /// Unregisters a replica from the server, freeing server-side resources.
     /// </summary>
-    /// <param name="serviceId">The feature service identifier.</param>
-    /// <param name="replicaId">The replica ID to unregister.</param>
-    /// <param name="cancellationToken">A token to observe while waiting for the task to complete.</param>
     Task UnRegisterReplicaAsync(
         string serviceId,
         string replicaId,
@@ -126,19 +94,11 @@ public interface IReplicaSyncClient
 /// <summary>
 /// Result of creating a new server-side replica.
 /// </summary>
-/// <param name="ReplicaId">The unique identifier assigned to the replica by the server.</param>
-/// <param name="ServerGen">The initial server generation number.</param>
 public sealed record CreateReplicaResult(string ReplicaId, long ServerGen);
 
 /// <summary>
 /// Result of synchronizing a replica.
 /// </summary>
-/// <param name="ReplicaId">The replica identifier.</param>
-/// <param name="ServerGen">
-/// The generation delivered through by a download. Persist it locally only after applying all
-/// <see cref="SynchronizeResult.LayerChanges"/>; it is not a locally applied acknowledgement.
-/// Upload-only synchronization retains the server's preceding download cursor.
-/// </param>
 public sealed record SynchronizeResult(string ReplicaId, long ServerGen)
 {
     /// <summary>Delivered adds, updates, and tombstones, grouped by layer.</summary>
@@ -155,8 +115,6 @@ public sealed record SynchronizeResult(string ReplicaId, long ServerGen)
 }
 
 /// <summary>Generation reached by a delivered layer change set.</summary>
-/// <param name="LayerId">The layer identifier.</param>
-/// <param name="ServerGen">The generation delivered through for this layer.</param>
 public sealed record ReplicaLayerServerGeneration(int LayerId, long ServerGen);
 
 /// <summary>
@@ -226,7 +184,6 @@ public sealed class ReplicaSyncException : HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="ReplicaSyncException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public ReplicaSyncException(string message)
         : base(message)
     {
@@ -236,8 +193,6 @@ public sealed class ReplicaSyncException : HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="ReplicaSyncException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public ReplicaSyncException(string message, Exception innerException)
         : base(message, innerException)
     {
@@ -249,9 +204,6 @@ public sealed class ReplicaSyncException : HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="ReplicaSyncException"/> class with HTTP and server error details.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="statusCode">The HTTP status code returned by the server, if available.</param>
-    /// <param name="serverErrorCode">The server-reported error code, if available.</param>
     public ReplicaSyncException(string message, HttpStatusCode? statusCode, int? serverErrorCode)
         : base(message)
     {

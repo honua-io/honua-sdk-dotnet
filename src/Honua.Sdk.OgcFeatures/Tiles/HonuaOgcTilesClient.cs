@@ -25,7 +25,6 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOgcTilesClient"/> class.
     /// </summary>
-    /// <param name="httpClient">The HTTP client configured with base address and auth handlers.</param>
     public HonuaOgcTilesClient(HttpClient httpClient)
     {
         ArgumentNullException.ThrowIfNull(httpClient);

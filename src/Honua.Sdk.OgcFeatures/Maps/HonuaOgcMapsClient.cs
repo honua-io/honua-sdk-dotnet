@@ -245,19 +245,10 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
 
     private static void EnsureSuccess(HttpResponseMessage response, string body)
     {
-        if (response.IsSuccessStatusCode)
+        if (!response.IsSuccessStatusCode)
         {
-            return;
+            var failure = HttpProblemResponse.Describe(response, body, $"OGC API Maps request failed with HTTP {(int)response.StatusCode}.");
+            throw new HonuaOgcMapsException(failure.StatusCode, failure.Message, failure.Body, failure.Receipt);
         }
-
-        var message = HonuaProblemDetailsParser.ResolveMessage(
-            body,
-            $"OGC API Maps request failed with HTTP {(int)response.StatusCode}.",
-            out _);
-        throw new HonuaOgcMapsException(
-            response.StatusCode,
-            message,
-            body,
-            HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 }

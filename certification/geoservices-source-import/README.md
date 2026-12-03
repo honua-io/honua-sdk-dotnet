@@ -17,7 +17,6 @@ package, whose SHA-512 must equal the nuget.org catalog `packageHash`.
 | `fixture/expected.v1.json` | Oracle derived by hand from the fixture SQL, plus released cells with reasons. |
 | `consumer/` | Installed-package consumer; isolated from the repository build and package sources. |
 | `run.sh` | Boots the digest-pinned candidate, publishes the fixture, runs the consumer and the negative control. |
-| `evidence/<pin>/<package>/` | Receipts, logs and source wire captures from a run. |
 | `source-inventory.md` | Every importer source operation and wire field mapped to the SDK API and the cell that proves it. |
 
 ## What a run does
@@ -67,7 +66,7 @@ reported as `released`, never as `pass`.
 
 ```bash
 WORK_DIR=/path/on/real/disk/cert341 \
-OUT_DIR=certification/geoservices-source-import/evidence/87966c3/published-1.10.0 \
+OUT_DIR=artifacts/geoservices-source-import/87966c3/published-1.10.0 \
 SDK_PACKAGE_VERSION=1.10.0 \
 certification/geoservices-source-import/run.sh
 ```
@@ -77,6 +76,10 @@ The defaults are the published 1.10.0 package and the manifest-pinned nightly
 `platform-manifest.yaml` on 2026-09-26. Set `SERVER_IMAGE` and
 `SERVER_SOURCE_SHA` to certify against a newer manifest pin. The default private subnet is `172.30.241.0/24`;
 set `SUBNET_PREFIX`, `PORT_PREFIX` and `PREFIX` if those resources are occupied.
+
+`OUT_DIR` receives receipts, logs and source wire captures. Keep it under the
+ignored `artifacts/` folder and attach it to the workflow run or release; evidence
+is never committed.
 
 Requirements are Docker, the .NET 11 SDK, `jq`, `openssl` and network access to
 ghcr.io and nuget.org. `WORK_DIR` must be on a disk Docker can bind-mount.
@@ -89,17 +92,20 @@ published-bytes receipt and cannot close #341.
 
 ## Results
 
-| Evidence | Package bytes | Server | pass / fail / released |
+Receipts for these runs are in git history at
+[`be77e07`](https://github.com/honua-io/honua-sdk-dotnet/tree/be77e0789afc70ea3e8f269f6fa5e1119ebeb7d5/certification/geoservices-source-import/evidence).
+
+| Run | Package bytes | Server | pass / fail / released |
 | --- | --- | --- | --- |
-| `evidence/548b7a5/published-1.7.0` | nuget.org 1.7.0 | `548b7a5` (`sha256:29974ee7…`) | 29 / 10 / 3 |
-| `evidence/548b7a5/unpublished-1.7.1-cert341` | local pack of #372 (not published) | `548b7a5` | 39 / 0 / 3 |
-| `evidence/2cc2213/published-1.8.0` | nuget.org 1.8.0, nupkg SHA-512 `m5wSCMoU…pkaQw==`, assembly SHA-256 `b276ee31…` | `nightly-2cc2213` (`sha256:61e06ef3…`, dbSchema 120) | **39 / 0 / 3** |
-| `evidence/87966c3/published-1.10.0` | nuget.org 1.10.0, nupkg SHA-512 `rBn/8ASX…Uta8Q==` | manifest pin `87966c3` (`sha256:069f196b…`) | **41 / 0 / 3** |
+| `548b7a5/published-1.7.0` | nuget.org 1.7.0 | `548b7a5` (`sha256:29974ee7…`) | 29 / 10 / 3 |
+| `548b7a5/unpublished-1.7.1-cert341` | local pack of #372 (not published) | `548b7a5` | 39 / 0 / 3 |
+| `2cc2213/published-1.8.0` | nuget.org 1.8.0, nupkg SHA-512 `m5wSCMoU…pkaQw==`, assembly SHA-256 `b276ee31…` | `nightly-2cc2213` (`sha256:61e06ef3…`, dbSchema 120) | **39 / 0 / 3** |
+| `87966c3/published-1.10.0` | nuget.org 1.10.0, nupkg SHA-512 `rBn/8ASX…Uta8Q==` | manifest pin `87966c3` (`sha256:069f196b…`) | **41 / 0 / 3** |
 
 The negative control failed exactly `data.int64-precision` in the 1.10.0 replay
 (expected `9007199254740992`, actual `9007199254740993`), as required. The
 focused GeoServices REST source regression suite also passed all 83 tests with zero skips;
-named results are in the 1.10.0 evidence directory. The 41 passing cells comprise
+named results are in the 1.10.0 receipt. The 41 passing cells comprise
 40 live-source/package-identity cells and one supplemental authored transport
 fixture cell; the three released live cases are not included in that count.
 

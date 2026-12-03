@@ -65,16 +65,6 @@ internal static class HonuaRestHttpClientRegistration
     /// pipeline with the shared timeout budget from <see cref="HonuaResilienceTimeouts"/>.
     /// That per-attempt budget also covers the response body, including streaming reads.
     /// </summary>
-    /// <param name="httpBuilder">The typed-client builder to configure.</param>
-    /// <param name="options">The captured client options snapshot.</param>
-    /// <param name="configureRetry">
-    /// Optional hook to customize the retry strategy. When <see langword="null"/> the
-    /// default policy retries transient failures on safe HTTP methods only (via
-    /// <c>DisableForUnsafeHttpMethods</c>). Clients with idempotent non-safe requests
-    /// (for example the GeoServices <c>/query</c> POST fallback) supply their own
-    /// predicate instead.
-    /// </param>
-    /// <returns>The same <paramref name="httpBuilder"/> for chaining.</returns>
     public static IHttpClientBuilder ConfigureHonuaRestHttpClient(
         this IHttpClientBuilder httpBuilder,
         IHonuaClientOptions options,

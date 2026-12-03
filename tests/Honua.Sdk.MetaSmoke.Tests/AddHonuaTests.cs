@@ -65,7 +65,7 @@ public sealed class AddHonuaTests
         using var provider = services.BuildServiceProvider();
 
         // Defaults register the core native/OGC query/edit/admin/COG clients
-        // (Grpc, Admin, Geocoding, OgcFeatures, Processes, Cog). WFS and Wave 2 opt-in clients stay opt-in.
+        // (Grpc, Admin, Geocoding, OgcFeatures, Processes, Cog). WFS and other opt-in clients stay opt-in.
         Assert.NotNull(provider.GetRequiredService<IHonuaGrpcClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaAdminClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaCatalogClient>());

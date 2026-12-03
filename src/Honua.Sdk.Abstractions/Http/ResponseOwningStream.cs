@@ -17,8 +17,6 @@ public sealed class ResponseOwningStream : Stream
     /// <summary>
     /// Initializes a new instance of the <see cref="ResponseOwningStream"/> class.
     /// </summary>
-    /// <param name="inner">The response content stream to read from.</param>
-    /// <param name="response">The HTTP response whose lifetime is bound to this stream.</param>
     public ResponseOwningStream(Stream inner, HttpResponseMessage response)
     {
         _inner = inner;

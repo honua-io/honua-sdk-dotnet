@@ -22,7 +22,6 @@ public sealed class HonuaConfigurationException : HonuaException
     /// <summary>
     /// Creates a new <see cref="HonuaConfigurationException"/> with the given message.
     /// </summary>
-    /// <param name="message">Human-readable description of the configuration error.</param>
     public HonuaConfigurationException(string message) : base(message)
     {
     }
@@ -30,8 +29,6 @@ public sealed class HonuaConfigurationException : HonuaException
     /// <summary>
     /// Creates a new <see cref="HonuaConfigurationException"/> wrapping an inner cause.
     /// </summary>
-    /// <param name="message">Human-readable description of the configuration error.</param>
-    /// <param name="innerException">The underlying cause, if any.</param>
     public HonuaConfigurationException(string message, Exception innerException) : base(message, innerException)
     {
     }

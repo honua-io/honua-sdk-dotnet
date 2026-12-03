@@ -21,9 +21,6 @@ public static class GeoJsonGeometryConverter
     /// <summary>
     /// Reads a GeoJSON geometry from a JSON element.
     /// </summary>
-    /// <param name="geoJson">The GeoJSON geometry object.</param>
-    /// <param name="geometryFactory">Optional factory used to construct the geometry.</param>
-    /// <returns>The parsed geometry.</returns>
     public static NetTopologySuite.Geometries.Geometry ReadGeometry(
         JsonElement geoJson,
         GeometryFactory? geometryFactory = null)
@@ -34,9 +31,6 @@ public static class GeoJsonGeometryConverter
     /// <summary>
     /// Reads a GeoJSON geometry from a JSON string.
     /// </summary>
-    /// <param name="geoJson">The GeoJSON geometry object.</param>
-    /// <param name="geometryFactory">Optional factory used to construct the geometry.</param>
-    /// <returns>The parsed geometry.</returns>
     public static NetTopologySuite.Geometries.Geometry ReadGeometry(
         string geoJson,
         GeometryFactory? geometryFactory = null)
@@ -51,8 +45,6 @@ public static class GeoJsonGeometryConverter
     /// <summary>
     /// Writes a geometry as a GeoJSON JSON element.
     /// </summary>
-    /// <param name="geometry">The geometry to write.</param>
-    /// <returns>The GeoJSON geometry object.</returns>
     public static JsonElement WriteGeometry(NetTopologySuite.Geometries.Geometry geometry)
     {
         ArgumentNullException.ThrowIfNull(geometry);
@@ -63,8 +55,6 @@ public static class GeoJsonGeometryConverter
     /// <summary>
     /// Writes a geometry as a GeoJSON string.
     /// </summary>
-    /// <param name="geometry">The geometry to write.</param>
-    /// <returns>The GeoJSON geometry object.</returns>
     public static string WriteGeometryString(NetTopologySuite.Geometries.Geometry geometry)
     {
         ArgumentNullException.ThrowIfNull(geometry);

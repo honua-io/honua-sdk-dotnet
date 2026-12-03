@@ -18,8 +18,6 @@ public static class FeatureServerVectorFormats
     /// <summary>
     /// Converts a shared vector format to the FeatureServer query format value.
     /// </summary>
-    /// <param name="format">Shared vector payload format.</param>
-    /// <returns>The FeatureServer format value.</returns>
     public static FeatureServerFormat ToFeatureServerFormat(VectorPayloadFormat format) => format switch
     {
         VectorPayloadFormat.GeoServicesJson => FeatureServerFormat.Json,
@@ -33,8 +31,6 @@ public static class FeatureServerVectorFormats
     /// <summary>
     /// Resolves a FeatureServer query format to the shared vector payload reader format.
     /// </summary>
-    /// <param name="format">FeatureServer query format.</param>
-    /// <returns>The shared vector payload format.</returns>
     public static VectorPayloadFormat FromFeatureServerFormat(FeatureServerFormat? format) => format switch
     {
         null or FeatureServerFormat.Json => VectorPayloadFormat.GeoServicesJson,

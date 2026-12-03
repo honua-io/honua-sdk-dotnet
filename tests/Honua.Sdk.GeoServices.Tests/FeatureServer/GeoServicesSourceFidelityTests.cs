@@ -180,7 +180,7 @@ public sealed class GeoServicesSourceFidelityTests
     [Fact]
     public void Field_OmitsNullableAndEditable_PreservesNullDistinctFromExplicitFalse()
     {
-        // The MapServer layer resource omits `nullable`/`editable` on some fields (#381). The legacy
+        // The MapServer layer resource omits `nullable`/`editable` on some fields. The legacy
         // `Nullable`/`Editable` (bool) members keep their original collapsing behaviour for binary
         // compatibility with published 1.x releases; `IsNullable`/`IsEditable` (bool?) preserve "not
         // advertised" as distinct from an explicit `false`.
@@ -205,8 +205,8 @@ public sealed class GeoServicesSourceFidelityTests
     [Fact]
     public void Field_PreservesAliasLengthDomainAndAdditionalProperties()
     {
-        // The hand-written FeatureServerFieldConverter takes over serialization for the whole type
-        // (#381); this guards every other member it must still round-trip correctly.
+        // The hand-written FeatureServerFieldConverter takes over serialization for the whole type;
+        // this guards every other member it must still round-trip correctly.
         var field = JsonSerializer.Deserialize<FeatureServerField>(
             """
             {
@@ -240,8 +240,8 @@ public sealed class GeoServicesSourceFidelityTests
     [Fact]
     public async Task GetLayerInfoAsync_ExtentSpatialReference_WktOnly_PreservesWkt()
     {
-        // A custom-projection source advertises `{"wkt": "..."}` with no `wkid` (#381). 1.8.0
-        // returned Wkid=0/LatestWkid=0 and dropped the WKT entirely.
+        // A custom-projection source advertises `{"wkt": "..."}` with no `wkid`; the WKT
+        // must survive.
         const string wkt = "PROJCS[\"NAD_1983_StatePlane_California_V\",GEOGCS[\"GCS_North_American_1983\"]]";
         var json = $$"""
             {

@@ -14,9 +14,6 @@ public static class FieldFormSchemaMapper
     /// <summary>
     /// Creates a single-section form from a source descriptor.
     /// </summary>
-    /// <param name="source">Source descriptor with optional schema.</param>
-    /// <param name="options">Optional mapping settings.</param>
-    /// <returns>A form definition aligned with the source schema.</returns>
     public static FormDefinition CreateForm(SourceDescriptor source, FieldFormSchemaMapperOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(source);

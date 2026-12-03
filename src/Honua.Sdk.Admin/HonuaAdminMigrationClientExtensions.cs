@@ -13,11 +13,6 @@ public static class HonuaAdminMigrationClientExtensions
     /// <summary>
     /// Scans a supported source environment and returns the migration source inventory artifact.
     /// </summary>
-    /// <param name="client">The admin client.</param>
-    /// <param name="request">The migration inventory scan request.</param>
-    /// <param name="exportJson">When true, requests the server's JSON attachment form with <c>export=json</c>.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The migration source inventory artifact returned by the server.</returns>
     public static Task<MigrationSourceInventoryArtifact> ScanMigrationSourceAsync(
         this IHonuaAdminClient client,
         MigrationInventoryScanRequest request,

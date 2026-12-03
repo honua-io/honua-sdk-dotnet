@@ -13,39 +13,21 @@ public interface IHonuaFeatureServerClient
     /// <summary>
     /// Gets service-level metadata for a FeatureServer service.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Service metadata including layers, extent, and capabilities.</returns>
     Task<FeatureServerServiceInfo> GetServiceInfoAsync(string serviceId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets detailed metadata for a specific layer in a FeatureServer service.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Layer metadata including fields, extent, and capabilities.</returns>
     Task<FeatureServerLayerInfo> GetLayerInfoAsync(string serviceId, int layerId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes a feature query and returns a single page of results.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="query">Query parameters including filters, paging, and projection.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Query response containing features and metadata.</returns>
     Task<FeatureServerQueryResponse> QueryAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets a single feature by object ID.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="objectId">The object ID to read.</param>
-    /// <param name="query">Optional query parameters for projection, geometry, and output spatial reference.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The matching feature, or <c>null</c> when no feature is returned.</returns>
     Task<FeatureServerFeature?> GetFeatureAsync(
         string serviceId,
         int layerId,
@@ -58,11 +40,6 @@ public interface IHonuaFeatureServerClient
     /// Lists attachment metadata for a batch of features with one layer <c>queryAttachments</c> request,
     /// instead of one <c>/{objectId}/attachments</c> request per feature.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="objectIds">Parent feature object IDs. An empty list returns no groups without a request.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Attachment metadata grouped by parent object ID; features without attachments have no group.</returns>
     Task<FeatureServerAttachmentGroupsResponse> QueryAttachmentsAsync(
         string serviceId,
         int layerId,
@@ -73,11 +50,6 @@ public interface IHonuaFeatureServerClient
     /// <summary>
     /// Executes a count-only query, returning the number of matching features.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="query">Query parameters for filtering.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The count of matching features.</returns>
     /// <exception cref="Honua.Sdk.GeoServices.FeatureServer.Exceptions.HonuaFeatureServerException">
     /// The response omits the count or returns a null count.
     /// </exception>
@@ -86,21 +58,11 @@ public interface IHonuaFeatureServerClient
     /// <summary>
     /// Executes an IDs-only query, returning object IDs of matching features.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="query">Query parameters for filtering.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A list of matching object IDs.</returns>
     Task<IReadOnlyList<long>> QueryIdsAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes an extent-only query, returning the bounding extent of matching features.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="query">Query parameters for filtering.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The bounding extent of matching features.</returns>
     Task<FeatureServerExtent> QueryExtentAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -110,21 +72,11 @@ public interface IHonuaFeatureServerClient
     /// yielded and fails with <see cref="InvalidOperationException"/>; use
     /// <see cref="QueryAllFeaturesByObjectIdBatchesAsync"/> for such sources.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="query">Query parameters. <c>ResultOffset</c> will be advanced automatically.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An async enumerable of query response pages.</returns>
     IAsyncEnumerable<FeatureServerQueryResponse> QueryPagesAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes a statistics query on a layer.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="query">Statistics query parameters including outStatistics, groupBy, and having.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Query response containing statistics results as features.</returns>
     Task<FeatureServerQueryResponse> QueryStatisticsAsync(string serviceId, int layerId, FeatureServerStatisticsParams query, CancellationToken cancellationToken = default);
 
     /// <summary>Aggregates layer features into H3 hexagonal grid cells with optional filtering, k-ring expansion, and statistics.</summary>
@@ -138,22 +90,12 @@ public interface IHonuaFeatureServerClient
     /// <summary>
     /// Validates a SQL WHERE clause against a layer.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="where">The SQL WHERE clause to validate.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Validation result indicating whether the SQL is valid.</returns>
     Task<FeatureServerValidateSqlResponse> ValidateSqlAsync(string serviceId, int layerId, string where, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes a query and returns the raw <see cref="HttpResponseMessage"/> for binary formats
     /// (PBF, FlatGeobuf, Parquet, etc.). The caller is responsible for disposing the response.
     /// </summary>
-    /// <param name="serviceId">The service identifier.</param>
-    /// <param name="layerId">The layer ID within the service.</param>
-    /// <param name="query">Query parameters including the desired output format.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The raw HTTP response message.</returns>
     Task<HttpResponseMessage> QueryRawAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
     /// <summary>Executes a query and returns a validated raw stream for columnar formats such as Arrow or Parquet; the returned stream owns response disposal.</summary>

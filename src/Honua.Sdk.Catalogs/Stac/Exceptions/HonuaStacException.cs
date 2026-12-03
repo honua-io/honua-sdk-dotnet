@@ -21,7 +21,6 @@ public sealed class HonuaStacException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStacException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaStacException(string message)
         : this(HttpStatusCode.InternalServerError, message)
     {
@@ -30,8 +29,6 @@ public sealed class HonuaStacException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStacException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaStacException(string message, Exception innerException)
         : this(HttpStatusCode.InternalServerError, message, null, innerException)
     {

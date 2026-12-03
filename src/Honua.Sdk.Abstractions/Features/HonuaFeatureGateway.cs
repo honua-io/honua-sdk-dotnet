@@ -13,16 +13,6 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaFeatureGateway"/> class.
     /// </summary>
-    /// <param name="queryClients">
-    /// Registered feature query providers, ordered by preference. The first entry is
-    /// treated as the primary provider; later entries are fallbacks for facets the
-    /// primary provider does not support.
-    /// </param>
-    /// <param name="attachmentClients">
-    /// Registered feature attachment providers, ordered by preference. Attachment
-    /// operations resolve to the first provider that advertises support for the
-    /// requested operation.
-    /// </param>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="queryClients"/> or <paramref name="attachmentClients"/> is <c>null</c>.
     /// </exception>

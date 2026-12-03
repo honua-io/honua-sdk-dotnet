@@ -32,8 +32,5 @@ public interface IWfsOutputFormatHandler<TResult>
     /// <summary>
     /// Reads and deserializes the response stream.
     /// </summary>
-    /// <param name="responseStream">The HTTP response body stream.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The deserialized result.</returns>
     Task<TResult> ReadAsync(Stream responseStream, CancellationToken cancellationToken = default);
 }

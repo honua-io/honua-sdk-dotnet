@@ -13,7 +13,6 @@ public sealed class DuplicateDetector
     /// <summary>
     /// Initializes a duplicate detector.
     /// </summary>
-    /// <param name="distanceCalculator">Optional distance calculator. Defaults to a spherical WGS84 calculator.</param>
     public DuplicateDetector(IFieldRecordDistanceCalculator? distanceCalculator = null)
     {
         _distanceCalculator = distanceCalculator ?? SphericalFieldDistanceCalculator.Instance;
@@ -22,10 +21,6 @@ public sealed class DuplicateDetector
     /// <summary>
     /// Finds existing records that may duplicate a candidate record.
     /// </summary>
-    /// <param name="existing">Existing records.</param>
-    /// <param name="candidate">Candidate record.</param>
-    /// <param name="options">Detection options.</param>
-    /// <returns>Potential duplicates.</returns>
     public IReadOnlyList<PotentialDuplicate> FindPotentialDuplicates(
         IEnumerable<FieldRecord> existing,
         FieldRecord candidate,
@@ -77,9 +72,6 @@ public interface IFieldRecordDistanceCalculator
     /// <summary>
     /// Calculates distance in meters between two points.
     /// </summary>
-    /// <param name="left">First point.</param>
-    /// <param name="right">Second point.</param>
-    /// <returns>Distance in meters, or <see langword="null"/> when either point is absent.</returns>
     double? CalculateDistanceMeters(FieldGeoPoint? left, FieldGeoPoint? right);
 }
 
@@ -137,7 +129,4 @@ public sealed record DuplicateDetectionOptions
 /// <summary>
 /// Record identified as a potential duplicate.
 /// </summary>
-/// <param name="RecordId">Existing record identifier.</param>
-/// <param name="DistanceMeters">Distance to the candidate record.</param>
-/// <param name="MatchedFieldIds">Field IDs that matched.</param>
 public sealed record PotentialDuplicate(string RecordId, double DistanceMeters, IReadOnlyList<string> MatchedFieldIds);

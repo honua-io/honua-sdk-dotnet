@@ -88,7 +88,7 @@
     {
       "path": "scripts/tests/test_vocabulary.py",
       "rule": "map-envelope",
-      "line": "            \"Honua.Sdk.Studio.Content.IHonuaStudioContentClient.GetMapPackageAsync\": \"src/Honua.Sdk.Studio/PublicAPI.Unshipped.txt\",",
+      "line": "            \"Honua.Sdk.Studio.Content.IHonuaStudioContentClient.GetMapPackageAsync\": \"src/Honua.Sdk.Studio/Content/IHonuaStudioContentClient.cs\",",
       "reason": "Vocabulary guard test fixture proving the retired phrase is detected."
     },
     {

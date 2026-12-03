@@ -13,9 +13,6 @@ public readonly record struct RoutingCoordinate(double Longitude, double Latitud
     /// <summary>
     /// Creates a coordinate from latitude/longitude ordered values, which is common for GPS APIs.
     /// </summary>
-    /// <param name="latitude">Latitude in decimal degrees.</param>
-    /// <param name="longitude">Longitude in decimal degrees.</param>
-    /// <returns>A coordinate in longitude/latitude order.</returns>
     public static RoutingCoordinate FromLatitudeLongitude(double latitude, double longitude) => new(longitude, latitude);
 }
 
@@ -54,10 +51,6 @@ public sealed class RoutingLocation
     /// <summary>
     /// Creates a location from longitude/latitude ordered values.
     /// </summary>
-    /// <param name="longitude">Longitude in decimal degrees.</param>
-    /// <param name="latitude">Latitude in decimal degrees.</param>
-    /// <param name="name">Optional stop name.</param>
-    /// <returns>A routing location.</returns>
     public static RoutingLocation FromLongitudeLatitude(double longitude, double latitude, string? name = null) => new()
     {
         Coordinate = new RoutingCoordinate(longitude, latitude),
@@ -67,10 +60,6 @@ public sealed class RoutingLocation
     /// <summary>
     /// Creates a location from latitude/longitude ordered values, which is common for GPS APIs.
     /// </summary>
-    /// <param name="latitude">Latitude in decimal degrees.</param>
-    /// <param name="longitude">Longitude in decimal degrees.</param>
-    /// <param name="name">Optional stop name.</param>
-    /// <returns>A routing location.</returns>
     public static RoutingLocation FromLatitudeLongitude(double latitude, double longitude, string? name = null) => new()
     {
         Coordinate = RoutingCoordinate.FromLatitudeLongitude(latitude, longitude),

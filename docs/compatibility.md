@@ -2,7 +2,7 @@
 type: reference
 title: "Compatibility policy"
 description: "The two contracts this SDK treats separately - the public API surface and the server protocol - and what counts as a breaking change to each."
-resource: "https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/public-api-approval.md"
+resource: "https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/COMPATIBILITY.md"
 tags: [compatibility, versioning, policy]
 ---
 # Compatibility Policy
@@ -12,7 +12,7 @@ tags: [compatibility, versioning, policy]
 This SDK treats compatibility as two separate contracts: server compatibility
 for runtime behavior and package API compatibility for released .NET packages.
 For the formal SemVer, 2-minor `[Obsolete]` deprecation window,
-additive-facet interface rule, and Roslyn `PublicAPI` baseline policy, see
+and additive-facet interface rule, see
 [COMPATIBILITY.md](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/COMPATIBILITY.md).
 
 ## Server Compatibility Matrix

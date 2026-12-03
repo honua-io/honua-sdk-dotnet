@@ -17,9 +17,6 @@ public static class HonuaPathSegment
     /// <summary>
     /// Returns <paramref name="value"/> encoded as a single path segment.
     /// </summary>
-    /// <param name="value">The raw segment text.</param>
-    /// <param name="paramName">The parameter name reported when <paramref name="value"/> is rejected.</param>
-    /// <returns>The encoded segment.</returns>
     /// <exception cref="ArgumentException">
     /// <paramref name="value"/> is null, empty, whitespace, <c>.</c>, <c>..</c>, or contains a control character,
     /// or <paramref name="paramName"/> is null or whitespace.

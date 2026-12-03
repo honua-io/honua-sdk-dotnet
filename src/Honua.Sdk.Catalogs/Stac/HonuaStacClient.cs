@@ -40,7 +40,6 @@ public sealed class HonuaStacClient : IHonuaStacClient
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStacClient"/> class.
     /// </summary>
-    /// <param name="httpClient">The HTTP client configured with base address and auth handlers.</param>
     public HonuaStacClient(HttpClient httpClient)
     {
         _http = httpClient;
@@ -570,21 +569,13 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
     private static void EnsureSuccess(HttpResponseMessage response, string body)
     {
-        if (response.IsSuccessStatusCode)
+        if (!response.IsSuccessStatusCode)
         {
-            return;
+            var failure = HttpProblemResponse.Describe(response, body, HttpProblemResponse.ReasonOr(response, "STAC request failed"));
+            throw new HonuaStacException(
+                failure.StatusCode, failure.Message, failure.Body, failure.Problem?.Type, failure.Problem?.Title, failure.Problem?.Detail)
+                .WithFailureReceipt(failure.Receipt);
         }
-
-        var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
-            body, response.ReasonPhrase ?? "STAC request failed", out var problem);
-        throw new HonuaStacException(
-            response.StatusCode,
-            message,
-            body,
-            problem?.Type,
-            problem?.Title,
-            problem?.Detail)
-            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
     }
 
     private void ValidateNextLinkOrigin(string nextUrl)

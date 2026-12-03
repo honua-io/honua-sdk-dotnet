@@ -7,7 +7,7 @@
 # installed-package consumer. A second run with a deliberately corrupted oracle
 # must fail, proving the cells detect loss rather than recognition.
 #
-# Usage: WORK_DIR=/path/on/real/disk OUT_DIR=evidence/<pin> ./run.sh
+# Usage: WORK_DIR=/path/on/real/disk OUT_DIR=artifacts/geoservices-source-import/<pin> ./run.sh
 #
 # Environment:
 #   WORK_DIR             scratch directory (key ring, package cache, Caddy files); required

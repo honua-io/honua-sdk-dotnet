@@ -16,10 +16,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Measures the planar distance between two geometries.
     /// </summary>
-    /// <param name="first">The first geometry.</param>
-    /// <param name="second">The second geometry.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The planar distance in the active analysis coordinate units.</returns>
     public static double MeasureDistance(
         NtsGeometry first,
         NtsGeometry second,
@@ -32,9 +28,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Measures the planar length of a geometry.
     /// </summary>
-    /// <param name="geometry">The geometry to measure.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The planar length in the active analysis coordinate units.</returns>
     public static double MeasureLength(
         NtsGeometry geometry,
         PlanarGeometryAnalysisOptions? options = null)
@@ -46,9 +39,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Measures the planar area of a geometry.
     /// </summary>
-    /// <param name="geometry">The geometry to measure.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The planar area in squared active analysis coordinate units.</returns>
     public static double MeasureArea(
         NtsGeometry geometry,
         PlanarGeometryAnalysisOptions? options = null)
@@ -60,9 +50,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Gets the planar centroid of a geometry.
     /// </summary>
-    /// <param name="geometry">The geometry to analyze.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The centroid point in the active analysis coordinate space.</returns>
     public static Point GetCentroid(
         NtsGeometry geometry,
         PlanarGeometryAnalysisOptions? options = null)
@@ -74,10 +61,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Buffers a geometry with the NTS planar buffer operation.
     /// </summary>
-    /// <param name="geometry">The geometry to buffer.</param>
-    /// <param name="distance">The buffer distance in the active analysis coordinate units.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The buffered geometry in the active analysis coordinate space.</returns>
     public static NtsGeometry Buffer(
         NtsGeometry geometry,
         double distance,
@@ -91,10 +74,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Simplifies a geometry with NTS topology-preserving simplification.
     /// </summary>
-    /// <param name="geometry">The geometry to simplify.</param>
-    /// <param name="distanceTolerance">The simplification tolerance in the active analysis coordinate units.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The simplified geometry in the active analysis coordinate space.</returns>
     public static NtsGeometry Simplify(
         NtsGeometry geometry,
         double distanceTolerance,
@@ -109,10 +88,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Intersects two geometries with the NTS planar overlay operation.
     /// </summary>
-    /// <param name="first">The first geometry.</param>
-    /// <param name="second">The second geometry.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The intersection geometry in the active analysis coordinate space.</returns>
     public static NtsGeometry Intersect(
         NtsGeometry first,
         NtsGeometry second,
@@ -125,10 +100,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Determines whether one geometry contains another in planar coordinates.
     /// </summary>
-    /// <param name="container">The possible containing geometry.</param>
-    /// <param name="candidate">The candidate contained geometry.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>True when the container contains the candidate.</returns>
     public static bool Contains(
         NtsGeometry container,
         NtsGeometry candidate,
@@ -145,10 +116,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Determines whether one geometry covers another in planar coordinates.
     /// </summary>
-    /// <param name="container">The possible covering geometry.</param>
-    /// <param name="candidate">The candidate covered geometry.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>True when the container covers the candidate.</returns>
     public static bool Covers(
         NtsGeometry container,
         NtsGeometry candidate,
@@ -165,10 +132,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Determines whether two geometries intersect in planar coordinates.
     /// </summary>
-    /// <param name="first">The first geometry.</param>
-    /// <param name="second">The second geometry.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>True when the geometries intersect.</returns>
     public static bool Intersects(
         NtsGeometry first,
         NtsGeometry second,
@@ -181,10 +144,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Determines whether two geometries overlap in planar coordinates.
     /// </summary>
-    /// <param name="first">The first geometry.</param>
-    /// <param name="second">The second geometry.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>True when the geometries overlap.</returns>
     public static bool Overlaps(
         NtsGeometry first,
         NtsGeometry second,
@@ -197,9 +156,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Gets the envelope of a geometry.
     /// </summary>
-    /// <param name="geometry">The geometry to analyze.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The envelope in the active analysis coordinate space.</returns>
     public static Envelope GetEnvelope(
         NtsGeometry geometry,
         PlanarGeometryAnalysisOptions? options = null)
@@ -211,9 +167,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Gets the envelope geometry of a geometry.
     /// </summary>
-    /// <param name="geometry">The geometry to analyze.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The envelope geometry in the active analysis coordinate space.</returns>
     public static NtsGeometry GetEnvelopeGeometry(
         NtsGeometry geometry,
         PlanarGeometryAnalysisOptions? options = null)
@@ -225,10 +178,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Finds the nearest points between two geometries.
     /// </summary>
-    /// <param name="first">The first geometry.</param>
-    /// <param name="second">The second geometry.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The nearest point pair in the active analysis coordinate space.</returns>
     public static NearestGeometryPointPair FindNearestPoints(
         NtsGeometry first,
         NtsGeometry second,
@@ -253,10 +202,6 @@ public static class HonuaPlanarGeometryAnalyzer
     /// <summary>
     /// Finds the nearest vertex in a geometry to a target geometry.
     /// </summary>
-    /// <param name="geometry">The geometry whose vertices are searched.</param>
-    /// <param name="target">The target geometry.</param>
-    /// <param name="options">Optional projection and coordinate policy.</param>
-    /// <returns>The nearest vertex in the active analysis coordinate space.</returns>
     public static NearestGeometryVertex FindNearestVertex(
         NtsGeometry geometry,
         NtsGeometry target,

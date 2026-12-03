@@ -100,8 +100,6 @@ public static class FeatureCapabilities
     /// <summary>
     /// Normalizes a capability identifier to the shared canonical spelling when recognized.
     /// </summary>
-    /// <param name="capability">Capability identifier.</param>
-    /// <returns>The canonical capability identifier, or the original value when unknown.</returns>
     public static string Normalize(string capability)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(capability);
@@ -115,9 +113,6 @@ public static class FeatureCapabilities
     /// <summary>
     /// Returns whether a capability collection contains the requested canonical capability.
     /// </summary>
-    /// <param name="capabilities">Capability identifiers to inspect.</param>
-    /// <param name="capability">Capability identifier to find.</param>
-    /// <returns><see langword="true"/> when the collection includes the capability.</returns>
     public static bool Contains(
         IEnumerable<string> capabilities,
         string capability)

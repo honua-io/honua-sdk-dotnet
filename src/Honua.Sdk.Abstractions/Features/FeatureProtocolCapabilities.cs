@@ -134,8 +134,6 @@ public static class FeatureProtocolCapabilities
     /// <summary>
     /// Gets the default capabilities for a protocol identifier or alias.
     /// </summary>
-    /// <param name="protocolId">Protocol identifier or alias.</param>
-    /// <returns>Default capability identifiers. Unknown protocols return an empty list.</returns>
     public static IReadOnlyList<string> DefaultsFor(string protocolId)
     {
         var canonical = FeatureProtocolIds.Normalize(protocolId);
@@ -147,8 +145,6 @@ public static class FeatureProtocolCapabilities
     /// <summary>
     /// Intersects capability collections with canonical string comparison.
     /// </summary>
-    /// <param name="participants">Capability collections to intersect.</param>
-    /// <returns>Capabilities supported by every participant.</returns>
     public static IReadOnlyList<string> Intersect(params IEnumerable<string>[] participants)
     {
         ArgumentNullException.ThrowIfNull(participants);
@@ -171,8 +167,6 @@ public static class FeatureProtocolCapabilities
     /// <summary>
     /// Unions capability collections with canonical declaration order.
     /// </summary>
-    /// <param name="participants">Capability collections to union.</param>
-    /// <returns>Capabilities supported by any participant.</returns>
     public static IReadOnlyList<string> Union(params IEnumerable<string>[] participants)
     {
         ArgumentNullException.ThrowIfNull(participants);

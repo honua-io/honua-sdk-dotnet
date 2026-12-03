@@ -23,8 +23,6 @@ public static class WfsVectorFormats
     /// <summary>
     /// Converts a shared vector format to a WFS OUTPUTFORMAT value.
     /// </summary>
-    /// <param name="format">Shared vector payload format.</param>
-    /// <returns>The WFS OUTPUTFORMAT value.</returns>
     public static string ToOutputFormat(VectorPayloadFormat format) => format switch
     {
         VectorPayloadFormat.GeoJson => GeoJsonOutputFormat,

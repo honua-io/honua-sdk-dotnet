@@ -19,10 +19,6 @@ public sealed class HonuaSource : IHonuaSource
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSource"/> class.
     /// </summary>
-    /// <param name="descriptor">Serializable source descriptor.</param>
-    /// <param name="queryClient">Provider-neutral query client.</param>
-    /// <param name="editClient">Optional provider-neutral edit client.</param>
-    /// <param name="nativeClient">Optional native protocol client for <see cref="Protocol(string)"/>.</param>
     public HonuaSource(
         SourceDescriptor descriptor,
         IHonuaFeatureQueryClient queryClient,
@@ -35,11 +31,6 @@ public sealed class HonuaSource : IHonuaSource
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSource"/> class.
     /// </summary>
-    /// <param name="descriptor">Serializable source descriptor.</param>
-    /// <param name="queryClient">Provider-neutral query client.</param>
-    /// <param name="editClient">Optional provider-neutral edit client.</param>
-    /// <param name="nativeClient">Optional native protocol client for <see cref="Protocol(string)"/>.</param>
-    /// <param name="descriptorClient">Optional provider-neutral descriptor discovery client.</param>
     public HonuaSource(
         SourceDescriptor descriptor,
         IHonuaFeatureQueryClient queryClient,

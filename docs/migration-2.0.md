@@ -82,8 +82,6 @@ In **6.0.0**:
    `Honua.Sdk.Geometry` and REST-only consumers (`Honua.Sdk.GeoServices`,
    `Honua.Sdk.OgcFeatures`, etc.) no longer acquire `Geospatial.Grpc` /
    `Google.Protobuf` transitively.
-3. Update `src/Honua.Sdk.Geometry/PublicAPI.Unshipped.txt` with the `*REMOVED*`
-   entries under the major-release API compatibility review workflow.
 
 Consumers should migrate any remaining `Honua.Sdk.Geometry.GrpcGeometryConverter`
 usages to `Honua.Sdk.Grpc.GrpcGeometryConverter` before upgrading to 6.0.0.

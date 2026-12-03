@@ -22,7 +22,6 @@ public sealed class HonuaStudioContractException : Honua.Sdk.Abstractions.HonuaE
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioContractException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaStudioContractException(string message)
         : this(message, operation: null)
     {
@@ -31,8 +30,6 @@ public sealed class HonuaStudioContractException : Honua.Sdk.Abstractions.HonuaE
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioContractException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaStudioContractException(string message, Exception innerException)
         : base(message, innerException)
     {
@@ -56,9 +53,6 @@ public sealed class HonuaStudioContractException : Honua.Sdk.Abstractions.HonuaE
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioContractException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="operation">The operation that produced the malformed response.</param>
-    /// <param name="responseBody">The raw response body, if available.</param>
     public HonuaStudioContractException(string message, string? operation, string? responseBody = null)
         : base(message)
     {
@@ -69,10 +63,6 @@ public sealed class HonuaStudioContractException : Honua.Sdk.Abstractions.HonuaE
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStudioContractException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="operation">The operation that produced the malformed response.</param>
-    /// <param name="responseBody">The raw response body, if available.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaStudioContractException(string message, string? operation, string? responseBody, Exception innerException)
         : base(message, innerException)
     {

@@ -190,22 +190,6 @@
       "reason": "Identity-provider tenant and audience hints for authentication, not a product tenancy surface."
     },
     {
-      "symbol": "Honua.Sdk.Abstractions.Serialization.HonuaAbstractionsJsonContext.HonuaTenantScope",
-      "reason": "Identity-provider tenant and audience hints for authentication, not a product tenancy surface."
-    },
-    {
-      "symbol": "Honua.Sdk.Abstractions.Serialization.HonuaAbstractionsJsonContext.HonuaWorkspaceKind",
-      "reason": "Geoprocessing working-state container (scratch or result storage) from the server AnalysisResultPackage, not a grouping or tenancy word."
-    },
-    {
-      "symbol": "Honua.Sdk.Abstractions.Serialization.HonuaAbstractionsJsonContext.HonuaWorkspaceRef",
-      "reason": "Geoprocessing working-state container (scratch or result storage) from the server AnalysisResultPackage, not a grouping or tenancy word."
-    },
-    {
-      "symbol": "Honua.Sdk.Abstractions.Serialization.HonuaAbstractionsJsonContext.IReadOnlyListHonuaWorkspaceRef",
-      "reason": "Geoprocessing working-state container (scratch or result storage) from the server AnalysisResultPackage, not a grouping or tenancy word."
-    },
-    {
       "symbol": "Honua.Sdk.Abstractions.Studio.HonuaAnalysisResultPackage.WorkspaceRefs",
       "reason": "Geoprocessing working-state container (scratch or result storage) from the server AnalysisResultPackage, not a grouping or tenancy word."
     },

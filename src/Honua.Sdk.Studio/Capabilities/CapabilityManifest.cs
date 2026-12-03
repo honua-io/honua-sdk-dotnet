@@ -61,7 +61,6 @@ public sealed record CapabilityManifest
     /// when the manifest does not advertise it (regardless of support/availability).
     /// Mirrors the JS <c>getCapability</c> helper.
     /// </summary>
-    /// <param name="id">Capability identifier.</param>
     public CapabilityEntry? GetCapability(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
@@ -81,7 +80,6 @@ public sealed record CapabilityManifest
     /// as available in the current scope. Mirrors the JS <c>hasCapability</c>
     /// helper (JS <c>enabled</c> maps to the server <c>available</c> flag).
     /// </summary>
-    /// <param name="id">Capability identifier.</param>
     public bool IsAvailable(string id) => GetCapability(id)?.Available == true;
 
     /// <summary>
@@ -90,7 +88,6 @@ public sealed record CapabilityManifest
     /// entitlement). Inspect <see cref="GetReasonCode"/> to explain an unavailable
     /// but supported capability.
     /// </summary>
-    /// <param name="id">Capability identifier.</param>
     public bool IsSupported(string id) => GetCapability(id)?.Supported == true;
 
     /// <summary>
@@ -98,7 +95,6 @@ public sealed record CapabilityManifest
     /// availability state, or <see langword="null"/> when unknown or the
     /// capability is unrecognized.
     /// </summary>
-    /// <param name="id">Capability identifier.</param>
     public string? GetReasonCode(string id) => GetCapability(id)?.ReasonCode;
 
     /// <summary>Returns <see langword="true"/> when the server advertises a supported Studio content kind such as <c>map</c>.</summary>

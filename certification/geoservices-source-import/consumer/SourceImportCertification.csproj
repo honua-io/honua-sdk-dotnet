@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Installed-package consumer for honua-sdk-dotnet#341. It references the
+    Installed-package consumer. It references the
     published Honua.Sdk.GeoServices package by version, never a ProjectReference,
     and is intentionally not part of Honua.Sdk.sln.
   -->

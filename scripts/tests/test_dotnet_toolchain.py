@@ -30,7 +30,6 @@ class DotnetToolchainTests(unittest.TestCase):
         sdk = MODULE.pinned_sdk(json.loads((ROOT / "global.json").read_text()))
         self.assertEqual("11", sdk.split(".")[0])
         pinned = "net" + ".".join(sdk.split(".")[:2])
-        multi_target = f"net10.0;{pinned}"
         projects = list(ROOT.glob("src/**/*.csproj")) + list(ROOT.glob("tests/**/*.csproj")) + list(ROOT.glob("examples/**/*.csproj")) + list(ROOT.glob("certification/**/*.csproj"))
         self.assertTrue(projects)
         for project in projects:
@@ -39,11 +38,7 @@ class DotnetToolchainTests(unittest.TestCase):
                 root_xml = ET.parse(project)
                 targets = [node.text for node in root_xml.iter()
                            if node.tag in {"TargetFramework", "TargetFrameworks"}]
-                expects_multi = (
-                    rel.startswith("src/")
-                    or rel == "tests/Honua.Sdk.MetaSmoke.Tests/Honua.Sdk.MetaSmoke.Tests.csproj"
-                )
-                self.assertEqual([multi_target if expects_multi else pinned], targets)
+                self.assertEqual([pinned], targets)
 
     def test_global_pin_refuses_missing_cross_version_or_roll_forward(self):
         pinned = {"version": SDK, "rollForward": "disable", "workloadVersion": SDK}

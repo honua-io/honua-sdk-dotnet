@@ -5,25 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Honua.Sdk.Abstractions.Studio;
 
-/// <summary>
-/// Deserialization-only projection of the server <c>AnalysisResultPackage</c> —
-/// the final envelope of artifacts, workspace references, provenance, and
-/// errors produced by a geoprocessing workflow.
-/// </summary>
-/// <remarks>
-/// <para>
-/// There is intentionally no retrieval client for this type. The server does
-/// not expose result packages over HTTP today (they are referenced by id from
-/// reports and surfaced over MCP); this projection lets Console deserialize the
-/// shape where it is embedded without re-declaring the DTO. A retrieval client
-/// is deferred to a server-gated child ticket.
-/// </para>
-/// <para>
-/// Enum members mirror the server's numeric wire encoding (the control-plane
-/// JSON context serializes these enums as integers, not strings), including the
-/// explicit <see cref="HonuaGeoprocessingWorkflowStatus"/> ordinals.
-/// </para>
-/// </remarks>
+/// <summary>Deserialization-only projection of the server analysis result package: artifacts, workspace references, provenance and errors.</summary>
 public sealed record HonuaAnalysisResultPackage
 {
     /// <summary>Unique identifier for this result package.</summary>

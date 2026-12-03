@@ -21,7 +21,6 @@ public sealed class HonuaConsoleShareApiException : Honua.Sdk.Abstractions.Honua
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareApiException"/> class.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
     public HonuaConsoleShareApiException(string message)
         : this(HttpStatusCode.InternalServerError, message)
     {
@@ -32,8 +31,6 @@ public sealed class HonuaConsoleShareApiException : Honua.Sdk.Abstractions.Honua
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareApiException"/> class with an inner exception.
     /// </summary>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="innerException">The inner exception that caused this exception.</param>
     public HonuaConsoleShareApiException(string message, Exception innerException)
         : base(message, innerException)
     {
@@ -74,11 +71,6 @@ public sealed class HonuaConsoleShareApiException : Honua.Sdk.Abstractions.Honua
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaConsoleShareApiException"/> class.
     /// </summary>
-    /// <param name="statusCode">The HTTP status code returned by the server.</param>
-    /// <param name="message">A human-readable error message.</param>
-    /// <param name="responseBody">The raw response body, if available.</param>
-    /// <param name="problemTitle">Problem title supplied by the server, if any.</param>
-    /// <param name="problemDetail">Problem detail supplied by the server, if any.</param>
     public HonuaConsoleShareApiException(
         HttpStatusCode statusCode,
         string message,

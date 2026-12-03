@@ -374,14 +374,7 @@ public sealed record GeoservicesImportProgress
     [JsonPropertyName("reconciliationArtifact")]
     public MigrationReconciliationArtifact? ReconciliationArtifact { get; init; }
 
-    /// <summary>
-    /// Raw catalog-parity findings (schema/domain/identifier/relationship/attachment/subtype), preserved
-    /// losslessly as the server emits them. Left untyped deliberately: this dimension has its own
-    /// evolving schema (<c>MigrationCatalogReconciliationReport</c> server-side) and typed re-modeling
-    /// here would drop unknown/new server classifications the moment the server adds one — the exact
-    /// failure mode the parent acceptance criteria calls out. Consumers who need typed access to this
-    /// dimension should read <see cref="JsonElement"/> members directly or track honua-server#4600.
-    /// </summary>
+    /// <summary>Raw catalog-parity findings, kept untyped so new server classifications survive; read <see cref="JsonElement"/> members directly.</summary>
     [JsonPropertyName("catalogReconciliationReport")]
     public JsonElement? CatalogReconciliationReport { get; init; }
 

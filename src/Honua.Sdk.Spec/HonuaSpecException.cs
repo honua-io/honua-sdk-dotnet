@@ -25,7 +25,6 @@ public sealed class HonuaSpecException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSpecException"/> class.
     /// </summary>
-    /// <param name="message">Error message.</param>
     public HonuaSpecException(string message)
         : base(message)
     {
@@ -36,8 +35,6 @@ public sealed class HonuaSpecException : Honua.Sdk.Abstractions.HonuaException
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSpecException"/> class.
     /// </summary>
-    /// <param name="message">Error message.</param>
-    /// <param name="innerException">Inner exception.</param>
     public HonuaSpecException(string message, Exception innerException)
         : base(message, innerException)
     {

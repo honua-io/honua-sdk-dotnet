@@ -6,6 +6,9 @@
 **/TestResults/
 coverage*/
 
+# Run evidence (receipts, logs); published as workflow or release artifacts, never committed
+artifacts/
+
 # Python helper/test artifacts
 **/__pycache__/
 *.py[cod]

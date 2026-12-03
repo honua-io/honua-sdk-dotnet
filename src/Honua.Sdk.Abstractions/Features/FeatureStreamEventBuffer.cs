@@ -64,8 +64,6 @@ public sealed class FeatureStreamEventBuffer : IDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="FeatureStreamEventBuffer"/> class.
     /// </summary>
-    /// <param name="options">Bounded buffer options.</param>
-    /// <param name="processor">Optional sequence processor used before events enter the buffer.</param>
     public FeatureStreamEventBuffer(
         FeatureStreamBackpressureOptions? options = null,
         FeatureStreamEventProcessor? processor = null)
@@ -83,8 +81,6 @@ public sealed class FeatureStreamEventBuffer : IDisposable
     /// <summary>
     /// Attempts to write an event without waiting for buffer capacity.
     /// </summary>
-    /// <param name="featureEvent">Event to write.</param>
-    /// <returns>Write result.</returns>
     public FeatureStreamBufferWriteResult TryWrite(FeatureStreamEvent featureEvent)
     {
         ArgumentNullException.ThrowIfNull(featureEvent);
@@ -162,9 +158,6 @@ public sealed class FeatureStreamEventBuffer : IDisposable
     /// <summary>
     /// Writes an event, waiting for capacity when the mode is <see cref="FeatureStreamBackpressureMode.Wait"/>.
     /// </summary>
-    /// <param name="featureEvent">Event to write.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Write result.</returns>
     public async ValueTask<FeatureStreamBufferWriteResult> WriteAsync(
         FeatureStreamEvent featureEvent,
         CancellationToken cancellationToken = default)
@@ -231,8 +224,6 @@ public sealed class FeatureStreamEventBuffer : IDisposable
     /// <summary>
     /// Reads buffered events until the buffer is completed or cancellation is requested.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Buffered events.</returns>
     public async IAsyncEnumerable<FeatureStreamEvent> ReadAllAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
