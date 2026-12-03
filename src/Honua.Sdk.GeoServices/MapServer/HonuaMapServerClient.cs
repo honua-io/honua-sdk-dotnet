@@ -184,6 +184,10 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         {
             var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
+            throw new HonuaFeatureServerException(
+                response.StatusCode,
+                $"Expected an image tile response from MapServer tile endpoint, but received '{mediaType}'.",
+                ColumnarStreamValidation.TruncateDiagnosticSnippet(body));
         }
 
         var bytes = await ReadBoundedBytesAsync(response, cancellationToken).ConfigureAwait(false);
