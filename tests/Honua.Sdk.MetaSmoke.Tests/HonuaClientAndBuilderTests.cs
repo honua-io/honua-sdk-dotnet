@@ -374,7 +374,7 @@ public sealed class HonuaClientAndBuilderTests
             });
 
         Assert.Equal(new Uri("https://honua.example.com/gis/"), client.BaseAddress);
-        Assert.Contains(requestedPaths, p => p.EndsWith("/api/v1/capabilities/manifest", StringComparison.Ordinal));
+        Assert.Contains("/gis/api/v1/capabilities/manifest", requestedPaths);
     }
 
     [Fact]

@@ -77,6 +77,7 @@ public static class ServiceCollectionExtensions
         AddCoreModules(services, snapshot);
         AddGeoServicesModules(services, snapshot);
         AddDomainModules(services, snapshot);
+        AddRasterAndCloudNativeModules(services, snapshot);
         services.TryAddTransient<IHonuaSourceFactory, HonuaSourceFactory>();
         services.TryAddTransient<IHonuaClient, DiHonuaClient>();
 
@@ -227,7 +228,10 @@ public static class ServiceCollectionExtensions
         {
             services.AddHonuaConsoleShare(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
+    }
 
+    private static void AddRasterAndCloudNativeModules(IServiceCollection services, HonuaSdkOptions snapshot)
+    {
         if (snapshot.UseCoverages)
         {
             services.AddHonuaCoverages(options => HonuaSdkOptionsApplier.Apply(options, snapshot));

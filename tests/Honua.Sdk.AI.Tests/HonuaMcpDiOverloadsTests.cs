@@ -32,11 +32,18 @@ public sealed class HonuaMcpDiOverloadsTests
             ["BaseAddress"] = baseUri.AbsoluteUri,
             ["ApiKey"] = "cfg-key",
             ["EnableRetry"] = "false",
+            ["EndpointPath"] = "/custom/mcp",
+            ["ProtocolVersion"] = "2026-01-01",
+            ["MaxResponseBytes"] = "4194304",
         }));
 
         using var cfgProvider = cfgServices.BuildServiceProvider();
         Assert.NotNull(cfgProvider.GetRequiredService<IHonuaMcpClient>());
-        Assert.Equal("cfg-key", cfgProvider.GetRequiredService<IOptions<HonuaMcpClientOptions>>().Value.ApiKey);
+        var bound = cfgProvider.GetRequiredService<IOptions<HonuaMcpClientOptions>>().Value;
+        Assert.Equal("cfg-key", bound.ApiKey);
+        Assert.Equal("/custom/mcp", bound.EndpointPath);
+        Assert.Equal("2026-01-01", bound.ProtocolVersion);
+        Assert.Equal(4_194_304L, bound.MaxResponseBytes);
     }
 
     private sealed class StubConfigurationSection(IReadOnlyDictionary<string, string?> values, string key = "Honua")

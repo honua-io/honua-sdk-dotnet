@@ -186,6 +186,13 @@ internal static class BoundedHttpContentReader
 
     private static string DecodeString(MemoryStream buffer, string? charSet)
     {
+        if (string.IsNullOrWhiteSpace(charSet))
+        {
+            buffer.Position = 0;
+            using var reader = new StreamReader(buffer, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
+            return reader.ReadToEnd();
+        }
+
         var encoding = ResolveEncoding(charSet);
         var text = encoding.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
         return text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;

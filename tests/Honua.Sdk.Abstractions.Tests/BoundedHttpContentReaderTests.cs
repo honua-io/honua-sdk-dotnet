@@ -62,6 +62,27 @@ public sealed class BoundedHttpContentReaderTests
         Assert.Equal(BoundedHttpContentReader.DefaultMaxErrorBytes, Encoding.UTF8.GetByteCount(body));
     }
 
+    [Fact]
+    public async Task ReadResponseStringAsync_DetectsUtf16BomWhenCharsetAbsent()
+    {
+        const string xml = "<WFS_Capabilities version=\"2.0.0\" />";
+        var preamble = Encoding.Unicode.GetPreamble();
+        var encoded = Encoding.Unicode.GetBytes(xml);
+        var bytes = new byte[preamble.Length + encoded.Length];
+        Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
+        Buffer.BlockCopy(encoded, 0, bytes, preamble.Length, encoded.Length);
+
+        using var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(bytes),
+        };
+        response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/xml");
+
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, CancellationToken.None);
+
+        Assert.Equal(xml, body);
+    }
+
     private sealed class DeclaredOversizedContent(long declaredLength) : HttpContent
     {
         public bool StreamAccessed { get; private set; }
@@ -75,7 +96,7 @@ public sealed class BoundedHttpContentReaderTests
         protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
         {
             StreamAccessed = true;
-            return Task.FromResult<Stream>(new MemoryStream());
+            return Task.FromResult(Stream.Null);
         }
 
         protected override bool TryComputeLength(out long length)

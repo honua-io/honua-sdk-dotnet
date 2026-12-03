@@ -99,6 +99,9 @@ static void ConfigureSmoke(Honua.Sdk.Abstractions.HonuaClientOptionsBase options
 internal sealed class SmokeHttpHandler : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => Task.FromResult(CreateResponse(request));
+
+    private static HttpResponseMessage CreateResponse(HttpRequestMessage request)
     {
         var path = request.RequestUri?.AbsolutePath ?? string.Empty;
         var json = path switch
@@ -111,9 +114,9 @@ internal sealed class SmokeHttpHandler : HttpMessageHandler
                 """{"title":"Honua OGC Features","links":[{"href":"https://honua.example.test/ogc/features","rel":"self"}]}""",
         };
 
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json"),
-        });
+        };
     }
 }

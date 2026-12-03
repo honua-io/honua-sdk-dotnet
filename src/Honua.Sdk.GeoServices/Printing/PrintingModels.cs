@@ -276,9 +276,9 @@ public sealed record PrintMapRequest
     {
         ArgumentNullException.ThrowIfNull(layers);
         var map = Map ?? new PrintMapDefinition();
-        var merged = map.OperationalLayers is { Count: > 0 } existing
+        IReadOnlyList<PrintOperationalLayer> merged = map.OperationalLayers is { Count: > 0 } existing
             ? [.. existing, .. layers]
-            : (IReadOnlyList<PrintOperationalLayer>)[.. layers];
+            : [.. layers];
         return this with
         {
             Map = map with { OperationalLayers = merged },
