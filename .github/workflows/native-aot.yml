@@ -1,0 +1,60 @@
+name: NativeAOT Publish Safety
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [trunk]
+  pull_request:
+    branches: [trunk]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+env:
+  DOTNET_VERSION: "11.0.100"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_NOLOGO: true
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
+jobs:
+  native-aot-publish:
+    name: NativeAOT Publish & Smoke Run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install native linker prerequisites
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Setup .NET + NuGet
+        uses: ./.github/actions/setup-dotnet-and-nuget
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          github-actor: ${{ github.actor }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Restore NativeAOT smoke app
+        run: dotnet restore examples/NativeAotSmoke/NativeAotSmoke.csproj --locked-mode
+
+      - name: Publish NativeAOT binary with warnings as errors
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p artifacts/native-aot
+          dotnet publish examples/NativeAotSmoke/NativeAotSmoke.csproj \
+            --configuration Release \
+            --no-restore \
+            --output artifacts/native-aot \
+            /p:PublishAot=true \
+            /p:TrimmerSingleWarn=false \
+            /p:AotSingleWarn=false \
+            /p:TreatWarningsAsErrors=true
+
+      - name: Run compiled NativeAOT smoke binary
+        run: ./artifacts/native-aot/NativeAotSmoke

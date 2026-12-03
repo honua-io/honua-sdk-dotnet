@@ -84,6 +84,54 @@ public sealed class FeatureServerColumnarStreamTests
         Assert.Contains("text/html", ex.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task QueryStreamAsync_ThrowsFeatureServerExceptionWithDiagnosticSnippet_OnJson200WithoutErrorEnvelope()
+    {
+        const string payload = """{"features":[],"exceededTransferLimit":false}""";
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new OneShotJsonContent(payload),
+        });
+
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };
+        var client = new HonuaFeatureServerClient(http);
+
+        var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(
+            () => client.QueryStreamAsync("parcels", 0, new FeatureServerQueryParams { Format = FeatureServerFormat.Arrow }));
+
+        Assert.Contains("Apache Arrow", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("application/json", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(payload, ex.ResponseBody);
+    }
+
+    private sealed class OneShotJsonContent : HttpContent
+    {
+        private readonly byte[] _bytes;
+        private bool _consumed;
+
+        public OneShotJsonContent(string json)
+        {
+            _bytes = Encoding.UTF8.GetBytes(json);
+            Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => stream.WriteAsync(_bytes).AsTask();
+
+        protected override Stream CreateContentReadStream(CancellationToken cancellationToken)
+        {
+            ObjectDisposedException.ThrowIf(_consumed, this);
+            _consumed = true;
+            return new MemoryStream(_bytes, writable: false);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = _bytes.Length;
+            return true;
+        }
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

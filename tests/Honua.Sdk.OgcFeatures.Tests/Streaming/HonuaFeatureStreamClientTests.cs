@@ -407,4 +407,29 @@ public sealed class HonuaFeatureStreamClientTests
         await Assert.ThrowsAsync<OptionsValidationException>(
             () => invalidProvider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None));
     }
+
+    [Fact]
+    public async Task AddHonuaFeatureStream_RegistersSingletonAndDisposesWithContainer()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaFeatureStream(new Uri("https://maps.honua.test/"));
+
+        Assert.Contains(services, d => d.ServiceType == typeof(HonuaFeatureStreamClient) && d.Lifetime == ServiceLifetime.Singleton);
+        Assert.Contains(services, d => d.ServiceType == typeof(IHonuaFeatureStreamClient) && d.Lifetime == ServiceLifetime.Singleton);
+
+        IHonuaFeatureStreamClient first;
+        await using (var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }))
+        {
+            first = provider.GetRequiredService<IHonuaFeatureStreamClient>();
+            var second = provider.GetRequiredService<IHonuaFeatureStreamClient>();
+            using var scope = provider.CreateScope();
+            var scoped = scope.ServiceProvider.GetRequiredService<IHonuaFeatureStreamClient>();
+
+            Assert.Same(first, second);
+            Assert.Same(first, scoped);
+        }
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+            first.ConnectAsync(new FeatureStreamConnectRequest()));
+    }
 }

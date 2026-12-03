@@ -6,6 +6,7 @@ using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Admin;
 
@@ -27,7 +28,7 @@ public sealed partial class HonuaAdminClient
     {
         var url = $"{ApiPrefix}/metadata/resources/{HonuaPathSegment.Escape(kind, nameof(kind))}/{HonuaPathSegment.Escape(ns, nameof(ns))}/{HonuaPathSegment.Escape(name, nameof(name))}";
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 

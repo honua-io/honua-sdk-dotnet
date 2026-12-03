@@ -5,14 +5,25 @@ using System.Net;
 using System.Text;
 using Honua.Sdk;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.Abstractions.Scenes;
+using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.Cog;
+using Honua.Sdk.Cog.PmTiles;
+using Honua.Sdk.Cog.Zarr;
+using Honua.Sdk.Coverages.Terrain;
 using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.MapServer;
 using Honua.Sdk.GeoServices.Printing;
 using Honua.Sdk.GeoServices.StaticMap;
+using Honua.Sdk.GeoServices.VectorTileServer;
+using Honua.Sdk.GeoServices.VersionManagement;
 using Honua.Sdk.OgcFeatures.Streaming;
 using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.OgcFeatures.Tiles;
+using Honua.Sdk.OgcFeatures.Wfs;
+using Honua.Sdk.OgcFeatures.Wms;
+using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Processes.Extensions;
 using Microsoft.Extensions.Configuration;
@@ -44,6 +55,33 @@ public sealed class HonuaClientAndBuilderTests
         Assert.NotNull(client.Processes);
         Assert.NotNull(client.Cog);
         Assert.NotNull(client.OgcFeatures);
+        Assert.NotNull(client.FeatureStream);
+        Assert.NotNull(client.Temporal);
+        Assert.NotNull(client.StaticMap);
+        Assert.NotNull(client.Printing);
+        Assert.NotNull(client.Geocoding);
+        Assert.NotNull(client.Zarr);
+        Assert.NotNull(client.PmTiles);
+        Assert.NotNull(client.Terrain);
+        Assert.NotNull(client.MapServer);
+        Assert.NotNull(client.VectorTileServer);
+        Assert.NotNull(client.VersionManagement);
+        Assert.NotNull(client.Wms);
+        Assert.NotNull(client.Wmts);
+        Assert.NotNull(client.Wfs);
+        Assert.NotNull(client.OgcTiles);
+        Assert.NotNull(client.FeatureServer);
+        Assert.NotNull(client.Routing);
+        Assert.NotNull(client.ImageServer);
+        Assert.NotNull(client.Portal);
+        Assert.NotNull(client.Coverages);
+        Assert.NotNull(client.Wcs);
+        Assert.NotNull(client.Stac);
+        Assert.NotNull(client.OgcRecords);
+        Assert.NotNull(client.Scenes);
+        Assert.NotNull(client.Spec);
+        Assert.NotNull(client.Studio);
+        Assert.NotNull(client.ConsoleShare);
         var layer = client.Layer("parcels", 0);
         Assert.Equal(FeatureProtocolIds.Grpc, layer.Descriptor.Protocol);
     }
@@ -249,6 +287,225 @@ public sealed class HonuaClientAndBuilderTests
         _ = await client.GetLandingPageAsync();
 
         Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public void Wave25BuilderAndRootDiOverloads_RegisterAllClients()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Honua:BaseAddress"] = BaseUri.AbsoluteUri,
+                ["Honua:ApiKey"] = "wave25-key",
+                ["Honua:EnableRetry"] = "false",
+            })
+            .Build();
+        var section = config.GetSection("Honua");
+
+        var builderServices = new ServiceCollection();
+        builderServices.AddHonuaClient(BaseUri, o => { o.ApiKey = "wave25-key"; o.EnableRetry = false; })
+            .AddZarr()
+            .AddPmTiles()
+            .AddTerrain()
+            .AddMapServer()
+            .AddVectorTileServer()
+            .AddVersionManagement()
+            .AddWfs()
+            .AddWms()
+            .AddWmts()
+            .AddGeocoding();
+
+        using (var provider = builderServices.BuildServiceProvider())
+        {
+            var honua = provider.GetRequiredService<IHonuaClient>();
+            Assert.NotNull(honua.Zarr);
+            Assert.NotNull(honua.PmTiles);
+            Assert.NotNull(honua.Terrain);
+            Assert.NotNull(honua.MapServer);
+            Assert.NotNull(honua.VectorTileServer);
+            Assert.NotNull(honua.VersionManagement);
+            Assert.NotNull(honua.Wfs);
+            Assert.NotNull(honua.Wms);
+            Assert.NotNull(honua.Wmts);
+            Assert.NotNull(honua.Geocoding);
+        }
+
+        var rootServices = new ServiceCollection();
+        rootServices.AddHonuaZarr(section);
+        rootServices.AddHonuaPmTiles(section);
+        rootServices.AddHonuaTerrain(section);
+        rootServices.AddHonuaMapServer(section);
+        rootServices.AddHonuaVectorTileServer(section);
+        rootServices.AddHonuaVersionManagement(section);
+        rootServices.AddHonuaWms(section);
+        rootServices.AddHonuaWmts(section);
+
+        using var rootProvider = rootServices.BuildServiceProvider();
+        Assert.NotNull(rootProvider.GetRequiredService<IHonuaZarrClient>());
+        Assert.NotNull(rootProvider.GetRequiredService<IHonuaPmTilesClient>());
+        Assert.NotNull(rootProvider.GetRequiredService<IHonuaTerrainClient>());
+        Assert.NotNull(rootProvider.GetRequiredService<IHonuaMapServerClient>());
+        Assert.NotNull(rootProvider.GetRequiredService<IHonuaVectorTileServerClient>());
+        Assert.NotNull(rootProvider.GetRequiredService<IHonuaVersionManagementClient>());
+        Assert.NotNull(rootProvider.GetRequiredService<IHonuaWmsClient>());
+        Assert.NotNull(rootProvider.GetRequiredService<IHonuaWmtsClient>());
+    }
+
+    [Fact]
+    public void RootConfigurationOverloads_BindProtocolSpecificOptions()
+    {
+        var section = BuildProtocolConfigSection();
+        var services = new ServiceCollection();
+        services.AddHonuaWms(section);
+        services.AddHonuaWmts(section);
+        services.AddHonuaPmTiles(section);
+        services.AddHonuaZarr(section);
+        services.AddHonuaTerrain(section);
+        services.AddHonuaMapServer(section);
+        services.AddHonuaStaticMap(section);
+        services.AddHonuaPrinting(section);
+
+        using var provider = services.BuildServiceProvider();
+        AssertOgcAndCloudNativeOptions(provider);
+        AssertGeoServicesOptions(provider);
+    }
+
+    private static IConfigurationSection BuildProtocolConfigSection()
+        => new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Honua:BaseAddress"] = BaseUri.AbsoluteUri,
+                ["Honua:EnableRetry"] = "false",
+                ["Honua:DefaultVersion"] = "1.1.1",
+                ["Honua:EndpointPathTemplate"] = "/custom/services/{serviceId}/ows",
+                ["Honua:MaxImageBytes"] = "2097152",
+                ["Honua:MaxMetadataBytes"] = "1048576",
+                ["Honua:MaxTileBytes"] = "4194304",
+                ["Honua:MaxCapabilitiesBytes"] = "524288",
+                ["Honua:PmTilesApiPath"] = "/custom/pmtiles",
+                ["Honua:MaxDirectoryBytes"] = "131072",
+                ["Honua:MaxLeafDirectoryDepth"] = "6",
+                ["Honua:MaxChunkBytes"] = "8388608",
+                ["Honua:StaticMapMaxResponseBytes"] = "3145728",
+                ["Honua:PrintingServiceId"] = "Custom/Print",
+                ["Honua:PrintingMaxResponseBytes"] = "6291456",
+            })
+            .Build()
+            .GetSection("Honua");
+
+    private static void AssertOgcAndCloudNativeOptions(IServiceProvider provider)
+    {
+        var wms = provider.GetRequiredService<IOptions<HonuaWmsClientOptions>>().Value;
+        Assert.Equal("1.1.1", wms.DefaultVersion);
+        Assert.Equal("/custom/services/{serviceId}/ows", wms.EndpointPathTemplate);
+        Assert.Equal(2_097_152L, wms.MaxImageBytes);
+        Assert.Equal(1_048_576L, wms.MaxMetadataBytes);
+
+        var wmts = provider.GetRequiredService<IOptions<HonuaWmtsClientOptions>>().Value;
+        Assert.Equal("/custom/services/{serviceId}/ows", wmts.EndpointPathTemplate);
+        Assert.Equal(4_194_304L, wmts.MaxTileBytes);
+        Assert.Equal(524_288L, wmts.MaxCapabilitiesBytes);
+
+        var pmTiles = provider.GetRequiredService<IOptions<HonuaPmTilesClientOptions>>().Value;
+        Assert.Equal("/custom/pmtiles", pmTiles.PmTilesApiPath);
+        Assert.Equal(131_072, pmTiles.MaxDirectoryBytes);
+        Assert.Equal(4_194_304, pmTiles.MaxTileBytes);
+        Assert.Equal(6, pmTiles.MaxLeafDirectoryDepth);
+
+        var zarr = provider.GetRequiredService<IOptions<HonuaZarrClientOptions>>().Value;
+        Assert.Equal(1_048_576, zarr.MaxMetadataBytes);
+        Assert.Equal(8_388_608, zarr.MaxChunkBytes);
+    }
+
+    private static void AssertGeoServicesOptions(IServiceProvider provider)
+    {
+        Assert.Equal(4_194_304L, provider.GetRequiredService<IOptions<HonuaTerrainClientOptions>>().Value.MaxTileBytes);
+        Assert.Equal(2_097_152L, provider.GetRequiredService<IOptions<HonuaMapServerClientOptions>>().Value.MaxImageBytes);
+
+        var monitor = provider.GetRequiredService<IOptionsMonitor<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions>>();
+        Assert.Equal(3_145_728L, monitor.Get("Honua.Sdk.GeoServices.StaticMap").StaticMapMaxResponseBytes);
+        var printing = monitor.Get("Honua.Sdk.GeoServices.Printing");
+        Assert.Equal("Custom/Print", printing.PrintingServiceId);
+        Assert.Equal(6_291_456L, printing.PrintingMaxResponseBytes);
+    }
+
+    [Fact]
+    public async Task HonuaClient_ConnectAsync_NormalizesServiceUrlAndProbesServer()
+    {
+        var requestedPaths = new List<string>();
+        await using var client = await HonuaClient.ConnectAsync(
+            new Uri("https://honua.example.com/gis/rest/services/parcels/FeatureServer/0"),
+            o =>
+            {
+                o.EnableRetry = false;
+                o.PrimaryHttpMessageHandlerFactory = () => new PathDispatchHandler(req =>
+                {
+                    requestedPaths.Add(req.RequestUri?.AbsolutePath ?? string.Empty);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            """{"schemaVersion":"honua.capability_manifest.v1","serverVersion":"2026.1.0","capabilities":[]}""",
+                            Encoding.UTF8,
+                            "application/json"),
+                    };
+                });
+            });
+
+        Assert.Equal(new Uri("https://honua.example.com/gis/"), client.BaseAddress);
+        Assert.Contains("/gis/api/v1/capabilities/manifest", requestedPaths);
+    }
+
+    [Fact]
+    public async Task HonuaClient_ConnectAsync_PreservesPrefixInOgcDiscoveryFallback()
+    {
+        var requestedPaths = new List<string>();
+        await using var client = await HonuaClient.ConnectAsync(
+            new Uri("https://honua.example.com/gis/rest/services/parcels/FeatureServer/0"),
+            o =>
+            {
+                o.EnableRetry = false;
+                o.UseStudio = false;
+                o.UseAdmin = false;
+                o.PrimaryHttpMessageHandlerFactory = () => new PathDispatchHandler(req =>
+                {
+                    requestedPaths.Add(req.RequestUri?.AbsolutePath ?? string.Empty);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            """{"title":"Honua OGC","links":[]}""",
+                            Encoding.UTF8,
+                            "application/json"),
+                    };
+                });
+            });
+
+        Assert.Equal(new Uri("https://honua.example.com/gis/"), client.BaseAddress);
+        Assert.Contains("/gis/ogc/features", requestedPaths);
+    }
+
+    [Fact]
+    public async Task DiHonuaClient_FeatureStream_ReusesSingletonAcrossResolutions()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaClient(BaseUri, o => o.EnableRetry = false).AddFeatureStream();
+
+        IHonuaFeatureStreamClient stream;
+        await using (var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }))
+        {
+            var firstClient = provider.GetRequiredService<IHonuaClient>();
+            var secondClient = provider.GetRequiredService<IHonuaClient>();
+            stream = firstClient.FeatureStream;
+            Assert.Same(stream, secondClient.FeatureStream);
+        }
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+            stream.ConnectAsync(new FeatureStreamConnectRequest()));
+    }
+
+    private sealed class PathDispatchHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(responder(request));
     }
 
     private sealed class SequenceHandler(Func<HttpResponseMessage> responder) : HttpMessageHandler

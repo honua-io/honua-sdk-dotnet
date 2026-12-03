@@ -16,6 +16,8 @@ using Honua.Sdk.OgcFeatures.Extensions;
 using Honua.Sdk.OgcFeatures.Streaming.Extensions;
 using Honua.Sdk.OgcFeatures.Temporal.Extensions;
 using Honua.Sdk.OgcFeatures.Wfs.Extensions;
+using Honua.Sdk.OgcFeatures.Wms.Extensions;
+using Honua.Sdk.OgcFeatures.Wmts.Extensions;
 using Honua.Sdk.Processes.Extensions;
 using Honua.Sdk.Scenes.Extensions;
 using Honua.Sdk.Spec.Extensions;
@@ -65,15 +67,17 @@ public static class ServiceCollectionExtensions
         {
             throw new HonuaConfigurationException(
                 "Configure at least one Honua module via AddHonua(...) before resolving clients. " +
-                "Every Use* flag (UseGrpc, UseAdmin, UseGeocoding, UseOgcFeatures, UseOgcTiles, UseWfs, UseGeoServices, " +
-                "UsePortal, UseProcesses, UseRouting, UseImageServer, UseScenes, UseSpec, UseStac, UseOgcRecords, " +
-                "UseStudio, UseConsoleShare, UseCoverages, UseWcs, UseCog, UseFeatureStream, UseTemporal, " +
+                "Every Use* flag (UseGrpc, UseAdmin, UseGeocoding, UseOgcFeatures, UseOgcTiles, UseWfs, UseWms, UseWmts, " +
+                "UseGeoServices, UseMapServer, UseVectorTileServer, UseVersionManagement, UsePortal, UseProcesses, " +
+                "UseRouting, UseImageServer, UseScenes, UseSpec, UseStac, UseOgcRecords, UseStudio, UseConsoleShare, " +
+                "UseCoverages, UseWcs, UseTerrain, UseCog, UseZarr, UsePmTiles, UseFeatureStream, UseTemporal, " +
                 "UseStaticMap, UsePrinting, UseGeoprocessingProfile) is currently false.");
         }
 
         AddCoreModules(services, snapshot);
         AddGeoServicesModules(services, snapshot);
         AddDomainModules(services, snapshot);
+        AddRasterAndCloudNativeModules(services, snapshot);
         services.TryAddTransient<IHonuaSourceFactory, HonuaSourceFactory>();
         services.TryAddTransient<IHonuaClient, DiHonuaClient>();
 
@@ -115,6 +119,16 @@ public static class ServiceCollectionExtensions
         if (snapshot.UseWfs)
         {
             services.AddHonuaWfs(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UseWms)
+        {
+            services.AddHonuaWms(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UseWmts)
+        {
+            services.AddHonuaWmts(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
 
         if (snapshot.UseFeatureStream)
@@ -166,6 +180,21 @@ public static class ServiceCollectionExtensions
         {
             services.AddHonuaPrinting(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
+
+        if (snapshot.UseMapServer)
+        {
+            services.AddHonuaMapServer(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UseVectorTileServer)
+        {
+            services.AddHonuaVectorTileServer(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UseVersionManagement)
+        {
+            services.AddHonuaVersionManagement(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
     }
 
     private static void AddDomainModules(IServiceCollection services, HonuaSdkOptions snapshot)
@@ -199,7 +228,10 @@ public static class ServiceCollectionExtensions
         {
             services.AddHonuaConsoleShare(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
+    }
 
+    private static void AddRasterAndCloudNativeModules(IServiceCollection services, HonuaSdkOptions snapshot)
+    {
         if (snapshot.UseCoverages)
         {
             services.AddHonuaCoverages(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
@@ -210,9 +242,24 @@ public static class ServiceCollectionExtensions
             services.AddHonuaWcs(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
 
+        if (snapshot.UseTerrain)
+        {
+            services.AddHonuaTerrain(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
         if (snapshot.UseCog)
         {
             services.AddHonuaCog(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UseZarr)
+        {
+            services.AddHonuaZarr(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
+        }
+
+        if (snapshot.UsePmTiles)
+        {
+            services.AddHonuaPmTiles(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
     }
 }

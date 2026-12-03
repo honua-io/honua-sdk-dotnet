@@ -1,8 +1,7 @@
-using System.Net.Http.Headers;
 using Honua.Sdk.Abstractions.Routing;
-using Honua.Sdk.GeoServices;
+using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
-using Honua.Sdk.GeoServices.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using RoutingGeofenceConsole;
 
 var options = RoutingGeofenceOptions.FromEnvironment();
@@ -33,22 +32,18 @@ catch (HonuaFeatureServerException ex)
 
 static ServerRoutingClientOwner CreateServerRoutingClient(RoutingGeofenceOptions options)
 {
-    var transport = new HttpClientHandler();
-    var auth = new DemoAuthHandler(options.ApiKey, options.BearerToken, transport);
-    var http = new HttpClient(auth)
+    var services = new ServiceCollection();
+    services.AddHonuaRouting(clientOptions =>
     {
-        BaseAddress = options.ServerUri
-    };
-    var clientOptions = new HonuaGeoServicesClientOptions
-    {
-        BaseAddress = options.ServerUri,
-        ApiKey = options.ApiKey,
-        BearerToken = options.BearerToken,
-        RoutingServiceId = options.ServiceId,
-        RoutingRouteLayerName = options.RouteLayerName
-    };
+        clientOptions.BaseAddress = options.ServerUri;
+        clientOptions.ApiKey = options.ApiKey;
+        clientOptions.BearerToken = options.BearerToken;
+        clientOptions.RoutingServiceId = options.ServiceId;
+        clientOptions.RoutingRouteLayerName = options.RouteLayerName;
+    });
 
-    return new ServerRoutingClientOwner(new HonuaRoutingClient(http, clientOptions), http);
+    var provider = services.BuildServiceProvider();
+    return new ServerRoutingClientOwner(provider.GetRequiredService<IHonuaRoutingClient>(), provider);
 }
 
 static bool HasCredentials(string? apiKey, string? bearerToken) =>
@@ -65,35 +60,7 @@ static bool RequiresHttpsForAuthentication(Uri uri)
         (!uri.IsLoopback && !string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase));
 }
 
-internal sealed class DemoAuthHandler : DelegatingHandler
+internal sealed record ServerRoutingClientOwner(IHonuaRoutingClient Client, ServiceProvider Provider) : IDisposable
 {
-    private readonly string? _apiKey;
-    private readonly string? _bearerToken;
-
-    public DemoAuthHandler(string? apiKey, string? bearerToken, HttpMessageHandler innerHandler)
-        : base(innerHandler)
-    {
-        _apiKey = apiKey;
-        _bearerToken = bearerToken;
-    }
-
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrWhiteSpace(_apiKey))
-        {
-            request.Headers.TryAddWithoutValidation("X-API-Key", _apiKey);
-        }
-
-        if (!string.IsNullOrWhiteSpace(_bearerToken))
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _bearerToken);
-        }
-
-        return base.SendAsync(request, cancellationToken);
-    }
-}
-
-internal sealed record ServerRoutingClientOwner(IHonuaRoutingClient Client, HttpClient Http) : IDisposable
-{
-    public void Dispose() => Http.Dispose();
+    public void Dispose() => Provider.Dispose();
 }

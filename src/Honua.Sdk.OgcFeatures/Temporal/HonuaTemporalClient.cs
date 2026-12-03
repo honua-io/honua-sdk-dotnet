@@ -9,6 +9,7 @@ using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Temporal.Exceptions;
 using Honua.Sdk.OgcFeatures.Temporal.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.OgcFeatures.Temporal;
 
@@ -187,7 +188,7 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         CancellationToken cancellationToken)
     {
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {

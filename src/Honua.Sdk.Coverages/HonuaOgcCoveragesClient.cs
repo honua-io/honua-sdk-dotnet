@@ -121,7 +121,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
         {
             using (response)
             {
-                var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
                 ThrowForFailure(response, body);
             }
         }
@@ -161,7 +161,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             ThrowForFailure(response, body);

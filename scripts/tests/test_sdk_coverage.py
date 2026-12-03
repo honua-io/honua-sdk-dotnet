@@ -289,7 +289,9 @@ class RealInventoryTests(unittest.TestCase):
         self.assertEqual(by_key["operations.proposals"]["status"], "covered")
         self.assertIn("serve.ogc-api-tiles", by_key)
         self.assertEqual(by_key["serve.ogc-api-tiles"]["status"], "partial")
-        self.assertNotIn("streaming.feature-subscriptions", by_key)
+        self.assertIn("streaming.feature-subscriptions", by_key)
+        self.assertEqual(by_key["streaming.feature-subscriptions"]["status"], "covered")
+        self.assertNotIn("serve.wps", by_key)
 
         for entry in document["coverage"]:
             self.assertIn(entry["status"], {"covered", "partial"})

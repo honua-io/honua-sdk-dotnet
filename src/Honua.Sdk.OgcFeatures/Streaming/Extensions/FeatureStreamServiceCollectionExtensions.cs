@@ -26,8 +26,8 @@ public static class FeatureStreamServiceCollectionExtensions
             services,
             nameof(IHonuaFeatureStreamClient));
 
-        services.AddTransient<HonuaFeatureStreamClient>();
-        services.AddTransient<IHonuaFeatureStreamClient>(sp => sp.GetRequiredService<HonuaFeatureStreamClient>());
+        services.AddSingleton<HonuaFeatureStreamClient>();
+        services.AddSingleton<IHonuaFeatureStreamClient>(sp => sp.GetRequiredService<HonuaFeatureStreamClient>());
 
         return services;
     }

@@ -1,3 +1,5 @@
 #nullable enable
 Honua.Sdk.Abstractions.HonuaClientOptionsBase.RetryCount.get -> int
 Honua.Sdk.Abstractions.HonuaClientOptionsBase.RetryCount.set -> void
+Honua.Sdk.Abstractions.HonuaException.IsAuthFailure.get -> bool
+Honua.Sdk.Abstractions.HonuaException.IsThrottled.get -> bool

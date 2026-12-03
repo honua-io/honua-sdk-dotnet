@@ -8,6 +8,7 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Studio;
 using Honua.Sdk.Studio.Exceptions;
 using Honua.Sdk.Studio.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Studio;
 
@@ -36,7 +37,7 @@ public sealed class HonuaStudioReportsClient : IHonuaStudioReportsClient
         using var response = await _http.GetAsync(
             CreateRequestUri($"{BasePath}/{HonuaPathSegment.Escape(jobId, nameof(jobId))}"),
             cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -85,7 +86,7 @@ public sealed class HonuaStudioReportsClient : IHonuaStudioReportsClient
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptMediaType));
 
         using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {

@@ -234,6 +234,30 @@ public sealed class HonuaSdkOptions
     /// <summary>Registers the PrintingTools PDF and image layout export client (<c>IHonuaPrintingClient</c>). Defaults to <c>false</c>.</summary>
     public bool UsePrinting { get; set; }
 
+    /// <summary>Registers the Zarr multidimensional array client (<c>IHonuaZarrClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseZarr { get; set; }
+
+    /// <summary>Registers the PMTiles archive client (<c>IHonuaPmTilesClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UsePmTiles { get; set; }
+
+    /// <summary>Registers the quantized-mesh terrain client (<c>IHonuaTerrainClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseTerrain { get; set; }
+
+    /// <summary>Registers the GeoServices MapServer client (<c>IHonuaMapServerClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseMapServer { get; set; }
+
+    /// <summary>Registers the GeoServices VectorTileServer client (<c>IHonuaVectorTileServerClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseVectorTileServer { get; set; }
+
+    /// <summary>Registers the GeoServices VersionManagementServer client (<c>IHonuaVersionManagementClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseVersionManagement { get; set; }
+
+    /// <summary>Registers the OGC WMS 1.3 client (<c>IHonuaWmsClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseWms { get; set; }
+
+    /// <summary>Registers the OGC WMTS 1.0 client (<c>IHonuaWmtsClient</c>). Defaults to <c>false</c>.</summary>
+    public bool UseWmts { get; set; }
+
     /// <summary>When <c>true</c>, registers the geoprocessing feature profile (<c>IHonuaFeatureGateway</c> plus GeoServices FeatureServer for streaming attachment downloads and time/having queries); defaults to <c>false</c>.</summary>
     public bool UseGeoprocessingProfile { get; set; }
 
@@ -245,7 +269,12 @@ public sealed class HonuaSdkOptions
         UseOgcTiles ||
         UseProcesses ||
         UseWfs ||
+        UseWms ||
+        UseWmts ||
         UseGeoServices ||
+        UseMapServer ||
+        UseVectorTileServer ||
+        UseVersionManagement ||
         UsePortal ||
         UseRouting ||
         UseImageServer ||
@@ -257,12 +286,45 @@ public sealed class HonuaSdkOptions
         UseConsoleShare ||
         UseCoverages ||
         UseWcs ||
+        UseTerrain ||
         UseCog ||
+        UseZarr ||
+        UsePmTiles ||
         UseFeatureStream ||
         UseTemporal ||
         UseStaticMap ||
         UsePrinting ||
         UseGeoprocessingProfile;
+
+    internal void EnableFacadeDefaults()
+    {
+        UseOgcTiles = true;
+        UseWfs = true;
+        UseWms = true;
+        UseWmts = true;
+        UseGeoServices = true;
+        UseMapServer = true;
+        UseVectorTileServer = true;
+        UseVersionManagement = true;
+        UsePortal = true;
+        UseRouting = true;
+        UseImageServer = true;
+        UseScenes = true;
+        UseSpec = true;
+        UseStac = true;
+        UseOgcRecords = true;
+        UseStudio = true;
+        UseConsoleShare = true;
+        UseCoverages = true;
+        UseWcs = true;
+        UseTerrain = true;
+        UseZarr = true;
+        UsePmTiles = true;
+        UseFeatureStream = true;
+        UseTemporal = true;
+        UseStaticMap = true;
+        UsePrinting = true;
+    }
 
     /// <summary>
     /// Whether the GeoServices FeatureServer client should be registered, either

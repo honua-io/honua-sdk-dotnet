@@ -21,7 +21,7 @@ internal static class GeoServicesHttp
         HttpClient http, string url, CancellationToken cancellationToken)
     {
         using var response = await http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
     }
@@ -38,7 +38,7 @@ internal static class GeoServicesHttp
                 .Select(parameter => new KeyValuePair<string, string>(parameter.Key, parameter.Value!)));
 
         using var response = await http.PostAsync(CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
     }

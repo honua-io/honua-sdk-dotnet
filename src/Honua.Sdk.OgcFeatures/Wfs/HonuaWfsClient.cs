@@ -75,7 +75,7 @@ public sealed partial class HonuaWfsClient :
     {
         var url = BuildWfsUrl("GetCapabilities");
         using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         await EnsureSuccessAsync(response, body).ConfigureAwait(false);
 
@@ -89,7 +89,7 @@ public sealed partial class HonuaWfsClient :
 
         var url = BuildWfsUrl("DescribeFeatureType", ("TYPENAMES", typeName));
         using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         await EnsureSuccessAsync(response, body).ConfigureAwait(false);
 
@@ -176,7 +176,7 @@ public sealed partial class HonuaWfsClient :
 
         var url = BuildWfsUrl("GetFeature", parameters.ToArray());
         using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         await EnsureSuccessAsync(response, body).ConfigureAwait(false);
 

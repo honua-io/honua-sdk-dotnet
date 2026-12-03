@@ -1,1 +1,76 @@
 #nullable enable
+Honua.Sdk.HonuaClient.BaseAddress.get -> System.Uri?
+Honua.Sdk.HonuaClient.ConsoleShare.get -> Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient!
+Honua.Sdk.HonuaClient.Coverages.get -> Honua.Sdk.Coverages.IHonuaOgcCoveragesClient!
+Honua.Sdk.HonuaClient.FeatureServer.get -> Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient!
+Honua.Sdk.HonuaClient.Geocoding.get -> Honua.Sdk.Admin.Geocoding.IHonuaGeocodingClient!
+Honua.Sdk.HonuaClient.ImageServer.get -> Honua.Sdk.GeoServices.ImageServer.HonuaImageServerClient!
+Honua.Sdk.HonuaClient.MapServer.get -> Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient!
+Honua.Sdk.HonuaClient.OgcRecords.get -> Honua.Sdk.Catalogs.Records.IHonuaOgcRecordsClient!
+Honua.Sdk.HonuaClient.OgcTiles.get -> Honua.Sdk.OgcFeatures.Tiles.IHonuaOgcTilesClient!
+Honua.Sdk.HonuaClient.PmTiles.get -> Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient!
+Honua.Sdk.HonuaClient.Portal.get -> Honua.Sdk.GeoServices.Portal.IHonuaPortalClient!
+Honua.Sdk.HonuaClient.Routing.get -> Honua.Sdk.Abstractions.Routing.IHonuaRoutingClient!
+Honua.Sdk.HonuaClient.Scenes.get -> Honua.Sdk.Abstractions.Scenes.IHonuaSceneClient!
+Honua.Sdk.HonuaClient.Spec.get -> Honua.Sdk.Spec.IHonuaSpecClient!
+Honua.Sdk.HonuaClient.Stac.get -> Honua.Sdk.Catalogs.Stac.IHonuaStacClient!
+Honua.Sdk.HonuaClient.Studio.get -> Honua.Sdk.Studio.IHonuaStudioReportsClient!
+Honua.Sdk.HonuaClient.Terrain.get -> Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient!
+Honua.Sdk.HonuaClient.VectorTileServer.get -> Honua.Sdk.GeoServices.VectorTileServer.IHonuaVectorTileServerClient!
+Honua.Sdk.HonuaClient.VersionManagement.get -> Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient!
+Honua.Sdk.HonuaClient.Wcs.get -> Honua.Sdk.Coverages.Wcs.IHonuaWcsClient!
+Honua.Sdk.HonuaClient.Wfs.get -> Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient!
+Honua.Sdk.HonuaClient.Wms.get -> Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient!
+Honua.Sdk.HonuaClient.Wmts.get -> Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient!
+Honua.Sdk.HonuaClient.Zarr.get -> Honua.Sdk.Cog.Zarr.IHonuaZarrClient!
+Honua.Sdk.HonuaSdkOptions.UseMapServer.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseMapServer.set -> void
+Honua.Sdk.HonuaSdkOptions.UsePmTiles.get -> bool
+Honua.Sdk.HonuaSdkOptions.UsePmTiles.set -> void
+Honua.Sdk.HonuaSdkOptions.UseTerrain.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseTerrain.set -> void
+Honua.Sdk.HonuaSdkOptions.UseVectorTileServer.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseVectorTileServer.set -> void
+Honua.Sdk.HonuaSdkOptions.UseVersionManagement.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseVersionManagement.set -> void
+Honua.Sdk.HonuaSdkOptions.UseWms.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseWms.set -> void
+Honua.Sdk.HonuaSdkOptions.UseWmts.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseWmts.set -> void
+Honua.Sdk.HonuaSdkOptions.UseZarr.get -> bool
+Honua.Sdk.HonuaSdkOptions.UseZarr.set -> void
+Honua.Sdk.IHonuaClient.ConsoleShare.get -> Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient!
+Honua.Sdk.IHonuaClient.Coverages.get -> Honua.Sdk.Coverages.IHonuaOgcCoveragesClient!
+Honua.Sdk.IHonuaClient.FeatureServer.get -> Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient!
+Honua.Sdk.IHonuaClient.Geocoding.get -> Honua.Sdk.Admin.Geocoding.IHonuaGeocodingClient!
+Honua.Sdk.IHonuaClient.ImageServer.get -> Honua.Sdk.GeoServices.ImageServer.HonuaImageServerClient!
+Honua.Sdk.IHonuaClient.MapServer.get -> Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient!
+Honua.Sdk.IHonuaClient.OgcRecords.get -> Honua.Sdk.Catalogs.Records.IHonuaOgcRecordsClient!
+Honua.Sdk.IHonuaClient.OgcTiles.get -> Honua.Sdk.OgcFeatures.Tiles.IHonuaOgcTilesClient!
+Honua.Sdk.IHonuaClient.PmTiles.get -> Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient!
+Honua.Sdk.IHonuaClient.Portal.get -> Honua.Sdk.GeoServices.Portal.IHonuaPortalClient!
+Honua.Sdk.IHonuaClient.Routing.get -> Honua.Sdk.Abstractions.Routing.IHonuaRoutingClient!
+Honua.Sdk.IHonuaClient.Scenes.get -> Honua.Sdk.Abstractions.Scenes.IHonuaSceneClient!
+Honua.Sdk.IHonuaClient.Spec.get -> Honua.Sdk.Spec.IHonuaSpecClient!
+Honua.Sdk.IHonuaClient.Stac.get -> Honua.Sdk.Catalogs.Stac.IHonuaStacClient!
+Honua.Sdk.IHonuaClient.Studio.get -> Honua.Sdk.Studio.IHonuaStudioReportsClient!
+Honua.Sdk.IHonuaClient.Terrain.get -> Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient!
+Honua.Sdk.IHonuaClient.VectorTileServer.get -> Honua.Sdk.GeoServices.VectorTileServer.IHonuaVectorTileServerClient!
+Honua.Sdk.IHonuaClient.VersionManagement.get -> Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient!
+Honua.Sdk.IHonuaClient.Wcs.get -> Honua.Sdk.Coverages.Wcs.IHonuaWcsClient!
+Honua.Sdk.IHonuaClient.Wfs.get -> Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient!
+Honua.Sdk.IHonuaClient.Wms.get -> Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient!
+Honua.Sdk.IHonuaClient.Wmts.get -> Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient!
+Honua.Sdk.IHonuaClient.Zarr.get -> Honua.Sdk.Cog.Zarr.IHonuaZarrClient!
+static Honua.Sdk.HonuaBuilderExtensions.AddGeocoding(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Admin.HonuaAdminClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddMapServer(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.MapServer.HonuaMapServerClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddPmTiles(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Cog.PmTiles.HonuaPmTilesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddTerrain(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Coverages.Terrain.HonuaTerrainClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddVectorTileServer(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddVersionManagement(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddWfs(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddWms(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.OgcFeatures.Wms.HonuaWmsClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddWmts(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaBuilderExtensions.AddZarr(this Honua.Sdk.IHonuaBuilder! builder, System.Action<Honua.Sdk.Cog.Zarr.HonuaZarrClientOptions!>? configure = null) -> Honua.Sdk.IHonuaBuilder!
+static Honua.Sdk.HonuaClient.ConnectAsync(System.Uri! address, System.Action<Honua.Sdk.HonuaSdkOptions!>? configure = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.HonuaClient!>!
+static Honua.Sdk.HonuaClient.ConnectAsync(string! address, System.Action<Honua.Sdk.HonuaSdkOptions!>? configure = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Honua.Sdk.HonuaClient!>!

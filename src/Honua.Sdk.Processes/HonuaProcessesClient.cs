@@ -9,6 +9,7 @@ using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Processes.Exceptions;
 using Honua.Sdk.Processes.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Processes;
 
@@ -147,7 +148,7 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
         JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
     {
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw CreateException(response, body);

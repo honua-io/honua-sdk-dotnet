@@ -124,6 +124,7 @@ internal static class HonuaOptionsRegistration
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1812:Avoid uninstantiated internal classes", Justification = "Instantiated by dependency injection.")]
     private sealed class HonuaSeededOptionsFactory<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
         IServiceProvider serviceProvider)
         : IOptionsFactory<TOptions>
@@ -273,7 +274,15 @@ internal static class HonuaOptionsRegistration
         assign(parsed);
     }
 
-    private static void TryReadInt(IConfigurationSection section, string key, Action<int> assign)
+    public static void TryReadString(IConfigurationSection section, string key, Action<string> assign)
+    {
+        if (ReadString(section, key) is { } value)
+        {
+            assign(value);
+        }
+    }
+
+    public static void TryReadInt(IConfigurationSection section, string key, Action<int> assign)
     {
         var raw = section[key];
         if (string.IsNullOrWhiteSpace(raw))
@@ -284,6 +293,22 @@ internal static class HonuaOptionsRegistration
         if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
         {
             throw new HonuaConfigurationException($"Configuration value '{section.Path}:{key}' must be a valid integer.");
+        }
+
+        assign(parsed);
+    }
+
+    public static void TryReadLong(IConfigurationSection section, string key, Action<long> assign)
+    {
+        var raw = section[key];
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+        {
+            throw new HonuaConfigurationException($"Configuration value '{section.Path}:{key}' must be a valid 64-bit integer.");
         }
 
         assign(parsed);

@@ -121,6 +121,7 @@ _SURFACE_PROFILES: dict[str, tuple[str, str]] = {
     "consoleshare": ("1.0", "Honua Console Share REST"),
     "coverages": ("1.0", "OGC API - Coverages core"),
     "field": ("1.0", "Honua Field REST"),
+    "honua-sdk": ("1.0", "Honua SDK unified facade"),
     "processes": ("1.0", "OGC API - Processes core"),
     "scenes": ("1.0", "Honua Scenes REST"),
     "spec": ("1.0", "Honua Spec REST"),
@@ -318,6 +319,7 @@ def _certification_request_url(
             "catalogs": "/stac",
             "cog": "/api/v1/cloud-rasters",
             "consoleshare": "/api/v1/console",
+            "honua-sdk": "/api/v1/capabilities/manifest",
             "processes": "/ogc/processes",
             "studio": "/api/v1/studio",
         }
