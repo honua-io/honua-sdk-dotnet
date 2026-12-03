@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Field.Forms;
 
@@ -37,8 +38,7 @@ public sealed class FormPackageClient
             .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
-        var json = await response.Content
-            .ReadAsStringAsync(cancellationToken)
+        var json = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken)
             .ConfigureAwait(false);
 
         return ParseFormDefinition(json);
@@ -57,7 +57,7 @@ public sealed class FormPackageClient
             .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
-        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var json = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         return PublishedFormPackage.Parse(formId, json);
     }
 
@@ -81,7 +81,7 @@ public sealed class FormPackageClient
         }
 
         response.EnsureSuccessStatusCode();
-        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var json = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         var package = PublishedFormPackage.Parse(formId, json);
         if (!package.OfflineEnabled)
         {

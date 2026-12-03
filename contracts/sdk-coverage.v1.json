@@ -34,7 +34,8 @@
       "sinceVersion": "unreleased",
       "entrypoints": [
         "Honua.Sdk.AI.HonuaAgentToolkit",
-        "Honua.Sdk.AI.Tools.HonuaAgentToolRegistry"
+        "Honua.Sdk.AI.Tools.HonuaAgentToolRegistry",
+        "Honua.Sdk.AI.Mcp.IHonuaMcpClient"
       ]
     },
     {
@@ -105,6 +106,15 @@
       "sinceVersion": "unreleased",
       "entrypoints": [
         "Honua.Sdk.Studio.Capabilities.IHonuaCapabilityManifestClient.GetManifestAsync"
+      ]
+    },
+    {
+      "key": "editing.branch-versioning",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient",
+        "Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient"
       ]
     },
     {
@@ -273,6 +283,24 @@
       ]
     },
     {
+      "key": "printing.layout-templates",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.Printing.IHonuaPrintingClient",
+        "Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates"
+      ]
+    },
+    {
+      "key": "printing.pdf-output",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.Printing.IHonuaPrintingClient",
+        "Honua.Sdk.GeoServices.Printing.PrintOutputFormat"
+      ]
+    },
+    {
       "key": "process.geoprocessing",
       "status": "partial",
       "sinceVersion": "unreleased",
@@ -299,6 +327,15 @@
         "Honua.Sdk.Cog.IHonuaCogClient",
         "Honua.Sdk.Cog.HonuaCogClient",
         "Honua.Sdk.Cog.HonuaCogSession"
+      ]
+    },
+    {
+      "key": "raster.multidim-coverage",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Cog.Zarr.IHonuaZarrClient",
+        "Honua.Sdk.Cog.Zarr.HonuaZarrClient"
       ]
     },
     {
@@ -369,6 +406,24 @@
       ]
     },
     {
+      "key": "serve.geoservices-mapserver",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient",
+        "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient"
+      ]
+    },
+    {
+      "key": "serve.geoservices-vectortileserver",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.VectorTileServer.IHonuaVectorTileServerClient",
+        "Honua.Sdk.GeoServices.VectorTileServer.HonuaVectorTileServerClient"
+      ]
+    },
+    {
       "key": "serve.grpc",
       "status": "covered",
       "sinceVersion": "unreleased",
@@ -433,6 +488,24 @@
       ]
     },
     {
+      "key": "serve.terrain-quantized-mesh",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient",
+        "Honua.Sdk.Coverages.Terrain.HonuaTerrainClient"
+      ]
+    },
+    {
+      "key": "serve.vector-tiles",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.VectorTileServer.IHonuaVectorTileServerClient",
+        "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient"
+      ]
+    },
+    {
       "key": "serve.wcs",
       "status": "covered",
       "sinceVersion": "unreleased",
@@ -451,6 +524,60 @@
       "note": "WFS 2.0 read/query only (GetCapabilitiesAsync, DescribeFeatureTypeAsync, GetFeaturesAsync, hits-only count, auto-paging). No WFS-T Transaction (insert/update/delete) support ships in this SDK."
     },
     {
+      "key": "serve.wms",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient",
+        "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient"
+      ]
+    },
+    {
+      "key": "serve.wmts",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient",
+        "Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient"
+      ]
+    },
+    {
+      "key": "staticmap.high-dpi",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.StaticMap.IHonuaStaticMapClient",
+        "Honua.Sdk.GeoServices.StaticMap.StaticMapRequest"
+      ]
+    },
+    {
+      "key": "staticmap.large-dimensions",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.StaticMap.IHonuaStaticMapClient",
+        "Honua.Sdk.GeoServices.StaticMap.StaticMapRequest"
+      ]
+    },
+    {
+      "key": "staticmap.rich-overlays",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.GeoServices.StaticMap.IHonuaStaticMapClient",
+        "Honua.Sdk.GeoServices.StaticMap.StaticMapPath"
+      ]
+    },
+    {
+      "key": "streaming.feature-subscriptions",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient",
+        "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient"
+      ]
+    },
+    {
       "key": "styling.defaults",
       "status": "partial",
       "sinceVersion": "unreleased",
@@ -465,6 +592,15 @@
       "sinceVersion": "unreleased",
       "entrypoints": [
         "Honua.Sdk.OgcFeatures.Styles.IHonuaOgcStylesClient"
+      ]
+    },
+    {
+      "key": "temporal.filtering",
+      "status": "covered",
+      "sinceVersion": "unreleased",
+      "entrypoints": [
+        "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient",
+        "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient"
       ]
     }
   ]

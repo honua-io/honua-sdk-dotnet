@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Admin.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Admin.Catalog;
 
@@ -172,7 +173,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Catalog request failed").ConfigureAwait(false);
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
@@ -186,7 +187,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Catalog request failed").ConfigureAwait(false);
 
         return JsonSerializer.Deserialize(body, typeInfo);

@@ -203,7 +203,7 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
     }

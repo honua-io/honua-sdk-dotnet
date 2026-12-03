@@ -8,6 +8,7 @@ using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Styles.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.OgcFeatures.Styles;
 
@@ -122,7 +123,7 @@ public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return (body, response.Content.Headers.ContentType?.MediaType);
     }

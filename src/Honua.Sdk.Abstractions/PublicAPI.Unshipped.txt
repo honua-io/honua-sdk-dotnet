@@ -1,1 +1,3 @@
 #nullable enable
+Honua.Sdk.Abstractions.HonuaException.IsAuthFailure.get -> bool
+Honua.Sdk.Abstractions.HonuaException.IsThrottled.get -> bool

@@ -334,6 +334,53 @@ public sealed class HonuaPrintingClientTests
         }));
     }
 
+    [Fact]
+    public void PrintMapRequest_ForExtent_BuildsFluentRequest()
+    {
+        var extent = new PrintMapExtent
+        {
+            Xmin = -158.3,
+            Ymin = 21.2,
+            Xmax = -157.6,
+            Ymax = 21.7,
+            SpatialReference = new PrintSpatialReference { Wkid = 4326 },
+        };
+
+        var request = PrintMapRequest
+            .ForExtent(extent, PrintOutputFormat.Pdf, PrintLayoutTemplates.LetterAnsiALandscape)
+            .WithSize(1600, 1200, dpi: 150)
+            .WithLayout(new PrintLayoutOptions { TitleText = "Oahu Parcels", ShowLegend = true })
+            .WithLayers(new PrintOperationalLayer { Id = "parcels", Title = "Parcels", Url = "https://maps.example.com/rest/services/parcels/MapServer" });
+
+        Assert.Equal(PrintOutputFormat.Pdf, request.Format);
+        Assert.Equal(PrintLayoutTemplates.LetterAnsiALandscape, request.LayoutTemplate);
+        Assert.Equal(extent, request.Map?.MapOptions?.Extent);
+        Assert.Equal(4326, request.Map?.MapOptions?.SpatialReference?.Wkid);
+        Assert.Equal([1600, 1200], request.Map?.ExportOptions?.OutputSize);
+        Assert.Equal(150, request.Map?.ExportOptions?.Dpi);
+        Assert.Equal("Oahu Parcels", request.Map?.LayoutOptions?.TitleText);
+        Assert.Single(request.Map?.OperationalLayers ?? []);
+    }
+
+    [Fact]
+    public void GeoServicesRootOverloads_RegisterStaticMapPrintingAndWave25Clients()
+    {
+        var baseUri = new Uri("https://maps.example.com");
+        var services = new ServiceCollection();
+        services.AddHonuaStaticMap(baseUri);
+        services.AddHonuaPrinting(baseUri);
+        services.AddHonuaMapServer(baseUri, o => o.EnableRetry = false);
+        services.AddHonuaVectorTileServer(baseUri, o => o.EnableRetry = false);
+        services.AddHonuaVersionManagement(baseUri, o => o.EnableRetry = false);
+
+        using var provider = services.BuildServiceProvider();
+        Assert.NotNull(provider.GetRequiredService<Honua.Sdk.GeoServices.StaticMap.IHonuaStaticMapClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaPrintingClient>());
+        Assert.NotNull(provider.GetRequiredService<Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient>());
+        Assert.NotNull(provider.GetRequiredService<Honua.Sdk.GeoServices.VectorTileServer.IHonuaVectorTileServerClient>());
+        Assert.NotNull(provider.GetRequiredService<Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient>());
+    }
+
     private static PrintMapDefinition CreateSampleMapDefinition() => new()
     {
         MapOptions = new PrintMapOptions

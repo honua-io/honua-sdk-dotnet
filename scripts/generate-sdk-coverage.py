@@ -114,7 +114,11 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
     {
         "key": "ai.mcp-discovery",
         "status": "covered",
-        "entrypoints": ["Honua.Sdk.AI.HonuaAgentToolkit", "Honua.Sdk.AI.Tools.HonuaAgentToolRegistry"],
+        "entrypoints": [
+            "Honua.Sdk.AI.HonuaAgentToolkit",
+            "Honua.Sdk.AI.Tools.HonuaAgentToolRegistry",
+            "Honua.Sdk.AI.Mcp.IHonuaMcpClient",
+        ],
     },
     {
         "key": "ai.spec-apply",
@@ -139,6 +143,14 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "status": "covered",
         "entrypoints": [
             "Honua.Sdk.Studio.Capabilities.IHonuaCapabilityManifestClient.GetManifestAsync",
+        ],
+    },
+    {
+        "key": "editing.branch-versioning",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient",
+            "Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient",
         ],
     },
     {
@@ -255,6 +267,22 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": ["Honua.Sdk.Abstractions.Plugins.HonuaPluginManifest"],
     },
     {
+        "key": "printing.layout-templates",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.Printing.IHonuaPrintingClient",
+            "Honua.Sdk.GeoServices.Printing.PrintLayoutTemplates",
+        ],
+    },
+    {
+        "key": "printing.pdf-output",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.Printing.IHonuaPrintingClient",
+            "Honua.Sdk.GeoServices.Printing.PrintOutputFormat",
+        ],
+    },
+    {
         "key": "process.ogc-api-processes",
         "status": "covered",
         "entrypoints": ["Honua.Sdk.Processes.IHonuaProcessesClient"],
@@ -263,6 +291,14 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "key": "raster.cloud-cog-serving",
         "status": "covered",
         "entrypoints": ["Honua.Sdk.Cog.IHonuaCogClient", "Honua.Sdk.Cog.HonuaCogClient", "Honua.Sdk.Cog.HonuaCogSession"],
+    },
+    {
+        "key": "raster.multidim-coverage",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.Cog.Zarr.IHonuaZarrClient",
+            "Honua.Sdk.Cog.Zarr.HonuaZarrClient",
+        ],
     },
     {
         "key": "routing.solve",
@@ -295,6 +331,22 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": [
             "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerClient",
             "Honua.Sdk.GeoServices.ImageServer.HonuaImageServerRasterDataClient",
+        ],
+    },
+    {
+        "key": "serve.geoservices-mapserver",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient",
+            "Honua.Sdk.GeoServices.MapServer.HonuaMapServerClient",
+        ],
+    },
+    {
+        "key": "serve.geoservices-vectortileserver",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.VectorTileServer.IHonuaVectorTileServerClient",
+            "Honua.Sdk.GeoServices.VectorTileServer.HonuaVectorTileServerClient",
         ],
     },
     {
@@ -347,6 +399,22 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": ["Honua.Sdk.Catalogs.Stac.HonuaStacClient"],
     },
     {
+        "key": "serve.terrain-quantized-mesh",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient",
+            "Honua.Sdk.Coverages.Terrain.HonuaTerrainClient",
+        ],
+    },
+    {
+        "key": "serve.vector-tiles",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.VectorTileServer.IHonuaVectorTileServerClient",
+            "Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient",
+        ],
+    },
+    {
         "key": "serve.wcs",
         "status": "covered",
         "entrypoints": [
@@ -355,9 +423,65 @@ COVERAGE_ENTRIES: list[dict[str, Any]] = [
         ],
     },
     {
+        "key": "serve.wms",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient",
+            "Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient",
+        ],
+    },
+    {
+        "key": "serve.wmts",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient",
+            "Honua.Sdk.OgcFeatures.Wmts.HonuaWmtsClient",
+        ],
+    },
+    {
+        "key": "staticmap.high-dpi",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.StaticMap.IHonuaStaticMapClient",
+            "Honua.Sdk.GeoServices.StaticMap.StaticMapRequest",
+        ],
+    },
+    {
+        "key": "staticmap.large-dimensions",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.StaticMap.IHonuaStaticMapClient",
+            "Honua.Sdk.GeoServices.StaticMap.StaticMapRequest",
+        ],
+    },
+    {
+        "key": "staticmap.rich-overlays",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.GeoServices.StaticMap.IHonuaStaticMapClient",
+            "Honua.Sdk.GeoServices.StaticMap.StaticMapPath",
+        ],
+    },
+    {
+        "key": "streaming.feature-subscriptions",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient",
+            "Honua.Sdk.OgcFeatures.Streaming.HonuaFeatureStreamClient",
+        ],
+    },
+    {
         "key": "styling.ogc-api-styles",
         "status": "covered",
         "entrypoints": ["Honua.Sdk.OgcFeatures.Styles.IHonuaOgcStylesClient"],
+    },
+    {
+        "key": "temporal.filtering",
+        "status": "covered",
+        "entrypoints": [
+            "Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient",
+            "Honua.Sdk.OgcFeatures.Temporal.HonuaTemporalClient",
+        ],
     },
     {
         "key": "alerts.threshold",

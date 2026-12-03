@@ -137,15 +137,14 @@ dotnet add package Microsoft.Extensions.Hosting
 
 Create `HonuaHost.cs`. The **umbrella** `AddHonua` registration from the `Honua.Sdk` package
 configures every enabled sub-package with a shared base address, auth, and retry / timeout policy.
-Defaults register the common gRPC, Admin + Catalog, Geocoding, OGC API Features, OGC API
-Processes, and WFS 2.0 clients; `Use*` flags opt in to the more situational ones (Scenes, Spec,
-Studio, ConsoleShare, Stac, OgcRecords, GeoServices, Routing, ImageServer). This quickstart turns
-on OGC API Records and STAC for step 4.
+Defaults register the core gRPC, Admin + Catalog, Geocoding, OGC API Features, OGC API
+Processes, and COG clients; `Use*` flags opt in to the more situational ones (Wfs, Scenes, Spec,
+Studio, ConsoleShare, Stac, OgcRecords, GeoServices, Routing, ImageServer, and more). This
+quickstart turns on OGC API Records and STAC for step 4 and WFS 2.0 for step 6.
 
 <!-- doc-run: file=HonuaHost.cs -->
 ```csharp
 using Honua.Sdk;
-using Honua.Sdk.Grpc.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -161,18 +160,12 @@ public static class HonuaHost
         builder.Services.AddHonua(o =>
         {
             o.BaseAddress = new Uri(Env("HONUA_URL"));
+            // gRPC is served on its own HTTP/2 cleartext port, so configure its dedicated endpoint.
+            o.GrpcBaseAddress = new Uri(Env("HONUA_GRPC_URL"));
             o.ApiKey = Env("HONUA_API_KEY");
             o.UseOgcRecords = true;   // step 4
             o.UseStac = true;         // step 4
-        });
-
-        // gRPC is served on its own HTTP/2 cleartext port, so one BaseAddress cannot reach both.
-        // AddHonua delegates to AddHonuaGrpc internally, so registering it again here wins for
-        // the gRPC client. Without this, gRPC calls fail at runtime with HTTP_1_1_REQUIRED.
-        builder.Services.AddHonuaGrpc(o =>
-        {
-            o.BaseAddress = new Uri(Env("HONUA_GRPC_URL"));
-            o.ApiKey = Env("HONUA_API_KEY");
+            o.UseWfs = true;          // step 6
         });
 
         return builder.Build();

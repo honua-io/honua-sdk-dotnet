@@ -10,6 +10,7 @@ using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Internal.Http;
 using Honua.Sdk.Spec.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Spec;
 
@@ -129,7 +130,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
         {
             // Error bodies are problem-details JSON; only read them as a string
             // on failure so the success path streams binary bytes directly.
-            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             EnsureSuccess(response, errorBody);
         }
 
@@ -154,7 +155,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     {
         using var content = JsonContent.Create(requestBody, requestTypeInfo);
         using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return JsonSerializer.Deserialize(body, responseTypeInfo);
     }
@@ -226,7 +227,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             return;
         }
 
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
     }
 

@@ -46,6 +46,14 @@ public abstract class HonuaException : Exception
     /// <summary>Safe protocol response headers and trailers.</summary>
     public HonuaProtocolMetadata ProtocolMetadata => FailureReceipt?.ProtocolMetadata ?? HonuaProtocolMetadata.Empty;
 
+    /// <summary>Whether the failure represents rate limiting or capacity throttling.</summary>
+    public bool IsThrottled => FailureKind == HonuaFailureKind.Throttled || HttpStatus == 429;
+
+    /// <summary>Whether the failure represents an authentication or authorization rejection.</summary>
+    public bool IsAuthFailure =>
+        FailureKind is HonuaFailureKind.Authentication or HonuaFailureKind.Authorization ||
+        HttpStatus is 401 or 403 or 498 or 499;
+
     /// <summary>
     /// Creates a new <see cref="HonuaException"/> with no message.
     /// </summary>

@@ -10,6 +10,7 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Console.Share;
 using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.ConsoleShare;
 
@@ -218,7 +219,7 @@ public sealed class HonuaConsoleShareOpenDataClient : IHonuaConsoleShareOpenData
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {

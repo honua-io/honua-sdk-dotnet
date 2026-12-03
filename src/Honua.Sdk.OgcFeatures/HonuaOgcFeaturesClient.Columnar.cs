@@ -57,7 +57,7 @@ public sealed partial class HonuaOgcFeaturesClient
     {
         if (!response.IsSuccessStatusCode)
         {
-            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             EnsureSuccess(response, errorBody);
         }
 

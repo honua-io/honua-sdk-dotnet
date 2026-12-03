@@ -7,6 +7,7 @@ using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Scenes;
 
@@ -140,7 +141,7 @@ public sealed partial class HonuaSceneClient : IHonuaSceneClient
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, BuildUri(relativePath, query));
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var raw = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var raw = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {

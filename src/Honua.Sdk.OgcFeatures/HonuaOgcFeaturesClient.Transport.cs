@@ -16,7 +16,7 @@ public sealed partial class HonuaOgcFeaturesClient
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
     }
@@ -29,7 +29,7 @@ public sealed partial class HonuaOgcFeaturesClient
             Content = CreateGeoJsonContent(feature)
         };
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
 
         if (string.IsNullOrWhiteSpace(body))
@@ -64,7 +64,7 @@ public sealed partial class HonuaOgcFeaturesClient
             Content = CreateMergePatchContent(patch)
         };
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
     }

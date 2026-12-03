@@ -3,6 +3,7 @@
 
 using Honua.Sdk.Coverages;
 using Honua.Sdk.Coverages.Extensions;
+using Honua.Sdk.Coverages.Terrain;
 using Honua.Sdk.Coverages.Wcs;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.Configuration;
@@ -62,6 +63,34 @@ public static class HonuaCoveragesServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(configurationSection);
         return services.AddHonuaWcs(options =>
+        {
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua terrain client targeting <paramref name="baseAddress"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaTerrain(
+        this IServiceCollection services,
+        Uri baseAddress,
+        Action<HonuaTerrainClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        return services.AddHonuaTerrain(options =>
+        {
+            options.BaseAddress = baseAddress;
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua terrain client configured from an <see cref="IConfigurationSection"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaTerrain(
+        this IServiceCollection services,
+        IConfigurationSection configurationSection,
+        Action<HonuaTerrainClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(configurationSection);
+        return services.AddHonuaTerrain(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
             configure?.Invoke(options);

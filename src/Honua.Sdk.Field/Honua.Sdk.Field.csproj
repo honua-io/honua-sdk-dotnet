@@ -27,9 +27,13 @@
 
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\Http\HonuaRestHttpClientRegistration.cs" Link="Http\HonuaRestHttpClientRegistration.cs" />
+    <Compile Include="..\Shared\Http\HonuaOptionsRegistration.cs" Link="Http\HonuaOptionsRegistration.cs" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 

@@ -218,4 +218,70 @@ public sealed record PrintMapRequest
 
     /// <summary>Optional per-request output byte cap overriding the client default ceiling.</summary>
     public long? MaxResponseBytes { get; init; }
+
+    /// <summary>Creates a print request targeting the specified map extent and optional output format or layout template.</summary>
+    public static PrintMapRequest ForExtent(
+        PrintMapExtent extent,
+        PrintOutputFormat format = PrintOutputFormat.Png32,
+        string? layoutTemplate = null)
+    {
+        ArgumentNullException.ThrowIfNull(extent);
+        return new PrintMapRequest
+        {
+            Map = new PrintMapDefinition
+            {
+                MapOptions = new PrintMapOptions
+                {
+                    Extent = extent,
+                    SpatialReference = extent.SpatialReference,
+                },
+            },
+            Format = format,
+            LayoutTemplate = layoutTemplate,
+        };
+    }
+
+    /// <summary>Returns a copy of this request with the specified pixel dimensions and optional DPI.</summary>
+    public PrintMapRequest WithSize(int width, int height, int? dpi = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(width, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(height, 0);
+        var map = Map ?? new PrintMapDefinition();
+        return this with
+        {
+            Map = map with
+            {
+                ExportOptions = (map.ExportOptions ?? new PrintExportOptions()) with
+                {
+                    OutputSize = [width, height],
+                    Dpi = dpi ?? map.ExportOptions?.Dpi,
+                },
+            },
+        };
+    }
+
+    /// <summary>Returns a copy of this request with the specified layout options.</summary>
+    public PrintMapRequest WithLayout(PrintLayoutOptions layoutOptions)
+    {
+        ArgumentNullException.ThrowIfNull(layoutOptions);
+        var map = Map ?? new PrintMapDefinition();
+        return this with
+        {
+            Map = map with { LayoutOptions = layoutOptions },
+        };
+    }
+
+    /// <summary>Returns a copy of this request with additional operational layers appended.</summary>
+    public PrintMapRequest WithLayers(params PrintOperationalLayer[] layers)
+    {
+        ArgumentNullException.ThrowIfNull(layers);
+        var map = Map ?? new PrintMapDefinition();
+        var merged = map.OperationalLayers is { Count: > 0 } existing
+            ? [.. existing, .. layers]
+            : (IReadOnlyList<PrintOperationalLayer>)[.. layers];
+        return this with
+        {
+            Map = map with { OperationalLayers = merged },
+        };
+    }
 }

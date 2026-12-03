@@ -3,15 +3,38 @@
 
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Routing;
+using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
+using Honua.Sdk.Admin.Geocoding;
+using Honua.Sdk.Catalogs.Records;
+using Honua.Sdk.Catalogs.Stac;
 using Honua.Sdk.Cog;
+using Honua.Sdk.Cog.PmTiles;
+using Honua.Sdk.Cog.Zarr;
+using Honua.Sdk.ConsoleShare;
+using Honua.Sdk.Coverages;
+using Honua.Sdk.Coverages.Terrain;
+using Honua.Sdk.Coverages.Wcs;
+using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.ImageServer;
+using Honua.Sdk.GeoServices.MapServer;
+using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.GeoServices.Printing;
 using Honua.Sdk.GeoServices.StaticMap;
+using Honua.Sdk.GeoServices.VectorTileServer;
+using Honua.Sdk.GeoServices.VersionManagement;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Temporal;
+using Honua.Sdk.OgcFeatures.Tiles;
+using Honua.Sdk.OgcFeatures.Wfs;
+using Honua.Sdk.OgcFeatures.Wms;
+using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
+using Honua.Sdk.Spec;
+using Honua.Sdk.Studio;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk;
@@ -23,11 +46,15 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
     private readonly DiHonuaClient _inner;
     private int _disposed;
 
-    private HonuaClient(ServiceProvider serviceProvider)
+    private HonuaClient(ServiceProvider serviceProvider, Uri? baseAddress)
     {
         _serviceProvider = serviceProvider;
         _inner = new DiHonuaClient(serviceProvider);
+        BaseAddress = baseAddress;
     }
+
+    /// <summary>Gets the configured Honua server base address, when specified.</summary>
+    public Uri? BaseAddress { get; }
 
     /// <summary>Creates a standalone <see cref="HonuaClient"/> targeting <paramref name="baseAddress"/> with optional configuration overrides.</summary>
     public static HonuaClient Create(Uri baseAddress, Action<HonuaSdkOptions>? configure = null)
@@ -56,9 +83,50 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
     public static HonuaClient Create(Action<HonuaSdkOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
+        Uri? resolvedBaseAddress = null;
         var services = new ServiceCollection();
-        services.AddHonua(configure);
-        return new HonuaClient(services.BuildServiceProvider());
+        services.AddHonua(options =>
+        {
+            options.EnableFacadeDefaults();
+            configure(options);
+            resolvedBaseAddress = options.BaseAddress;
+        });
+        return new HonuaClient(services.BuildServiceProvider(), resolvedBaseAddress);
+    }
+
+    /// <summary>Normalizes a Honua server or service URL, probes server capabilities, and returns a connected <see cref="HonuaClient"/>.</summary>
+    public static async Task<HonuaClient> ConnectAsync(
+        Uri address,
+        Action<HonuaSdkOptions>? configure = null,
+        CancellationToken cancellationToken = default)
+    {
+        var baseAddress = HonuaConnectHelper.NormalizeServerBaseAddress(address);
+        var client = Create(baseAddress, configure);
+        try
+        {
+            await HonuaConnectHelper.ProbeServerAsync(client, client._serviceProvider, cancellationToken).ConfigureAwait(false);
+            return client;
+        }
+        catch
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>Normalizes a Honua server or service URL string, probes server capabilities, and returns a connected <see cref="HonuaClient"/>.</summary>
+    public static Task<HonuaClient> ConnectAsync(
+        string address,
+        Action<HonuaSdkOptions>? configure = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
+        {
+            throw new HonuaConfigurationException($"Honua server address '{address}' must be an absolute URI.");
+        }
+
+        return ConnectAsync(uri, configure, cancellationToken);
     }
 
     /// <summary>Gets the protocol-agnostic feature source factory.</summary>
@@ -93,6 +161,75 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
 
     /// <summary>Gets the PrintingTools PDF and image layout export client.</summary>
     public IHonuaPrintingClient Printing => GetInner().Printing;
+
+    /// <summary>Gets the forward, reverse, suggest, and batch geocoding client.</summary>
+    public IHonuaGeocodingClient Geocoding => GetInner().Geocoding;
+
+    /// <summary>Gets the Zarr multidimensional array client.</summary>
+    public IHonuaZarrClient Zarr => GetInner().Zarr;
+
+    /// <summary>Gets the PMTiles archive tile client.</summary>
+    public IHonuaPmTilesClient PmTiles => GetInner().PmTiles;
+
+    /// <summary>Gets the quantized-mesh terrain tile client.</summary>
+    public IHonuaTerrainClient Terrain => GetInner().Terrain;
+
+    /// <summary>Gets the GeoServices MapServer client.</summary>
+    public IHonuaMapServerClient MapServer => GetInner().MapServer;
+
+    /// <summary>Gets the GeoServices VectorTileServer client.</summary>
+    public IHonuaVectorTileServerClient VectorTileServer => GetInner().VectorTileServer;
+
+    /// <summary>Gets the GeoServices VersionManagementServer branch versioning client.</summary>
+    public IHonuaVersionManagementClient VersionManagement => GetInner().VersionManagement;
+
+    /// <summary>Gets the OGC WMS 1.3 map rendering client.</summary>
+    public IHonuaWmsClient Wms => GetInner().Wms;
+
+    /// <summary>Gets the OGC WMTS 1.0 tile pyramid client.</summary>
+    public IHonuaWmtsClient Wmts => GetInner().Wmts;
+
+    /// <summary>Gets the OGC WFS 2.0 feature client.</summary>
+    public IHonuaWfsClient Wfs => GetInner().Wfs;
+
+    /// <summary>Gets the OGC API Tiles client.</summary>
+    public IHonuaOgcTilesClient OgcTiles => GetInner().OgcTiles;
+
+    /// <summary>Gets the GeoServices FeatureServer client.</summary>
+    public IHonuaFeatureServerClient FeatureServer => GetInner().FeatureServer;
+
+    /// <summary>Gets the GeoServices NAServer routing client.</summary>
+    public IHonuaRoutingClient Routing => GetInner().Routing;
+
+    /// <summary>Gets the GeoServices ImageServer raster client.</summary>
+    public HonuaImageServerClient ImageServer => GetInner().ImageServer;
+
+    /// <summary>Gets the Portal sharing REST facade client.</summary>
+    public IHonuaPortalClient Portal => GetInner().Portal;
+
+    /// <summary>Gets the OGC API Coverages client.</summary>
+    public IHonuaOgcCoveragesClient Coverages => GetInner().Coverages;
+
+    /// <summary>Gets the OGC WCS 2.0.1 coverage client.</summary>
+    public IHonuaWcsClient Wcs => GetInner().Wcs;
+
+    /// <summary>Gets the STAC catalog search client.</summary>
+    public IHonuaStacClient Stac => GetInner().Stac;
+
+    /// <summary>Gets the OGC API Records catalog client.</summary>
+    public IHonuaOgcRecordsClient OgcRecords => GetInner().OgcRecords;
+
+    /// <summary>Gets the 3D Scenes catalog and access session client.</summary>
+    public IHonuaSceneClient Scenes => GetInner().Scenes;
+
+    /// <summary>Gets the Spec workspace validation, plan, and apply client.</summary>
+    public IHonuaSpecClient Spec => GetInner().Spec;
+
+    /// <summary>Gets the Console Studio analysis reports client.</summary>
+    public IHonuaStudioReportsClient Studio => GetInner().Studio;
+
+    /// <summary>Gets the Console Share access and embed-token client.</summary>
+    public IHonuaConsoleShareClient ConsoleShare => GetInner().ConsoleShare;
 
     /// <summary>Opens a feature layer using native gRPC by default or the specified protocol.</summary>
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
@@ -129,62 +266,4 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         return _inner;
     }
-}
-
-internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaClient
-{
-    private readonly IServiceProvider _serviceProvider =
-        serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
-    private readonly object _featureStreamLock = new();
-    private IHonuaFeatureStreamClient? _featureStream;
-
-    public IHonuaSourceFactory Sources => ResolveRequired<IHonuaSourceFactory>("AddHonua");
-
-    public IHonuaGrpcClient Grpc => ResolveRequired<IHonuaGrpcClient>("UseGrpc / AddHonuaGrpc");
-
-    public IHonuaAdminClient Admin => ResolveRequired<IHonuaAdminClient>("UseAdmin / AddHonuaAdmin");
-
-    public IHonuaCatalogClient Catalog => ResolveRequired<IHonuaCatalogClient>("UseAdmin / AddHonuaCatalog");
-
-    public IHonuaProcessesClient Processes => ResolveRequired<IHonuaProcessesClient>("UseProcesses / AddHonuaProcesses");
-
-    public IHonuaCogClient Cog => ResolveRequired<IHonuaCogClient>("UseCog / AddCog");
-
-    public IHonuaOgcFeaturesClient OgcFeatures => ResolveRequired<IHonuaOgcFeaturesClient>("UseOgcFeatures / AddHonuaOgcFeatures");
-
-    public IHonuaFeatureStreamClient FeatureStream => GetOrResolveFeatureStream();
-
-    public IHonuaTemporalClient Temporal => ResolveRequired<IHonuaTemporalClient>("UseTemporal / AddTemporal");
-
-    public IHonuaStaticMapClient StaticMap => ResolveRequired<IHonuaStaticMapClient>("UseStaticMap / AddStaticMap");
-
-    public IHonuaPrintingClient Printing => ResolveRequired<IHonuaPrintingClient>("UsePrinting / AddPrinting");
-
-    public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
-        => Sources.Layer(serviceId, layerId, protocol);
-
-    public IHonuaSource Collection(string collectionId)
-        => Sources.Collection(collectionId);
-
-    public IHonuaSource FromDescriptor(SourceDescriptor descriptor)
-        => Sources.FromDescriptor(descriptor);
-
-    private IHonuaFeatureStreamClient GetOrResolveFeatureStream()
-    {
-        if (_featureStream is { } cached)
-        {
-            return cached;
-        }
-
-        lock (_featureStreamLock)
-        {
-            return _featureStream ??= ResolveRequired<IHonuaFeatureStreamClient>("UseFeatureStream / AddFeatureStream");
-        }
-    }
-
-    private TClient ResolveRequired<TClient>(string registrationHint)
-        where TClient : class
-        => _serviceProvider.GetService<TClient>()
-            ?? throw new HonuaConfigurationException(
-                $"{typeof(TClient).Name} is not registered. Enable {registrationHint} when configuring Honua.");
 }

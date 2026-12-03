@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Routing;
 using Microsoft.Extensions.Options;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.GeoServices.Routing;
 
@@ -15,7 +16,7 @@ public sealed partial class HonuaRoutingClient
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
     }
@@ -31,7 +32,7 @@ public sealed partial class HonuaRoutingClient
                 .Select(parameter => new KeyValuePair<string, string>(parameter.Key, parameter.Value!)));
 
         using var response = await _http.PostAsync(CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
     }

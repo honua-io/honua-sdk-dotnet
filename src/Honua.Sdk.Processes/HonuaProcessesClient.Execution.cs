@@ -8,6 +8,7 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Processes.Exceptions;
 using Honua.Sdk.Processes.Models;
 using Polly.Timeout;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Processes;
 
@@ -73,7 +74,7 @@ public sealed partial class HonuaProcessesClient
             if (!response.IsSuccessStatusCode)
             {
                 throw CreateException(response,
-                    await response.Content.ReadAsStringAsync(deadline.Token).ConfigureAwait(false));
+                    await BoundedHttpContentReader.ReadResponseStringAsync(response, deadline.Token).ConfigureAwait(false));
             }
 
             if (response.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.Accepted))
@@ -184,7 +185,7 @@ public sealed partial class HonuaProcessesClient
         if (!response.IsSuccessStatusCode)
         {
             throw CreateException(response,
-                await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+                await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false));
         }
 
         if (response.StatusCode != HttpStatusCode.OK)

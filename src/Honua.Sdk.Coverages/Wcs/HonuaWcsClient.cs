@@ -171,7 +171,7 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
         {
             using (response)
             {
-                var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
                 ThrowForFailure(response, body, unexpectedXml ? request.Format : null);
             }
         }
@@ -221,7 +221,7 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
     private async Task<string> GetXmlStringAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode, body))
         {

@@ -20,7 +20,73 @@ internal readonly record struct BoundedHttpBytesRead(bool Exceeded, MemoryStream
 
 internal static class BoundedHttpContentReader
 {
+    public const long DefaultMaxResponseBytes = 64L * 1024 * 1024;
+    public const int DefaultMaxErrorBytes = 256 * 1024;
     private const int MaxRentBytes = 64 * 1024;
+
+    public static Task<string> ReadResponseStringAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken,
+        long maxBytes = DefaultMaxResponseBytes)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        return response.IsSuccessStatusCode
+            ? ReadBoundedStringAsync(response.Content, cancellationToken, maxBytes)
+            : ReadBoundedErrorStringAsync(response.Content, cancellationToken);
+    }
+
+    public static async Task<string> ReadBoundedStringAsync(
+        HttpContent content,
+        CancellationToken cancellationToken,
+        long maxBytes = DefaultMaxResponseBytes)
+    {
+        var read = await TryReadStringAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
+        if (read.Exceeded)
+        {
+            var detail = read.DeclaredContentLength is { } declared
+                ? $"HTTP response body ({declared} bytes) exceeded the maximum allowed size of {maxBytes} bytes."
+                : $"HTTP response body exceeded the maximum allowed size of {maxBytes} bytes.";
+            throw new HonuaTransportException(detail);
+        }
+
+        return read.Text!;
+    }
+
+    public static async Task<string> ReadBoundedErrorStringAsync(
+        HttpContent content,
+        CancellationToken cancellationToken,
+        int maxBytes = DefaultMaxErrorBytes)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxBytes, 0);
+
+        var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            using var buffered = new MemoryStream();
+            var rented = ArrayPool<byte>.Shared.Rent(Math.Min(maxBytes, MaxRentBytes));
+            try
+            {
+                while (buffered.Length < maxBytes)
+                {
+                    var remaining = maxBytes - (int)buffered.Length;
+                    var read = await stream.ReadAsync(rented.AsMemory(0, Math.Min(rented.Length, remaining)), cancellationToken).ConfigureAwait(false);
+                    if (read == 0)
+                    {
+                        break;
+                    }
+
+                    await buffered.WriteAsync(rented.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                }
+
+                return DecodeString(buffered, content.Headers.ContentType?.CharSet);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+    }
 
     public static async Task<BoundedHttpStringRead> TryReadStringAsync(
         HttpContent content,
