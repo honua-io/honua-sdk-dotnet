@@ -65,6 +65,8 @@ public static class HonuaCogServiceCollectionExtensions
         return services.AddHonuaZarr(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaZarrClientOptions.MaxMetadataBytes), value => options.MaxMetadataBytes = value);
+            HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaZarrClientOptions.MaxChunkBytes), value => options.MaxChunkBytes = value);
             configure?.Invoke(options);
         });
     }
@@ -93,6 +95,10 @@ public static class HonuaCogServiceCollectionExtensions
         return services.AddHonuaPmTiles(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadString(configurationSection, nameof(HonuaPmTilesClientOptions.PmTilesApiPath), value => options.PmTilesApiPath = value);
+            HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaPmTilesClientOptions.MaxDirectoryBytes), value => options.MaxDirectoryBytes = value);
+            HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaPmTilesClientOptions.MaxTileBytes), value => options.MaxTileBytes = value);
+            HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaPmTilesClientOptions.MaxLeafDirectoryDepth), value => options.MaxLeafDirectoryDepth = value);
             configure?.Invoke(options);
         });
     }

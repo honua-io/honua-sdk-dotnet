@@ -177,6 +177,7 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         return services.AddHonuaMapServer(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaMapServerClientOptions.MaxImageBytes), value => options.MaxImageBytes = value);
             configure?.Invoke(options);
         });
     }
@@ -252,7 +253,11 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         IConfigurationSection configurationSection)
     {
         ArgumentNullException.ThrowIfNull(configurationSection);
-        return services.AddHonuaStaticMap(options => HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options));
+        return services.AddHonuaStaticMap(options =>
+        {
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaGeoServicesClientOptions.StaticMapMaxResponseBytes), value => options.StaticMapMaxResponseBytes = value);
+        });
     }
 
     /// <summary>Registers the Honua PrintingTools client targeting <paramref name="baseAddress"/>.</summary>
@@ -270,6 +275,11 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         IConfigurationSection configurationSection)
     {
         ArgumentNullException.ThrowIfNull(configurationSection);
-        return services.AddHonuaPrinting(options => HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options));
+        return services.AddHonuaPrinting(options =>
+        {
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadString(configurationSection, nameof(HonuaGeoServicesClientOptions.PrintingServiceId), value => options.PrintingServiceId = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaGeoServicesClientOptions.PrintingMaxResponseBytes), value => options.PrintingMaxResponseBytes = value);
+        });
     }
 }

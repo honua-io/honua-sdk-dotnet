@@ -93,6 +93,7 @@ public static class HonuaCoveragesServiceCollectionExtensions
         return services.AddHonuaTerrain(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaTerrainClientOptions.MaxTileBytes), value => options.MaxTileBytes = value);
             configure?.Invoke(options);
         });
     }

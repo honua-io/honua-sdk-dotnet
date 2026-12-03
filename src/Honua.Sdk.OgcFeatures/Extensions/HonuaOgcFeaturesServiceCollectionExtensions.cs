@@ -185,6 +185,10 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         return services.AddHonuaWms(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadString(configurationSection, nameof(HonuaWmsClientOptions.DefaultVersion), value => options.DefaultVersion = value);
+            HonuaOptionsRegistration.TryReadString(configurationSection, nameof(HonuaWmsClientOptions.EndpointPathTemplate), value => options.EndpointPathTemplate = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmsClientOptions.MaxImageBytes), value => options.MaxImageBytes = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmsClientOptions.MaxMetadataBytes), value => options.MaxMetadataBytes = value);
             configure?.Invoke(options);
         });
     }
@@ -213,6 +217,9 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         return services.AddHonuaWmts(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadString(configurationSection, nameof(HonuaWmtsClientOptions.EndpointPathTemplate), value => options.EndpointPathTemplate = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmtsClientOptions.MaxTileBytes), value => options.MaxTileBytes = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmtsClientOptions.MaxCapabilitiesBytes), value => options.MaxCapabilitiesBytes = value);
             configure?.Invoke(options);
         });
     }

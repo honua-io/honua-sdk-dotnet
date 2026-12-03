@@ -352,6 +352,84 @@ public sealed class HonuaClientAndBuilderTests
     }
 
     [Fact]
+    public void RootConfigurationOverloads_BindProtocolSpecificOptions()
+    {
+        var section = BuildProtocolConfigSection();
+        var services = new ServiceCollection();
+        services.AddHonuaWms(section);
+        services.AddHonuaWmts(section);
+        services.AddHonuaPmTiles(section);
+        services.AddHonuaZarr(section);
+        services.AddHonuaTerrain(section);
+        services.AddHonuaMapServer(section);
+        services.AddHonuaStaticMap(section);
+        services.AddHonuaPrinting(section);
+
+        using var provider = services.BuildServiceProvider();
+        AssertOgcAndCloudNativeOptions(provider);
+        AssertGeoServicesOptions(provider);
+    }
+
+    private static IConfigurationSection BuildProtocolConfigSection()
+        => new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Honua:BaseAddress"] = BaseUri.AbsoluteUri,
+                ["Honua:EnableRetry"] = "false",
+                ["Honua:DefaultVersion"] = "1.1.1",
+                ["Honua:EndpointPathTemplate"] = "/custom/services/{serviceId}/ows",
+                ["Honua:MaxImageBytes"] = "2097152",
+                ["Honua:MaxMetadataBytes"] = "1048576",
+                ["Honua:MaxTileBytes"] = "4194304",
+                ["Honua:MaxCapabilitiesBytes"] = "524288",
+                ["Honua:PmTilesApiPath"] = "/custom/pmtiles",
+                ["Honua:MaxDirectoryBytes"] = "131072",
+                ["Honua:MaxLeafDirectoryDepth"] = "6",
+                ["Honua:MaxChunkBytes"] = "8388608",
+                ["Honua:StaticMapMaxResponseBytes"] = "3145728",
+                ["Honua:PrintingServiceId"] = "Custom/Print",
+                ["Honua:PrintingMaxResponseBytes"] = "6291456",
+            })
+            .Build()
+            .GetSection("Honua");
+
+    private static void AssertOgcAndCloudNativeOptions(IServiceProvider provider)
+    {
+        var wms = provider.GetRequiredService<IOptions<HonuaWmsClientOptions>>().Value;
+        Assert.Equal("1.1.1", wms.DefaultVersion);
+        Assert.Equal("/custom/services/{serviceId}/ows", wms.EndpointPathTemplate);
+        Assert.Equal(2_097_152L, wms.MaxImageBytes);
+        Assert.Equal(1_048_576L, wms.MaxMetadataBytes);
+
+        var wmts = provider.GetRequiredService<IOptions<HonuaWmtsClientOptions>>().Value;
+        Assert.Equal("/custom/services/{serviceId}/ows", wmts.EndpointPathTemplate);
+        Assert.Equal(4_194_304L, wmts.MaxTileBytes);
+        Assert.Equal(524_288L, wmts.MaxCapabilitiesBytes);
+
+        var pmTiles = provider.GetRequiredService<IOptions<HonuaPmTilesClientOptions>>().Value;
+        Assert.Equal("/custom/pmtiles", pmTiles.PmTilesApiPath);
+        Assert.Equal(131_072, pmTiles.MaxDirectoryBytes);
+        Assert.Equal(4_194_304, pmTiles.MaxTileBytes);
+        Assert.Equal(6, pmTiles.MaxLeafDirectoryDepth);
+
+        var zarr = provider.GetRequiredService<IOptions<HonuaZarrClientOptions>>().Value;
+        Assert.Equal(1_048_576, zarr.MaxMetadataBytes);
+        Assert.Equal(8_388_608, zarr.MaxChunkBytes);
+    }
+
+    private static void AssertGeoServicesOptions(IServiceProvider provider)
+    {
+        Assert.Equal(4_194_304L, provider.GetRequiredService<IOptions<HonuaTerrainClientOptions>>().Value.MaxTileBytes);
+        Assert.Equal(2_097_152L, provider.GetRequiredService<IOptions<HonuaMapServerClientOptions>>().Value.MaxImageBytes);
+
+        var monitor = provider.GetRequiredService<IOptionsMonitor<Honua.Sdk.GeoServices.HonuaGeoServicesClientOptions>>();
+        Assert.Equal(3_145_728L, monitor.Get("Honua.Sdk.GeoServices.StaticMap").StaticMapMaxResponseBytes);
+        var printing = monitor.Get("Honua.Sdk.GeoServices.Printing");
+        Assert.Equal("Custom/Print", printing.PrintingServiceId);
+        Assert.Equal(6_291_456L, printing.PrintingMaxResponseBytes);
+    }
+
+    [Fact]
     public async Task HonuaClient_ConnectAsync_NormalizesServiceUrlAndProbesServer()
     {
         var requestedPaths = new List<string>();

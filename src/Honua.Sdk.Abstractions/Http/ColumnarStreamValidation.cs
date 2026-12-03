@@ -33,15 +33,28 @@ internal static class ColumnarStreamValidation
     internal static bool IsArrowMediaType(string? mediaType)
         => mediaType is not null && ArrowMediaTypes.Contains(mediaType);
 
+    private const int MaxDiagnosticSnippetChars = 4096;
+
+    internal static string? TruncateDiagnosticSnippet(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        return text.Length <= MaxDiagnosticSnippetChars
+            ? text
+            : text[..MaxDiagnosticSnippetChars];
+    }
+
     internal static async Task<string?> ReadDiagnosticSnippetAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        const int maxChars = 4096;
         using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: false);
-        var buffer = new char[maxChars];
-        var read = await reader.ReadAsync(buffer.AsMemory(0, maxChars), cancellationToken).ConfigureAwait(false);
+        var buffer = new char[MaxDiagnosticSnippetChars];
+        var read = await reader.ReadAsync(buffer.AsMemory(0, MaxDiagnosticSnippetChars), cancellationToken).ConfigureAwait(false);
         return read > 0 ? new string(buffer, 0, read) : null;
     }
 }

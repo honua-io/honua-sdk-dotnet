@@ -114,6 +114,7 @@ public static class HonuaOfflineServiceCollectionExtensions
         return services.AddHonuaReplicaSync(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaReplicaSyncClientOptions.MaxResponseBytes), value => options.MaxResponseBytes = value);
             configure?.Invoke(options);
         });
     }
