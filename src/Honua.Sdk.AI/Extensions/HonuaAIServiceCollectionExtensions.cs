@@ -1,8 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
-using Honua.Sdk.Abstractions;
 using Honua.Sdk.AI;
 using Honua.Sdk.AI.Extensions;
 using Honua.Sdk.AI.Mcp;
@@ -59,36 +57,10 @@ public static class HonuaAIServiceCollectionExtensions
 
     private static void BindMcpOptions(IConfigurationSection section, HonuaMcpClientOptions options)
     {
-        if (section[nameof(HonuaMcpClientOptions.EndpointPath)] is { Length: > 0 } endpointPath)
-        {
-            options.EndpointPath = endpointPath;
-        }
-
-        if (section[nameof(HonuaMcpClientOptions.ProtocolVersion)] is { Length: > 0 } protocolVersion)
-        {
-            options.ProtocolVersion = protocolVersion;
-        }
-
-        if (section[nameof(HonuaMcpClientOptions.ClientName)] is { Length: > 0 } clientName)
-        {
-            options.ClientName = clientName;
-        }
-
-        if (section[nameof(HonuaMcpClientOptions.ClientVersion)] is { Length: > 0 } clientVersion)
-        {
-            options.ClientVersion = clientVersion;
-        }
-
-        var rawMaxBytes = section[nameof(HonuaMcpClientOptions.MaxResponseBytes)];
-        if (!string.IsNullOrWhiteSpace(rawMaxBytes))
-        {
-            if (!long.TryParse(rawMaxBytes, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedMaxBytes))
-            {
-                throw new HonuaConfigurationException(
-                    $"Configuration value '{section.Path}:{nameof(HonuaMcpClientOptions.MaxResponseBytes)}' must be a valid 64-bit integer.");
-            }
-
-            options.MaxResponseBytes = parsedMaxBytes;
-        }
+        HonuaOptionsRegistration.TryReadString(section, nameof(HonuaMcpClientOptions.EndpointPath), value => options.EndpointPath = value);
+        HonuaOptionsRegistration.TryReadString(section, nameof(HonuaMcpClientOptions.ProtocolVersion), value => options.ProtocolVersion = value);
+        HonuaOptionsRegistration.TryReadString(section, nameof(HonuaMcpClientOptions.ClientName), value => options.ClientName = value);
+        HonuaOptionsRegistration.TryReadString(section, nameof(HonuaMcpClientOptions.ClientVersion), value => options.ClientVersion = value);
+        HonuaOptionsRegistration.TryReadLong(section, nameof(HonuaMcpClientOptions.MaxResponseBytes), value => options.MaxResponseBytes = value);
     }
 }
