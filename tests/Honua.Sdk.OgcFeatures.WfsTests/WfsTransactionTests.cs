@@ -65,6 +65,8 @@ public sealed class WfsTransactionTests
         Assert.Contains("gml:Polygon", capturedBody, StringComparison.Ordinal);
         Assert.Contains("parcels.5", capturedBody, StringComparison.Ordinal);
         Assert.Contains("parcels.9", capturedBody, StringComparison.Ordinal);
+        var notesEl = doc.Descendants().First(e => e.Name.LocalName == "notes");
+        Assert.Equal("true", notesEl.Attribute(XName.Get("nil", "http://www.w3.org/2001/XMLSchema-instance"))?.Value);
 
         Assert.Equal(1, response.TotalInserted);
         Assert.Equal(1, response.TotalUpdated);
@@ -78,6 +80,7 @@ public sealed class WfsTransactionTests
     {
         using var nameDoc = JsonDocument.Parse("\"North Parcel\"");
         using var areaDoc = JsonDocument.Parse("1250.5");
+        using var nullDoc = JsonDocument.Parse("null");
         using var statusDoc = JsonDocument.Parse("\"active\"");
         using var ptCoords = JsonDocument.Parse("[-122.4, 37.8]");
         using var polyCoords = JsonDocument.Parse("[[[-122.4,37.8],[-122.3,37.8],[-122.3,37.9],[-122.4,37.8]]]");
@@ -91,6 +94,7 @@ public sealed class WfsTransactionTests
                 {
                     ["name"] = nameDoc.RootElement.Clone(),
                     ["area"] = areaDoc.RootElement.Clone(),
+                    ["notes"] = nullDoc.RootElement.Clone(),
                 },
                 Geometry = new GeoJsonGeometry { Type = "Point", Coordinates = ptCoords.RootElement.Clone() },
             },
@@ -285,61 +289,64 @@ public sealed class WfsTransactionTests
             }));
     }
 
+    private const string ForeignSchemaXml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:gml="http://www.opengis.net/gml/3.2" targetNamespace="http://www.openplans.org/topp">
+          <xsd:element name="parcels" type="ParcelsType"/>
+          <xsd:complexType name="ParcelsType">
+            <xsd:sequence><xsd:element name="the_geom" type="gml:GeometryPropertyType"/></xsd:sequence>
+          </xsd:complexType>
+        </xsd:schema>
+        """;
+
+    private const string ZeroDeletedSummaryXml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs/2.0" version="2.0.0">
+          <wfs:TransactionSummary>
+            <wfs:totalInserted>1</wfs:totalInserted>
+            <wfs:totalUpdated>1</wfs:totalUpdated>
+            <wfs:totalDeleted>0</wfs:totalDeleted>
+          </wfs:TransactionSummary>
+        </wfs:TransactionResponse>
+        """;
+
     [Fact]
     public async Task ApplyEditsAsync_DiscoversForeignPrefixNamespaceAndVerifiesSummaryCounts()
     {
-        const string describeSchemaXml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" targetNamespace="http://www.openplans.org/topp">
-              <xsd:element name="parcels" type="ParcelsType"/>
-            </xsd:schema>
-            """;
-        const string zeroDeletedXml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs/2.0" version="2.0.0">
-              <wfs:TransactionSummary>
-                <wfs:totalDeleted>0</wfs:totalDeleted>
-              </wfs:TransactionSummary>
-            </wfs:TransactionResponse>
-            """;
-
         string? capturedXml = null;
         var client = TestHelpers.CreateClient(async req =>
         {
             if (req.Method == HttpMethod.Get)
             {
-                return TestHelpers.CreateXmlResponse(describeSchemaXml);
+                return TestHelpers.CreateXmlResponse(ForeignSchemaXml);
             }
 
             capturedXml = await req.Content!.ReadAsStringAsync();
-            return TestHelpers.CreateXmlResponse(zeroDeletedXml);
+            return TestHelpers.CreateXmlResponse(ZeroDeletedSummaryXml);
         });
 
         using var propDoc = JsonDocument.Parse("\"Updated\"");
         using var geomDoc = JsonDocument.Parse("""{"type":"Point","coordinates":[-122.4,37.8]}""");
+        var feature = new FeatureEditFeature { ObjectId = 12, Geometry = geomDoc.RootElement, Attributes = new Dictionary<string, JsonElement> { ["name"] = propDoc.RootElement } };
         var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
         {
             Source = new FeatureSource { TypeName = "topp:parcels" },
-            Updates =
-            [
-                new FeatureEditFeature
-                {
-                    ObjectId = 12,
-                    Geometry = geomDoc.RootElement,
-                    Attributes = new Dictionary<string, JsonElement> { ["name"] = propDoc.RootElement },
-                },
-            ],
+            Adds = [feature],
+            Updates = [feature],
             DeleteObjectIds = [99],
         });
 
         Assert.NotNull(capturedXml);
         Assert.Contains("xmlns:topp=\"http://www.openplans.org/topp\"", capturedXml!, StringComparison.Ordinal);
+        Assert.Contains("<topp:the_geom>", capturedXml, StringComparison.Ordinal);
+        Assert.Contains("<wfs:ValueReference>the_geom</wfs:ValueReference>", capturedXml, StringComparison.Ordinal);
         Assert.Contains("typeName=\"topp:parcels\"", capturedXml, StringComparison.Ordinal);
         Assert.Contains("rid=\"parcels.12\"", capturedXml, StringComparison.Ordinal);
         Assert.Contains("rid=\"parcels.99\"", capturedXml, StringComparison.Ordinal);
         Assert.Contains("srsName=\"http://www.opengis.net/def/crs/OGC/1.3/CRS84\"", capturedXml, StringComparison.Ordinal);
 
         Assert.False(response.Succeeded);
+        Assert.True(Assert.Single(response.AddResults).Succeeded);
         Assert.True(Assert.Single(response.UpdateResults).Succeeded);
         var failedDelete = Assert.Single(response.DeleteResults);
         Assert.False(failedDelete.Succeeded);

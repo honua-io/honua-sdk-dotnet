@@ -98,20 +98,39 @@ public sealed partial class HonuaWfsClient
         SharedEditPlan plan,
         CancellationToken cancellationToken)
     {
+        var (sourcePrefix, _) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
+        var needsNamespace = sourcePrefix is not null && !string.Equals(sourcePrefix, "honua", StringComparison.Ordinal);
+        var hasGeometry = plan.Operations.Any(static op =>
+            op is WfsInsertOperation { Geometry: not null } or WfsUpdateOperation { Geometry: not null });
+
+        if (!needsNamespace && !hasGeometry)
+        {
+            return new WfsTransactionRequest
+            {
+                SrsName = DefaultGeoJsonCrs,
+                Operations = plan.Operations,
+                RollbackOnFailure = plan.RollbackOnFailure,
+            };
+        }
+
+        var schema = await DescribeFeatureTypeAsync(typeName, cancellationToken).ConfigureAwait(false);
+        var geometryProperty = ResolveGeometryPropertyName(schema);
+        var operations = geometryProperty is null
+            ? plan.Operations
+            : ApplyGeometryPropertyName(plan.Operations, geometryProperty);
+
         var baseRequest = new WfsTransactionRequest
         {
             SrsName = DefaultGeoJsonCrs,
-            Operations = plan.Operations,
+            Operations = operations,
             RollbackOnFailure = plan.RollbackOnFailure,
         };
 
-        var (sourcePrefix, _) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
-        if (sourcePrefix is null || string.Equals(sourcePrefix, "honua", StringComparison.Ordinal))
+        if (!needsNamespace)
         {
             return baseRequest;
         }
 
-        var schema = await DescribeFeatureTypeAsync(typeName, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(schema.TargetNamespace))
         {
             throw new InvalidOperationException(
@@ -120,9 +139,34 @@ public sealed partial class HonuaWfsClient
 
         return baseRequest with
         {
-            FeatureNamespacePrefix = sourcePrefix,
+            FeatureNamespacePrefix = sourcePrefix!,
             FeatureNamespaceUri = schema.TargetNamespace,
         };
+    }
+
+    private static string? ResolveGeometryPropertyName(WfsFeatureTypeSchema schema)
+        => schema.Properties
+            .FirstOrDefault(static p =>
+                !string.IsNullOrWhiteSpace(p.Name)
+                && p.Type.Contains("gml:", StringComparison.OrdinalIgnoreCase))
+            ?.Name;
+
+    private static List<WfsTransactionOperation> ApplyGeometryPropertyName(
+        List<WfsTransactionOperation> operations,
+        string geometryPropertyName)
+    {
+        var updated = new List<WfsTransactionOperation>(operations.Count);
+        foreach (var op in operations)
+        {
+            updated.Add(op switch
+            {
+                WfsInsertOperation { Geometry: not null } insert => insert with { GeometryPropertyName = geometryPropertyName },
+                WfsUpdateOperation { Geometry: not null } update => update with { GeometryPropertyName = geometryPropertyName },
+                _ => op,
+            });
+        }
+
+        return updated;
     }
 
     private static void ValidateSharedEditRequest(FeatureEditRequest request)

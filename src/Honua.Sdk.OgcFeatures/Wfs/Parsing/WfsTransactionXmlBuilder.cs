@@ -13,6 +13,7 @@ internal static class WfsTransactionXmlBuilder
 {
     private const string WfsNs = "http://www.opengis.net/wfs/2.0";
     private const string FesNs = "http://www.opengis.net/fes/2.0";
+    private const string XsiNs = "http://www.w3.org/2001/XMLSchema-instance";
 
     private readonly record struct WfsNamespaceContext(string Prefix, string Uri, string? DefaultSrs);
 
@@ -55,6 +56,7 @@ internal static class WfsTransactionXmlBuilder
         writer.WriteAttributeString("version", "2.0.0");
         writer.WriteAttributeString("xmlns", "fes", null, FesNs);
         writer.WriteAttributeString("xmlns", "gml", null, WfsGmlGeometryWriter.GmlNs);
+        writer.WriteAttributeString("xmlns", "xsi", null, XsiNs);
         writer.WriteAttributeString("xmlns", context.Prefix, null, context.Uri);
         if (!string.IsNullOrWhiteSpace(request.ReleaseAction))
         {
@@ -110,8 +112,16 @@ internal static class WfsTransactionXmlBuilder
 
         foreach (var (name, value) in op.Properties)
         {
-            if (string.IsNullOrWhiteSpace(name) || value.ValueKind == JsonValueKind.Null)
+            if (string.IsNullOrWhiteSpace(name))
             {
+                continue;
+            }
+
+            if (value.ValueKind == JsonValueKind.Null)
+            {
+                writer.WriteStartElement(context.Prefix, name, context.Uri);
+                writer.WriteAttributeString("xsi", "nil", XsiNs, "true");
+                writer.WriteEndElement();
                 continue;
             }
 
