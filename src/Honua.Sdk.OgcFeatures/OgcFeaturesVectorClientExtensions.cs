@@ -3,6 +3,7 @@
 
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.OgcFeatures.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.OgcFeatures;
 
@@ -47,7 +48,7 @@ public static class OgcFeaturesVectorClientExtensions
         // of a generic HttpRequestException that would escape a catch(HonuaException) handler.
         if (!response.IsSuccessStatusCode)
         {
-            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             HonuaOgcFeaturesClient.EnsureSuccess(response, errorBody);
         }
 

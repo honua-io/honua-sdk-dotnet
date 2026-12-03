@@ -10,7 +10,7 @@ namespace Honua.Sdk.Studio.Capabilities;
 /// </summary>
 public sealed class HonuaCapabilityManifestClient : IHonuaCapabilityManifestClient
 {
-    private const string BasePath = "/api/v1/capabilities/manifest";
+    private const string BasePath = "api/v1/capabilities/manifest";
     private readonly HttpClient _http;
 
     /// <summary>
@@ -28,9 +28,12 @@ public sealed class HonuaCapabilityManifestClient : IHonuaCapabilityManifestClie
         string? workspaceId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = BuildQuery(environment, workspaceId);
+        var relativePath = BasePath + BuildQuery(environment, workspaceId);
+        var requestUri = _http.BaseAddress is { } baseUri && baseUri.AbsolutePath is not [.., '/']
+            ? new Uri(new Uri(baseUri.GetLeftPart(UriPartial.Path) + "/"), relativePath)
+            : new Uri(relativePath, UriKind.Relative);
         using var response = await _http
-            .GetAsync(new Uri(BasePath + query, UriKind.RelativeOrAbsolute), cancellationToken)
+            .GetAsync(requestUri, cancellationToken)
             .ConfigureAwait(false);
 
         return await StudioHttpResponseReader.ReadAsync(

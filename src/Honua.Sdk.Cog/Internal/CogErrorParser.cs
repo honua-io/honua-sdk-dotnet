@@ -7,6 +7,7 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Models;
 using Honua.Sdk.Coverages.Exceptions;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Cog.Internal;
 
@@ -16,7 +17,7 @@ internal static class CogErrorParser
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
 
         if (response.StatusCode is HttpStatusCode.RequestEntityTooLarge or HttpStatusCode.TooManyRequests)

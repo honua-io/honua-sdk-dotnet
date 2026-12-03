@@ -64,6 +64,14 @@ internal static class HonuaSdkConfigurationBinder
         TryReadBool(section, nameof(HonuaSdkOptions.UseTemporal), value => options.UseTemporal = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseStaticMap), value => options.UseStaticMap = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UsePrinting), value => options.UsePrinting = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseZarr), value => options.UseZarr = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UsePmTiles), value => options.UsePmTiles = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseTerrain), value => options.UseTerrain = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseMapServer), value => options.UseMapServer = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseVectorTileServer), value => options.UseVectorTileServer = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseVersionManagement), value => options.UseVersionManagement = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseWms), value => options.UseWms = value);
+        TryReadBool(section, nameof(HonuaSdkOptions.UseWmts), value => options.UseWmts = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseGeoprocessingProfile), value => options.UseGeoprocessingProfile = value);
     }
 

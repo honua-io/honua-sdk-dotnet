@@ -5,6 +5,7 @@ using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Admin;
 
@@ -113,7 +114,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminSchedulesClient
         using var response = await _http.DeleteAsync(
             CreateRequestUri($"{ConsolePrefix}/workflow-publications/{escapedId}"),
             cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 

@@ -426,7 +426,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
     }
@@ -437,7 +437,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         using var content = new ByteArrayContent(body);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
-        var responseBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var responseBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, responseBody);
         return responseBody;
     }
@@ -490,7 +490,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         }
 
         using var response = await _http.SendAsync(requestMessage, cancellationToken).ConfigureAwait(false);
-        var responseBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var responseBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, responseBody);
         return responseBody;
     }

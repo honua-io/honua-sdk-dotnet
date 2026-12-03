@@ -8,6 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Studio.Exceptions;
 using Honua.Sdk.Studio.Internal;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Studio.Content;
 
@@ -123,7 +124,7 @@ public sealed class HonuaStudioContentClient : IHonuaStudioContentClient
 
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             throw StudioHttpResponseReader.CreateApiException(response, body);
         }
     }

@@ -206,7 +206,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Dataset import failed").ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.Accepted)

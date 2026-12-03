@@ -68,7 +68,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         var mediaType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
         if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(mediaType))
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
             var metadata = DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerExportImageMetadata, "MapServer export");
             return new MapServerExportResult { ContentType = mediaType, Metadata = metadata };
@@ -182,8 +182,12 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         var mediaType = response.Content.Headers.ContentType?.MediaType ?? "image/png";
         if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(mediaType))
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
+            throw new HonuaFeatureServerException(
+                response.StatusCode,
+                $"Expected an image tile response from MapServer tile endpoint, but received '{mediaType}'.",
+                ColumnarStreamValidation.TruncateDiagnosticSnippet(body));
         }
 
         var bytes = await ReadBoundedBytesAsync(response, cancellationToken).ConfigureAwait(false);

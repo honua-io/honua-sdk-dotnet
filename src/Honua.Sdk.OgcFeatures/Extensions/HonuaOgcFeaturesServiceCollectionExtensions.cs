@@ -9,6 +9,10 @@ using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.OgcFeatures.Temporal.Extensions;
 using Honua.Sdk.OgcFeatures.Wfs;
 using Honua.Sdk.OgcFeatures.Wfs.Extensions;
+using Honua.Sdk.OgcFeatures.Wms;
+using Honua.Sdk.OgcFeatures.Wms.Extensions;
+using Honua.Sdk.OgcFeatures.Wmts;
+using Honua.Sdk.OgcFeatures.Wmts.Extensions;
 using Honua.Sdk.Internal.Http;
 using Microsoft.Extensions.Configuration;
 
@@ -153,6 +157,69 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         return services.AddHonuaTemporal(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua WMS client targeting <paramref name="baseAddress"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaWms(
+        this IServiceCollection services,
+        Uri baseAddress,
+        Action<HonuaWmsClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        return services.AddHonuaWms(options =>
+        {
+            options.BaseAddress = baseAddress;
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua WMS client configured from an <see cref="IConfigurationSection"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaWms(
+        this IServiceCollection services,
+        IConfigurationSection configurationSection,
+        Action<HonuaWmsClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(configurationSection);
+        return services.AddHonuaWms(options =>
+        {
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadString(configurationSection, nameof(HonuaWmsClientOptions.DefaultVersion), value => options.DefaultVersion = value);
+            HonuaOptionsRegistration.TryReadString(configurationSection, nameof(HonuaWmsClientOptions.EndpointPathTemplate), value => options.EndpointPathTemplate = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmsClientOptions.MaxImageBytes), value => options.MaxImageBytes = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmsClientOptions.MaxMetadataBytes), value => options.MaxMetadataBytes = value);
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua WMTS client targeting <paramref name="baseAddress"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaWmts(
+        this IServiceCollection services,
+        Uri baseAddress,
+        Action<HonuaWmtsClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        return services.AddHonuaWmts(options =>
+        {
+            options.BaseAddress = baseAddress;
+            configure?.Invoke(options);
+        });
+    }
+
+    /// <summary>Registers the Honua WMTS client configured from an <see cref="IConfigurationSection"/> with optional overrides.</summary>
+    public static IServiceCollection AddHonuaWmts(
+        this IServiceCollection services,
+        IConfigurationSection configurationSection,
+        Action<HonuaWmtsClientOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(configurationSection);
+        return services.AddHonuaWmts(options =>
+        {
+            HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadString(configurationSection, nameof(HonuaWmtsClientOptions.EndpointPathTemplate), value => options.EndpointPathTemplate = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmtsClientOptions.MaxTileBytes), value => options.MaxTileBytes = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmtsClientOptions.MaxCapabilitiesBytes), value => options.MaxCapabilitiesBytes = value);
             configure?.Invoke(options);
         });
     }

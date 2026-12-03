@@ -11,21 +11,29 @@ using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.Cog;
+using Honua.Sdk.Cog.PmTiles;
+using Honua.Sdk.Cog.Zarr;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.ImageServer;
+using Honua.Sdk.GeoServices.MapServer;
 using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.GeoServices.Printing;
 using Honua.Sdk.GeoServices.StaticMap;
+using Honua.Sdk.GeoServices.VectorTileServer;
+using Honua.Sdk.GeoServices.VersionManagement;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.OgcFeatures.Tiles;
+using Honua.Sdk.OgcFeatures.Wms;
+using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Catalogs.Records;
 using Honua.Sdk.Spec;
 using Honua.Sdk.Studio;
 using Honua.Sdk.ConsoleShare;
 using Honua.Sdk.Coverages;
+using Honua.Sdk.Coverages.Terrain;
 using Honua.Sdk.Coverages.Wcs;
 using Honua.Sdk.Catalogs.Stac;
 using Honua.Sdk.OgcFeatures.Wfs;
@@ -142,6 +150,14 @@ public sealed class AddHonuaTests
         options.UseTemporal = enabled;
         options.UseStaticMap = enabled;
         options.UsePrinting = enabled;
+        options.UseZarr = enabled;
+        options.UsePmTiles = enabled;
+        options.UseTerrain = enabled;
+        options.UseMapServer = enabled;
+        options.UseVectorTileServer = enabled;
+        options.UseVersionManagement = enabled;
+        options.UseWms = enabled;
+        options.UseWmts = enabled;
         options.UseGeoprocessingProfile = enabled;
     }
 
@@ -178,11 +194,28 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaTemporalClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaStaticMapClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaPrintingClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaZarrClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaPmTilesClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaTerrainClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaMapServerClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaVectorTileServerClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaVersionManagementClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaWmsClient>());
+        Assert.NotNull(provider.GetRequiredService<IHonuaWmtsClient>());
         var honua = provider.GetRequiredService<IHonuaClient>();
         Assert.NotNull(honua.FeatureStream);
         Assert.NotNull(honua.Temporal);
         Assert.NotNull(honua.StaticMap);
         Assert.NotNull(honua.Printing);
+        Assert.NotNull(honua.Geocoding);
+        Assert.NotNull(honua.Zarr);
+        Assert.NotNull(honua.PmTiles);
+        Assert.NotNull(honua.Terrain);
+        Assert.NotNull(honua.MapServer);
+        Assert.NotNull(honua.VectorTileServer);
+        Assert.NotNull(honua.VersionManagement);
+        Assert.NotNull(honua.Wms);
+        Assert.NotNull(honua.Wmts);
     }
 
     [Fact]

@@ -7,6 +7,7 @@ using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Tiles.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.OgcFeatures.Tiles;
 
@@ -105,7 +106,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(

@@ -4,6 +4,7 @@
 using System.Text;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.Geometry.Vector;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
 
@@ -46,7 +47,7 @@ public static class FeatureServerVectorClientExtensions
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (!response.IsSuccessStatusCode || IsJsonMediaType(mediaType))
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
 
             // Success + JSON with no error envelope: a genuine GeoJSON payload. Parse it from the body.

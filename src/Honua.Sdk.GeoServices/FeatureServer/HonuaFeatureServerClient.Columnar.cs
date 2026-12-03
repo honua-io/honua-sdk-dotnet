@@ -90,16 +90,19 @@ public sealed partial class HonuaFeatureServerClient
         FeatureServerFormat? format,
         CancellationToken cancellationToken)
     {
+        string? body = null;
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (!response.IsSuccessStatusCode || (IsColumnarFormat(format) && IsJsonMediaType(mediaType)))
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
         }
 
         if (format is FeatureServerFormat requested && !MatchesColumnarMediaType(requested, mediaType))
         {
-            var snippet = await ColumnarStreamValidation.ReadDiagnosticSnippetAsync(response, cancellationToken).ConfigureAwait(false);
+            var snippet = body is not null
+                ? ColumnarStreamValidation.TruncateDiagnosticSnippet(body)
+                : await ColumnarStreamValidation.ReadDiagnosticSnippetAsync(response, cancellationToken).ConfigureAwait(false);
             var expected = requested == FeatureServerFormat.Parquet ? "a Parquet" : "an Apache Arrow";
             throw new HonuaFeatureServerException(
                 response.StatusCode,

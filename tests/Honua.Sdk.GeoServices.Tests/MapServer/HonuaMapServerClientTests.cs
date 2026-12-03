@@ -7,6 +7,7 @@ using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.MapServer;
 using Honua.Sdk.Geometry.Vector;
@@ -96,6 +97,21 @@ public sealed class HonuaMapServerClientTests
 
         var invalid = new ServiceCollection();
         Assert.Throws<HonuaConfigurationException>(() => invalid.AddHonuaMapServer(_ => { }));
+    }
+
+    [Fact]
+    public async Task GetTileAsync_ThrowsFeatureServerException_OnUnexpectedJson200WithoutErrorEnvelope()
+    {
+        const string payload = """{"status":"empty"}""";
+        using var handler = new DelegateHandler(_ => Task.FromResult(JsonResponse(payload)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+        var client = new HonuaMapServerClient(http);
+
+        var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
+            client.GetTileAsync("Parcels", new MapServerTileRequest { Z = 2, Y = 1, X = 3 }));
+
+        Assert.Contains("application/json", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(payload, ex.ResponseBody);
     }
 
     private static DelegateHandler CreateMapServerHandler(List<(string PathAndQuery, string? Body)> requests) => new(async req =>

@@ -125,7 +125,7 @@ public sealed class HonuaImageServerClient
         using (response)
         {
             // Either an HTTP error, or a GeoServices error envelope returned with 200 + JSON.
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             EnsureImageServerSuccess(response, body);
 
             // No error envelope but JSON content: treat as a contract violation for f=image.
@@ -302,7 +302,7 @@ public sealed class HonuaImageServerClient
     {
         using var response = await _http.GetAsync(GeoServicesHttp.CreateRequestUri(url), cancellationToken)
             .ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureImageServerSuccess(response, body);
         return body;
     }
@@ -315,7 +315,7 @@ public sealed class HonuaImageServerClient
         using var content = CreateFormContent(parameters);
         using var response = await _http.PostAsync(GeoServicesHttp.CreateRequestUri(path), content, cancellationToken)
             .ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureImageServerSuccess(response, body);
         return body;
     }

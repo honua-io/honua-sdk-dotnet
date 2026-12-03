@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Admin.Geocoding;
 
@@ -83,7 +84,7 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         var url = $"{ServicePath}/findAddressCandidates{BuildQuery(queryParams)}";
 
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Geocoding request failed", inspectGeoServicesErrorEnvelope: true).ConfigureAwait(false);
 
         var result = JsonSerializer.Deserialize(body, GeocodingJsonContext.Default.GeoServicesFindAddressCandidatesResponse);
@@ -128,7 +129,7 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
             ("f", "json"))}";
 
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Geocoding request failed", inspectGeoServicesErrorEnvelope: true).ConfigureAwait(false);
 
         var result = JsonSerializer.Deserialize(body, GeocodingJsonContext.Default.GeoServicesReverseGeocodeResponse);
@@ -197,7 +198,7 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         var url = $"{ServicePath}/suggest{BuildQuery(queryParams)}";
 
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Geocoding request failed", inspectGeoServicesErrorEnvelope: true).ConfigureAwait(false);
 
         var result = JsonSerializer.Deserialize(body, GeocodingJsonContext.Default.GeoServicesSuggestResponse);
@@ -279,7 +280,7 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         };
 
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Geocoding request failed", inspectGeoServicesErrorEnvelope: true).ConfigureAwait(false);
 
         var result = JsonSerializer.Deserialize(body, GeocodingJsonContext.Default.GeoServicesBatchGeocodeResponse);

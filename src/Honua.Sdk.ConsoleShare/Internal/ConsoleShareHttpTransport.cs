@@ -8,6 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.ConsoleShare.Internal;
 
@@ -30,7 +31,7 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
         request.Message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using HttpResponseMessage response = await http.SendAsync(request.Message, cancellationToken).ConfigureAwait(false);
-        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -45,7 +46,7 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
         using HttpResponseMessage response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             throw CreateApiException(response, body);
         }
     }

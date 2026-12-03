@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Studio.Exceptions;
 using Honua.Sdk.Studio.Models;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Studio.Internal;
 
@@ -28,7 +29,7 @@ internal static class StudioHttpResponseReader
         CancellationToken cancellationToken)
         where T : class
     {
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {
