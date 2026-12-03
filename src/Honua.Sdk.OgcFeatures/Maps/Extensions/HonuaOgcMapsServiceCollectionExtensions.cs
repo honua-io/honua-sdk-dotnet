@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Honua.Sdk.Internal.Http;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Maps;
 using Honua.Sdk.OgcFeatures.Maps.Extensions;
 using Microsoft.Extensions.Configuration;
@@ -35,7 +36,26 @@ public static class HonuaOgcMapsServiceCollectionExtensions
         return services.AddHonuaOgcMaps(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            BindMapsOptions(configurationSection, options);
             configure?.Invoke(options);
         });
+    }
+
+    private static void BindMapsOptions(IConfigurationSection section, HonuaOgcMapsClientOptions options)
+    {
+        if (OgcRestRegistrationHelper.ReadNonEmptyString(section, nameof(HonuaOgcMapsClientOptions.BasePath)) is { } basePath)
+        {
+            options.BasePath = basePath;
+        }
+
+        if (OgcRestRegistrationHelper.ReadInt64(section, nameof(HonuaOgcMapsClientOptions.MaxImageBytes)) is { } maxImageBytes)
+        {
+            options.MaxImageBytes = maxImageBytes;
+        }
+
+        if (OgcRestRegistrationHelper.ReadInt64(section, nameof(HonuaOgcMapsClientOptions.MaxMetadataBytes)) is { } maxMetadataBytes)
+        {
+            options.MaxMetadataBytes = maxMetadataBytes;
+        }
     }
 }

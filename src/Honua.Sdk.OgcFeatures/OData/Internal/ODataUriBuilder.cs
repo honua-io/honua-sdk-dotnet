@@ -3,28 +3,13 @@
 
 using System.Globalization;
 using System.Net;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.OData.Models;
 
 namespace Honua.Sdk.OgcFeatures.OData.Internal;
 
 internal static class ODataUriBuilder
 {
-    public static string NormalizeBasePath(string? basePath)
-    {
-        if (string.IsNullOrWhiteSpace(basePath))
-        {
-            return string.Empty;
-        }
-
-        var trimmed = basePath.Trim().TrimEnd('/');
-        if (trimmed.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        return trimmed[0] == '/' ? trimmed : "/" + trimmed;
-    }
-
     public static Uri BuildCollectionUri(string basePath, string entitySet, ODataQueryOptions? query)
     {
         var path = $"{basePath}/{ValidateEntitySetPath(entitySet)}";
@@ -46,11 +31,29 @@ internal static class ODataUriBuilder
         return AppendQuery(path, query);
     }
 
-    public static Uri ResolveContinuationUri(Uri? baseAddress, Uri continuationLink)
+    public static Uri ResolveContinuationUri(Uri? baseAddress, string basePath, Uri continuationLink)
     {
         ArgumentNullException.ThrowIfNull(continuationLink);
+        var original = continuationLink.OriginalString.Trim();
+        if (IsAmbiguousOrBackslashPath(original))
+        {
+            throw new HonuaODataException(
+                HttpStatusCode.BadGateway,
+                $"Rejected cross-origin OData continuation link '{original}'.");
+        }
+
+        if (continuationLink.IsAbsoluteUri && continuationLink.IsFile && original.Length > 0 && original[0] == '/')
+        {
+            continuationLink = new Uri(original, UriKind.Relative);
+        }
+
         if (!continuationLink.IsAbsoluteUri)
         {
+            if (original.Length > 0 && original[0] != '/' && basePath.Length > 0)
+            {
+                return new Uri($"{basePath}/{original}", UriKind.Relative);
+            }
+
             return continuationLink;
         }
 
@@ -70,6 +73,53 @@ internal static class ODataUriBuilder
         }
 
         return continuationLink;
+    }
+
+    internal static Uri? ParseRelativeOrHttpUri(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var trimmed = raw.Trim();
+        if (IsAmbiguousOrBackslashPath(trimmed))
+        {
+            return null;
+        }
+
+        if (trimmed[0] == '/')
+        {
+            return Uri.TryCreate(trimmed, UriKind.Relative, out var rel) ? rel : null;
+        }
+
+        if (!Uri.TryCreate(trimmed, UriKind.RelativeOrAbsolute, out var parsed))
+        {
+            return null;
+        }
+
+        if (parsed.IsAbsoluteUri && parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps)
+        {
+            return null;
+        }
+
+        return parsed;
+    }
+
+    private static bool IsAmbiguousOrBackslashPath(string text)
+    {
+        if (text.Length == 0)
+        {
+            return false;
+        }
+
+        var pathPart = text.Split('?', 2)[0];
+        if (pathPart.Contains('\\', StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return text.Length >= 2 && text[0] == '/' && text[1] == '/';
     }
 
     internal static string ValidateEntitySetPath(string entitySet)
@@ -113,23 +163,23 @@ internal static class ODataUriBuilder
     {
         if (query is null)
         {
-            return new Uri(path, UriKind.RelativeOrAbsolute);
+            return new Uri(path, UriKind.Relative);
         }
 
         var parts = CollectQueryParts(query);
         if (parts.Count == 0)
         {
-            return new Uri(path, UriKind.RelativeOrAbsolute);
+            return new Uri(path, UriKind.Relative);
         }
 
-        return new Uri($"{path}?{string.Join('&', parts)}", UriKind.RelativeOrAbsolute);
+        return new Uri($"{path}?{string.Join('&', parts)}", UriKind.Relative);
     }
 
     private static List<string> CollectQueryParts(ODataQueryOptions query)
     {
         var parts = new List<string>();
         AddCsv(parts, "$select", query.Select);
-        AddIfValue(parts, "$filter", query.Filter);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "$filter", query.Filter);
         AddCsv(parts, "$orderby", query.OrderBy);
         AddNonNegativeInt(parts, "$top", query.Top);
         AddNonNegativeInt(parts, "$skip", query.Skip);
@@ -138,13 +188,13 @@ internal static class ODataUriBuilder
             parts.Add($"$count={(query.Count.Value ? "true" : "false")}");
         }
 
-        AddIfValue(parts, "$skiptoken", query.SkipToken);
-        AddIfValue(parts, "$deltatoken", query.DeltaToken);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "$skiptoken", query.SkipToken);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "$deltatoken", query.DeltaToken);
         AddCsv(parts, "$expand", query.Expand);
-        AddIfValue(parts, "$search", query.Search);
-        AddIfValue(parts, "$apply", query.Apply);
-        AddIfValue(parts, "$compute", query.Compute);
-        AddExtraParameters(parts, query.ExtraParameters);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "$search", query.Search);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "$apply", query.Apply);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "$compute", query.Compute);
+        OgcClassicClientHelpers.AddExtraParameters(parts, query.ExtraParameters);
         return parts;
     }
 
@@ -162,14 +212,6 @@ internal static class ODataUriBuilder
         }
     }
 
-    private static void AddIfValue(List<string> parts, string key, string? value)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            parts.Add($"{key}={Uri.EscapeDataString(value)}");
-        }
-    }
-
     private static void AddNonNegativeInt(List<string> parts, string key, int? value)
     {
         if (!value.HasValue)
@@ -179,23 +221,5 @@ internal static class ODataUriBuilder
 
         ArgumentOutOfRangeException.ThrowIfNegative(value.Value, key);
         parts.Add($"{key}={value.Value.ToString(CultureInfo.InvariantCulture)}");
-    }
-
-    private static void AddExtraParameters(List<string> parts, IReadOnlyDictionary<string, string>? extra)
-    {
-        if (extra is null || extra.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var (key, value) in extra)
-        {
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                continue;
-            }
-
-            parts.Add($"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value ?? string.Empty)}");
-        }
     }
 }

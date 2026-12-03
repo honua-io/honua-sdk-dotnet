@@ -56,7 +56,7 @@ public sealed class ZarrClientEdgeCaseTests
     }
 
     [Fact]
-    public async Task ReadChunkAsync_DecompressesZlibAndRejectsCorruptOrOversizedChunks()
+    public async Task ReadChunkAsync_DecompressesZlibAndSupportsRawPassthrough()
     {
         var raw = new byte[] { 11, 22, 33, 44, 55, 66 };
         var zlibPayload = ZlibCompress(raw);
@@ -86,6 +86,18 @@ public sealed class ZarrClientEdgeCaseTests
         });
         Assert.False(rawOnly!.IsDecompressed);
         Assert.Equal(zlibPayload, rawOnly.Data);
+    }
+
+    [Fact]
+    public async Task ReadChunkAsync_RejectsCorruptAndOversizedChunks()
+    {
+        var v2Meta = new ZarrArrayMetadata
+        {
+            Format = ZarrFormatVersion.V2,
+            NodeType = ZarrNodeType.Array,
+            DimensionSeparator = ".",
+            Compressor = "zlib",
+        };
 
         using var corruptHandler = new CogTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
@@ -140,7 +152,7 @@ public sealed class ZarrClientEdgeCaseTests
     }
 
     [Fact]
-    public async Task CancellationConcurrencyAndDiRetry_BehaveDeterministically()
+    public async Task CancellationAndDiRetry_BehaveDeterministically()
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -170,12 +182,14 @@ public sealed class ZarrClientEdgeCaseTests
             });
         });
         using var provider = services.BuildServiceProvider();
-        var client = provider.GetRequiredService<IHonuaZarrClient>();
-
-        var meta = await client.GetMetadataAsync();
+        var meta = await provider.GetRequiredService<IHonuaZarrClient>().GetMetadataAsync();
         Assert.Equal(ZarrFormatVersion.V3, meta.Format);
         Assert.Equal(2, attempts);
+    }
 
+    [Fact]
+    public async Task ConcurrentChunkReads_CompleteIndependently()
+    {
         var concurrentMeta = new ZarrArrayMetadata { Format = ZarrFormatVersion.V3, NodeType = ZarrNodeType.Array };
         using var concurrentHandler = new CogTestHttpHandler(req => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {

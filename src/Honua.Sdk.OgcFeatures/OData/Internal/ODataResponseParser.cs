@@ -36,13 +36,14 @@ internal static class ODataResponseParser
             throw new HonuaODataException(HttpStatusCode.OK, "OData entity page payload must be a JSON object.", responseBody: body);
         }
 
+        var context = TryGetAnnotationString(root, "context");
         var entities = ExtractEntityArray(root, body);
         return new ODataEntityPage
         {
-            Context = TryGetString(root, "@odata.context"),
-            Count = TryGetInt64(root, "@odata.count"),
-            NextLink = TryGetUri(root, "@odata.nextLink"),
-            DeltaLink = TryGetUri(root, "@odata.deltaLink"),
+            Context = context,
+            Count = TryGetAnnotationInt64(root, "count"),
+            NextLink = TryResolveContextUri(context, TryGetAnnotationString(root, "nextLink")),
+            DeltaLink = TryResolveContextUri(context, TryGetAnnotationString(root, "deltaLink")),
             Entities = entities,
         };
     }
@@ -60,21 +61,22 @@ internal static class ODataResponseParser
         var removed = new List<ODataRemovedEntity>();
         foreach (var item in ExtractEntityArray(root, body))
         {
-            if (TryParseRemovedEntity(item, out var removedEntity))
+            if (ParseRemovedEntity(item) is { } removedEntity)
             {
                 removed.Add(removedEntity);
             }
-            else
+            else if (!IsDeltaLinkEntry(item))
             {
                 entities.Add(item);
             }
         }
 
+        var context = TryGetAnnotationString(root, "context");
         return new ODataDeltaPage
         {
-            Context = TryGetString(root, "@odata.context"),
-            NextLink = TryGetUri(root, "@odata.nextLink"),
-            DeltaLink = TryGetUri(root, "@odata.deltaLink"),
+            Context = context,
+            NextLink = TryResolveContextUri(context, TryGetAnnotationString(root, "nextLink")),
+            DeltaLink = TryResolveContextUri(context, TryGetAnnotationString(root, "deltaLink")),
             Entities = entities,
             RemovedEntities = removed,
         };
@@ -157,25 +159,71 @@ internal static class ODataResponseParser
         return list;
     }
 
-    private static bool TryParseRemovedEntity(JsonElement item, out ODataRemovedEntity removed)
+    private static ODataRemovedEntity? ParseRemovedEntity(JsonElement item)
     {
-        if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("@removed", out var removedProp))
+        if (item.ValueKind != JsonValueKind.Object)
         {
-            removed = null!;
+            return null;
+        }
+
+        if (item.TryGetProperty("@removed", out var removedProp))
+        {
+            var reason = removedProp.ValueKind == JsonValueKind.Object ? TryGetString(removedProp, "reason") : null;
+            var removedId = TryGetAnnotationString(item, "id") ?? TryGetString(item, "id");
+            return new ODataRemovedEntity { Id = removedId, Reason = reason, Raw = item };
+        }
+
+        if (IsOData40DeletedEntity(item))
+        {
+            return new ODataRemovedEntity
+            {
+                Id = TryGetString(item, "id") ?? TryGetAnnotationString(item, "id"),
+                Reason = TryGetString(item, "reason"),
+                Raw = item,
+            };
+        }
+
+        return null;
+    }
+
+    private static bool IsDeltaLinkEntry(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+        {
             return false;
         }
 
-        var reason = removedProp.ValueKind == JsonValueKind.Object
-            ? TryGetString(removedProp, "reason")
-            : null;
-        removed = new ODataRemovedEntity
+        var context = TryGetAnnotationString(item, "context");
+        if (context is not null
+            && (context.EndsWith("/$link", StringComparison.OrdinalIgnoreCase)
+                || context.EndsWith("/$deletedLink", StringComparison.OrdinalIgnoreCase)))
         {
-            Id = TryGetString(item, "@odata.id"),
-            Reason = reason,
-            Raw = item,
-        };
-        return true;
+            return true;
+        }
+
+        var type = TryGetAnnotationString(item, "type");
+        return type is not null
+            && (type.EndsWith("$link", StringComparison.OrdinalIgnoreCase)
+                || type.EndsWith("$deletedLink", StringComparison.OrdinalIgnoreCase));
     }
+
+    private static bool IsOData40DeletedEntity(JsonElement item)
+    {
+        var context = TryGetAnnotationString(item, "context");
+        if (context is not null && context.EndsWith("/$deletedEntity", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var type = TryGetAnnotationString(item, "type");
+        return type is not null && type.EndsWith("$deletedEntity", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? TryGetAnnotationString(JsonElement element, string localName)
+        => TryGetString(element, $"@odata.{localName}") ?? TryGetString(element, $"@{localName}");
+
+    private static long? TryGetAnnotationInt64(JsonElement element, string localName)
+        => TryGetInt64(element, $"@odata.{localName}") ?? TryGetInt64(element, $"@{localName}");
 
     private static string? TryGetString(JsonElement element, string propertyName)
         => element.TryGetProperty(propertyName, out var prop) && prop.ValueKind == JsonValueKind.String
@@ -187,11 +235,67 @@ internal static class ODataResponseParser
             ? val
             : null;
 
-    private static Uri? TryGetUri(JsonElement element, string propertyName)
+    private static Uri? TryResolveContextUri(string? context, string? rawLink)
     {
-        var raw = TryGetString(element, propertyName);
-        return !string.IsNullOrWhiteSpace(raw) && Uri.TryCreate(raw, UriKind.RelativeOrAbsolute, out var uri)
-            ? uri
+        if (string.IsNullOrWhiteSpace(rawLink))
+        {
+            return null;
+        }
+
+        if (ODataUriBuilder.ParseRelativeOrHttpUri(rawLink) is not { } linkUri)
+        {
+            throw new HonuaODataException(
+                HttpStatusCode.BadGateway,
+                $"Invalid or disallowed OData continuation link '{rawLink}'.");
+        }
+
+        if (linkUri.IsAbsoluteUri)
+        {
+            return linkUri;
+        }
+
+        var raw = linkUri.OriginalString;
+        if (raw.Length > 0 && raw[0] == '/')
+        {
+            return linkUri;
+        }
+
+        if (GetContextServiceRootPath(context) is { } serviceRootPath)
+        {
+            return new Uri($"{serviceRootPath}{raw}", UriKind.Relative);
+        }
+
+        return linkUri;
+    }
+
+    private static string? GetContextServiceRootPath(string? context)
+    {
+        if (string.IsNullOrWhiteSpace(context))
+        {
+            return null;
+        }
+
+        var withoutFragment = context.Split('#', 2)[0];
+        var metadataIdx = withoutFragment.IndexOf("/$metadata", StringComparison.OrdinalIgnoreCase);
+        if (metadataIdx < 0)
+        {
+            return null;
+        }
+
+        var rootCandidate = withoutFragment[..(metadataIdx + 1)];
+        if (rootCandidate.Length == 0)
+        {
+            return null;
+        }
+
+        if (rootCandidate[0] == '/' && !rootCandidate.StartsWith("//", StringComparison.Ordinal) && !rootCandidate.Contains('\\', StringComparison.Ordinal))
+        {
+            return rootCandidate;
+        }
+
+        return Uri.TryCreate(rootCandidate, UriKind.Absolute, out var absRoot)
+            && (absRoot.Scheme == Uri.UriSchemeHttp || absRoot.Scheme == Uri.UriSchemeHttps)
+            ? absRoot.AbsolutePath
             : null;
     }
 }

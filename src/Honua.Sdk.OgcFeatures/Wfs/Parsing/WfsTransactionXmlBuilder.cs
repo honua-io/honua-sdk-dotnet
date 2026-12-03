@@ -15,6 +15,8 @@ internal static class WfsTransactionXmlBuilder
     private const string FesNs = "http://www.opengis.net/fes/2.0";
     private const string GmlNs = "http://www.opengis.net/gml/3.2";
 
+    private readonly record struct WfsNamespaceContext(string Prefix, string Uri, string? DefaultSrs);
+
     public static string Build(WfsTransactionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -23,18 +25,20 @@ internal static class WfsTransactionXmlBuilder
             throw new ArgumentException("WFS transaction must contain at least one operation.", nameof(request));
         }
 
-        var prefix = string.IsNullOrWhiteSpace(request.FeatureNamespacePrefix) ? "honua" : request.FeatureNamespacePrefix.Trim();
-        var nsUri = string.IsNullOrWhiteSpace(request.FeatureNamespaceUri) ? "http://honua.io/wfs" : request.FeatureNamespaceUri.Trim();
+        var context = new WfsNamespaceContext(
+            string.IsNullOrWhiteSpace(request.FeatureNamespacePrefix) ? "honua" : request.FeatureNamespacePrefix.Trim(),
+            string.IsNullOrWhiteSpace(request.FeatureNamespaceUri) ? "http://honua.io/wfs" : request.FeatureNamespaceUri.Trim(),
+            request.SrsName);
 
         using var ms = new MemoryStream();
         var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         var settings = new XmlWriterSettings { OmitXmlDeclaration = false, Encoding = utf8NoBom, Indent = false };
         using (var writer = XmlWriter.Create(ms, settings))
         {
-            WriteTransactionRoot(writer, request, prefix, nsUri);
+            WriteTransactionRoot(writer, request, context);
             foreach (var operation in request.Operations)
             {
-                WriteOperation(writer, operation, request, prefix, nsUri);
+                WriteOperation(writer, operation, context);
             }
 
             writer.WriteEndElement();
@@ -44,7 +48,7 @@ internal static class WfsTransactionXmlBuilder
         return utf8NoBom.GetString(ms.ToArray());
     }
 
-    private static void WriteTransactionRoot(XmlWriter writer, WfsTransactionRequest request, string prefix, string nsUri)
+    private static void WriteTransactionRoot(XmlWriter writer, WfsTransactionRequest request, WfsNamespaceContext context)
     {
         writer.WriteStartDocument();
         writer.WriteStartElement("wfs", "Transaction", WfsNs);
@@ -52,7 +56,7 @@ internal static class WfsTransactionXmlBuilder
         writer.WriteAttributeString("version", "2.0.0");
         writer.WriteAttributeString("xmlns", "fes", null, FesNs);
         writer.WriteAttributeString("xmlns", "gml", null, GmlNs);
-        writer.WriteAttributeString("xmlns", prefix, null, nsUri);
+        writer.WriteAttributeString("xmlns", context.Prefix, null, context.Uri);
         if (!string.IsNullOrWhiteSpace(request.ReleaseAction))
         {
             writer.WriteAttributeString("releaseAction", request.ReleaseAction.Trim());
@@ -67,9 +71,7 @@ internal static class WfsTransactionXmlBuilder
     private static void WriteOperation(
         XmlWriter writer,
         WfsTransactionOperation operation,
-        WfsTransactionRequest request,
-        string prefix,
-        string nsUri)
+        WfsNamespaceContext context)
     {
         ArgumentNullException.ThrowIfNull(operation);
         ArgumentException.ThrowIfNullOrWhiteSpace(operation.TypeName);
@@ -77,32 +79,32 @@ internal static class WfsTransactionXmlBuilder
         switch (operation)
         {
             case WfsInsertOperation insert:
-                WriteInsert(writer, insert, request.SrsName, prefix, nsUri);
+                WriteInsert(writer, insert, context);
                 break;
             case WfsUpdateOperation update:
-                WriteUpdate(writer, update, request.SrsName);
+                WriteUpdate(writer, update, context);
                 break;
             case WfsDeleteOperation delete:
-                WriteDelete(writer, delete);
+                WriteDelete(writer, delete, context);
                 break;
             default:
                 throw new NotSupportedException($"Unsupported WFS transaction operation type '{operation.GetType().Name}'.");
         }
     }
 
-    private static void WriteInsert(XmlWriter writer, WfsInsertOperation op, string? defaultSrs, string prefix, string nsUri)
+    private static void WriteInsert(XmlWriter writer, WfsInsertOperation op, WfsNamespaceContext context)
     {
+        var localName = ResolveLocalNameForContext(op.TypeName, context);
         writer.WriteStartElement("wfs", "Insert", WfsNs);
         WriteOptionalAttribute(writer, "handle", op.Handle);
-        var srs = op.SrsName ?? defaultSrs;
+        var srs = op.SrsName ?? context.DefaultSrs;
         WriteOptionalAttribute(writer, "srsName", srs);
 
-        var localName = StripPrefix(op.TypeName);
-        writer.WriteStartElement(prefix, localName, nsUri);
+        writer.WriteStartElement(context.Prefix, localName, context.Uri);
         if (op.Geometry is not null)
         {
             var geomName = string.IsNullOrWhiteSpace(op.GeometryPropertyName) ? "geom" : op.GeometryPropertyName.Trim();
-            writer.WriteStartElement(prefix, geomName, nsUri);
+            writer.WriteStartElement(context.Prefix, geomName, context.Uri);
             WriteGmlGeometry(writer, op.Geometry, srs);
             writer.WriteEndElement();
         }
@@ -114,19 +116,21 @@ internal static class WfsTransactionXmlBuilder
                 continue;
             }
 
-            writer.WriteElementString(prefix, name, nsUri, FormatPropertyValue(value));
+            writer.WriteElementString(context.Prefix, name, context.Uri, FormatPropertyValue(value));
         }
 
         writer.WriteEndElement();
         writer.WriteEndElement();
     }
 
-    private static void WriteUpdate(XmlWriter writer, WfsUpdateOperation op, string? defaultSrs)
+    private static void WriteUpdate(XmlWriter writer, WfsUpdateOperation op, WfsNamespaceContext context)
     {
+        ValidateFilterTarget(op.ResourceId, op.FilterXml);
+        var qualifiedType = QualifyTypeName(op.TypeName, context);
         writer.WriteStartElement("wfs", "Update", WfsNs);
-        writer.WriteAttributeString("typeName", op.TypeName);
+        writer.WriteAttributeString("typeName", qualifiedType);
         WriteOptionalAttribute(writer, "handle", op.Handle);
-        var srs = op.SrsName ?? defaultSrs;
+        var srs = op.SrsName ?? context.DefaultSrs;
         WriteOptionalAttribute(writer, "srsName", srs);
 
         if (op.Geometry is not null)
@@ -161,13 +165,30 @@ internal static class WfsTransactionXmlBuilder
         writer.WriteEndElement();
     }
 
-    private static void WriteDelete(XmlWriter writer, WfsDeleteOperation op)
+    private static void WriteDelete(XmlWriter writer, WfsDeleteOperation op, WfsNamespaceContext context)
     {
+        ValidateFilterTarget(op.ResourceId, op.FilterXml);
+        var qualifiedType = QualifyTypeName(op.TypeName, context);
         writer.WriteStartElement("wfs", "Delete", WfsNs);
-        writer.WriteAttributeString("typeName", op.TypeName);
+        writer.WriteAttributeString("typeName", qualifiedType);
         WriteOptionalAttribute(writer, "handle", op.Handle);
         WriteFilter(writer, op.ResourceId, op.FilterXml);
         writer.WriteEndElement();
+    }
+
+    private static void ValidateFilterTarget(string? resourceId, string? filterXml)
+    {
+        var hasResourceId = !string.IsNullOrWhiteSpace(resourceId);
+        var hasFilterXml = !string.IsNullOrWhiteSpace(filterXml);
+        if (!hasResourceId && !hasFilterXml)
+        {
+            throw new ArgumentException("WFS-T Update and Delete operations require either ResourceId or FilterXml.");
+        }
+
+        if (hasResourceId && hasFilterXml)
+        {
+            throw new ArgumentException("WFS-T Update and Delete operations cannot specify both ResourceId and FilterXml.");
+        }
     }
 
     private static void WriteFilter(XmlWriter writer, string? resourceId, string? filterXml)
@@ -328,10 +349,50 @@ internal static class WfsTransactionXmlBuilder
         _ => value.GetRawText(),
     };
 
-    private static string StripPrefix(string typeName)
+    internal static (string? Prefix, string LocalName) SplitTypeName(string typeName)
     {
-        var colon = typeName.IndexOf(':', StringComparison.Ordinal);
-        return colon >= 0 ? typeName[(colon + 1)..] : typeName;
+        ArgumentException.ThrowIfNullOrWhiteSpace(typeName);
+        var trimmed = typeName.Trim();
+        var colon = trimmed.IndexOf(':', StringComparison.Ordinal);
+        if (colon < 0)
+        {
+            return (null, trimmed);
+        }
+
+        var prefix = trimmed[..colon];
+        var local = trimmed[(colon + 1)..];
+        if (string.IsNullOrWhiteSpace(prefix)
+            || string.IsNullOrWhiteSpace(local)
+            || local.Contains(':', StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"Invalid WFS feature type QName '{typeName}'.", nameof(typeName));
+        }
+
+        return (prefix, local);
+    }
+
+    private static string ResolveLocalNameForContext(string typeName, WfsNamespaceContext context)
+    {
+        var (prefix, local) = SplitTypeName(typeName);
+        EnsurePrefixMatchesContext(prefix, typeName, context);
+        return local;
+    }
+
+    private static string QualifyTypeName(string typeName, WfsNamespaceContext context)
+    {
+        var (prefix, local) = SplitTypeName(typeName);
+        EnsurePrefixMatchesContext(prefix, typeName, context);
+        return prefix is null ? local : $"{prefix}:{local}";
+    }
+
+    private static void EnsurePrefixMatchesContext(string? prefix, string typeName, WfsNamespaceContext context)
+    {
+        if (prefix is not null && !string.Equals(prefix, context.Prefix, StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                $"WFS feature type '{typeName}' uses prefix '{prefix}', which does not match FeatureNamespacePrefix '{context.Prefix}'. Set FeatureNamespacePrefix and FeatureNamespaceUri on WfsTransactionRequest.",
+                nameof(typeName));
+        }
     }
 
     private static void WriteOptionalAttribute(XmlWriter writer, string name, string? value)

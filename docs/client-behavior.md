@@ -164,7 +164,6 @@ Current typed endpoint coverage is:
 | `Honua.Sdk.Scenes` | Scene list, scene metadata detail, render endpoint resolution, access envelopes, attribution metadata, and offline scene package manifest parsing/validation. |
 | `Honua.Sdk.Field` | Provider-neutral form definitions, source-schema-to-form mapping, field validation, visibility rules, calculated fields, duplicate detection contracts, and record workflow transitions. No transport or display behavior. |
 | `Honua.Sdk.Geometry` | NTS/ProjNet-backed geometry conversion, CRS parsing/projection, planar geometry analysis helpers, and host-neutral geofence evaluation. |
-| `Honua.Sdk.OgcFeatures` | Landing page, conformance, collections, collection details, queryables, items, item by ID, raw item responses, next-link pagination, and create/update/patch/delete edits. |
 | `Honua.Sdk.Catalogs` (`Honua.Sdk.Catalogs.Records`) | Records landing page, conformance, record collections, collection details, record search, record detail, raw JSON access, query filters, and same-origin next-link pagination. |
 | `Honua.Sdk.Catalogs` (`Honua.Sdk.Catalogs.Stac`) | STAC catalog, collections, collection details, collection item pages, item detail, GET search, POST search, raw JSON/HTTP access, bbox/time/fields/filter parameters, and same-origin next-link pagination. |
 

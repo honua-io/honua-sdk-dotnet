@@ -155,4 +155,10 @@ public sealed record WfsTransactionResponse
 
     /// <summary>Per-operation receipts from <c>honua:OperationResults</c> when partial failures occur.</summary>
     public IReadOnlyList<WfsTransactionOperationReceipt> OperationResults { get; init; } = [];
+
+    internal int? ReportedInserted { get; init; }
+
+    internal int? ReportedUpdatedOrReplaced { get; init; }
+
+    internal int? ReportedDeleted { get; init; }
 }

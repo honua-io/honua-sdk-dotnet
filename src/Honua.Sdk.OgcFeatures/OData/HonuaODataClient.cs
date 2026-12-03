@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.OData.Internal;
 using Honua.Sdk.OgcFeatures.OData.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,13 +38,13 @@ public sealed class HonuaODataClient : IHonuaODataClient
     {
         _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? new HonuaODataClientOptions();
-        _basePath = ODataUriBuilder.NormalizeBasePath(_options.BasePath);
+        _basePath = OgcClassicClientHelpers.NormalizeBasePath(_options.BasePath);
     }
 
     /// <summary>Retrieves the OData v4 service document listing available entity sets.</summary>
     public async Task<ODataServiceDocument> GetServiceDocumentAsync(CancellationToken cancellationToken = default)
     {
-        var uri = new Uri(_basePath.Length == 0 ? "/" : _basePath, UriKind.RelativeOrAbsolute);
+        var uri = new Uri(_basePath.Length == 0 ? "/" : _basePath, UriKind.Relative);
         using var request = CreateJsonRequest(HttpMethod.Get, uri);
         var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
         return ODataResponseParser.ParseServiceDocument(body);
@@ -52,7 +53,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
     /// <summary>Retrieves the OData v4 CSDL EDMX metadata XML document.</summary>
     public async Task<string> GetMetadataAsync(CancellationToken cancellationToken = default)
     {
-        var uri = new Uri($"{_basePath}/$metadata", UriKind.RelativeOrAbsolute);
+        var uri = new Uri($"{_basePath}/$metadata", UriKind.Relative);
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         request.Headers.TryAddWithoutValidation(ODataVersionHeader, ODataVersionValue);
         request.Headers.Accept.ParseAdd("application/xml");
@@ -80,7 +81,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
     /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI.</summary>
     public async Task<ODataEntityPage> QueryNextPageAsync(Uri nextLink, CancellationToken cancellationToken = default)
     {
-        var resolved = ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, nextLink);
+        var resolved = ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, _basePath, nextLink);
         using var request = CreateJsonRequest(HttpMethod.Get, resolved);
         var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
         return ODataResponseParser.ParseEntityPage(body);
@@ -168,7 +169,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
     /// <summary>Polls or continues a delta feed using a server-issued <c>@odata.deltaLink</c> or <c>@odata.nextLink</c>.</summary>
     public async Task<ODataDeltaPage> GetDeltaByLinkAsync(Uri deltaLink, CancellationToken cancellationToken = default)
     {
-        var resolved = ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, deltaLink);
+        var resolved = ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, _basePath, deltaLink);
         using var request = CreateJsonRequest(HttpMethod.Get, resolved);
         var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
         return ODataResponseParser.ParseDeltaPage(body);
@@ -319,18 +320,22 @@ public sealed class HonuaODataClient : IHonuaODataClient
 
     private static Uri? ExtractLocation(HttpResponseMessage response)
     {
-        if (response.Headers.Location is { } location)
+        if (response.Headers.TryGetValues("Location", out var locationValues)
+            && ODataUriBuilder.ParseRelativeOrHttpUri(locationValues.FirstOrDefault()) is { } locationUri)
         {
-            return location;
+            return locationUri;
         }
 
-        if (response.Headers.TryGetValues("OData-EntityId", out var values))
+        if (response.Headers.Location is { } fallbackLocation
+            && ODataUriBuilder.ParseRelativeOrHttpUri(fallbackLocation.OriginalString) is { } parsedFallback)
         {
-            var raw = values.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(raw) && Uri.TryCreate(raw, UriKind.RelativeOrAbsolute, out var entityUri))
-            {
-                return entityUri;
-            }
+            return parsedFallback;
+        }
+
+        if (response.Headers.TryGetValues("OData-EntityId", out var values)
+            && ODataUriBuilder.ParseRelativeOrHttpUri(values.FirstOrDefault()) is { } entityUri)
+        {
+            return entityUri;
         }
 
         return null;

@@ -16,7 +16,7 @@ public sealed class HonuaMcpClientEdgeCaseTests
     [Fact]
     public async Task HttpErrors_ThrowHonuaMcpExceptionWithStatusAndFailureReceipt()
     {
-        using var handler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        using var handler = new McpTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
         {
             Content = new StringContent("""{"detail":"Invalid API key"}""", Encoding.UTF8, "application/problem+json"),
         }));
@@ -31,7 +31,7 @@ public sealed class HonuaMcpClientEdgeCaseTests
     [Fact]
     public async Task MalformedJsonAndMissingSseResponseEvent_ThrowHonuaMcpException()
     {
-        using var badJsonHandler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        using var badJsonHandler = new McpTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent("{not-json", Encoding.UTF8, "application/json"),
         }));
@@ -40,7 +40,7 @@ public sealed class HonuaMcpClientEdgeCaseTests
 
         const string notificationsOnlySse =
             "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{}}\n\n";
-        using var emptySseHandler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        using var emptySseHandler = new McpTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(notificationsOnlySse, Encoding.UTF8, "text/event-stream"),
         }));
@@ -52,7 +52,7 @@ public sealed class HonuaMcpClientEdgeCaseTests
     public async Task OversizedResponseBody_ThrowsHonuaMcpException()
     {
         var bigJson = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"" + new string('x', 512) + "\"}]}}";
-        using var handler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        using var handler = new McpTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(bigJson, Encoding.UTF8, "application/json"),
         }));
@@ -67,7 +67,7 @@ public sealed class HonuaMcpClientEdgeCaseTests
     {
         var capturedBodies = new List<string>();
         var deleteCalled = false;
-        using var handler = new DelegateHandler(async req =>
+        using var handler = new McpTestHttpHandler(async req =>
         {
             if (req.Method == HttpMethod.Delete)
             {
@@ -114,7 +114,7 @@ public sealed class HonuaMcpClientEdgeCaseTests
     public async Task AsAIFunctions_MarshalsPrimitiveArrayAndNullArguments()
     {
         string? capturedArgs = null;
-        using var handler = new DelegateHandler(async req =>
+        using var handler = new McpTestHttpHandler(async req =>
         {
             var body = await req.Content!.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(body);
@@ -166,7 +166,7 @@ public sealed class HonuaMcpClientEdgeCaseTests
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        using var handler = new DelegateHandler((_, ct) =>
+        using var handler = new McpTestHttpHandler((_, ct) =>
         {
             ct.ThrowIfCancellationRequested();
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
@@ -178,19 +178,5 @@ public sealed class HonuaMcpClientEdgeCaseTests
         await Assert.ThrowsAsync<ArgumentException>(() => client.CallToolAsync(" "));
         await Assert.ThrowsAsync<ArgumentException>(() => client.ReadResourceAsync(""));
         Assert.Throws<ArgumentNullException>(() => new HonuaMcpClient(null!));
-    }
-
-    private sealed class DelegateHandler : HttpMessageHandler
-    {
-        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _responder;
-
-        public DelegateHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> responder)
-            => _responder = (req, _) => responder(req);
-
-        public DelegateHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
-            => _responder = responder;
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => _responder(request, cancellationToken);
     }
 }

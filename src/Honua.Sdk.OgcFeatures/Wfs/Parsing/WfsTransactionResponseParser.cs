@@ -19,22 +19,29 @@ internal static class WfsTransactionResponseParser
         }
 
         var summary = OgcClassicClientHelpers.FindChild(root, "TransactionSummary");
+        var inserted = ReadNullableIntChild(summary, "totalInserted");
+        var updated = ReadNullableIntChild(summary, "totalUpdated");
+        var replaced = ReadNullableIntChild(summary, "totalReplaced");
+        var deleted = ReadNullableIntChild(summary, "totalDeleted");
         return new WfsTransactionResponse
         {
-            TotalInserted = ReadIntChild(summary, "totalInserted"),
-            TotalUpdated = ReadIntChild(summary, "totalUpdated"),
-            TotalReplaced = ReadIntChild(summary, "totalReplaced"),
-            TotalDeleted = ReadIntChild(summary, "totalDeleted"),
+            TotalInserted = inserted ?? 0,
+            TotalUpdated = updated ?? 0,
+            TotalReplaced = replaced ?? 0,
+            TotalDeleted = deleted ?? 0,
+            ReportedInserted = inserted,
+            ReportedUpdatedOrReplaced = updated.HasValue || replaced.HasValue ? (updated ?? 0) + (replaced ?? 0) : null,
+            ReportedDeleted = deleted,
             InsertedFeatures = ParseFeatureResults(OgcClassicClientHelpers.FindChild(root, "InsertResults")),
             ReplacedFeatures = ParseFeatureResults(OgcClassicClientHelpers.FindChild(root, "ReplaceResults")),
             OperationResults = ParseOperationReceipts(OgcClassicClientHelpers.FindChild(root, "OperationResults")),
         };
     }
 
-    private static int ReadIntChild(XElement? parent, string localName)
+    private static int? ReadNullableIntChild(XElement? parent, string localName)
     {
         var raw = OgcClassicClientHelpers.FindChildValue(parent, localName);
-        return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : 0;
+        return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
     private static List<WfsTransactionFeatureResult> ParseFeatureResults(XElement? container)

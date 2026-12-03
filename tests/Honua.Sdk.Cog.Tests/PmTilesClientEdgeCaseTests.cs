@@ -46,15 +46,15 @@ public sealed class PmTilesClientEdgeCaseTests
     {
         var rawTile = "tile-content"u8.ToArray();
         var gzippedTile = GzipCompress(rawTile);
-        var archive = BuildArchive(
-            minZoom: 2,
-            maxZoom: 4,
-            z: 2,
-            x: 1,
-            y: 1,
-            encodedTile: gzippedTile,
-            tileCompression: PmTilesCompression.Gzip,
-            metadataJson: string.Empty);
+        var archive = BuildArchive(new EdgeArchiveSpec(
+            MinZoom: 2,
+            MaxZoom: 4,
+            Z: 2,
+            X: 1,
+            Y: 1,
+            EncodedTile: gzippedTile,
+            TileCompression: PmTilesCompression.Gzip,
+            MetadataJson: string.Empty));
 
         using var handler = CreateRangeHandler(archive);
         using var http = new HttpClient(handler);
@@ -79,7 +79,7 @@ public sealed class PmTilesClientEdgeCaseTests
     {
         var rawTile = "brotli-tile-data"u8.ToArray();
         var brotliTile = BrotliCompress(rawTile);
-        var archive = BuildArchive(0, 4, 0, 0, 0, brotliTile, PmTilesCompression.Brotli, """{"format":"mvt"}""");
+        var archive = BuildArchive(new EdgeArchiveSpec(0, 4, 0, 0, 0, brotliTile, PmTilesCompression.Brotli, """{"format":"mvt"}"""));
 
         using var handler = CreateRangeHandler(archive);
         using var http = new HttpClient(handler);
@@ -96,7 +96,7 @@ public sealed class PmTilesClientEdgeCaseTests
     }
 
     [Fact]
-    public async Task HttpErrorsCancellationConcurrencyAndDiRetry_BehaveDeterministically()
+    public async Task HttpErrorsAndCancellation_PropagateExpectedExceptions()
     {
         var url = new Uri("https://cdn.honua.test/err.pmtiles");
         using var errorHandler = new CogTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden)));
@@ -114,15 +114,15 @@ public sealed class PmTilesClientEdgeCaseTests
         using var cancelHttp = new HttpClient(cancelHandler);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             new HonuaPmTilesClient(cancelHttp).GetHeaderAsync(url, cts.Token));
+    }
 
+    [Fact]
+    public async Task ConcurrentReadsAndDiRetry_BehaveDeterministically()
+    {
+        var url = new Uri("https://cdn.honua.test/concurrent.pmtiles");
         var rawTile = "concurrent-tile"u8.ToArray();
-        var archive = BuildArchive(0, 4, 0, 0, 0, rawTile, PmTilesCompression.None, "{}");
-        var requestCount = 0;
-        using var concurrentHandler = new CogTestHttpHandler(req =>
-        {
-            Interlocked.Increment(ref requestCount);
-            return ServeRange(req, archive);
-        });
+        var archive = BuildArchive(new EdgeArchiveSpec(0, 4, 0, 0, 0, rawTile, PmTilesCompression.None, "{}"));
+        using var concurrentHandler = new CogTestHttpHandler(req => ServeRange(req, archive));
         using var concurrentHttp = new HttpClient(concurrentHandler);
         var concurrentClient = new HonuaPmTilesClient(concurrentHttp);
 
@@ -178,25 +178,27 @@ public sealed class PmTilesClientEdgeCaseTests
         return Task.FromResult(partial);
     }
 
-    private static byte[] BuildArchive(
-        byte minZoom,
-        byte maxZoom,
-        int z,
-        int x,
-        int y,
-        byte[] encodedTile,
-        PmTilesCompression tileCompression,
-        string metadataJson)
+    private sealed record EdgeArchiveSpec(
+        byte MinZoom,
+        byte MaxZoom,
+        int Z,
+        int X,
+        int Y,
+        byte[] EncodedTile,
+        PmTilesCompression TileCompression,
+        string MetadataJson);
+
+    private static byte[] BuildArchive(EdgeArchiveSpec spec)
     {
-        var tileId = PmTilesBinaryCodec.XyzToTileId(z, x, y);
+        var tileId = PmTilesBinaryCodec.XyzToTileId(spec.Z, spec.X, spec.Y);
         using var dir = new MemoryStream();
         WriteVarint(dir, 1);
         WriteVarint(dir, tileId);
         WriteVarint(dir, 1);
-        WriteVarint(dir, (ulong)encodedTile.Length);
+        WriteVarint(dir, (ulong)spec.EncodedTile.Length);
         WriteVarint(dir, 1);
         var rawDir = dir.ToArray();
-        var rawMeta = Encoding.UTF8.GetBytes(metadataJson);
+        var rawMeta = Encoding.UTF8.GetBytes(spec.MetadataJson);
 
         var rootOffset = (ulong)PmTilesBinaryCodec.HeaderSize;
         var metaOffset = rootOffset + (ulong)rawDir.Length;
@@ -210,19 +212,19 @@ public sealed class PmTilesClientEdgeCaseTests
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(24), metaOffset);
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(32), (ulong)rawMeta.Length);
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(56), tileOffset);
-        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(64), (ulong)encodedTile.Length);
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(64), (ulong)spec.EncodedTile.Length);
         header[96] = 1;
         header[97] = (byte)PmTilesCompression.None;
-        header[98] = (byte)tileCompression;
+        header[98] = (byte)spec.TileCompression;
         header[99] = (byte)PmTilesTileType.Mvt;
-        header[100] = minZoom;
-        header[101] = maxZoom;
+        header[100] = spec.MinZoom;
+        header[101] = spec.MaxZoom;
 
         using var ms = new MemoryStream();
         ms.Write(header);
         ms.Write(rawDir);
         ms.Write(rawMeta);
-        ms.Write(encodedTile);
+        ms.Write(spec.EncodedTile);
         return ms.ToArray();
     }
 

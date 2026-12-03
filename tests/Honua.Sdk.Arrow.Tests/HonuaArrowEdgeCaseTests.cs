@@ -79,8 +79,9 @@ public sealed class HonuaArrowEdgeCaseTests
 
         var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(async () =>
         {
-            await foreach (var _ in client.GetItemsArrowBatchesAsync("parcels"))
+            await foreach (var batch in client.GetItemsArrowBatchesAsync("parcels"))
             {
+                batch.Dispose();
             }
         });
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
@@ -98,12 +99,13 @@ public sealed class HonuaArrowEdgeCaseTests
 
         await Assert.ThrowsAsync<HonuaFeatureServerException>(async () =>
         {
-            await foreach (var _ in client.QueryArrowBatchesAsync(new FeatureServerArrowQuery
+            await foreach (var batch in client.QueryArrowBatchesAsync(new FeatureServerArrowQuery
             {
                 ServiceId = "parcels",
                 LayerId = 99,
             }))
             {
+                batch.Dispose();
             }
         });
     }
@@ -120,15 +122,17 @@ public sealed class HonuaArrowEdgeCaseTests
 
         await Assert.ThrowsAnyAsync<ArgumentException>(async () =>
         {
-            await foreach (var _ in ogcClient.GetItemsArrowBatchesAsync(null!))
+            await foreach (var batch in ogcClient.GetItemsArrowBatchesAsync(null!))
             {
+                batch.Dispose();
             }
         });
 
         await Assert.ThrowsAsync<ArgumentNullException>(async () =>
         {
-            await foreach (var _ in fsClient.QueryArrowBatchesAsync(null!))
+            await foreach (var batch in fsClient.QueryArrowBatchesAsync(null!))
             {
+                batch.Dispose();
             }
         });
     }

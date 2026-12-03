@@ -196,7 +196,7 @@ public sealed record ODataDeltaPage
     /// <summary>Added or updated entities in the delta page.</summary>
     public IReadOnlyList<JsonElement> Entities { get; init; } = [];
 
-    /// <summary>Entities removed or no longer matching the tracked query filter.</summary>
+    /// <summary>Entities deleted or excluded from the tracked query filter.</summary>
     public IReadOnlyList<ODataRemovedEntity> RemovedEntities { get; init; } = [];
 }
 

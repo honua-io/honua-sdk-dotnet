@@ -45,44 +45,11 @@ public sealed class WfsTransactionTests
             return TestHelpers.CreateXmlResponse(SuccessResponseXml);
         });
 
-        using var nameDoc = JsonDocument.Parse("\"North Parcel\"");
-        using var areaDoc = JsonDocument.Parse("1250.5");
-        using var statusDoc = JsonDocument.Parse("\"active\"");
-        using var ptCoords = JsonDocument.Parse("[-122.4, 37.8]");
-        using var polyCoords = JsonDocument.Parse("[[[-122.4,37.8],[-122.3,37.8],[-122.3,37.9],[-122.4,37.8]]]");
-
         var response = await client.TransactionAsync(new WfsTransactionRequest
         {
             SrsName = "EPSG:4326",
             ReleaseAction = "ALL",
-            Operations =
-            [
-                new WfsInsertOperation
-                {
-                    TypeName = "honua:parcels",
-                    Handle = "ins-1",
-                    Properties = new Dictionary<string, JsonElement>
-                    {
-                        ["name"] = nameDoc.RootElement,
-                        ["area"] = areaDoc.RootElement,
-                    },
-                    Geometry = new GeoJsonGeometry { Type = "Point", Coordinates = ptCoords.RootElement },
-                },
-                new WfsUpdateOperation
-                {
-                    TypeName = "honua:parcels",
-                    Handle = "upd-1",
-                    ResourceId = "parcels.5",
-                    Properties = new Dictionary<string, JsonElement> { ["status"] = statusDoc.RootElement },
-                    Geometry = new GeoJsonGeometry { Type = "Polygon", Coordinates = polyCoords.RootElement },
-                },
-                new WfsDeleteOperation
-                {
-                    TypeName = "honua:parcels",
-                    Handle = "del-1",
-                    ResourceId = "parcels.9",
-                },
-            ],
+            Operations = CreateMixedTransactionOperations(),
         });
 
         Assert.Equal(HttpMethod.Post, capturedMethod);
@@ -105,6 +72,43 @@ public sealed class WfsTransactionTests
         var inserted = Assert.Single(response.InsertedFeatures);
         Assert.Equal("parcels.101", inserted.ResourceId);
         Assert.Equal("ins-1", inserted.Handle);
+    }
+
+    private static IReadOnlyList<WfsTransactionOperation> CreateMixedTransactionOperations()
+    {
+        using var nameDoc = JsonDocument.Parse("\"North Parcel\"");
+        using var areaDoc = JsonDocument.Parse("1250.5");
+        using var statusDoc = JsonDocument.Parse("\"active\"");
+        using var ptCoords = JsonDocument.Parse("[-122.4, 37.8]");
+        using var polyCoords = JsonDocument.Parse("[[[-122.4,37.8],[-122.3,37.8],[-122.3,37.9],[-122.4,37.8]]]");
+        return
+        [
+            new WfsInsertOperation
+            {
+                TypeName = "honua:parcels",
+                Handle = "ins-1",
+                Properties = new Dictionary<string, JsonElement>
+                {
+                    ["name"] = nameDoc.RootElement.Clone(),
+                    ["area"] = areaDoc.RootElement.Clone(),
+                },
+                Geometry = new GeoJsonGeometry { Type = "Point", Coordinates = ptCoords.RootElement.Clone() },
+            },
+            new WfsUpdateOperation
+            {
+                TypeName = "honua:parcels",
+                Handle = "upd-1",
+                ResourceId = "parcels.5",
+                Properties = new Dictionary<string, JsonElement> { ["status"] = statusDoc.RootElement.Clone() },
+                Geometry = new GeoJsonGeometry { Type = "Polygon", Coordinates = polyCoords.RootElement.Clone() },
+            },
+            new WfsDeleteOperation
+            {
+                TypeName = "honua:parcels",
+                Handle = "del-1",
+                ResourceId = "parcels.9",
+            },
+        ];
     }
 
     [Fact]
@@ -250,8 +254,95 @@ public sealed class WfsTransactionTests
             {
                 Source = new FeatureSource(),
             }));
+    }
+
+    [Fact]
+    public async Task TransactionAsync_RejectsMissingOrConflictingFiltersAndInvalidTypeNames()
+    {
+        var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("HTTP should not be invoked."));
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             client.TransactionAsync(new WfsTransactionRequest { Operations = [] }));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.TransactionAsync(new WfsTransactionRequest
+            {
+                Operations = [new WfsDeleteOperation { TypeName = "parcels" }],
+            }));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.TransactionAsync(new WfsTransactionRequest
+            {
+                Operations = [new WfsUpdateOperation { TypeName = "parcels", ResourceId = "parcels.1", FilterXml = "<fes:Filter xmlns:fes=\"http://www.opengis.net/fes/2.0\"/>" }],
+            }));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.TransactionAsync(new WfsTransactionRequest
+            {
+                Operations = [new WfsDeleteOperation { TypeName = "topp:parcels", ResourceId = "parcels.1" }],
+            }));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.TransactionAsync(new WfsTransactionRequest
+            {
+                Operations = [new WfsDeleteOperation { TypeName = ":parcels", ResourceId = "parcels.1" }],
+            }));
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_DiscoversForeignPrefixNamespaceAndVerifiesSummaryCounts()
+    {
+        const string describeSchemaXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" targetNamespace="http://www.openplans.org/topp">
+              <xsd:element name="parcels" type="ParcelsType"/>
+            </xsd:schema>
+            """;
+        const string zeroDeletedXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs/2.0" version="2.0.0">
+              <wfs:TransactionSummary>
+                <wfs:totalDeleted>0</wfs:totalDeleted>
+              </wfs:TransactionSummary>
+            </wfs:TransactionResponse>
+            """;
+
+        string? capturedXml = null;
+        var client = TestHelpers.CreateClient(async req =>
+        {
+            if (req.Method == HttpMethod.Get)
+            {
+                return TestHelpers.CreateXmlResponse(describeSchemaXml);
+            }
+
+            capturedXml = await req.Content!.ReadAsStringAsync();
+            return TestHelpers.CreateXmlResponse(zeroDeletedXml);
+        });
+
+        using var propDoc = JsonDocument.Parse("\"Updated\"");
+        using var geomDoc = JsonDocument.Parse("""{"type":"Point","coordinates":[-122.4,37.8]}""");
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "topp:parcels" },
+            Updates =
+            [
+                new FeatureEditFeature
+                {
+                    ObjectId = 12,
+                    Geometry = geomDoc.RootElement,
+                    Attributes = new Dictionary<string, JsonElement> { ["name"] = propDoc.RootElement },
+                },
+            ],
+            DeleteObjectIds = [99],
+        });
+
+        Assert.NotNull(capturedXml);
+        Assert.Contains("xmlns:topp=\"http://www.openplans.org/topp\"", capturedXml!, StringComparison.Ordinal);
+        Assert.Contains("typeName=\"topp:parcels\"", capturedXml, StringComparison.Ordinal);
+        Assert.Contains("rid=\"parcels.12\"", capturedXml, StringComparison.Ordinal);
+        Assert.Contains("rid=\"parcels.99\"", capturedXml, StringComparison.Ordinal);
+        Assert.Contains("srsName=\"http://www.opengis.net/def/crs/OGC/1.3/CRS84\"", capturedXml, StringComparison.Ordinal);
+
+        Assert.False(response.Succeeded);
+        Assert.True(Assert.Single(response.UpdateResults).Succeeded);
+        var failedDelete = Assert.Single(response.DeleteResults);
+        Assert.False(failedDelete.Succeeded);
+        Assert.Equal("parcels.99", failedDelete.Id);
     }
 }

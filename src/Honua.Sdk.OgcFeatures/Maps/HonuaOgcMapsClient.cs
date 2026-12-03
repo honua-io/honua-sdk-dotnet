@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Maps.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -32,7 +33,7 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
     {
         _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? new HonuaOgcMapsClientOptions();
-        _basePath = NormalizeBasePath(_options.BasePath);
+        _basePath = OgcClassicClientHelpers.NormalizeBasePath(_options.BasePath);
     }
 
     /// <summary>Retrieves the OGC API Maps landing page metadata.</summary>
@@ -71,7 +72,7 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         string label,
         CancellationToken cancellationToken)
     {
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(path.Length == 0 ? "/" : path, UriKind.RelativeOrAbsolute));
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(path.Length == 0 ? "/" : path, UriKind.Relative));
         httpRequest.Headers.Accept.ParseAdd("application/json");
         using var response = await _http
             .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -140,16 +141,16 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
             : string.Empty;
         var path = $"{_basePath}{collectionPart}{stylePart}/map";
         var query = BuildQueryParts(request);
-        return new Uri(query.Count > 0 ? $"{path}?{string.Join('&', query)}" : path, UriKind.RelativeOrAbsolute);
+        return new Uri(query.Count > 0 ? $"{path}?{string.Join('&', query)}" : path, UriKind.Relative);
     }
 
     private static List<string> BuildQueryParts(OgcMapRequest request)
     {
         var parts = new List<string>();
-        AddIfValue(parts, "f", ResolveShortFormat(request.Format));
-        AddIfValue(parts, "bbox", request.Bbox);
-        AddIfValue(parts, "bbox-crs", request.BboxCrs);
-        AddIfValue(parts, "crs", request.Crs);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "f", ResolveShortFormat(request.Format));
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "bbox", request.Bbox);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "bbox-crs", request.BboxCrs);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "crs", request.Crs);
         if (request.Width.HasValue)
         {
             parts.Add($"width={request.Width.Value.ToString(CultureInfo.InvariantCulture)}");
@@ -168,11 +169,11 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         if (request.Collections is { Count: > 0 })
         {
             var joined = string.Join(',', request.Collections.Where(static c => !string.IsNullOrWhiteSpace(c)).Select(static c => c.Trim()));
-            AddIfValue(parts, "collections", joined);
+            OgcClassicClientHelpers.AddQueryParamIfValue(parts, "collections", joined);
         }
 
-        AddIfValue(parts, "datetime", request.DateTime);
-        AddExtraParameters(parts, request.ExtraParameters);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "datetime", request.DateTime);
+        OgcClassicClientHelpers.AddExtraParameters(parts, request.ExtraParameters);
         return parts;
     }
 
@@ -221,46 +222,6 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
             "TIFF" or "TIF" => "image/tiff",
             _ => format.Trim(),
         };
-    }
-
-    private static void AddIfValue(List<string> parts, string key, string? value)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            parts.Add($"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value.Trim())}");
-        }
-    }
-
-    private static void AddExtraParameters(List<string> parts, IReadOnlyDictionary<string, string>? extra)
-    {
-        if (extra is null || extra.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var (key, value) in extra)
-        {
-            if (!string.IsNullOrWhiteSpace(key))
-            {
-                parts.Add($"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value ?? string.Empty)}");
-            }
-        }
-    }
-
-    private static string NormalizeBasePath(string? basePath)
-    {
-        if (string.IsNullOrWhiteSpace(basePath))
-        {
-            return string.Empty;
-        }
-
-        var trimmed = basePath.Trim().TrimEnd('/');
-        if (trimmed.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        return trimmed[0] == '/' ? trimmed : "/" + trimmed;
     }
 
     private static async Task<string> ReadTextAsync(HttpResponseMessage response, long maxBytes, CancellationToken cancellationToken)

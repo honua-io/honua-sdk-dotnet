@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Honua.Sdk.Internal.Http;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Extensions;
 using Microsoft.Extensions.Configuration;
@@ -35,7 +36,26 @@ public static class HonuaODataServiceCollectionExtensions
         return services.AddHonuaOData(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            BindODataOptions(configurationSection, options);
             configure?.Invoke(options);
         });
+    }
+
+    private static void BindODataOptions(IConfigurationSection section, HonuaODataClientOptions options)
+    {
+        if (OgcRestRegistrationHelper.ReadNonEmptyString(section, nameof(HonuaODataClientOptions.BasePath)) is { } basePath)
+        {
+            options.BasePath = basePath;
+        }
+
+        if (OgcRestRegistrationHelper.ReadInt64(section, nameof(HonuaODataClientOptions.MaxResponseBytes)) is { } maxBytes)
+        {
+            options.MaxResponseBytes = maxBytes;
+        }
+
+        if (OgcRestRegistrationHelper.ReadInt32(section, nameof(HonuaODataClientOptions.MaxAutoPages)) is { } maxPages)
+        {
+            options.MaxAutoPages = maxPages;
+        }
     }
 }
