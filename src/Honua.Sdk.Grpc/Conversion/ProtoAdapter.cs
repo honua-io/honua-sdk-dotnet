@@ -261,6 +261,12 @@ internal static partial class ProtoAdapter
             case byte[] bytes:
                 attr.BytesValue = Google.Protobuf.ByteString.CopyFrom(bytes);
                 break;
+            case JsonElement json:
+                attr.JsonValue = json.GetRawText();
+                break;
+            case System.Text.Json.Nodes.JsonNode node:
+                attr.JsonValue = node.ToJsonString();
+                break;
             default:
                 attr.StringValue = value.ToString() ?? string.Empty;
                 break;
@@ -371,10 +377,17 @@ internal static partial class ProtoAdapter
             Proto.AttributeValue.ValueOneofCase.TimeValue => TimeOnly.Parse(attr.TimeValue, CultureInfo.InvariantCulture),
             Proto.AttributeValue.ValueOneofCase.TimestampOffsetValue => DateTimeOffset.Parse(attr.TimestampOffsetValue, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
             Proto.AttributeValue.ValueOneofCase.DecimalValue => decimal.Parse(attr.DecimalValue, NumberStyles.Number, CultureInfo.InvariantCulture),
+            Proto.AttributeValue.ValueOneofCase.JsonValue => ReadJsonValue(attr.JsonValue),
             Proto.AttributeValue.ValueOneofCase.NullValue => null,
             Proto.AttributeValue.ValueOneofCase.None => null,
             _ => null,
         };
+    }
+
+    private static JsonElement ReadJsonValue(string text)
+    {
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
     }
 
     internal static IReadOnlyDictionary<string, object?>? ConvertGeometry(Proto.Geometry geometry)

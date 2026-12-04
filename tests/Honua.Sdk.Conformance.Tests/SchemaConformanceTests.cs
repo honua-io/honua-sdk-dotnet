@@ -71,6 +71,25 @@ public sealed class SchemaConformanceTests
     }
 
     [SchemaConformanceFact]
+    public void JsonValuesFixture_ReadThroughSdkAndWrittenBack_KeepsEachJsonValue()
+    {
+        var json = ConformanceFixtures.ReadFixture("feature_json_values_query_response.json");
+        var proto = StrictParser.Parse<Proto.QueryFeaturesResponse>(json);
+
+        var read = HonuaGrpcProtoConverter.FromProto(proto);
+        var written = HonuaGrpcProtoConverter.ToProto(new ApplyEditsRequest
+        {
+            ServiceId = "fixture",
+            LayerId = 0,
+            Updates = read.Features,
+        });
+
+        Assert.Equal(
+            proto.Features.Select(static feature => feature.Attributes["doc"]),
+            written.Updates.Select(static feature => feature.Attributes["doc"]));
+    }
+
+    [SchemaConformanceFact]
     public void QueryFeaturesResponse_Fixture_ConvertsToSdkModelWithoutDrift()
     {
         var json = ConformanceFixtures.ReadFixture("feature_query_response.json");
