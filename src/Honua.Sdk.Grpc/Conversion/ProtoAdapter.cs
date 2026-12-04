@@ -213,6 +213,11 @@ internal static partial class ProtoAdapter
 
     internal static Proto.AttributeValue ConvertAttributeToProto(object? value)
     {
+        if (ToJsonValueText(value) is { } jsonText)
+        {
+            return new Proto.AttributeValue { JsonValue = jsonText };
+        }
+
         var attr = new Proto.AttributeValue();
         switch (value)
         {
@@ -238,10 +243,7 @@ internal static partial class ProtoAdapter
                 attr.BoolValue = b;
                 break;
             case DateTime dateTime:
-                var utcDateTime = dateTime.Kind == DateTimeKind.Unspecified
-                    ? DateTime.SpecifyKind(dateTime, DateTimeKind.Utc)
-                    : dateTime;
-                attr.DatetimeValue = new DateTimeOffset(utcDateTime).ToUnixTimeMilliseconds();
+                attr.DatetimeValue = new DateTimeOffset(AsUtcWhenUnspecified(dateTime)).ToUnixTimeMilliseconds();
                 break;
             case DateTimeOffset dateTimeOffset:
                 attr.DatetimeValue = dateTimeOffset.ToUnixTimeMilliseconds();
@@ -261,12 +263,6 @@ internal static partial class ProtoAdapter
             case byte[] bytes:
                 attr.BytesValue = Google.Protobuf.ByteString.CopyFrom(bytes);
                 break;
-            case JsonElement json:
-                attr.JsonValue = json.GetRawText();
-                break;
-            case System.Text.Json.Nodes.JsonNode node:
-                attr.JsonValue = node.ToJsonString();
-                break;
             default:
                 attr.StringValue = value.ToString() ?? string.Empty;
                 break;
@@ -274,6 +270,16 @@ internal static partial class ProtoAdapter
 
         return attr;
     }
+
+    private static string? ToJsonValueText(object? value) => value switch
+    {
+        JsonElement json => json.GetRawText(),
+        System.Text.Json.Nodes.JsonNode node => node.ToJsonString(),
+        _ => null,
+    };
+
+    private static DateTime AsUtcWhenUnspecified(DateTime value)
+        => value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value;
 
     private static Models.EditResult ConvertEditResult(Proto.EditResult result)
     {
