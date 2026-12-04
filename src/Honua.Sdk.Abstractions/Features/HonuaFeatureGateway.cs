@@ -173,10 +173,13 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         };
 
         public bool SupportedBy(FeatureQueryCapabilities capabilities)
-            => (!TimeFilter || capabilities.SupportsTimeFilter)
-                && (!Statistics || capabilities.SupportsStatistics)
-                && (!GroupBy || capabilities.SupportsGroupBy)
-                && (!Having || capabilities.SupportsHaving);
+            => FilterFacetsSupportedBy(capabilities) && AggregateFacetsSupportedBy(capabilities);
+
+        private bool FilterFacetsSupportedBy(FeatureQueryCapabilities capabilities)
+            => (!TimeFilter || capabilities.SupportsTimeFilter) && (!Having || capabilities.SupportsHaving);
+
+        private bool AggregateFacetsSupportedBy(FeatureQueryCapabilities capabilities)
+            => (!Statistics || capabilities.SupportsStatistics) && (!GroupBy || capabilities.SupportsGroupBy);
 
         public string Describe()
         {
