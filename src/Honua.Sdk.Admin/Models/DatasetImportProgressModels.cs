@@ -55,7 +55,7 @@ public sealed record DatasetImportValidationIssue
     public DatasetImportValidationSeverity Severity { get; init; }
 }
 
-/// <summary>Synchronous dataset import result returned with HTTP 200.</summary>
+/// <summary>Synchronous dataset import result returned with HTTP 200; a refused import throws <see cref="Honua.Sdk.Admin.Exceptions.HonuaAdminApiException"/> whose <c>FailureReceipt</c> carries the error code, per-row errors and warnings.</summary>
 public sealed record DatasetImportResult
 {
     /// <summary>Whether the dataset import succeeded.</summary>
