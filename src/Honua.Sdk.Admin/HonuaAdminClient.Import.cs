@@ -33,7 +33,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
                 cancellationToken).ConfigureAwait(false)
             ?? throw new HonuaAdminOperationException("Server returned null import limits response.", "GetImportLimits");
 
-    /// <summary>Imports a geospatial dataset from a stream, local file, or public URL, optionally polling background jobs.</summary>
+    /// <summary>Imports a geospatial dataset from a stream, local file, or public URL, optionally polling background jobs; a refused import throws <see cref="HonuaAdminApiException"/>.</summary>
     public async Task<DatasetImportOutcome> ImportDatasetAsync(
         DatasetImportRequest request,
         CancellationToken cancellationToken = default)
