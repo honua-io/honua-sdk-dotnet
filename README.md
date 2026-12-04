@@ -281,6 +281,15 @@ For an overview diagram of the package layering, see
 [docs/architecture.md](docs/architecture.md). For the full doc index, see
 [docs/README.md](docs/README.md).
 
+## Agent skills
+
+The [inspect-process-job skill](skills/inspect-process-job/SKILL.md) helps an agent use the public .NET SDK to investigate an existing Honua geoprocessing job. For a client that discovers project skills in `.agents/skills`, run these commands from the consuming project with `sdk_checkout` set to this SDK checkout.
+
+```bash
+mkdir -p .agents/skills
+cp -R "$sdk_checkout/skills/inspect-process-job" .agents/skills/
+```
+
 ## Samples
 
 Runnable console/worker samples live in [examples/](examples/README.md):
