@@ -217,16 +217,6 @@ public class HonuaGrpcClientTests
             ReturnCountOnly = true,
             ReturnIdsOnly = true,
             ReturnExtentOnly = true,
-            OutStatistics =
-            [
-                new FeatureQueryStatistic
-                {
-                    OnField = "POP",
-                    StatisticType = FeatureStatisticType.Average,
-                    OutField = "AVG_POP"
-                }
-            ],
-            GroupBy = ["STATE"],
             OutputCrs = "EPSG:3857",
         });
 
@@ -244,11 +234,6 @@ public class HonuaGrpcClientTests
         Assert.True(capturedRequest.ReturnCountOnly);
         Assert.True(capturedRequest.ReturnIdsOnly);
         Assert.True(capturedRequest.ReturnExtentOnly);
-        Assert.Single(capturedRequest.OutStatistics);
-        Assert.Equal("POP", capturedRequest.OutStatistics[0].OnStatisticField);
-        Assert.Equal(Proto.StatisticType.Avg, capturedRequest.OutStatistics[0].StatisticType);
-        Assert.Equal("AVG_POP", capturedRequest.OutStatistics[0].OutStatisticFieldName);
-        Assert.Equal(["STATE"], capturedRequest.GroupBy);
         Assert.Equal(3857, capturedRequest.OutSr.Wkid);
         Assert.Equal("grpc", result.ProviderName);
         Assert.Equal(12, result.NumberMatched);
@@ -292,13 +277,12 @@ public class HonuaGrpcClientTests
 
         var caps = ((IHonuaFeatureQueryClient)client).QueryCapabilities;
 
-        // gRPC supports statistics + group-by but NOT provider-neutral time filters
-        // or grouped-statistics having clauses; the flags let a GP tool route those
-        // queries elsewhere instead of hitting a runtime NotSupportedException.
+        // The server rejects every aggregate facet over gRPC; the flags let a caller
+        // route those queries elsewhere instead of failing at run time.
         Assert.False(caps.SupportsTimeFilter);
         Assert.False(caps.SupportsHaving);
-        Assert.True(caps.SupportsStatistics);
-        Assert.True(caps.SupportsGroupBy);
+        Assert.False(caps.SupportsStatistics);
+        Assert.False(caps.SupportsGroupBy);
         Assert.NotNull(caps.UnsupportedReason);
     }
 

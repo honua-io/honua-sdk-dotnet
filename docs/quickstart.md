@@ -30,6 +30,10 @@ it as it is; nothing needs splicing into an earlier file.
   brings one up with Docker Compose in a few minutes. The server serves its HTTP protocols on one
   port and gRPC as HTTP/2 cleartext on another (the repository Compose defaults are **8080** and
   **8081**). Pointing a gRPC client at the HTTP port fails at runtime with `HTTP_1_1_REQUIRED`.
+  A deployment served over HTTPS (such as the standard cloud install) has no separate native
+  gRPC port: its edge carries gRPC-Web only. Use its HTTPS URL for both addresses; the SDK picks
+  gRPC-Web for `https` addresses automatically (see
+  [gRPC transports](native-data-paths.md#grpc-transports)).
 - A published feature layer to query. If you have none yet,
   [Publish your first dataset](https://github.com/honua-io/honua-server/blob/trunk/docs/get-started/first-dataset.md)
   publishes one and prints its `serviceName` and `layerId`.
@@ -49,6 +53,13 @@ export HONUA_GRPC_URL="http://localhost:8081"   # the server's gRPC (HTTP/2 clea
 export HONUA_API_KEY="<your-api-key>"           # an admin API key
 export HONUA_SERVICE_ID="<your-service-id>"     # the serviceName of a published layer
 export HONUA_LAYER_ID="<your-layer-id>"         # that layer's layerId (a number)
+```
+
+For a deployment served over HTTPS, set both addresses to its URL:
+
+```bash
+export HONUA_URL="https://honua.example.com"
+export HONUA_GRPC_URL="https://honua.example.com"   # reached over gRPC-Web
 ```
 
 The SDK sends an API key only over HTTPS, with one exception: `localhost`/loopback addresses for
@@ -160,7 +171,7 @@ public static class HonuaHost
         builder.Services.AddHonua(o =>
         {
             o.BaseAddress = new Uri(Env("HONUA_URL"));
-            // gRPC is served on its own HTTP/2 cleartext port, so configure its dedicated endpoint.
+            // Locally gRPC has its own HTTP/2 cleartext port; over HTTPS it shares the server URL (gRPC-Web).
             o.GrpcBaseAddress = new Uri(Env("HONUA_GRPC_URL"));
             o.ApiKey = Env("HONUA_API_KEY");
             o.UseOgcRecords = true;   // step 4

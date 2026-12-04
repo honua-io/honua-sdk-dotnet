@@ -193,6 +193,45 @@ public class HonuaFeatureGatewayTests
     }
 
     [Fact]
+    public async Task Query_WithStatistics_RoutesAwayFromGrpcToStatisticsCapableProvider()
+    {
+        var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
+        var geoServices = new FakeFeatureClient("geoservices", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var gateway = new HonuaFeatureGateway(
+            new IHonuaFeatureQueryClient[] { grpc, geoServices },
+            new IHonuaFeatureAttachmentClient[] { geoServices });
+
+        await gateway.QueryAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+            OutStatistics = [new FeatureQueryStatistic { OnField = "area", StatisticType = FeatureStatisticType.Sum, OutField = "total" }],
+        });
+
+        Assert.Equal("geoservices", geoServices.LastQueryProvider);
+        Assert.Null(grpc.LastQueryProvider);
+    }
+
+    [Fact]
+    public async Task Query_WithGroupBy_AndNoCapableProvider_ThrowsClearGuidance()
+    {
+        var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
+        var gateway = new HonuaFeatureGateway(
+            new IHonuaFeatureQueryClient[] { grpc },
+            new IHonuaFeatureAttachmentClient[] { grpc });
+
+        var ex = await Assert.ThrowsAsync<NotSupportedException>(
+            () => gateway.QueryAsync(new FeatureQueryRequest
+            {
+                Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+                GroupBy = ["zone"],
+            }));
+
+        Assert.Contains("group-by", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("UseGeoServices", ex.Message, StringComparison.Ordinal);
+        Assert.Null(grpc.LastQueryProvider);
+    }
+
+    [Fact]
     public async Task Query_WithTimeFilter_AndNoCapableProvider_ThrowsClearGuidance()
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
@@ -266,8 +305,8 @@ public class HonuaFeatureGatewayTests
         public static readonly FeatureQueryCapabilities GrpcQueryCapabilities = new()
         {
             SupportsTimeFilter = false,
-            SupportsStatistics = true,
-            SupportsGroupBy = true,
+            SupportsStatistics = false,
+            SupportsGroupBy = false,
             SupportsHaving = false,
         };
 

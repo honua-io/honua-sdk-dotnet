@@ -9,53 +9,40 @@ namespace Honua.Sdk.Grpc;
 
 internal sealed class HonuaSharedGrpcChannel : IDisposable, IAsyncDisposable
 {
+    internal const string FeatureServiceName = "geospatial.v1.FeatureService";
+    internal const string ProcessServiceName = "geospatial.v1.ProcessService";
+
+    internal static readonly IReadOnlyList<string> RetryableFeatureMethods =
+    [
+        "QueryFeatures",
+        "DownloadReplicaPage",
+        "QueryFeaturesStream",
+        "DescribeService",
+        "DescribeLayer",
+        "QueryRelatedRecords",
+        "ListAttachments",
+        "GetAttachmentUrl",
+    ];
+
+    internal static readonly IReadOnlyList<string> RetryableProcessMethods =
+    [
+        "ValidatePlan",
+        "DryRunPlan",
+        "GetJob",
+        "GetJobResult",
+    ];
+
     private static readonly (string ServiceName, IReadOnlyList<string> Methods)[] RetryableServiceMethods =
     [
-        (
-            "geospatial.v1.FeatureService",
-            [
-                "QueryFeatures",
-                "DownloadReplicaPage",
-                "QueryFeaturesStream",
-                "DescribeService",
-                "DescribeLayer",
-                "QueryRelatedRecords",
-                "ListAttachments",
-                "GetAttachmentUrl",
-            ]
-        ),
-        (
-            "geospatial.v1.ProcessService",
-            [
-                "ValidatePlan",
-                "DryRunPlan",
-                "GetJob",
-                "GetJobResult",
-            ]
-        ),
+        (FeatureServiceName, RetryableFeatureMethods),
+        (ProcessServiceName, RetryableProcessMethods),
     ];
 
     public HonuaSharedGrpcChannel(IOptions<HonuaGrpcClientOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var opts = options.Value;
-        var address = HonuaGrpcClientOptions.ParseAndValidateAddress(opts);
-        HonuaGrpcClientOptions.ValidateTimeout(opts.Timeout);
-        HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, address);
-
-        var channelOptions = new GrpcChannelOptions
-        {
-            UnsafeUseInsecureChannelCallCredentials =
-                HonuaGrpcClientSupport.HasCredentials(opts) && HonuaGrpcClientOptions.IsLocalDevelopmentHttp(address),
-            ServiceConfig = BuildCombinedServiceConfig(opts),
-        };
-        if (opts.PrimaryHttpMessageHandlerFactory is { } primaryHandlerFactory)
-        {
-            channelOptions.HttpHandler = primaryHandlerFactory();
-        }
-
-        Channel = GrpcChannel.ForAddress(address, channelOptions);
-        Options = opts;
+        Options = options.Value;
+        Channel = HonuaGrpcChannelFactory.Create(Options, BuildCombinedServiceConfig(Options));
     }
 
     public GrpcChannel Channel { get; }

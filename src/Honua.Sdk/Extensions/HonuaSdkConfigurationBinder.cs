@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Grpc;
 using Microsoft.Extensions.Configuration;
 
 namespace Honua.Sdk.Extensions;
@@ -20,6 +21,7 @@ internal static class HonuaSdkConfigurationBinder
     {
         TryReadUri(section, nameof(HonuaSdkOptions.BaseAddress), uri => options.BaseAddress = uri);
         TryReadUri(section, nameof(HonuaSdkOptions.GrpcBaseAddress), uri => options.GrpcBaseAddress = uri);
+        TryReadEnum<HonuaGrpcTransport>(section, nameof(HonuaSdkOptions.GrpcTransport), value => options.GrpcTransport = value);
         TryReadString(section, nameof(HonuaSdkOptions.ApiKey), value => options.ApiKey = value);
         TryReadString(section, nameof(HonuaSdkOptions.BearerToken), value => options.BearerToken = value);
         TryReadString(section, nameof(HonuaSdkOptions.AuthenticationAudience), value => options.AuthenticationAudience = value);
@@ -130,6 +132,24 @@ internal static class HonuaSdkConfigurationBinder
         {
             throw new HonuaConfigurationException(
                 $"Configuration value '{section.Path}:{key}' must be a valid integer.");
+        }
+
+        assign(parsed);
+    }
+
+    private static void TryReadEnum<TEnum>(IConfigurationSection section, string key, Action<TEnum> assign)
+        where TEnum : struct, Enum
+    {
+        var raw = section[key];
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        if (!Enum.TryParse<TEnum>(raw, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+        {
+            throw new HonuaConfigurationException(
+                $"Configuration value '{section.Path}:{key}' must be one of: {string.Join(", ", Enum.GetNames<TEnum>())}.");
         }
 
         assign(parsed);

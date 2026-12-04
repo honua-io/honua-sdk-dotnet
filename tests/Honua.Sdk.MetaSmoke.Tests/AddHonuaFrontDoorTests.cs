@@ -51,6 +51,7 @@ public sealed class AddHonuaFrontDoorTests
             {
                 ["Honua:BaseAddress"] = HttpBaseAddress.AbsoluteUri,
                 ["Honua:GrpcBaseAddress"] = GrpcBaseAddress.AbsoluteUri,
+                ["Honua:GrpcTransport"] = "native",
                 ["Honua:ApiKey"] = "cfg-key",
                 ["Honua:AuthenticationAudience"] = "honua-api",
                 ["Honua:AuthenticationScopes:0"] = "features:read",
@@ -71,6 +72,7 @@ public sealed class AddHonuaFrontDoorTests
 
         var grpcOptions = provider.GetRequiredService<IOptions<HonuaGrpcClientOptions>>().Value;
         Assert.Equal(GrpcBaseAddress, grpcOptions.BaseAddress);
+        Assert.Equal(HonuaGrpcTransport.Native, grpcOptions.Transport);
         Assert.Equal("override-key", grpcOptions.ApiKey);
         Assert.Equal("honua-api", grpcOptions.AuthenticationAudience);
         Assert.Equal(["features:read", "features:write"], grpcOptions.AuthenticationScopes);

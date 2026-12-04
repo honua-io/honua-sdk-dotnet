@@ -40,6 +40,8 @@ public static class ServiceCollectionExtensions
     {
         HonuaGrpcClientOptions.ParseAndValidateAddress(options);
         HonuaGrpcClientOptions.ValidateTimeout(options.Timeout);
+        HonuaGrpcClientOptions.ValidateMaxReceiveMessageSize(options.MaxReceiveMessageSize);
+        HonuaGrpcClientOptions.ValidateTransport(options.Transport);
     }
 
     private static void RegisterFeatureInterfaces(IServiceCollection services)

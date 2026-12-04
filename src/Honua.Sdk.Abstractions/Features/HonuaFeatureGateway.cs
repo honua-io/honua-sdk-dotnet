@@ -132,42 +132,67 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
 
     private IHonuaFeatureQueryClient ResolveQueryClient(FeatureQueryRequest request)
     {
-        var needsTimeFilter = request.TimeFilter is not null;
-        var needsHaving = !string.IsNullOrWhiteSpace(request.Having);
-
-        if (!needsTimeFilter && !needsHaving)
-        {
-            return _primaryQueryClient;
-        }
-
-        if (IsQueryFacetSupported(_primaryQueryClient.QueryCapabilities, needsTimeFilter, needsHaving))
+        var facets = RequiredQueryFacets.For(request);
+        if (facets.None || facets.SupportedBy(_primaryQueryClient.QueryCapabilities))
         {
             return _primaryQueryClient;
         }
 
         foreach (var client in _queryClients)
         {
-            if (IsQueryFacetSupported(client.QueryCapabilities, needsTimeFilter, needsHaving))
+            if (facets.SupportedBy(client.QueryCapabilities))
             {
                 return client;
             }
         }
 
-        var facet = (needsTimeFilter, needsHaving) switch
-        {
-            (true, true) => "a time filter and a grouped-statistics having clause",
-            (true, false) => "a time filter",
-            _ => "a grouped-statistics having clause",
-        };
         throw new NotSupportedException(
-            $"No registered feature query provider supports {facet}. " +
+            $"No registered feature query provider supports {facets.Describe()}. " +
             "Enable the GeoServices FeatureServer client (UseGeoServices) or another provider whose " +
             "QueryCapabilities advertise the required facet.");
     }
 
-    private static bool IsQueryFacetSupported(FeatureQueryCapabilities capabilities, bool needsTimeFilter, bool needsHaving)
-        => (!needsTimeFilter || capabilities.SupportsTimeFilter)
-            && (!needsHaving || capabilities.SupportsHaving);
+    private readonly record struct RequiredQueryFacets
+    {
+        public bool TimeFilter { get; init; }
+
+        public bool Statistics { get; init; }
+
+        public bool GroupBy { get; init; }
+
+        public bool Having { get; init; }
+
+        public bool None => !TimeFilter && !Statistics && !GroupBy && !Having;
+
+        public static RequiredQueryFacets For(FeatureQueryRequest request) => new()
+        {
+            TimeFilter = request.TimeFilter is not null,
+            Statistics = request.OutStatistics is { Count: > 0 },
+            GroupBy = request.GroupBy is { Count: > 0 },
+            Having = !string.IsNullOrWhiteSpace(request.Having),
+        };
+
+        public bool SupportedBy(FeatureQueryCapabilities capabilities)
+            => FilterFacetsSupportedBy(capabilities) && AggregateFacetsSupportedBy(capabilities);
+
+        private bool FilterFacetsSupportedBy(FeatureQueryCapabilities capabilities)
+            => (!TimeFilter || capabilities.SupportsTimeFilter) && (!Having || capabilities.SupportsHaving);
+
+        private bool AggregateFacetsSupportedBy(FeatureQueryCapabilities capabilities)
+            => (!Statistics || capabilities.SupportsStatistics) && (!GroupBy || capabilities.SupportsGroupBy);
+
+        public string Describe()
+        {
+            (bool Required, string Name)[] facets =
+            [
+                (TimeFilter, "a time filter"),
+                (Statistics, "statistics"),
+                (GroupBy, "group-by"),
+                (Having, "a grouped-statistics having clause"),
+            ];
+            return string.Join(" and ", facets.Where(facet => facet.Required).Select(facet => facet.Name));
+        }
+    }
 
     private IHonuaFeatureAttachmentClient ResolveAttachmentClient(
         Func<FeatureAttachmentCapabilities, bool> supports,
@@ -183,7 +208,6 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
 
         throw new NotSupportedException(
             $"No registered feature provider supports attachment {operation}. " +
-            "Enable the GeoServices FeatureServer client (UseGeoServices) or another attachment-capable provider; " +
-            "the gRPC FeatureService does not expose attachment RPCs.");
+            "Enable the GeoServices FeatureServer client (UseGeoServices) or another attachment-capable provider.");
     }
 }

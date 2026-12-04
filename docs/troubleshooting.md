@@ -69,6 +69,16 @@ gRPC-Web through the server's gRPC-Web endpoint, not the native gRPC port. See
 [docs/browser-wasm-support.md](browser-wasm-support.md) -- it documents the supported browser
 surface (REST clients only) plus the recommended escape hatch for native gRPC.
 
+### HTTP 426, `HTTP_1_1_REQUIRED` or `ResourceExhausted` from a .NET host
+
+An HTTP 426 (Upgrade Required) or an HTTP/1.1 protocol error means native gRPC reached an
+endpoint that carries only gRPC-Web, such as the edge of an HTTPS deployment. Use the
+deployment's `https` URL with the default `Transport` (`Automatic`) or set
+`Transport = HonuaGrpcTransport.GrpcWeb`. `ResourceExhausted` with "Received message exceeds
+the maximum configured message size" means a response passed `MaxReceiveMessageSize` (16 MiB by
+default); raise it to the server's `Grpc:MaxSendMessageSize`. See
+[gRPC transports](native-data-paths.md#grpc-transports).
+
 ### Channel disposed / `ObjectDisposedException` on reuse
 
 `HonuaGrpcClient` and `HonuaProcessGrpcClient` each own a `GrpcChannel` when

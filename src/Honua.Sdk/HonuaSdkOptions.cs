@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Honua.Sdk.Abstractions.Authentication;
+using Honua.Sdk.Grpc;
 
 namespace Honua.Sdk;
 
@@ -18,6 +19,9 @@ public sealed class HonuaSdkOptions
 
     /// <summary>Optional dedicated gRPC endpoint base address; defaults to <see cref="BaseAddress"/> when unset.</summary>
     public Uri? GrpcBaseAddress { get; set; }
+
+    /// <summary>gRPC wire transport (default <see cref="HonuaGrpcTransport.Automatic"/>: gRPC-Web for HTTPS addresses, native gRPC for HTTP addresses).</summary>
+    public HonuaGrpcTransport GrpcTransport { get; set; } = HonuaGrpcTransport.Automatic;
 
     /// <summary>
     /// API key forwarded to every enabled client. Sub-packages send it as an

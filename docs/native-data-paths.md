@@ -16,10 +16,40 @@ This follows the founder direction recorded in [ADR-0087](https://github.com/hon
 Start with the [60-second gRPC hello](quickstart.md#60-second-hello-features)
 using `Honua.Sdk.Grpc`. `HonuaGrpcClient` implements feature queries, streaming
 and `ApplyEditsAsync`; use the native gRPC implementation of the shared feature
-abstractions for new read/write applications. Configure HTTPS/TLS and the
-deployment's native gRPC listener for authenticated remote connections; local
-Compose h2c is a development configuration. See [authentication](authentication.md)
-and [feature edits](feature-edits.md).
+abstractions for new read/write applications. Point it at the deployment's HTTPS
+URL for authenticated remote connections; local Compose h2c is a development
+configuration. See [authentication](authentication.md) and
+[feature edits](feature-edits.md).
+
+### gRPC transports
+
+`HonuaGrpcClientOptions.Transport` (or `HonuaSdkOptions.GrpcTransport`) selects the wire
+transport:
+
+| Value | Behaviour |
+| --- | --- |
+| `Automatic` (default) | gRPC-Web for `https` addresses, native gRPC for `http` addresses. |
+| `GrpcWeb` | gRPC-Web over HTTP/1.1 or later. Needed behind an edge that carries only gRPC-Web, which answers native gRPC with HTTP 426. |
+| `Native` | Native gRPC over HTTP/2, such as the server's HTTP/2 cleartext listener (port 8081 in Compose). |
+
+The automatic choice follows the address scheme only; the SDK never switches transport after a
+failed call. The server accepts gRPC-Web on every endpoint, so `https` addresses work whether or
+not HTTP/2 reaches the server. An `https` endpoint that accepts only native gRPC, such as a proxy
+in front of the HTTP/2 listener that does not pass gRPC-Web, needs `Transport = Native`. A handler
+from `PrimaryHttpMessageHandlerFactory` sits below the gRPC-Web layer, so with gRPC-Web it sees
+gRPC-Web requests (`application/grpc-web` content). Unary and server-streaming calls (`QueryFeaturesStreamAsync`,
+`QueryPagesAsync`, `ExecutePlanStreamAsync`) work over gRPC-Web. Client and bidirectional
+streaming do not; no SDK call uses them.
+
+Responses up to 16 MiB are accepted by default, matching the server's default send limit
+(`Grpc:MaxSendMessageSize`). If the server raises that limit, raise
+`HonuaGrpcClientOptions.MaxReceiveMessageSize` to match, or set it to `null` for no limit.
+
+Statistics and group-by queries are not available over gRPC: `QueryCapabilities.SupportsStatistics`
+and `SupportsGroupBy` report `false`, and the shared `QueryAsync` fails with
+`NotSupportedException` before calling the server. Enable the GeoServices FeatureServer client
+(`UseGeoServices`) for aggregates, or route queries through `IHonuaFeatureGateway`, which sends
+them to a provider that supports them.
 
 `Honua.Sdk.Grpc` is **not supported in browser/WASM**; preserve the
 [browser support matrix](browser-wasm-support.md). Browser applications use the
