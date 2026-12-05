@@ -81,6 +81,77 @@ public sealed class VectorPayloadReaderTests
         Assert.Equal(2, line.NumPoints);
     }
 
+    [Theory]
+    [InlineData("known", 3857, 3857)]
+    [InlineData("known", 102100, 3857)]
+    [InlineData("known", 102113, 3857)]
+    [InlineData("legacy", 102100, 3857)]
+    [InlineData("wkt", 0, 0)]
+    [InlineData("unknown", 0, 0)]
+    [InlineData("mixed", 0, 0)]
+    public async Task GeoJsonReader_PreservesProcessArtifactCoordinateFrame(string state, int srid, int expectedSrid)
+    {
+        var reference = state switch
+        {
+            "legacy" => $$"""{"latestWkid":null,"wkid":"{{srid}}"}""",
+            "wkt" => """{"wkt":"LOCAL_CS[\"fixture grid\"]"}""",
+            "known" => $$"""{"schemaVersion":"honua.feature-crs/v1","state":"known","srid":{{srid}}}""",
+            _ => $$"""{"schemaVersion":"honua.feature-crs/v1","state":"{{state}}"}"""
+        };
+        var legacyCrs = state is "legacy" or "wkt" ? "null" : """{"type":"name","properties":{"name":"EPSG:4326"}}""";
+        var json = $$"""
+            {
+              "type": "Feature",
+              "id": 5,
+              "honua:spatialReference": {{reference}},
+              "crs": {{legacyCrs}},
+              "properties": { "note": null, "label": "" },
+              "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[11000,12500],[11020,12500],[11000,12520],[11000,12500]]]
+              }
+            }
+            """;
+
+        var options = new VectorPayloadReadOptions
+        {
+            GeometryFactory = new GeometryFactory(new PrecisionModel(), 4326)
+        };
+        var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoJson, options);
+
+        Assert.Equal(state == "wkt" ? "LOCAL_CS[\"fixture grid\"]" : expectedSrid > 0 ? "EPSG:3857" : null, result.Crs);
+        var feature = Assert.Single(result.Features);
+        Assert.Equal("5", feature.Id);
+        Assert.Equal(JsonValueKind.Null, feature.Attributes["note"].ValueKind);
+        Assert.Equal("", feature.Attributes["label"].GetString());
+        var polygon = Assert.IsType<Polygon>(feature.Geometry);
+        Assert.Equal(expectedSrid, polygon.SRID);
+        Assert.Equal(200, polygon.Area);
+        Assert.Equal(11000, polygon.EnvelopeInternal.MinX);
+        Assert.Equal(12520, polygon.EnvelopeInternal.MaxY);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task GeoJsonReader_UsesLegacyFrameWhenCrsNameIsBlank(string name)
+    {
+        var json = $$"""
+            {
+              "type": "Feature",
+              "crs": {"properties": {"name": {{JsonSerializer.Serialize(name)}} } },
+              "honua:spatialReference": {"wkid": 3857},
+              "properties": {},
+              "geometry": {"type": "Point", "coordinates": [11000, 12500]}
+            }
+            """;
+        var options = new VectorPayloadReadOptions { GeometryFactory = new GeometryFactory(new PrecisionModel(), 4326) };
+        var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoJson, options);
+
+        Assert.Equal("EPSG:3857", result.Crs);
+        Assert.Equal(3857, Assert.IsType<Point>(Assert.Single(result.Features).Geometry).SRID);
+    }
+
     [Fact]
     public async Task GmlReader_ParsesWfsMembersIntoNtsGeometry()
     {
@@ -289,21 +360,23 @@ public sealed class VectorPayloadReaderTests
         Assert.Equal("EPSG:3857", Assert.Single(result.Features).Crs);
     }
 
-    [Fact]
-    public async Task GeoServicesJsonReader_LatestWkidPreferred_MapsToEpsg()
+    [Theory]
+    [InlineData("3857", "4326", "EPSG:3857")]
+    [InlineData("\"3857\"", "4326", "EPSG:3857")]
+    [InlineData("0", "\"4326\"", "EPSG:4326")]
+    [InlineData("\"invalid\"", "-1", "LOCAL_CS[\"Local grid\"]")]
+    public async Task GeoServicesJsonReader_SelectsFirstUsableSpatialReference(string latest, string wkid, string expected)
     {
-        const string json = """
+        var json = $$"""
             {
-              "spatialReference": { "wkid": 102100, "latestWkid": 3857 },
-              "features": [
-                { "attributes": { "OBJECTID": 1 }, "geometry": { "x": -17578142.0, "y": 2428724.0 } }
-              ]
+              "spatialReference": { "latestWkid": {{latest}}, "wkid": {{wkid}}, "wkt": "LOCAL_CS[\"Local grid\"]" },
+              "features": []
             }
             """;
 
         var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoServicesJson);
 
-        Assert.Equal("EPSG:3857", result.Crs);
+        Assert.Equal(expected, result.Crs);
     }
 
     [Theory]

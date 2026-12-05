@@ -199,7 +199,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         return fallback ?? DefaultGeometryFactory;
     }
 
-    private static string? ReadSpatialReferenceIdentifier(JsonElement spatialReference)
+    internal static string? ReadSpatialReferenceIdentifier(JsonElement spatialReference)
     {
         if (spatialReference.ValueKind != JsonValueKind.Object)
         {
@@ -207,21 +207,28 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         }
 
         // latestWkid carries the EPSG code when wkid is a non-EPSG identifier.
-        if (TryGetInt32(spatialReference, "latestWkid", out var latestWkid) && latestWkid > 0)
+        var wkid = ReadPositiveWkid(spatialReference, "latestWkid") ?? ReadPositiveWkid(spatialReference, "wkid");
+        return wkid is int identifier ? FormatWkidAuthority(identifier) : TryGetString(spatialReference, "wkt");
+    }
+
+    private static int? ReadPositiveWkid(JsonElement reference, string name)
+    {
+        if (!reference.TryGetProperty(name, out var value))
         {
-            return FormatWkidAuthority(latestWkid);
+            return null;
         }
 
-        if (TryGetInt32(spatialReference, "wkid", out var wkid) && wkid > 0)
+        return value.ValueKind switch
         {
-            return FormatWkidAuthority(wkid);
-        }
-
-        return TryGetString(spatialReference, "wkt");
+            JsonValueKind.Number when value.TryGetInt32(out var number) && number > 0 => number,
+            JsonValueKind.String when int.TryParse(value.GetString(), NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out var parsed) && parsed > 0 => parsed,
+            _ => null
+        };
     }
 
     // ESRI:<code> is the PROJ/GDAL/OGC authority name for these codes; keep it for interop.
-    private static string FormatWkidAuthority(int wkid)
+    internal static string FormatWkidAuthority(int wkid)
     {
         switch (wkid)
         {
@@ -238,7 +245,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
     private static bool IsNonEpsgWkid(int wkid)
         => wkid is (>= 53000 and <= 54999) or (>= 102000 and <= 103999);
 
-    private static bool TryReadSrid(string? spatialReference, out int srid)
+    internal static bool TryReadSrid(string? spatialReference, out int srid)
     {
         srid = 0;
         if (string.IsNullOrWhiteSpace(spatialReference))
