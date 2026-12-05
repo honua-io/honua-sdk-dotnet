@@ -81,6 +81,42 @@ public sealed class VectorPayloadReaderTests
         Assert.Equal(2, line.NumPoints);
     }
 
+    [Theory]
+    [InlineData("known", 3857, "EPSG:3857")]
+    [InlineData("unknown", 0, null)]
+    [InlineData("mixed", 0, null)]
+    public async Task GeoJsonReader_PreservesProcessArtifactCoordinateFrame(string state, int srid, string? crs)
+    {
+        var reference = srid > 0
+            ? $$"""{"schemaVersion":"honua.feature-crs/v1","state":"{{state}}","srid":{{srid}}}"""
+            : $$"""{"schemaVersion":"honua.feature-crs/v1","state":"{{state}}"}""";
+        var json = $$"""
+            {
+              "type": "Feature",
+              "id": 5,
+              "honua:spatialReference": {{reference}},
+              "properties": { "note": null, "label": "" },
+              "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[11000,12500],[11020,12500],[11000,12520],[11000,12500]]]
+              }
+            }
+            """;
+
+        var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoJson);
+
+        Assert.Equal(crs, result.Crs);
+        var feature = Assert.Single(result.Features);
+        Assert.Equal("5", feature.Id);
+        Assert.Equal(JsonValueKind.Null, feature.Attributes["note"].ValueKind);
+        Assert.Equal("", feature.Attributes["label"].GetString());
+        var polygon = Assert.IsType<Polygon>(feature.Geometry);
+        Assert.Equal(srid, polygon.SRID);
+        Assert.Equal(200, polygon.Area);
+        Assert.Equal(11000, polygon.EnvelopeInternal.MinX);
+        Assert.Equal(12520, polygon.EnvelopeInternal.MaxY);
+    }
+
     [Fact]
     public async Task GmlReader_ParsesWfsMembersIntoNtsGeometry()
     {

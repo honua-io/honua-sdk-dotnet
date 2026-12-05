@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Text.Json;
+using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
 namespace Honua.Sdk.Geometry.Vector;
@@ -40,15 +42,23 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         }
 
         var type = TryGetString(root, "type");
+        var crs = ReadCrs(root);
+        var factory = options?.GeometryFactory;
+        if (crs is null && root.TryGetProperty("honua:spatialReference", out var reference))
+        {
+            var srid = ReadArtifactSrid(reference);
+            crs = srid > 0 ? $"EPSG:{srid.ToString(CultureInfo.InvariantCulture)}" : null;
+            factory ??= NtsGeometryServices.Instance.CreateGeometryFactory(srid);
+        }
         if (string.Equals(type, "Feature", StringComparison.OrdinalIgnoreCase))
         {
-            var feature = ReadFeature(root, options);
+            var feature = ReadFeature(root, factory);
             return new VectorPayloadFeatureSet
             {
                 Format = Format,
                 Features = [feature],
                 NumberReturned = 1,
-                Crs = ReadCrs(root)
+                Crs = crs
             };
         }
 
@@ -61,7 +71,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             featuresElement.ValueKind == JsonValueKind.Array
                 ? featuresElement.EnumerateArray()
                     .Where(featureElement => featureElement.ValueKind == JsonValueKind.Object)
-                    .Select(featureElement => ReadFeature(featureElement, options))
+                    .Select(featureElement => ReadFeature(featureElement, factory))
                     .ToList()
                 : [];
         var links = ReadLinks(root).ToList();
@@ -74,19 +84,19 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             NumberReturned = TryGetInt32(root, "numberReturned") ?? features.Count,
             HasMoreResults = links.Any(link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase)),
             Extent = ReadBbox(root),
-            Crs = ReadCrs(root),
+            Crs = crs,
             Links = links
         };
     }
 
-    private static VectorPayloadFeature ReadFeature(JsonElement featureElement, VectorPayloadReadOptions? options)
+    private static VectorPayloadFeature ReadFeature(JsonElement featureElement, GeometryFactory? factory)
     {
         var geometryJson = featureElement.TryGetProperty("geometry", out var geometryElement) &&
             geometryElement.ValueKind is JsonValueKind.Object
                 ? geometryElement.Clone()
                 : (JsonElement?)null;
         var geometry = geometryJson.HasValue
-            ? GeoJsonGeometryConverter.ReadGeometry(geometryJson.Value, options?.GeometryFactory)
+            ? GeoJsonGeometryConverter.ReadGeometry(geometryJson.Value, factory)
             : null;
 
         return new VectorPayloadFeature
@@ -170,6 +180,16 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             _ => null,
         };
     }
+
+    private static int ReadArtifactSrid(JsonElement reference)
+        => reference.ValueKind == JsonValueKind.Object &&
+           TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1" &&
+           TryGetString(reference, "state") == "known" &&
+           reference.TryGetProperty("srid", out var value) &&
+           value.ValueKind == JsonValueKind.Number &&
+           value.TryGetInt32(out var srid) && srid > 0
+            ? srid
+            : 0;
 
     private static string? ReadCrs(JsonElement root)
     {
