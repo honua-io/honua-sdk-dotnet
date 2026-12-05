@@ -360,21 +360,23 @@ public sealed class VectorPayloadReaderTests
         Assert.Equal("EPSG:3857", Assert.Single(result.Features).Crs);
     }
 
-    [Fact]
-    public async Task GeoServicesJsonReader_LatestWkidPreferred_MapsToEpsg()
+    [Theory]
+    [InlineData("3857", "4326", "EPSG:3857")]
+    [InlineData("\"3857\"", "4326", "EPSG:3857")]
+    [InlineData("0", "\"4326\"", "EPSG:4326")]
+    [InlineData("\"invalid\"", "-1", "LOCAL_CS[\"Local grid\"]")]
+    public async Task GeoServicesJsonReader_SelectsFirstUsableSpatialReference(string latest, string wkid, string expected)
     {
-        const string json = """
+        var json = $$"""
             {
-              "spatialReference": { "wkid": 102100, "latestWkid": 3857 },
-              "features": [
-                { "attributes": { "OBJECTID": 1 }, "geometry": { "x": -17578142.0, "y": 2428724.0 } }
-              ]
+              "spatialReference": { "latestWkid": {{latest}}, "wkid": {{wkid}}, "wkt": "LOCAL_CS[\"Local grid\"]" },
+              "features": []
             }
             """;
 
         var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoServicesJson);
 
-        Assert.Equal("EPSG:3857", result.Crs);
+        Assert.Equal(expected, result.Crs);
     }
 
     [Theory]
