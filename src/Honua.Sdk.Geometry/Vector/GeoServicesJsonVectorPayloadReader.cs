@@ -199,7 +199,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         return fallback ?? DefaultGeometryFactory;
     }
 
-    private static string? ReadSpatialReferenceIdentifier(JsonElement spatialReference)
+    internal static string? ReadSpatialReferenceIdentifier(JsonElement spatialReference)
     {
         if (spatialReference.ValueKind != JsonValueKind.Object)
         {

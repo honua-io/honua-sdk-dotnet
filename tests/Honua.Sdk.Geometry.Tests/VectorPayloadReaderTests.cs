@@ -85,19 +85,24 @@ public sealed class VectorPayloadReaderTests
     [InlineData("known", 3857, 3857)]
     [InlineData("known", 102100, 3857)]
     [InlineData("known", 102113, 3857)]
+    [InlineData("legacy", 102100, 3857)]
     [InlineData("unknown", 0, 0)]
     [InlineData("mixed", 0, 0)]
     public async Task GeoJsonReader_PreservesProcessArtifactCoordinateFrame(string state, int srid, int expectedSrid)
     {
-        var reference = srid > 0
-            ? $$"""{"schemaVersion":"honua.feature-crs/v1","state":"{{state}}","srid":{{srid}}}"""
-            : $$"""{"schemaVersion":"honua.feature-crs/v1","state":"{{state}}"}""";
+        var reference = state switch
+        {
+            "legacy" => $$"""{"wkid":{{srid}}}""",
+            "known" => $$"""{"schemaVersion":"honua.feature-crs/v1","state":"known","srid":{{srid}}}""",
+            _ => $$"""{"schemaVersion":"honua.feature-crs/v1","state":"{{state}}"}"""
+        };
+        var legacyCrs = state == "legacy" ? "null" : """{"type":"name","properties":{"name":"EPSG:4326"}}""";
         var json = $$"""
             {
               "type": "Feature",
               "id": 5,
               "honua:spatialReference": {{reference}},
-              "crs": { "type": "name", "properties": { "name": "EPSG:4326" } },
+              "crs": {{legacyCrs}},
               "properties": { "note": null, "label": "" },
               "geometry": {
                 "type": "Polygon",

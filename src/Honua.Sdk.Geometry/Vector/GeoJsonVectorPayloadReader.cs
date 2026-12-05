@@ -44,13 +44,17 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         var crs = ReadCrs(root);
         var factory = options?.GeometryFactory;
         if (root.TryGetProperty("honua:spatialReference", out var reference) &&
-            reference.ValueKind == JsonValueKind.Object &&
-            TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1")
+            reference.ValueKind == JsonValueKind.Object)
         {
-            var srid = ReadArtifactSrid(reference);
-            crs = srid > 0 ? GeoServicesJsonVectorPayloadReader.FormatWkidAuthority(srid) : null;
-            GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var canonicalSrid);
-            factory = factory?.WithSRID(canonicalSrid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(canonicalSrid);
+            var versioned = TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1";
+            var referenceCrs = versioned ? ReadArtifactCrs(reference)
+                : crs is null ? GeoServicesJsonVectorPayloadReader.ReadSpatialReferenceIdentifier(reference) : null;
+            if (versioned || referenceCrs is not null)
+            {
+                crs = referenceCrs;
+                GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var srid);
+                factory = factory?.WithSRID(srid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(srid);
+            }
         }
         if (string.Equals(type, "Feature", StringComparison.OrdinalIgnoreCase))
         {
@@ -183,13 +187,13 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         };
     }
 
-    private static int ReadArtifactSrid(JsonElement reference)
+    private static string? ReadArtifactCrs(JsonElement reference)
         => TryGetString(reference, "state") == "known" &&
            reference.TryGetProperty("srid", out var value) &&
            value.ValueKind == JsonValueKind.Number &&
            value.TryGetInt32(out var srid) && srid > 0
-            ? srid
-            : 0;
+            ? GeoServicesJsonVectorPayloadReader.FormatWkidAuthority(srid)
+            : null;
 
     private static string? ReadCrs(JsonElement root)
     {
