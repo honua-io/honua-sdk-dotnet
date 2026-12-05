@@ -41,21 +41,8 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         }
 
         var type = TryGetString(root, "type");
-        var crs = ReadCrs(root);
-        var factory = options?.GeometryFactory;
-        if (root.TryGetProperty("honua:spatialReference", out var reference) &&
-            reference.ValueKind == JsonValueKind.Object)
-        {
-            var versioned = TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1";
-            var referenceCrs = versioned ? ReadArtifactCrs(reference)
-                : crs is null ? GeoServicesJsonVectorPayloadReader.ReadSpatialReferenceIdentifier(reference) : null;
-            if (versioned || !string.IsNullOrWhiteSpace(referenceCrs))
-            {
-                crs = referenceCrs;
-                GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var srid);
-                factory = factory?.WithSRID(srid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(srid);
-            }
-        }
+        var (crs, factory) = ResolveCoordinateFrame(root, options?.GeometryFactory);
+
         if (string.Equals(type, "Feature", StringComparison.OrdinalIgnoreCase))
         {
             var feature = ReadFeature(root, factory);
@@ -185,6 +172,26 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             6 => new Envelope(coordinates[0], coordinates[3], coordinates[1], coordinates[4]),
             _ => null,
         };
+    }
+
+    private static (string? Crs, GeometryFactory? Factory) ResolveCoordinateFrame(
+        JsonElement root, GeometryFactory? factory)
+    {
+        var crs = ReadCrs(root);
+        if (root.TryGetProperty("honua:spatialReference", out var reference) &&
+            reference.ValueKind == JsonValueKind.Object)
+        {
+            var versioned = TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1";
+            var referenceCrs = versioned ? ReadArtifactCrs(reference)
+                : crs is null ? GeoServicesJsonVectorPayloadReader.ReadSpatialReferenceIdentifier(reference) : null;
+            if (versioned || !string.IsNullOrWhiteSpace(referenceCrs))
+            {
+                crs = referenceCrs;
+                GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var srid);
+                factory = factory?.WithSRID(srid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(srid);
+            }
+        }
+        return (crs, factory);
     }
 
     private static string? ReadArtifactCrs(JsonElement reference)
