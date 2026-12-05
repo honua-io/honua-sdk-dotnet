@@ -213,6 +213,11 @@ internal static partial class ProtoAdapter
 
     internal static Proto.AttributeValue ConvertAttributeToProto(object? value)
     {
+        if (ToJsonValueText(value) is { } jsonText)
+        {
+            return new Proto.AttributeValue { JsonValue = jsonText };
+        }
+
         var attr = new Proto.AttributeValue();
         switch (value)
         {
@@ -238,10 +243,7 @@ internal static partial class ProtoAdapter
                 attr.BoolValue = b;
                 break;
             case DateTime dateTime:
-                var utcDateTime = dateTime.Kind == DateTimeKind.Unspecified
-                    ? DateTime.SpecifyKind(dateTime, DateTimeKind.Utc)
-                    : dateTime;
-                attr.DatetimeValue = new DateTimeOffset(utcDateTime).ToUnixTimeMilliseconds();
+                attr.DatetimeValue = new DateTimeOffset(AsUtcWhenUnspecified(dateTime)).ToUnixTimeMilliseconds();
                 break;
             case DateTimeOffset dateTimeOffset:
                 attr.DatetimeValue = dateTimeOffset.ToUnixTimeMilliseconds();
@@ -268,6 +270,16 @@ internal static partial class ProtoAdapter
 
         return attr;
     }
+
+    private static string? ToJsonValueText(object? value) => value switch
+    {
+        JsonElement json => json.GetRawText(),
+        System.Text.Json.Nodes.JsonNode node => node.ToJsonString(),
+        _ => null,
+    };
+
+    private static DateTime AsUtcWhenUnspecified(DateTime value)
+        => value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value;
 
     private static Models.EditResult ConvertEditResult(Proto.EditResult result)
     {
@@ -371,10 +383,17 @@ internal static partial class ProtoAdapter
             Proto.AttributeValue.ValueOneofCase.TimeValue => TimeOnly.Parse(attr.TimeValue, CultureInfo.InvariantCulture),
             Proto.AttributeValue.ValueOneofCase.TimestampOffsetValue => DateTimeOffset.Parse(attr.TimestampOffsetValue, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
             Proto.AttributeValue.ValueOneofCase.DecimalValue => decimal.Parse(attr.DecimalValue, NumberStyles.Number, CultureInfo.InvariantCulture),
+            Proto.AttributeValue.ValueOneofCase.JsonValue => ReadJsonValue(attr.JsonValue),
             Proto.AttributeValue.ValueOneofCase.NullValue => null,
             Proto.AttributeValue.ValueOneofCase.None => null,
             _ => null,
         };
+    }
+
+    private static JsonElement ReadJsonValue(string text)
+    {
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
     }
 
     internal static IReadOnlyDictionary<string, object?>? ConvertGeometry(Proto.Geometry geometry)
