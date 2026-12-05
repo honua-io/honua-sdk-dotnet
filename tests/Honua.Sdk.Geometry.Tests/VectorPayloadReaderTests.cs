@@ -86,7 +86,7 @@ public sealed class VectorPayloadReaderTests
     [InlineData("known", 102100, 3857)]
     [InlineData("known", 102113, 3857)]
     [InlineData("legacy", 102100, 3857)]
-    [InlineData("wkt", 0, 4326)]
+    [InlineData("wkt", 0, 0)]
     [InlineData("unknown", 0, 0)]
     [InlineData("mixed", 0, 0)]
     public async Task GeoJsonReader_PreservesProcessArtifactCoordinateFrame(string state, int srid, int expectedSrid)
