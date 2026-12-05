@@ -207,32 +207,23 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         }
 
         // latestWkid carries the EPSG code when wkid is a non-EPSG identifier.
-        if (TryReadWkid(spatialReference, "latestWkid", out var latestWkid) && latestWkid > 0)
-        {
-            return FormatWkidAuthority(latestWkid);
-        }
-
-        if (TryReadWkid(spatialReference, "wkid", out var wkid) && wkid > 0)
-        {
-            return FormatWkidAuthority(wkid);
-        }
-
-        return TryGetString(spatialReference, "wkt");
+        var wkid = ReadPositiveWkid(spatialReference, "latestWkid") ?? ReadPositiveWkid(spatialReference, "wkid");
+        return wkid is int identifier ? FormatWkidAuthority(identifier) : TryGetString(spatialReference, "wkt");
     }
 
-    private static bool TryReadWkid(JsonElement reference, string name, out int wkid)
+    private static int? ReadPositiveWkid(JsonElement reference, string name)
     {
-        wkid = 0;
         if (!reference.TryGetProperty(name, out var value))
         {
-            return false;
+            return null;
         }
 
         return value.ValueKind switch
         {
-            JsonValueKind.Number => value.TryGetInt32(out wkid),
-            JsonValueKind.String => int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out wkid),
-            _ => false
+            JsonValueKind.Number when value.TryGetInt32(out var number) && number > 0 => number,
+            JsonValueKind.String when int.TryParse(value.GetString(), NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out var parsed) && parsed > 0 => parsed,
+            _ => null
         };
     }
 
