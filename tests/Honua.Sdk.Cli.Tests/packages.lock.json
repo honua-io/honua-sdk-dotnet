@@ -285,14 +285,14 @@
       "honua.sdk.cli": {
         "type": "Project",
         "dependencies": {
-          "Honua.Sdk.Field": "[6.4.0, )"
+          "Honua.Sdk.Field": "[7.0.0, )"
         }
       },
       "honua.sdk.field": {
         "type": "Project",
         "dependencies": {
           "BouncyCastle.Cryptography": "[2.7.0, )",
-          "Honua.Sdk.Abstractions": "[6.4.0, )",
+          "Honua.Sdk.Abstractions": "[7.0.0, )",
           "Microsoft.Extensions.Http": "[10.0.7, )",
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
