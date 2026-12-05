@@ -44,11 +44,13 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         var type = TryGetString(root, "type");
         var crs = ReadCrs(root);
         var factory = options?.GeometryFactory;
-        if (crs is null && root.TryGetProperty("honua:spatialReference", out var reference))
+        if (root.TryGetProperty("honua:spatialReference", out var reference) &&
+            reference.ValueKind == JsonValueKind.Object &&
+            TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1")
         {
             var srid = ReadArtifactSrid(reference);
             crs = srid > 0 ? $"EPSG:{srid.ToString(CultureInfo.InvariantCulture)}" : null;
-            factory ??= NtsGeometryServices.Instance.CreateGeometryFactory(srid);
+            factory = factory?.WithSRID(srid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(srid);
         }
         if (string.Equals(type, "Feature", StringComparison.OrdinalIgnoreCase))
         {
@@ -182,9 +184,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
     }
 
     private static int ReadArtifactSrid(JsonElement reference)
-        => reference.ValueKind == JsonValueKind.Object &&
-           TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1" &&
-           TryGetString(reference, "state") == "known" &&
+        => TryGetString(reference, "state") == "known" &&
            reference.TryGetProperty("srid", out var value) &&
            value.ValueKind == JsonValueKind.Number &&
            value.TryGetInt32(out var srid) && srid > 0

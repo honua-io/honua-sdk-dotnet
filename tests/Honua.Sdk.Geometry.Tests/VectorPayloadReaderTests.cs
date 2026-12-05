@@ -95,6 +95,7 @@ public sealed class VectorPayloadReaderTests
               "type": "Feature",
               "id": 5,
               "honua:spatialReference": {{reference}},
+              "crs": { "type": "name", "properties": { "name": "EPSG:4326" } },
               "properties": { "note": null, "label": "" },
               "geometry": {
                 "type": "Polygon",
@@ -103,7 +104,11 @@ public sealed class VectorPayloadReaderTests
             }
             """;
 
-        var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoJson);
+        var options = new VectorPayloadReadOptions
+        {
+            GeometryFactory = new GeometryFactory(new PrecisionModel(), 4326)
+        };
+        var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoJson, options);
 
         Assert.Equal(crs, result.Crs);
         var feature = Assert.Single(result.Features);
