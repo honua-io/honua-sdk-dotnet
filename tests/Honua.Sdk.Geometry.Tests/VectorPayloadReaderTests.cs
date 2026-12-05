@@ -131,6 +131,27 @@ public sealed class VectorPayloadReaderTests
         Assert.Equal(12520, polygon.EnvelopeInternal.MaxY);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task GeoJsonReader_UsesLegacyFrameWhenCrsNameIsBlank(string name)
+    {
+        var json = $$"""
+            {
+              "type": "Feature",
+              "crs": {"properties": {"name": {{JsonSerializer.Serialize(name)}} } },
+              "honua:spatialReference": {"wkid": 3857},
+              "properties": {},
+              "geometry": {"type": "Point", "coordinates": [11000, 12500]}
+            }
+            """;
+        var options = new VectorPayloadReadOptions { GeometryFactory = new GeometryFactory(new PrecisionModel(), 4326) };
+        var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoJson, options);
+
+        Assert.Equal("EPSG:3857", result.Crs);
+        Assert.Equal(3857, Assert.IsType<Point>(Assert.Single(result.Features).Geometry).SRID);
+    }
+
     [Fact]
     public async Task GmlReader_ParsesWfsMembersIntoNtsGeometry()
     {

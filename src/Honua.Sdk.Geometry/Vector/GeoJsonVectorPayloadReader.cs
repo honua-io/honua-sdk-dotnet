@@ -212,7 +212,8 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             return null;
         }
 
-        return TryGetString(propertiesElement, "name");
+        var name = TryGetString(propertiesElement, "name");
+        return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 
     private static long? TryGetInt64(JsonElement element, string name)
