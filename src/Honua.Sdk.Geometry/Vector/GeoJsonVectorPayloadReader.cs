@@ -1,7 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
 using System.Text.Json;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
@@ -49,8 +48,9 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1")
         {
             var srid = ReadArtifactSrid(reference);
-            crs = srid > 0 ? $"EPSG:{srid.ToString(CultureInfo.InvariantCulture)}" : null;
-            factory = factory?.WithSRID(srid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(srid);
+            crs = srid > 0 ? GeoServicesJsonVectorPayloadReader.FormatWkidAuthority(srid) : null;
+            GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var canonicalSrid);
+            factory = factory?.WithSRID(canonicalSrid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(canonicalSrid);
         }
         if (string.Equals(type, "Feature", StringComparison.OrdinalIgnoreCase))
         {

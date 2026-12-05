@@ -221,7 +221,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
     }
 
     // ESRI:<code> is the PROJ/GDAL/OGC authority name for these codes; keep it for interop.
-    private static string FormatWkidAuthority(int wkid)
+    internal static string FormatWkidAuthority(int wkid)
     {
         switch (wkid)
         {
@@ -238,7 +238,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
     private static bool IsNonEpsgWkid(int wkid)
         => wkid is (>= 53000 and <= 54999) or (>= 102000 and <= 103999);
 
-    private static bool TryReadSrid(string? spatialReference, out int srid)
+    internal static bool TryReadSrid(string? spatialReference, out int srid)
     {
         srid = 0;
         if (string.IsNullOrWhiteSpace(spatialReference))
