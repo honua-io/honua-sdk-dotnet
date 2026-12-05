@@ -207,17 +207,33 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         }
 
         // latestWkid carries the EPSG code when wkid is a non-EPSG identifier.
-        if (TryGetInt32(spatialReference, "latestWkid", out var latestWkid) && latestWkid > 0)
+        if (TryReadWkid(spatialReference, "latestWkid", out var latestWkid) && latestWkid > 0)
         {
             return FormatWkidAuthority(latestWkid);
         }
 
-        if (TryGetInt32(spatialReference, "wkid", out var wkid) && wkid > 0)
+        if (TryReadWkid(spatialReference, "wkid", out var wkid) && wkid > 0)
         {
             return FormatWkidAuthority(wkid);
         }
 
         return TryGetString(spatialReference, "wkt");
+    }
+
+    private static bool TryReadWkid(JsonElement reference, string name, out int wkid)
+    {
+        wkid = 0;
+        if (!reference.TryGetProperty(name, out var value))
+        {
+            return false;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.Number => value.TryGetInt32(out wkid),
+            JsonValueKind.String => int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out wkid),
+            _ => false
+        };
     }
 
     // ESRI:<code> is the PROJ/GDAL/OGC authority name for these codes; keep it for interop.

@@ -92,7 +92,7 @@ public sealed class VectorPayloadReaderTests
     {
         var reference = state switch
         {
-            "legacy" => $$"""{"wkid":{{srid}}}""",
+            "legacy" => $$"""{"latestWkid":null,"wkid":"{{srid}}"}""",
             "known" => $$"""{"schemaVersion":"honua.feature-crs/v1","state":"known","srid":{{srid}}}""",
             _ => $$"""{"schemaVersion":"honua.feature-crs/v1","state":"{{state}}"}"""
         };
