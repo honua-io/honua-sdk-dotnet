@@ -86,6 +86,7 @@ public sealed class VectorPayloadReaderTests
     [InlineData("known", 102100, 3857)]
     [InlineData("known", 102113, 3857)]
     [InlineData("legacy", 102100, 3857)]
+    [InlineData("wkt", 0, 4326)]
     [InlineData("unknown", 0, 0)]
     [InlineData("mixed", 0, 0)]
     public async Task GeoJsonReader_PreservesProcessArtifactCoordinateFrame(string state, int srid, int expectedSrid)
@@ -93,10 +94,11 @@ public sealed class VectorPayloadReaderTests
         var reference = state switch
         {
             "legacy" => $$"""{"latestWkid":null,"wkid":"{{srid}}"}""",
+            "wkt" => """{"wkt":"LOCAL_CS[\"fixture grid\"]"}""",
             "known" => $$"""{"schemaVersion":"honua.feature-crs/v1","state":"known","srid":{{srid}}}""",
             _ => $$"""{"schemaVersion":"honua.feature-crs/v1","state":"{{state}}"}"""
         };
-        var legacyCrs = state == "legacy" ? "null" : """{"type":"name","properties":{"name":"EPSG:4326"}}""";
+        var legacyCrs = state is "legacy" or "wkt" ? "null" : """{"type":"name","properties":{"name":"EPSG:4326"}}""";
         var json = $$"""
             {
               "type": "Feature",
@@ -117,7 +119,7 @@ public sealed class VectorPayloadReaderTests
         };
         var result = await VectorPayloadReaders.ReadAsync(ToStream(json), VectorPayloadFormat.GeoJson, options);
 
-        Assert.Equal(expectedSrid > 0 ? "EPSG:3857" : null, result.Crs);
+        Assert.Equal(state == "wkt" ? "LOCAL_CS[\"fixture grid\"]" : expectedSrid > 0 ? "EPSG:3857" : null, result.Crs);
         var feature = Assert.Single(result.Features);
         Assert.Equal("5", feature.Id);
         Assert.Equal(JsonValueKind.Null, feature.Attributes["note"].ValueKind);

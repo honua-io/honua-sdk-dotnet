@@ -52,8 +52,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             if (versioned || referenceCrs is not null)
             {
                 crs = referenceCrs;
-                GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var srid);
-                factory = factory?.WithSRID(srid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(srid);
+                factory = ResolveArtifactFactory(crs, versioned ? 0 : null, factory);
             }
         }
         if (string.Equals(type, "Feature", StringComparison.OrdinalIgnoreCase))
@@ -185,6 +184,14 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             6 => new Envelope(coordinates[0], coordinates[3], coordinates[1], coordinates[4]),
             _ => null,
         };
+    }
+
+    private static GeometryFactory? ResolveArtifactFactory(string? crs, int? fallbackSrid, GeometryFactory? factory)
+    {
+        int? srid = GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var parsed) ? parsed : fallbackSrid;
+        return srid is { } code
+            ? factory?.WithSRID(code) ?? NtsGeometryServices.Instance.CreateGeometryFactory(code)
+            : factory;
     }
 
     private static string? ReadArtifactCrs(JsonElement reference)
