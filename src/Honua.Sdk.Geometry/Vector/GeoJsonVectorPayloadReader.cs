@@ -49,7 +49,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             var versioned = TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1";
             var referenceCrs = versioned ? ReadArtifactCrs(reference)
                 : crs is null ? GeoServicesJsonVectorPayloadReader.ReadSpatialReferenceIdentifier(reference) : null;
-            if (versioned || referenceCrs is not null)
+            if (versioned || !string.IsNullOrWhiteSpace(referenceCrs))
             {
                 crs = referenceCrs;
                 GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var srid);
