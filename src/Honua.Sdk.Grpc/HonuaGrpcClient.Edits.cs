@@ -10,18 +10,19 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
-    /// <summary>Applies add, update, and delete edits to a feature layer over gRPC.</summary>
-    public Task<Models.ApplyEditsResponse> ApplyEditsAsync(
+    /// <summary>Applies add, update, and delete edits to a feature layer over gRPC, reprojecting geometries that declare another CRS into the layer's.</summary>
+    public async Task<Models.ApplyEditsResponse> ApplyEditsAsync(
         Models.ApplyEditsRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var protoRequest = ProtoAdapter.ToProtoApplyEditsRequest(request);
-        return ExecuteUnaryAsync(
+        var layerRequest = await ToLayerSpatialReferenceAsync(request, cancellationToken).ConfigureAwait(false);
+        var protoRequest = ProtoAdapter.ToProtoApplyEditsRequest(layerRequest);
+        return await ExecuteUnaryAsync(
             new UnaryRpcSpec<Proto.ApplyEditsResponse, Models.ApplyEditsResponse>(
                 "ApplyEdits",
                 (metadata, deadline, token) => _client.ApplyEditsAsync(protoRequest, metadata, deadline, token),
                 ProtoAdapter.FromProtoApplyEditsResponse),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Applies provider-neutral feature edits over gRPC.</summary>

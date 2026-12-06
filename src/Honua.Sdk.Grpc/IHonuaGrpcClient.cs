@@ -37,7 +37,7 @@ public interface IHonuaGrpcClient
     IAsyncEnumerable<FeaturePage> QueryFeaturesStreamAsync(QueryFeaturesRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Applies add, update, and delete edits to a feature layer.
+    /// Applies add, update, and delete edits to a feature layer, storing geometries that declare a CRS in the layer's CRS.
     /// </summary>
     Task<ApplyEditsResponse> ApplyEditsAsync(ApplyEditsRequest request, CancellationToken cancellationToken = default);
 }

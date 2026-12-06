@@ -454,7 +454,7 @@ internal static partial class ProtoAdapter
         return (GrpcGeometryConverter.WriteGeometry(ntsGeometry), spatialReference);
     }
 
-    private static Proto.SpatialReference? TryGetSpatialReference(IReadOnlyDictionary<string, object?> geometry)
+    internal static Proto.SpatialReference? TryGetSpatialReference(IReadOnlyDictionary<string, object?> geometry)
     {
         if (!TryGetValue(geometry, "spatialReference", out var spatialReferenceValue) ||
             !TryAsDictionary(spatialReferenceValue, out var sr))
@@ -664,7 +664,7 @@ internal static partial class ProtoAdapter
         };
     }
 
-    private static Proto.SpatialReference ToProtoSpatialReference(Models.SpatialReference sr)
+    internal static Proto.SpatialReference ToProtoSpatialReference(Models.SpatialReference sr)
     {
         return new Proto.SpatialReference
         {

@@ -448,6 +448,16 @@ public class HonuaGrpcClientTests
             .Callback<Proto.ApplyEditsRequest, Metadata, DateTime?, CancellationToken>(
                 (req, _, _, _) => capturedRequest = req)
             .Returns(CreateAsyncUnaryCall(protoResponse));
+        mockClient
+            .Setup(c => c.DescribeLayerAsync(
+                It.IsAny<Proto.DescribeLayerRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(CreateAsyncUnaryCall(new Proto.DescribeLayerResponse
+            {
+                Layer = new Proto.LayerDescriptor { SpatialReference = new Proto.SpatialReference { Wkid = 4326 } },
+            }));
 
         var client = new HonuaGrpcClient(mockClient.Object);
 
