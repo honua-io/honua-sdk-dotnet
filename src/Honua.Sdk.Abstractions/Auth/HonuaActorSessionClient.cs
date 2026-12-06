@@ -244,9 +244,9 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
 
     private static void CollectRolesFromObject(JsonElement obj, RoleCollector collector)
     {
-        foreach (var propertyName in RoleClaimPropertyNames)
+        for (var i = 0; i < RoleClaimPropertyNames.Length; i++)
         {
-            if (obj.TryGetProperty(propertyName, out var claim))
+            if (obj.TryGetProperty(RoleClaimPropertyNames[i], out var claim))
             {
                 CollectRoleClaimValue(claim, collector);
             }
@@ -273,12 +273,9 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
             return;
         }
 
-        foreach (var item in claim.EnumerateArray())
+        foreach (var item in claim.EnumerateArray().Where(static element => element.ValueKind == JsonValueKind.String))
         {
-            if (item.ValueKind == JsonValueKind.String)
-            {
-                collector.AddSplit(item.GetString(), ArrayRoleDelimiters);
-            }
+            collector.AddSplit(item.GetString(), ArrayRoleDelimiters);
         }
     }
 
@@ -294,12 +291,9 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
                 return;
             }
 
-            foreach (var part in raw.Split(delimiters, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (var part in raw.Split(delimiters, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(_seen.Add))
             {
-                if (_seen.Add(part))
-                {
-                    _ordered.Add(part);
-                }
+                _ordered.Add(part);
             }
         }
 

@@ -168,12 +168,9 @@ public sealed class HonuaGeofenceClient
             return;
         }
 
-        foreach (var entry in source)
+        foreach (var entry in source.Where(static entry => entry.Value is not null))
         {
-            if (entry.Value is not null)
-            {
-                target[entry.Key] = entry.Value;
-            }
+            target[entry.Key] = entry.Value!;
         }
     }
 }

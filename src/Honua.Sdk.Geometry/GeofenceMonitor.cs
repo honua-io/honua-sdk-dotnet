@@ -73,9 +73,8 @@ public sealed class GeofenceMonitor : IDisposable
     {
         ArgumentNullException.ThrowIfNull(zones);
         var prepared = new Dictionary<string, PreparedGeofenceZone>(StringComparer.Ordinal);
-        foreach (var zone in zones)
+        foreach (var entry in zones.Select(zone => GeofenceMonitorSupport.PrepareZone(zone, _options)))
         {
-            var entry = GeofenceMonitorSupport.PrepareZone(zone, _options);
             prepared[entry.ZoneId] = entry;
         }
 

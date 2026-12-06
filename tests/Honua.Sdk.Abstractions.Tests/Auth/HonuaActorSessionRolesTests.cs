@@ -107,9 +107,11 @@ public sealed class HonuaActorSessionRolesTests
     private sealed class StubHandler(string payload) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(payload, Encoding.UTF8, "application/json"),
-            });
+            => Task.FromResult(CreateJsonResponse(payload));
     }
+
+    private static HttpResponseMessage CreateJsonResponse(string payload) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+    };
 }

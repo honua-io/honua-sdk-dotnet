@@ -80,10 +80,7 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
             var json = request.RequestUri.Query.Contains("before=cur-1", StringComparison.Ordinal)
                 ? """{"success":true,"data":{"ruleId":44,"items":[{"eventId":102,"triggerType":"enter","severity":"warning","occurredAt":"2026-11-01T00:05:00Z","incidentStatus":"active","lifecycleStatus":"open","resourceRef":"fleet/0/2"}],"nextCursor":"cur-1"}}"""
                 : """{"success":true,"data":{"ruleId":44,"items":[{"eventId":101,"triggerType":"enter","severity":"warning","occurredAt":"2026-11-01T00:00:00Z","incidentStatus":"active","lifecycleStatus":"open","resourceRef":"fleet/0/1"}],"nextCursor":"cur-1"}}""";
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json"),
-            });
+            return Task.FromResult(CreateJsonResponse(json));
         });
 
         var items = new List<AlertRuleRecentTriggerResponse>();
@@ -111,10 +108,7 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
             var json = calls == 1
                 ? """{"items":[{"eventId":501,"ruleId":44,"serviceId":"fleet","layerId":0,"objectId":1,"triggerType":"enter","severity":"warning","occurredAt":"2026-11-01T00:00:00Z","incidentStatus":"active","incidentDurationMs":100,"lifecycleStatus":"open","resourceRef":"fleet/0/1"}],"nextCursor":"page-2"}"""
                 : """{"items":[{"eventId":502,"ruleId":44,"serviceId":"fleet","layerId":0,"objectId":2,"triggerType":"exit","severity":"warning","occurredAt":"2026-11-01T00:01:00Z","incidentStatus":"resolved","incidentDurationMs":200,"lifecycleStatus":"resolved","resourceRef":"fleet/0/2"}],"nextCursor":null}""";
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json"),
-            });
+            return Task.FromResult(CreateJsonResponse(json));
         });
 
         var items = new List<ObservabilityAlertEventResponse>();
@@ -126,4 +120,9 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
         Assert.Equal([501, 502], items.Select(static i => i.EventId).ToArray());
         Assert.Equal(2, calls);
     }
+
+    private static HttpResponseMessage CreateJsonResponse(string json) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(json, Encoding.UTF8, "application/json"),
+    };
 }

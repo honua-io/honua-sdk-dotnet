@@ -202,12 +202,9 @@ public sealed class GeofenceRuleBuilder
 
     private static void CopyNonDwellProperties(Utf8JsonWriter writer, JsonElement root)
     {
-        foreach (var property in root.EnumerateObject())
+        foreach (var property in root.EnumerateObject().Where(static p => !string.Equals(p.Name, "dwellSeconds", StringComparison.Ordinal)))
         {
-            if (!string.Equals(property.Name, "dwellSeconds", StringComparison.Ordinal))
-            {
-                property.WriteTo(writer);
-            }
+            property.WriteTo(writer);
         }
     }
 
