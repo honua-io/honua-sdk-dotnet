@@ -47,6 +47,7 @@ public sealed partial class HonuaAdminClient
     public async Task<PublishedLayerSummary> PublishLayerAsync(string connectionId, PublishLayerRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        request.PollOptions?.Validate();
         var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));
         using var content = JsonContent.Create(request, HonuaAdminJsonContext.Default.PublishLayerRequest);
         using var response = await _http.PostAsync(

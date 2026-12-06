@@ -60,16 +60,14 @@ internal static class EditGeometryReprojection
             ? HonuaSpatialReference.FromWkid(latestWkid)
             : layer;
 
+    // An explicit GeoServices spatialReference (Feature.WithGeometry records the caller's) wins over the NTS SRID.
     private static HonuaSpatialReference? DeclaredSpatialReference(Models.Feature feature)
     {
-        if (feature.NtsGeometry is { SRID: > 0 } ntsGeometry)
-        {
-            return HonuaSpatialReference.FromWkid(ntsGeometry.SRID);
-        }
-
-        return feature.Geometry is null
+        var explicitSpatialReference = feature.Geometry is null
             ? null
             : GrpcGeometryConverter.ReadSpatialReference(ProtoAdapter.TryGetSpatialReference(feature.Geometry));
+        return explicitSpatialReference
+            ?? (feature.NtsGeometry is { SRID: > 0 } ntsGeometry ? HonuaSpatialReference.FromWkid(ntsGeometry.SRID) : null);
     }
 
     private static bool AreSameCrs(HonuaSpatialReference declared, HonuaSpatialReference layer)

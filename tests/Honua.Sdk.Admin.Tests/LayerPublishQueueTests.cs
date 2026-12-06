@@ -75,6 +75,15 @@ public sealed class LayerPublishQueueTests
     }
 
     [Fact]
+    public async Task PublishLayerAsync_InvalidPollOptions_ThrowsBeforePublishing()
+    {
+        var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("HTTP should not be called."));
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.PublishLayerAsync(
+            ConnectionId, LargeTable with { PollOptions = new DatasetJobPollOptions { PollInterval = TimeSpan.Zero } }));
+    }
+
+    [Fact]
     public async Task PublishLayerAsync_SuccessWithoutLayer_Throws()
     {
         var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateJsonResponse(new { }, HttpStatusCode.Created)));

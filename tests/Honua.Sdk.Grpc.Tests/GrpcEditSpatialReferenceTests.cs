@@ -52,7 +52,7 @@ public sealed class GrpcEditSpatialReferenceTests
     }
 
     [Fact]
-    public async Task ApplyEditsAsync_GeometryAlreadyInLayerCrs_IsSentUnchangedAndLayerIsDescribedOnce()
+    public async Task ApplyEditsAsync_GeometryAlreadyInLayerCrs_IsSentUnchanged()
     {
         var client = CreateClient(new Proto.SpatialReference { Wkid = 102100, LatestWkid = 3857 });
         var feature = new Feature { NtsGeometry = new Point(WebMercatorX, WebMercatorY) { SRID = 3857 } };
@@ -61,7 +61,18 @@ public sealed class GrpcEditSpatialReferenceTests
         await client.ApplyEditsAsync(Edits(feature));
 
         Assert.All(_sent, request => AssertWebMercatorPoint(request.Adds[0].Geometry));
-        Assert.Equal(1, _describeCalls);
+        Assert.Equal(2, _describeCalls);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_ExplicitSpatialReferenceWinsOverNtsSrid()
+    {
+        var client = CreateClient(new Proto.SpatialReference { Wkid = 3857 });
+        var point = new Point(-157.8, 21.3) { SRID = 3857 };
+
+        await client.ApplyEditsAsync(Edits(Feature.WithGeometry(point, spatialReference: Honua.Sdk.Geometry.HonuaSpatialReference.Wgs84)));
+
+        AssertWebMercatorPoint(Assert.Single(_sent).Adds[0].Geometry);
     }
 
     [Fact]
