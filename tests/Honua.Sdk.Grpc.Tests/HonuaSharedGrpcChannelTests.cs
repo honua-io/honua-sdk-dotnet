@@ -24,10 +24,12 @@ public sealed class HonuaSharedGrpcChannelTests
         var shared = provider.GetRequiredService<HonuaSharedGrpcChannel>();
         var feature = provider.GetRequiredService<IHonuaGrpcClient>();
         var process = provider.GetRequiredService<IHonuaProcessGrpcClient>();
+        var scene = provider.GetRequiredService<IHonuaSceneGrpcClient>();
 
         Assert.NotNull(shared.Channel);
         Assert.NotNull(feature);
         Assert.NotNull(process);
+        Assert.NotNull(scene);
 
         var ownedFeatureChannel = typeof(HonuaGrpcClient)
             .GetField("_ownedChannel", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -35,8 +37,12 @@ public sealed class HonuaSharedGrpcChannelTests
         var ownedProcessChannel = typeof(HonuaProcessGrpcClient)
             .GetField("_ownedChannel", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(process);
+        var ownedSceneChannel = typeof(HonuaSceneGrpcClient)
+            .GetField("_ownedChannel", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(scene);
         Assert.Null(ownedFeatureChannel);
         Assert.Null(ownedProcessChannel);
+        Assert.Null(ownedSceneChannel);
     }
 
     [Fact]
@@ -64,8 +70,10 @@ public sealed class HonuaSharedGrpcChannelTests
         var options = Options.Create(new HonuaGrpcClientOptions { BaseAddress = new Uri("https://grpc.example.com") });
         await using var feature = new HonuaGrpcClient(options);
         await using var process = new HonuaProcessGrpcClient(options);
+        await using var scene = new HonuaSceneGrpcClient(options);
         Assert.IsAssignableFrom<IAsyncDisposable>(feature);
         Assert.IsAssignableFrom<IAsyncDisposable>(process);
+        Assert.IsAssignableFrom<IAsyncDisposable>(scene);
     }
 
     [Fact]

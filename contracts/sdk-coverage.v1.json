@@ -351,7 +351,10 @@
       "status": "covered",
       "sinceVersion": "unreleased",
       "entrypoints": [
-        "Honua.Sdk.Scenes.HonuaSceneClient.ListScenesAsync"
+        "Honua.Sdk.Scenes.HonuaSceneClient.ListScenesAsync",
+        "Honua.Sdk.Scenes.HonuaSceneClient.ListSceneCatalogAsync",
+        "Honua.Sdk.Scenes.HonuaSceneClient.ResolveSceneCatalogAsync",
+        "Honua.Sdk.Grpc.IHonuaSceneGrpcClient"
       ]
     },
     {
@@ -359,9 +362,11 @@
       "status": "partial",
       "sinceVersion": "unreleased",
       "entrypoints": [
-        "Honua.Sdk.Scenes.HonuaSceneClient"
+        "Honua.Sdk.Scenes.HonuaSceneClient",
+        "Honua.Sdk.Grpc.IHonuaSceneGrpcClient",
+        "Honua.Sdk.Grpc.IHonuaSceneTileGrpcClient"
       ],
-      "note": "The scene client discovers and resolves a scene's 3D Tiles endpoint URL and capability tag (HonuaSceneCapabilities.ThreeDimensionalTiles); it does not parse or serve the 3D Tiles/Cesium tileset protocol itself. Renderer/display code is explicitly out of scope for this SDK (see AGENTS.md 'Does Not Belong Here')."
+      "note": "The REST and gRPC scene clients discover and resolve 3D Tiles endpoints, acquire protected HTTP asset sessions, and fetch/stream tile payloads via gRPC TileService; renderer/display code is explicitly out of scope for this SDK (see AGENTS.md 'Does Not Belong Here')."
     },
     {
       "key": "serve.elevation",
@@ -431,7 +436,9 @@
         "Honua.Sdk.Grpc.IHonuaGrpcClient",
         "Honua.Sdk.Grpc.IHonuaGrpcFeatureClient",
         "Honua.Sdk.Grpc.IFeatureReplicaPageClient",
-        "Honua.Sdk.Grpc.IHonuaProcessGrpcClient"
+        "Honua.Sdk.Grpc.IHonuaProcessGrpcClient",
+        "Honua.Sdk.Grpc.IHonuaSceneGrpcClient",
+        "Honua.Sdk.Grpc.IHonuaSceneTileGrpcClient"
       ]
     },
     {

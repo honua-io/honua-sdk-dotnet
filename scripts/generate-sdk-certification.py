@@ -214,6 +214,7 @@ def _certification_request_url(
         path = "/api/scenes"
         if method in {
             "GetSceneAsync",
+            "GetSceneCatalogAsync",
             "GetSceneCatalogMetadataAsync",
             "ResolveSceneAsync",
             "ResolveSceneCatalogAsync",
@@ -240,7 +241,14 @@ def _certification_request_url(
         else:
             return None
     elif operation["surface"] == "grpc":
-        service_name = "ProcessService" if "ProcessGrpc" in client else "FeatureService"
+        if "ProcessGrpc" in client:
+            service_name = "ProcessService"
+        elif "SceneTileGrpc" in client:
+            service_name = "TileService"
+        elif "SceneGrpc" in client:
+            service_name = "SceneService"
+        else:
+            service_name = "FeatureService"
         rpc_name = method.removesuffix("Async")
         path = f"/geospatial.v1.{service_name}/{rpc_name}"
         base_url = identity["grpcBaseUrl"]

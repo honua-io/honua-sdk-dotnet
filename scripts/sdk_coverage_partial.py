@@ -62,8 +62,8 @@ PARTIAL_ENTRIES: list[dict[str, Any]] = [
     {
         "key": 'serve.3d-tiles-scene',
         "status": 'partial',
-        "entrypoints": ['Honua.Sdk.Scenes.HonuaSceneClient'],
-        "note": "The scene client discovers and resolves a scene's 3D Tiles endpoint URL and capability tag (HonuaSceneCapabilities.ThreeDimensionalTiles); it does not parse or serve the 3D Tiles/Cesium tileset protocol itself. Renderer/display code is explicitly out of scope for this SDK (see AGENTS.md 'Does Not Belong Here').",
+        "entrypoints": ['Honua.Sdk.Scenes.HonuaSceneClient', 'Honua.Sdk.Grpc.IHonuaSceneGrpcClient', 'Honua.Sdk.Grpc.IHonuaSceneTileGrpcClient'],
+        "note": "The REST and gRPC scene clients discover and resolve 3D Tiles endpoints, acquire protected HTTP asset sessions, and fetch/stream tile payloads via gRPC TileService; renderer/display code is explicitly out of scope for this SDK (see AGENTS.md 'Does Not Belong Here').",
     },
     {
         "key": 'serve.i3s-scene',

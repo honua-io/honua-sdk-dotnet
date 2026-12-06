@@ -32,6 +32,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IFeatureReplicaPageClient>(sp => sp.GetRequiredService<HonuaGrpcClient>());
         services.AddSingleton<IHonuaProcessGrpcClient>(sp =>
             new HonuaProcessGrpcClient(sp.GetRequiredService<HonuaSharedGrpcChannel>()));
+        services.AddSingleton<IHonuaSceneGrpcClient>(sp =>
+            new HonuaSceneGrpcClient(sp.GetRequiredService<HonuaSharedGrpcChannel>()));
         RegisterFeatureInterfaces(services);
         return services;
     }
