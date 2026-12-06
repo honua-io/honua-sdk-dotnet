@@ -3,7 +3,6 @@
 
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Grpc;
-using Honua.Sdk.Grpc.Extensions;
 using Honua.Sdk.Scenes;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,7 +41,7 @@ public sealed class SceneCatalogProtocolIntegrationTests(ProtocolIntegrationFixt
             static endpoint => endpoint.RequiresAuthentication && endpoint.AccessSession is not null);
         if (protectedEndpoint is not null)
         {
-            await using var session = await _fixture.SceneClient.OpenAssetSessionAsync(
+            using var session = await _fixture.SceneClient.OpenAssetSessionAsync(
                 resolution,
                 protectedEndpoint,
                 timeout.Token).ConfigureAwait(false);
@@ -56,16 +55,7 @@ public sealed class SceneCatalogProtocolIntegrationTests(ProtocolIntegrationFixt
     {
         using var timeout = _fixture.CreateTimeoutScope();
         var sceneId = _fixture.Options.SceneId!;
-
-        await using var services = new ServiceCollection()
-            .AddHonuaGrpc(options =>
-            {
-                options.BaseAddress = _fixture.GrpcBaseUri;
-                options.ApiKey = _fixture.Options.ApiKey;
-                options.BearerToken = _fixture.Options.BearerToken;
-            })
-            .BuildServiceProvider();
-        var sceneGrpc = services.GetRequiredService<IHonuaSceneGrpcClient>();
+        var sceneGrpc = _fixture.Services.GetRequiredService<IHonuaSceneGrpcClient>();
 
         var list = await sceneGrpc.ListScenesAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
         Assert.Contains(list.Scenes, scene => string.Equals(scene.Id, sceneId, StringComparison.OrdinalIgnoreCase));
