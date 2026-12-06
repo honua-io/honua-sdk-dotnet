@@ -381,6 +381,29 @@ public class ProtoAdapterTests
         Assert.Equal(99, result.Features[0].Attributes["val"]);
     }
 
+    [Theory]
+    [InlineData("{\"a\":1,\"b\":[true,null]}")]
+    [InlineData("[]")]
+    [InlineData("\"[]\"")]
+    [InlineData("1.10")]
+    [InlineData("false")]
+    [InlineData("null")]
+    public void ConvertAttribute_JsonValue_RoundTripsTheSameJsonText(string json)
+    {
+        var read = ProtoAdapter.ConvertAttribute(new Proto.AttributeValue { JsonValue = json });
+
+        Assert.IsType<JsonElement>(read);
+        Assert.Equal(json, ProtoAdapter.ConvertAttributeToProto(read).JsonValue);
+    }
+
+    [Fact]
+    public void ConvertAttributeToProto_JsonNode_WritesJsonValue()
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse("{\"a\":[1,2]}");
+
+        Assert.Equal("{\"a\":[1,2]}", ProtoAdapter.ConvertAttributeToProto(node).JsonValue);
+    }
+
     [Fact]
     public void ConvertAttribute_StringValue_ReturnsString()
     {
