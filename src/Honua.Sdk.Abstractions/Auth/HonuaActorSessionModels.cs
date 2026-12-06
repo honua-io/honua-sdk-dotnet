@@ -15,9 +15,33 @@ public sealed record HonuaAuthenticatedActorSession
     /// <summary>Optional opaque server-verified individual actor identifier, omitted for service and API-key credentials.</summary>
     public string? PersonalActorId { get; init; }
 
+    /// <summary>Deduplicated role and group claims returned by the server for this session.</summary>
+    public IReadOnlyList<string> Roles { get; init; } = [];
+
     /// <summary>Indicates whether the server verified an individual actor identifier for this session.</summary>
     [JsonIgnore]
     public bool HasPersonalActor => !string.IsNullOrWhiteSpace(PersonalActorId);
+
+    /// <summary>Determines value equality including sequence-equal role claims.</summary>
+    public bool Equals(HonuaAuthenticatedActorSession? other)
+        => other is not null
+            && string.Equals(ActorId, other.ActorId, StringComparison.Ordinal)
+            && string.Equals(PersonalActorId, other.PersonalActorId, StringComparison.Ordinal)
+            && (Roles ?? []).SequenceEqual(other.Roles ?? [], StringComparer.Ordinal);
+
+    /// <summary>Returns a hash code combining actor identifiers and role claims.</summary>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ActorId, StringComparer.Ordinal);
+        hash.Add(PersonalActorId, StringComparer.Ordinal);
+        foreach (var role in Roles ?? [])
+        {
+            hash.Add(role, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>Optional per-request credential overrides for querying the authenticated actor session.</summary>

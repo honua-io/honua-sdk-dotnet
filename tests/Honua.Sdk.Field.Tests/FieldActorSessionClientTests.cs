@@ -73,6 +73,26 @@ public sealed class FieldActorSessionClientTests
         Assert.Equal("user:inspector-1", session.ActorId);
         Assert.Null(session.PersonalActorId);
         Assert.False(session.HasPersonalActor);
+        Assert.Empty(session.Roles);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_WithRoleAndGroupClaims_ReturnsNormalizedRoles()
+    {
+        using var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"actorId":"portal:worker-9","personalActorId":"indiv-9","roles":["field.editor"],"groups":["field.editor","crew-west"]}""",
+                Encoding.UTF8,
+                "application/json"),
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://field.example.com/pilot") };
+        var fieldClient = new FieldActorSessionClient(http);
+
+        var session = await fieldClient.ResolveAsync("exchanged-token");
+
+        Assert.NotNull(session);
+        Assert.Equal(["field.editor", "crew-west"], session!.Roles);
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> send)

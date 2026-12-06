@@ -17,6 +17,7 @@ using Honua.Sdk.ConsoleShare;
 using Honua.Sdk.Coverages;
 using Honua.Sdk.Coverages.Terrain;
 using Honua.Sdk.Coverages.Wcs;
+using Honua.Sdk.Geofencing;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.ImageServer;
 using Honua.Sdk.GeoServices.MapServer;
@@ -142,6 +143,9 @@ public interface IHonuaClient
 
     /// <summary>Console Share access and embed-token client.</summary>
     IHonuaConsoleShareClient ConsoleShare => ThrowNotConfigured<IHonuaConsoleShareClient>();
+
+    /// <summary>Ergonomic server-backed geofencing and local monitor synchronization facade.</summary>
+    HonuaGeofenceClient Geofencing => new(Admin);
 
     /// <summary>Opens a feature layer source (preferring native gRPC when registered).</summary>
     IHonuaSource Layer(string serviceId, int layerId, string? protocol = null);
