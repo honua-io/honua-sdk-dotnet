@@ -32,7 +32,7 @@ public sealed class ProvenanceSignatureAlgorithmJsonConverter : JsonConverter<Pr
         if (reader.TokenType == JsonTokenType.String)
         {
             var raw = reader.GetString();
-            if (ProvenanceSignatureAlgorithms.TryParseWireId(raw, out var parsed))
+            if (ProvenanceSignatureAlgorithms.TryParseWireId(raw) is { } parsed)
             {
                 return parsed;
             }
@@ -86,41 +86,33 @@ public static class ProvenanceSignatureAlgorithms
         _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, "Unsupported provenance signature algorithm."),
     };
 
-    /// <summary>Attempts to parse a canonical wire identifier into a provenance signature algorithm.</summary>
-    public static bool TryParseWireId(string? wireId, out ProvenanceSignatureAlgorithm algorithm)
+    /// <summary>Parses a canonical wire identifier into a provenance signature algorithm, returning null when unrecognized.</summary>
+    public static ProvenanceSignatureAlgorithm? TryParseWireId(string? wireId)
     {
         if (string.Equals(wireId, Ed25519WireId, StringComparison.OrdinalIgnoreCase))
         {
-            algorithm = ProvenanceSignatureAlgorithm.Ed25519;
-            return true;
+            return ProvenanceSignatureAlgorithm.Ed25519;
         }
 
         if (string.Equals(wireId, MlDsa65WireId, StringComparison.OrdinalIgnoreCase))
         {
-            algorithm = ProvenanceSignatureAlgorithm.MlDsa65;
-            return true;
+            return ProvenanceSignatureAlgorithm.MlDsa65;
         }
 
         if (string.Equals(wireId, CompositeEd25519MlDsa65WireId, StringComparison.OrdinalIgnoreCase))
         {
-            algorithm = ProvenanceSignatureAlgorithm.CompositeEd25519MlDsa65;
-            return true;
+            return ProvenanceSignatureAlgorithm.CompositeEd25519MlDsa65;
         }
 
-        algorithm = default;
-        return false;
+        return null;
     }
 
     /// <summary>Parses a canonical wire identifier into a provenance signature algorithm.</summary>
     public static ProvenanceSignatureAlgorithm ParseWireId(string wireId)
     {
         ArgumentNullException.ThrowIfNull(wireId);
-        if (TryParseWireId(wireId, out var algorithm))
-        {
-            return algorithm;
-        }
-
-        throw new ArgumentException($"Unsupported provenance signature algorithm '{wireId}'.", nameof(wireId));
+        return TryParseWireId(wireId)
+            ?? throw new ArgumentException($"Unsupported provenance signature algorithm '{wireId}'.", nameof(wireId));
     }
 
     /// <summary>Returns whether the algorithm provides post-quantum signature security.</summary>

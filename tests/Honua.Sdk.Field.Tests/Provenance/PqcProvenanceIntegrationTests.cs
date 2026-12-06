@@ -55,10 +55,8 @@ public sealed class PqcProvenanceIntegrationTests
         string expectedWireId)
     {
         Assert.Equal(expectedWireId, algorithm.ToWireId());
-        Assert.True(ProvenanceSignatureAlgorithms.TryParseWireId(expectedWireId, out var parsed));
-        Assert.Equal(algorithm, parsed);
-        Assert.True(ProvenanceSignatureAlgorithms.TryParseWireId(expectedWireId.ToUpperInvariant(), out var parsedUpper));
-        Assert.Equal(algorithm, parsedUpper);
+        Assert.Equal(algorithm, ProvenanceSignatureAlgorithms.TryParseWireId(expectedWireId));
+        Assert.Equal(algorithm, ProvenanceSignatureAlgorithms.TryParseWireId(expectedWireId.ToUpperInvariant()));
         Assert.Equal(algorithm, ProvenanceSignatureAlgorithms.ParseWireId(expectedWireId));
     }
 
@@ -84,10 +82,10 @@ public sealed class PqcProvenanceIntegrationTests
     [Fact]
     public void Unknown_wire_ids_and_algorithms_fail_closed()
     {
-        Assert.False(ProvenanceSignatureAlgorithms.TryParseWireId(null, out _));
-        Assert.False(ProvenanceSignatureAlgorithms.TryParseWireId("", out _));
-        Assert.False(ProvenanceSignatureAlgorithms.TryParseWireId("rsa-2048", out _));
-        Assert.False(ProvenanceSignatureAlgorithms.TryParseWireId(" ml-dsa-65 ", out _));
+        Assert.Null(ProvenanceSignatureAlgorithms.TryParseWireId(null));
+        Assert.Null(ProvenanceSignatureAlgorithms.TryParseWireId(""));
+        Assert.Null(ProvenanceSignatureAlgorithms.TryParseWireId("rsa-2048"));
+        Assert.Null(ProvenanceSignatureAlgorithms.TryParseWireId(" ml-dsa-65 "));
         Assert.Throws<ArgumentException>(() => ProvenanceSignatureAlgorithms.ParseWireId("rsa-2048"));
         Assert.False(((ProvenanceSignatureAlgorithm)99).IsPostQuantum());
         Assert.Throws<ArgumentOutOfRangeException>(() => ((ProvenanceSignatureAlgorithm)99).ToWireId());
