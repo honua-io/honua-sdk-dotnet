@@ -23,10 +23,10 @@ public sealed class GeofenceMonitorTests
             [CreateSquareZone("yard", hysteresis: 3)],
             new GeofenceMonitorOptions { DwellDuration = TimeSpan.FromMinutes(2) });
 
-        var enter = monitor.ProcessPosition(CreatePosition(5, 5, t0, "truck-1"));
-        var jitter = monitor.ProcessPosition(CreatePosition(12, 5, t0.AddSeconds(30), "truck-1"));
-        var backIn = monitor.ProcessPosition(CreatePosition(8, 5, t0.AddSeconds(60), "truck-1"));
-        var exit = monitor.ProcessPosition(CreatePosition(14, 5, t0.AddSeconds(90), "truck-1"));
+        var enter = monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0, "truck-1"));
+        var jitter = monitor.ProcessPosition(CreatePosition(new Coordinate(12, 5), t0.AddSeconds(30), "truck-1"));
+        var backIn = monitor.ProcessPosition(CreatePosition(new Coordinate(8, 5), t0.AddSeconds(60), "truck-1"));
+        var exit = monitor.ProcessPosition(CreatePosition(new Coordinate(14, 5), t0.AddSeconds(90), "truck-1"));
 
         Assert.Equal(GeofenceEventKind.Enter, Assert.Single(enter).Kind);
         Assert.Empty(jitter);
@@ -44,13 +44,13 @@ public sealed class GeofenceMonitorTests
         using var monitor = new GeofenceMonitor(
             [CreateSquareZone("yard", dwell: TimeSpan.FromMinutes(5))]);
 
-        var enter = monitor.ProcessPosition(CreatePosition(5, 5, t0, "truck-1"));
-        var beforeDwell = monitor.ProcessPosition(CreatePosition(5, 5, t0.AddMinutes(4), "truck-1"));
-        var dwell = monitor.ProcessPosition(CreatePosition(5, 5, t0.AddMinutes(5), "truck-1"));
-        var stillInside = monitor.ProcessPosition(CreatePosition(5, 5, t0.AddMinutes(7), "truck-1"));
-        var exit = monitor.ProcessPosition(CreatePosition(25, 5, t0.AddMinutes(8), "truck-1"));
-        var reEnter = monitor.ProcessPosition(CreatePosition(5, 5, t0.AddMinutes(10), "truck-1"));
-        var secondDwell = monitor.ProcessPosition(CreatePosition(5, 5, t0.AddMinutes(16), "truck-1"));
+        var enter = monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0, "truck-1"));
+        var beforeDwell = monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0.AddMinutes(4), "truck-1"));
+        var dwell = monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0.AddMinutes(5), "truck-1"));
+        var stillInside = monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0.AddMinutes(7), "truck-1"));
+        var exit = monitor.ProcessPosition(CreatePosition(new Coordinate(25, 5), t0.AddMinutes(8), "truck-1"));
+        var reEnter = monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0.AddMinutes(10), "truck-1"));
+        var secondDwell = monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0.AddMinutes(16), "truck-1"));
 
         Assert.Equal(GeofenceEventKind.Enter, Assert.Single(enter).Kind);
         Assert.Empty(beforeDwell);
@@ -72,7 +72,7 @@ public sealed class GeofenceMonitorTests
             [CreateSquareZone("yard", dwell: TimeSpan.FromSeconds(30))],
             new GeofenceMonitorOptions { TimeProvider = clock });
 
-        monitor.ProcessPosition(CreatePosition(5, 5, start, "truck-1"));
+        monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), start, "truck-1"));
         clock.Advance(TimeSpan.FromSeconds(20));
         Assert.Empty(monitor.EvaluateDwellTimers());
 
@@ -83,6 +83,39 @@ public sealed class GeofenceMonitorTests
         Assert.Equal(GeofenceEventKind.Dwell, dwell.Kind);
         Assert.Equal(TimeSpan.FromSeconds(35), dwell.DwellDuration);
         Assert.Empty(monitor.EvaluateDwellTimers());
+    }
+
+    [Fact]
+    public void AutomaticDwellTimer_ThrowingSubscriber_IsContainedAndReportsErrorWithoutBlockingOthers()
+    {
+        var start = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+        var clock = new ManualTimeProvider(start);
+        var errors = new List<Exception>();
+        var observed = new List<GeofenceEventKind>();
+        using var monitor = new GeofenceMonitor(
+            [CreateSquareZone("yard", dwell: TimeSpan.FromSeconds(10))],
+            new GeofenceMonitorOptions
+            {
+                TimeProvider = clock,
+                DwellCheckInterval = TimeSpan.FromSeconds(5),
+                OnSubscriberError = errors.Add,
+            });
+
+        using var failing = monitor.Subscribe(ev =>
+        {
+            if (ev.Kind == GeofenceEventKind.Dwell)
+            {
+                throw new InvalidOperationException("Subscriber failure");
+            }
+        });
+        using var healthy = monitor.Subscribe(ev => observed.Add(ev.Kind));
+
+        monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), start, "truck-1"));
+        clock.Advance(TimeSpan.FromSeconds(15));
+        clock.FireTimers();
+
+        Assert.Equal([GeofenceEventKind.Enter, GeofenceEventKind.Dwell], observed);
+        Assert.Equal("Subscriber failure", Assert.Single(errors).Message);
     }
 
     [Fact]
@@ -98,9 +131,9 @@ public sealed class GeofenceMonitorTests
         await using var enumerator = monitor.WatchEventsAsync(cts.Token).GetAsyncEnumerator(cts.Token);
         var firstMove = enumerator.MoveNextAsync().AsTask();
 
-        monitor.ProcessPosition(CreatePosition(5, 5, t0, "truck-1"));
+        monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0, "truck-1"));
         monitor.EvaluateDwellTimers(t0.AddSeconds(15));
-        monitor.ProcessPosition(CreatePosition(25, 5, t0.AddSeconds(20), "truck-1"));
+        monitor.ProcessPosition(CreatePosition(new Coordinate(25, 5), t0.AddSeconds(20), "truck-1"));
 
         var watched = new List<GeofenceEventKind>();
         Assert.True(await firstMove);
@@ -115,6 +148,37 @@ public sealed class GeofenceMonitorTests
     }
 
     [Fact]
+    public async Task ProcessPosition_ConcurrentExitDuringEnterCallback_PreservesFifoTransitionOrder()
+    {
+        var t0 = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+        using var monitor = new GeofenceMonitor([CreateSquareZone("yard")]);
+        var delivered = new List<GeofenceEventKind>();
+        using var enterStarted = new ManualResetEventSlim();
+        using var allowEnterFinish = new ManualResetEventSlim();
+
+        using var sub = monitor.Subscribe(ev =>
+        {
+            if (ev.Kind == GeofenceEventKind.Enter)
+            {
+                enterStarted.Set();
+                allowEnterFinish.Wait(TimeSpan.FromSeconds(5));
+            }
+
+            delivered.Add(ev.Kind);
+        });
+
+        var enterTask = Task.Run(() => monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0, "truck-1")));
+        Assert.True(enterStarted.Wait(TimeSpan.FromSeconds(5)));
+
+        var exitTask = Task.Run(() => monitor.ProcessPosition(CreatePosition(new Coordinate(25, 5), t0.AddSeconds(5), "truck-1")));
+        await exitTask;
+        allowEnterFinish.Set();
+        await enterTask;
+
+        Assert.Equal([GeofenceEventKind.Enter, GeofenceEventKind.Exit], delivered);
+    }
+
+    [Fact]
     public async Task ProcessStreamAsync_EmitsEventsAndIsolatesTracks()
     {
         var t0 = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
@@ -123,9 +187,9 @@ public sealed class GeofenceMonitorTests
         var emitted = new List<GeofenceEvent>();
         await foreach (var ev in monitor.ProcessStreamAsync(StreamPositions(
             [
-                CreatePosition(5, 5, t0, "truck-1"),
-                CreatePosition(5, 5, t0.AddSeconds(1), "truck-2"),
-                CreatePosition(25, 5, t0.AddSeconds(2), "truck-1"),
+                CreatePosition(new Coordinate(5, 5), t0, "truck-1"),
+                CreatePosition(new Coordinate(5, 5), t0.AddSeconds(1), "truck-2"),
+                CreatePosition(new Coordinate(25, 5), t0.AddSeconds(2), "truck-1"),
             ])))
         {
             emitted.Add(ev);
@@ -177,6 +241,20 @@ public sealed class GeofenceMonitorTests
     }
 
     [Fact]
+    public void ProcessPosition_MixedZoneSridMismatch_LeavesStateUntouched()
+    {
+        var t0 = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+        var wgsZone = GeofenceZone.FromWkt(
+            "wgs",
+            "POLYGON((-157.86 21.30, -157.85 21.30, -157.85 21.31, -157.86 21.31, -157.86 21.30))");
+        using var monitor = new GeofenceMonitor([CreateSquareZone("projected"), wgsZone]);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0, "truck-1")));
+        Assert.Empty(monitor.GetStates());
+    }
+
+    [Fact]
     public async Task ProcessPosition_ConcurrentTracks_IsThreadSafe()
     {
         var t0 = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
@@ -185,8 +263,8 @@ public sealed class GeofenceMonitorTests
         var tasks = Enumerable.Range(0, 16).Select(index => Task.Run(() =>
         {
             var trackId = $"unit-{index}";
-            var enter = monitor.ProcessPosition(CreatePosition(5, 5, t0, trackId));
-            var exit = monitor.ProcessPosition(CreatePosition(25, 5, t0.AddSeconds(5), trackId));
+            var enter = monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0, trackId));
+            var exit = monitor.ProcessPosition(CreatePosition(new Coordinate(25, 5), t0.AddSeconds(5), trackId));
             Assert.Equal(GeofenceEventKind.Enter, Assert.Single(enter).Kind);
             Assert.Equal(GeofenceEventKind.Exit, Assert.Single(exit).Kind);
         }));
@@ -223,9 +301,9 @@ public sealed class GeofenceMonitorTests
         Metadata = new Dictionary<string, string> { ["site"] = "harbor" },
     };
 
-    private static HonuaGeofencePosition CreatePosition(double x, double y, DateTimeOffset timestamp, string trackId) => new()
+    private static HonuaGeofencePosition CreatePosition(Coordinate coordinate, DateTimeOffset timestamp, string trackId) => new()
     {
-        Location = ProjectedFactory.CreatePoint(new Coordinate(x, y)),
+        Location = ProjectedFactory.CreatePoint(coordinate),
         Timestamp = timestamp,
         TrackId = trackId,
     };
@@ -241,10 +319,47 @@ public sealed class GeofenceMonitorTests
 
     private sealed class ManualTimeProvider(DateTimeOffset initialUtc) : TimeProvider
     {
+        private readonly List<ManualTimer> _timers = [];
         private DateTimeOffset _utcNow = initialUtc;
 
         public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
 
+        public void FireTimers()
+        {
+            foreach (var timer in _timers.ToArray())
+            {
+                timer.Fire();
+            }
+        }
+
         public override DateTimeOffset GetUtcNow() => _utcNow;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(callback, state);
+            _timers.Add(timer);
+            return timer;
+        }
+
+        private sealed class ManualTimer(TimerCallback callback, object? state) : ITimer
+        {
+            private bool _disposed;
+
+            public void Fire()
+            {
+                if (!_disposed)
+                {
+                    callback(state);
+                }
+            }
+
+            public bool Change(TimeSpan dueTime, TimeSpan period) => !_disposed;
+            public void Dispose() => _disposed = true;
+            public ValueTask DisposeAsync()
+            {
+                _disposed = true;
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 }

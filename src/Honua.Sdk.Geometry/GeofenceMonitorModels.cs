@@ -109,6 +109,9 @@ public sealed record GeofenceMonitorOptions
 
     /// <summary>Optional clock and timer provider, defaulting to <see cref="System.TimeProvider.System"/>.</summary>
     public TimeProvider? TimeProvider { get; init; }
+
+    /// <summary>Optional error handler invoked when a synchronous event subscriber throws an exception.</summary>
+    public Action<Exception>? OnSubscriberError { get; init; }
 }
 
 /// <summary>Enter, exit, or dwell event emitted by <see cref="GeofenceMonitor"/>.</summary>

@@ -15,6 +15,7 @@ public sealed class GeofenceMonitor : IDisposable
     private readonly Dictionary<long, Action<GeofenceEvent>> _callbacks = new();
     private readonly Dictionary<long, Channel<GeofenceEvent>> _channels = new();
     private readonly GeofenceMonitorOptions _options;
+    private readonly GeofenceEventDispatcher _dispatcher;
     private readonly TimeProvider _timeProvider;
     private readonly ITimer? _dwellTimer;
     private long _nextSubscriptionId;
@@ -24,6 +25,7 @@ public sealed class GeofenceMonitor : IDisposable
     public GeofenceMonitor(GeofenceMonitorOptions? options = null)
     {
         _options = GeofenceMonitorSupport.ValidateOptions(options ?? new GeofenceMonitorOptions());
+        _dispatcher = new GeofenceEventDispatcher(_options.OnSubscriberError);
         _timeProvider = _options.TimeProvider ?? TimeProvider.System;
         if (_options.DwellCheckInterval is { } interval)
         {
@@ -167,9 +169,13 @@ public sealed class GeofenceMonitor : IDisposable
         {
             ThrowIfDisposed();
             batch = EvaluateSampleLocked(sample);
+            if (!_dispatcher.EnqueueLocked(batch))
+            {
+                return batch.Events;
+            }
         }
 
-        GeofenceMonitorSupport.Dispatch(batch);
+        _dispatcher.Drain(_gate);
         return batch.Events;
     }
 
@@ -186,9 +192,13 @@ public sealed class GeofenceMonitor : IDisposable
             }
 
             batch = EvaluateDwellTimersLocked(now);
+            if (!_dispatcher.EnqueueLocked(batch))
+            {
+                return batch.Events;
+            }
         }
 
-        GeofenceMonitorSupport.Dispatch(batch);
+        _dispatcher.Drain(_gate);
         return batch.Events;
     }
 
@@ -276,7 +286,7 @@ public sealed class GeofenceMonitor : IDisposable
         }
     }
 
-    private void OnDwellTimerTick(object? state) => _ = EvaluateDwellTimers();
+    private void OnDwellTimerTick(object? state) => _dispatcher.RunTimerSafely(() => _ = EvaluateDwellTimers());
 
     private void UnsubscribeCallback(long id)
     {
@@ -288,6 +298,11 @@ public sealed class GeofenceMonitor : IDisposable
 
     private GeofenceDispatchBatch EvaluateSampleLocked(EvaluatedGeofenceSample sample)
     {
+        foreach (var zone in _zones.Values)
+        {
+            HonuaGeofenceEvaluator.EnsureCompatibleKnownSrids(zone.ActiveGeometry, sample.ProjectedPoint, _options.AnalysisOptions);
+        }
+
         var events = new List<GeofenceEvent>();
         foreach (var zone in _zones.Values)
         {
@@ -299,13 +314,10 @@ public sealed class GeofenceMonitor : IDisposable
 
     private void EvaluateZoneLocked(PreparedGeofenceZone zone, EvaluatedGeofenceSample sample, List<GeofenceEvent> events)
     {
-        HonuaGeofenceEvaluator.EnsureCompatibleKnownSrids(zone.ActiveGeometry, sample.ProjectedPoint, _options.AnalysisOptions);
-
         var key = new TrackZoneKey(zone.ZoneId, sample.TrackId ?? string.Empty);
         if (_states.TryGetValue(key, out var state) && state.IsInside)
         {
-            var insideEvent = GeofenceMonitorSupport.EvaluateInsideState(zone, sample, state);
-            if (insideEvent is not null)
+            if (GeofenceMonitorSupport.EvaluateInsideState(zone, sample, state) is { } insideEvent)
             {
                 events.Add(insideEvent);
             }
@@ -313,41 +325,7 @@ public sealed class GeofenceMonitor : IDisposable
             return;
         }
 
-        EvaluateOutsideState(zone, sample, events);
-    }
-
-    private void EvaluateOutsideState(
-        PreparedGeofenceZone zone,
-        EvaluatedGeofenceSample sample,
-        List<GeofenceEvent> events)
-    {
-        var key = new TrackZoneKey(zone.ZoneId, sample.TrackId ?? string.Empty);
-        if (!zone.PreparedActiveGeometry.Covers(sample.ProjectedPoint))
-        {
-            _states[key] = new MutableTrackState
-            {
-                IsInside = false,
-                LastEvaluatedAt = sample.Timestamp,
-                LastLocation = sample.OriginalLocation,
-            };
-            return;
-        }
-
-        var state = new MutableTrackState
-        {
-            IsInside = true,
-            EnteredAt = sample.Timestamp,
-            LastEvaluatedAt = sample.Timestamp,
-            LastLocation = sample.OriginalLocation,
-        };
-        _states[key] = state;
-        events.Add(GeofenceMonitorSupport.BuildEvent(zone, sample, new GeofenceEventTransition(GeofenceEventKind.Enter, 0, null)));
-
-        var immediateDwell = GeofenceMonitorSupport.TryCreateDwellEvent(zone, sample.TrackId, new GeofenceDwellCheck(state, sample.Timestamp));
-        if (immediateDwell is not null)
-        {
-            events.Add(immediateDwell);
-        }
+        _states[key] = GeofenceMonitorSupport.EvaluateOutsideState(zone, sample, events);
     }
 
     private GeofenceDispatchBatch EvaluateDwellTimersLocked(DateTimeOffset now)

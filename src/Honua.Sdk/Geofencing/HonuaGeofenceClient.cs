@@ -146,13 +146,7 @@ public sealed class HonuaGeofenceClient
     private static Dictionary<string, string> BuildZoneMetadata(AlertZoneResponse response)
     {
         var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in response.Metadata)
-        {
-            if (entry.Value is not null)
-            {
-                metadata[entry.Key] = entry.Value;
-            }
-        }
+        CopyNonNullMetadata(response.Metadata, metadata);
 
         if (!string.IsNullOrWhiteSpace(response.ZoneName))
         {
@@ -165,5 +159,21 @@ public sealed class HonuaGeofenceClient
         }
 
         return metadata;
+    }
+
+    private static void CopyNonNullMetadata(Dictionary<string, string?>? source, Dictionary<string, string> target)
+    {
+        if (source is null)
+        {
+            return;
+        }
+
+        foreach (var entry in source)
+        {
+            if (entry.Value is not null)
+            {
+                target[entry.Key] = entry.Value;
+            }
+        }
     }
 }

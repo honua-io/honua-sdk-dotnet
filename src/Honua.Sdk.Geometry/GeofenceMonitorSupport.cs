@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Channels;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Geometries.Prepared;
@@ -83,6 +84,37 @@ internal static class GeofenceMonitorSupport
         return BuildEvent(zone, sample, new GeofenceEventTransition(GeofenceEventKind.Exit, distance, elapsed));
     }
 
+    internal static MutableTrackState EvaluateOutsideState(
+        PreparedGeofenceZone zone,
+        EvaluatedGeofenceSample sample,
+        List<GeofenceEvent> events)
+    {
+        if (!zone.PreparedActiveGeometry.Covers(sample.ProjectedPoint))
+        {
+            return new MutableTrackState
+            {
+                IsInside = false,
+                LastEvaluatedAt = sample.Timestamp,
+                LastLocation = sample.OriginalLocation,
+            };
+        }
+
+        var state = new MutableTrackState
+        {
+            IsInside = true,
+            EnteredAt = sample.Timestamp,
+            LastEvaluatedAt = sample.Timestamp,
+            LastLocation = sample.OriginalLocation,
+        };
+        events.Add(BuildEvent(zone, sample, new GeofenceEventTransition(GeofenceEventKind.Enter, 0, null)));
+        if (TryCreateDwellEvent(zone, sample.TrackId, new GeofenceDwellCheck(state, sample.Timestamp)) is { } dwell)
+        {
+            events.Add(dwell);
+        }
+
+        return state;
+    }
+
     internal static GeofenceEvent? TryCreateDwellEvent(
         PreparedGeofenceZone zone,
         string? trackId,
@@ -127,22 +159,6 @@ internal static class GeofenceMonitorSupport
         DwellDuration = transition.DwellDuration,
         Metadata = zone.Metadata,
     };
-
-    internal static void Dispatch(GeofenceDispatchBatch batch)
-    {
-        foreach (var ev in batch.Events)
-        {
-            foreach (var channel in batch.Channels)
-            {
-                channel.Writer.TryWrite(ev);
-            }
-
-            foreach (var callback in batch.Callbacks)
-            {
-                callback(ev);
-            }
-        }
-    }
 
     internal static TimeSpan ClampNonNegative(TimeSpan value) => value < TimeSpan.Zero ? TimeSpan.Zero : value;
 
@@ -196,6 +212,140 @@ internal static class GeofenceMonitorSupport
         var exitGeometry = activeGeometry.Buffer(hysteresis);
         HonuaGeofenceEvaluator.EnsureNotEmpty(exitGeometry, nameof(activeGeometry));
         return PreparedGeometryFactory.Prepare(exitGeometry);
+    }
+}
+
+internal sealed class GeofenceEventDispatcher(Action<Exception>? onSubscriberError)
+{
+    private readonly Queue<GeofenceDispatchBatch> _pending = new();
+    private bool _isDraining;
+
+    internal bool EnqueueLocked(GeofenceDispatchBatch batch)
+    {
+        if (batch.Events.Count == 0)
+        {
+            return false;
+        }
+
+        _pending.Enqueue(batch);
+        if (_isDraining)
+        {
+            return false;
+        }
+
+        _isDraining = true;
+        return true;
+    }
+
+    internal void Drain(Lock gate)
+    {
+        var released = false;
+        try
+        {
+            while (TryDequeueNext(gate) is { } batch)
+            {
+                DispatchBatch(batch);
+            }
+
+            released = true;
+        }
+        finally
+        {
+            if (!released)
+            {
+                lock (gate)
+                {
+                    _isDraining = false;
+                }
+            }
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Prevents unexpected failures inside a background dwell timer callback from crashing the host process.")]
+    internal void RunTimerSafely(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            ReportErrorSafely(ex);
+        }
+    }
+
+    private GeofenceDispatchBatch? TryDequeueNext(Lock gate)
+    {
+        lock (gate)
+        {
+            if (_pending.Count == 0)
+            {
+                _isDraining = false;
+                return null;
+            }
+
+            return _pending.Dequeue();
+        }
+    }
+
+    private void DispatchBatch(GeofenceDispatchBatch batch)
+    {
+        foreach (var ev in batch.Events)
+        {
+            WriteToChannels(batch.Channels, ev);
+            InvokeCallbacks(batch.Callbacks, ev);
+        }
+    }
+
+    private static void WriteToChannels(Channel<GeofenceEvent>[] channels, GeofenceEvent ev)
+    {
+        foreach (var channel in channels)
+        {
+            channel.Writer.TryWrite(ev);
+        }
+    }
+
+    private void InvokeCallbacks(Action<GeofenceEvent>[] callbacks, GeofenceEvent ev)
+    {
+        foreach (var callback in callbacks)
+        {
+            InvokeCallbackSafely(callback, ev);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Isolates geofence event subscribers so one failing handler or background timer tick cannot crash the host or block other subscribers.")]
+    private void InvokeCallbackSafely(Action<GeofenceEvent> callback, GeofenceEvent ev)
+    {
+        try
+        {
+            callback(ev);
+        }
+        catch (Exception ex)
+        {
+            ReportErrorSafely(ex);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Contains secondary failures from user-supplied error handlers at the dispatch boundary.")]
+    private void ReportErrorSafely(Exception exception)
+    {
+        try
+        {
+            onSubscriberError?.Invoke(exception);
+        }
+        catch
+        {
+            // Intentionally swallowed to prevent crashing timer or dispatch threads.
+        }
     }
 }
 

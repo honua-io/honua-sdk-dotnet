@@ -122,6 +122,27 @@ public sealed class HonuaGeofenceClientTests
         Assert.NotNull(client.Geofencing);
     }
 
+    [Fact]
+    public void ToGeofenceZone_NullMetadataFromServerJson_StillBuildsZoneMetadata()
+    {
+        var response = new AlertZoneResponse
+        {
+            ZoneId = 55,
+            ServiceId = "fleet",
+            ZoneName = "NorthGate",
+            Wkt = "POLYGON((-157.86 21.30, -157.85 21.30, -157.85 21.31, -157.86 21.31, -157.86 21.30))",
+            Srid = 4326,
+            Metadata = null!,
+            IsActive = true,
+        };
+
+        var zone = HonuaGeofenceClient.ToGeofenceZone(response);
+
+        Assert.Equal("55", zone.ZoneId);
+        Assert.Equal("NorthGate", zone.Metadata["zoneName"]);
+        Assert.Equal("fleet", zone.Metadata["serviceId"]);
+    }
+
     private sealed class StubAlertsClient : IHonuaAdminAlertsClient
     {
         public IReadOnlyList<AlertZoneResponse> Zones { get; init; } = [];
