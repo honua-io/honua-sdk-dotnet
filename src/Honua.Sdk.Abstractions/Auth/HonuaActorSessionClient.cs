@@ -13,6 +13,10 @@ namespace Honua.Sdk.Abstractions.Auth;
 public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
 {
     private const string SessionRoute = "api/v1/auth/session";
+    private const string DotNetRoleClaimUri = "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";
+    private static readonly string[] RoleClaimPropertyNames = ["roles", "role", "groups", DotNetRoleClaimUri];
+    private static readonly char[] StringRoleDelimiters = [',', ' ', '\t', '\r', '\n'];
+    private static readonly char[] ArrayRoleDelimiters = [','];
     internal const int MaxResponseBodyBytes = 64 * 1024;
     private readonly HttpClient _httpClient;
 
@@ -210,6 +214,8 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
             personalActorId = string.IsNullOrWhiteSpace(candidate) ? null : candidate.Trim();
         }
 
+        var roles = ExtractRoles(root);
+
         return new HonuaActorSessionOutcome
         {
             Status = HonuaActorSessionStatus.Verified,
@@ -218,8 +224,86 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
             {
                 ActorId = actorElement.GetString()!.Trim(),
                 PersonalActorId = personalActorId,
+                Roles = roles,
             },
         };
+    }
+
+    private static string[] ExtractRoles(JsonElement root)
+    {
+        var collector = new RoleCollector();
+        CollectRolesFromObject(root, collector);
+
+        if (root.TryGetProperty("claims", out var nestedClaims) && nestedClaims.ValueKind == JsonValueKind.Object)
+        {
+            CollectRolesFromObject(nestedClaims, collector);
+        }
+
+        return collector.ToArray();
+    }
+
+    private static void CollectRolesFromObject(JsonElement obj, RoleCollector collector)
+    {
+        foreach (var propertyName in RoleClaimPropertyNames)
+        {
+            if (obj.TryGetProperty(propertyName, out var claim))
+            {
+                CollectRoleClaimValue(claim, collector);
+            }
+        }
+
+        if (obj.TryGetProperty("realm_access", out var realmAccess)
+            && realmAccess.ValueKind == JsonValueKind.Object
+            && realmAccess.TryGetProperty("roles", out var realmRoles))
+        {
+            CollectRoleClaimValue(realmRoles, collector);
+        }
+    }
+
+    private static void CollectRoleClaimValue(JsonElement claim, RoleCollector collector)
+    {
+        if (claim.ValueKind == JsonValueKind.String)
+        {
+            collector.AddSplit(claim.GetString(), StringRoleDelimiters);
+            return;
+        }
+
+        if (claim.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        foreach (var item in claim.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String)
+            {
+                collector.AddSplit(item.GetString(), ArrayRoleDelimiters);
+            }
+        }
+    }
+
+    private sealed class RoleCollector
+    {
+        private readonly List<string> _ordered = [];
+        private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+
+        public void AddSplit(string? raw, char[] delimiters)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return;
+            }
+
+            foreach (var part in raw.Split(delimiters, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (_seen.Add(part))
+                {
+                    _ordered.Add(part);
+                }
+            }
+        }
+
+        public string[] ToArray() => _ordered.Count == 0 ? [] : _ordered.ToArray();
     }
 
     private static HonuaActorSessionOutcome Malformed(int httpStatus, string message) => new()
