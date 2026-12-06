@@ -56,20 +56,20 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         SceneGrpcDeliveryValidator.ValidateTileDelivery(delivery);
         _delivery = delivery;
         _client = client;
-        _options = CreateDerivedOptions(delivery, options: null);
+        _options = CreateDerivedOptions(delivery, source: null);
         _metadataOverride = metadataOverride;
     }
 
-    /// <inheritdoc />
+    /// <summary>Stable scene identifier bound from scene resolution.</summary>
     public string SceneId => _delivery.SceneId;
 
-    /// <inheritdoc />
+    /// <summary>Credential-free target URI selected by scene resolution.</summary>
     public Uri TargetUri => _delivery.TargetUri;
 
-    /// <inheritdoc />
+    /// <summary>Closed gRPC wire transport profile selected by scene resolution.</summary>
     public HonuaGrpcTransport TransportProfile => _delivery.TransportProfile;
 
-    /// <inheritdoc />
+    /// <summary>Fetches a single 3D tile payload for a node in the bound scene via <c>TileService.GetTile</c>.</summary>
     public async Task<HonuaSceneTile> GetTileAsync(
         string nodeId,
         CancellationToken cancellationToken = default)
@@ -106,7 +106,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Streams 3D tile payloads for the bound scene via <c>TileService.StreamTiles</c>.</summary>
     public async IAsyncEnumerable<HonuaSceneTile> StreamTilesAsync(
         HonuaSceneTileStreamRequest? request = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)

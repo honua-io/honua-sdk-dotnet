@@ -91,6 +91,9 @@ public sealed record HonuaSceneGrpcListResponse
 /// <summary>Discriminates the delivery transport advertised on a gRPC resolved scene endpoint.</summary>
 public enum HonuaSceneGrpcDeliveryKind
 {
+    /// <summary>No delivery transport specified.</summary>
+    None = 0,
+
     /// <summary>HTTP asset delivery with optional protected access-session acquisition affordance.</summary>
     Http = 1,
 
@@ -101,6 +104,9 @@ public enum HonuaSceneGrpcDeliveryKind
 /// <summary>Identifies the RPC streaming shape of an advertised gRPC scene operation.</summary>
 public enum HonuaSceneGrpcCallShape
 {
+    /// <summary>No RPC call shape specified.</summary>
+    None = 0,
+
     /// <summary>Single request, single response unary RPC.</summary>
     Unary = 1,
 

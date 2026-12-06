@@ -70,7 +70,7 @@ public sealed class HonuaSceneTileGrpcClientTests
     }
 
     [Fact]
-    public async Task StreamTilesAsync_StreamsTilesWithFiltersAndWrapsRpcFailure()
+    public async Task StreamTilesAsync_StreamsTilesWithFilters()
     {
         Proto.StreamTilesRequest? capturedRequest = null;
         var mockTileClient = new Mock<Proto.TileService.TileServiceClient>();
@@ -81,65 +81,13 @@ public sealed class HonuaSceneTileGrpcClientTests
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()))
             .Callback<Proto.StreamTilesRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
-            .Returns(CreateAsyncServerStreamingCall(
-            [
-                new Proto.Tile
-                {
-                    ContentType = Proto.TileContentType.Glb,
-                    Content = ByteString.CopyFrom([9, 8]),
-                    Node = new Proto.TileNode
-                    {
-                        NodeId = "lod1-a",
-                        Lod = 1,
-                        GeometricError = 4.0,
-                        BoundingVolume = new Proto.BoundingVolume
-                        {
-                            Box = new Proto.BoxVolume { Components = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
-                        },
-                    },
-                },
-                new Proto.Tile
-                {
-                    ContentType = Proto.TileContentType.Pnts,
-                    Content = ByteString.CopyFrom([7]),
-                    Node = new Proto.TileNode
-                    {
-                        NodeId = "lod2-b",
-                        Lod = 2,
-                        GeometricError = 1.5,
-                        BoundingVolume = new Proto.BoundingVolume
-                        {
-                            Region = new Proto.Extent3D
-                            {
-                                Extent = new Proto.Extent { Xmin = -2.7, Ymin = 0.3, Xmax = -2.6, Ymax = 0.4 },
-                                MinHeight = 0,
-                                MaxHeight = 100,
-                            },
-                        },
-                    },
-                },
-            ]));
+            .Returns(CreateAsyncServerStreamingCall(CreateSampleStreamTiles()));
 
         var delivery = CreateDelivery("downtown-buildings", HonuaGrpcTransport.GrpcWeb, new Uri("https://maps.example.test"));
         await using var client = new HonuaSceneTileGrpcClient(delivery, mockTileClient.Object, new Metadata());
 
         var tiles = new List<HonuaSceneTile>();
-        await foreach (var tile in client.StreamTilesAsync(new HonuaSceneTileStreamRequest
-        {
-            MinLod = 1,
-            MaxLod = 2,
-            MaxGeometricError = 5.0,
-            Extent = new HonuaSceneExtent3D
-            {
-                MinX = -157.9,
-                MinY = 21.2,
-                MaxX = -157.8,
-                MaxY = 21.3,
-                MinHeight = 0,
-                MaxHeight = 250,
-                SpatialReferenceWkid = 4326,
-            },
-        }))
+        await foreach (var tile in client.StreamTilesAsync(CreateSampleStreamRequest()))
         {
             tiles.Add(tile);
         }
@@ -153,6 +101,31 @@ public sealed class HonuaSceneTileGrpcClientTests
         Assert.Equal(12, tiles[0].Node.BoundingVolume?.Box?.Count);
         Assert.Equal(HonuaSceneTileContentType.Pnts, tiles[1].ContentType);
         Assert.Equal(100, tiles[1].Node.BoundingVolume?.Region?.MaxHeight);
+    }
+
+    [Fact]
+    public async Task StreamTilesAsync_WrapsRpcFailureWithFailureReceipt()
+    {
+        var mockTileClient = new Mock<Proto.TileService.TileServiceClient>();
+        mockTileClient
+            .Setup(c => c.StreamTiles(
+                It.IsAny<Proto.StreamTilesRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(CreateFailingServerStreamingCall(new RpcException(new Status(StatusCode.PermissionDenied, "denied"))));
+
+        var delivery = CreateDelivery("downtown-buildings", HonuaGrpcTransport.GrpcWeb, new Uri("https://maps.example.test"));
+        await using var client = new HonuaSceneTileGrpcClient(delivery, mockTileClient.Object, new Metadata());
+
+        var ex = await Assert.ThrowsAsync<HonuaGrpcException>(async () =>
+        {
+            await foreach (var _ in client.StreamTilesAsync())
+            {
+            }
+        });
+        Assert.Equal(StatusCode.PermissionDenied, ex.StatusCode);
+        Assert.NotNull(ex.FailureReceipt);
     }
 
     [Fact]
@@ -216,6 +189,77 @@ public sealed class HonuaSceneTileGrpcClientTests
             () => Status.DefaultSuccess,
             () => new Metadata(),
             static () => { });
+
+    private static IReadOnlyList<Proto.Tile> CreateSampleStreamTiles() =>
+    [
+        new Proto.Tile
+        {
+            ContentType = Proto.TileContentType.Glb,
+            Content = ByteString.CopyFrom([9, 8]),
+            Node = new Proto.TileNode
+            {
+                NodeId = "lod1-a",
+                Lod = 1,
+                GeometricError = 4.0,
+                BoundingVolume = new Proto.BoundingVolume
+                {
+                    Box = new Proto.BoxVolume { Components = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+                },
+            },
+        },
+        new Proto.Tile
+        {
+            ContentType = Proto.TileContentType.Pnts,
+            Content = ByteString.CopyFrom([7]),
+            Node = new Proto.TileNode
+            {
+                NodeId = "lod2-b",
+                Lod = 2,
+                GeometricError = 1.5,
+                BoundingVolume = new Proto.BoundingVolume
+                {
+                    Region = new Proto.Extent3D
+                    {
+                        Extent = new Proto.Extent { Xmin = -2.7, Ymin = 0.3, Xmax = -2.6, Ymax = 0.4 },
+                        MinHeight = 0,
+                        MaxHeight = 100,
+                    },
+                },
+            },
+        },
+    ];
+
+    private static HonuaSceneTileStreamRequest CreateSampleStreamRequest() => new()
+    {
+        MinLod = 1,
+        MaxLod = 2,
+        MaxGeometricError = 5.0,
+        Extent = new HonuaSceneExtent3D
+        {
+            MinX = -157.9,
+            MinY = 21.2,
+            MaxX = -157.8,
+            MaxY = 21.3,
+            MinHeight = 0,
+            MaxHeight = 250,
+            SpatialReferenceWkid = 4326,
+        },
+    };
+
+    private static AsyncServerStreamingCall<Proto.Tile> CreateFailingServerStreamingCall(RpcException exception)
+        => new(
+            new FailingAsyncStreamReader<Proto.Tile>(exception),
+            Task.FromResult(new Metadata()),
+            () => exception.Status,
+            () => new Metadata(),
+            static () => { });
+
+    private sealed class FailingAsyncStreamReader<T>(RpcException exception) : IAsyncStreamReader<T>
+    {
+        public T Current => throw new InvalidOperationException();
+
+        public Task<bool> MoveNext(CancellationToken cancellationToken) => Task.FromException<bool>(exception);
+    }
 
     private sealed class TestAsyncStreamReader<T>(IReadOnlyList<T> items) : IAsyncStreamReader<T>
     {

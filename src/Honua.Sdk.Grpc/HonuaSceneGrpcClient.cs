@@ -80,7 +80,7 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         _tileClientFactory = tileClientFactory;
     }
 
-    /// <inheritdoc />
+    /// <summary>Lists 3D scenes from gRPC <c>SceneService.ListScenes</c> with independent serving format and content kind.</summary>
     public async Task<HonuaSceneGrpcListResponse> ListScenesAsync(
         HonuaSceneGrpcListRequest? request = null,
         CancellationToken cancellationToken = default)
@@ -105,7 +105,7 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Gets credential-free metadata for a single 3D scene from gRPC <c>SceneService.GetScene</c>.</summary>
     public async Task<HonuaSceneGrpcMetadata> GetSceneAsync(
         string sceneId,
         CancellationToken cancellationToken = default)
@@ -137,7 +137,7 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Resolves runtime endpoints and discriminated delivery transports from gRPC <c>SceneService.ResolveScene</c>.</summary>
     public async Task<HonuaSceneGrpcResolution> ResolveSceneAsync(
         string sceneId,
         CancellationToken cancellationToken = default)
@@ -164,13 +164,16 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Opens a bound gRPC <c>TileService</c> delivery client from a resolved <see cref="HonuaSceneGrpcTileDelivery"/>.</summary>
     public IHonuaSceneTileGrpcClient OpenTileDelivery(HonuaSceneGrpcTileDelivery delivery)
     {
         SceneGrpcDeliveryValidator.ValidateTileDelivery(delivery);
-        return _tileClientFactory is not null
-            ? _tileClientFactory(delivery, _options)
-            : new HonuaSceneTileGrpcClient(delivery, _options);
+        if (_tileClientFactory is not null)
+        {
+            return _tileClientFactory(delivery, _options);
+        }
+
+        return new HonuaSceneTileGrpcClient(delivery, _options);
     }
 
     /// <summary>Disposes the underlying gRPC channel when owned by this client.</summary>
