@@ -2,6 +2,57 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [7.0.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.4.0...dotnet-sdk-v7.0.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* FeatureQueryBase.ObjectIds and the obsolete QueryRelatedRecordsRequest aliases are removed.
+* remove committed certification evidence and ledger
+* target net11.0 only
+
+### refactor
+
+* remove legacy shims, ticket comments and param/returns doc tags ([96edb35](https://github.com/honua-io/honua-sdk-dotnet/commit/96edb351bbaa5ff06656b029d93e558c521fd59c))
+
+
+### build
+
+* target net11.0 only ([154ab31](https://github.com/honua-io/honua-sdk-dotnet/commit/154ab316964ef9df1eb393b15d653d1b3fda9ce8))
+
+
+### Features
+
+* **auth,geofencing:** add actor session roles and geofence DX facade with local monitor ([#697](https://github.com/honua-io/honua-sdk-dotnet/issues/697)) ([1b8c616](https://github.com/honua-io/honua-sdk-dotnet/commit/1b8c616c1ee7af572da586052239b508149d17c2)), closes [#656](https://github.com/honua-io/honua-sdk-dotnet/issues/656) [#696](https://github.com/honua-io/honua-sdk-dotnet/issues/696)
+* **field:** add algorithm-agile ML-DSA-65 and composite hybrid capture provenance ([#704](https://github.com/honua-io/honua-sdk-dotnet/issues/704)) ([cf5a125](https://github.com/honua-io/honua-sdk-dotnet/commit/cf5a1250364ec7136da834f9a5c64cc6eb2493ef))
+* **ogc,odata,wfs:** add OData v4, OGC API Maps, WFS-T transactions, and Wave 2.5 edge-case tests ([#678](https://github.com/honua-io/honua-sdk-dotnet/issues/678)) ([7fd26f3](https://github.com/honua-io/honua-sdk-dotnet/commit/7fd26f3ea56af7ef52cb8910ee4c91087b1984f3))
+* **scene,grpc:** consume canonical gRPC scene resolution and TileService delivery ([#312](https://github.com/honua-io/honua-sdk-dotnet/issues/312)) ([#703](https://github.com/honua-io/honua-sdk-dotnet/issues/703)) ([9c23867](https://github.com/honua-io/honua-sdk-dotnet/commit/9c2386703036df60d3d72d42ee7bb618975393fd))
+
+
+### Bug Fixes
+
+* **geoprocessing:** preserve declared coordinate frames in feature results ([#695](https://github.com/honua-io/honua-sdk-dotnet/issues/695)) ([a02e0ee](https://github.com/honua-io/honua-sdk-dotnet/commit/a02e0eef5a8b17a65636899ea8155aefbdefb87d))
+* **grpc:** accept responses up to the server's 16 MiB default ([#688](https://github.com/honua-io/honua-sdk-dotnet/issues/688)) ([5f76e2d](https://github.com/honua-io/honua-sdk-dotnet/commit/5f76e2d7a38db018e9972424451f1bd3644ee75b))
+* **grpc:** gRPC-Web transport, 16 MiB receive limit, truthful aggregate capabilities ([84024b9](https://github.com/honua-io/honua-sdk-dotnet/commit/84024b924d60d8de70f01218a81083aee3c04763))
+* **grpc:** keep attribute encoding within the function budget ([#693](https://github.com/honua-io/honua-sdk-dotnet/issues/693)) ([2ba750a](https://github.com/honua-io/honua-sdk-dotnet/commit/2ba750a7e2bba29f9694a32cc1b07408b3654a00))
+* **grpc:** own SDK-created gRPC-Web handlers and support cleartext gRPC-Web ([#687](https://github.com/honua-io/honua-sdk-dotnet/issues/687)) ([997fa47](https://github.com/honua-io/honua-sdk-dotnet/commit/997fa47ddab4e599beefe52b5ab953aa62f211b9))
+* **grpc:** reach HTTPS deployments over gRPC-Web ([#687](https://github.com/honua-io/honua-sdk-dotnet/issues/687)) ([fc39e33](https://github.com/honua-io/honua-sdk-dotnet/commit/fc39e33d010bef7cbdae3fa8d110b35aa70c7699))
+* **grpc:** read and write JSON field values ([#693](https://github.com/honua-io/honua-sdk-dotnet/issues/693)) ([836a51a](https://github.com/honua-io/honua-sdk-dotnet/commit/836a51ac1ef4cb395b3432aefd79eee0c1b9db85))
+* **grpc:** read and write JSON field values ([#693](https://github.com/honua-io/honua-sdk-dotnet/issues/693)) ([0bd68a1](https://github.com/honua-io/honua-sdk-dotnet/commit/0bd68a19b800a67f9903d462dd1a22036ab7c2c0))
+* **grpc:** split gateway facet check into filter and aggregate predicates ([#689](https://github.com/honua-io/honua-sdk-dotnet/issues/689)) ([3b28e65](https://github.com/honua-io/honua-sdk-dotnet/commit/3b28e6595f2d2be3969777f4a9625a187c580edc))
+* **grpc:** stop advertising statistics and group-by over gRPC ([#689](https://github.com/honua-io/honua-sdk-dotnet/issues/689)) ([875c64c](https://github.com/honua-io/honua-sdk-dotnet/commit/875c64c0416a626c445cb6ed1aadbd6f39b895eb))
+* **sdk,di,http,aot:** remediate P0/P1 audit findings, DI symmetry, bounded reads, and NativeAOT CI ([#677](https://github.com/honua-io/honua-sdk-dotnet/issues/677)) ([40a55b2](https://github.com/honua-io/honua-sdk-dotnet/commit/40a55b21d7e93b060600b82d448d9bf859881c5f))
+
+
+### Documentation
+
+* keep one-line summaries on public members and plain comments in tests ([d79197c](https://github.com/honua-io/honua-sdk-dotnet/commit/d79197c7d2c5e23fa2bdb9c0306215510df47886))
+
+
+### Miscellaneous
+
+* remove committed certification evidence and ledger ([01cd0af](https://github.com/honua-io/honua-sdk-dotnet/commit/01cd0af010fb6679659ee3448c497ce8fda6b95d))
+
 ## [6.4.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.3.0...dotnet-sdk-v6.4.0) (2026-12-03)
 
 
