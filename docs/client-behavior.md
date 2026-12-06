@@ -23,13 +23,13 @@ seconds, matching the .NET `HttpClient` default. The value must be greater than
 ```csharp
 builder.Services.AddHonuaGrpc(options =>
 {
-    options.BaseAddress = new Uri("http://localhost:8081"); // gRPC is h2c on 8081; an HTTPS URL uses gRPC-Web
+    options.BaseAddress = new Uri("http://localhost:18081"); // gRPC is h2c on 18081; an HTTPS URL uses gRPC-Web
     options.Timeout = TimeSpan.FromSeconds(30);
 });
 
 builder.Services.AddHonuaWfs(options =>
 {
-    options.BaseAddress = new Uri("http://localhost:8080");
+    options.BaseAddress = new Uri("http://localhost:18080");
     options.Timeout = TimeSpan.FromSeconds(30);
 });
 ```

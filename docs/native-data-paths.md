@@ -30,7 +30,7 @@ transport:
 | --- | --- |
 | `Automatic` (default) | gRPC-Web for `https` addresses, native gRPC for `http` addresses. |
 | `GrpcWeb` | gRPC-Web over HTTP/1.1 or later. Needed behind an edge that carries only gRPC-Web, which answers native gRPC with HTTP 426. |
-| `Native` | Native gRPC over HTTP/2, such as the server's HTTP/2 cleartext listener (port 8081 in Compose). |
+| `Native` | Native gRPC over HTTP/2, such as the server's HTTP/2 cleartext listener (port 18081 in the server quickstart). |
 
 The automatic choice follows the address scheme only; the SDK never switches transport after a
 failed call. The server accepts gRPC-Web on every endpoint, so `https` addresses work whether or

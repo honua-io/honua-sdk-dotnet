@@ -138,7 +138,7 @@ using Microsoft.Extensions.Hosting;
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddHonuaGrpc(options =>
 {
-    options.BaseAddress = new Uri("http://localhost:8081"); // gRPC is h2c on 8081
+    options.BaseAddress = new Uri("http://localhost:18081"); // gRPC is h2c on 18081
 });
 
 using var host = builder.Build();
