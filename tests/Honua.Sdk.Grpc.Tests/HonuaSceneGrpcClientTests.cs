@@ -69,7 +69,7 @@ public sealed class HonuaSceneGrpcClientTests
     }
 
     [Fact]
-    public async Task GetSceneAsync_MapsMetadataLinksAndWrapsRpcErrorsWithFailureReceipt()
+    public async Task GetSceneAsync_MapsMetadataAndLinks()
     {
         var mockClient = new Mock<Proto.SceneService.SceneServiceClient>();
         mockClient
@@ -78,29 +78,7 @@ public sealed class HonuaSceneGrpcClientTests
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(CreateAsyncUnaryCall(new Proto.GetSceneResponse
-            {
-                Scene = new Proto.SceneMetadata
-                {
-                    SceneId = "downtown-buildings",
-                    Title = "Downtown Buildings",
-                    Description = "CityGML footprints",
-                    ServingFormat = Proto.SceneServingFormat.ThreeDTiles,
-                    ContentKind = Proto.SceneContentKind.Building,
-                    Edition = "pro",
-                    Auth = new Proto.SceneAuthRequirement { RequiresAuthentication = false },
-                    Links =
-                    {
-                        new Proto.SceneLink
-                        {
-                            Rel = "self",
-                            Href = "https://maps.example.test/api/scenes/downtown-buildings",
-                            MediaType = "application/json",
-                            Title = "Scene metadata",
-                        },
-                    },
-                },
-            }));
+            .Returns(CreateAsyncUnaryCall(CreateSampleGetSceneResponse()));
 
         var client = new HonuaSceneGrpcClient(mockClient.Object, new Metadata());
         var scene = await client.GetSceneAsync("downtown-buildings");
@@ -111,9 +89,11 @@ public sealed class HonuaSceneGrpcClientTests
         Assert.Equal("buildings", scene.ContentKind);
         Assert.Equal("pro", scene.Edition);
         Assert.Equal(new Uri("https://maps.example.test/api/scenes/downtown-buildings"), Assert.Single(scene.Links).Href);
+    }
 
-        await Assert.ThrowsAsync<ArgumentException>(() => client.GetSceneAsync("  "));
-
+    [Fact]
+    public async Task GetSceneAsync_RejectsBlankSceneIdAndWrapsRpcError()
+    {
         var failingMock = new Mock<Proto.SceneService.SceneServiceClient>();
         failingMock
             .Setup(c => c.GetSceneAsync(
@@ -122,9 +102,11 @@ public sealed class HonuaSceneGrpcClientTests
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()))
             .Throws(new RpcException(new Status(StatusCode.PermissionDenied, "denied")));
-        var failingClient = new HonuaSceneGrpcClient(failingMock.Object, new Metadata());
+        var client = new HonuaSceneGrpcClient(failingMock.Object, new Metadata());
 
-        var ex = await Assert.ThrowsAsync<HonuaGrpcException>(() => failingClient.GetSceneAsync("protected"));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetSceneAsync("  "));
+
+        var ex = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.GetSceneAsync("protected"));
         Assert.Equal(StatusCode.PermissionDenied, ex.StatusCode);
         Assert.NotNull(ex.FailureReceipt);
     }
@@ -305,6 +287,30 @@ public sealed class HonuaSceneGrpcClientTests
 
     private static AsyncUnaryCall<T> CreateAsyncUnaryCall<T>(T response) =>
         new(Task.FromResult(response), Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => new Metadata(), static () => { });
+
+    private static Proto.GetSceneResponse CreateSampleGetSceneResponse() => new()
+    {
+        Scene = new Proto.SceneMetadata
+        {
+            SceneId = "downtown-buildings",
+            Title = "Downtown Buildings",
+            Description = "CityGML footprints",
+            ServingFormat = Proto.SceneServingFormat.ThreeDTiles,
+            ContentKind = Proto.SceneContentKind.Building,
+            Edition = "pro",
+            Auth = new Proto.SceneAuthRequirement { RequiresAuthentication = false },
+            Links =
+            {
+                new Proto.SceneLink
+                {
+                    Rel = "self",
+                    Href = "https://maps.example.test/api/scenes/downtown-buildings",
+                    MediaType = "application/json",
+                    Title = "Scene metadata",
+                },
+            },
+        },
+    };
 
     private static Proto.ListScenesResponse CreateSampleListResponse() => new()
     {

@@ -111,24 +111,16 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         HonuaSceneTileStreamRequest? request = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        AsyncServerStreamingCall<Proto.Tile>? call = null;
-        try
-        {
-            var metadata = await BuildMetadataAsync("StreamTiles", cancellationToken).ConfigureAwait(false);
-            call = _client.StreamTiles(
-                SceneGrpcProtoConverter.ToProtoStreamTilesRequest(_delivery.SceneId, request),
-                metadata,
-                deadline: CreateDeadline(),
-                cancellationToken: cancellationToken);
+        var metadata = await BuildMetadataAsync("StreamTiles", cancellationToken).ConfigureAwait(false);
+        using var call = _client.StreamTiles(
+            SceneGrpcProtoConverter.ToProtoStreamTilesRequest(_delivery.SceneId, request),
+            metadata,
+            deadline: CreateDeadline(),
+            cancellationToken: cancellationToken);
 
-            while (await MoveNextTileAsync(call, cancellationToken).ConfigureAwait(false))
-            {
-                yield return SceneGrpcProtoConverter.FromProtoTile(call.ResponseStream.Current);
-            }
-        }
-        finally
+        while (await MoveNextTileAsync(call, cancellationToken).ConfigureAwait(false))
         {
-            call?.Dispose();
+            yield return SceneGrpcProtoConverter.FromProtoTile(call.ResponseStream.Current);
         }
     }
 

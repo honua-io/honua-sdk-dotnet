@@ -122,6 +122,7 @@ public sealed class HonuaSceneTileGrpcClientTests
         {
             await foreach (var _ in client.StreamTilesAsync())
             {
+                Assert.Fail("Expected RPC failure before receiving a tile.");
             }
         });
         Assert.Equal(StatusCode.PermissionDenied, ex.StatusCode);
