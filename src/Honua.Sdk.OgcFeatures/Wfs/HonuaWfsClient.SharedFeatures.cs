@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
 
@@ -217,7 +218,7 @@ public sealed partial class HonuaWfsClient
             MinY = lower.Y,
             MaxX = upper.X,
             MaxY = upper.Y,
-            Crs = "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
+            Crs = LatitudeFirstGeographicCrs.Crs84Uri,
         };
     }
 
@@ -247,11 +248,11 @@ public sealed partial class HonuaWfsClient
                     MinY = request.Bbox.MinY,
                     MaxX = request.Bbox.MaxX,
                     MaxY = request.Bbox.MaxY,
-                    Crs = request.Bbox.Crs
+                    Crs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.Bbox.Crs)
                 },
             ResourceId = BuildResourceId(request),
             PropertyName = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
-            SrsName = request.OutputCrs,
+            SrsName = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.OutputCrs),
         };
     }
 
