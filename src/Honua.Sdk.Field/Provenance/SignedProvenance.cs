@@ -3,8 +3,12 @@
 
 namespace Honua.Sdk.Field.Provenance;
 
-/// <summary>A capture provenance manifest paired with its Base64 Ed25519 signature.</summary>
-public sealed record SignedProvenance(CaptureProvenance Manifest, string SignatureBase64);
+/// <summary>A capture provenance manifest paired with its Base64 signature and signature algorithm.</summary>
+public sealed record SignedProvenance(CaptureProvenance Manifest, string SignatureBase64)
+{
+    /// <summary>Signature algorithm used to produce the manifest signature.</summary>
+    public ProvenanceSignatureAlgorithm Algorithm { get; init; } = ProvenanceSignatureAlgorithm.Ed25519;
+}
 
 /// <summary>Outcome of verifying a signed capture provenance manifest.</summary>
 public enum ProvenanceStatus
@@ -20,6 +24,9 @@ public enum ProvenanceStatus
 
     /// <summary>Manifest or signature encoding is structurally unusable.</summary>
     Malformed,
+
+    /// <summary>Signature algorithm is not permitted by the verifier's algorithm policy.</summary>
+    AlgorithmNotAllowed,
 }
 
 /// <summary>Result of verifying a signed capture provenance manifest.</summary>
