@@ -11,6 +11,8 @@ internal sealed class HonuaSharedGrpcChannel : IDisposable, IAsyncDisposable
 {
     internal const string FeatureServiceName = "geospatial.v1.FeatureService";
     internal const string ProcessServiceName = "geospatial.v1.ProcessService";
+    internal const string SceneServiceName = "geospatial.v1.SceneService";
+    internal const string TileServiceName = "geospatial.v1.TileService";
 
     internal static readonly IReadOnlyList<string> RetryableFeatureMethods =
     [
@@ -32,10 +34,23 @@ internal sealed class HonuaSharedGrpcChannel : IDisposable, IAsyncDisposable
         "GetJobResult",
     ];
 
+    internal static readonly IReadOnlyList<string> RetryableSceneMethods =
+    [
+        "ListScenes",
+        "GetScene",
+        "ResolveScene",
+    ];
+
+    internal static readonly IReadOnlyList<string> RetryableTileMethods =
+    [
+        "GetTile",
+    ];
+
     private static readonly (string ServiceName, IReadOnlyList<string> Methods)[] RetryableServiceMethods =
     [
         (FeatureServiceName, RetryableFeatureMethods),
         (ProcessServiceName, RetryableProcessMethods),
+        (SceneServiceName, RetryableSceneMethods),
     ];
 
     public HonuaSharedGrpcChannel(IOptions<HonuaGrpcClientOptions> options)

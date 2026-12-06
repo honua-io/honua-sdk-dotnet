@@ -864,6 +864,34 @@ class SdkCertificationTests(unittest.TestCase):
                              MODULE._certification_request_url({"surface": "admin", "client": "Honua.Sdk.Admin.Geocoding.IHonuaGeocodingClient",
                                                                 "operation": method}, identity))
 
+    def test_canonical_scene_http_and_grpc_request_urls(self):
+        identity = {
+            "baseUrl": "https://candidate.test/",
+            "grpcBaseUrl": "https://candidate.test:8443/",
+            "serviceId": "places",
+            "layerId": "0",
+            "collectionId": "0",
+            "operationTargets": {"sceneId": "campus-3d"},
+        }
+        cases = [
+            ("abstractions", "Honua.Sdk.Abstractions.Scenes.IHonuaSceneClient", "ListSceneCatalogAsync",
+             "https://candidate.test/api/scenes"),
+            ("abstractions", "Honua.Sdk.Abstractions.Scenes.IHonuaSceneClient", "GetSceneCatalogAsync",
+             "https://candidate.test/api/scenes/campus-3d"),
+            ("abstractions", "Honua.Sdk.Abstractions.Scenes.IHonuaSceneClient", "ResolveSceneCatalogAsync",
+             "https://candidate.test/api/scenes/campus-3d/resolve"),
+            ("grpc", "Honua.Sdk.Grpc.IHonuaSceneGrpcClient", "ResolveSceneAsync",
+             "https://candidate.test:8443/geospatial.v1.SceneService/ResolveScene"),
+            ("grpc", "Honua.Sdk.Grpc.IHonuaSceneTileGrpcClient", "GetTileAsync",
+             "https://candidate.test:8443/geospatial.v1.TileService/GetTile"),
+            ("grpc", "Honua.Sdk.Grpc.IHonuaSceneTileGrpcClient", "StreamTilesAsync",
+             "https://candidate.test:8443/geospatial.v1.TileService/StreamTiles"),
+        ]
+        for surface, client, method, expected in cases:
+            with self.subTest(client=client, method=method):
+                self.assertEqual(expected, MODULE._certification_request_url(
+                    {"surface": surface, "client": client, "operation": method}, identity))
+
     def test_unproved_abstractions_families_have_no_request_url(self):
         identity = {
             "baseUrl": "https://candidate.test/root/",

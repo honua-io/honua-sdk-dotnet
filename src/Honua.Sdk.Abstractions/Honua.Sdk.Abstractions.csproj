@@ -31,6 +31,7 @@
     <InternalsVisibleTo Include="Honua.Sdk.Coverages" />
     <InternalsVisibleTo Include="Honua.Sdk.Field" />
     <InternalsVisibleTo Include="Honua.Sdk.GeoServices" />
+    <InternalsVisibleTo Include="Honua.Sdk.Grpc" />
     <InternalsVisibleTo Include="Honua.Sdk.Offline" />
     <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures" />
     <InternalsVisibleTo Include="Honua.Sdk.Processes" />

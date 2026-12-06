@@ -109,10 +109,30 @@ ProcessService proto methods. Current Honua Server deployments may return
 support lands; use `SubmitJobAsync`, `GetJobAsync`, `GetJobResultAsync`, and
 `CancelJobAsync` for current server contract coverage.
 
-DI-resolved `IHonuaGrpcClient` and `IHonuaProcessGrpcClient` instances are
-container-owned. Let the service provider dispose the underlying channel at
-shutdown; manually constructed concrete clients remain responsible for their
-own disposal.
+DI-resolved `IHonuaGrpcClient`, `IHonuaProcessGrpcClient`, and
+`IHonuaSceneGrpcClient` instances are container-owned. Let the service provider
+dispose the underlying channel at shutdown; manually constructed concrete
+clients and opened `IHonuaSceneTileGrpcClient` deliveries remain responsible
+for their own disposal.
+
+### Canonical 3D Scene discovery and `TileService` delivery
+
+Hosts can resolve `IHonuaSceneGrpcClient` to list, inspect, and resolve 3D
+scenes over `geospatial.v1.SceneService` and open a bound
+`IHonuaSceneTileGrpcClient` strictly from the server-authored
+`HonuaSceneGrpcTileDelivery` returned by `ResolveSceneAsync`:
+
+```csharp
+var scenes = provider.GetRequiredService<IHonuaSceneGrpcClient>();
+var resolution = await scenes.ResolveSceneAsync("downtown-buildings", cancellationToken);
+
+var tileEndpoint = resolution.SelectGrpcTileEndpoint("3d-tiles");
+if (tileEndpoint?.GrpcTile is { } delivery)
+{
+    await using var tiles = scenes.OpenTileDelivery(delivery);
+    var rootTile = await tiles.GetTileAsync("root", cancellationToken);
+}
+```
 
 ## Documentation
 

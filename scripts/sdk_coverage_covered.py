@@ -143,7 +143,7 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
     {
         "key": 'scene.catalog',
         "status": 'covered',
-        "entrypoints": ['Honua.Sdk.Scenes.HonuaSceneClient.ListScenesAsync'],
+        "entrypoints": ['Honua.Sdk.Scenes.HonuaSceneClient.ListScenesAsync', 'Honua.Sdk.Scenes.HonuaSceneClient.ListSceneCatalogAsync', 'Honua.Sdk.Scenes.HonuaSceneClient.ResolveSceneCatalogAsync', 'Honua.Sdk.Grpc.IHonuaSceneGrpcClient'],
     },
     {
         "key": 'serve.geoservices-featureserver',
@@ -178,7 +178,7 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
     {
         "key": 'serve.grpc',
         "status": 'covered',
-        "entrypoints": ['Honua.Sdk.Grpc.IHonuaGrpcClient', 'Honua.Sdk.Grpc.IHonuaGrpcFeatureClient', 'Honua.Sdk.Grpc.IFeatureReplicaPageClient', 'Honua.Sdk.Grpc.IHonuaProcessGrpcClient'],
+        "entrypoints": ['Honua.Sdk.Grpc.IHonuaGrpcClient', 'Honua.Sdk.Grpc.IHonuaGrpcFeatureClient', 'Honua.Sdk.Grpc.IFeatureReplicaPageClient', 'Honua.Sdk.Grpc.IHonuaProcessGrpcClient', 'Honua.Sdk.Grpc.IHonuaSceneGrpcClient', 'Honua.Sdk.Grpc.IHonuaSceneTileGrpcClient'],
     },
     {
         "key": 'serve.ogc-api-coverages',
