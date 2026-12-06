@@ -371,8 +371,19 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<ApiResponse<TResponse>> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var content = JsonContent.Create(requestBody, requestTypeInfo);
-        using var response = await _http.PutAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Put, CreateRequestUri(url))
+        {
+            Content = JsonContent.Create(requestBody, requestTypeInfo)
+        };
+        return await SendEnvelopeAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<TResponse?> SendEnvelopeAsync<TResponse>(
+        HttpRequestMessage request,
+        JsonTypeInfo<ApiResponse<TResponse>> responseTypeInfo,
+        CancellationToken cancellationToken)
+    {
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);

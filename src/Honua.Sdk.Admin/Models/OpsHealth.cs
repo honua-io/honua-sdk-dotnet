@@ -356,6 +356,10 @@ public sealed record OpsDatabaseHealth
     [JsonPropertyName("cacheHitRatio")]
     public double CacheHitRatio { get; init; }
 
+    /// <summary>Buffer cache lookups behind the hit ratio.</summary>
+    [JsonPropertyName("cacheLookups")]
+    public long CacheLookups { get; init; }
+
     /// <summary>Database query error rate.</summary>
     [JsonPropertyName("errorRate")]
     public double ErrorRate { get; init; }

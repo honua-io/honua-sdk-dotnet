@@ -56,6 +56,14 @@ public sealed record OpsFindingResponse
     [JsonPropertyName("detectedAt")]
     public DateTimeOffset DetectedAt { get; init; }
 
+    /// <summary>Timestamp when an operator acknowledged the finding, or null when unacknowledged.</summary>
+    [JsonPropertyName("acknowledgedAt")]
+    public DateTimeOffset? AcknowledgedAt { get; init; }
+
+    /// <summary>Operator who acknowledged the finding, or null when unacknowledged.</summary>
+    [JsonPropertyName("acknowledgedBy")]
+    public string? AcknowledgedBy { get; init; }
+
     /// <summary>Structured subject identifiers associated with the finding.</summary>
     [JsonPropertyName("subject")]
     public OpsFindingSubject? Subject { get; init; }
@@ -207,22 +215,6 @@ public sealed record OpsAutonomyPolicyResponse
     /// <summary>Historical proposal and auto-apply outcomes for this rule.</summary>
     [JsonPropertyName("trackRecord")]
     public OpsAutonomyTrackRecord TrackRecord { get; init; } = new();
-
-    /// <summary>Prior mode before an update, when returned by the server.</summary>
-    [JsonPropertyName("previousMode")]
-    public string? PreviousMode { get; init; }
-
-    /// <summary>Audit entry identifier recording the policy change, when returned.</summary>
-    [JsonPropertyName("auditEntryId")]
-    public string? AuditEntryId { get; init; }
-
-    /// <summary>Hash of the audit entry recording the policy change, when returned.</summary>
-    [JsonPropertyName("auditEntryHash")]
-    public string? AuditEntryHash { get; init; }
-
-    /// <summary>Whether the audit chain verified cleanly, when returned.</summary>
-    [JsonPropertyName("auditChainVerified")]
-    public bool? AuditChainVerified { get; init; }
 }
 
 /// <summary>Historical proposal and automated action counters for an autonomy rule.</summary>

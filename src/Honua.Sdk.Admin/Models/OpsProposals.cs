@@ -1,7 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
@@ -97,10 +96,6 @@ public sealed record OpsProposalDetailResponse : OpsProposalBase
     [JsonPropertyName("planHash")]
     public string? PlanHash { get; init; }
 
-    /// <summary>Sealed plan hash field emitted by earlier server revisions.</summary>
-    [JsonPropertyName("sealedPlanHash")]
-    public string? SealedPlanHash { get; init; }
-
     /// <summary>Initiation source classification.</summary>
     [JsonPropertyName("initiation")]
     public string Initiation { get; init; } = string.Empty;
@@ -125,9 +120,9 @@ public sealed record OpsProposalDetailResponse : OpsProposalBase
     [JsonPropertyName("dryRun")]
     public IReadOnlyList<string> DryRun { get; init; } = [];
 
-    /// <summary>Redacted execution payload returned as a JSON string or element.</summary>
+    /// <summary>Redacted execution payload as JSON text.</summary>
     [JsonPropertyName("executionPayload")]
-    public JsonElement? ExecutionPayload { get; init; }
+    public string? ExecutionPayload { get; init; }
 
     /// <summary>Blocking reasons preventing approval or execution.</summary>
     [JsonPropertyName("blockingReasons")]

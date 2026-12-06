@@ -286,7 +286,16 @@ var layer = await admin.PublishLayerAsync(connectionId, new PublishLayerRequest
 }, cancellationToken);
 ```
 
-The server validates storage modes and capability combinations. Catalog discovery
+The server validates storage modes and capability combinations. A large table is
+published by a background job: `PublishLayerAsync` polls it (`PollOptions` sets the
+interval and timeout), returns the published layer when it completes and throws
+`HonuaAdminOperationException` when it fails or is cancelled. `GetLayerPublishJobAsync`
+reads a job's progress. The returned `LayerId` (`StorageLayerId`) addresses the
+layer on the admin layer routes and is its OGC API Features collection id;
+`ServiceLayerIndex` addresses it within its service for gRPC, FeatureServer and
+`UpdateLayerMetadataAsync`.
+
+Catalog discovery
 uses service and FeatureServer routes by default; groups, saved source descriptors
 and metadata-only filters require the legacy metadata-resource API and propagate
 server errors when unsupported.
@@ -294,10 +303,15 @@ server errors when unsupported.
 ### Managing API keys
 
 Use `IHonuaAdminApiKeysClient` (registered by `AddHonuaAdmin`) to list key metadata,
-create a key, or revoke it by ID. Creation accepts permission grants, an optional
-expiration, and optional referrer/IP restrictions. `CreateApiKeyAsync` returns
-`AdminApiKeySecretResponse.Key` once; store it securely and keep it out of logs.
-List and revoke responses contain metadata only.
+create, rotate or revoke a key, replace its referrer/IP restrictions
+(`UpdateApiKeyRestrictionsAsync`) and read the permissions the server applies
+(`GetApiKeyEffectivePermissionsAsync`). Creation accepts permission grants, a kind
+(`AdminApiKeyKinds.Standard` or `AdminApiKeyKinds.Agent`), an optional expiration,
+and optional referrer/IP restrictions. `CreateApiKeyAsync` and `RotateApiKeyAsync`
+return `AdminApiKeySecretResponse.Key` once; store it securely and keep it out of
+logs. Other responses contain metadata only, including the key's `Kind`. Failures
+throw `HonuaAdminApiException`, whose `StatusCode` tells a refused call (403) from an
+unavailable server (503).
 
 ```csharp
 var created = await apiKeys.CreateApiKeyAsync(new CreateAdminApiKeyRequest

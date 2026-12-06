@@ -14,6 +14,16 @@ public interface IHonuaAdminApiKeysClient
     /// <summary>Creates an API key and returns its secret once.</summary>
     Task<AdminApiKeySecretResponse> CreateApiKeyAsync(CreateAdminApiKeyRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Rotates an API key and returns its new secret once.</summary>
+    Task<AdminApiKeySecretResponse> RotateApiKeyAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>Revokes an API key.</summary>
     Task<AdminApiKeyResponse> RevokeApiKeyAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces an API key's referrer and IP restrictions; an omitted or empty list clears that restriction.</summary>
+    Task<AdminApiKeyResponse> UpdateApiKeyRestrictionsAsync(
+        Guid id, UpdateAdminApiKeyRestrictionsRequest restrictions, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets the kind, permissions and authentication state the server applies to an API key.</summary>
+    Task<AdminApiKeyEffectivePermissionsResponse> GetApiKeyEffectivePermissionsAsync(Guid id, CancellationToken cancellationToken = default);
 }

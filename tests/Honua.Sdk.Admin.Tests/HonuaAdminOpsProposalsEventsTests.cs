@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
-using System.Text.Json;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
@@ -38,7 +37,7 @@ public sealed class HonuaAdminOpsProposalsEventsTests
         Assert.Equal("sha256:plan123", detail.PlanHash);
         Assert.Equal(3, detail.Version);
         Assert.Equal("exec-99", detail.ExecutionOperationId);
-        Assert.Equal(JsonValueKind.String, detail.ExecutionPayload?.ValueKind);
+        Assert.False(string.IsNullOrEmpty(detail.ExecutionPayload));
     }
 
     [Fact]
