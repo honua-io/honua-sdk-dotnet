@@ -483,7 +483,7 @@ public sealed class HonuaGeofenceEvaluator
            geometry.TryGetProperty("type", out var type) &&
            type.ValueKind == JsonValueKind.String;
 
-    private static NtsGeometry ProjectForAnalysis(
+    internal static NtsGeometry ProjectForAnalysis(
         NtsGeometry geometry,
         PlanarGeometryAnalysisOptions? options)
     {
@@ -505,7 +505,7 @@ public sealed class HonuaGeofenceEvaluator
         return transformer.Transform(geometry, source, target);
     }
 
-    private static void EnsureCompatibleKnownSrids(
+    internal static void EnsureCompatibleKnownSrids(
         NtsGeometry first,
         NtsGeometry second,
         PlanarGeometryAnalysisOptions? options)
@@ -522,13 +522,11 @@ public sealed class HonuaGeofenceEvaluator
             $"Geometry SRIDs differ ({first.SRID} and {second.SRID}); supply an analysis spatial reference.");
     }
 
-    private static void EnsureMeasurementCoordinatePolicy(
+    internal static void EnsurePlanarMeasurementAllowed(
         NtsGeometry geometry,
-        PlanarGeometryAnalysisOptions? options,
-        bool requirePlanarMeasurement)
+        PlanarGeometryAnalysisOptions? options)
     {
-        if (!requirePlanarMeasurement ||
-            options?.AnalysisSpatialReference is not null ||
+        if (options?.AnalysisSpatialReference is not null ||
             options?.AllowGeographicMeasurements == true)
         {
             return;
@@ -539,6 +537,17 @@ public sealed class HonuaGeofenceEvaluator
         {
             throw new InvalidOperationException(
                 "Planar geofence distances on EPSG:4326 coordinates are disabled by default; supply AnalysisSpatialReference for projection or set AllowGeographicMeasurements.");
+        }
+    }
+
+    private static void EnsureMeasurementCoordinatePolicy(
+        NtsGeometry geometry,
+        PlanarGeometryAnalysisOptions? options,
+        bool requirePlanarMeasurement)
+    {
+        if (requirePlanarMeasurement)
+        {
+            EnsurePlanarMeasurementAllowed(geometry, options);
         }
     }
 
@@ -580,7 +589,7 @@ public sealed class HonuaGeofenceEvaluator
         return first.Identifier.Equals(second.Identifier, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void EnsureNotEmpty(NtsGeometry geometry, string parameterName)
+    internal static void EnsureNotEmpty(NtsGeometry geometry, string parameterName)
     {
         if (geometry.IsEmpty)
         {
@@ -588,7 +597,7 @@ public sealed class HonuaGeofenceEvaluator
         }
     }
 
-    private static void EnsureFinite(double value, string parameterName)
+    internal static void EnsureFinite(double value, string parameterName)
     {
         if (double.IsNaN(value) || double.IsInfinity(value))
         {

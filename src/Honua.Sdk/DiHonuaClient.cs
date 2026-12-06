@@ -17,6 +17,7 @@ using Honua.Sdk.ConsoleShare;
 using Honua.Sdk.Coverages;
 using Honua.Sdk.Coverages.Terrain;
 using Honua.Sdk.Coverages.Wcs;
+using Honua.Sdk.Geofencing;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.ImageServer;
 using Honua.Sdk.GeoServices.MapServer;
@@ -111,6 +112,8 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
     public IHonuaStudioReportsClient Studio => ResolveRequired<IHonuaStudioReportsClient>("UseStudio / AddStudio");
 
     public IHonuaConsoleShareClient ConsoleShare => ResolveRequired<IHonuaConsoleShareClient>("UseConsoleShare / AddConsoleShare");
+
+    public HonuaGeofenceClient Geofencing => new(Admin);
 
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
         => Sources.Layer(serviceId, layerId, protocol);
