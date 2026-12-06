@@ -22,14 +22,10 @@ public interface IHonuaAdminLayersClient
         => throw new NotSupportedException(
             "Use HonuaAdminClient to read one page of published layers.");
 
-    /// <summary>
-    /// Publishes a PostGIS table as a layer, waiting for the background job when the server queues a large table.
-    /// </summary>
+    /// <summary>Publishes a PostGIS table as a layer, waiting for the background job when the server queues a large table.</summary>
     Task<PublishedLayerSummary> PublishLayerAsync(string connectionId, PublishLayerRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Gets the progress and outcome of a background layer publish job.
-    /// </summary>
+    /// <summary>Gets the progress and outcome of a background layer publish job.</summary>
     Task<LayerPublishJobStatus> GetLayerPublishJobAsync(string connectionId, string jobId, CancellationToken cancellationToken = default);
 
     /// <summary>
