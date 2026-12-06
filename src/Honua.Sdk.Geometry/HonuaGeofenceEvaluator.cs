@@ -431,7 +431,10 @@ public sealed class HonuaGeofenceEvaluator
 
         var requiresPlanarMeasurement = definition.BufferDistance > 0 || definition.ProximityDistance > 0;
         var activeGeometry = ProjectForAnalysis(definition.Geometry, options);
-        EnsureMeasurementCoordinatePolicy(activeGeometry, options, requiresPlanarMeasurement);
+        if (requiresPlanarMeasurement)
+        {
+            EnsurePlanarMeasurementAllowed(activeGeometry, options);
+        }
 
         if (definition.BufferDistance > 0)
         {
@@ -537,17 +540,6 @@ public sealed class HonuaGeofenceEvaluator
         {
             throw new InvalidOperationException(
                 "Planar geofence distances on EPSG:4326 coordinates are disabled by default; supply AnalysisSpatialReference for projection or set AllowGeographicMeasurements.");
-        }
-    }
-
-    private static void EnsureMeasurementCoordinatePolicy(
-        NtsGeometry geometry,
-        PlanarGeometryAnalysisOptions? options,
-        bool requirePlanarMeasurement)
-    {
-        if (requirePlanarMeasurement)
-        {
-            EnsurePlanarMeasurementAllowed(geometry, options);
         }
     }
 
