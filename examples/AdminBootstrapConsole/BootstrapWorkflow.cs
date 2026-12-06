@@ -258,13 +258,16 @@ public sealed class BootstrapWorkflow(
     {
         await WriteStepHeaderAsync(output, "Verify");
 
+        var serviceLayerIndex = layer.ServiceLayerIndex
+            ?? throw new BootstrapConfigurationException(
+                $"The server did not report a service layer index for layer '{layer.LayerName}'; gRPC queries address layers by it.");
         await output.WriteLineAsync(
-            $"Querying service '{layer.ServiceName}', layerId={layer.LayerId}, fields: {string.Join(", ", verificationFields)}.", cancellationToken);
+            $"Querying service '{layer.ServiceName}', serviceLayerIndex={serviceLayerIndex}, fields: {string.Join(", ", verificationFields)}.", cancellationToken);
 
         var response = await _grpcClient.QueryFeaturesAsync(new QueryFeaturesRequest
         {
             ServiceId = layer.ServiceName,
-            LayerId = layer.LayerId,
+            LayerId = serviceLayerIndex,
             Where = "1=1",
             Fields = verificationFields,
             IncludeGeometry = false,

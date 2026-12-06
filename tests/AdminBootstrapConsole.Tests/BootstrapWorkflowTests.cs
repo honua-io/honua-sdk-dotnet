@@ -123,7 +123,7 @@ public sealed class BootstrapWorkflowTests
             .Setup(client => client.QueryFeaturesAsync(
                 It.Is<QueryFeaturesRequest>(request =>
                     request.ServiceId == options.ServiceName &&
-                    request.LayerId == layer.LayerId &&
+                    request.LayerId == layer.ServiceLayerIndex &&
                     request.Where == "1=1" &&
                     !request.IncludeGeometry &&
                     request.Limit == 3 &&
@@ -384,6 +384,7 @@ public sealed class BootstrapWorkflowTests
         return new PublishedLayerSummary
         {
             LayerId = 42,
+            ServiceLayerIndex = 0,
             LayerName = options.LayerName,
             Schema = options.Schema,
             Table = options.Table,

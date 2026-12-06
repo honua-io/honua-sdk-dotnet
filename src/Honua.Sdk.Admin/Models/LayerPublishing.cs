@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
@@ -102,6 +103,10 @@ public sealed record PublishLayerRequest
     /// </summary>
     [JsonPropertyName("enabled")]
     public bool Enabled { get; init; } = true;
+
+    /// <summary>Polling interval and timeout when the server queues the publish as a background job.</summary>
+    [JsonIgnore]
+    public DatasetJobPollOptions? PollOptions { get; init; }
 }
 
 /// <summary>
@@ -109,9 +114,7 @@ public sealed record PublishLayerRequest
 /// </summary>
 public sealed class PublishedLayerSummary
 {
-    /// <summary>
-    /// Layer identifier.
-    /// </summary>
+    /// <summary>Storage layer identifier, used by the admin layer routes; protocol clients address the layer by <see cref="ServiceLayerIndex"/>.</summary>
     [JsonPropertyName("layerId")]
     public int LayerId { get; init; }
 
@@ -122,6 +125,10 @@ public sealed class PublishedLayerSummary
         get => LayerId;
         init => LayerId = value;
     }
+
+    /// <summary>The layer's index within its service, counted from 0; gRPC, FeatureServer and layer metadata routes address the layer by it.</summary>
+    [JsonPropertyName("serviceLayerIndex")]
+    public int? ServiceLayerIndex { get; init; }
 
     /// <summary>
     /// Layer display name.
@@ -194,4 +201,77 @@ public sealed record LayerEnabledRequest
     /// </summary>
     [JsonPropertyName("enabled")]
     public required bool Enabled { get; init; }
+}
+
+/// <summary>A layer publish the server queued as a background job because the table is large.</summary>
+public sealed record LayerPublishAcceptedJob
+{
+    /// <summary>Background job identifier.</summary>
+    [JsonPropertyName("jobId")]
+    public required string JobId { get; init; }
+
+    /// <summary>Server-relative URL of the job status.</summary>
+    [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "The publish job JSON contract represents status URLs as relative strings.")]
+    [JsonPropertyName("statusUrl")]
+    public string? StatusUrl { get; init; }
+
+    /// <summary>Source rows the job will publish.</summary>
+    [JsonPropertyName("rowsTotal")]
+    public long RowsTotal { get; init; }
+
+    /// <summary>Job state when accepted.</summary>
+    [JsonPropertyName("status")]
+    public LayerPublishJobState Status { get; init; }
+}
+
+/// <summary>Progress and outcome of a background layer publish job.</summary>
+public sealed record LayerPublishJobStatus
+{
+    /// <summary>Background job identifier.</summary>
+    [JsonPropertyName("jobId")]
+    public required string JobId { get; init; }
+
+    /// <summary>Current job state.</summary>
+    [JsonPropertyName("status")]
+    public LayerPublishJobState Status { get; init; }
+
+    /// <summary>Rows copied so far.</summary>
+    [JsonPropertyName("rowsMaterialized")]
+    public long RowsMaterialized { get; init; }
+
+    /// <summary>Source rows the job will publish.</summary>
+    [JsonPropertyName("rowsTotal")]
+    public long RowsTotal { get; init; }
+
+    /// <summary>Storage layer identifier of the published layer, once the job completes.</summary>
+    [JsonPropertyName("storageLayerId")]
+    public int? StorageLayerId { get; init; }
+
+    /// <summary>Failure reason when the job failed.</summary>
+    [JsonPropertyName("errorMessage")]
+    public string? ErrorMessage { get; init; }
+
+    /// <summary>Whether the job has stopped.</summary>
+    [JsonIgnore]
+    public bool IsTerminal => Status is LayerPublishJobState.Completed or LayerPublishJobState.Failed or LayerPublishJobState.Cancelled;
+}
+
+/// <summary>State of a background layer publish job.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<LayerPublishJobState>))]
+public enum LayerPublishJobState
+{
+    /// <summary>Waiting to run.</summary>
+    Queued = 0,
+
+    /// <summary>Copying rows.</summary>
+    Processing = 1,
+
+    /// <summary>The layer is published.</summary>
+    Completed = 2,
+
+    /// <summary>Nothing was published.</summary>
+    Failed = 3,
+
+    /// <summary>Cancelled before the layer was published.</summary>
+    Cancelled = 4,
 }

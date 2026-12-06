@@ -93,11 +93,11 @@ public sealed partial class HonuaAdminClient
         return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateTimeInfo");
     }
 
-    /// <summary>Updates metadata for a specific layer in a service.</summary>
-    public async Task<LayerMetadataResponse> UpdateLayerMetadataAsync(string serviceName, int layerId, UpdateLayerMetadataRequest request, CancellationToken cancellationToken = default)
+    /// <summary>Updates metadata for the layer at a service layer index.</summary>
+    public async Task<LayerMetadataResponse> UpdateLayerMetadataAsync(string serviceName, int serviceLayerIndex, UpdateLayerMetadataRequest request, CancellationToken cancellationToken = default)
     {
         var data = await PutAsync<LayerMetadataResponse>(
-            $"{ApiPrefix}/services/{HonuaPathSegment.Escape(serviceName, nameof(serviceName))}/layers/{layerId}/metadata",
+            $"{ApiPrefix}/services/{HonuaPathSegment.Escape(serviceName, nameof(serviceName))}/layers/{serviceLayerIndex}/metadata",
             request,
             HonuaAdminJsonContext.Default.UpdateLayerMetadataRequest,
             HonuaAdminJsonContext.Default.ApiResponseLayerMetadataResponse,
