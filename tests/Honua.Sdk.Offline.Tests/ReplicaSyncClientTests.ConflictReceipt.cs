@@ -102,7 +102,7 @@ public sealed partial class ReplicaSyncClientTests
     public async Task GetConflictReceiptAsync_HttpAndGeoServicesErrors_PreserveStatusAndCode()
     {
         var httpErrorHandler = new StubHttpMessageHandler((_, _) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+            Task.FromResult(JsonResponse("{}", HttpStatusCode.Unauthorized)));
         var httpClient = new ReplicaSyncClient(new HttpClient(httpErrorHandler) { BaseAddress = new Uri("https://api.honua.test") });
 
         var httpEx = await Assert.ThrowsAsync<ReplicaSyncException>(() => httpClient.GetConflictReceiptAsync(MakeConflictReceiptRequest()));
