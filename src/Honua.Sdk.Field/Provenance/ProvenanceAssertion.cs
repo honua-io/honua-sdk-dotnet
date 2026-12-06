@@ -84,8 +84,12 @@ public sealed record ProvenanceAssertion
         => value?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
 }
 
-/// <summary>A provenance assertion paired with its Base64 Ed25519 signature and signer public key.</summary>
+/// <summary>A provenance assertion paired with its Base64 signature, signer public key, and signature algorithm.</summary>
 public sealed record SignedProvenanceAssertion(
     ProvenanceAssertion Assertion,
     string SignatureBase64,
-    string SignerPublicKeyBase64);
+    string SignerPublicKeyBase64)
+{
+    /// <summary>Signature algorithm used to produce the assertion signature.</summary>
+    public ProvenanceSignatureAlgorithm Algorithm { get; init; } = ProvenanceSignatureAlgorithm.Ed25519;
+}

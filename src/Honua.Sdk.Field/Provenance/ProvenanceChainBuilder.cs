@@ -38,17 +38,31 @@ public sealed record ProvenanceSyncStep
     public string? Note { get; init; }
 }
 
-/// <summary>Builds hash-linked provenance chains one signed Ed25519 assertion at a time.</summary>
+/// <summary>Builds hash-linked provenance chains one signed assertion at a time.</summary>
 public static class ProvenanceChainBuilder
 {
-    /// <summary>Starts a chain with a signed genesis capture assertion.</summary>
+    /// <summary>Starts a chain with a signed Ed25519 genesis capture assertion.</summary>
     public static ProvenanceChain StartCapture(CaptureProvenance capture, byte[] privateKey)
+        => StartCapture(capture, privateKey, ProvenanceSignatureAlgorithm.Ed25519);
+
+    /// <summary>Starts a chain with a genesis capture assertion signed using the specified algorithm.</summary>
+    public static ProvenanceChain StartCapture(
+        CaptureProvenance capture,
+        byte[] privateKey,
+        ProvenanceSignatureAlgorithm algorithm)
+    {
+        ArgumentNullException.ThrowIfNull(capture);
+        return StartCapture(capture, new ProvenanceSigningKey(privateKey, algorithm));
+    }
+
+    /// <summary>Starts a chain with a genesis capture assertion signed by a typed signing key.</summary>
+    public static ProvenanceChain StartCapture(CaptureProvenance capture, ProvenanceSigningKey signingKey)
     {
         ArgumentNullException.ThrowIfNull(capture);
         ArgumentException.ThrowIfNullOrWhiteSpace(capture.ContentSha256);
         ArgumentException.ThrowIfNullOrWhiteSpace(capture.CapturingUserId);
         ArgumentException.ThrowIfNullOrWhiteSpace(capture.DeviceId);
-        ArgumentNullException.ThrowIfNull(privateKey);
+        ArgumentNullException.ThrowIfNull(signingKey);
 
         var assertion = new ProvenanceAssertion
         {
@@ -64,18 +78,29 @@ public static class ProvenanceChainBuilder
             AccuracyMeters = capture.AccuracyMeters,
         };
 
-        return new ProvenanceChain([Sign(assertion, privateKey)]);
+        return new ProvenanceChain([Sign(assertion, signingKey)]);
     }
 
-    /// <summary>Appends a signed edit assertion hash-linked to the current head of the chain.</summary>
+    /// <summary>Appends a signed Ed25519 edit assertion hash-linked to the current head of the chain.</summary>
     public static ProvenanceChain AppendEdit(ProvenanceChain chain, ProvenanceEditStep edit, byte[] privateKey)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        ArgumentNullException.ThrowIfNull(edit);
+        return AppendEdit(chain, edit, new ProvenanceSigningKey(privateKey, ProvenanceSignatureAlgorithm.Ed25519));
+    }
+
+    /// <summary>Appends an edit assertion signed by a typed signing key and hash-linked to the current head.</summary>
+    public static ProvenanceChain AppendEdit(
+        ProvenanceChain chain,
+        ProvenanceEditStep edit,
+        ProvenanceSigningKey signingKey)
     {
         ArgumentNullException.ThrowIfNull(chain);
         ArgumentNullException.ThrowIfNull(edit);
         ArgumentException.ThrowIfNullOrWhiteSpace(edit.NewContentSha256);
         ArgumentException.ThrowIfNullOrWhiteSpace(edit.ActorId);
         ArgumentException.ThrowIfNullOrWhiteSpace(edit.DeviceId);
-        ArgumentNullException.ThrowIfNull(privateKey);
+        ArgumentNullException.ThrowIfNull(signingKey);
 
         var head = chain.Head
             ?? throw new InvalidOperationException("Cannot append to an empty chain; start with a capture.");
@@ -92,17 +117,28 @@ public static class ProvenanceChainBuilder
             Note = edit.Note,
         };
 
-        return AppendSigned(chain, next, privateKey);
+        return AppendSigned(chain, next, signingKey);
     }
 
-    /// <summary>Appends a signed sync assertion carrying forward the head content hash.</summary>
+    /// <summary>Appends a signed Ed25519 sync assertion carrying forward the head content hash.</summary>
     public static ProvenanceChain AppendSync(ProvenanceChain chain, ProvenanceSyncStep sync, byte[] privateKey)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        ArgumentNullException.ThrowIfNull(sync);
+        return AppendSync(chain, sync, new ProvenanceSigningKey(privateKey, ProvenanceSignatureAlgorithm.Ed25519));
+    }
+
+    /// <summary>Appends a sync assertion signed by a typed signing key carrying forward the head content hash.</summary>
+    public static ProvenanceChain AppendSync(
+        ProvenanceChain chain,
+        ProvenanceSyncStep sync,
+        ProvenanceSigningKey signingKey)
     {
         ArgumentNullException.ThrowIfNull(chain);
         ArgumentNullException.ThrowIfNull(sync);
         ArgumentException.ThrowIfNullOrWhiteSpace(sync.ActorId);
         ArgumentException.ThrowIfNullOrWhiteSpace(sync.DeviceId);
-        ArgumentNullException.ThrowIfNull(privateKey);
+        ArgumentNullException.ThrowIfNull(signingKey);
 
         var head = chain.Head
             ?? throw new InvalidOperationException("Cannot sync an empty chain; start with a capture.");
@@ -119,22 +155,28 @@ public static class ProvenanceChainBuilder
             Note = sync.Note,
         };
 
-        return AppendSigned(chain, next, privateKey);
+        return AppendSigned(chain, next, signingKey);
     }
 
-    private static ProvenanceChain AppendSigned(ProvenanceChain chain, ProvenanceAssertion next, byte[] privateKey)
+    private static ProvenanceChain AppendSigned(
+        ProvenanceChain chain,
+        ProvenanceAssertion next,
+        ProvenanceSigningKey signingKey)
     {
-        var appended = new List<SignedProvenanceAssertion>(chain.Assertions) { Sign(next, privateKey) };
+        var appended = new List<SignedProvenanceAssertion>(chain.Assertions) { Sign(next, signingKey) };
         return new ProvenanceChain(appended);
     }
 
-    private static SignedProvenanceAssertion Sign(ProvenanceAssertion assertion, byte[] privateKey)
+    private static SignedProvenanceAssertion Sign(ProvenanceAssertion assertion, ProvenanceSigningKey signingKey)
     {
-        var signature = Ed25519Signing.Sign(assertion.ToCanonicalBytes(), privateKey);
-        var publicKey = Ed25519Signing.PublicKeyFromPrivate(privateKey);
+        var signature = signingKey.Sign(assertion.ToCanonicalBytes());
+        var publicKey = signingKey.GetPublicKey();
         return new SignedProvenanceAssertion(
             assertion,
             Convert.ToBase64String(signature),
-            Convert.ToBase64String(publicKey));
+            Convert.ToBase64String(publicKey))
+        {
+            Algorithm = signingKey.Algorithm,
+        };
     }
 }

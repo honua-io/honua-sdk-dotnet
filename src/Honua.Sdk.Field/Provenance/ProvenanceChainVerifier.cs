@@ -32,6 +32,9 @@ public enum ProvenanceChainStatus
 
     /// <summary>A required signer public key was not present in the trusted signer allowlist.</summary>
     UntrustedSigner,
+
+    /// <summary>An assertion signature algorithm was not permitted by the verifier's trust options.</summary>
+    AlgorithmNotAllowed,
 }
 
 /// <summary>Controls which assertions in a provenance chain must be signed by a trusted key.</summary>
@@ -44,10 +47,23 @@ public enum ProvenanceTrustPolicy
     EveryStep,
 }
 
-/// <summary>Trusted signer public key allowlist and enforcement policy for provenance chain verification.</summary>
+/// <summary>Trusted signer public key allowlist, trust scope, and algorithm policy for provenance chain verification.</summary>
 public sealed record ProvenanceTrustOptions(
     IReadOnlyCollection<byte[]> TrustedSignerKeys,
-    ProvenanceTrustPolicy Policy = ProvenanceTrustPolicy.GenesisOnly);
+    ProvenanceTrustPolicy Policy = ProvenanceTrustPolicy.GenesisOnly)
+{
+    /// <summary>Optional allowlist of accepted signature algorithms, or null to permit all supported algorithms.</summary>
+    public IReadOnlyCollection<ProvenanceSignatureAlgorithm>? AllowedAlgorithms { get; init; }
+
+    /// <summary>Whether every assertion in the chain must use a post-quantum or composite hybrid algorithm.</summary>
+    public bool RequirePostQuantum { get; init; }
+
+    /// <summary>Returns whether the supplied signature algorithm satisfies these trust options.</summary>
+    public bool IsAlgorithmAllowed(ProvenanceSignatureAlgorithm algorithm)
+        => RequirePostQuantum
+            ? ProvenanceVerificationOptions.IsPostQuantumAlgorithmAllowed(algorithm, AllowedAlgorithms)
+            : ProvenanceVerificationOptions.IsAlgorithmAllowedByAllowlist(algorithm, AllowedAlgorithms);
+}
 
 /// <summary>Result of verifying a provenance chain, including the first failing assertion index when invalid.</summary>
 public sealed record ProvenanceChainVerification(ProvenanceChainStatus Status, int? BreakIndex = null)
@@ -94,6 +110,8 @@ public static class ProvenanceChainVerifier
                 "At least one trusted signer key is required to anchor the chain.",
                 nameof(trust));
         }
+
+        ProvenanceVerificationOptions.ValidateAlgorithmPolicy(trust.AllowedAlgorithms, nameof(trust));
     }
 
     private static ProvenanceChainVerification VerifyCore(
@@ -194,26 +212,32 @@ public static class ProvenanceChainVerifier
         int index,
         ProvenanceTrustOptions? trust)
     {
-        byte[] signature;
-        byte[] signerKey;
-        try
-        {
-            signature = Convert.FromBase64String(link.SignatureBase64);
-            signerKey = Convert.FromBase64String(link.SignerPublicKeyBase64);
-        }
-        catch (FormatException)
+        if (!ProvenanceSignatureAlgorithms.IsDefined(link.Algorithm))
         {
             return new ProvenanceChainVerification(ProvenanceChainStatus.Malformed, index);
         }
 
-        if (!Ed25519Signing.Verify(link.Assertion.ToCanonicalBytes(), signature, signerKey))
+        var decoded = DecodeSignatureAndKey(link);
+        if (decoded is null)
+        {
+            return new ProvenanceChainVerification(ProvenanceChainStatus.Malformed, index);
+        }
+
+        if (trust is not null && !trust.IsAlgorithmAllowed(link.Algorithm))
+        {
+            return new ProvenanceChainVerification(ProvenanceChainStatus.AlgorithmNotAllowed, index);
+        }
+
+        var (signature, signerKey) = decoded.Value;
+        var input = new ProvenanceSignatureInput(link.Assertion.ToCanonicalBytes(), signature, signerKey);
+        if (!ProvenanceSignatureAlgorithms.Verify(input, link.Algorithm))
         {
             return new ProvenanceChainVerification(ProvenanceChainStatus.SignatureInvalid, index);
         }
 
         if (trust is not null
             && (index == 0 || trust.Policy == ProvenanceTrustPolicy.EveryStep)
-            && !IsTrusted(trust.TrustedSignerKeys, signerKey))
+            && !IsTrusted(trust.TrustedSignerKeys, signerKey, link.Algorithm))
         {
             return new ProvenanceChainVerification(ProvenanceChainStatus.UntrustedSigner, index);
         }
@@ -221,11 +245,32 @@ public static class ProvenanceChainVerifier
         return null;
     }
 
-    private static bool IsTrusted(IReadOnlyCollection<byte[]> trustedSignerKeys, byte[] signerKey)
+    private static (byte[] Signature, byte[] SignerKey)? DecodeSignatureAndKey(SignedProvenanceAssertion link)
     {
+        try
+        {
+            return (Convert.FromBase64String(link.SignatureBase64), Convert.FromBase64String(link.SignerPublicKeyBase64));
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsTrusted(
+        IReadOnlyCollection<byte[]> trustedSignerKeys,
+        byte[] signerKey,
+        ProvenanceSignatureAlgorithm algorithm)
+    {
+        var expectedSize = algorithm.GetPublicKeySize();
+        if (signerKey.Length != expectedSize)
+        {
+            return false;
+        }
+
         foreach (var trusted in trustedSignerKeys)
         {
-            if (trusted is not null && trusted.AsSpan().SequenceEqual(signerKey))
+            if (trusted is not null && trusted.Length == expectedSize && trusted.AsSpan().SequenceEqual(signerKey))
             {
                 return true;
             }
