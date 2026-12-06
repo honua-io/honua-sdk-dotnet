@@ -60,7 +60,9 @@ public sealed record ProvenanceTrustOptions(
 
     /// <summary>Returns whether the supplied signature algorithm satisfies these trust options.</summary>
     public bool IsAlgorithmAllowed(ProvenanceSignatureAlgorithm algorithm)
-        => ProvenanceVerificationOptions.IsAlgorithmAllowed(algorithm, AllowedAlgorithms, RequirePostQuantum);
+        => RequirePostQuantum
+            ? ProvenanceVerificationOptions.IsPostQuantumAlgorithmAllowed(algorithm, AllowedAlgorithms)
+            : ProvenanceVerificationOptions.IsAlgorithmAllowedByAllowlist(algorithm, AllowedAlgorithms);
 }
 
 /// <summary>Result of verifying a provenance chain, including the first failing assertion index when invalid.</summary>

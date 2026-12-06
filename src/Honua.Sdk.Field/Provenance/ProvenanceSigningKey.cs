@@ -40,7 +40,9 @@ public sealed record ProvenanceVerificationOptions
 
     /// <summary>Returns whether the supplied algorithm satisfies this verification policy.</summary>
     public bool IsAllowed(ProvenanceSignatureAlgorithm algorithm)
-        => IsAlgorithmAllowed(algorithm, AllowedAlgorithms, RequirePostQuantum);
+        => RequirePostQuantum
+            ? IsPostQuantumAlgorithmAllowed(algorithm, AllowedAlgorithms)
+            : IsAlgorithmAllowedByAllowlist(algorithm, AllowedAlgorithms);
 
     internal static void ValidateAlgorithmPolicy(
         IReadOnlyCollection<ProvenanceSignatureAlgorithm>? allowedAlgorithms,
@@ -65,23 +67,16 @@ public sealed record ProvenanceVerificationOptions
         }
     }
 
-    internal static bool IsAlgorithmAllowed(
+    internal static bool IsPostQuantumAlgorithmAllowed(
         ProvenanceSignatureAlgorithm algorithm,
-        IReadOnlyCollection<ProvenanceSignatureAlgorithm>? allowedAlgorithms,
-        bool requirePostQuantum)
-    {
-        if (!ProvenanceSignatureAlgorithms.IsDefined(algorithm))
-        {
-            return false;
-        }
+        IReadOnlyCollection<ProvenanceSignatureAlgorithm>? allowedAlgorithms)
+        => algorithm.IsPostQuantum() && IsAlgorithmAllowedByAllowlist(algorithm, allowedAlgorithms);
 
-        if (requirePostQuantum && !algorithm.IsPostQuantum())
-        {
-            return false;
-        }
-
-        return allowedAlgorithms is null || allowedAlgorithms.Contains(algorithm);
-    }
+    internal static bool IsAlgorithmAllowedByAllowlist(
+        ProvenanceSignatureAlgorithm algorithm,
+        IReadOnlyCollection<ProvenanceSignatureAlgorithm>? allowedAlgorithms)
+        => ProvenanceSignatureAlgorithms.IsDefined(algorithm)
+            && (allowedAlgorithms is null || allowedAlgorithms.Contains(algorithm));
 }
 
 /// <summary>Pairs a provenance public key with an algorithm policy for single-manifest verification.</summary>
