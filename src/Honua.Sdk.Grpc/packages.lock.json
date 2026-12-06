@@ -4,9 +4,9 @@
     "net11.0": {
       "Geospatial.Grpc": {
         "type": "Direct",
-        "requested": "[1.6.0, )",
-        "resolved": "1.6.0",
-        "contentHash": "4QweEKJ8G5nKYvlItSnC8TYHs1ziPvSFFAAOdxFFJDoK4+QXBhmjXMQhstDTzbfIs9GaFDJSBWZ5n5Wtey/T+w==",
+        "requested": "[1.7.0, )",
+        "resolved": "1.7.0",
+        "contentHash": "t8OLcPjyOi94+548b2yDTgPwmK2DK5MP5DQorll5bzxv8ZMpPp9LBuUsi2s3H1pUw8i41bYyZWIuWuPA68wPQQ==",
         "dependencies": {
           "Google.Protobuf": "3.36.2",
           "Grpc.Core.Api": "2.85.0"
