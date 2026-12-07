@@ -165,19 +165,11 @@ public sealed class ConsoleAdminContractTests
         var publishedLayer = JsonSerializer.Deserialize(
             publishingRoot.GetProperty("publishedLayer").GetRawText(),
             HonuaAdminJsonContext.Default.ApiResponsePublishedLayerSummary);
-        var manifest = JsonSerializer.Deserialize(
-            publishingRoot.GetProperty("manifest").GetRawText(),
-            HonuaAdminJsonContext.Default.ApiResponseMetadataManifest);
-        var applyRequest = JsonSerializer.Deserialize(
-            publishingRoot.GetProperty("manifestApplyRequest").GetRawText(),
-            HonuaAdminJsonContext.Default.ManifestApplyRequest);
 
         Assert.Equal("parcels", tables?.Tables.Single().Table);
         Assert.Equal("Parcels", publishRequest?.LayerName);
         Assert.Equal("parcels", publishedLayer?.Data?.ServiceName);
         Assert.Equal(12, publishedLayer?.Data?.LayerId);
-        Assert.Equal("sha256:console-publish-fixture", manifest?.Data?.ManifestHash);
-        Assert.True(applyRequest?.DryRun);
 
         using var observability = LoadFixture("observability-dashboard.v1.json");
         var observabilityRoot = observability.RootElement;

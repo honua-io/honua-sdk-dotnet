@@ -33,7 +33,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
                 cancellationToken).ConfigureAwait(false)
             ?? throw new HonuaAdminOperationException("Server returned null import limits response.", "GetImportLimits");
 
-    /// <summary>Imports a geospatial dataset from a stream, local file, or public URL, optionally polling background jobs; a refused import throws <see cref="HonuaAdminApiException"/>.</summary>
+    /// <summary>Imports a geospatial dataset from a stream, local file, or public URL, optionally polling background jobs; a refused import throws <see cref="HonuaAdminApiException"/> or <see cref="DatasetImportTargetExistsException"/>, and a failed polled job throws.</summary>
     public async Task<DatasetImportOutcome> ImportDatasetAsync(
         DatasetImportRequest request,
         CancellationToken cancellationToken = default)
@@ -54,6 +54,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
             outcome.AcceptedJob,
             request.PollOptions,
             cancellationToken).ConfigureAwait(false);
+        ThrowIfBackgroundImportFailed(progress, request.TableName);
         return outcome with { JobProgress = progress };
     }
 
@@ -157,7 +158,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
             DatumTransformationName = request.DatumTransformationName,
             CoordinateEpoch = request.CoordinateEpoch,
             TargetSrid = request.TargetSrid,
-            OverwriteExisting = request.OverwriteExisting,
+            LoadMode = request.LoadMode,
             ForceBackground = request.ForceBackground,
             TrackProgress = request.TrackProgress,
         };
@@ -167,7 +168,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
             CreateRequestUri($"{ApiPrefix}/import/upload-url"),
             content,
             cancellationToken).ConfigureAwait(false);
-        return await ParseImportResponseAsync(response, cancellationToken).ConfigureAwait(false);
+        return await ParseImportResponseAsync(response, request.TableName, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<DatasetImportOutcome> SendFileImportAsync(
@@ -177,7 +178,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
         if (request.Content is not null)
         {
             using var form = BuildMultipartImportContent(request, request.Content, request.FileName!);
-            return await PostMultipartImportAsync(form, cancellationToken).ConfigureAwait(false);
+            return await PostMultipartImportAsync(form, request.TableName, cancellationToken).ConfigureAwait(false);
         }
 
         var fileStream = File.OpenRead(request.FilePath!);
@@ -187,27 +188,32 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
                 ? Path.GetFileName(request.FilePath!)
                 : request.FileName;
             using var fileForm = BuildMultipartImportContent(request, fileStream, fileName);
-            return await PostMultipartImportAsync(fileForm, cancellationToken).ConfigureAwait(false);
+            return await PostMultipartImportAsync(fileForm, request.TableName, cancellationToken).ConfigureAwait(false);
         }
     }
 
     private async Task<DatasetImportOutcome> PostMultipartImportAsync(
         MultipartFormDataContent form,
+        string tableName,
         CancellationToken cancellationToken)
     {
         using var response = await _http.PostAsync(
             CreateRequestUri($"{ApiPrefix}/import/upload"),
             form,
             cancellationToken).ConfigureAwait(false);
-        return await ParseImportResponseAsync(response, cancellationToken).ConfigureAwait(false);
+        return await ParseImportResponseAsync(response, tableName, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<DatasetImportOutcome> ParseImportResponseAsync(
         HttpResponseMessage response,
+        string tableName,
         CancellationToken cancellationToken)
     {
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Dataset import failed").ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            ThrowImportFailure(response, body, tableName);
+        }
 
         if (response.StatusCode == HttpStatusCode.Accepted)
         {
@@ -220,6 +226,53 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
             ?? throw new HonuaAdminOperationException("Server returned null dataset import result.", "ImportDataset");
         return new DatasetImportOutcome { IsBackgroundJob = false, Result = result };
     }
+
+    private static void ThrowImportFailure(HttpResponseMessage response, string body, string tableName)
+    {
+        var message = AdminHttpHelper.TryExtractErrorMessage(body)
+            ?? response.ReasonPhrase
+            ?? "Dataset import failed";
+        var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
+        if (response.StatusCode == HttpStatusCode.Conflict && IsTargetExistsCode(receipt.Code))
+        {
+            throw new DatasetImportTargetExistsException(
+                new DatasetImportTargetExistsException.TargetExistsError(message, tableName, body, receipt));
+        }
+
+        throw new HonuaAdminApiException(response.StatusCode, message, body, receipt);
+    }
+
+    private static void ThrowIfBackgroundImportFailed(DatasetImportJobProgress progress, string tableName)
+    {
+        if (progress.Status == DatasetImportStatus.Completed)
+        {
+            return;
+        }
+
+        var message = progress.ErrorMessage
+            ?? $"Dataset import job '{progress.JobId}' ended {progress.Status}.";
+        if (progress.Status == DatasetImportStatus.Failed && IsTargetExistsCode(progress.ErrorCode))
+        {
+            var receipt = new HonuaFailureReceipt
+            {
+                Kind = HonuaFailureKind.Conflict,
+                Code = DatasetImportTargetExistsException.TargetExistsErrorCode,
+                Retryable = false,
+                ProtocolMetadata = new HonuaProtocolMetadata(),
+            };
+            throw new DatasetImportTargetExistsException(
+                new DatasetImportTargetExistsException.TargetExistsError(
+                    message,
+                    string.IsNullOrWhiteSpace(progress.TableName) ? tableName : progress.TableName,
+                    ResponseBody: null,
+                    receipt));
+        }
+
+        throw new HonuaAdminOperationException(message, "ImportDataset");
+    }
+
+    private static bool IsTargetExistsCode(string? code)
+        => string.Equals(code, DatasetImportTargetExistsException.TargetExistsErrorCode, StringComparison.OrdinalIgnoreCase);
 
     [SuppressMessage(
         "Reliability",
@@ -264,10 +317,18 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
         if (request.TargetSrid is { } targetSrid) form.Add(new StringContent(targetSrid.ToString(CultureInfo.InvariantCulture)), "TargetSrid");
         if (request.DatumTransformationWkid is { } wkid) form.Add(new StringContent(wkid.ToString(CultureInfo.InvariantCulture)), "DatumTransformationWkid");
         if (request.CoordinateEpoch is { } epoch) form.Add(new StringContent(epoch.ToString("R", CultureInfo.InvariantCulture)), "CoordinateEpoch");
-        if (request.OverwriteExisting) form.Add(new StringContent("true"), "OverwriteExisting");
+        if (request.LoadMode is { } loadMode) form.Add(new StringContent(FormatLoadMode(loadMode)), "LoadMode");
         if (request.ForceBackground) form.Add(new StringContent("true"), "ForceBackground");
         if (request.TrackProgress) form.Add(new StringContent("true"), "TrackProgress");
     }
+
+    private static string FormatLoadMode(DatasetImportLoadMode loadMode) => loadMode switch
+    {
+        DatasetImportLoadMode.CreateOnly => nameof(DatasetImportLoadMode.CreateOnly),
+        DatasetImportLoadMode.Append => nameof(DatasetImportLoadMode.Append),
+        DatasetImportLoadMode.Replace => nameof(DatasetImportLoadMode.Replace),
+        _ => throw new ArgumentOutOfRangeException(nameof(loadMode), loadMode, "LoadMode must be CreateOnly, Append, or Replace."),
+    };
 
     private static void ValidateImportRequest(DatasetImportRequest request)
     {
@@ -301,6 +362,11 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
         if (request.CoordinateEpoch is { } epoch && !double.IsFinite(epoch))
         {
             throw new ArgumentOutOfRangeException(nameof(request), "CoordinateEpoch must be a finite decimal year.");
+        }
+
+        if (request.LoadMode is { } loadMode && !Enum.IsDefined(loadMode))
+        {
+            throw new ArgumentOutOfRangeException(nameof(request), "LoadMode must be CreateOnly, Append, or Replace.");
         }
 
         request.PollOptions?.Validate();

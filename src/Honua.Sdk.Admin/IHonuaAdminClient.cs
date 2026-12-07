@@ -23,9 +23,7 @@ namespace Honua.Sdk.Admin;
 public interface IHonuaAdminClient :
     IHonuaAdminServicesClient,
     IHonuaAdminFoldersClient,
-    IHonuaAdminMetadataClient,
     IHonuaAdminCompatibilityClient,
-    IHonuaAdminManifestClient,
     IHonuaAdminConnectionsClient,
     IHonuaAdminLayersClient,
     IHonuaAdminStylesClient,

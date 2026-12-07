@@ -30,64 +30,6 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
     }
 
     /// <inheritdoc />
-    public async Task<MetadataResource> UpdateMetadataResourceAsync(string kind, string ns, string name, MetadataResource resource, string? ifMatch = null, CancellationToken cancellationToken = default)
-        => (await UpdateMetadataResourceWithResponseAsync(kind, ns, name, resource, ifMatch, cancellationToken).ConfigureAwait(false)).Resource;
-
-    /// <inheritdoc />
-    public Task<MetadataResourceResponse> UpdateMetadataResourceWithResponseAsync(string kind, string ns, string name, MetadataResource resource, string? ifMatch = null, CancellationToken cancellationToken = default)
-        => SendMetadataResourceAsync(
-            $"{ApiPrefix}/metadata/resources/{HonuaPathSegment.Escape(kind, nameof(kind))}/{HonuaPathSegment.Escape(ns, nameof(ns))}/{HonuaPathSegment.Escape(name, nameof(name))}",
-            HttpMethod.Put,
-            resource,
-            ifMatch,
-            operation: "UpdateMetadataResource",
-            cancellationToken);
-
-    /// <inheritdoc />
-    public async Task DeleteMetadataResourceAsync(string kind, string ns, string name, string? ifMatch = null, CancellationToken cancellationToken = default)
-    {
-        var url = $"{ApiPrefix}/metadata/resources/{HonuaPathSegment.Escape(kind, nameof(kind))}/{HonuaPathSegment.Escape(ns, nameof(ns))}/{HonuaPathSegment.Escape(name, nameof(name))}";
-        using var request = new HttpRequestMessage(HttpMethod.Delete, CreateRequestUri(url));
-
-        if (!string.IsNullOrEmpty(ifMatch))
-        {
-            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
-        }
-
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
-        AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
-    }
-
-    private async Task<MetadataResourceResponse> SendMetadataResourceAsync(
-        string url,
-        HttpMethod method,
-        MetadataResource resource,
-        string? ifMatch,
-        string operation,
-        CancellationToken cancellationToken)
-    {
-        using var content = JsonContent.Create(resource, HonuaAdminJsonContext.Default.MetadataResource);
-        using var request = new HttpRequestMessage(method, CreateRequestUri(url)) { Content = content };
-
-        if (!string.IsNullOrEmpty(ifMatch))
-        {
-            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
-        }
-
-        var (body, etag) = await SendWithETagAsync(request, cancellationToken).ConfigureAwait(false);
-
-        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseMetadataResource);
-        var responseResource = envelope?.Data ?? throw new HonuaAdminOperationException("Server returned null response.", operation);
-        return new MetadataResourceResponse
-        {
-            Resource = responseResource,
-            ETag = etag
-        };
-    }
-
-    /// <inheritdoc />
     public async Task<PublishedLayerSummary> SetLayerEnabledAsync(string connectionId, int layerId, bool enabled, string? serviceName = null, CancellationToken cancellationToken = default)
     {
         var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));

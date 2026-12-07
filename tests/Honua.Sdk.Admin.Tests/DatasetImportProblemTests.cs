@@ -56,9 +56,33 @@ public sealed class DatasetImportProblemTests
             SourceUrl = new Uri("https://data.example.test/parcels.geojson"),
         }));
 
+        Assert.IsType<HonuaAdminApiException>(error);
         Assert.Equal(status, error.StatusCode);
         Assert.Equal("import.refused", error.FailureReceipt!.Code);
         Assert.Equal("The import did not complete.", error.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ImportDatasetAsync_TargetExists409_ThrowsTypedException(bool useUrl)
+    {
+        const string problem = """{"type":"https://honua.io/problems/admin","title":"Conflict","status":409,"detail":"Table 'parcels' already exists.","code":"import.target_exists"}""";
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(Problem(HttpStatusCode.Conflict, problem)));
+
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("{}"));
+        var request = useUrl
+            ? new DatasetImportRequest { TableName = "parcels", SourceUrl = new Uri("https://data.example.test/parcels.geojson") }
+            : new DatasetImportRequest { TableName = "parcels", Content = stream, FileName = "parcels.geojson" };
+
+        var error = await Assert.ThrowsAsync<DatasetImportTargetExistsException>(() => client.ImportDatasetAsync(request));
+
+        Assert.IsAssignableFrom<HonuaAdminApiException>(error);
+        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Equal("parcels", error.TableName);
+        Assert.Equal("import.target_exists", error.FailureReceipt!.Code);
+        Assert.Equal("Table 'parcels' already exists.", error.Message);
+        Assert.Equal("Table 'parcels' already exists.", error.ProblemDetails!.Detail);
     }
 
     [Fact]

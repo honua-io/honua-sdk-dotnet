@@ -377,13 +377,10 @@ public sealed class HonuaAdminClientTests
             Task.FromResult(TestHelpers.CreateErrorResponse(HttpStatusCode.PreconditionFailed, "ETag precondition failed.")));
 
         var ex = await Assert.ThrowsAsync<HonuaAdminApiException>(
-            () => client.UpdateMetadataResourceAsync(
-                "Layer", "default", "test",
-                new Models.MetadataResource
-                {
-                    Spec = JsonElement.Parse("{}")
-                },
-                ifMatch: "\"old-etag\""));
+            () => client.UpdateFolderAsync(
+                "folder-1",
+                new Models.UpdateFolderRequest { Name = "Survey" },
+                new Models.FolderMutationOptions { IfMatch = "\"old-etag\"" }));
 
         Assert.Equal(HttpStatusCode.PreconditionFailed, ex.StatusCode);
         Assert.Equal("ETag precondition failed.", ex.Message);
@@ -397,7 +394,9 @@ public sealed class HonuaAdminClientTests
                 (HttpStatusCode)428, "If-Match header is required.")));
 
         var ex = await Assert.ThrowsAsync<HonuaAdminApiException>(
-            () => client.DeleteMetadataResourceAsync("Layer", "default", "test"));
+            () => client.DeleteFolderAsync(
+                "folder-1",
+                new Models.FolderMutationOptions { IfMatch = "\"v1\"" }));
 
         Assert.Equal((HttpStatusCode)428, ex.StatusCode);
         Assert.Equal("If-Match header is required.", ex.Message);

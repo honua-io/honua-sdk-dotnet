@@ -100,6 +100,20 @@ public enum DatasetImportValidationSeverity
     Warning = 1,
 }
 
+/// <summary>Controls how a dataset import handles an existing target table.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<DatasetImportLoadMode>))]
+public enum DatasetImportLoadMode
+{
+    /// <summary>Create a new table and refuse the import with HTTP 409 if the target table already exists.</summary>
+    CreateOnly = 0,
+
+    /// <summary>Append imported features into an existing target table.</summary>
+    Append = 1,
+
+    /// <summary>Replace the existing target table atomically with the imported features.</summary>
+    Replace = 2,
+}
+
 /// <summary>Request parameters for importing a geospatial dataset from a stream, local file, or public URL.</summary>
 public sealed record DatasetImportRequest
 {
@@ -145,8 +159,8 @@ public sealed record DatasetImportRequest
     /// <summary>Optional client-supplied upload operation identifier for multipart uploads.</summary>
     public string? UploadId { get; init; }
 
-    /// <summary>Whether to overwrite an existing target table.</summary>
-    public bool OverwriteExisting { get; init; }
+    /// <summary>Optional load mode controlling how an existing target table is handled; omitted when unset.</summary>
+    public DatasetImportLoadMode? LoadMode { get; init; }
 
     /// <summary>Whether to force background job execution regardless of file size.</summary>
     public bool ForceBackground { get; init; }
@@ -258,7 +272,7 @@ internal sealed record DatasetUrlImportPayload
     public string? DatumTransformationName { get; init; }
     public double? CoordinateEpoch { get; init; }
     public int? TargetSrid { get; init; }
-    public bool OverwriteExisting { get; init; }
+    public DatasetImportLoadMode? LoadMode { get; init; }
     public bool ForceBackground { get; init; }
     public bool TrackProgress { get; init; }
 }

@@ -244,3 +244,19 @@ public sealed class ServerCompatibilityResult
     /// </summary>
     public AdminFeatureCompatibility Features => Capabilities.Features;
 }
+
+/// <summary>Admin version information response.</summary>
+public sealed class AdminVersionResponse
+{
+    /// <summary>Server version string.</summary>
+    [JsonPropertyName("version")]
+    public string Version { get; init; } = string.Empty;
+
+    /// <summary>Metadata API version supported by the server.</summary>
+    [JsonPropertyName("metadataApiVersion")]
+    public string MetadataApiVersion { get; init; } = string.Empty;
+
+    /// <summary>Server time in UTC.</summary>
+    [JsonPropertyName("serverTime")]
+    public DateTimeOffset ServerTime { get; init; }
+}

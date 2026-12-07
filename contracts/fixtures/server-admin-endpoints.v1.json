@@ -1,0 +1,2456 @@
+{
+  "schemaVersion": "1.0.0",
+  "sourceRepository": "honua-io/honua-server",
+  "sourceRevision": "e8c69ef1fd371565e2870501dcdc722504e5a367",
+  "sourcePattern": "src/Honua.Server/EndpointRegistry*.cs",
+  "endpoints": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/agent-authority"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/agent-authority"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/agent-authority"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/alerts/channels"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/alerts/channels/{channel}/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/alerts/channels/{channel}/resume"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/alerts/dispatch/redrive"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/alerts/rules"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/alerts/rules"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/alerts/rules/test"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/alerts/rules/{ruleId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/alerts/rules/{ruleId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/alerts/rules/{ruleId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/alerts/rules/{ruleId}/enabled"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/alerts/rules/{ruleId}/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/alerts/rules/{ruleId}/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/alerts/zones"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/alerts/zones"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/alerts/zones/{zoneId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/alerts/zones/{zoneId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/alerts/zones/{zoneId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/api-keys"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/api-keys"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/api-keys/{id}/effective-permissions"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/api-keys/{id}/restrictions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/api-keys/{id}/revoke"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/api-keys/{id}/rotate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/auth/bearer"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/auth/config"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/auth/csrf"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/auth/logout"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/auth/password-token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/auth/providers/{providerKey}/authorize-url"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/auth/providers/{providerKey}/logout-url"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/auth/providers/{providerKey}/token"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/auth/session"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/auth/session"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/cache/invalidate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/cache/status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/capabilities"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/cloud-rasters"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/cloud-rasters"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/cloud-rasters/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/cloud-rasters/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/cloud-rasters/{id}/refresh"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/compliance/dashboard"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/compliance/encryption/rotate-key"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/compliance/report"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/compliance/residency/evaluate"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/config"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/config"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/config"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/config"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/config"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/configuration/audit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/configuration/auto-documentation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/configuration/discover"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/configuration/metadata"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/configuration/secrets/validate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/configuration/summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/connections"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/encryption/rotate-key"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/encryption/validate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/object-storage/setup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/connections/tables"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/test"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/connections/{*path}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/connections/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/connections/{id}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/connections/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/connections/{id}/layers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/{id}/layers"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/connections/{id}/layers/enabled"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/{id}/layers/extents/refresh"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/connections/{id}/layers/jobs/{jobId}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/connections/{id}/layers/{storageLayerId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/connections/{id}/layers/{storageLayerId}/enabled"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/{id}/layers/{storageLayerId}/features/refresh"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/connections/{id}/objects"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/connections/{id}/services/{serviceName}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/connections/{id}/tables"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/connections/{id}/tables"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/connections/{id}/tables"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/{id}/tables"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/connections/{id}/tables"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/{id}/tables/validate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/connections/{id}/test"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/coordinate-systems"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/deploy/operations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/deploy/operations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/deploy/operations/{operationId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/deploy/operations/{operationId}/approval-review/{action}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/deploy/operations/{operationId}/promote"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/deploy/operations/{operationId}/rollback"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/deploy/operations/{operationId}/submit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/deploy/plan"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/deploy/preflight"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/dev/fixtures/operate-observability/{profile}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/embed/keys"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/embed/keys"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/embed/keys/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/embed/keys/{id}/revoke"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/embed/keys/{id}/rotate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/embed/usage"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/exports"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/exports"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/exports/{exportId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/exports/{exportId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/external-services/discover"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/feature-events/replay"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/features"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/federation/sources"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/federation/sources/{id}/plan"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/field-mask-policies"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/field-mask-policies"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/field-mask-policies/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/field-mask-policies/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/field-workflows/exports"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/field-workflows/exports"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/field-workflows/submissions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/field-workflows/submissions/{submissionId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/field-workflows/submissions/{submissionId}/assignment"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/field-workflows/submissions/{submissionId}/comments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/field-workflows/submissions/{submissionId}/decision"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/folders"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/folders"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/folders/{id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/folders/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/forms"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/forms"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/forms/import"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/forms/{formId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/forms/{formId}/export"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/forms/{formId}/versions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/forms/{formId}/versions/{formVersion}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/forms/{formId}/versions/{formVersion}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/forms/{formId}/versions/{formVersion}/publish"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/forms/{formId}/versions/{formVersion}/reopen"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/forms/{formId}/versions/{formVersion}/validate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/geocoding/providers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/geocoding/reference-data/import"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/geoprocessing/tools/usage-ranking"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/gp/process-releases"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/gp/process-releases"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/gp/process-releases/bindings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/gp/process-releases/bindings/{process}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/gp/process-releases/bindings/{process}/activate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/gp/process-releases/bindings/{process}/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/gp/process-releases/{digest}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/identity/providers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/identity/providers/{providerType}/test"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/attention"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/formats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/formats"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/formats"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/formats"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/formats"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/geoserver/discover"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/geoserver/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/geoserver/jobs/{jobId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/geoserver/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/geoserver/start"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/geoservices-rest/migrations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/geoservices-rest/migrations/{runId}/manifest"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/geoservices-rest/migrations/{runId}/manifest"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/geoservices-rest/migrations/{runId}/parity"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/geoservices-rest/migrations/{runId}/parity"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/geoservices/discover"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/geoservices/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/geoservices/jobs/{jobId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/geoservices/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/geoservices/start"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/jobs"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/jobs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/jobs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/jobs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/jobs/{jobId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/jobs/{jobId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/jobs/{jobId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/jobs/{jobId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/jobs/{jobId}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/limits"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/limits"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/limits"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/limits"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/limits"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/migrations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/migrations/{batchId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/ogc-api-features/collection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/ogc-tiles/export"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/ogc-wcs/import"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/ogc-wfs/start"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/ogc/coverages/import"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/preview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/preview"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/preview"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/preview"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/preview"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/preview-url"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/preview-url"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/preview-url"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/preview-url"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/preview-url"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/raster"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/raster/formats"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/raster/{rasterId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/raster/{rasterId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/reports"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/reports/{reportId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/reports/{reportId}/acknowledge"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/reports/{reportId}/rejected-rows"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/reports/{reportId}/rows"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/scan"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/tile-package"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/toolbox/translation/validate"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/upload"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/upload"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/upload"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/upload"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/upload"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/upload-object"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/upload-object"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/upload-object"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/upload-object"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/upload-object"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/upload-url"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/upload-url"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/upload-url"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/upload-url"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/upload-url"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/uploads"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/uploads"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/uploads"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/uploads"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/uploads"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/cancel"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/cancel"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/cancel"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/cancel"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/progress"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/progress"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/progress"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/progress"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/import/uploads/{uploadId}/progress"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/imports"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/imports/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/imports/jobs/{jobId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/imports/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/investigations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/investigations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/investigations/{investigationId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/investigations/{investigationId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/investigations/{investigationId}/links"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/investigations/{investigationId}/links/{linkId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/investigations/{investigationId}/pins"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/investigations/{investigationId}/pins/{pinId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/jobs/{jobId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/jobs/{jobId}/actions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/jobs/{jobId}/artifacts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/jobs/{jobId}/diagnostics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/jobs/{jobId}/logs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/jobs/{jobId}/retry"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/jobs/{jobId}/steps"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/license"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/license"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/license/entitlements"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/license/features"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/license/status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/license/upload"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/limits/raster"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/live"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/maps"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/coordinated-releases/operations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/coordinated-releases/operations/{operationId}/approval-review/{gate}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/coordinated-releases/operations/{operationId}/approve/{gate}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/coordinated-releases/operations/{operationId}/rollback"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/coordinated-releases/{packageId}/operation"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/environment-bindings/query"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/environments/{environment}/inventory"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/history"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/relationships/batch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/discovery"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/discovery"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/display"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/display"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/drawing-info"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/drawing-info"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/fields"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/fields"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/filter"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/filter"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/foreign-keys"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/popup-info"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/popup-info"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/relationships"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/relationships"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/spatial"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/spatial"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/style"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/style"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/style/export-sld"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/style/import-sld"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/suggest-style"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/sync-schema"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/layers/{storageLayerId}/validation"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/prevalidate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/release-packages"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/release-packages"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/release-packages/{packageId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/release-packages/{packageId}/gitops-manifest"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/metadata/releases/operations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/releases/{packageId}/operation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metadata/schemas"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/metadata/schemas"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/migration/performance-evidence/history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/migration/performance-evidence/latest"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/migration/performance-evidence/{evidenceId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/migration/runs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/migration/runs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/migration/runs/{runId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/migration/runs/{runId}/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/migration/runs/{runId}/complete"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/migration/runs/{runId}/evidence-pack"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/migration/runs/{runId}/scorecard"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/migration/runs/{runId}/scorecard"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/multidim-coverages"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/multidim-coverages"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/multidim-coverages/jobs/{jobId}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/multidim-coverages/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/multidim-coverages/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/multidim-coverages/{id}/refresh"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/network-datasets"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/network-datasets"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/network-datasets/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/network-datasets/{id}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/network-datasets/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/network-datasets/{id}/generations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/network-datasets/{id}/generations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/network-datasets/{id}/generations/{generation}/edits"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/network-datasets/{id}/generations/{generation}/rebuild"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/network-datasets/{id}/generations/{generation}/rebuild/{attempt}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/network-datasets/{id}/promote"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/network-datasets/{id}/promotions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/network-datasets/{id}/rollback"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/oauth-clients"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/oauth-clients"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/oauth-clients/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/oauth-clients/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/oauth-scopes"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/oauth-scopes"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/oauth-scopes/{scope}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/alerts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/alerts/{eventId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/observability/alerts/{eventId}/acknowledge"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/observability/alerts/{eventId}/resolve"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/observability/alerts/{eventId}/suppress"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/audit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/audit/export"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/observability/audit/gap-attestations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/audit/verify"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/autonomy/policies"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/autonomy/policies/{rule}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/observability/autonomy/policies/{rule}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/autonomy/settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/observability/autonomy/settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/errors"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/findings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/observability/findings/{findingId}/acknowledge"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/observability/findings/{findingId}/propose"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/incidents/{incidentId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/logs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/migrations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/ops-health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/ops-health/history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/observability/telemetry"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/oidc/providers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/oidc/providers"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/oidc/providers/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/oidc/providers/{id}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/oidc/providers/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/oidc/providers/{id}/revisions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/oidc/providers/{id}/test"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/oidc/providers/{id}/undo"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/openapi.json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/openapi.json"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/openapi.json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/openapi.json"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/openapi.json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/active"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/cache/health"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/operations/cache/invalidate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/cache/statistics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/geocoding/configuration"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/geocoding/providers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/streaming/alerts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/streaming/subscribers"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/operations/streaming/subscribers/{subscriberId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/type/{operationType}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/operations/{operationId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/operations/{operationId}/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/packages/preview"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/packages/validate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/database/query-cache/statistics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/cache/effectiveness"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/performance/enhanced/cache/invalidate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/cache/statistics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/database/query-performance"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/database/slow-queries"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/exceptions/recent"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/exceptions/statistics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/resources/potential-leaks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/performance/enhanced/resources/scan-leaks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/resources/tracking"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/performance/enhanced/summary"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/platform-release/converge"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/proposals/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/proposals/{id}/approval-review"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/proposals/{id}/approve"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/proposals/{id}/reject"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/raster-artifacts/cog"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rate-limits"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/rate-limits"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rate-limits/status"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/rate-limits/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rate-limits/{id}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/rate-limits/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rate-limits/{id}/revisions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/rate-limits/{id}/undo"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rls-policies"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/rls-policies"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/rls-policies/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rls-policies/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/roles"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/roles"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/roles/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/roles/{id}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/roles/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/roles/{id}/permissions"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/roles/{id}/permissions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/scenes"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/scenes"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/scenes/assets"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/scenes/assets/{sceneId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/scenes/generate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/scenes/ingest/archive"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/scenes/ingest/citygml"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/scenes/ingest/model"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/scenes/ingest/pointcloud"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/scenes/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/scenes/jobs/{jobId}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/scenes/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/scenes/{id}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/scenes/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/scenes/{id}/resolve"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/security/client-certificates/profiles"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/security/client-certificates/profiles"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}/mappings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}/mappings"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}/mappings/{mappingId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}/mappings/{mappingId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}/revocations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}/revocations"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/security/client-certificates/profiles/{profileId}/revocations/{revocationId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/security/client-certificates/validate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/security/cors"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/security/cors"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceId}/replicas"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceId}/replicas/{replicaId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceId}/replicas/{replicaId}/conflicts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceId}/replicas/{replicaId}/conflicts/{conflictId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/services/{serviceId}/replicas/{replicaId}/conflicts/{conflictId}/resolve"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/services/{serviceName}/access-policy"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceName}/discovery"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/services/{serviceName}/discovery"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/services/{serviceName}/folder"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceName}/history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceName}/layers/{serviceLayerIndex}/export"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceName}/layers/{serviceLayerIndex}/metadata"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/services/{serviceName}/layers/{serviceLayerIndex}/metadata"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceName}/layers/{serviceLayerIndex}/share/traffic"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceName}/layers/{serviceLayerIndex}/share/traffic/series"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/services/{serviceName}/mapserver"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/services/{serviceName}/protocols"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/services/{serviceName}/settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/services/{serviceName}/timeinfo"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/share/exports"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/share/exports"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/share/exports/{exportId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/share/exports/{exportId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/share/exports/{exportId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/share/exports/{exportId}/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/share/exports/{exportId}/resume"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/share/exports/{exportId}/runs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/share/exports/{exportId}/runs/{runId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/share/exports/{exportId}/trigger"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/share/traffic"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/share/traffic/series"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/streaming/conformance/reset"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/streaming/features/sessions"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/streaming/features/sessions/{sessionId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants/usage"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/tenants/{tenantId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants/{tenantId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenantId}/resume"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenantId}/suspend"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tile-operations/jobs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tile-operations/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tile-operations/jobs/{jobId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tile-operations/jobs/{jobId}/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tile-operations/jobs/{jobId}/retry"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/users"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/users/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/users/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/users/{id}/effective-permissions"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/users/{id}/roles"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/version"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/zarr-stores"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/zarr-stores"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/zarr-stores/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/zarr-stores/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/zarr-stores/{id}/refresh"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/capabilities/manifest"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/access/{environmentId}/members"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/access/{environmentId}/roles"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/access/{environmentId}/roles"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/access/{environmentId}/roles/audit"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/console/access/{environmentId}/roles/{roleId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/console/access/{environmentId}/roles/{roleId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/actions/check"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/catalog-endpoints/{environmentId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/catalog-endpoints/{environmentId}/{endpointKey}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/catalog-endpoints/{environmentId}/{endpointKey}/items/{itemId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/content"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/search"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/console/content/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/console/content/{id}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/console/content/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}/open-data"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/console/content/{id}/open-data"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}/open-data/dcat"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}/open-data/eligibility"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/console/content/{id}/open-data/stac"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}/open-data/stac"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/content/{id}/open-data/stac/publish"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}/provenance"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}/share"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/console/content/{id}/share/access"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}/share/dependencies"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/content/{id}/share/embed"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/console/content/{id}/share/embed"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/content/{id}/share/link"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/content/{id}/share/link"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/console/content/{id}/share/link/{tokenId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/maps/{mapId}/collab/activity"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/maps/{mapId}/collab/comments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/maps/{mapId}/collab/comments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/maps/{mapId}/collab/comments/{threadId}/replies"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/maps/{mapId}/collab/comments/{threadId}/resolve"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/publications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/publications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/publications/{publicationId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/console/publications/{publicationId}/policy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/publications/{publicationId}/republish"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/publications/{publicationId}/rollback"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/publications/{publicationId}/versions/{versionSelector}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/share/content/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/share/embed/{token}/redeem"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/share/link/{token}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/workflow-node-registry"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/workflow-node-registry/{nodeTypeId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/workflow-packages"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/workflow-packages"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/workflow-packages/{packageId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/console/workflow-packages/{packageId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/workflow-packages/{packageId}/versions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/workflow-packages/{packageId}/versions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/workflow-packages/{packageId}/versions/{packageVersion}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/workflow-packages/{packageId}/versions/{packageVersion}/dry-run"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/workflow-packages/{packageId}/versions/{packageVersion}/publish"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/workflow-packages/{packageId}/versions/{packageVersion}/validate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/console/workflow-publications"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/console/workflow-publications/{publicationId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/workflow-publications/{publicationId}/runs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/console/workflow-publications/{publicationId}/status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/operate/status"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/spec/apply"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/spec/artifact/{hash}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/spec/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/spec/plan"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/spec/validate"
+    }
+  ]
+}

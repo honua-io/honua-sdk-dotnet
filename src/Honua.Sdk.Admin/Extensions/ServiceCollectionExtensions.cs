@@ -97,9 +97,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddTransient<IHonuaAdminFoldersClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminServicesClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
-        services.AddTransient<IHonuaAdminMetadataClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminCompatibilityClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
-        services.AddTransient<IHonuaAdminManifestClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminConnectionsClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminLayersClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());
         services.AddTransient<IHonuaAdminStylesClient>(sp => sp.GetRequiredService<IHonuaAdminClient>());

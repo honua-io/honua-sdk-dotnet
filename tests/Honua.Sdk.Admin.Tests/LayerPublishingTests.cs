@@ -12,7 +12,7 @@ public sealed class LayerPublishingTests
 {
     private const string ConnectionId = "11111111-1111-1111-1111-111111111111";
 
-    private static object CreateLayerSummary(int layerId = 0) => new
+    private static object CreateLayerSummary(int layerId = 0, string serviceName = "default") => new
     {
         layerId,
         layerName = "test_layer",
@@ -23,7 +23,7 @@ public sealed class LayerPublishingTests
         primaryKey = "gid",
         fieldCount = 5,
         enabled = true,
-        serviceName = "default"
+        serviceName
     };
 
     [Theory]
@@ -57,43 +57,103 @@ public sealed class LayerPublishingTests
     }
 
     [Fact]
-    public async Task ListLayersAsync_ReturnsLayers()
+    public async Task ListLayersAsync_WithoutServiceName_ListsLayersAcrossAllServices()
     {
-        var layers = new[] { CreateLayerSummary(0), CreateLayerSummary(1) };
-
+        var queriedServices = new List<string>();
         var client = TestHelpers.CreateClient(req =>
         {
             Assert.Equal(HttpMethod.Get, req.Method);
-            Assert.Contains($"/admin/connections/{ConnectionId}/layers/", req.RequestUri!.PathAndQuery);
-            Assert.Contains("page=1", req.RequestUri.Query, StringComparison.Ordinal);
-            Assert.Contains("pageSize=100", req.RequestUri.Query, StringComparison.Ordinal);
-            return Task.FromResult(TestHelpers.CreateJsonResponse(new
+            if (req.RequestUri!.AbsolutePath == "/api/v1/admin/services/")
             {
-                items = layers,
-                page = 1,
-                pageSize = 100,
-                total = layers.Length
-            }));
+                return Task.FromResult(TestHelpers.CreateJsonResponse(new
+                {
+                    items = new[]
+                    {
+                        new { serviceName = "default", layerCount = 1 },
+                        new { serviceName = "roads", layerCount = 2 },
+                        new { serviceName = "roads", layerCount = 2 },
+                    },
+                    page = 1,
+                    pageSize = 100,
+                    total = 3,
+                    layerTotal = 3
+                }));
+            }
+
+            Assert.Equal($"/api/v1/admin/connections/{ConnectionId}/layers/", req.RequestUri.AbsolutePath);
+            var query = req.RequestUri.Query;
+            Assert.Contains("page=1", query, StringComparison.Ordinal);
+            Assert.Contains("pageSize=100", query, StringComparison.Ordinal);
+            if (query.Contains("serviceName=default", StringComparison.Ordinal))
+            {
+                queriedServices.Add("default");
+                return Task.FromResult(LayerPageResponse(CreateLayerSummary(0, "default")));
+            }
+
+            Assert.Contains("serviceName=roads", query, StringComparison.Ordinal);
+            queriedServices.Add("roads");
+            return Task.FromResult(LayerPageResponse(CreateLayerSummary(1, "roads"), CreateLayerSummary(2, "roads")));
         });
 
         var result = await client.ListLayersAsync(ConnectionId);
 
-        Assert.Equal(2, result.Count);
+        Assert.Equal(["default", "roads"], queriedServices);
+        Assert.Equal([0, 1, 2], result.Select(layer => layer.LayerId));
+        Assert.Equal(["default", "roads", "roads"], result.Select(layer => layer.ServiceName));
     }
 
     [Fact]
-    public async Task ListLayersAsync_WithServiceName_PassesQueryParam()
+    public async Task ListLayersAsync_WithoutServiceName_ReturnsEmptyWhenNoServicesExist()
     {
+        var requests = new List<string>();
         var client = TestHelpers.CreateClient(req =>
         {
-            Assert.Contains("serviceName=myservice", req.RequestUri!.Query, StringComparison.Ordinal);
+            requests.Add(req.RequestUri!.AbsolutePath);
+            return Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyServicePage()));
+        });
+
+        var result = await client.ListLayersAsync(ConnectionId);
+
+        Assert.Empty(result);
+        Assert.Equal(["/api/v1/admin/services/"], requests);
+    }
+
+    [Fact]
+    public async Task ListLayersAsync_WithServiceName_PassesQueryParamWithoutListingServices()
+    {
+        var requests = new List<string>();
+        var client = TestHelpers.CreateClient(req =>
+        {
+            requests.Add(req.RequestUri!.AbsolutePath);
+            Assert.Contains("serviceName=myservice", req.RequestUri.Query, StringComparison.Ordinal);
             Assert.Contains("page=1", req.RequestUri.Query, StringComparison.Ordinal);
             Assert.Contains("pageSize=100", req.RequestUri.Query, StringComparison.Ordinal);
             return Task.FromResult(TestHelpers.CreateJsonResponse(TestHelpers.EmptyLayerPage()));
         });
 
         await client.ListLayersAsync(ConnectionId, serviceName: "myservice");
+
+        Assert.Equal([$"/api/v1/admin/connections/{ConnectionId}/layers/"], requests);
     }
+
+    [Fact]
+    public async Task ListLayersAsync_InvalidConnectionId_ThrowsBeforeSendingRequest()
+    {
+        var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("HTTP should not be called."));
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => client.ListLayersAsync("not-a-guid"));
+
+        Assert.Equal("connectionId", ex.ParamName);
+    }
+
+    private static HttpResponseMessage LayerPageResponse(params object[] layers)
+        => TestHelpers.CreateJsonResponse(new
+        {
+            items = layers,
+            page = 1,
+            pageSize = 100,
+            total = layers.Length
+        });
 
     [Fact]
     public async Task PublishLayerAsync_SendsPostAndReturnsSummary()

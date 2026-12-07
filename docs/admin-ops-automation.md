@@ -156,7 +156,7 @@ var importOutcome = await importClient.ImportDatasetAsync(
         ContentType = "application/geo+json",
         SourceSrid = 4326,
         TargetSrid = 3857,
-        OverwriteExisting = true,
+        LoadMode = DatasetImportLoadMode.Replace,
     },
     cancellationToken);
 
