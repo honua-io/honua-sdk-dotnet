@@ -42,9 +42,29 @@ public sealed class PublishedFormSubmissionReceipt
     /// <summary>Whether this result replays the receipt for the same idempotency key.</summary>
     public bool IdempotentReplay { get; init; }
 
+    /// <summary>Ordered repeat-row identifiers echoed by the server per repeatable section.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? RepeatRowIds { get; init; }
+
     /// <summary>HTTP status of the response that carried this receipt.</summary>
     [JsonIgnore]
     public HttpStatusCode HttpStatusCode { get; internal set; }
+
+    /// <summary>Returns attachment outcomes belonging to the specified repeat row.</summary>
+    public IReadOnlyList<PublishedFormAttachmentOutcome> FindRepeatRowAttachments(string repeatFieldId, string repeatRowId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(repeatFieldId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(repeatRowId);
+        if (AttachmentOutcomes is null)
+        {
+            return [];
+        }
+
+        return AttachmentOutcomes
+            .Where(outcome =>
+                string.Equals(outcome.RepeatFieldId, repeatFieldId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(outcome.RepeatRowId, repeatRowId, StringComparison.Ordinal))
+            .ToArray();
+    }
 }
 
 /// <summary>The outcome of the requested feature edit.</summary>
@@ -52,7 +72,17 @@ public sealed record PublishedFormEditOutcome(bool Succeeded, int Created, int U
 
 /// <summary>The outcome for one evidence part.</summary>
 public sealed record PublishedFormAttachmentOutcome(
-    string? ClientAttachmentId, string? FieldId, string? Status, long? AttachmentId, string? Reason, bool PrivacyApplied);
+    string? ClientAttachmentId, string? FieldId, string? Status, long? AttachmentId, string? Reason, bool PrivacyApplied)
+{
+    /// <summary>Repeatable section identifier when this attachment belongs to a repeat row.</summary>
+    public string? RepeatFieldId { get; init; }
+
+    /// <summary>Stable repeat-row identifier when this attachment belongs to a repeat row.</summary>
+    public string? RepeatRowId { get; init; }
+
+    /// <summary>Lowercase hexadecimal SHA-256 content digest confirmed by the server, when available.</summary>
+    public string? Sha256 { get; init; }
+}
 
 /// <summary>A validation issue for the submitted form data.</summary>
 public sealed record PublishedFormValidationIssue(string? Code, string? Severity, string? FieldId, string? Path, string? Message);
