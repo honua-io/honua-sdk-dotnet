@@ -30,7 +30,7 @@ public sealed class PublishedFormSubmissionClient
         ArgumentException.ThrowIfNullOrWhiteSpace(submission.FormId);
         ArgumentException.ThrowIfNullOrWhiteSpace(submission.RequestJson);
         ArgumentNullException.ThrowIfNull(submission.Files);
-        var formVersion = ReadSavedVersion(submission.RequestJson);
+        var envelope = ReadSavedEnvelope(submission.RequestJson);
         var route = $"api/v1/forms/{Uri.EscapeDataString(submission.FormId)}/submissions";
         var uri = _httpClient.BaseAddress is { } server
             ? new Uri(server.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/" + route, UriKind.Absolute)
@@ -48,10 +48,7 @@ public sealed class PublishedFormSubmissionClient
         var requestToken = linkedCancellation?.Token ?? cancellationToken;
         using var response = await _httpClient.SendAsync(request, requestToken).ConfigureAwait(false);
         var receipt = await ReadReceiptAsync(response, requestToken).ConfigureAwait(false);
-        if (receipt.FormId != submission.FormId || receipt.FormVersion != formVersion)
-        {
-            throw new JsonException("The response is not a receipt for the submitted form version.");
-        }
+        ValidateReceiptCorrelation(submission.FormId, envelope, receipt);
 
         return receipt;
     }
@@ -76,7 +73,7 @@ public sealed class PublishedFormSubmissionClient
         return receipt;
     }
 
-    private static int ReadSavedVersion(string requestJson)
+    private static SavedSubmissionMetadata ReadSavedEnvelope(string requestJson)
     {
         using var envelope = JsonDocument.Parse(requestJson);
         var body = envelope.RootElement;
@@ -89,7 +86,166 @@ public sealed class PublishedFormSubmissionClient
             throw new JsonException("The saved form submission must specify its form version and idempotency key.");
         }
 
-        return formVersion;
+        return new SavedSubmissionMetadata(
+            formVersion,
+            ReadSentRepeatRowIds(body),
+            ReadSentAttachments(body));
+    }
+
+    private static Dictionary<string, string[]>? ReadSentRepeatRowIds(JsonElement body)
+    {
+        if (!body.TryGetProperty("repeatRowIds", out var repeatRowIds) || repeatRowIds.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var map = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        foreach (var section in repeatRowIds.EnumerateObject())
+        {
+            if (section.Value.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            map[section.Name] = section.Value.EnumerateArray()
+                .Where(static item => item.ValueKind == JsonValueKind.String)
+                .Select(static item => item.GetString()!)
+                .ToArray();
+        }
+
+        return map;
+    }
+
+    private static Dictionary<string, SentAttachmentMetadata> ReadSentAttachments(JsonElement body)
+    {
+        var map = new Dictionary<string, SentAttachmentMetadata>(StringComparer.Ordinal);
+        if (!body.TryGetProperty("attachments", out var attachments) || attachments.ValueKind != JsonValueKind.Array)
+        {
+            return map;
+        }
+
+        foreach (var item in attachments.EnumerateArray())
+        {
+            var clientAttachmentId = item.Text("clientAttachmentId");
+            if (string.IsNullOrWhiteSpace(clientAttachmentId))
+            {
+                continue;
+            }
+
+            map[clientAttachmentId] = new SentAttachmentMetadata
+            {
+                FieldId = item.Text("fieldId"),
+                RepeatFieldId = item.Text("repeatFieldId"),
+                RepeatRowId = item.Text("repeatRowId"),
+                Sha256 = item.Text("sha256"),
+            };
+        }
+
+        return map;
+    }
+
+    private static void ValidateReceiptCorrelation(
+        string formId,
+        SavedSubmissionMetadata sent,
+        PublishedFormSubmissionReceipt receipt)
+    {
+        if (receipt.FormId != formId || receipt.FormVersion != sent.FormVersion)
+        {
+            throw new JsonException("The response is not a receipt for the submitted form version.");
+        }
+
+        ValidateRepeatRowIdsEcho(sent.RepeatRowIds, receipt.RepeatRowIds);
+        ValidateAttachmentOutcomeEcho(sent.Attachments, receipt.AttachmentOutcomes);
+    }
+
+    private static void ValidateRepeatRowIdsEcho(
+        Dictionary<string, string[]>? sent,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? echoed)
+    {
+        if (sent is null || echoed is null)
+        {
+            return;
+        }
+
+        foreach (var (sectionId, expectedIds) in sent)
+        {
+            if (!echoed.TryGetValue(sectionId, out var actualIds)
+                || actualIds is null
+                || !expectedIds.SequenceEqual(actualIds, StringComparer.Ordinal))
+            {
+                throw new JsonException("The server receipt repeatRowIds did not match the submitted repeat rows.");
+            }
+        }
+    }
+
+    private static void ValidateAttachmentOutcomeEcho(
+        Dictionary<string, SentAttachmentMetadata> sent,
+        IReadOnlyList<PublishedFormAttachmentOutcome>? outcomes)
+    {
+        if (outcomes is null)
+        {
+            return;
+        }
+
+        foreach (var outcome in outcomes)
+        {
+            ValidateAttachmentOutcome(sent, outcome);
+        }
+    }
+
+    private static void ValidateAttachmentOutcome(
+        Dictionary<string, SentAttachmentMetadata> sent,
+        PublishedFormAttachmentOutcome outcome)
+    {
+        var hasEchoedRepeatField = !string.IsNullOrWhiteSpace(outcome.RepeatFieldId);
+        var hasEchoedRepeatRow = !string.IsNullOrWhiteSpace(outcome.RepeatRowId);
+        var hasCorrelationMetadata = hasEchoedRepeatField || hasEchoedRepeatRow || !string.IsNullOrWhiteSpace(outcome.Sha256);
+        if (hasEchoedRepeatField != hasEchoedRepeatRow)
+        {
+            throw new JsonException("The server receipt attachment correlation was incomplete.");
+        }
+
+        if (string.IsNullOrWhiteSpace(outcome.ClientAttachmentId)
+            || !sent.TryGetValue(outcome.ClientAttachmentId, out var expected))
+        {
+            if (hasCorrelationMetadata)
+            {
+                throw new JsonException("The server receipt referenced an unrecognized attachment identity.");
+            }
+
+            return;
+        }
+
+        if (MismatchesText(outcome.FieldId, expected.FieldId, StringComparison.OrdinalIgnoreCase)
+            || MismatchesRepeatIdentity(outcome.RepeatFieldId, expected.RepeatFieldId, StringComparison.OrdinalIgnoreCase)
+            || MismatchesRepeatIdentity(outcome.RepeatRowId, expected.RepeatRowId, StringComparison.Ordinal)
+            || MismatchesText(outcome.Sha256, expected.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new JsonException("The server receipt attachment correlation did not match the submitted evidence.");
+        }
+    }
+
+    private static bool MismatchesRepeatIdentity(string? actual, string? expected, StringComparison comparison)
+        => !string.IsNullOrWhiteSpace(actual)
+            && (string.IsNullOrWhiteSpace(expected)
+                || !string.Equals(actual.Trim(), expected.Trim(), comparison));
+
+    private static bool MismatchesText(string? actual, string? expected, StringComparison comparison)
+        => !string.IsNullOrWhiteSpace(actual)
+            && !string.IsNullOrWhiteSpace(expected)
+            && !string.Equals(actual.Trim(), expected.Trim(), comparison);
+
+    private sealed record SavedSubmissionMetadata(
+        int FormVersion,
+        Dictionary<string, string[]>? RepeatRowIds,
+        Dictionary<string, SentAttachmentMetadata> Attachments);
+
+    private sealed class SentAttachmentMetadata
+    {
+        public string? FieldId { get; init; }
+        public string? RepeatFieldId { get; init; }
+        public string? RepeatRowId { get; init; }
+        public string? Sha256 { get; init; }
     }
 
     private static void SetRequestContent(HttpRequestMessage request, PublishedFormSubmission submission)
@@ -124,6 +280,22 @@ public sealed class PublishedFormSubmission
 
     /// <summary>Creates an optional upload deadline from the complete multipart length, requiring seekable streams.</summary>
     public Func<long, CancellationTokenSource>? CreateUploadDeadline { get; init; }
+
+    /// <summary>Creates a replayable submission from a typed envelope and optional evidence parts.</summary>
+    public static PublishedFormSubmission Create(
+        string formId,
+        PublishedFormSubmissionEnvelope envelope,
+        IReadOnlyList<PublishedFormPart>? files = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(formId);
+        ArgumentNullException.ThrowIfNull(envelope);
+        return new PublishedFormSubmission
+        {
+            FormId = formId,
+            RequestJson = envelope.ToJson(),
+            Files = files ?? [],
+        };
+    }
 }
 
 /// <summary>An evidence part whose opener returns a fresh stream owned and disposed by the client.</summary>

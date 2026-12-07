@@ -13,6 +13,9 @@ namespace Honua.Sdk.Field.Records;
 /// </summary>
 public sealed class FieldRepeatInstance
 {
+    /// <summary>Stable durable identifier for this repeat row across drafts, retries, and corrections.</summary>
+    public string? RepeatRowId { get; set; }
+
     /// <summary>Captured field values for this row, keyed by form field identifier.</summary>
     public Dictionary<string, object?> Values { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 

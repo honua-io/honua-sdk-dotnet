@@ -62,6 +62,12 @@ public sealed record FieldMediaAttachment
     /// <summary>Field that owns this media attachment, when known.</summary>
     public string? FieldId { get; init; }
 
+    /// <summary>Repeatable section identifier when this attachment belongs to a repeat row.</summary>
+    public string? RepeatFieldId { get; init; }
+
+    /// <summary>Stable repeat-row identifier when this attachment belongs to a repeat row.</summary>
+    public string? RepeatRowId { get; init; }
+
     /// <summary>Media type.</summary>
     public FieldMediaType MediaType { get; init; }
 
