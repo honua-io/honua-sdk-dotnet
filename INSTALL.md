@@ -240,11 +240,6 @@ if (!compatibility.IsSupported)
 
 Console.WriteLine("The connected Honua Server is supported by this SDK.");
 
-if (compatibility.Features.ManifestExport)
-{
-    var manifest = await adminClient.GetManifestAsync();
-}
-
 static string Env(string name) =>
     Environment.GetEnvironmentVariable(name) ?? throw new InvalidOperationException($"Set {name} first.");
 ```

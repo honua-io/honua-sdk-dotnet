@@ -24,8 +24,7 @@
         "Honua.Sdk.Admin.IHonuaAdminServicesClient",
         "Honua.Sdk.Admin.IHonuaAdminUsersClient",
         "Honua.Sdk.Admin.IHonuaAdminRolesClient",
-        "Honua.Sdk.Admin.IHonuaAdminConfigClient",
-        "Honua.Sdk.Admin.IHonuaAdminMetadataClient"
+        "Honua.Sdk.Admin.IHonuaAdminConfigClient"
       ]
     },
     {

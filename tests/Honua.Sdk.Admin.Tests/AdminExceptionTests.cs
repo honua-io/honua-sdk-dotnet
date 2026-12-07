@@ -101,4 +101,24 @@ public sealed class AdminExceptionTests
         Assert.Equal("service.delete", ex.Operation);
         Assert.Same(inner, ex.InnerException);
     }
+
+    [Fact]
+    public void TargetExistsException_Constructors_PopulateConflictMetadata()
+    {
+        var defaultEx = new DatasetImportTargetExistsException();
+        Assert.Equal(HttpStatusCode.Conflict, defaultEx.StatusCode);
+        Assert.Equal(DatasetImportTargetExistsException.TargetExistsErrorCode, defaultEx.FailureReceipt!.Code);
+
+        var msgEx = new DatasetImportTargetExistsException("exists");
+        Assert.Equal("exists", msgEx.Message);
+        Assert.Null(msgEx.TableName);
+
+        var inner = new InvalidOperationException("root");
+        var innerEx = new DatasetImportTargetExistsException("wrap", inner);
+        Assert.Same(inner, innerEx.InnerException);
+
+        var tableEx = new DatasetImportTargetExistsException("Table exists", "parcels", """{"code":"import.target_exists"}""");
+        Assert.Equal("parcels", tableEx.TableName);
+        Assert.Equal("import.target_exists", tableEx.FailureReceipt!.Code);
+    }
 }

@@ -116,17 +116,62 @@ public sealed class DatasetImportTests
     }
 
     [Fact]
-    public async Task ImportDatasetAsync_FromSourceUrl_PostsCamelCaseJsonAndReturnsSyncResult()
+    public async Task ImportDatasetAsync_FromStream_OmitsLoadModeWhenUnset()
     {
+        var captured = new Dictionary<string, string>(StringComparer.Ordinal);
+        var client = TestHelpers.CreateClient(async request =>
+        {
+            await CaptureMultipartAsync(Assert.IsType<MultipartFormDataContent>(request.Content), captured);
+            return TestHelpers.CreateRawJsonResponse(CreateSyncImportPayload());
+        });
+
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("gpkg-bytes"));
+        await client.ImportDatasetAsync(new DatasetImportRequest
+        {
+            TableName = "parcels",
+            Content = stream,
+            FileName = "parcels.gpkg",
+        });
+
+        Assert.DoesNotContain("LoadMode", captured.Keys);
+        Assert.DoesNotContain("OverwriteExisting", captured.Keys);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(DatasetImportLoadMode.CreateOnly)]
+    [InlineData(DatasetImportLoadMode.Append)]
+    [InlineData(DatasetImportLoadMode.Replace)]
+    public async Task ImportDatasetAsync_FromSourceUrl_SendsOnlyServerDeclaredFields(DatasetImportLoadMode? loadMode)
+    {
+        string[] allowedFields =
+        [
+            "sourceUrl",
+            "fileName",
+            "tableName",
+            "targetSchema",
+            "sourceSrid",
+            "datumTransformationWkid",
+            "datumTransformationName",
+            "coordinateEpoch",
+            "targetSrid",
+            "loadMode",
+            "forceBackground",
+            "trackProgress",
+        ];
+
+        string[]? sentFields = null;
+        string? sentLoadMode = null;
         var client = TestHelpers.CreateClient(async request =>
         {
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.Equal("/api/v1/admin/import/upload-url", request.RequestUri!.AbsolutePath);
             using var doc = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+            sentFields = doc.RootElement.EnumerateObject().Select(property => property.Name).ToArray();
+            sentLoadMode = doc.RootElement.TryGetProperty("loadMode", out var modeProp) ? modeProp.GetString() : null;
             Assert.Equal("https://data.example/parcels.parquet", doc.RootElement.GetProperty("sourceUrl").GetString());
             Assert.Equal("parcels", doc.RootElement.GetProperty("tableName").GetString());
             Assert.Equal("custom.parquet", doc.RootElement.GetProperty("fileName").GetString());
-            Assert.True(doc.RootElement.GetProperty("overwriteExisting").GetBoolean());
 
             return TestHelpers.CreateRawJsonResponse(new
             {
@@ -144,12 +189,16 @@ public sealed class DatasetImportTests
             TableName = "parcels",
             SourceUrl = new Uri("https://data.example/parcels.parquet"),
             FileName = "custom.parquet",
-            OverwriteExisting = true,
+            LoadMode = loadMode,
         });
 
         Assert.True(outcome.Succeeded);
         Assert.Equal(DatasetFileFormat.GeoParquet, outcome.Result!.Format);
         Assert.Equal(500, outcome.Result.FeatureCount);
+        Assert.NotNull(sentFields);
+        Assert.All(sentFields, field => Assert.Contains(field, allowedFields));
+        Assert.DoesNotContain("overwriteExisting", sentFields);
+        Assert.Equal(loadMode?.ToString(), sentLoadMode);
     }
 
     [Fact]
@@ -180,6 +229,12 @@ public sealed class DatasetImportTests
             TableName = "t",
             SourceUrl = new Uri("https://example.com/a.geojson"),
             CoordinateEpoch = double.NaN,
+        }));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.ImportDatasetAsync(new DatasetImportRequest
+        {
+            TableName = "t",
+            SourceUrl = new Uri("https://example.com/a.geojson"),
+            LoadMode = (DatasetImportLoadMode)99,
         }));
     }
 
@@ -230,7 +285,7 @@ public sealed class DatasetImportTests
         DatumTransformationName = "WGS_1984_To_NAD_1983",
         CoordinateEpoch = 2020.5,
         UploadId = "up-123",
-        OverwriteExisting = true,
+        LoadMode = DatasetImportLoadMode.Replace,
         TrackProgress = true,
     };
 
@@ -247,7 +302,8 @@ public sealed class DatasetImportTests
         Assert.Equal("WGS_1984_To_NAD_1983", captured["DatumTransformationName"]);
         Assert.Equal("2020.5", captured["CoordinateEpoch"]);
         Assert.Equal("up-123", captured["UploadId"]);
-        Assert.Equal("true", captured["OverwriteExisting"]);
+        Assert.Equal("Replace", captured["LoadMode"]);
+        Assert.DoesNotContain("OverwriteExisting", captured.Keys);
         Assert.Equal("true", captured["TrackProgress"]);
     }
 

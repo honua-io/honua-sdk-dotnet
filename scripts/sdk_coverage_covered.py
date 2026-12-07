@@ -8,7 +8,7 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
     {
         "key": 'admin.control-plane',
         "status": 'covered',
-        "entrypoints": ['Honua.Sdk.Admin.IHonuaAdminConnectionsClient', 'Honua.Sdk.Admin.IHonuaAdminServicesClient', 'Honua.Sdk.Admin.IHonuaAdminUsersClient', 'Honua.Sdk.Admin.IHonuaAdminRolesClient', 'Honua.Sdk.Admin.IHonuaAdminConfigClient', 'Honua.Sdk.Admin.IHonuaAdminMetadataClient'],
+        "entrypoints": ['Honua.Sdk.Admin.IHonuaAdminConnectionsClient', 'Honua.Sdk.Admin.IHonuaAdminServicesClient', 'Honua.Sdk.Admin.IHonuaAdminUsersClient', 'Honua.Sdk.Admin.IHonuaAdminRolesClient', 'Honua.Sdk.Admin.IHonuaAdminConfigClient'],
     },
     {
         "key": 'ai.mcp-discovery',

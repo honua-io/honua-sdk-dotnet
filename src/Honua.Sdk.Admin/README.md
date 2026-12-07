@@ -1,10 +1,10 @@
 # Honua.Sdk.Admin
 
-REST client for the Honua Admin API: service settings, metadata resources and
-manifests, secure database connections, published layers, styles, identity
-providers, RBAC, users, license, observability, deploy plans, alert rules,
-feature-event replay, and streaming subscriber operations. Also ships the
-portal-style Catalog client and the GeoServices-compatible Geocoding client.
+REST client for the Honua Admin API: service settings, secure database
+connections, published layers, styles, identity providers, RBAC, users,
+license, observability, deploy plans, alert rules, feature-event replay, and
+streaming subscriber operations. Also ships the portal-style Catalog client
+and the GeoServices-compatible Geocoding client.
 
 Part of the [Honua .NET SDK](https://github.com/honua-io/honua-sdk-dotnet) — see the
 repo README for the full package catalog, browser/WASM support, authentication, and

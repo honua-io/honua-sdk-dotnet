@@ -57,13 +57,23 @@ public sealed class PublishedLayerStorageIdTests
     [Fact]
     public async Task ListLayersAsync_ReadsStorageLayerIdFromPagedItems()
     {
-        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateJsonResponse(new
-        {
-            items = new[] { ServerLayerSummary(3), ServerLayerSummary(4) },
-            page = 1,
-            pageSize = 100,
-            total = 2,
-        })));
+        var client = TestHelpers.CreateClient(request => Task.FromResult(
+            request.RequestUri!.AbsolutePath == "/api/v1/admin/services/"
+                ? TestHelpers.CreateJsonResponse(new
+                {
+                    items = new[] { new { serviceName = "default", layerCount = 2 } },
+                    page = 1,
+                    pageSize = 100,
+                    total = 1,
+                    layerTotal = 2,
+                })
+                : TestHelpers.CreateJsonResponse(new
+                {
+                    items = new[] { ServerLayerSummary(3), ServerLayerSummary(4) },
+                    page = 1,
+                    pageSize = 100,
+                    total = 2,
+                })));
 
         var result = await client.ListLayersAsync(ConnectionId);
 

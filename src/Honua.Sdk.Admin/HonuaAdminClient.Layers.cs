@@ -14,12 +14,45 @@ namespace Honua.Sdk.Admin;
 
 public sealed partial class HonuaAdminClient
 {
-    /// <summary>Lists all published layers for a connection by walking every catalog page.</summary>
+    /// <summary>Lists all published layers for a connection across every service, or for a single named service.</summary>
     public Task<IReadOnlyList<PublishedLayerSummary>> ListLayersAsync(
         string connectionId, string? serviceName = null, CancellationToken cancellationToken = default)
+    {
+        var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));
+        if (!string.IsNullOrWhiteSpace(serviceName))
+        {
+            return ListLayersForServiceAsync(normalizedConnectionId, serviceName, cancellationToken);
+        }
+
+        return ListLayersAcrossServicesAsync(normalizedConnectionId, cancellationToken);
+    }
+
+    private Task<IReadOnlyList<PublishedLayerSummary>> ListLayersForServiceAsync(
+        string normalizedConnectionId, string serviceName, CancellationToken cancellationToken)
         => AdminCatalogWalker.ReadAllAsync(
-            (pageNumber, token) => ReadLayerSliceAsync(connectionId, serviceName, pageNumber, token),
+            (pageNumber, token) => ReadLayerSliceAsync(normalizedConnectionId, serviceName, pageNumber, token),
             cancellationToken);
+
+    private async Task<IReadOnlyList<PublishedLayerSummary>> ListLayersAcrossServicesAsync(
+        string normalizedConnectionId, CancellationToken cancellationToken)
+    {
+        var services = await ListServicesAsync(cancellationToken).ConfigureAwait(false);
+        var seenServices = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var layers = new List<PublishedLayerSummary>();
+        foreach (var service in services)
+        {
+            if (string.IsNullOrWhiteSpace(service.ServiceName) || !seenServices.Add(service.ServiceName))
+            {
+                continue;
+            }
+
+            var serviceLayers = await ListLayersForServiceAsync(
+                normalizedConnectionId, service.ServiceName, cancellationToken).ConfigureAwait(false);
+            layers.AddRange(serviceLayers);
+        }
+
+        return layers;
+    }
 
     /// <summary>Returns one page of layers published on a connection.</summary>
     public async Task<PublishedLayerPage> ListLayersPageAsync(
@@ -101,7 +134,10 @@ public sealed partial class HonuaAdminClient
         var storageLayerId = job.StorageLayerId
             ?? throw new HonuaAdminOperationException(
                 $"Layer publish job '{job.JobId}' completed without a storage layer id.", PublishLayerOperation);
-        var layers = await ListLayersAsync(queued.ConnectionId, queued.Request.ServiceName, cancellationToken).ConfigureAwait(false);
+        var layers = await ListLayersAsync(
+            queued.ConnectionId,
+            string.IsNullOrWhiteSpace(queued.Request.ServiceName) ? "default" : queued.Request.ServiceName,
+            cancellationToken).ConfigureAwait(false);
         return layers.FirstOrDefault(layer => layer.StorageLayerId == storageLayerId)
             ?? throw new HonuaAdminOperationException(
                 $"Layer publish job '{job.JobId}' completed, but storage layer {storageLayerId} is not listed on the connection.",

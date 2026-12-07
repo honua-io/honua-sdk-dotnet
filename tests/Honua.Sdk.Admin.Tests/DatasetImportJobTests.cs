@@ -99,6 +99,79 @@ public sealed class DatasetImportJobTests
         Assert.Equal("job-async", outcome.AcceptedJob!.JobId);
     }
 
+    [Theory]
+    [InlineData(DatasetImportStatus.Failed, "Geometry column could not be created.")]
+    [InlineData(DatasetImportStatus.Failed, null)]
+    [InlineData(DatasetImportStatus.Cancelled, null)]
+    public async Task ImportDatasetAsync_WaitForCompletion_ThrowsWhenBackgroundJobDoesNotComplete(
+        DatasetImportStatus terminalStatus,
+        string? errorMessage)
+    {
+        var client = TestHelpers.CreateClient(request => Task.FromResult(request.Method == HttpMethod.Post
+            ? TestHelpers.CreateRawJsonResponse(new
+            {
+                jobId = "job-fail",
+                message = "Queued",
+                statusUrl = "/api/v1/admin/import/jobs/job-fail",
+                cancelUrl = "/api/v1/admin/import/jobs/job-fail/cancel",
+            }, HttpStatusCode.Accepted)
+            : TestHelpers.CreateRawJsonResponse(new
+            {
+                jobId = "job-fail",
+                status = (int)terminalStatus,
+                tableName = "bad_parcels",
+                format = "GeoJson",
+                errorMessage,
+            })));
+
+        var error = await Assert.ThrowsAsync<HonuaAdminOperationException>(() => client.ImportDatasetAsync(new DatasetImportRequest
+        {
+            TableName = "bad_parcels",
+            SourceUrl = new Uri("https://data.example/bad.geojson"),
+            ForceBackground = true,
+            WaitForCompletion = true,
+            PollOptions = FastPoll,
+        }));
+
+        Assert.Equal("ImportDataset", error.Operation);
+        Assert.Contains(errorMessage ?? terminalStatus.ToString(), error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImportDatasetAsync_WaitForCompletion_ThrowsTargetExistsWhenBackgroundJobReportsTargetExists()
+    {
+        var client = TestHelpers.CreateClient(request => Task.FromResult(request.Method == HttpMethod.Post
+            ? TestHelpers.CreateRawJsonResponse(new
+            {
+                jobId = "job-exists",
+                message = "Queued",
+                statusUrl = "/api/v1/admin/import/jobs/job-exists",
+                cancelUrl = "/api/v1/admin/import/jobs/job-exists/cancel",
+            }, HttpStatusCode.Accepted)
+            : TestHelpers.CreateRawJsonResponse(new
+            {
+                jobId = "job-exists",
+                status = (int)DatasetImportStatus.Failed,
+                tableName = "existing_parcels",
+                format = "GeoJson",
+                errorCode = "import.target_exists",
+                errorMessage = "Table 'existing_parcels' already exists.",
+            })));
+
+        var error = await Assert.ThrowsAsync<DatasetImportTargetExistsException>(() => client.ImportDatasetAsync(new DatasetImportRequest
+        {
+            TableName = "existing_parcels",
+            SourceUrl = new Uri("https://data.example/existing.geojson"),
+            ForceBackground = true,
+            WaitForCompletion = true,
+            PollOptions = FastPoll,
+        }));
+
+        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Equal("existing_parcels", error.TableName);
+        Assert.Equal("import.target_exists", error.FailureReceipt!.Code);
+    }
+
     [Fact]
     public async Task ImportDatasetAsync_RejectsCrossOriginStatusUrl()
     {
