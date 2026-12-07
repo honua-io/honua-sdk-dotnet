@@ -27,7 +27,7 @@ jobs:
   # Pin shared security workflows to an immutable commit so this repo is not
   # exposed to parser or behavior drift on honua-io/.github@main.
   trivy:
-    uses: honua-io/.github/.github/workflows/reusable-trivy.yml@3818ed9f9287df73993caac150ea1bcf5259ad95 # v0.36.0 Trivy workflow snapshot
+    uses: honua-io/.github/.github/workflows/reusable-trivy.yml@6b996c2290ed6aeef41549a36648282c3d25ff0b # v0.36.0 Trivy workflow snapshot
     with:
       scan-type: fs
 
