@@ -23,8 +23,7 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
     {
         var hashOne = Convert.ToHexStringLower(SHA256.HashData(PhotoRowOne));
         var hashTwo = Convert.ToHexStringLower(SHA256.HashData(PhotoRowTwo));
-        var envelope = CreateRepeatEnvelope(hashOne, hashTwo);
-        var submission = PublishedFormSubmission.Create("bridge-inspection", envelope,
+        var submission = PublishedFormSubmission.Create("bridge-inspection", CreateRepeatEnvelope(hashOne, hashTwo),
         [
             new PublishedFormPart("file0", "row1.png", "image/png", () => new MemoryStream(PhotoRowOne)),
             new PublishedFormPart("file1", "row2.png", "image/png", () => new MemoryStream(PhotoRowTwo)),
@@ -33,37 +32,8 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
         var requests = 0;
         using var http = CreateHttp(async (request, ct) =>
         {
-            var multipart = Assert.IsType<MultipartFormDataContent>(request.Content);
-            var jsonPart = await multipart.First().ReadAsStringAsync(ct);
-            using var doc = JsonDocument.Parse(jsonPart);
-            var root = doc.RootElement;
-            Assert.Equal(["row-1", "row-2"], root.GetProperty("repeatRowIds").GetProperty("defects").EnumerateArray().Select(e => e.GetString()!).ToArray());
-            var attachments = root.GetProperty("attachments").EnumerateArray().ToArray();
-            Assert.Equal("defects", attachments[0].GetProperty("repeatFieldId").GetString());
-            Assert.Equal("row-1", attachments[0].GetProperty("repeatRowId").GetString());
-            Assert.Equal(hashOne, attachments[0].GetProperty("sha256").GetString());
-            Assert.Equal("row-2", attachments[1].GetProperty("repeatRowId").GetString());
-            Assert.Equal(hashTwo, attachments[1].GetProperty("sha256").GetString());
-
-            var isReplay = ++requests == 2;
-            return JsonResponse(HttpStatusCode.OK, $$"""
-                {
-                  "submissionId": "85afc68d-b063-4236-b24c-daed78a6ce2a",
-                  "formId": "bridge-inspection",
-                  "formVersion": 2,
-                  "status": "accepted",
-                  "operation": "create",
-                  "targetFeatureId": 55,
-                  "editOutcome": { "succeeded": true, "created": 1, "updated": 0, "deleted": 0 },
-                  "repeatRowIds": { "defects": ["row-1", "row-2"] },
-                  "attachmentOutcomes": [
-                    { "clientAttachmentId": "att-1", "fieldId": "defect_photo", "repeatFieldId": "defects", "repeatRowId": "row-1", "sha256": "{{hashOne}}", "status": "accepted", "attachmentId": 101, "privacyApplied": true },
-                    { "clientAttachmentId": "att-2", "fieldId": "defect_photo", "repeatFieldId": "defects", "repeatRowId": "row-2", "sha256": "{{hashTwo}}", "status": "accepted", "attachmentId": 102, "privacyApplied": true }
-                  ],
-                  "validationIssues": [],
-                  "idempotentReplay": {{(isReplay ? "true" : "false")}}
-                }
-                """);
+            await AssertRepeatMultipartPayloadAsync(request, (hashOne, hashTwo), ct);
+            return CreateAcceptedRepeatReceipt((hashOne, hashTwo), ++requests);
         });
 
         var client = new PublishedFormSubmissionClient(http);
@@ -81,6 +51,45 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
         Assert.Equal(hashTwo, rowTwoOutcome.Sha256);
         Assert.Equal(first.AttachmentOutcomes, replay.AttachmentOutcomes);
     }
+
+    private static async Task AssertRepeatMultipartPayloadAsync(
+        HttpRequestMessage request,
+        (string HashOne, string HashTwo) hashes,
+        CancellationToken cancellationToken)
+    {
+        var multipart = Assert.IsType<MultipartFormDataContent>(request.Content);
+        var jsonPart = await multipart.First().ReadAsStringAsync(cancellationToken);
+        using var doc = JsonDocument.Parse(jsonPart);
+        var root = doc.RootElement;
+        var rowIds = root.GetProperty("repeatRowIds").GetProperty("defects").EnumerateArray().Select(e => e.GetString()!).ToArray();
+        Assert.Equal(["row-1", "row-2"], rowIds);
+        var attachments = root.GetProperty("attachments").EnumerateArray().ToArray();
+        Assert.Equal("defects", attachments[0].GetProperty("repeatFieldId").GetString());
+        Assert.Equal("row-1", attachments[0].GetProperty("repeatRowId").GetString());
+        Assert.Equal(hashes.HashOne, attachments[0].GetProperty("sha256").GetString());
+        Assert.Equal("row-2", attachments[1].GetProperty("repeatRowId").GetString());
+        Assert.Equal(hashes.HashTwo, attachments[1].GetProperty("sha256").GetString());
+    }
+
+    private static HttpResponseMessage CreateAcceptedRepeatReceipt((string HashOne, string HashTwo) hashes, int attempt)
+        => JsonResponse(HttpStatusCode.OK, $$"""
+            {
+              "submissionId": "85afc68d-b063-4236-b24c-daed78a6ce2a",
+              "formId": "bridge-inspection",
+              "formVersion": 2,
+              "status": "accepted",
+              "operation": "create",
+              "targetFeatureId": 55,
+              "editOutcome": { "succeeded": true, "created": 1, "updated": 0, "deleted": 0 },
+              "repeatRowIds": { "defects": ["row-1", "row-2"] },
+              "attachmentOutcomes": [
+                { "clientAttachmentId": "att-1", "fieldId": "defect_photo", "repeatFieldId": "defects", "repeatRowId": "row-1", "sha256": "{{hashes.HashOne}}", "status": "accepted", "attachmentId": 101, "privacyApplied": true },
+                { "clientAttachmentId": "att-2", "fieldId": "defect_photo", "repeatFieldId": "defects", "repeatRowId": "row-2", "sha256": "{{hashes.HashTwo}}", "status": "accepted", "attachmentId": 102, "privacyApplied": true }
+              ],
+              "validationIssues": [],
+              "idempotentReplay": {{(attempt > 1 ? "true" : "false")}}
+            }
+            """);
 
     [Fact]
     public async Task SubmitAsync_WithLegacyServerReceiptOmittingRepeatFields_SucceedsBackwardsCompatibly()
@@ -119,6 +128,7 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
     [InlineData("row-WRONG", "HASH1", "[\"row-1\",\"row-2\"]")]
     [InlineData("row-1", "0000000000000000000000000000000000000000000000000000000000000000", "[\"row-1\",\"row-2\"]")]
     [InlineData("row-1", "HASH1", "[\"row-2\",\"row-1\"]")]
+    [InlineData("row-1", "HASH1", "null")]
     public async Task SubmitAsync_WithMismatchedEchoedCorrelation_ThrowsJsonException(
         string echoedRowId,
         string echoedHashToken,
@@ -138,6 +148,40 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
               "attachmentOutcomes": [
                 { "clientAttachmentId": "att-1", "fieldId": "defect_photo", "repeatFieldId": "defects", "repeatRowId": "{{echoedRowId}}", "sha256": "{{echoedHash}}", "status": "accepted", "attachmentId": 101 }
               ]
+            }
+            """)));
+
+        await Assert.ThrowsAsync<JsonException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(submission));
+    }
+
+    [Theory]
+    [InlineData("""{"clientAttachmentId":"att-top","fieldId":"photo","repeatFieldId":"defects","repeatRowId":"row-1","status":"accepted","attachmentId":101}""")]
+    [InlineData("""{"clientAttachmentId":"att-top","fieldId":"photo","repeatFieldId":"defects","status":"accepted","attachmentId":101}""")]
+    [InlineData("""{"clientAttachmentId":"att-unknown","fieldId":"photo","repeatFieldId":"defects","repeatRowId":"row-1","status":"accepted","attachmentId":101}""")]
+    public async Task SubmitAsync_WhenTopLevelAttachmentEchoesRepeatIdentity_ThrowsJsonException(string outcomeJson)
+    {
+        var envelope = new PublishedFormSubmissionEnvelope
+        {
+            FormVersion = 2,
+            IdempotencyKey = "top-level-key",
+            Attachments =
+            [
+                new PublishedFormSubmissionAttachment
+                {
+                    ClientAttachmentId = "att-top",
+                    FieldId = "photo",
+                    PartName = "file0",
+                }
+            ]
+        };
+        var submission = PublishedFormSubmission.Create("bridge-inspection", envelope);
+
+        using var http = CreateHttp((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, $$"""
+            {
+              "formId": "bridge-inspection",
+              "formVersion": 2,
+              "status": "accepted",
+              "attachmentOutcomes": [{{outcomeJson}}]
             }
             """)));
 

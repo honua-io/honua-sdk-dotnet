@@ -132,11 +132,13 @@ public sealed class PublishedFormSubmissionClient
                 continue;
             }
 
-            map[clientAttachmentId] = new SentAttachmentMetadata(
-                item.Text("fieldId"),
-                item.Text("repeatFieldId"),
-                item.Text("repeatRowId"),
-                item.Text("sha256"));
+            map[clientAttachmentId] = new SentAttachmentMetadata
+            {
+                FieldId = item.Text("fieldId"),
+                RepeatFieldId = item.Text("repeatFieldId"),
+                RepeatRowId = item.Text("repeatRowId"),
+                Sha256 = item.Text("sha256"),
+            };
         }
 
         return map;
@@ -168,6 +170,7 @@ public sealed class PublishedFormSubmissionClient
         foreach (var (sectionId, expectedIds) in sent)
         {
             if (!echoed.TryGetValue(sectionId, out var actualIds)
+                || actualIds is null
                 || !expectedIds.SequenceEqual(actualIds, StringComparer.Ordinal))
             {
                 throw new JsonException("The server receipt repeatRowIds did not match the submitted repeat rows.");
@@ -179,28 +182,53 @@ public sealed class PublishedFormSubmissionClient
         Dictionary<string, SentAttachmentMetadata> sent,
         IReadOnlyList<PublishedFormAttachmentOutcome>? outcomes)
     {
-        if (outcomes is null || sent.Count == 0)
+        if (outcomes is null)
         {
             return;
         }
 
         foreach (var outcome in outcomes)
         {
-            if (string.IsNullOrWhiteSpace(outcome.ClientAttachmentId)
-                || !sent.TryGetValue(outcome.ClientAttachmentId, out var expected))
-            {
-                continue;
-            }
-
-            if (MismatchesText(outcome.FieldId, expected.FieldId, StringComparison.OrdinalIgnoreCase)
-                || MismatchesText(outcome.RepeatFieldId, expected.RepeatFieldId, StringComparison.OrdinalIgnoreCase)
-                || MismatchesText(outcome.RepeatRowId, expected.RepeatRowId, StringComparison.Ordinal)
-                || MismatchesText(outcome.Sha256, expected.Sha256, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new JsonException("The server receipt attachment correlation did not match the submitted evidence.");
-            }
+            ValidateAttachmentOutcome(sent, outcome);
         }
     }
+
+    private static void ValidateAttachmentOutcome(
+        Dictionary<string, SentAttachmentMetadata> sent,
+        PublishedFormAttachmentOutcome outcome)
+    {
+        var hasEchoedRepeatField = !string.IsNullOrWhiteSpace(outcome.RepeatFieldId);
+        var hasEchoedRepeatRow = !string.IsNullOrWhiteSpace(outcome.RepeatRowId);
+        var hasCorrelationMetadata = hasEchoedRepeatField || hasEchoedRepeatRow || !string.IsNullOrWhiteSpace(outcome.Sha256);
+        if (hasEchoedRepeatField != hasEchoedRepeatRow)
+        {
+            throw new JsonException("The server receipt attachment correlation was incomplete.");
+        }
+
+        if (string.IsNullOrWhiteSpace(outcome.ClientAttachmentId)
+            || !sent.TryGetValue(outcome.ClientAttachmentId, out var expected))
+        {
+            if (hasCorrelationMetadata)
+            {
+                throw new JsonException("The server receipt referenced an unrecognized attachment identity.");
+            }
+
+            return;
+        }
+
+        if (MismatchesText(outcome.FieldId, expected.FieldId, StringComparison.OrdinalIgnoreCase)
+            || MismatchesRepeatIdentity(outcome.RepeatFieldId, expected.RepeatFieldId, StringComparison.OrdinalIgnoreCase)
+            || MismatchesRepeatIdentity(outcome.RepeatRowId, expected.RepeatRowId, StringComparison.Ordinal)
+            || MismatchesText(outcome.Sha256, expected.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new JsonException("The server receipt attachment correlation did not match the submitted evidence.");
+        }
+    }
+
+    private static bool MismatchesRepeatIdentity(string? actual, string? expected, StringComparison comparison)
+        => !string.IsNullOrWhiteSpace(actual)
+            && (string.IsNullOrWhiteSpace(expected)
+                || !string.Equals(actual.Trim(), expected.Trim(), comparison));
 
     private static bool MismatchesText(string? actual, string? expected, StringComparison comparison)
         => !string.IsNullOrWhiteSpace(actual)
@@ -212,11 +240,13 @@ public sealed class PublishedFormSubmissionClient
         Dictionary<string, string[]>? RepeatRowIds,
         Dictionary<string, SentAttachmentMetadata> Attachments);
 
-    private sealed record SentAttachmentMetadata(
-        string? FieldId,
-        string? RepeatFieldId,
-        string? RepeatRowId,
-        string? Sha256);
+    private sealed class SentAttachmentMetadata
+    {
+        public string? FieldId { get; init; }
+        public string? RepeatFieldId { get; init; }
+        public string? RepeatRowId { get; init; }
+        public string? Sha256 { get; init; }
+    }
 
     private static void SetRequestContent(HttpRequestMessage request, PublishedFormSubmission submission)
     {
