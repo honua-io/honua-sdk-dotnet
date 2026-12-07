@@ -757,7 +757,7 @@ public sealed partial class ReplicaSyncClientTests
     }
 
     // The returned message is owned and disposed by the HttpClient pipeline.
-    private static HttpResponseMessage JsonResponse(string json) => new(HttpStatusCode.OK)
+    private static HttpResponseMessage JsonResponse(string json, HttpStatusCode statusCode = HttpStatusCode.OK) => new(statusCode)
     {
         Content = new StringContent(json, Encoding.UTF8, "application/json"),
     };

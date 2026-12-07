@@ -13,6 +13,12 @@ public interface IReplicaUpdateClient
 
     /// <summary>Applies an update or returns the durable conflict withheld for manual review.</summary>
     Task<ReplicaUpdateResult> UploadUpdateAsync(ReplicaUpdateRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Queries the owner-scoped read-only resolution receipt for a specific held conflict.</summary>
+    Task<ReplicaConflictReceipt> GetConflictReceiptAsync(
+        ReplicaConflictReceiptRequest request,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This replica client does not support conflict receipt lookup.");
 }
 
 /// <summary>An edit to an existing feature downloaded by a GeoServices replica.</summary>
