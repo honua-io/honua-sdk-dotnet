@@ -23,7 +23,7 @@ public interface IHonuaGrpcFeatureClient : IHonuaGrpcClient
         QueryRelatedRecordsRequest request,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Applies ordered multi-layer edits within a single feature service.</summary>
+    /// <summary>Applies ordered multi-layer edits within a single feature service, storing geometries that declare a CRS in each layer's CRS.</summary>
     Task<ApplyServiceEditsResponse> ApplyServiceEditsAsync(
         ApplyServiceEditsRequest request,
         CancellationToken cancellationToken = default);

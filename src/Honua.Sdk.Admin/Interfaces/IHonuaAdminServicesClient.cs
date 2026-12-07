@@ -47,8 +47,6 @@ public interface IHonuaAdminServicesClient
     /// </summary>
     Task<ServiceSettingsResponse> UpdateTimeInfoAsync(string serviceName, UpdateTimeInfoRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Updates metadata for a specific layer within a service.
-    /// </summary>
-    Task<LayerMetadataResponse> UpdateLayerMetadataAsync(string serviceName, int layerId, UpdateLayerMetadataRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Updates metadata for the layer at a service layer index.</summary>
+    Task<LayerMetadataResponse> UpdateLayerMetadataAsync(string serviceName, int serviceLayerIndex, UpdateLayerMetadataRequest request, CancellationToken cancellationToken = default);
 }

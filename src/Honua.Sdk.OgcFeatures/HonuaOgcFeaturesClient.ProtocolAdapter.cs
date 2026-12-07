@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -50,8 +51,8 @@ public sealed partial class HonuaOgcFeaturesClient
             Bbox = request.Bbox is null
                 ? null
                 : [request.Bbox.MinX, request.Bbox.MinY, request.Bbox.MaxX, request.Bbox.MaxY],
-            BboxCrs = request.Bbox?.Crs,
-            Crs = request.OutputCrs,
+            BboxCrs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.Bbox?.Crs),
+            Crs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.OutputCrs),
             Filter = request.Filter,
             FilterLang = !string.IsNullOrWhiteSpace(request.Filter) &&
                 request.FilterLanguage == FeatureFilterLanguage.Cql2Text

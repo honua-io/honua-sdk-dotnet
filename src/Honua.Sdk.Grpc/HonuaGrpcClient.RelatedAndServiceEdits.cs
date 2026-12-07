@@ -24,17 +24,18 @@ public sealed partial class HonuaGrpcClient
     }
 
     /// <inheritdoc />
-    public Task<Models.ApplyServiceEditsResponse> ApplyServiceEditsAsync(
+    public async Task<Models.ApplyServiceEditsResponse> ApplyServiceEditsAsync(
         Models.ApplyServiceEditsRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var protoRequest = ProtoAdapter.ToProtoApplyServiceEditsRequest(request);
-        return ExecuteUnaryAsync(
+        var layerRequest = await ToLayerSpatialReferenceAsync(request, cancellationToken).ConfigureAwait(false);
+        var protoRequest = ProtoAdapter.ToProtoApplyServiceEditsRequest(layerRequest);
+        return await ExecuteUnaryAsync(
             new UnaryRpcSpec<Proto.ApplyServiceEditsResponse, Models.ApplyServiceEditsResponse>(
                 "ApplyServiceEdits",
                 (metadata, deadline, token) => _client.ApplyServiceEditsAsync(protoRequest, metadata, deadline, token),
                 ProtoAdapter.FromProtoApplyServiceEditsResponse),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
     }
 }

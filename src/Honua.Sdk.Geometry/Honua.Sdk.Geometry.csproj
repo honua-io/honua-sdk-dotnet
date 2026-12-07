@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Honua.Sdk.Grpc" />
+    <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures" />
   </ItemGroup>
 
   <ItemGroup>

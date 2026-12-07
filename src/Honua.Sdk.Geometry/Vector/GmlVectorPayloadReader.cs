@@ -237,26 +237,8 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
             return false;
         }
 
-        return TryReadSrid(trimmed, out var srid) && IsLatLonGeographicCrs(srid);
+        return TryReadSrid(trimmed, out var srid) && LatitudeFirstGeographicCrs.Contains(srid);
     }
-
-    /// <summary>
-    /// Returns whether the given EPSG code is a geographic CRS whose authoritative
-    /// axis order is lat,lon (Y,X). The common geographic CRSes used in OGC services
-    /// are enumerated; this errs on the side of not swapping for unknown codes.
-    /// </summary>
-    private static bool IsLatLonGeographicCrs(int srid)
-        => srid switch
-        {
-            4326 or // WGS 84
-            4269 or // NAD83
-            4258 or // ETRS89
-            4267 or // NAD27
-            4283 or // GDA94
-            4019 or // GRS 1980 ensemble
-            4979 => true, // WGS 84 (3D)
-            _ => false,
-        };
 
     private static Envelope? ReadEnvelope(XElement root, GeometryFactory? geometryFactory)
     {

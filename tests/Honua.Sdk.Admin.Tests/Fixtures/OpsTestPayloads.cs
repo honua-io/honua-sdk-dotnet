@@ -250,10 +250,6 @@ internal static class OpsTestPayloads
           "maxBlastRadius": 1,
           "updatedAt": "2026-11-29T11:00:00Z",
           "updatedBy": "operator@honua.io",
-          "previousMode": "ProposeOnly",
-          "auditEntryId": "audit-7",
-          "auditEntryHash": "sha256:def",
-          "auditChainVerified": true,
           "trackRecord": {
             "proposalsRaised": 5,
             "proposalsApproved": 4,

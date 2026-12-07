@@ -76,6 +76,90 @@ public sealed class ApiKeyManagementTests
     }
 
     [Fact]
+    public async Task ListApiKeysAsync_ReadsAgentKind()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateJsonResponse(new[] { Metadata(kind: "agent") })));
+
+        Assert.Equal(AdminApiKeyKinds.Agent, Assert.Single(await client.ListApiKeysAsync()).Kind);
+    }
+
+    [Fact]
+    public async Task CreateApiKeyAsync_SendsKindOnlyWhenSet()
+    {
+        var bodies = new List<string>();
+        var client = TestHelpers.CreateClient(async request =>
+        {
+            bodies.Add(await request.Content!.ReadAsStringAsync());
+            return TestHelpers.CreateJsonResponse(new { apiKey = Metadata(), key = "test-only-secret" }, HttpStatusCode.Created);
+        });
+
+        await client.CreateApiKeyAsync(new CreateAdminApiKeyRequest { Name = "agent", Kind = AdminApiKeyKinds.Agent });
+        await client.CreateApiKeyAsync(new CreateAdminApiKeyRequest { Name = "operator" });
+
+        using var withKind = JsonDocument.Parse(bodies[0]);
+        using var withoutKind = JsonDocument.Parse(bodies[1]);
+        Assert.Equal("agent", withKind.RootElement.GetProperty("kind").GetString());
+        Assert.False(withoutKind.RootElement.TryGetProperty("kind", out _));
+    }
+
+    [Fact]
+    public async Task RotateApiKeyAsync_PostsIdentifierAndReturnsNewSecret()
+    {
+        var client = TestHelpers.CreateClient(request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal($"/api/v1/admin/api-keys/{KeyId:D}/rotate", request.RequestUri!.AbsolutePath);
+            return Task.FromResult(TestHelpers.CreateJsonResponse(new { apiKey = Metadata(), key = "rotated-secret" }));
+        });
+
+        var rotated = await client.RotateApiKeyAsync(KeyId);
+
+        Assert.Equal("rotated-secret", rotated.Key);
+        Assert.Equal(KeyId, rotated.ApiKey.Id);
+    }
+
+    [Fact]
+    public async Task UpdateApiKeyRestrictionsAsync_PatchesReplacementSet()
+    {
+        string? body = null;
+        var client = TestHelpers.CreateClient(async request =>
+        {
+            Assert.Equal(HttpMethod.Patch, request.Method);
+            Assert.Equal($"/api/v1/admin/api-keys/{KeyId:D}/restrictions", request.RequestUri!.AbsolutePath);
+            body = await request.Content!.ReadAsStringAsync();
+            return TestHelpers.CreateJsonResponse(Metadata());
+        });
+
+        var updated = await client.UpdateApiKeyRestrictionsAsync(
+            KeyId, new UpdateAdminApiKeyRestrictionsRequest { AllowedIpRanges = ["198.51.100.0/24"] });
+
+        using var document = JsonDocument.Parse(body!);
+        Assert.Equal("198.51.100.0/24", document.RootElement.GetProperty("allowedIpRanges")[0].GetString());
+        Assert.False(document.RootElement.TryGetProperty("allowedReferrers", out _));
+        Assert.Equal(KeyId, updated.Id);
+    }
+
+    [Fact]
+    public async Task GetApiKeyEffectivePermissionsAsync_ReadsKindAndAuthenticationState()
+    {
+        var client = TestHelpers.CreateClient(request =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal($"/api/v1/admin/api-keys/{KeyId:D}/effective-permissions", request.RequestUri!.AbsolutePath);
+            return Task.FromResult(TestHelpers.CreateJsonResponse(new
+            {
+                id = KeyId, name = "agent", status = "revoked", kind = "agent", permissions = new[] { "agent" }, canAuthenticate = false
+            }));
+        });
+
+        var effective = await client.GetApiKeyEffectivePermissionsAsync(KeyId);
+
+        Assert.Equal(AdminApiKeyKinds.Agent, effective.Kind);
+        Assert.False(effective.CanAuthenticate);
+        Assert.Equal("agent", Assert.Single(effective.Permissions));
+    }
+
+    [Fact]
     public async Task CreateApiKeyAsync_RejectsNullRequestBeforeSending()
     {
         var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("Unexpected request"));
@@ -129,9 +213,9 @@ public sealed class ApiKeyManagementTests
         Assert.IsType<HonuaAdminClient>(provider.GetRequiredService<IHonuaAdminApiKeysClient>());
     }
 
-    private static object Metadata(string status = "active") => new
+    private static object Metadata(string status = "active", string kind = "standard") => new
     {
-        id = KeyId, name = "operator", keyPrefix = "test-prefix", permissions = new[] { "admin" }, status,
+        id = KeyId, name = "operator", keyPrefix = "test-prefix", kind, permissions = new[] { "admin" }, status,
         createdAt = "2026-11-01T00:00:00Z", updatedAt = "2026-11-02T00:00:00Z",
         allowedReferrers = new[] { "https://maps.example/*" }, allowedIpRanges = new[] { "192.0.2.0/24" }
     };

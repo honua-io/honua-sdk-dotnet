@@ -225,8 +225,8 @@ public sealed class AdminCatalogQueryTests
             => Legacy<ServiceSettingsResponse>(serviceName, request, cancellationToken);
 
         public Task<LayerMetadataResponse> UpdateLayerMetadataAsync(
-            string serviceName, int layerId, UpdateLayerMetadataRequest request, CancellationToken cancellationToken = default)
-            => Legacy<LayerMetadataResponse>(serviceName, layerId, request, cancellationToken);
+            string serviceName, int serviceLayerIndex, UpdateLayerMetadataRequest request, CancellationToken cancellationToken = default)
+            => Legacy<LayerMetadataResponse>(serviceName, serviceLayerIndex, request, cancellationToken);
     }
 
     private sealed class LegacyLayersClient : IHonuaAdminLayersClient
@@ -238,6 +238,10 @@ public sealed class AdminCatalogQueryTests
         public Task<PublishedLayerSummary> PublishLayerAsync(
             string connectionId, PublishLayerRequest request, CancellationToken cancellationToken = default)
             => Legacy<PublishedLayerSummary>(connectionId, request, cancellationToken);
+
+        public Task<LayerPublishJobStatus> GetLayerPublishJobAsync(
+            string connectionId, string jobId, CancellationToken cancellationToken = default)
+            => Legacy<LayerPublishJobStatus>(connectionId, jobId, cancellationToken);
 
         public Task<PublishedLayerSummary> SetLayerEnabledAsync(
             string connectionId, int layerId, bool enabled, string? serviceName = null, CancellationToken cancellationToken = default)

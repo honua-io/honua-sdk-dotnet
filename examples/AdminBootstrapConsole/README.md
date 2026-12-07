@@ -158,7 +158,7 @@ Enabled layer 'sdk_demo_points' (layerId=...) on service 'sdk_demo'.
 Enabled Grpc for service 'sdk_demo'.
 
 === Verify ===
-Querying service 'sdk_demo', layerId=..., fields: id, name, category.
+Querying service 'sdk_demo', serviceLayerIndex=..., fields: id, name, category.
 Bounded gRPC query returned 3 row(s).
   [1] id=1, name=Honolulu Harbor, category=port
 

@@ -139,11 +139,11 @@ environment variables. Set them first, replacing the `<...>` values (the
 explains where each value comes from):
 
 ```bash
-export HONUA_URL="http://localhost:8080"        # the server's HTTP address
-export HONUA_GRPC_URL="http://localhost:8081"   # the server's gRPC (HTTP/2 cleartext) address; an HTTPS deployment: its HTTPS URL
-export HONUA_API_KEY="<your-api-key>"           # an admin API key
-export HONUA_SERVICE_ID="<your-service-id>"     # the serviceName of a published layer
-export HONUA_LAYER_ID="<your-layer-id>"         # that layer's layerId (a number)
+export HONUA_URL="http://localhost:18080"        # the server's HTTP address
+export HONUA_GRPC_URL="http://localhost:18081"   # the server's gRPC (HTTP/2 cleartext) address; an HTTPS deployment: its HTTPS URL
+export HONUA_API_KEY="<your-api-key>"            # an admin API key
+export HONUA_SERVICE_ID="<your-service-id>"      # the serviceName of a published layer
+export HONUA_LAYER_INDEX="<your-layer-index>"    # that layer's serviceLayerIndex (from 0 within the service)
 ```
 
 <!-- doc-run: file=Program.cs -->
@@ -177,7 +177,7 @@ var grpc = host.Services.GetRequiredService<IHonuaGrpcClient>();
 var response = await grpc.QueryFeaturesAsync(new QueryFeaturesRequest
 {
     ServiceId         = Env("HONUA_SERVICE_ID"),
-    LayerId           = int.Parse(Env("HONUA_LAYER_ID")),
+    LayerId           = int.Parse(Env("HONUA_LAYER_INDEX")),
     Where             = "1=1",   // or a filter on your own fields, e.g. "status = 'open'"
     IncludeGeometry   = true,
     Limit             = 10,

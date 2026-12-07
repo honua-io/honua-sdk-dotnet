@@ -28,18 +28,22 @@ it as it is; nothing needs splicing into an earlier file.
 - A running Honua server. If you do not have one, the
   [honua-server quickstart](https://github.com/honua-io/honua-server/blob/trunk/docs/get-started/quickstart.md)
   brings one up with Docker Compose in a few minutes. The server serves its HTTP protocols on one
-  port and gRPC as HTTP/2 cleartext on another (the repository Compose defaults are **8080** and
-  **8081**). Pointing a gRPC client at the HTTP port fails at runtime with `HTTP_1_1_REQUIRED`.
+  port and gRPC as HTTP/2 cleartext on another (the quickstart defaults are **18080** and
+  **18081**; the separate development Compose stack uses 8080 and 8081). Pointing a gRPC client at
+  the HTTP port fails at runtime with `HTTP_1_1_REQUIRED`.
   A deployment served over HTTPS (such as the standard cloud install) has no separate native
   gRPC port: its edge carries gRPC-Web only. Use its HTTPS URL for both addresses; the SDK picks
   gRPC-Web for `https` addresses automatically (see
   [gRPC transports](native-data-paths.md#grpc-transports)).
 - A published feature layer to query. If you have none yet,
   [Publish your first dataset](https://github.com/honua-io/honua-server/blob/trunk/docs/get-started/first-dataset.md)
-  publishes one and prints its `serviceName` and `layerId`.
+  publishes one. The publish response carries the layer's `serviceName`, its `serviceLayerIndex`
+  (how gRPC and FeatureServer address the layer within its service, counted from 0) and its
+  `storageLayerId` (its OGC API Features collection id).
 - An admin API key for that server. On a server you started with the honua-server quickstart, the
-  admin password it generated (`HONUA_ADMIN_PASSWORD` in that install's `.env`) is accepted as the
-  admin key.
+  admin password it generated (the `secrets/honua_admin_password` file in that install directory)
+  is accepted as the admin key. On the development Compose stack it is `HONUA_ADMIN_PASSWORD` in
+  that stack's `.env`.
 
 ## Before you start: point the samples at your server
 
@@ -48,11 +52,12 @@ nothing on this page needs editing. Set them in the terminal you run the samples
 the `<...>` values with your own (and the ports, if your server does not use the defaults):
 
 ```bash
-export HONUA_URL="http://localhost:8080"        # the server's HTTP address
-export HONUA_GRPC_URL="http://localhost:8081"   # the server's gRPC (HTTP/2 cleartext) address
-export HONUA_API_KEY="<your-api-key>"           # an admin API key
-export HONUA_SERVICE_ID="<your-service-id>"     # the serviceName of a published layer
-export HONUA_LAYER_ID="<your-layer-id>"         # that layer's layerId (a number)
+export HONUA_URL="http://localhost:18080"        # the server's HTTP address
+export HONUA_GRPC_URL="http://localhost:18081"   # the server's gRPC (HTTP/2 cleartext) address
+export HONUA_API_KEY="<your-api-key>"            # an admin API key
+export HONUA_SERVICE_ID="<your-service-id>"      # the serviceName of a published layer
+export HONUA_LAYER_INDEX="<your-layer-index>"    # that layer's serviceLayerIndex (from 0 within the service)
+export HONUA_COLLECTION_ID="<your-layer-id>"     # that layer's storageLayerId, its OGC API Features collection id
 ```
 
 For a deployment served over HTTPS, set both addresses to its URL:
@@ -92,7 +97,7 @@ await using var honua = HonuaClient.Create(new Uri(Env("HONUA_URL")), o =>
     o.ApiKey = Env("HONUA_API_KEY");
 });
 
-var page = await honua.Layer(Env("HONUA_SERVICE_ID"), int.Parse(Env("HONUA_LAYER_ID")))
+var page = await honua.Layer(Env("HONUA_SERVICE_ID"), int.Parse(Env("HONUA_LAYER_INDEX")))
     .QueryAsync(new SourceQuery { Limit = 5 });
 
 Console.WriteLine($"Got {page.Features.Count} features.");
@@ -235,7 +240,7 @@ var grpc = host.Services.GetRequiredService<IHonuaGrpcClient>();
 var response = await grpc.QueryFeaturesAsync(new QueryFeaturesRequest
 {
     ServiceId = Env("HONUA_SERVICE_ID"),
-    LayerId = int.Parse(Env("HONUA_LAYER_ID")),
+    LayerId = int.Parse(Env("HONUA_LAYER_INDEX")),
     Where = "1=1",
     IncludeGeometry = true,
     Limit = 5,
@@ -454,7 +459,7 @@ dotnet run
 Every read/query protocol client also registers `IHonuaFeatureQueryClient`. Resolve
 `IEnumerable<IHonuaFeatureQueryClient>` when application code should switch providers without
 changing query code. Honua serves each published layer as the OGC API Features collection whose
-id is the layer's `layerId`.
+id is the layer's `storageLayerId`.
 
 > **Both namespaces declare `QueryFeaturesRequest`.** It is in `Honua.Sdk.Grpc.Models` and in
 > `Honua.Sdk.Abstractions.Features`, so a file that imports both gets `CS0104: ambiguous
@@ -474,7 +479,7 @@ var featureQueryClients = host.Services.GetServices<IHonuaFeatureQueryClient>();
 var ogc = featureQueryClients.Single(c => c.ProviderName == "ogc-features");
 var page = await ogc.QueryAsync(new FeatureQueryRequest
 {
-    Source = new FeatureSource { CollectionId = Env("HONUA_LAYER_ID") },
+    Source = new FeatureSource { CollectionId = Env("HONUA_COLLECTION_ID") },
     Limit = 3,
 });
 
@@ -490,7 +495,7 @@ var source = new HonuaSource(
     {
         Id = Env("HONUA_SERVICE_ID"),
         Protocol = FeatureProtocolIds.OgcFeatures,
-        Locator = new SourceLocator { CollectionId = Env("HONUA_LAYER_ID") }
+        Locator = new SourceLocator { CollectionId = Env("HONUA_COLLECTION_ID") }
     },
     ogc,
     editClient: ogc as IHonuaFeatureEditClient,

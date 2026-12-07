@@ -448,6 +448,7 @@ public class HonuaGrpcClientTests
             .Callback<Proto.ApplyEditsRequest, Metadata, DateTime?, CancellationToken>(
                 (req, _, _, _) => capturedRequest = req)
             .Returns(CreateAsyncUnaryCall(protoResponse));
+        SetupWgs84Layer(mockClient);
 
         var client = new HonuaGrpcClient(mockClient.Object);
 
@@ -1045,6 +1046,18 @@ public class HonuaGrpcClientTests
         Assert.Contains("PermissionDenied", ex.Message);
         Assert.Contains("Access denied", ex.Message);
     }
+
+    private static void SetupWgs84Layer(Mock<Proto.FeatureService.FeatureServiceClient> mockClient)
+        => mockClient
+            .Setup(c => c.DescribeLayerAsync(
+                It.IsAny<Proto.DescribeLayerRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(CreateAsyncUnaryCall(new Proto.DescribeLayerResponse
+            {
+                Layer = new Proto.LayerDescriptor { SpatialReference = new Proto.SpatialReference { Wkid = 4326 } },
+            }));
 
     private static AsyncUnaryCall<T> CreateAsyncUnaryCall<T>(T response)
     {
