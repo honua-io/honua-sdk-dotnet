@@ -38,10 +38,10 @@ internal static class EditGeometryReprojection
     private static NetTopologySuite.Geometries.Geometry Reproject(
         NetTopologySuite.Geometries.Geometry geometry, HonuaSpatialReference declared, LayerSpatialReference layer)
     {
-        var target = ProjectionTarget(layer.SpatialReference);
+        var target = ToCatalogCode(layer.SpatialReference);
         try
         {
-            var projected = Reprojector.Reproject(geometry, declared, target);
+            var projected = Reprojector.Reproject(geometry, ToCatalogCode(declared), target);
             projected.SRID = target.Wkid ?? 0;
             return projected;
         }
@@ -54,11 +54,11 @@ internal static class EditGeometryReprojection
         }
     }
 
-    // Layers often report an alias WKID (102100) beside the EPSG code (3857) the projection catalog knows.
-    private static HonuaSpatialReference ProjectionTarget(HonuaSpatialReference layer)
-        => string.IsNullOrWhiteSpace(layer.Wkt) && layer.LatestWkid is { } latestWkid && latestWkid != layer.Wkid
+    // GeoServices spatial references often carry an alias WKID (102100) beside the EPSG code (3857) the projection catalog knows.
+    private static HonuaSpatialReference ToCatalogCode(HonuaSpatialReference spatialReference)
+        => string.IsNullOrWhiteSpace(spatialReference.Wkt) && spatialReference.LatestWkid is { } latestWkid && latestWkid != spatialReference.Wkid
             ? HonuaSpatialReference.FromWkid(latestWkid)
-            : layer;
+            : spatialReference;
 
     // An explicit GeoServices spatialReference (Feature.WithGeometry records the caller's) wins over the NTS SRID.
     private static HonuaSpatialReference? DeclaredSpatialReference(Models.Feature feature)

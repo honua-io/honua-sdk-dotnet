@@ -37,6 +37,26 @@ public sealed class GrpcEditSpatialReferenceTests
     }
 
     [Fact]
+    public async Task ApplyEditsAsync_GeometryInWebMercatorAlias_IsReprojectedIntoWgs84Layer()
+    {
+        var client = CreateClient(new Proto.SpatialReference { Wkid = 4326 });
+
+        await client.ApplyEditsAsync(Edits(new Feature
+        {
+            Geometry = new Dictionary<string, object?>
+            {
+                ["x"] = WebMercatorX,
+                ["y"] = WebMercatorY,
+                ["spatialReference"] = new Dictionary<string, object?> { ["wkid"] = 102100, ["latestWkid"] = 3857 },
+            },
+        }));
+
+        var point = Assert.IsType<Point>(GrpcGeometryConverter.ReadGeometry(Assert.Single(_sent).Adds[0].Geometry));
+        Assert.InRange(point.X, -157.80001, -157.79999);
+        Assert.InRange(point.Y, 21.29999, 21.30001);
+    }
+
+    [Fact]
     public async Task ApplyEditsAsync_NtsGeometryWithSrid_IsReprojectedIntoLayerCrs()
     {
         var client = CreateClient(new Proto.SpatialReference { Wkid = 102100, LatestWkid = 3857 });
