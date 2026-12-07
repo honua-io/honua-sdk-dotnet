@@ -95,13 +95,12 @@ public sealed partial class AdminRouteRegistryParityTests
                 continue;
             }
 
-            foreach (Match match in RouteLiteralRegex().Matches(lines[i]))
+            var normalizedPaths = RouteLiteralRegex().Matches(lines[i])
+                .Select(static match => TryNormalizeSdkLiteral(match.Value, out var normalized) ? normalized : null)
+                .Where(static normalized => normalized is not null);
+            foreach (var normalized in normalizedPaths)
             {
-                if (TryNormalizeSdkLiteral(match.Value, out var normalized))
-                {
-                    var method = InferHttpMethod(lines, i);
-                    routes.Add(new ExtractedRoute(fileName, i + 1, method, normalized));
-                }
+                routes.Add(new ExtractedRoute(fileName, i + 1, InferHttpMethod(lines, i), normalized!));
             }
         }
     }
