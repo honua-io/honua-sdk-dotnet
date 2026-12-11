@@ -154,7 +154,7 @@ var draft = await content.CreateDraftAsync(new CreateStudioContentDraftRequest
     Envelope = new StudioContentEnvelope
     {
         Family = StudioContentKind.Map,
-        SchemaVersion = "honua_map_package.v1",
+        SchemaVersion = "honua_map.v1",
     },
 }, ct);
 

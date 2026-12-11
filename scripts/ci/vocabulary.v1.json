@@ -324,11 +324,6 @@
       "path": "src/Honua.Sdk.Studio/Content/StudioContentModels.cs",
       "line": "/// <summary>Dependency kind, such as content-item, content-version, service, job, or artifact.</summary>",
       "reason": "Lists the server's dependency kind wire values (content-item); renamed only after the server migrates them."
-    },
-    {
-      "path": "src/Honua.Sdk.Abstractions/Studio/HonuaAnalysisReportSection.cs",
-      "line": "/// <summary>Pointer to a related <c>honua://map-packages/{id}</c> resource.</summary>",
-      "reason": "Names the server MCP resource URI scheme honua://map-packages/{id}; renamed only after the server migrates it."
     }
   ]
 }
