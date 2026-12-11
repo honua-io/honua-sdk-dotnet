@@ -200,7 +200,7 @@ internal sealed class SimulatedStudioHandler : HttpMessageHandler
           "sections": [
             { "kind": "heading", "text": "Flood Buffer Impact", "level": 1 },
             { "kind": "key-metric", "label": "Affected population", "value": "12,480", "unit": "people" },
-            { "kind": "map-embed", "caption": "Flood buffer overlay", "mapPackageUri": "honua://map-packages/map-demo" },
+            { "kind": "map-embed", "caption": "Flood buffer overlay", "mapUri": "honua://maps/map-demo" },
             { "kind": "narrative", "slotId": "summary", "deterministicText": "12,480 people are within the buffer.", "mode": "deterministic" }
           ],
           "narrativeMode": "deterministic",

@@ -55,7 +55,7 @@
     {
       "kind": "map-embed",
       "caption": "Flood buffer overlay",
-      "mapPackageUri": "honua://map-packages/map-7f3c"
+      "mapUri": "honua://maps/map-7f3c"
     },
     {
       "kind": "narrative",

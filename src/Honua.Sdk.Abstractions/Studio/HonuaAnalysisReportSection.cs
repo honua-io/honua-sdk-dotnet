@@ -28,7 +28,7 @@ public static class HonuaAnalysisReportSectionKinds
     /// <summary>Chart data rendered server-side as inline SVG.</summary>
     public const string Chart = "chart";
 
-    /// <summary>Pointer to a related <c>honua://map-packages/{id}</c> resource.</summary>
+    /// <summary>Pointer to a related <c>honua://maps/{mapId}</c> resource.</summary>
     public const string MapEmbed = "map-embed";
 
     /// <summary>Narrative block authored by the narrative provider.</summary>
@@ -223,7 +223,6 @@ public sealed record HonuaMapEmbedSection : HonuaAnalysisReportSection
         "Design",
         "CA1056:URI-like properties should not be strings",
         Justification = "Mirrors the server string contract; carries an opaque MCP resource pointer (custom honua:// scheme) that must round-trip verbatim without Uri normalization on this read path.")]
-    [JsonPropertyName("mapPackageUri")]
     public required string MapUri { get; init; }
 }
 

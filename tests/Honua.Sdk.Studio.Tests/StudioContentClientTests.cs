@@ -26,7 +26,7 @@ public sealed class StudioContentClientTests
           "versionId":"33333333-3333-3333-3333-333333333333",
           "versionNumber":2,"packageKey":"my-map","family":"map",
           "contentHash":"sha256:approved-content","publishedAt":"2026-10-09T12:00:00Z",
-          "envelope":{"family":"map","schemaVersion":"honua_map_package.v1","bindings":[],"dependencies":[],"provenance":[]}
+          "envelope":{"family":"map","schemaVersion":"honua_map.v1","bindings":[],"dependencies":[],"provenance":[]}
         }}
         """;
 
@@ -53,7 +53,7 @@ public sealed class StudioContentClientTests
         Assert.Null(artifact.ContentHashInput);
         Assert.Null(artifact.VerifyContentHash());
         Assert.Equal(new DateTimeOffset(2026, 10, 9, 12, 0, 0, TimeSpan.Zero), artifact.PublishedAt);
-        Assert.Equal("honua_map_package.v1", artifact.Envelope.SchemaVersion);
+        Assert.Equal("honua_map.v1", artifact.Envelope.SchemaVersion);
     }
 
     [Theory]
@@ -152,7 +152,7 @@ public sealed class StudioContentClientTests
     [InlineData("\"success\":true", "\"success\":false")]
     [InlineData("my-map", "")]
     [InlineData("\"versionNumber\":2", "\"versionNumber\":0")]
-    [InlineData("honua_map_package.v1", "")]
+    [InlineData("honua_map.v1", "")]
     [InlineData("\"envelope\":{\"family\":\"map\"", "\"envelope\":{\"family\":\"query\"")]
     public async Task GetPublishedArtifactAsync_RejectsInvalidIdentity(string original, string replacement)
     {
@@ -173,8 +173,8 @@ public sealed class StudioContentClientTests
                 "families": [
                   {
                     "family": "map",
-                    "currentSchemaVersion": "honua_map_package.v1",
-                    "format": "honua_map_package.v1",
+                    "currentSchemaVersion": "honua_map.v1",
+                    "format": "honua_map.v1",
                     "supportLevel": "supported",
                     "supportedOperations": ["draft.create", "validate", "preview-plan", "publish-request.create"],
                     "validationDepth": "family",
@@ -222,7 +222,7 @@ public sealed class StudioContentClientTests
             Envelope = new StudioContentEnvelope
             {
                 Family = StudioContentKind.Map,
-                SchemaVersion = "honua_map_package.v1",
+                SchemaVersion = "honua_map.v1",
             },
         };
 
@@ -785,7 +785,7 @@ public sealed class StudioContentClientTests
             "itemId": "22222222-2222-2222-2222-222222222222",
             "packageKey": "my-map",
             "family": "map",
-            "envelope": { "family": "map", "schemaVersion": "honua_map_package.v1", "bindings": [], "dependencies": [], "provenance": [], "validation": { "status": "not-validated" } },
+            "envelope": { "family": "map", "schemaVersion": "honua_map.v1", "bindings": [], "dependencies": [], "provenance": [], "validation": { "status": "not-validated" } },
             "generation": 1,
             "createdAt": "2026-07-01T12:00:00Z",
             "updatedAt": "2026-07-01T12:00:00Z"

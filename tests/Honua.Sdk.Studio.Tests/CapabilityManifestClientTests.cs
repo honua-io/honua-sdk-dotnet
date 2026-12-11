@@ -33,9 +33,9 @@ public sealed class CapabilityManifestClientTests
           },
           "environment": { "environmentId": "prod", "requested": true, "available": true, "revision": 42 },
           "packages": {
-            "schemaVersions": ["honua_map_package.v1"],
+            "schemaVersions": ["honua_map.v1"],
             "families": [
-              { "id": "map", "kind": "storage", "schemaVersion": "honua_map_package.v1", "supported": true },
+              { "id": "map", "kind": "storage", "schemaVersion": "honua_map.v1", "supported": true },
               { "id": "etl", "kind": "storage", "schemaVersion": "honua_etl_package.v1", "supported": false }
             ],
             "storageFamilies": ["map"],

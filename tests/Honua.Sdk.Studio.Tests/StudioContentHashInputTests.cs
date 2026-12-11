@@ -21,7 +21,7 @@ public sealed class StudioContentHashInputTests
 
     // The bytes a server hashes: its serialization of the envelope with validation.generatedAt removed.
     private static readonly byte[] CanonicalInput = Encoding.UTF8.GetBytes(
-        """{"family":"map","schemaVersion":"honua_map_package.v1","bindings":[],"dependencies":[],"provenance":[],"validation":{"status":"valid","diagnostics":[]},"body":{"layers":[]}}""");
+        """{"family":"map","schemaVersion":"honua_map.v1","bindings":[],"dependencies":[],"provenance":[],"validation":{"status":"valid","diagnostics":[]},"body":{"layers":[]}}""");
 
     private static readonly string CanonicalInputBase64 = Convert.ToBase64String(CanonicalInput);
 
@@ -200,7 +200,7 @@ public sealed class StudioContentHashInputTests
               "versionNumber": 1,
               "contentHash": "{{contentHash}}",
               {{input}}
-              "envelope": { "family": "map", "schemaVersion": "honua_map_package.v1", "bindings": [], "dependencies": [], "provenance": [], "validation": { "status": "valid", "diagnostics": [] }, "body": { "layers": [] } },
+              "envelope": { "family": "map", "schemaVersion": "honua_map.v1", "bindings": [], "dependencies": [], "provenance": [], "validation": { "status": "valid", "diagnostics": [] }, "body": { "layers": [] } },
               "validation": { "status": "valid", "diagnostics": [] },
               "dependencies": [],
               "provenance": [],

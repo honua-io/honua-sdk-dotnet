@@ -1,8 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Text.Json.Serialization;
-
 namespace Honua.Sdk.Abstractions.Studio;
 
 /// <summary>Deserialization-only projection of the server analysis result package: artifacts, workspace references, provenance and errors.</summary>
@@ -27,11 +25,9 @@ public sealed record HonuaAnalysisResultPackage
     public IReadOnlyList<HonuaWorkspaceRef> WorkspaceRefs { get; init; } = [];
 
     /// <summary>Identifier of a separately saved Map, when applicable.</summary>
-    [JsonPropertyName("mapPackageId")]
     public string? MapId { get; init; }
 
     /// <summary>Identifier of a separately saved App, when applicable.</summary>
-    [JsonPropertyName("appPackageId")]
     public string? AppId { get; init; }
 
     /// <summary>Audit trail for this result.</summary>
