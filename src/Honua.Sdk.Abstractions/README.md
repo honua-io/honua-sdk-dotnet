@@ -56,7 +56,7 @@ In a library `.csproj`:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Honua.Sdk.Abstractions" Version="7.0.0" /> <!-- x-release-please-version -->
+  <PackageReference Include="Honua.Sdk.Abstractions" Version="8.0.0" /> <!-- x-release-please-version -->
 </ItemGroup>
 ```
 

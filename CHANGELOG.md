@@ -2,6 +2,27 @@
 
 All notable changes to the Honua .NET SDK will be documented in this file.
 
+## [8.0.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v7.0.0...dotnet-sdk-v8.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **studio:** read the server's Map and App wire names ([#722](https://github.com/honua-io/honua-sdk-dotnet/issues/722))
+* **admin:** DatasetImportRequest.OverwriteExisting is replaced by optional DatasetImportLoadMode? LoadMode; retired IHonuaAdminManifestClient, IHonuaAdminMetadataClient, and their manifest/metadata-resource models are removed from Honua.Sdk.Admin.
+* **admin,grpc,ogc:** IHonuaAdminLayersClient gains GetLayerPublishJobAsync; the UpdateLayerMetadataAsync layer parameter is renamed serviceLayerIndex.
+
+### Features
+
+* **field:** carry per-repeat-row evidence identity and attachment hash correlation ([#709](https://github.com/honua-io/honua-sdk-dotnet/issues/709)) ([35b19b1](https://github.com/honua-io/honua-sdk-dotnet/commit/35b19b166f25d48c146258d0e87cb191baadd625))
+* **offline:** expose owner-scoped replica conflict receipt lookup ([#708](https://github.com/honua-io/honua-sdk-dotnet/issues/708)) ([c1474e7](https://github.com/honua-io/honua-sdk-dotnet/commit/c1474e736706e1939570fd7c336f5f2865ba03eb))
+
+
+### Bug Fixes
+
+* **admin,grpc,ogc:** server contract parity, edit CRS, CRS84 axis order, queued publish, quickstart ([#707](https://github.com/honua-io/honua-sdk-dotnet/issues/707)) ([eabe792](https://github.com/honua-io/honua-sdk-dotnet/commit/eabe79212a5b8ff45fe07a0f74b727205aead955))
+* **admin:** replace import OverwriteExisting with LoadMode and remove retired admin routes ([#711](https://github.com/honua-io/honua-sdk-dotnet/issues/711), [#712](https://github.com/honua-io/honua-sdk-dotnet/issues/712)) ([840c8f1](https://github.com/honua-io/honua-sdk-dotnet/commit/840c8f1fcb5ec05d7a388304441e01e862af7dee))
+* **studio:** read the server's Map and App wire names ([#722](https://github.com/honua-io/honua-sdk-dotnet/issues/722)) ([7c2eb33](https://github.com/honua-io/honua-sdk-dotnet/commit/7c2eb33f4d227d65d3de27a9f221b5c47d53bb42))
+
 ## [7.0.0](https://github.com/honua-io/honua-sdk-dotnet/compare/dotnet-sdk-v6.4.0...dotnet-sdk-v7.0.0) (2026-12-06)
 
 
