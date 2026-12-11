@@ -26,7 +26,7 @@ public sealed class RenamedVocabularyWireTests
     }
 
     [Fact]
-    public void ResultPackageIds_KeepServerWireNames()
+    public void ResultPackageIds_UseServerMapAndAppNames()
     {
         var package = new HonuaAnalysisResultPackage
         {
@@ -39,20 +39,17 @@ public sealed class RenamedVocabularyWireTests
         };
 
         var json = JsonSerializer.Serialize(package, StudioJsonContext.Default.HonuaAnalysisResultPackage);
-        Assert.Contains("\"mapPackageId\":\"map-1\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"appPackageId\":\"app-1\"", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"mapId\"", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"appId\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"mapId\":\"map-1\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"appId\":\"app-1\"", json, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void MapEmbedUri_KeepsRequiredServerWireName()
+    public void MapEmbedUri_UsesRequiredServerMapUri()
     {
         var section = new HonuaMapEmbedSection { Caption = "Parcels", MapUri = "honua://maps/m1" };
 
         var json = JsonSerializer.Serialize(section, StudioJsonContext.Default.HonuaMapEmbedSection);
-        Assert.Contains("\"mapPackageUri\":\"honua://maps/m1\"", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"mapUri\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"mapUri\":\"honua://maps/m1\"", json, StringComparison.Ordinal);
 
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize(
             "{\"caption\":\"Parcels\"}", StudioJsonContext.Default.HonuaMapEmbedSection));
