@@ -155,7 +155,7 @@ Create `HonuaHost.cs`. The **umbrella** `AddHonua` registration from the `Honua.
 configures every enabled sub-package with a shared base address, auth, and retry / timeout policy.
 Defaults register the core gRPC, Admin + Catalog, Geocoding, OGC API Features, OGC API
 Processes, and COG clients; `Use*` flags opt in to the more situational ones (Wfs, Scenes, Spec,
-Studio, ConsoleShare, Stac, OgcRecords, GeoServices, Routing, ImageServer, and more). This
+ConsoleShare, Stac, OgcRecords, GeoServices, Routing, ImageServer, and more). This
 quickstart turns on OGC API Records and STAC for step 4 and WFS 2.0 for step 6.
 
 <!-- doc-run: file=HonuaHost.cs -->

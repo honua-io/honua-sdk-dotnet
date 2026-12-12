@@ -31,11 +31,6 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": ['Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.BufferAsync'],
     },
     {
-        "key": 'discovery.capability-manifest',
-        "status": 'covered',
-        "entrypoints": ['Honua.Sdk.Studio.Capabilities.IHonuaCapabilityManifestClient.GetManifestAsync'],
-    },
-    {
         "key": 'editing.branch-versioning',
         "status": 'covered',
         "entrypoints": ['Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient', 'Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient'],

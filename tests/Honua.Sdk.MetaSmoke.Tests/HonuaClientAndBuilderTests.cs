@@ -80,7 +80,6 @@ public sealed class HonuaClientAndBuilderTests
         Assert.NotNull(client.OgcRecords);
         Assert.NotNull(client.Scenes);
         Assert.NotNull(client.Spec);
-        Assert.NotNull(client.Studio);
         Assert.NotNull(client.ConsoleShare);
         var layer = client.Layer("parcels", 0);
         Assert.Equal(FeatureProtocolIds.Grpc, layer.Descriptor.Protocol);
@@ -444,7 +443,7 @@ public sealed class HonuaClientAndBuilderTests
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
                         Content = new StringContent(
-                            """{"schemaVersion":"honua.capability_manifest.v1","serverVersion":"2026.1.0","capabilities":[]}""",
+                            """{"success":true,"data":{"metadataApiVersions":["honua.io/v1alpha1"],"resourceKinds":["Layer"]}}""",
                             Encoding.UTF8,
                             "application/json"),
                     };
@@ -452,7 +451,7 @@ public sealed class HonuaClientAndBuilderTests
             });
 
         Assert.Equal(new Uri("https://honua.example.com/gis/"), client.BaseAddress);
-        Assert.Contains("/gis/api/v1/capabilities/manifest", requestedPaths);
+        Assert.Contains("/gis/api/v1/admin/capabilities", requestedPaths);
     }
 
     [Fact]
@@ -464,7 +463,6 @@ public sealed class HonuaClientAndBuilderTests
             o =>
             {
                 o.EnableRetry = false;
-                o.UseStudio = false;
                 o.UseAdmin = false;
                 o.PrimaryHttpMessageHandlerFactory = () => new PathDispatchHandler(req =>
                 {

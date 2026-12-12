@@ -30,7 +30,6 @@ using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Catalogs.Records;
 using Honua.Sdk.Spec;
-using Honua.Sdk.Studio;
 using Honua.Sdk.ConsoleShare;
 using Honua.Sdk.Coverages;
 using Honua.Sdk.Coverages.Terrain;
@@ -141,7 +140,6 @@ public sealed class AddHonuaTests
         options.UseSpec = enabled;
         options.UseStac = enabled;
         options.UseOgcRecords = enabled;
-        options.UseStudio = enabled;
         options.UseConsoleShare = enabled;
         options.UseCoverages = enabled;
         options.UseWcs = enabled;
@@ -185,7 +183,6 @@ public sealed class AddHonuaTests
         Assert.NotNull(provider.GetRequiredService<IHonuaSpecClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaStacClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaOgcRecordsClient>());
-        Assert.NotNull(provider.GetRequiredService<IHonuaStudioReportsClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaConsoleShareClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaOgcCoveragesClient>());
         Assert.NotNull(provider.GetRequiredService<IHonuaWcsClient>());

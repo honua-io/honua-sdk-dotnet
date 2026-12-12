@@ -35,7 +35,6 @@ using Honua.Sdk.OgcFeatures.Wms;
 using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Spec;
-using Honua.Sdk.Studio;
 
 namespace Honua.Sdk;
 
@@ -137,9 +136,6 @@ public interface IHonuaClient
 
     /// <summary>Spec workspace validation, plan, and apply client.</summary>
     IHonuaSpecClient Spec => ThrowNotConfigured<IHonuaSpecClient>();
-
-    /// <summary>Console Studio analysis reports client.</summary>
-    IHonuaStudioReportsClient Studio => ThrowNotConfigured<IHonuaStudioReportsClient>();
 
     /// <summary>Console Share access and embed-token client.</summary>
     IHonuaConsoleShareClient ConsoleShare => ThrowNotConfigured<IHonuaConsoleShareClient>();

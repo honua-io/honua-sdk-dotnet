@@ -19,7 +19,6 @@ using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
 using Honua.Sdk.Processes.Exceptions;
 using Honua.Sdk.Scenes.Exceptions;
 using Honua.Sdk.Spec;
-using Honua.Sdk.Studio.Exceptions;
 using Xunit;
 
 namespace Honua.Sdk.MetaSmoke.Tests;
@@ -40,7 +39,6 @@ public sealed class HonuaExceptionFailureReceiptContractTests
         typeof(HonuaProcessesException).Assembly,
         typeof(HonuaSceneException).Assembly,
         typeof(HonuaSpecException).Assembly,
-        typeof(HonuaStudioApiException).Assembly,
     ];
 
     [Fact]
@@ -89,7 +87,6 @@ public sealed class HonuaExceptionFailureReceiptContractTests
             new HonuaOgcRecordsException(HttpStatusCode.BadRequest, "bad", body),
             new HonuaSceneException(HttpStatusCode.BadRequest, "bad", body),
             new HonuaSpecException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaStudioApiException(HttpStatusCode.BadRequest, "bad", body),
             new HonuaConsoleShareApiException(HttpStatusCode.BadRequest, "bad", body),
             new HonuaAdminApiException(HttpStatusCode.BadRequest, "bad", body),
             new HonuaFeatureServerException(HttpStatusCode.BadRequest, "bad", body),

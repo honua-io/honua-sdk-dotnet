@@ -3,9 +3,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${ROOT}/eng/shipped-packages.txt"
-# 19 library packages (Honua.Sdk meta plus 18 sub-packages) plus the
+# 18 library packages (Honua.Sdk meta plus 17 sub-packages) plus the
 # Honua.Sdk.Cli .NET tool package.
-EXPECTED_LIBRARY_PACKAGE_COUNT=19
+EXPECTED_LIBRARY_PACKAGE_COUNT=18
 EXPECTED_TOOL_PACKAGE_COUNT=1
 errors=0
 
@@ -113,12 +113,12 @@ if ! diff -u \
   fail "eng/shipped-packages.txt does not match the shipped projects under src/."
 fi
 
-grep -Fq "map of the 19 packages" "${ROOT}/README.md" \
-  || fail "README.md must state the current 19-package inventory."
-grep -Fq "19 packages (meta plus 18 sub-packages)" "${ROOT}/docs/README.md" \
+grep -Fq "map of the 18 packages" "${ROOT}/README.md" \
+  || fail "README.md must state the current 18-package inventory."
+grep -Fq "18 packages (meta plus 17 sub-packages)" "${ROOT}/docs/README.md" \
   || fail "docs/README.md must state the current package inventory."
-grep -Fq "fans out across the 15" "${ROOT}/docs/architecture.md" \
-  || fail "docs/architecture.md must state the current 15 default leaf-package inventory."
+grep -Fq "fans out across the 14" "${ROOT}/docs/architecture.md" \
+  || fail "docs/architecture.md must state the current 14 default leaf-package inventory."
 
 if [[ ${errors} -ne 0 ]]; then
   exit 1
