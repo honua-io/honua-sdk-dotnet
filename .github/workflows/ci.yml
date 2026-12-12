@@ -316,12 +316,6 @@ jobs:
             src: src/Honua.Sdk.Offline/Honua.Sdk.Offline.csproj
             tests:
               - tests/Honua.Sdk.Offline.Tests/Honua.Sdk.Offline.Tests.csproj
-          # Console Studio analysis-report read client. Report DTOs live in
-          # Honua.Sdk.Abstractions; this package ships the HTTP client.
-          - label: Studio
-            src: src/Honua.Sdk.Studio/Honua.Sdk.Studio.csproj
-            tests:
-              - tests/Honua.Sdk.Studio.Tests/Honua.Sdk.Studio.Tests.csproj
           # Console Share access/public-link/embed-token client. Share DTOs live
           # in Honua.Sdk.Abstractions; this package ships the HTTP client.
           - label: ConsoleShare
@@ -443,9 +437,6 @@ jobs:
 
       - name: Build spec plan apply sample
         run: dotnet build examples/SpecPlanApplyConsole/SpecPlanApplyConsole.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
-
-      - name: Build studio analysis report sample
-        run: dotnet build examples/StudioAnalysisReportConsole/StudioAnalysisReportConsole.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Build realtime worker sample
         run: dotnet build examples/RealtimeWorker/RealtimeWorker.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true

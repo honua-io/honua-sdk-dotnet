@@ -21,7 +21,6 @@ using Honua.Sdk.OgcFeatures.Wmts.Extensions;
 using Honua.Sdk.Processes.Extensions;
 using Honua.Sdk.Scenes.Extensions;
 using Honua.Sdk.Spec.Extensions;
-using Honua.Sdk.Studio.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -69,7 +68,7 @@ public static class ServiceCollectionExtensions
                 "Configure at least one Honua module via AddHonua(...) before resolving clients. " +
                 "Every Use* flag (UseGrpc, UseAdmin, UseGeocoding, UseOgcFeatures, UseOgcTiles, UseWfs, UseWms, UseWmts, " +
                 "UseGeoServices, UseMapServer, UseVectorTileServer, UseVersionManagement, UsePortal, UseProcesses, " +
-                "UseRouting, UseImageServer, UseScenes, UseSpec, UseStac, UseOgcRecords, UseStudio, UseConsoleShare, " +
+                "UseRouting, UseImageServer, UseScenes, UseSpec, UseStac, UseOgcRecords, UseConsoleShare, " +
                 "UseCoverages, UseWcs, UseTerrain, UseCog, UseZarr, UsePmTiles, UseFeatureStream, UseTemporal, " +
                 "UseStaticMap, UsePrinting, UseGeoprocessingProfile) is currently false.");
         }
@@ -217,11 +216,6 @@ public static class ServiceCollectionExtensions
         if (snapshot.UseOgcRecords)
         {
             services.AddHonuaOgcRecords(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
-        }
-
-        if (snapshot.UseStudio)
-        {
-            services.AddHonuaStudio(options => HonuaSdkOptionsApplier.Apply(options, snapshot));
         }
 
         if (snapshot.UseConsoleShare)

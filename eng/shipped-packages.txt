@@ -22,4 +22,3 @@ src/Honua.Sdk.OgcFeatures/Honua.Sdk.OgcFeatures.csproj|Honua.Sdk.OgcFeatures
 src/Honua.Sdk.Processes/Honua.Sdk.Processes.csproj|Honua.Sdk.Processes
 src/Honua.Sdk.Scenes/Honua.Sdk.Scenes.csproj|Honua.Sdk.Scenes
 src/Honua.Sdk.Spec/Honua.Sdk.Spec.csproj|Honua.Sdk.Spec
-src/Honua.Sdk.Studio/Honua.Sdk.Studio.csproj|Honua.Sdk.Studio

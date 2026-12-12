@@ -12,7 +12,6 @@
 | `Honua.Sdk.Admin` | Admin client for managing services, layers, connections, styles, metadata, roles, users, alerts, observability, feature-event replay, and streaming subscriber operations. Also exposes Catalog discovery (`IHonuaCatalogClient`, `AddHonuaCatalog`) and Geocoding (`IHonuaGeocodingClient`, `AddHonuaGeocoding`) using the same options/auth handler. |
 | `Honua.Sdk.Processes` | OGC API Processes REST client for process discovery, async job submission, polling, dismissal, results, and shared job models |
 | `Honua.Sdk.Spec` | Spec workspace client for validate, plan, apply stream, cancel, and cached artifact retrieval |
-| `Honua.Sdk.Studio` | **Preview.** Console Studio analysis-report read client -- retrieve the structured report envelope and render Markdown/HTML for completed jobs. Studio is not a 2026.1 GA surface. |
 | `Honua.Sdk.ConsoleShare` | Console Share clients -- read share detail, update access, validate dependency closure, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, and publish open-data (DCAT / STAC) |
 | `Honua.Sdk.Coverages` | OGC API Coverages and WCS 2.0.1 raster coverage client (`IHonuaOgcCoveragesClient`, `IHonuaWcsClient`, `IHonuaRasterDataClient`) |
 | `Honua.Sdk.Arrow` | Opt-in Apache Arrow columnar streaming extensions (`HonuaArrowStreamReader`, `GetItemsArrowBatchesAsync`, `QueryArrowBatchesAsync`) |
@@ -52,7 +51,6 @@ dotnet add package Honua.Sdk.Geometry
 dotnet add package Honua.Sdk.Admin
 dotnet add package Honua.Sdk.Processes
 dotnet add package Honua.Sdk.Spec
-dotnet add package Honua.Sdk.Studio
 dotnet add package Honua.Sdk.ConsoleShare
 dotnet add package Honua.Sdk.Coverages
 dotnet add package Honua.Sdk.Arrow

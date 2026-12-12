@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.Studio.Capabilities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk;
@@ -61,11 +60,6 @@ internal static class HonuaConnectHelper
         IServiceProvider serviceProvider,
         CancellationToken cancellationToken)
     {
-        if (await TryProbeCapabilityManifestAsync(serviceProvider, cancellationToken).ConfigureAwait(false))
-        {
-            return;
-        }
-
         if (await TryProbeAdminCapabilitiesAsync(client, serviceProvider, cancellationToken).ConfigureAwait(false))
         {
             return;
@@ -79,27 +73,6 @@ internal static class HonuaConnectHelper
 
         throw new HonuaConfigurationException(
             "No discovery-capable Honua client is enabled to probe server connectivity.");
-    }
-
-    private static async Task<bool> TryProbeCapabilityManifestAsync(
-        IServiceProvider serviceProvider,
-        CancellationToken cancellationToken)
-    {
-        var manifestClient = serviceProvider.GetService<IHonuaCapabilityManifestClient>();
-        if (manifestClient is null)
-        {
-            return false;
-        }
-
-        try
-        {
-            _ = await manifestClient.GetManifestAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
-            return true;
-        }
-        catch (HonuaException ex) when (ex.HttpStatus == 404)
-        {
-            return false;
-        }
     }
 
     private static async Task<bool> TryProbeAdminCapabilitiesAsync(

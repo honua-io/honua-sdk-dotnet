@@ -29,7 +29,6 @@ These option types support `ApiKey`, `BearerToken`, `ApiKeyProvider`, and
 - `HonuaStacClientOptions` for STAC
 - `HonuaSceneClientOptions` for scene metadata and offline scene packages
 - `HonuaSpecClientOptions` for spec workspace validate/plan/apply/artifact APIs
-- `HonuaStudioClientOptions` for Studio analysis reports
 - `HonuaProcessesClientOptions` for OGC API Processes REST and job polling
 
 Provider delegates are invoked before each SDK request or RPC. When a provider
@@ -57,7 +56,7 @@ Prefer `AccessTokenProvider` for production OAuth/OIDC integration. It receives
 a `HonuaAuthenticationRequest` with transport, service name, method, request
 URI when available, configured scopes, and configured audience. This lets one
 provider choose different tokens for Admin, OGC Features, FeatureServer, WFS,
-OGC Records, STAC, Scenes, Spec, Studio, or gRPC calls without parsing global
+OGC Records, STAC, Scenes, Spec, or gRPC calls without parsing global
 SDK state.
 
 `AccessTokenProvider` takes precedence over `BearerTokenProvider` and

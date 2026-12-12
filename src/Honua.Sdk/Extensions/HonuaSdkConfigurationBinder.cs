@@ -57,7 +57,6 @@ internal static class HonuaSdkConfigurationBinder
         TryReadBool(section, nameof(HonuaSdkOptions.UseSpec), value => options.UseSpec = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseStac), value => options.UseStac = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseOgcRecords), value => options.UseOgcRecords = value);
-        TryReadBool(section, nameof(HonuaSdkOptions.UseStudio), value => options.UseStudio = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseConsoleShare), value => options.UseConsoleShare = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseCoverages), value => options.UseCoverages = value);
         TryReadBool(section, nameof(HonuaSdkOptions.UseWcs), value => options.UseWcs = value);

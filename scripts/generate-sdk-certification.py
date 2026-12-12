@@ -124,7 +124,6 @@ _SURFACE_PROFILES: dict[str, tuple[str, str]] = {
     "processes": ("1.0", "OGC API - Processes core"),
     "scenes": ("1.0", "Honua Scenes REST"),
     "spec": ("1.0", "Honua Spec REST"),
-    "studio": ("1.0", "Honua Studio REST"),
 }
 
 
@@ -329,9 +328,8 @@ def _certification_request_url(
             "catalogs": "/stac",
             "cog": "/api/v1/cloud-rasters",
             "consoleshare": "/api/v1/console",
-            "honua-sdk": "/api/v1/capabilities/manifest",
+            "honua-sdk": "/api/v1/admin/capabilities",
             "processes": "/ogc/processes",
-            "studio": "/api/v1/studio",
         }
         path = prefixes[operation["surface"]]
 

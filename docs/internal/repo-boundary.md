@@ -71,7 +71,7 @@ file placement, or app lifecycle hooks.
 - `honua-mobile`: mobile runtime, MAUI adapters, native storage adapters,
   permissions, background sync scheduling, mobile UI, AR/VR, and display
   integration.
-- `honua-console`: admin/console UI, Studio map builder, style editor, and
+- `honua-console`: admin/console UI, style editor, and
   operator workspace UX.
 - `honua-server`: server APIs and backend functionality that SDK clients depend
   on.

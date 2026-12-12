@@ -36,12 +36,6 @@ PARTIAL_ENTRIES: list[dict[str, Any]] = [
         "note": 'Alert-zone CRUD (ListAlertZonesAsync/CreateAlertZoneAsync/etc.) plus generic rule CRUD supports configuring enter/exit zones, but TriggerType remains an opaque string -- the SDK has no typed enter-exit request shape or client-side geofence evaluation for alerting.',
     },
     {
-        "key": 'analytics.reporting',
-        "status": 'partial',
-        "entrypoints": ['Honua.Sdk.Studio.IHonuaStudioReportsClient.GetReportAsync', 'Honua.Sdk.Studio.IHonuaStudioReportsClient.RenderReportAsync'],
-        "note": 'Read/render only: retrieves and renders (Markdown/HTML) a structured analysis report for an already-completed job. The SDK does not submit or configure the analytics/report-generating job itself -- that goes through the generic IHonuaProcessesClient/IHonuaProcessGrpcClient job submission, not a typed analytics wrapper.',
-    },
-    {
         "key": 'enrichment.datasets',
         "status": 'partial',
         "entrypoints": ['Honua.Sdk.Abstractions.Data.IHonuaEnrichmentDataClient'],

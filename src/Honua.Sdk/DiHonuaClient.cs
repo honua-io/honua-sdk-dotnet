@@ -35,7 +35,6 @@ using Honua.Sdk.OgcFeatures.Wms;
 using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Spec;
-using Honua.Sdk.Studio;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk;
@@ -108,8 +107,6 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
     public IHonuaSceneClient Scenes => ResolveRequired<IHonuaSceneClient>("UseScenes / AddScenes");
 
     public IHonuaSpecClient Spec => ResolveRequired<IHonuaSpecClient>("UseSpec / AddSpec");
-
-    public IHonuaStudioReportsClient Studio => ResolveRequired<IHonuaStudioReportsClient>("UseStudio / AddStudio");
 
     public IHonuaConsoleShareClient ConsoleShare => ResolveRequired<IHonuaConsoleShareClient>("UseConsoleShare / AddConsoleShare");
 

@@ -340,14 +340,6 @@
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
       },
-      "honua.sdk.studio": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[7.0.0, )",
-          "Microsoft.Extensions.Http": "[10.0.7, )",
-          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
-        }
-      },
       "BouncyCastle.Cryptography": {
         "type": "CentralTransitive",
         "requested": "[2.7.0, )",

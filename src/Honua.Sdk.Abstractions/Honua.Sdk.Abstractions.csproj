@@ -37,7 +37,6 @@
     <InternalsVisibleTo Include="Honua.Sdk.Processes" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes" />
     <InternalsVisibleTo Include="Honua.Sdk.Spec" />
-    <InternalsVisibleTo Include="Honua.Sdk.Studio" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes.Tests" />
     <InternalsVisibleTo Include="Honua.Sdk.Abstractions.Tests" />
   </ItemGroup>

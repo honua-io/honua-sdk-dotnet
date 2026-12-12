@@ -30,7 +30,7 @@ After that, the common default clients (`IHonuaGrpcClient`,
 `IHonuaGeocodingClient`, plus the shared `IHonuaFeatureQueryClient` /
 `IHonuaFeatureEditClient` / `IHonuaFeatureAttachmentClient` abstractions) are
 available for injection. Opt-in modules such as WFS, FeatureStream, Temporal,
-StaticMap, Printing, Studio, and ConsoleShare are available after enabling their
+StaticMap, Printing, and ConsoleShare are available after enabling their
 `Use*` flag or chaining their `IHonuaBuilder` extension.
 
 ## Module opt-in flags
@@ -61,7 +61,6 @@ situational sub-packages or to opt out of any default module:
 | `UseSpec` | `false` | `IHonuaSpecClient` (validate / plan / apply / artifacts) |
 | `UseStac` | `false` | `IHonuaStacClient` |
 | `UseOgcRecords` | `false` | `IHonuaOgcRecordsClient` |
-| `UseStudio` | `false` | `IHonuaStudioReportsClient` (analysis report retrieve / render) |
 | `UseConsoleShare` | `false` | `IHonuaConsoleShareClient` (share detail and access policy) |
 | `UseCoverages` | `false` | `IHonuaOgcCoveragesClient` + `IHonuaRasterDataClient` (OGC API Coverages) |
 | `UseWcs` | `false` | `IHonuaWcsClient` + `IHonuaRasterDataClient` (OGC WCS 2.0.1) |
@@ -107,7 +106,6 @@ builder.Services.AddHonua(o =>
     o.UseStac       = true;
     o.UseOgcRecords = true;
     o.UseScenes     = true;
-    o.UseStudio     = true;
     o.UseConsoleShare = true;
 
     // Or trim a default off if the app does not need it:
@@ -129,7 +127,6 @@ dotnet add package Honua.Sdk.Grpc --source honua
 dotnet add package Honua.Sdk.Admin --source honua
 dotnet add package Honua.Sdk.OgcFeatures --source honua
 dotnet add package Honua.Sdk.Processes --source honua
-dotnet add package Honua.Sdk.Studio --source honua
 dotnet add package Honua.Sdk.ConsoleShare --source honua
 ```
 
@@ -138,7 +135,6 @@ builder.Services.AddHonuaGrpc       (o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaAdmin      (o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaOgcFeatures(o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaProcesses  (o => o.BaseAddress = serverUri);
-builder.Services.AddHonuaStudio     (o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaConsoleShare(o => o.BaseAddress = serverUri);
 ```
 

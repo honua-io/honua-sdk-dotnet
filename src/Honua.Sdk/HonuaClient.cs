@@ -35,7 +35,6 @@ using Honua.Sdk.OgcFeatures.Wms;
 using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Spec;
-using Honua.Sdk.Studio;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk;
@@ -225,9 +224,6 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
 
     /// <summary>Gets the Spec workspace validation, plan, and apply client.</summary>
     public IHonuaSpecClient Spec => GetInner().Spec;
-
-    /// <summary>Gets the Console Studio analysis reports client.</summary>
-    public IHonuaStudioReportsClient Studio => GetInner().Studio;
 
     /// <summary>Gets the Console Share access and embed-token client.</summary>
     public IHonuaConsoleShareClient ConsoleShare => GetInner().ConsoleShare;

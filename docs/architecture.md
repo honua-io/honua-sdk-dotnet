@@ -15,7 +15,7 @@ to reason about how data flows through the SDK.
 
 ## The layers
 
-`Honua.Sdk` is a meta / umbrella package that fans out across the 15
+`Honua.Sdk` is a meta / umbrella package that fans out across the 14
 sub-packages below. Installing it brings in every other `Honua.Sdk.*` package
 and exposes a single `AddHonua(o => o.BaseAddress = ...)` DI extension. The
 per-package `AddHonua*` extensions remain available unchanged.
@@ -25,7 +25,7 @@ per-package `AddHonua*` extensions remain available unchanged.
                                    │
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│  Honua.Sdk  (meta / umbrella; fans out across the 15 sub-packages)  │
+│  Honua.Sdk  (meta / umbrella; fans out across the 14 sub-packages)  │
 └─────────────────────────────────────────────────────────────────────┘
                                    │
                                    ▼
@@ -34,7 +34,7 @@ per-package `AddHonua*` extensions remain available unchanged.
 │ Provider-neutral interfaces:                                        │
 │   IHonuaFeatureQueryClient  IHonuaFeatureEditClient                 │
 │   IHonuaFeatureAttachmentClient  IHonuaFeatureStreamClient          │
-│ Shared types: SourceDescriptor, FeatureQueryRequest, Studio reports,│
+│ Shared types: SourceDescriptor, FeatureQueryRequest,                │
 │   Console shells/environments, plugin manifests, exceptions         │
 │ Offline sync contracts: manifests, sync state, checkpoints,         │
 │   conflicts, storage (under `Honua.Sdk.Offline.Abstractions.*`)     │
@@ -54,7 +54,6 @@ per-package `AddHonua*` extensions remain available unchanged.
 │  Honua.Sdk.Admin     (REST control-plane + Catalog + Geocoding)   │
 │  Honua.Sdk.Processes (OGC API Processes REST + job models)        │
 │  Honua.Sdk.Spec      (validate / plan / apply stream / artifacts) │
-│  Honua.Sdk.Studio    (analysis report retrieve / render)          │
 │  Honua.Sdk.ConsoleShare (share access / link / embed / export /   │
 │                          traffic / open-data DCAT+STAC)           │
 │  Honua.Sdk.Scenes    (scene metadata, render endpoints)           │
@@ -86,7 +85,6 @@ per-package `AddHonua*` extensions remain available unchanged.
 | Use native ProcessService job lifecycle calls | `Honua.Sdk.Grpc` (`IHonuaProcessGrpcClient`) |
 | Forward / reverse / autocomplete geocode | `Honua.Sdk.Admin` (`IHonuaGeocodingClient`) |
 | Validate / plan / apply spec workspaces or retrieve cached spec artifacts | `Honua.Sdk.Spec` |
-| Retrieve structured analysis reports or render them to Markdown/HTML | `Honua.Sdk.Studio` |
 | Read Console Share detail, update access, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, or publish open-data (DCAT / STAC) | `Honua.Sdk.ConsoleShare` |
 | Discover or resolve scenes / offline scene packages | `Honua.Sdk.Scenes` |
 | Read raster coverages over OGC API Coverages or WCS 2.0.1 | `Honua.Sdk.Coverages` |
