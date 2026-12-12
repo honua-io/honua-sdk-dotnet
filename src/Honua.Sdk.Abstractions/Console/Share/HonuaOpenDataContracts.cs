@@ -29,7 +29,7 @@ public enum HonuaConsoleContentKind
     [JsonStringEnumMemberName("report")]
     Report,
 
-    /// <summary>A generated application surface produced by Studio.</summary>
+    /// <summary>A generated application surface.</summary>
     [JsonStringEnumMemberName("generated-app")]
     GeneratedApp,
 

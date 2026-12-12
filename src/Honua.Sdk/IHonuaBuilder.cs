@@ -39,8 +39,6 @@ using Honua.Sdk.Scenes;
 using Honua.Sdk.Scenes.Extensions;
 using Honua.Sdk.Spec;
 using Honua.Sdk.Spec.Extensions;
-using Honua.Sdk.Studio;
-using Honua.Sdk.Studio.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk;
@@ -96,10 +94,6 @@ public static class HonuaBuilderExtensions
     /// <summary>Registers the Honua Spec workspace client inheriting shared connection and auth settings.</summary>
     public static IHonuaBuilder AddSpec(this IHonuaBuilder builder, Action<HonuaSpecClientOptions>? configure = null)
         => Apply(builder, (s, o) => s.AddHonuaSpec(opts => { HonuaSdkOptionsApplier.Apply(opts, o); configure?.Invoke(opts); }));
-
-    /// <summary>Registers the Honua Console Studio clients inheriting shared connection and auth settings.</summary>
-    public static IHonuaBuilder AddStudio(this IHonuaBuilder builder, Action<HonuaStudioClientOptions>? configure = null)
-        => Apply(builder, (s, o) => s.AddHonuaStudio(opts => { HonuaSdkOptionsApplier.Apply(opts, o); configure?.Invoke(opts); }));
 
     /// <summary>Registers the Honua Console Share clients inheriting shared connection and auth settings.</summary>
     public static IHonuaBuilder AddConsoleShare(this IHonuaBuilder builder, Action<HonuaConsoleShareClientOptions>? configure = null)

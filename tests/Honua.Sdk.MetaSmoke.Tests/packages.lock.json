@@ -318,7 +318,6 @@
           "Honua.Sdk.Processes": "[7.0.0, )",
           "Honua.Sdk.Scenes": "[7.0.0, )",
           "Honua.Sdk.Spec": "[7.0.0, )",
-          "Honua.Sdk.Studio": "[7.0.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.7, )"
         }
       },
@@ -440,14 +439,6 @@
         }
       },
       "honua.sdk.spec": {
-        "type": "Project",
-        "dependencies": {
-          "Honua.Sdk.Abstractions": "[7.0.0, )",
-          "Microsoft.Extensions.Http": "[10.0.7, )",
-          "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
-        }
-      },
-      "honua.sdk.studio": {
         "type": "Project",
         "dependencies": {
           "Honua.Sdk.Abstractions": "[7.0.0, )",

@@ -206,12 +206,6 @@ public sealed class HonuaSdkOptions
     public bool UseOgcRecords { get; set; }
 
     /// <summary>
-    /// When <c>true</c>, registers the Console Studio analysis-report read
-    /// client (<c>IHonuaStudioReportsClient</c>). Defaults to <c>false</c>.
-    /// </summary>
-    public bool UseStudio { get; set; }
-
-    /// <summary>
     /// When <c>true</c>, registers the Console Share access, public-link, and
     /// embed-token client (<c>IHonuaConsoleShareClient</c>). Defaults to <c>false</c>.
     /// </summary>
@@ -286,7 +280,6 @@ public sealed class HonuaSdkOptions
         UseSpec ||
         UseStac ||
         UseOgcRecords ||
-        UseStudio ||
         UseConsoleShare ||
         UseCoverages ||
         UseWcs ||
@@ -317,7 +310,6 @@ public sealed class HonuaSdkOptions
         UseSpec = true;
         UseStac = true;
         UseOgcRecords = true;
-        UseStudio = true;
         UseConsoleShare = true;
         UseCoverages = true;
         UseWcs = true;

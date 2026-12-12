@@ -90,24 +90,6 @@
       ]
     },
     {
-      "key": "analytics.reporting",
-      "status": "partial",
-      "sinceVersion": "unreleased",
-      "entrypoints": [
-        "Honua.Sdk.Studio.IHonuaStudioReportsClient.GetReportAsync",
-        "Honua.Sdk.Studio.IHonuaStudioReportsClient.RenderReportAsync"
-      ],
-      "note": "Read/render only: retrieves and renders (Markdown/HTML) a structured analysis report for an already-completed job. The SDK does not submit or configure the analytics/report-generating job itself -- that goes through the generic IHonuaProcessesClient/IHonuaProcessGrpcClient job submission, not a typed analytics wrapper."
-    },
-    {
-      "key": "discovery.capability-manifest",
-      "status": "covered",
-      "sinceVersion": "unreleased",
-      "entrypoints": [
-        "Honua.Sdk.Studio.Capabilities.IHonuaCapabilityManifestClient.GetManifestAsync"
-      ]
-    },
-    {
       "key": "editing.branch-versioning",
       "status": "covered",
       "sinceVersion": "unreleased",
