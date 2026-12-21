@@ -15,6 +15,7 @@ public sealed partial class HonuaFeatureServerClient
         FeatureEditRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        request.ThrowIfValidateOnly("GeoServices FeatureServer edits");
         EnsureNoPatchEdits(request);
         var (serviceId, layerId) = GetEditSource(request);
         var objectIdField = await ResolveObjectIdFieldAsync(serviceId, layerId, request, cancellationToken).ConfigureAwait(false);
@@ -97,7 +98,7 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(feature);
 
         var attributes = feature.Attributes.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Clone());
-        if (!string.IsNullOrWhiteSpace(objectIdField) && !ContainsAttribute(attributes, objectIdField))
+        if (!string.IsNullOrWhiteSpace(objectIdField))
         {
             AssignObjectIdAttribute(attributes, objectIdField, feature);
         }
@@ -114,13 +115,29 @@ public sealed partial class HonuaFeatureServerClient
         string objectIdField,
         FeatureEditFeature feature)
     {
-        var objectId = ResolveFeatureObjectId(feature);
-        if (objectId.HasValue)
+        if (ResolveFeatureObjectId(feature) is not { } objectId)
         {
-            attributes[objectIdField] = JsonSerializer.SerializeToElement(
-                objectId.Value,
-                FeatureServerJsonContext.Default.Int64);
+            return;
         }
+
+        foreach (var (key, value) in feature.Attributes)
+        {
+            if (!string.Equals(key, objectIdField, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (value.ValueKind is not (JsonValueKind.Number or JsonValueKind.String) ||
+                !long.TryParse(value.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var attributeId) ||
+                attributeId != objectId)
+            {
+                throw new ArgumentException($"The {objectIdField} attribute must match the update's object ID.", nameof(feature));
+            }
+
+            attributes.Remove(key);
+        }
+
+        attributes[objectIdField] = JsonSerializer.SerializeToElement(objectId, FeatureServerJsonContext.Default.Int64);
     }
 
     private static List<long> ResolveDeleteObjectIds(FeatureEditRequest request)
@@ -161,9 +178,6 @@ public sealed partial class HonuaFeatureServerClient
 
         throw new ArgumentException("FeatureServer feature updates require numeric feature IDs.");
     }
-
-    private static bool ContainsAttribute(Dictionary<string, JsonElement> attributes, string name)
-        => attributes.Keys.Any(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase));
 
     private FeatureEditResponse ToFeatureEditResponse(FeatureServerEditResponse response)
     {

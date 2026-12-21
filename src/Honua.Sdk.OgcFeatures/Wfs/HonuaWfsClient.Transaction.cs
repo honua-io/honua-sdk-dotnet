@@ -177,10 +177,7 @@ public sealed partial class HonuaWfsClient
             throw new NotSupportedException("WFS-T transactions do not support partial JSON Merge Patch operations.");
         }
 
-        if (request.ValidateOnly)
-        {
-            throw new NotSupportedException("WFS-T transactions do not support validate-only execution.");
-        }
+        request.ThrowIfValidateOnly("WFS-T transactions");
 
         if (string.IsNullOrWhiteSpace(request.Source.TypeName))
         {

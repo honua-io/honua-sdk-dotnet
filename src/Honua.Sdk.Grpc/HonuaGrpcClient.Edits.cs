@@ -46,6 +46,7 @@ public sealed partial class HonuaGrpcClient
     private static Models.ApplyEditsRequest BuildGrpcEditRequest(FeatureEditRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        request.ThrowIfValidateOnly("gRPC shared edits");
 
         if (request.Patches.Count > 0)
         {

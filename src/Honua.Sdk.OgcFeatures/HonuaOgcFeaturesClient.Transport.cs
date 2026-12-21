@@ -14,11 +14,14 @@ namespace Honua.Sdk.OgcFeatures;
 public sealed partial class HonuaOgcFeaturesClient
 {
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+        => (await GetPageAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false)).Body;
+
+    private async Task<(string Body, Uri EffectiveUri)> GetPageAsync(Uri requestUri, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetAsync(requestUri, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
-        return body;
+        return (body, response.RequestMessage?.RequestUri ?? requestUri);
     }
 
     private async Task<OgcFeature> SendFeatureAsync(
@@ -109,15 +112,18 @@ public sealed partial class HonuaOgcFeaturesClient
         }
     }
 
-    private void ValidateNextLinkOrigin(string nextUrl)
+    private Uri ResolveNextLink(Uri currentUri, string nextUrl)
     {
-        if (!NextLinkOriginValidator.IsSameOrigin(nextUrl, _http.BaseAddress))
+        if (!Uri.TryCreate(currentUri, nextUrl, out var nextUri) ||
+            !NextLinkOriginValidator.IsSameOrigin(nextUri.AbsoluteUri, _http.BaseAddress))
         {
             throw new HonuaOgcFeaturesException(
                 HttpStatusCode.BadGateway,
                 NextLinkOriginValidator.CrossOriginMessage(nextUrl),
                 nextUrl);
         }
+
+        return nextUri;
     }
 
     private Uri CreateRequestUri(string url)

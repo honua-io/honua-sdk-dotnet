@@ -1,0 +1,76 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using Honua.Sdk.OgcFeatures.Models;
+using Honua.Sdk.OgcFeatures.Tests.Fixtures;
+
+namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
+
+public sealed class HonuaOgcFeaturesClientPagingTests
+{
+    [Fact]
+    public async Task GetItemsPagesAsync_ResolvesEachLinkAgainstItsPageAndStopsOnResolvedCycle()
+    {
+        var paths = new List<string>();
+        var client = TestHelpers.CreateOgcFeaturesClient(request =>
+        {
+            paths.Add(request.RequestUri!.PathAndQuery);
+            var next = paths.Count switch
+            {
+                1 => "?offset=10",
+                2 => "cursor/items",
+                3 => "?offset=10",
+                4 => "http://localhost:5000/ogc/features/collections/roads/items?f=json",
+                _ => throw new InvalidOperationException("The initial page was requested twice."),
+            };
+
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse($$"""
+                {
+                    "type": "FeatureCollection",
+                    "features": [{ "type": "Feature", "id": "{{paths.Count}}", "properties": {} }],
+                    "links": [{ "href": "{{next}}", "rel": "next" }]
+                }
+                """));
+        });
+
+        var pages = new List<OgcFeatureCollection>();
+        await foreach (var page in client.GetItemsPagesAsync("roads"))
+        {
+            pages.Add(page);
+        }
+
+        Assert.Equal(4, pages.Count);
+        Assert.Equal([
+            "/ogc/features/collections/roads/items?f=json",
+            "/ogc/features/collections/roads/items?offset=10",
+            "/ogc/features/collections/roads/cursor/items",
+            "/ogc/features/collections/roads/cursor/items?offset=10"
+        ], paths);
+    }
+
+    [Fact]
+    public async Task GetItemsPagesAsync_UsesEffectiveUriAfterRedirect()
+    {
+        var paths = new List<string>();
+        var client = TestHelpers.CreateOgcFeaturesClient(request =>
+        {
+            paths.Add(request.RequestUri!.PathAndQuery);
+            var response = TestHelpers.CreateRawJsonResponse("""
+                {"type":"FeatureCollection","features":[],"links":[{"href":"?offset=10","rel":"next"}]}
+                """);
+            if (paths.Count == 1)
+            {
+                request.RequestUri = new Uri("http://localhost:5000/canonical/items?f=json");
+                response.RequestMessage = request;
+            }
+
+            return Task.FromResult(response);
+        });
+
+        await foreach (var _ in client.GetItemsPagesAsync("roads"))
+        {
+        }
+
+        Assert.Equal(["/ogc/features/collections/roads/items?f=json", "/canonical/items?offset=10"], paths);
+    }
+}

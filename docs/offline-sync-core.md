@@ -93,6 +93,20 @@ var result = await engine.SyncAsync(manifest, cancellationToken);
 Hosts that need finer control can call `PushAsync(packageId)` and
 `PullAsync(manifest)` separately.
 
+Before recording a successful upload, the engine checks that the provider
+returned one successful result without an error for every add, update,
+patch and delete. If a receipt is incomplete or reports both success and
+an error for an edit, the engine schedules a retry unless the operation added a
+feature without an idempotency key. That add may have committed, so the
+engine records a conflict for manual review under every conflict strategy.
+Check the server for the feature before retrying the add.
+
+If a provider rejects an invalid edit with `ArgumentException`, the engine
+marks that operation as failed and continues processing the queue.
+If a provider rejects a forced write under `ClientWins` with
+`NotSupportedException`, the engine records the original conflict and
+continues with the remaining changes.
+
 ## GeoServices Replica Sync (`ReplicaSyncClient`)
 
 When targeting FeatureServer replica endpoints (`createReplica`, `extractChanges`,

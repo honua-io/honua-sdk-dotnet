@@ -29,6 +29,14 @@ public sealed partial class OfflineSyncEngine
             }
         }
 
+        return await RecordConflictAsync(operation, upload, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<UploadApplicationResult> RecordConflictAsync(
+        OfflineChangeJournalEntry operation,
+        UploadEvaluation upload,
+        CancellationToken cancellationToken)
+    {
         var reason = upload.Reason ?? "conflict requires review";
         LogPushOperationConflict(_logger, operation.PackageId, operation.SourceId, operation.OperationId, reason);
         var conflict = new OfflineConflictEnvelope
@@ -126,6 +134,9 @@ public sealed partial class OfflineSyncEngine
         public static UploadEvaluation Conflict(string reason, FeatureEditError? error) =>
             new(UploadEvaluationOutcome.Conflict, reason, error);
 
+        public static UploadEvaluation RequiresReview(string reason) =>
+            new(UploadEvaluationOutcome.RequiresReview, reason, null);
+
         public static UploadEvaluation Retryable(string reason, FeatureEditError? error) =>
             new(UploadEvaluationOutcome.RetryableFailure, reason, error);
 
@@ -137,6 +148,7 @@ public sealed partial class OfflineSyncEngine
     {
         Success,
         Conflict,
+        RequiresReview,
         RetryableFailure,
         FatalFailure,
     }

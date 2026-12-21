@@ -122,6 +122,11 @@ public sealed partial class OfflineSyncEngine
             return UploadApplicationResult.Success;
         }
 
+        if (upload.Outcome == UploadEvaluationOutcome.RequiresReview)
+        {
+            return await RecordConflictAsync(operation, upload, cancellationToken).ConfigureAwait(false);
+        }
+
         if (upload.Outcome == UploadEvaluationOutcome.Conflict)
         {
             return await HandleConflictAsync(operation, upload, cancellationToken).ConfigureAwait(false);
@@ -167,7 +172,11 @@ public sealed partial class OfflineSyncEngine
                 : await _idempotentEditClient.ApplyIdempotentEditsAsync(
                     requestResult.Request, BuildIdempotencyKey(operation, writeKind), cancellationToken).ConfigureAwait(false);
         }
-        catch (NotSupportedException ex) when (isPatch)
+        catch (ArgumentException ex)
+        {
+            return UploadEvaluation.Fatal(ex.Message);
+        }
+        catch (NotSupportedException ex) when (isPatch || writeMode == EditWriteMode.Forced)
         {
             // A provider can support patches for only some sources, or reject a forced retry.
             return writeMode == EditWriteMode.Forced
@@ -180,22 +189,26 @@ public sealed partial class OfflineSyncEngine
 
     private UploadEvaluation EvaluateEditReceipt(FeatureEditRequest request, FeatureEditResponse response)
     {
-        if (response.Succeeded && (_idempotentEditClient is not null || request.Patches.Count > 0) &&
-            (response.AddResults.Count != request.Adds.Count ||
-             response.UpdateResults.Count != request.Updates.Count ||
-             response.DeleteResults.Count != request.DeleteIds.Count + request.DeleteObjectIds.Count ||
-             response.PatchResults.Count != request.Patches.Count))
-        {
-            return UploadEvaluation.Retryable("provider did not return a complete edit receipt", null);
-        }
-
+        var error = FindFirstError(response);
         if (response.Succeeded)
         {
-            return UploadEvaluation.Success(response);
+            if (error is null &&
+                response.AddResults.Count == request.Adds.Count &&
+                response.UpdateResults.Count == request.Updates.Count &&
+                response.DeleteResults.Count == request.DeleteIds.Count + request.DeleteObjectIds.Count &&
+                response.PatchResults.Count == request.Patches.Count)
+            {
+                return UploadEvaluation.Success(response);
+            }
+
+            // An unkeyed insert may have committed. Replaying it could duplicate the feature.
+            const string incompleteReceipt = "provider did not return a complete edit receipt";
+            return _idempotentEditClient is null && request.Adds.Count > 0
+                ? UploadEvaluation.RequiresReview($"{incompleteReceipt}. Reconcile the add before retrying.")
+                : UploadEvaluation.Retryable(incompleteReceipt, null);
         }
 
-        var error = FindFirstError(response);
-        var reason = error?.Message ?? response.Error?.Message ?? "provider rejected edit batch";
+        var reason = error?.Message ?? "provider rejected edit batch";
         if (IsConflict(error))
         {
             return UploadEvaluation.Conflict(reason, error);

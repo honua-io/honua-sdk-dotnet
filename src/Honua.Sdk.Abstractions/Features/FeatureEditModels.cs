@@ -81,6 +81,14 @@ public sealed record FeatureEditRequest
 
     /// <summary>Whether the provider should validate the edit batch without committing it.</summary>
     public bool ValidateOnly { get; init; }
+
+    internal void ThrowIfValidateOnly(string operations)
+    {
+        if (ValidateOnly)
+        {
+            throw new NotSupportedException($"{operations} do not support validate-only execution.");
+        }
+    }
 }
 
 /// <summary>
