@@ -67,10 +67,15 @@ public sealed class HonuaOgcFeaturesClientPagingTests
             return Task.FromResult(response);
         });
 
-        await foreach (var _ in client.GetItemsPagesAsync("roads"))
+        var pageCount = 0;
+        await foreach (var page in client.GetItemsPagesAsync("roads"))
         {
+            Assert.NotNull(page.Features);
+            Assert.Empty(page.Features);
+            pageCount++;
         }
 
+        Assert.Equal(1, pageCount);
         Assert.Equal(["/ogc/features/collections/roads/items?f=json", "/canonical/items?offset=10"], paths);
     }
 }
