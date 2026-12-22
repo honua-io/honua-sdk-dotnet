@@ -139,8 +139,8 @@ public sealed class HonuaSource : IHonuaSource
     {
         EnsureCapability(FeatureCapabilities.QueryObjectIds);
 
-        var useIdsOnlyMode =
-            FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.Grpc) ||
+        var useGrpc = FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.Grpc);
+        var useIdsOnlyMode = useGrpc ||
             FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.GeoServicesFeatureService);
         var objectIdQuery = query is null
             ? new SourceQuery { IncludeGeometry = false, ReturnIdsOnly = useIdsOnlyMode ? true : null }
@@ -157,7 +157,7 @@ public sealed class HonuaSource : IHonuaSource
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var maxIds = limit.GetValueOrDefault(int.MaxValue);
 
-        if (useIdsOnlyMode)
+        if (useGrpc)
         {
             var result = await _queryClient.QueryAsync(request, cancellationToken).ConfigureAwait(false);
             idFieldName ??= result.ObjectIdFieldName;

@@ -21,15 +21,6 @@ public sealed class SourceQueryContractTests
 
         foreach (var scenario in paging.GetProperty("cases").EnumerateArray())
         {
-            var calls = 0;
-            var source = CreateSource(request =>
-            {
-                calls++;
-                var parameters = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
-                Assert.Equal(mode == "ids", parameters["returnIdsOnly"] == "true");
-                var offset = int.Parse(parameters["resultOffset"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
-                return Page(ids, (offset, cap), mode);
-            });
             var query = new SourceQuery
             {
                 Offset = scenario.GetProperty("offset").GetInt32(),
@@ -37,6 +28,16 @@ public sealed class SourceQueryContractTests
                 ReturnIdsOnly = mode == "ids"
             };
 
+            var calls = 0;
+            var source = CreateSource(request =>
+            {
+                calls++;
+                var parameters = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+                var idsOnly = parameters["returnIdsOnly"] == "true";
+                Assert.Equal(mode == "ids" && query.Offset == 0 && query.Limit is null, idsOnly);
+                var offset = int.Parse(parameters["resultOffset"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+                return Page(ids, (offset, cap), idsOnly ? "ids" : "features");
+            });
             var result = await source.QueryAllAsync(query);
 
             var expected = scenario.GetProperty("expectedIds").EnumerateArray().Select(id => id.GetInt64()).ToArray();
@@ -44,6 +45,56 @@ public sealed class SourceQueryContractTests
             Assert.Equal(query.Limit == 0 ? 0 : Math.Max(1, (expected.Length + cap - 1) / cap), calls);
             Assert.Equal(query.Limit != 0 && query.Offset + expected.Length < ids.Length, result.HasMoreResults);
         }
+    }
+
+    [Fact]
+    public async Task QueryObjectIds_FollowsFeaturePagesWithoutRestartingTheOffset()
+    {
+        var offsets = new List<int>();
+        var source = CreateSource(request =>
+        {
+            var parameters = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            Assert.Null(parameters["returnIdsOnly"]);
+            Assert.Equal("false", parameters["returnGeometry"]);
+            Assert.Equal("*", parameters["outFields"]);
+            Assert.Equal("OBJECTID ASC", parameters["orderByFields"]);
+            var offset = int.Parse(parameters["resultOffset"]!, System.Globalization.CultureInfo.InvariantCulture);
+            offsets.Add(offset);
+            return Page([4, 5, 6, 7, 8, 9], (offset, 2), "features");
+        });
+
+        var ids = await source.QueryObjectIdsAsync(new SourceQuery
+        {
+            Offset = 1, Limit = 3, Fields = ["name"], OrderBy = "OBJECTID ASC"
+        });
+
+        Assert.Equal(["5", "6", "7"], ids);
+        Assert.Equal([1, 3], offsets);
+    }
+
+    [Fact]
+    public async Task Query_OrderedObjectIdsUseFeatureRowsWithoutReturningAttributes()
+    {
+        var source = CreateSource(request =>
+        {
+            var parameters = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            Assert.Null(parameters["returnIdsOnly"]);
+            Assert.Equal("OBJECTID DESC", parameters["orderByFields"]);
+            return Page([5, 4, 3], (0, 2), "features");
+        });
+
+        var page = await source.QueryAsync(new SourceQuery { ReturnIdsOnly = true, OrderBy = "OBJECTID DESC" });
+
+        AssertPage("ids", page, [5, 4]);
+        Assert.True(page.HasMoreResults);
+    }
+
+    [Fact]
+    public async Task QueryObjectIds_RefusesRowsMissingObjectIds()
+    {
+        var source = CreateSource(_ => """{"objectIdFieldName":"id","features":[{"attributes":{}}]}""");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => source.QueryObjectIdsAsync(new SourceQuery { Limit = 1 }));
     }
 
     [Fact]

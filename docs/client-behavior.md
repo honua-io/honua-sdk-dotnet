@@ -125,6 +125,11 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | gRPC | `QueryPagesAsync` streams features until `IsLastPage`. Count, extent and ID queries use unary calls. ID pages advance by the number of IDs returned and reject duplicates. |
 | OGC API Processes | `ListJobsAsync` accepts an optional server-side `limit`. The client does not auto-page jobs because the current OGC Processes job list contract does not expose a shared continuation token. |
 
+Honua Server ignores paging parameters on native GeoServices `returnIdsOnly` requests.
+For ordered or bounded ID queries, the source API fetches feature pages without
+geometry and reads the server's object ID field. This transfers all attributes,
+even when callers select fewer fields. The source returns only the IDs.
+
 For gRPC feature streams, omit `Limit` to read all matches. Honua Server rejects
 an explicit limit above its configured maximum record count with `InvalidArgument`.
 

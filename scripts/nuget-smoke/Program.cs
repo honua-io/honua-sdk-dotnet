@@ -15,10 +15,15 @@ foreach (var url in args)
     var layer = live.Layer(new PublishedLayerSummary { ServiceName = "test_service", ServiceLayerIndex = 0, StorageLayerId = 37 }, FeatureProtocolIds.GeoServicesFeatureService);
     var all = await layer.QueryAllAsync(new SourceQuery { OrderBy = "objectid ASC" });
     var keys = await layer.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true });
-    var window = await layer.QueryAllAsync(new SourceQuery { Offset = 1, Limit = 5, OrderBy = "objectid ASC" });
+    var request = new SourceQuery { Offset = 1, Limit = 5, OrderBy = "objectid ASC" };
+    var window = await layer.QueryAllAsync(request);
+    var selectedIds = await layer.QueryObjectIdsAsync(request);
+    var idWindow = await layer.QueryAllAsync(request with { ReturnIdsOnly = true });
     var empty = await layer.QueryAllAsync(new SourceQuery { Limit = 0 });
     var ordered = keys.ObjectIds.Order().Select(id => id.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
     if (ordered.Distinct().Count() != 10 || !all.Features.Select(row => row.Id).SequenceEqual(ordered)
+        || !selectedIds.SequenceEqual(ordered.Skip(1).Take(5))
+        || !idWindow.ObjectIds.SequenceEqual(keys.ObjectIds.Order().Skip(1).Take(5))
         || !window.Features.Select(row => row.Id).SequenceEqual(ordered.Skip(1).Take(5)) || empty.Features.Count != 0)
     {
         throw new InvalidOperationException("Installed SDK returned inconsistent live features, object IDs or query windows.");
@@ -29,8 +34,8 @@ foreach (var url in args)
 
 static async Task VerifyBoundedIdsAsync()
 {
-    using var first = JsonPage("""{"objectIds":[1,2],"exceededTransferLimit":true}""");
-    using var last = JsonPage("""{"objectIds":[3,4],"exceededTransferLimit":false}""");
+    using var first = JsonPage("""{"objectIdFieldName":"id","features":[{"attributes":{"id":1}},{"attributes":{"id":2}}],"exceededTransferLimit":true}""");
+    using var last = JsonPage("""{"objectIdFieldName":"id","features":[{"attributes":{"id":3}},{"attributes":{"id":4}}],"exceededTransferLimit":false}""");
     await using var client = HonuaClient.Create(new Uri("https://example.invalid/"), options =>
     {
         options.UseGeoServices = true;
