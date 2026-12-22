@@ -44,13 +44,13 @@ public sealed partial class HonuaGrpcClient
         FeatureQueryRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var firstIds = new HashSet<long>();
+        var seenIds = new HashSet<long>();
         while (true)
         {
             var page = await QueryAsync(request, cancellationToken).ConfigureAwait(false);
-            if (page.ObjectIds.Count > 0 && !firstIds.Add(page.ObjectIds[0]))
+            if (page.ObjectIds.Any(id => !seenIds.Add(id)))
             {
-                throw new InvalidOperationException("gRPC returned a repeated object ID page.");
+                throw new InvalidOperationException("gRPC returned a repeated object ID.");
             }
 
             yield return page;
