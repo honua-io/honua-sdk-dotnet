@@ -18,4 +18,9 @@
     <ProjectReference Include="..\..\src\Honua.Sdk\Honua.Sdk.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\Honua.Sdk.Abstractions.Tests\Fixtures\sdk-contract\behavior.v1.json"
+          Link="Fixtures\sdk-contract\behavior.v1.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

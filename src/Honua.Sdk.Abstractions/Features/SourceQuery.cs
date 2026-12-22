@@ -10,28 +10,5 @@ public sealed record SourceQuery : FeatureQueryBase
     public string? Where { get; init; }
 
     internal FeatureQueryRequest ToFeatureQueryRequest(FeatureSource source)
-        => new()
-        {
-            Source = source,
-            Filter = Where,
-            FilterLanguage = FilterLanguage,
-            FeatureIds = FeatureIds,
-            Ids = Ids,
-            Fields = Fields,
-            IncludeGeometry = IncludeGeometry,
-            Offset = Offset,
-            Limit = Limit,
-            OrderBy = OrderBy,
-            ReturnDistinct = ReturnDistinct,
-            ReturnCountOnly = ReturnCountOnly,
-            ReturnIdsOnly = ReturnIdsOnly,
-            ReturnExtentOnly = ReturnExtentOnly,
-            TimeFilter = TimeFilter,
-            OutStatistics = OutStatistics,
-            GroupBy = GroupBy,
-            Having = Having,
-            Bbox = Bbox,
-            SpatialFilter = SpatialFilter,
-            OutputCrs = OutputCrs
-        };
+        => new(this, source);
 }

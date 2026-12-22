@@ -27,20 +27,24 @@ if name == "gh":
         print("-- deterministic staging fixture\\nSELECT 1;")
     else:
         sys.exit(2)
-elif name == "curl":
-    if any("healthz/ready" in arg for arg in args):
-        print(os.environ.get("STUB_READY", "200"))
-    else:
-        print("<Name>honua:test_layer</Name>")
 elif name == "psql":
     if "-f" in args:
         sys.exit(int(os.environ.get("STUB_SEED_EXIT", "0")))
 elif name == "docker":
     if args[:1] == ["run"]:
         print("fixture-container-id")
-elif name != "sleep":
+else:
     sys.exit(2)
 '''
+
+# Keep the 60 readiness retries fast even on busy CI hosts.
+CURL_STUB = """#!/bin/sh
+echo '["curl"]' >> "$STUB_TRACE"
+case "$*" in
+  *healthz/ready*) echo "${STUB_READY:-200}" ;;
+  *) echo '<Name>honua:test_layer</Name>' ;;
+esac
+"""
 
 
 def startup_shell() -> str:
@@ -57,10 +61,11 @@ class StagingStartupTests(unittest.TestCase):
         root = Path(directory.name)
         binaries = root / "bin"
         binaries.mkdir()
-        for name in ("gh", "docker", "psql", "curl", "sleep"):
+        for name in ("gh", "docker", "psql", "curl"):
             path = binaries / name
-            path.write_text(STUB)
+            path.write_text(CURL_STUB if name == "curl" else STUB)
             path.chmod(0o755)
+        (binaries / "sleep").symlink_to("/bin/true")
         pins = json.loads((ROOT / "certification/candidate-pins.json").read_text())
         (root / "certification").mkdir()
         (root / "certification/candidate-pins.json").write_text(json.dumps(pins))

@@ -219,58 +219,12 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchQuery? query = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        // `intersects` is only valid on POST /search per the STAC API spec (matching SearchAsync).
-        // Route paginated intersects searches through PostSearchPagesAsync so both the initial
-        // request and any POST continuation links preserve the geometry filter.
-        if (query?.Intersects is not null)
-        {
-            await foreach (var postPage in PostSearchPagesAsync(ToSearchRequest(query), cancellationToken).ConfigureAwait(false))
-            {
-                yield return postPage;
-            }
-
-            yield break;
-        }
-
         var page = await SearchAsync(query, cancellationToken).ConfigureAwait(false);
-        yield return page;
-
-        var visitedHrefs = new HashSet<string>(StringComparer.Ordinal);
-        var pageCount = 0;
-        while (pageCount < MaxAutoPages)
+        var original = query is null ? new StacSearchRequest() : ToSearchRequest(query);
+        await foreach (var result in ReadSearchPagesAsync(page, original, cancellationToken).ConfigureAwait(false))
         {
-            var nextLink = FindNextLink(page);
-            if (nextLink is null)
-            {
-                yield break;
-            }
-
-            if (!visitedHrefs.Add(nextLink.Href))
-            {
-                yield break;
-            }
-
-            var body = await GetNextPageStringAsync(nextLink, cancellationToken).ConfigureAwait(false);
-            page = DeserializeItemCollection(body, "Failed to deserialize paged STAC search response.");
-
-            pageCount++;
-
-            // Do NOT terminate just because this page returned zero features: a STAC API
-            // server may emit an empty intermediate page that still advertises a rel=next
-            // link, and stopping here would silently drop the remaining items. Continuation
-            // is governed solely by the next link (its absence ends paging at the top of the
-            // loop), the visited-href set, and the MaxAutoPages guard. This matches the OGC
-            // Features client, which evaluates the continuation signal before its empty-page
-            // check.
-            if (page.Features is not (null or { Count: 0 }))
-            {
-                yield return page;
-            }
+            yield return result;
         }
-
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use manual paging with SearchAsync for larger result sets.");
     }
 
     /// <inheritdoc />
@@ -278,13 +232,20 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchRequest? request,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var searchRequest = request ?? new StacSearchRequest();
+        var original = request ?? new StacSearchRequest();
+        var page = await PostSearchAsync(original, cancellationToken).ConfigureAwait(false);
+        await foreach (var result in ReadSearchPagesAsync(page, original, cancellationToken).ConfigureAwait(false))
+        {
+            yield return result;
+        }
+    }
 
-        // Serialize the original request body once so POST continuation links can merge their
-        // continuation token onto it, per the STAC API pagination spec.
-        var requestBody = JsonSerializer.SerializeToElement(searchRequest, StacJsonContext.Default.StacSearchRequest);
-
-        var page = await PostSearchAsync(searchRequest, cancellationToken).ConfigureAwait(false);
+    private async IAsyncEnumerable<StacItemCollection> ReadSearchPagesAsync(
+        StacItemCollection page,
+        StacSearchRequest original,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var requestBody = JsonSerializer.SerializeToElement(original, StacJsonContext.Default.StacSearchRequest);
         yield return page;
 
         var visitedHrefs = new HashSet<string>(StringComparer.Ordinal);
@@ -313,13 +274,6 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
             pageCount++;
 
-            // Do NOT terminate just because this page returned zero features: a STAC API
-            // server may emit an empty intermediate page that still advertises a rel=next
-            // link, and stopping here would silently drop the remaining items. Continuation
-            // is governed solely by the next link (its absence ends paging at the top of the
-            // loop), the visited-href set, and the MaxAutoPages guard. This matches the OGC
-            // Features client, which evaluates the continuation signal before its empty-page
-            // check.
             if (page.Features is not (null or { Count: 0 }))
             {
                 yield return page;
@@ -328,7 +282,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
         throw new InvalidOperationException(
             $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use manual paging with PostSearchAsync for larger result sets.");
+            "Use manual paging with SearchAsync or PostSearchAsync for larger result sets.");
     }
 
     /// <inheritdoc />

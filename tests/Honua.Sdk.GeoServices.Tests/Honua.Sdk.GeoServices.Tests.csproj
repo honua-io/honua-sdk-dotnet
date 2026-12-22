@@ -24,4 +24,9 @@
     <Using Include="Honua.Sdk.Testing" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\Honua.Sdk.Abstractions.Tests\Fixtures\sdk-contract\behavior.v1.json"
+          Link="Fixtures\sdk-contract\behavior.v1.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

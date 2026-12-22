@@ -67,13 +67,19 @@ jobs:
         # matching what's actually committed.
         run: |
           python3 scripts/generate-sdk-coverage.py --check --summary "${GITHUB_STEP_SUMMARY}"
+          (cd tests/Honua.Sdk.Abstractions.Tests/Fixtures/sdk-contract && sha256sum --check behavior.v1.sha256)
+          python3 scripts/generate-sdk-certification.py --ledger contracts/sdk-certification.v1.json
+          printf '%s\n' "$GITHUB_SHA" > contracts/source-revision.txt
 
-      - name: Upload sdk-coverage.v1.json artifact
+      - name: Upload SDK source ledgers
         if: github.ref == 'refs/heads/trunk' && github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdk-coverage-v1
-          path: contracts/sdk-coverage.v1.json
+          path: |
+            contracts/sdk-coverage.v1.json
+            contracts/sdk-certification.v1.json
+            contracts/source-revision.txt
           if-no-files-found: error
 
   security-audit:
@@ -143,7 +149,7 @@ jobs:
   code-coverage:
     name: Code Coverage
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -179,6 +185,15 @@ jobs:
             --settings ./coverlet.runsettings \
             --results-directory ./coverage \
             --logger "trx;LogFilePrefix=coverage-results"
+
+      - name: Test a fresh installation of the candidate NuGet packages
+        run: |
+          candidates="$(mktemp -d)"
+          while IFS='|' read -r project package; do
+            [[ "$package" == Honua.Sdk.Cli ]] && continue
+            dotnet pack "$project" --no-build -c Release -o "$candidates"
+          done < <(grep -Ev '^[[:space:]]*(#|$)' eng/shipped-packages.txt)
+          bash scripts/validate-installed-package.sh "$candidates"
 
       - name: Install ReportGenerator
         run: dotnet tool update --global dotnet-reportgenerator-globaltool
@@ -253,9 +268,8 @@ jobs:
 
   dotnet-sdk:
     # Matrix replacement for the previously-duplicated dotnet-<package>-sdk
-    # jobs. Each matrix leg builds one shipped SDK package (14 sub-packages,
-    # the Honua.Sdk meta, plus the separate CLI tool) under strict release
-    # flags and, when present, runs its dedicated test project. The strict flag set
+    # jobs. Each leg builds a shipped package under strict release flags
+    # and, when present, runs its dedicated test project. The strict flag set
     # (TreatWarningsAsErrors=true / EnforceCodeStyleInBuild=true / Release) is
     # preserved verbatim. fail-fast is disabled so one package's failure does
     # not mask the others -- we want to see every red leg in a single run.

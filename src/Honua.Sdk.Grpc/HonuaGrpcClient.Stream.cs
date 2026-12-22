@@ -17,9 +17,54 @@ public sealed partial class HonuaGrpcClient
         FeatureQueryRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.ReturnCountOnly is true || request.ReturnExtentOnly is true)
+        {
+            yield return await QueryAsync(request, cancellationToken).ConfigureAwait(false);
+            yield break;
+        }
+
+        if (request.ReturnIdsOnly is true)
+        {
+            await foreach (var page in QueryIdPagesAsync(request, cancellationToken).ConfigureAwait(false))
+            {
+                yield return page;
+            }
+
+            yield break;
+        }
+
         await foreach (var page in QueryFeaturesStreamAsync(BuildGrpcQuery(request), cancellationToken).ConfigureAwait(false))
         {
             yield return ToFeatureQueryResult(page);
+        }
+    }
+
+    private async IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(
+        FeatureQueryRequest request,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var seenIds = new HashSet<long>();
+        while (true)
+        {
+            var page = await QueryAsync(request, cancellationToken).ConfigureAwait(false);
+            if (page.ObjectIds.Any(id => !seenIds.Add(id)))
+            {
+                throw new InvalidOperationException("gRPC returned a repeated object ID.");
+            }
+
+            yield return page;
+            if (!page.HasMoreResults)
+            {
+                yield break;
+            }
+
+            if (page.ObjectIds.Count == 0)
+            {
+                throw new InvalidOperationException("gRPC indicated more results without returning any object IDs.");
+            }
+
+            request = request with { Offset = checked((request.Offset ?? 0) + page.ObjectIds.Count) };
         }
     }
 

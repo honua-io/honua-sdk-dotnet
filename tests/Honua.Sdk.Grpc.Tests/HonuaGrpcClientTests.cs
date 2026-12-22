@@ -14,7 +14,7 @@ using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Grpc.Tests;
 
-public class HonuaGrpcClientTests
+public partial class HonuaGrpcClientTests
 {
     [Fact]
     public async Task QueryFeaturesAsync_DelegatesToStub()

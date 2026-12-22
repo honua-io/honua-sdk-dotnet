@@ -18,7 +18,7 @@ public sealed partial class HonuaOgcFeaturesClient
     {
         var (collectionId, query) = BuildOgcQuery(request);
         var response = await GetItemsAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
-        return ToFeatureQueryResult(response);
+        return ToFeatureQueryResult(response, request);
     }
 
     /// <summary>Streams provider-neutral query result pages from an OGC API Features collection.</summary>
@@ -29,7 +29,7 @@ public sealed partial class HonuaOgcFeaturesClient
         var (collectionId, query) = BuildOgcQuery(request);
         await foreach (var page in GetItemsPagesAsync(collectionId, query, cancellationToken).ConfigureAwait(false))
         {
-            yield return ToFeatureQueryResult(page);
+            yield return ToFeatureQueryResult(page, request);
         }
     }
 
@@ -141,9 +141,9 @@ public sealed partial class HonuaOgcFeaturesClient
             : null;
     }
 
-    private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response)
+    private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response, FeatureQueryRequest request)
     {
-        var features = response.Features?.Select(ToFeatureRecord).ToList() ?? [];
+        var features = response.Features?.Select(feature => ToFeatureRecord(feature, request)).ToList() ?? [];
 
         return new FeatureQueryResult
         {
@@ -156,7 +156,7 @@ public sealed partial class HonuaOgcFeaturesClient
         };
     }
 
-    private static FeatureRecord ToFeatureRecord(OgcFeature feature)
+    private static FeatureRecord ToFeatureRecord(OgcFeature feature, FeatureQueryRequest request)
     {
         return new FeatureRecord
         {
@@ -164,7 +164,7 @@ public sealed partial class HonuaOgcFeaturesClient
             Attributes = feature.Properties?.ToDictionary(
                 kvp => kvp.Key,
                 kvp => kvp.Value.Clone()) ?? new Dictionary<string, JsonElement>(),
-            Geometry = feature.Geometry.HasValue ? feature.Geometry.Value.Clone() : null,
+            Geometry = request.IncludeGeometry is false ? null : feature.Geometry?.Clone(),
         };
     }
 

@@ -231,7 +231,7 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
     /// <summary>Gets the ergonomic server-backed geofencing and local monitor synchronization facade.</summary>
     public HonuaGeofenceClient Geofencing => GetInner().Geofencing;
 
-    /// <summary>Opens a feature layer using native gRPC by default or the specified protocol.</summary>
+    /// <summary>Opens a service layer using its zero-based service index as <paramref name="layerId"/>, preferring gRPC by default.</summary>
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
         => GetInner().Layer(serviceId, layerId, protocol);
 

@@ -73,7 +73,23 @@ public sealed class HonuaSource : IHonuaSource
     public Task<FeatureQueryResult> QueryAsync(SourceQuery? query = null, CancellationToken cancellationToken = default)
     {
         EnsureCapability(FeatureCapabilities.Query);
-        return _queryClient.QueryAsync(BuildQueryRequest(query), cancellationToken);
+        var request = BuildQueryRequest(query);
+        return request.Limit is int limit
+            ? QueryBoundedAsync(request, limit, cancellationToken)
+            : _queryClient.QueryAsync(request, cancellationToken);
+    }
+
+    private async Task<FeatureQueryResult> QueryBoundedAsync(
+        FeatureQueryRequest request, int limit, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (limit <= 0)
+        {
+            return new FeatureQueryResult { ProviderName = _queryClient.ProviderName };
+        }
+
+        var page = await _queryClient.QueryAsync(request, cancellationToken).ConfigureAwait(false);
+        return TrimPage(page, limit);
     }
 
     /// <inheritdoc />
@@ -83,62 +99,81 @@ public sealed class HonuaSource : IHonuaSource
     {
         EnsureCapability(FeatureCapabilities.Stream);
 
-        await foreach (var page in _queryClient.QueryPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
+        await foreach (var page in ReadPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
         {
             yield return page;
         }
     }
 
-    /// <inheritdoc />
+    private async IAsyncEnumerable<FeatureQueryResult> ReadPagesAsync(
+        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var remaining = request.Limit;
+        if (remaining is <= 0)
+        {
+            yield break;
+        }
+
+        await foreach (var page in _queryClient.QueryPagesAsync(request, cancellationToken).ConfigureAwait(false))
+        {
+            yield return remaining is int budget ? TrimPage(page, budget) : page;
+            remaining -= Math.Max(page.Features.Count, page.ObjectIds.Count);
+            if (remaining is <= 0)
+            {
+                yield break;
+            }
+        }
+    }
+
+    private static FeatureQueryResult TrimPage(FeatureQueryResult page, int limit)
+    {
+        if (page.Features.Count <= limit && page.ObjectIds.Count <= limit)
+        {
+            return page;
+        }
+
+        return page with
+        {
+            Features = page.Features.Take(limit).ToArray(),
+            ObjectIds = page.ObjectIds.Take(limit).ToArray(),
+            NumberReturned = Math.Min(page.Features.Count, limit),
+            HasMoreResults = true
+        };
+    }
+
+    /// <summary>Collects pages up to the requested total limit, preserving IDs and service metadata.</summary>
     public async Task<FeatureQueryResult> QueryAllAsync(SourceQuery? query = null, CancellationToken cancellationToken = default)
     {
         EnsureCapability(FeatureCapabilities.Query);
 
-        var limit = query?.Limit;
-        var providerName = _queryClient.ProviderName;
+        cancellationToken.ThrowIfCancellationRequested();
+        var request = BuildQueryRequest(query);
         var features = new List<FeatureRecord>();
-        long? numberMatched = null;
-        string? objectIdFieldName = null;
-        var sawPage = false;
-
-        await foreach (var page in _queryClient.QueryPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
+        var objectIds = new List<long>();
+        var result = new FeatureQueryResult
         {
-            sawPage = true;
-            providerName = page.ProviderName;
-            var remaining = limit.HasValue ? limit.Value - features.Count : int.MaxValue;
-            if (remaining <= 0)
-            {
-                break;
-            }
+            ProviderName = _queryClient.ProviderName,
+            Features = features,
+            ObjectIds = objectIds
+        };
 
-            features.AddRange(page.Features.Take(remaining));
-            numberMatched ??= page.NumberMatched;
-            objectIdFieldName ??= page.ObjectIdFieldName;
-
-            if (limit.HasValue && features.Count >= limit.Value)
-            {
-                break;
-            }
-        }
-
-        if (!sawPage)
+        await foreach (var page in ReadPagesAsync(request, cancellationToken).ConfigureAwait(false))
         {
-            return new FeatureQueryResult
+            features.AddRange(page.Features);
+            objectIds.AddRange(page.ObjectIds);
+            result = result with
             {
-                ProviderName = providerName,
-                Features = [],
-                NumberReturned = 0
+                ProviderName = page.ProviderName,
+                NumberMatched = result.NumberMatched ?? page.NumberMatched,
+                NumberReturned = features.Count,
+                ObjectIdFieldName = result.ObjectIdFieldName ?? page.ObjectIdFieldName,
+                Extent = result.Extent ?? page.Extent,
+                HasMoreResults = page.HasMoreResults
             };
         }
 
-        return new FeatureQueryResult
-        {
-            ProviderName = providerName,
-            Features = features,
-            NumberMatched = numberMatched,
-            NumberReturned = features.Count,
-            ObjectIdFieldName = objectIdFieldName
-        };
+        return result;
     }
 
     /// <inheritdoc />
@@ -146,8 +181,8 @@ public sealed class HonuaSource : IHonuaSource
     {
         EnsureCapability(FeatureCapabilities.QueryObjectIds);
 
-        var useIdsOnlyMode =
-            FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.Grpc) ||
+        var useGrpc = FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.Grpc);
+        var useIdsOnlyMode = useGrpc ||
             FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.GeoServicesFeatureService);
         var objectIdQuery = query is null
             ? new SourceQuery { IncludeGeometry = false, ReturnIdsOnly = useIdsOnlyMode ? true : null }
@@ -164,7 +199,7 @@ public sealed class HonuaSource : IHonuaSource
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var maxIds = limit.GetValueOrDefault(int.MaxValue);
 
-        if (useIdsOnlyMode)
+        if (useGrpc)
         {
             var result = await _queryClient.QueryAsync(request, cancellationToken).ConfigureAwait(false);
             idFieldName ??= result.ObjectIdFieldName;

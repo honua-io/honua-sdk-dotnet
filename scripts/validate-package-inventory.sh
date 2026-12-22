@@ -117,8 +117,11 @@ grep -Fq "map of the 18 packages" "${ROOT}/README.md" \
   || fail "README.md must state the current 18-package inventory."
 grep -Fq "18 packages (meta plus 17 sub-packages)" "${ROOT}/docs/README.md" \
   || fail "docs/README.md must state the current package inventory."
-grep -Fq "fans out across the 14" "${ROOT}/docs/architecture.md" \
-  || fail "docs/architecture.md must state the current 14 default leaf-package inventory."
+dependency_count="$(grep -c '<ProjectReference Include=' "${ROOT}/src/Honua.Sdk/Honua.Sdk.csproj")"
+grep -Fq "references [${dependency_count} libraries]" "${ROOT}/docs/architecture.md" \
+  || fail "docs/architecture.md must match the ${dependency_count} direct package references."
+grep -Fq "brings in ${dependency_count} libraries" "${ROOT}/src/Honua.Sdk/README.md" \
+  || fail "Honua.Sdk README.md must match the ${dependency_count} direct package references."
 
 if [[ ${errors} -ne 0 ]]; then
   exit 1

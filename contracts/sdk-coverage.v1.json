@@ -504,12 +504,13 @@
     },
     {
       "key": "serve.wfs",
-      "status": "partial",
+      "status": "covered",
       "sinceVersion": "unreleased",
       "entrypoints": [
-        "Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient"
-      ],
-      "note": "WFS 2.0 read/query only (GetCapabilitiesAsync, DescribeFeatureTypeAsync, GetFeaturesAsync, hits-only count, auto-paging). No WFS-T Transaction (insert/update/delete) support ships in this SDK."
+        "Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient.GetFeaturesAsync",
+        "Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.TransactionAsync",
+        "Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.SendRawTransactionAsync"
+      ]
     },
     {
       "key": "serve.wms",

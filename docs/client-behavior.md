@@ -111,6 +111,11 @@ could not complete cleanly.
 
 ## Pagination
 
+On a `HonuaSource`, `SourceQuery.Limit` caps the total number of features or
+object IDs across `QueryPagesAsync` and `QueryAllAsync`. A limit of zero avoids
+the request. A trimmed page retains its metadata and reports `HasMoreResults`.
+Native clients and direct provider adapters keep their own page-size semantics.
+
 Native clients expose provider-specific pagination helpers, and read clients
 also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 `Honua.Sdk.Abstractions` for provider-neutral paging.
@@ -122,8 +127,16 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | GeoServices Portal facade | `SearchPagesAsync` advances `start` using the server's 1-based `nextStart` until `-1`, guarding against non-advancing offsets and enforcing a 100-page safety limit. |
 | OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and stops when a resolved URI repeats. |
 | STAC | `GetItemsPagesAsync` and `SearchPagesAsync` follow same-origin `rel=next` links. Cross-origin next links are rejected. GET search supports numeric `offset` and opaque `next` tokens. |
-| gRPC | `QueryFeaturesStreamAsync` returns server-streamed pages until `IsLastPage`; `QueryPagesAsync` maps those pages to the shared abstraction. |
+| gRPC | `QueryPagesAsync` streams features until `IsLastPage`. Count, extent and ID queries use unary calls. ID pages advance by the number of IDs returned and reject duplicates. |
 | OGC API Processes | `ListJobsAsync` accepts an optional server-side `limit`. The client does not auto-page jobs because the current OGC Processes job list contract does not expose a shared continuation token. |
+
+Honua Server ignores paging parameters on native GeoServices `returnIdsOnly` requests.
+For ordered or bounded ID queries, the source API fetches feature pages without
+geometry and reads the server's object ID field. This transfers all attributes,
+even when callers select fewer fields. The source returns only the IDs.
+
+For gRPC feature streams, omit `Limit` to read all matches. Honua Server rejects
+an explicit limit above its configured maximum record count with `InvalidArgument`.
 
 ## Observability
 

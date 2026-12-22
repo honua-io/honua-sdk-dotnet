@@ -13,7 +13,43 @@ namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
 
 public class HonuaOgcFeaturesClientTests
 {
-    // ── GetLandingPageAsync ─────────────────────────────────────────
+    [Fact]
+    public Task SharedQueries_KeepGeometryByDefault() =>
+        AssertGeometrySelectionAsync(new SourceQuery());
+
+    [Fact]
+    public Task SharedQueries_KeepRequestedGeometry() =>
+        AssertGeometrySelectionAsync(new SourceQuery { IncludeGeometry = true });
+
+    [Fact]
+    public Task SharedQueries_OmitExcludedGeometryEvenWhenServerReturnsIt() =>
+        AssertGeometrySelectionAsync(new SourceQuery { IncludeGeometry = false });
+
+    private static async Task AssertGeometrySelectionAsync(SourceQuery query)
+    {
+        const string json = """
+            {"type":"FeatureCollection","numberMatched":1,"numberReturned":1,
+             "features":[{"type":"Feature","id":"7","properties":{"name":"Park"},
+                          "geometry":{"type":"Point","coordinates":[1,2]}}]}
+            """;
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(json)));
+        var source = new HonuaSource(new SourceDescriptor
+        {
+            Id = "parks",
+            Protocol = FeatureProtocolIds.OgcFeatures,
+            Locator = new SourceLocator { CollectionId = "parks" }
+        }, client);
+        var first = await source.QueryAsync(query);
+        var all = await source.QueryAllAsync(query);
+
+        Assert.All(new[] { first, all }, result =>
+        {
+            var row = Assert.Single(result.Features);
+            Assert.Equal("7", row.Id);
+            Assert.Equal("Park", row.Attributes["name"].GetString());
+            Assert.Equal(query.IncludeGeometry != false, row.Geometry.HasValue);
+        });
+    }
 
     [Fact]
     public async Task GetLandingPageAsync_ReturnsLandingPage()
