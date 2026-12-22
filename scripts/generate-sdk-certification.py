@@ -1402,7 +1402,7 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
     return 1 if has_nonpass and not getattr(args, "allow_nonpass", False) else 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def _argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tier", choices=("pr", "nightly", "release"))
     parser.add_argument("--trx", type=Path, action="append", default=[])
@@ -1445,6 +1445,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Publish valid fail/skip observations without failing the producer job.",
     )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _argument_parser()
     args = parser.parse_args(argv)
 
     try:
