@@ -98,12 +98,9 @@ internal static class WfsTransactionResponseParser
             return WfsTransactionCommitState.Committed;
         }
 
-        if (string.Equals(raw, "unknown", StringComparison.OrdinalIgnoreCase))
-        {
-            return WfsTransactionCommitState.Unknown;
-        }
-
-        return WfsTransactionCommitState.Rejected;
+        return string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase)
+            ? WfsTransactionCommitState.Rejected
+            : WfsTransactionCommitState.Unknown;
     }
 
     private static string? ReadResourceId(XElement element)

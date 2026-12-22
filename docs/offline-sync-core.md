@@ -93,16 +93,28 @@ var result = await engine.SyncAsync(manifest, cancellationToken);
 Hosts that need finer control can call `PushAsync(packageId)` and
 `PullAsync(manifest)` separately.
 
-Before recording a successful upload, the engine checks that the provider
-returned one successful result without an error for every add, update,
-patch and delete. If a receipt is incomplete or reports both success and
-an error for an edit, the engine schedules a retry unless the operation added a
-feature without an idempotency key. That add may have committed, so the
-engine records a conflict for manual review under every conflict strategy.
-Check the server for the feature before retrying the add.
+The engine records an upload only when the provider returns one successful
+result per add, update, patch and delete without item or batch errors.
+When a provider returns delete IDs, they must match the requested IDs,
+including duplicates. The order can differ.
 
-If a provider rejects an invalid edit with `ArgumentException`, the engine
-marks that operation as failed and continues processing the queue.
+The engine retries incomplete receipts and unknown commits unless the
+operation added a feature without an idempotency key. An unkeyed add may
+have committed even if the provider reports a batch error alongside a
+successful insert. The engine records these uncertain adds as conflicts
+for manual review under every conflict strategy. Check the server for the
+feature before retrying the add.
+
+The journal records each conflict before the optional conflict store
+receives a copy. If that copy fails or is canceled, `PushAsync` propagates
+the error and releases the remaining claims. The journal keeps the conflict
+so the next push skips that edit.
+
+HTTP 409 exceptions follow the same conflict strategy as item errors.
+The engine marks invalid update, patch and delete requests as failed
+when the provider identifies the invalid argument. It treats an argument
+error during an add as an incomplete receipt because the provider may
+have already sent the insert.
 If a provider rejects a forced write under `ClientWins` with
 `NotSupportedException`, the engine records the original conflict and
 continues with the remaining changes.

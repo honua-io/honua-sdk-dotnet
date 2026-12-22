@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -28,9 +29,7 @@ public sealed partial class OfflineSyncEngine
 
         for (var index = 0; index < pending.Count; index++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var outcome = await ProcessPendingOperationAsync(packageId, pending, index, cancellationToken).ConfigureAwait(false);
+            var outcome = await ProcessPendingOperationAsync(pending, index, cancellationToken).ConfigureAwait(false);
             succeeded += outcome.Succeeded;
             conflicts += outcome.Conflicts;
             retryableFailures += outcome.RetryableFailures;
@@ -51,12 +50,42 @@ public sealed partial class OfflineSyncEngine
     }
 
     private async Task<UploadApplicationResult> ProcessPendingOperationAsync(
-        string packageId,
         IReadOnlyList<OfflineChangeJournalEntry> pending,
         int index,
         CancellationToken cancellationToken)
     {
         var operation = pending[index];
+        var firstPending = index;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = await ApplyPendingOperationAsync(operation, cancellationToken).ConfigureAwait(false);
+            // The journal has finalized this claim, even if the optional copy fails.
+            firstPending++;
+            if (result.RecordedConflict is { } conflict && _conflictStore is not null)
+            {
+                await _conflictStore.SaveConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
+            }
+
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            LogPushCanceled(_logger, operation.PackageId, operation.OperationId);
+            await ReleasePendingOperationsAsync(pending, firstPending).ConfigureAwait(false);
+            throw;
+        }
+        catch
+        {
+            await ReleasePendingOperationsAsync(pending, index + 1).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<UploadApplicationResult> ApplyPendingOperationAsync(
+        OfflineChangeJournalEntry operation,
+        CancellationToken cancellationToken)
+    {
         if (operation.AttemptCount >= _options.MaxAttempts)
         {
             LogPushOperationMaxAttempts(
@@ -70,44 +99,8 @@ public sealed partial class OfflineSyncEngine
             return UploadApplicationResult.FatalFailure(ToFatalFailure(operation, MaxAttemptsReason));
         }
 
-        try
-        {
-            var upload = await UploadOperationAsync(operation, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
-            return await ApplyUploadOutcomeAsync(operation, upload, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            LogPushCanceled(_logger, packageId, operation.OperationId);
-            await ReleasePendingOperationsAsync(pending, index).ConfigureAwait(false);
-            throw;
-        }
-        catch (Exception ex) when (IsRetryableSyncException(ex))
-        {
-            var diagnostic = FormatException(ex);
-            LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
-            await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
-            return UploadApplicationResult.RetryableFailure(ToRetryableFailure(operation, diagnostic));
-        }
-        catch (HonuaException ex) when (_idempotentEditClient is not null)
-        {
-            return await RecordKeyedUploadFailureAsync(operation, ex, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private async Task<UploadApplicationResult> RecordKeyedUploadFailureAsync(
-        OfflineChangeJournalEntry operation,
-        HonuaException exception,
-        CancellationToken cancellationToken)
-    {
-        var diagnostic = FormatException(exception);
-        if (exception.Retryable || exception.FailureKind == HonuaFailureKind.Unknown)
-        {
-            await MarkRetryAsync(operation, diagnostic, cancellationToken).ConfigureAwait(false);
-            return UploadApplicationResult.RetryableFailure(ToRetryableFailure(operation, diagnostic));
-        }
-
-        await _changeJournal.MarkFailedAsync(operation.OperationId, diagnostic, cancellationToken).ConfigureAwait(false);
-        return UploadApplicationResult.FatalFailure(ToFatalFailure(operation, diagnostic));
+        var upload = await UploadOperationAsync(operation, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
+        return await ApplyUploadOutcomeAsync(operation, upload, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<UploadApplicationResult> ApplyUploadOutcomeAsync(
@@ -163,49 +156,72 @@ public sealed partial class OfflineSyncEngine
             return UploadEvaluation.Fatal("provider does not support merge patches");
         }
 
-        var writeKind = writeMode == EditWriteMode.Forced ? "forced" : "initial";
+        return await SendEditAsync(operation, requestResult.Request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<UploadEvaluation> SendEditAsync(
+        OfflineChangeJournalEntry operation,
+        FeatureEditRequest request,
+        CancellationToken cancellationToken)
+    {
         FeatureEditResponse response;
         try
         {
-            response = _idempotentEditClient is null
-                ? await _editClient.ApplyEditsAsync(requestResult.Request, cancellationToken).ConfigureAwait(false)
-                : await _idempotentEditClient.ApplyIdempotentEditsAsync(
-                    requestResult.Request, BuildIdempotencyKey(operation, writeKind), cancellationToken).ConfigureAwait(false);
+            response = await ApplyProviderEditsAsync(operation, request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HonuaException ex) when (ex.HttpStatus == 409 || ex.FailureKind == HonuaFailureKind.Conflict)
+        {
+            return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
+        }
+        catch (Exception ex) when (IsRetryableSyncException(ex))
+        {
+            LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
+            return UploadEvaluation.Retryable(FormatException(ex), null);
+        }
+        catch (HonuaException ex) when (_idempotentEditClient is not null)
+        {
+            return ex.FailureKind == HonuaFailureKind.Unknown
+                ? UploadEvaluation.Retryable(FormatException(ex), null)
+                : UploadEvaluation.Fatal(FormatException(ex));
         }
         catch (ArgumentException ex)
         {
-            return UploadEvaluation.Fatal(ex.Message);
+            return request.Adds.Count == 0 && ex.ParamName is "request" or "feature" or "patch"
+                ? UploadEvaluation.Fatal(ex.Message)
+                : IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
-        catch (NotSupportedException ex) when (isPatch || writeMode == EditWriteMode.Forced)
+        catch (NotSupportedException ex) when (request.Patches.Count > 0 || request.ForceWrite)
         {
-            // A provider can support patches for only some sources, or reject a forced retry.
-            return writeMode == EditWriteMode.Forced
-                ? UploadEvaluation.Conflict(ex.Message, null)
-                : UploadEvaluation.Fatal(ex.Message);
+            return request.ForceWrite ? UploadEvaluation.Conflict(ex.Message, null) : UploadEvaluation.Fatal(ex.Message);
         }
 
-        return EvaluateEditReceipt(requestResult.Request, response);
+        return EvaluateEditReceipt(request, response);
+    }
+
+    private Task<FeatureEditResponse> ApplyProviderEditsAsync(
+        OfflineChangeJournalEntry operation,
+        FeatureEditRequest request,
+        CancellationToken cancellationToken)
+    {
+        var writeKind = request.ForceWrite ? "forced" : "initial";
+        return _idempotentEditClient is null
+            ? _editClient.ApplyEditsAsync(request, cancellationToken)
+            : _idempotentEditClient.ApplyIdempotentEditsAsync(
+                request, BuildIdempotencyKey(operation, writeKind), cancellationToken);
     }
 
     private UploadEvaluation EvaluateEditReceipt(FeatureEditRequest request, FeatureEditResponse response)
     {
         var error = FindFirstError(response);
-        if (response.Succeeded)
+        if (response.Succeeded && error is null && ReceiptsMatch(request, response))
         {
-            if (error is null &&
-                response.AddResults.Count == request.Adds.Count &&
-                response.UpdateResults.Count == request.Updates.Count &&
-                response.DeleteResults.Count == request.DeleteIds.Count + request.DeleteObjectIds.Count &&
-                response.PatchResults.Count == request.Patches.Count)
-            {
-                return UploadEvaluation.Success(response);
-            }
+            return UploadEvaluation.Success(response);
+        }
 
-            // An unkeyed insert may have committed. Replaying it could duplicate the feature.
-            const string incompleteReceipt = "provider did not return a complete edit receipt";
-            return _idempotentEditClient is null && request.Adds.Count > 0
-                ? UploadEvaluation.RequiresReview($"{incompleteReceipt}. Reconcile the add before retrying.")
-                : UploadEvaluation.Retryable(incompleteReceipt, null);
+        if (response.Succeeded || HasUnknownCommit(response) ||
+            (request.Adds.Count > 0 && response.AddResults.Any(result => result.Succeeded)))
+        {
+            return IncompleteReceipt(request, error);
         }
 
         var reason = error?.Message ?? "provider rejected edit batch";
@@ -220,6 +236,42 @@ public sealed partial class OfflineSyncEngine
         }
 
         return UploadEvaluation.Fatal(reason, error);
+    }
+
+    private UploadEvaluation IncompleteReceipt(FeatureEditRequest request, FeatureEditError? error)
+    {
+        const string reason = "provider did not return a complete edit receipt";
+        return _idempotentEditClient is null && request.Adds.Count > 0
+            ? UploadEvaluation.RequiresReview($"{reason}. Reconcile the add before retrying.", error)
+            : UploadEvaluation.Retryable(reason, error);
+    }
+
+    private static bool HasUnknownCommit(FeatureEditResponse response)
+        => response.Error?.CommitUnknown == true ||
+           response.AddResults.Concat(response.UpdateResults).Concat(response.DeleteResults).Concat(response.PatchResults)
+               .Any(result => result.Error?.CommitUnknown == true);
+
+    private static bool ReceiptsMatch(FeatureEditRequest request, FeatureEditResponse response)
+        => response.AddResults.Count == request.Adds.Count &&
+           response.UpdateResults.Count == request.Updates.Count &&
+           response.PatchResults.Count == request.Patches.Count &&
+           DeleteReceiptsMatch(request, response.DeleteResults);
+
+    private static bool DeleteReceiptsMatch(FeatureEditRequest request, IReadOnlyList<FeatureEditResult> deletes)
+    {
+        if (deletes.Count != request.DeleteObjectIds.Count + request.DeleteIds.Count)
+        {
+            return false;
+        }
+
+        if (deletes.All(result => result.ObjectId is null && result.Id is null))
+        {
+            return true;
+        }
+
+        var expected = request.DeleteIds.Concat(request.DeleteObjectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+        var actual = deletes.Select(result => result.ObjectId?.ToString(CultureInfo.InvariantCulture) ?? result.Id);
+        return expected.Order(StringComparer.Ordinal).SequenceEqual(actual.Order(StringComparer.Ordinal));
     }
 
     private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, string writeKind)

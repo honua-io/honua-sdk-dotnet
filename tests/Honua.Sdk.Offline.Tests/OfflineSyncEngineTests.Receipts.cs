@@ -173,4 +173,129 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal(error.Message, conflict.Reason);
         Assert.Equal(["op-2"], journal.Succeeded);
     }
+
+    [Theory]
+    [InlineData(typeof(TimeoutException))]
+    [InlineData(typeof(OperationCanceledException))]
+    public async Task PushAsync_ConflictCopyFails_KeepsRecordedConflictAndReleasesLaterClaims(Type failure)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var conflicts = new FakeConflictStore
+        {
+            OnSave = failure == typeof(OperationCanceledException) ? cancellation.Cancel : () => throw new TimeoutException(),
+        };
+        var client = new FakeEditClient();
+        client.Responses.Enqueue(new FeatureEditResponse());
+        client.Responses.Enqueue(new FeatureEditResponse { UpdateResults = [new FeatureEditResult { Succeeded = true }] });
+        var journal = new FakeChangeJournal([
+            CreateOperation(OfflineEditOperationKind.Add),
+            CreateOperation(OfflineEditOperationKind.Update) with { OperationId = "op-2" },
+        ]);
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal, conflicts);
+
+        var error = await Record.ExceptionAsync(() => engine.PushAsync("field-area-1", cancellation.Token));
+        Assert.IsAssignableFrom(failure, error);
+        Assert.Equal("op-1", Assert.Single(journal.Conflicts).OperationId);
+        Assert.Equal(["op-2"], journal.PendingMarks);
+        Assert.Empty(journal.RetryCheckpoints);
+        Assert.Empty(journal.Failed);
+
+        var second = await engine.PushAsync("field-area-1");
+        Assert.Equal(1, second.Succeeded);
+        Assert.Equal(["op-2"], journal.Succeeded);
+        Assert.Single(client.Requests.SelectMany(request => request.Adds));
+    }
+
+    [Theory]
+    [InlineData(409, OfflineConflictStrategy.ManualReview)]
+    [InlineData(409, OfflineConflictStrategy.ClientWins)]
+    [InlineData(409, OfflineConflictStrategy.ServerWins)]
+    [InlineData(503, OfflineConflictStrategy.ManualReview)]
+    [InlineData(503, OfflineConflictStrategy.ClientWins)]
+    [InlineData(503, OfflineConflictStrategy.ServerWins)]
+    [InlineData(null, OfflineConflictStrategy.ClientWins)]
+    public async Task PushAsync_AcceptedAddAndSeparateFailure_NeverReplays(int? batchError, OfflineConflictStrategy strategy)
+    {
+        var journal = new RecordingUploadJournal(CreateOperation(OfflineEditOperationKind.Add));
+        var client = new FakeEditClient();
+        var accepted = new FeatureEditResult { Succeeded = true, ObjectId = 42 };
+        var rejected = new FeatureEditError { Code = batchError ?? 409, Message = "batch rejected" };
+        client.Responses.Enqueue(new FeatureEditResponse
+        {
+            AddResults = batchError.HasValue ? [accepted] : [accepted, new FeatureEditResult { Error = rejected }],
+            Error = batchError.HasValue ? rejected : null,
+        });
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal,
+            options: new OfflineSyncEngineOptions { ConflictStrategy = strategy });
+
+        var result = await engine.PushAsync("field-area-1");
+
+        Assert.Equal(1, result.Conflicts);
+        Assert.Same(rejected, Assert.Single(journal.Conflicts).Error);
+        Assert.Single(client.Requests);
+        Assert.Empty(journal.RetryCheckpoints);
+        Assert.Empty(journal.Uploads);
+        Assert.Empty(journal.Succeeded);
+        Assert.Empty(journal.Failed);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("request")]
+    public async Task PushAsync_ResponseMappingArgumentError_AvoidsDefinitiveAddRejection(string? parameterName)
+    {
+        var journal = new RecordingUploadJournal(CreateOperation(OfflineEditOperationKind.Add));
+        var client = new FakeEditClient { ApplyError = new ArgumentException("Duplicate response handle.", parameterName) };
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
+
+        var result = await engine.PushAsync("field-area-1");
+
+        Assert.Equal(1, result.Conflicts);
+        Assert.True(Assert.Single(journal.Conflicts).Error?.CommitUnknown);
+        Assert.Empty(journal.Failed);
+        Assert.Empty(journal.RetryCheckpoints);
+    }
+
+    [Theory]
+    [InlineData(42L, 42L)]
+    [InlineData(42L, 77L)]
+    [InlineData(42L, null)]
+    public async Task PushAsync_UnmatchedDeleteIds_RetriesThenAcceptsReorderedIds(long firstId, long? secondId)
+    {
+        var operation = CreateOperation(OfflineEditOperationKind.Delete) with { DeleteObjectIds = [42, 99] };
+        var journal = new RecordingUploadJournal(operation);
+        var client = new FakeEditClient();
+        var first = new FeatureEditResult { Succeeded = true, ObjectId = firstId };
+        var second = new FeatureEditResult { Succeeded = true, ObjectId = secondId };
+        client.Responses.Enqueue(new FeatureEditResponse { DeleteResults = [first, second] });
+        client.Responses.Enqueue(new FeatureEditResponse { DeleteResults = [second with { ObjectId = 99 }, first] });
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
+
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).RetryableFailures);
+        Assert.Empty(journal.Uploads);
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).Succeeded);
+        Assert.Single(journal.Uploads);
+    }
+
+    [Fact]
+    public async Task PushAsync_DuplicateStringDeleteIds_ChecksMultiplicity()
+    {
+        var operation = CreateOperation(OfflineEditOperationKind.Delete) with
+        {
+            DeleteIds = ["park-a", "park-a", "park-b"],
+            DeleteObjectIds = [],
+        };
+        var journal = new RecordingUploadJournal(operation);
+        var client = new FakeEditClient();
+        var first = new FeatureEditResult { Succeeded = true, Id = "park-a" };
+        var second = new FeatureEditResult { Succeeded = true, Id = "park-b" };
+        client.Responses.Enqueue(new FeatureEditResponse { DeleteResults = [first, second, second] });
+        client.Responses.Enqueue(new FeatureEditResponse { DeleteResults = [second, first, first] });
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
+
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).RetryableFailures);
+        Assert.Empty(journal.Uploads);
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).Succeeded);
+        Assert.Single(journal.Uploads);
+    }
 }

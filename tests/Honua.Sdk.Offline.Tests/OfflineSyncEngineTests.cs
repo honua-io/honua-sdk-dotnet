@@ -743,6 +743,7 @@ public sealed partial class OfflineSyncEngineTests
 
         public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         {
+            _pending.RemoveAll(entry => entry.OperationId == conflict.OperationId);
             Conflicts.Add(conflict);
             return Task.CompletedTask;
         }
@@ -764,8 +765,12 @@ public sealed partial class OfflineSyncEngineTests
     {
         public List<OfflineConflictEnvelope> Conflicts { get; } = [];
 
+        public Action? OnSave { get; init; }
+
         public Task SaveConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         {
+            OnSave?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
             Conflicts.Add(conflict);
             return Task.CompletedTask;
         }

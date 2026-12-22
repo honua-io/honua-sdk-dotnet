@@ -46,6 +46,14 @@ The shared response preserves individual edit results, provider object IDs,
 per-feature errors and top-level batch errors. `Succeeded` checks the reported
 results. To confirm that the provider acknowledged every edit, also compare
 the result count for each operation with the corresponding request count.
+For deletes, check that any returned IDs match the requested IDs, including
+duplicates.
+
+The WFS adapter confirms edits from matching operation receipts, matching
+inserted feature IDs or an exact transaction summary count. Missing evidence,
+duplicate operation handles and explicit unknown commit states set
+`FeatureEditError.CommitUnknown`. Check server state before resending an
+insert that may have committed.
 
 ## Current Provider Support
 

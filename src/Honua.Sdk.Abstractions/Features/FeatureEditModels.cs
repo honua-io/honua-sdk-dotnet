@@ -184,6 +184,9 @@ public sealed record FeatureEditResult
 /// </summary>
 public sealed record FeatureEditError
 {
+    /// <summary>Whether the provider could not confirm if the edit committed.</summary>
+    public bool CommitUnknown { get; init; }
+
     /// <summary>Provider-specific error code, when available.</summary>
     public int? Code { get; init; }
 
