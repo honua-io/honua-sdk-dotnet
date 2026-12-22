@@ -269,10 +269,18 @@ public sealed partial class OfflineSyncEngine
             return true;
         }
 
-        var expected = request.DeleteIds.Concat(request.DeleteObjectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+        var stringIds = deletes.All(result => result.ObjectId.HasValue)
+            ? request.DeleteIds.Select(NormalizeObjectId)
+            : request.DeleteIds;
+        var expected = stringIds.Concat(request.DeleteObjectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
         var actual = deletes.Select(result => result.ObjectId?.ToString(CultureInfo.InvariantCulture) ?? result.Id);
         return expected.Order(StringComparer.Ordinal).SequenceEqual(actual.Order(StringComparer.Ordinal));
     }
+
+    private static string NormalizeObjectId(string id)
+        => long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var objectId)
+            ? objectId.ToString(CultureInfo.InvariantCulture)
+            : id;
 
     private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, string writeKind)
     {

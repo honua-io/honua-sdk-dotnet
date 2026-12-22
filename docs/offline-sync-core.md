@@ -96,7 +96,9 @@ Hosts that need finer control can call `PushAsync(packageId)` and
 The engine records an upload only when the provider returns one successful
 result per add, update, patch and delete without item or batch errors.
 When a provider returns delete IDs, they must match the requested IDs,
-including duplicates. The order can differ.
+including duplicates. The order can differ. If every delete result includes
+an `ObjectId`, the engine compares numeric values, so `0042` and `42` match.
+For string receipts, leading zeros remain significant.
 
 The engine retries incomplete receipts and unknown commits unless the
 operation added a feature without an idempotency key. An unkeyed add may

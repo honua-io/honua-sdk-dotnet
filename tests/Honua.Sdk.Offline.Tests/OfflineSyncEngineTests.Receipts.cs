@@ -278,6 +278,46 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PushAsync_NumericDeleteReceipt_AcceptsLeadingZeros()
+    {
+        var operation = CreateOperation(OfflineEditOperationKind.Delete) with { DeleteIds = ["0042"], DeleteObjectIds = [] };
+        var journal = new RecordingUploadJournal(operation);
+        var client = new FakeEditClient();
+        var receipt = new FeatureEditResult { Succeeded = true, ObjectId = 42, Id = "42" };
+        client.Responses.Enqueue(new FeatureEditResponse { DeleteResults = [receipt] });
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
+
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).Succeeded);
+        Assert.Single(journal.Uploads);
+        Assert.Empty(journal.RetryCheckpoints);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(99L)]
+    public async Task PushAsync_StringDeleteReceipt_RequiresLeadingZeros(long? additionalObjectId)
+    {
+        var operation = CreateOperation(OfflineEditOperationKind.Delete) with
+        {
+            DeleteIds = ["0042"],
+            DeleteObjectIds = additionalObjectId.HasValue ? [additionalObjectId.Value] : [],
+        };
+        var journal = new RecordingUploadJournal(operation);
+        var client = new FakeEditClient();
+        var wrongId = new FeatureEditResult { Succeeded = true, Id = "42" };
+        var exactId = wrongId with { Id = "0042" };
+        var numeric = operation.DeleteObjectIds.Select(id => new FeatureEditResult { Succeeded = true, ObjectId = id }).ToArray();
+        client.Responses.Enqueue(new FeatureEditResponse { DeleteResults = [wrongId, .. numeric] });
+        client.Responses.Enqueue(new FeatureEditResponse { DeleteResults = [.. numeric, exactId] });
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
+
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).RetryableFailures);
+        Assert.Empty(journal.Uploads);
+        Assert.Equal(1, (await engine.PushAsync("field-area-1")).Succeeded);
+        Assert.Single(journal.Uploads);
+    }
+
+    [Fact]
     public async Task PushAsync_DuplicateStringDeleteIds_ChecksMultiplicity()
     {
         var operation = CreateOperation(OfflineEditOperationKind.Delete) with
