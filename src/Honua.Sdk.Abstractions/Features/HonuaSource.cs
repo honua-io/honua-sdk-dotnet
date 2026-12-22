@@ -142,7 +142,7 @@ public sealed class HonuaSource : IHonuaSource
         };
     }
 
-    /// <inheritdoc />
+    /// <summary>Collects pages up to the requested total limit, preserving IDs and service metadata.</summary>
     public async Task<FeatureQueryResult> QueryAllAsync(SourceQuery? query = null, CancellationToken cancellationToken = default)
     {
         EnsureCapability(FeatureCapabilities.Query);

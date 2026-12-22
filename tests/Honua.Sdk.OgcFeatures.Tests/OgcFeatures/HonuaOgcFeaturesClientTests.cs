@@ -13,13 +13,19 @@ namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
 
 public class HonuaOgcFeaturesClientTests
 {
-    // ── GetLandingPageAsync ─────────────────────────────────────────
+    [Fact]
+    public Task SharedQueries_KeepGeometryByDefault() =>
+        AssertGeometrySelectionAsync(new SourceQuery());
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SharedQueries_HonorGeometrySelectionEvenWhenServerAlwaysReturnsGeometry(bool? includeGeometry)
+    [Fact]
+    public Task SharedQueries_KeepRequestedGeometry() =>
+        AssertGeometrySelectionAsync(new SourceQuery { IncludeGeometry = true });
+
+    [Fact]
+    public Task SharedQueries_OmitExcludedGeometryEvenWhenServerReturnsIt() =>
+        AssertGeometrySelectionAsync(new SourceQuery { IncludeGeometry = false });
+
+    private static async Task AssertGeometrySelectionAsync(SourceQuery query)
     {
         const string json = """
             {"type":"FeatureCollection","numberMatched":1,"numberReturned":1,
@@ -33,8 +39,6 @@ public class HonuaOgcFeaturesClientTests
             Protocol = FeatureProtocolIds.OgcFeatures,
             Locator = new SourceLocator { CollectionId = "parks" }
         }, client);
-        var query = new SourceQuery { IncludeGeometry = includeGeometry };
-
         var first = await source.QueryAsync(query);
         var all = await source.QueryAllAsync(query);
 
@@ -43,7 +47,7 @@ public class HonuaOgcFeaturesClientTests
             var row = Assert.Single(result.Features);
             Assert.Equal("7", row.Id);
             Assert.Equal("Park", row.Attributes["name"].GetString());
-            Assert.Equal(includeGeometry != false, row.Geometry.HasValue);
+            Assert.Equal(query.IncludeGeometry != false, row.Geometry.HasValue);
         });
     }
 
