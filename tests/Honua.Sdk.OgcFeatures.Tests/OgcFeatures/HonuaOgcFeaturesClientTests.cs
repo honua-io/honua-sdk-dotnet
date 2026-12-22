@@ -38,13 +38,13 @@ public class HonuaOgcFeaturesClientTests
         var first = await source.QueryAsync(query);
         var all = await source.QueryAllAsync(query);
 
-        foreach (var result in new[] { first, all })
+        Assert.All(new[] { first, all }, result =>
         {
             var row = Assert.Single(result.Features);
             Assert.Equal("7", row.Id);
             Assert.Equal("Park", row.Attributes["name"].GetString());
             Assert.Equal(includeGeometry != false, row.Geometry.HasValue);
-        }
+        });
     }
 
     [Fact]

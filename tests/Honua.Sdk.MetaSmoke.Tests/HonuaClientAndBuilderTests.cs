@@ -45,19 +45,19 @@ public sealed class HonuaClientAndBuilderTests
     public void Layer_UsesTheServiceAddressFromPublication()
     {
         using var client = HonuaClient.Create(BaseUri, options => options.UseGeoServices = true);
-        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "sdk-contract", "behavior.v1.json");
+        var path = Path.Join(AppContext.BaseDirectory, "Fixtures", "sdk-contract", "behavior.v1.json");
         using var fixture = JsonDocument.Parse(File.ReadAllText(path));
         var identity = fixture.RootElement.GetProperty("identity");
-
-        foreach (var name in identity.GetProperty("services").EnumerateArray())
-        {
-            var layer = new PublishedLayerSummary
+        var layers = identity.GetProperty("services").EnumerateArray()
+            .Select(name => new PublishedLayerSummary
             {
                 ServiceName = name.GetString()!,
                 StorageLayerId = identity.GetProperty("storageId").GetInt32(),
                 ServiceLayerIndex = identity.GetProperty("serviceLayerIndex").GetInt32()
-            };
+            });
 
+        Assert.All(layers, layer =>
+        {
             var source = client.Layer(layer);
             Assert.Equal(layer.ServiceName, source.Descriptor.Locator.ServiceId);
             Assert.Equal(layer.ServiceLayerIndex, source.Descriptor.Locator.LayerId);
@@ -65,7 +65,7 @@ public sealed class HonuaClientAndBuilderTests
             var rest = client.Sources.Layer(layer, FeatureProtocolIds.GeoServicesFeatureService);
             Assert.Equal(FeatureProtocolIds.GeoServicesFeatureService, rest.Descriptor.Protocol);
             Assert.Equal(source.Descriptor.Id, rest.Descriptor.Id);
-        }
+        });
     }
 
     [Theory]

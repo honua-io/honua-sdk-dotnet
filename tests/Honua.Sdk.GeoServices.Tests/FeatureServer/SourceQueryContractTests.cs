@@ -28,7 +28,7 @@ public sealed class SourceQueryContractTests
                 var parameters = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
                 Assert.Equal(mode == "ids", parameters["returnIdsOnly"] == "true");
                 var offset = int.Parse(parameters["resultOffset"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
-                return Page(ids, offset, cap, mode);
+                return Page(ids, (offset, cap), mode);
             });
             var query = new SourceQuery
             {
@@ -89,13 +89,13 @@ public sealed class SourceQueryContractTests
         }
     }
 
-    private static string Page(long[] ids, int offset, int cap, string mode)
+    private static string Page(long[] ids, (int Offset, int Cap) window, string mode)
     {
-        var rows = ids.Skip(offset).Take(cap).ToArray();
+        var rows = ids.Skip(window.Offset).Take(window.Cap).ToArray();
         return JsonSerializer.Serialize(new
         {
             objectIdFieldName = "OBJECTID",
-            exceededTransferLimit = offset + rows.Length < ids.Length,
+            exceededTransferLimit = window.Offset + rows.Length < ids.Length,
             objectIds = mode == "ids" ? rows : null,
             features = mode == "features" ? rows.Select(id => new { attributes = new { OBJECTID = id } }) : null
         });
@@ -115,7 +115,7 @@ public sealed class SourceQueryContractTests
 
     private static JsonElement ReadContract()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "sdk-contract", "behavior.v1.json");
+        var path = Path.Join(AppContext.BaseDirectory, "Fixtures", "sdk-contract", "behavior.v1.json");
         using var json = JsonDocument.Parse(File.ReadAllText(path));
         Assert.Equal(1, json.RootElement.GetProperty("schemaVersion").GetInt32());
         return json.RootElement.Clone();

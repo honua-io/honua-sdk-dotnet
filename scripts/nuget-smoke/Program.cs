@@ -6,18 +6,7 @@ using Honua.Sdk;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Admin.Models;
 
-await using var client = HonuaClient.Create(new Uri("https://example.invalid/"), options =>
-{
-    options.UseGeoServices = true;
-    options.PrimaryHttpMessageHandlerFactory = () => new FeatureHandler();
-});
-var published = new PublishedLayerSummary { ServiceName = "parks", ServiceLayerIndex = 0, StorageLayerId = 37 };
-var source = client.Layer(published, FeatureProtocolIds.GeoServicesFeatureService);
-var ids = await source.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true, Limit = 3 });
-if (!ids.ObjectIds.SequenceEqual([1L, 2L, 3L]) || !ids.HasMoreResults)
-{
-    throw new InvalidOperationException("Installed SDK failed to collect a bounded ID result.");
-}
+await VerifyBoundedIdsAsync();
 
 // Optional live check against the server's base-schema.sql fixture.
 foreach (var url in args)
@@ -38,7 +27,28 @@ foreach (var url in args)
     Console.WriteLine($"Verified IDs {string.Join(',', ordered)}, offset 1, limit 5, and limit 0.");
 }
 
-sealed class FeatureHandler : HttpMessageHandler
+static async Task VerifyBoundedIdsAsync()
+{
+    using var first = JsonPage("""{"objectIds":[1,2],"exceededTransferLimit":true}""");
+    using var last = JsonPage("""{"objectIds":[3,4],"exceededTransferLimit":false}""");
+    await using var client = HonuaClient.Create(new Uri("https://example.invalid/"), options =>
+    {
+        options.UseGeoServices = true;
+        options.PrimaryHttpMessageHandlerFactory = () => new FeatureHandler(first, last);
+    });
+    var published = new PublishedLayerSummary { ServiceName = "parks", ServiceLayerIndex = 0, StorageLayerId = 37 };
+    var source = client.Layer(published, FeatureProtocolIds.GeoServicesFeatureService);
+    var ids = await source.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true, Limit = 3 });
+    if (!ids.ObjectIds.SequenceEqual([1L, 2L, 3L]) || !ids.HasMoreResults)
+    {
+        throw new InvalidOperationException("Installed SDK failed to collect a bounded ID result.");
+    }
+}
+
+static HttpResponseMessage JsonPage(string json) =>
+    new() { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+sealed class FeatureHandler(HttpResponseMessage first, HttpResponseMessage last) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -48,9 +58,6 @@ sealed class FeatureHandler : HttpMessageHandler
             throw new InvalidOperationException($"Unexpected layer address {uri.AbsolutePath}");
         }
 
-        var json = uri.Query.Contains("resultOffset=2", StringComparison.Ordinal)
-            ? """{"objectIds":[3,4],"exceededTransferLimit":false}"""
-            : """{"objectIds":[1,2],"exceededTransferLimit":true}""";
-        return Task.FromResult(new HttpResponseMessage { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+        return Task.FromResult(uri.Query.Contains("resultOffset=2", StringComparison.Ordinal) ? last : first);
     }
 }
