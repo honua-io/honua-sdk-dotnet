@@ -47,6 +47,48 @@ public sealed class SourceQueryContractTests
         }
     }
 
+    [Theory]
+    [InlineData("ids")]
+    [InlineData("features")]
+    public async Task SourcePages_EnforceOneBudgetAndKeepContinuationMetadata(string mode)
+    {
+        var offsets = new List<int>();
+        var source = CreateSource(request =>
+        {
+            var parameters = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            var offset = int.Parse(parameters["resultOffset"]!, System.Globalization.CultureInfo.InvariantCulture);
+            offsets.Add(offset);
+            return Page([4, 5, 6, 7, 8], (offset, 2), "features");
+        });
+        var query = new SourceQuery { Offset = 1, Limit = 3, ReturnIdsOnly = mode == "ids" };
+        var pages = new List<FeatureQueryResult>();
+        await foreach (var page in source.QueryPagesAsync(query))
+        {
+            pages.Add(page);
+        }
+
+        Assert.Equal([1, 3], offsets);
+        Assert.Equal(2, pages.Count);
+        AssertPage(mode, pages[0], [5, 6]);
+        AssertPage(mode, pages[1], [7]);
+        Assert.True(pages[1].HasMoreResults);
+        var single = await source.QueryAsync(query with { Limit = 1 });
+        AssertPage(mode, single, [5]);
+        Assert.True(single.HasMoreResults);
+    }
+
+    [Fact]
+    public async Task SourcePages_ZeroLimitAvoidsRequestsAndHonorsCancellation()
+    {
+        var source = CreateSource(_ => throw new InvalidOperationException("Unexpected request"));
+        var query = new SourceQuery { Limit = 0 };
+        Assert.Empty((await source.QueryAsync(query)).Features);
+        await using var pages = source.QueryPagesAsync(query).GetAsyncEnumerator();
+        Assert.False(await pages.MoveNextAsync());
+        await using var canceled = source.QueryPagesAsync(query, new CancellationToken(true)).GetAsyncEnumerator();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => { await canceled.MoveNextAsync(); });
+    }
+
     [Fact]
     public async Task QueryObjectIds_FollowsFeaturePagesWithoutRestartingTheOffset()
     {

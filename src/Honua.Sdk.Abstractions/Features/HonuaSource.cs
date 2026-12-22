@@ -73,7 +73,23 @@ public sealed class HonuaSource : IHonuaSource
     public Task<FeatureQueryResult> QueryAsync(SourceQuery? query = null, CancellationToken cancellationToken = default)
     {
         EnsureCapability(FeatureCapabilities.Query);
-        return _queryClient.QueryAsync(BuildQueryRequest(query), cancellationToken);
+        var request = BuildQueryRequest(query);
+        return request.Limit is int limit
+            ? QueryBoundedAsync(request, limit, cancellationToken)
+            : _queryClient.QueryAsync(request, cancellationToken);
+    }
+
+    private async Task<FeatureQueryResult> QueryBoundedAsync(
+        FeatureQueryRequest request, int limit, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (limit <= 0)
+        {
+            return new FeatureQueryResult { ProviderName = _queryClient.ProviderName };
+        }
+
+        var page = await _queryClient.QueryAsync(request, cancellationToken).ConfigureAwait(false);
+        return TrimPage(page, limit);
     }
 
     /// <inheritdoc />
@@ -83,10 +99,47 @@ public sealed class HonuaSource : IHonuaSource
     {
         EnsureCapability(FeatureCapabilities.Stream);
 
-        await foreach (var page in _queryClient.QueryPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
+        await foreach (var page in ReadPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
         {
             yield return page;
         }
+    }
+
+    private async IAsyncEnumerable<FeatureQueryResult> ReadPagesAsync(
+        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var remaining = request.Limit;
+        if (remaining is <= 0)
+        {
+            yield break;
+        }
+
+        await foreach (var page in _queryClient.QueryPagesAsync(request, cancellationToken).ConfigureAwait(false))
+        {
+            yield return remaining is int budget ? TrimPage(page, budget) : page;
+            remaining -= Math.Max(page.Features.Count, page.ObjectIds.Count);
+            if (remaining is <= 0)
+            {
+                yield break;
+            }
+        }
+    }
+
+    private static FeatureQueryResult TrimPage(FeatureQueryResult page, int limit)
+    {
+        if (page.Features.Count <= limit && page.ObjectIds.Count <= limit)
+        {
+            return page;
+        }
+
+        return page with
+        {
+            Features = page.Features.Take(limit).ToArray(),
+            ObjectIds = page.ObjectIds.Take(limit).ToArray(),
+            NumberReturned = Math.Min(page.Features.Count, limit),
+            HasMoreResults = true
+        };
     }
 
     /// <inheritdoc />
@@ -96,7 +149,6 @@ public sealed class HonuaSource : IHonuaSource
 
         cancellationToken.ThrowIfCancellationRequested();
         var request = BuildQueryRequest(query);
-        var limit = request.Limit ?? int.MaxValue;
         var features = new List<FeatureRecord>();
         var objectIds = new List<long>();
         var result = new FeatureQueryResult
@@ -105,16 +157,11 @@ public sealed class HonuaSource : IHonuaSource
             Features = features,
             ObjectIds = objectIds
         };
-        if (limit <= 0)
-        {
-            return result;
-        }
 
-        await foreach (var page in _queryClient.QueryPagesAsync(request, cancellationToken).ConfigureAwait(false))
+        await foreach (var page in ReadPagesAsync(request, cancellationToken).ConfigureAwait(false))
         {
-            var remaining = limit - Math.Max(features.Count, objectIds.Count);
-            features.AddRange(page.Features.Take(remaining));
-            objectIds.AddRange(page.ObjectIds.Take(remaining));
+            features.AddRange(page.Features);
+            objectIds.AddRange(page.ObjectIds);
             result = result with
             {
                 ProviderName = page.ProviderName,
@@ -122,13 +169,8 @@ public sealed class HonuaSource : IHonuaSource
                 NumberReturned = features.Count,
                 ObjectIdFieldName = result.ObjectIdFieldName ?? page.ObjectIdFieldName,
                 Extent = result.Extent ?? page.Extent,
-                HasMoreResults = page.HasMoreResults || Math.Max(page.Features.Count, page.ObjectIds.Count) > remaining
+                HasMoreResults = page.HasMoreResults
             };
-
-            if (features.Count >= limit || objectIds.Count >= limit)
-            {
-                break;
-            }
         }
 
         return result;

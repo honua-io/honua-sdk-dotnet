@@ -111,6 +111,11 @@ could not complete cleanly.
 
 ## Pagination
 
+On a `HonuaSource`, `SourceQuery.Limit` caps the total number of features or
+object IDs across `QueryPagesAsync` and `QueryAllAsync`. A limit of zero avoids
+the request. A trimmed page retains its metadata and reports `HasMoreResults`.
+Native clients and direct provider adapters keep their own page-size semantics.
+
 Native clients expose provider-specific pagination helpers, and read clients
 also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 `Honua.Sdk.Abstractions` for provider-neutral paging.
