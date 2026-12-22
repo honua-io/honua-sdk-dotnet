@@ -21,11 +21,8 @@ public sealed partial class HonuaOgcFeaturesClient
         string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collectionId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
-
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeatureCollection)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize items.", body);
+        var (page, _) = await FetchItemsPageAsync(CreateItemsUri(collectionId, query), cancellationToken).ConfigureAwait(false);
+        return page;
     }
 
     /// <summary>Gets a single feature by ID from an OGC API Features collection.</summary>
@@ -47,10 +44,11 @@ public sealed partial class HonuaOgcFeaturesClient
     {
         ArgumentNullException.ThrowIfNull(collectionId);
 
-        var page = await GetItemsAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
+        var requestUri = CreateItemsUri(collectionId, query);
+        var (page, currentUri) = await FetchItemsPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
         yield return page;
 
-        var visitedHrefs = new HashSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<Uri> { requestUri, currentUri };
         var pageCount = 0;
         while (pageCount < MaxAutoPages)
         {
@@ -60,13 +58,18 @@ public sealed partial class HonuaOgcFeaturesClient
                 yield break;
             }
 
-            ValidateNextLinkOrigin(nextHref);
-            if (!visitedHrefs.Add(nextHref))
+            var nextUri = ResolveNextLink(currentUri, nextHref);
+            if (!visited.Add(nextUri))
             {
                 yield break;
             }
 
-            page = await FetchNextItemsPageAsync(nextHref, cancellationToken).ConfigureAwait(false);
+            (page, currentUri) = await FetchItemsPageAsync(nextUri, cancellationToken).ConfigureAwait(false);
+            if (currentUri != nextUri && !visited.Add(currentUri))
+            {
+                yield break;
+            }
+
             pageCount++;
 
             if (page.Features is not (null or { Count: 0 }))
@@ -85,8 +88,7 @@ public sealed partial class HonuaOgcFeaturesClient
         string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collectionId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
-        var requestUri = CreateRequestUri(url);
+        var requestUri = CreateItemsUri(collectionId, query);
         var acceptMediaType = GetAcceptMediaType(query?.Format);
 
         if (acceptMediaType is not null)
@@ -113,10 +115,8 @@ public sealed partial class HonuaOgcFeaturesClient
         var vectorFormat = format ?? OgcFeaturesVectorFormats.FromOgcFeaturesFormat(query?.Format);
         var protocolFormat = OgcFeaturesVectorFormats.ToOgcFeaturesFormat(vectorFormat);
         var vectorQuery = (query ?? new OgcItemsParams()) with { Format = protocolFormat };
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(vectorQuery)}";
-
         using var response = await _http.GetAsync(
-            CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            CreateItemsUri(collectionId, vectorQuery), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
@@ -134,11 +134,16 @@ public sealed partial class HonuaOgcFeaturesClient
         return nextLink is null || string.IsNullOrEmpty(nextLink.Href) ? null : nextLink.Href;
     }
 
-    private async Task<OgcFeatureCollection> FetchNextItemsPageAsync(string nextHref, CancellationToken cancellationToken)
+    private Uri CreateItemsUri(string collectionId, OgcItemsParams? query)
+        => CreateRequestUri($"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}");
+
+    private async Task<(OgcFeatureCollection Page, Uri EffectiveUri)> FetchItemsPageAsync(
+        Uri requestUri, CancellationToken cancellationToken)
     {
-        var body = await GetStringAsync(nextHref, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeatureCollection)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize paged items.", body);
+        var (body, effectiveUri) = await GetPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
+        var page = JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeatureCollection)
+            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize items.", body);
+        return (page, effectiveUri);
     }
 
     private static string BuildQueryString(OgcItemsParams? query)

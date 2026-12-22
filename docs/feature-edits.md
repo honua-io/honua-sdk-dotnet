@@ -42,9 +42,18 @@ var result = await edits.ApplyEditsAsync(new FeatureEditRequest
 }, ct);
 ```
 
-The shared response preserves per-operation add, update, and delete results,
-provider object IDs, per-feature errors, top-level batch errors, and a
-`Succeeded` helper for whole-batch checks.
+The shared response preserves individual edit results, provider object IDs,
+per-feature errors and top-level batch errors. `Succeeded` checks the reported
+results. To confirm that the provider acknowledged every edit, also compare
+the result count for each operation with the corresponding request count.
+For deletes, check that any returned IDs match the requested IDs, including
+duplicates.
+
+The WFS adapter confirms edits from matching operation receipts, matching
+inserted feature IDs or an exact transaction summary count. Missing evidence,
+duplicate operation handles and explicit unknown commit states set
+`FeatureEditError.CommitUnknown`. Check server state before resending an
+insert that may have committed.
 
 ## Current Provider Support
 
@@ -52,7 +61,7 @@ provider object IDs, per-feature errors, top-level batch errors, and a
 |----------|---------------------|---------------------|
 | gRPC | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaGrpcClient.ApplyEditsAsync()` |
 | GeoServices FeatureServer | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaFeatureServerEditClient.ApplyEditsAsync()` plus add/update/delete convenience methods |
-| WFS | Registered as unsupported via `IHonuaFeatureEditClient` | WFS-T implementation decision tracked by #35 |
+| WFS | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaWfsTransactionClient.TransactionAsync()` |
 | OGC API Features | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaOgcFeaturesEditClient.CreateItemAsync()`/`UpdateItemAsync()`/`DeleteItemAsync()` and `IHonuaOgcFeaturesPatchClient.PatchItemAsync()` |
 | Admin | Not applicable | Admin has control-plane mutations, not data-plane feature edits |
 
@@ -61,6 +70,11 @@ Select from `IEnumerable<IHonuaFeatureEditClient>` and inspect
 return `SupportsAdds`, `SupportsUpdates`, and `SupportsDeletes` as `false`,
 populate `UnsupportedReason`, and throw `NotSupportedException` from
 `ApplyEditsAsync`.
+
+Check `EditCapabilities.SupportsValidateOnly` before requesting a dry run.
+GeoServices FeatureServer, gRPC, OGC API Features and WFS-T reject shared
+requests with `ValidateOnly = true` by throwing `NotSupportedException` before
+sending any edits. This also applies to gRPC edits with an idempotency key.
 
 ## Shared Attachment Abstraction
 
@@ -143,7 +157,9 @@ attempting writes.
 FeatureServer updates require the layer object ID field in each update
 payload. When using the shared abstraction, the SDK injects the object ID field
 from layer metadata when `FeatureEditFeature.ObjectId` or a numeric `Id` is
-provided.
+provided. If attributes already contain that field, every case variation of
+the field name must identify the same integer. A mismatch raises
+`ArgumentException` before the client submits the batch.
 
 ## OGC API Features Notes
 

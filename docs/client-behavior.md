@@ -120,7 +120,7 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | WFS | `GetFeaturesAsyncEnumerable` advances `STARTINDEX`; shared queries advance `FeatureQueryRequest.Offset`. Paging stops when `numberMatched` is reached or a page is empty, with a 100-page safety limit. |
 | GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` while the server reports `exceededTransferLimit`. |
 | GeoServices Portal facade | `SearchPagesAsync` advances `start` using the server's 1-based `nextStart` until `-1`, guarding against non-advancing offsets and enforcing a 100-page safety limit. |
-| OGC API Features | `GetItemsPagesAsync` follows same-origin `rel=next` links. Cross-origin next links are rejected. |
+| OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and stops when a resolved URI repeats. |
 | STAC | `GetItemsPagesAsync` and `SearchPagesAsync` follow same-origin `rel=next` links. Cross-origin next links are rejected. GET search supports numeric `offset` and opaque `next` tokens. |
 | gRPC | `QueryFeaturesStreamAsync` returns server-streamed pages until `IsLastPage`; `QueryPagesAsync` maps those pages to the shared abstraction. |
 | OGC API Processes | `ListJobsAsync` accepts an optional server-side `limit`. The client does not auto-page jobs because the current OGC Processes job list contract does not expose a shared continuation token. |

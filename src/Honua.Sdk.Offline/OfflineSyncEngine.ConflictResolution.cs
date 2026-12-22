@@ -29,6 +29,14 @@ public sealed partial class OfflineSyncEngine
             }
         }
 
+        return await RecordConflictAsync(operation, upload, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<UploadApplicationResult> RecordConflictAsync(
+        OfflineChangeJournalEntry operation,
+        UploadEvaluation upload,
+        CancellationToken cancellationToken)
+    {
         var reason = upload.Reason ?? "conflict requires review";
         LogPushOperationConflict(_logger, operation.PackageId, operation.SourceId, operation.OperationId, reason);
         var conflict = new OfflineConflictEnvelope
@@ -42,12 +50,7 @@ public sealed partial class OfflineSyncEngine
         };
 
         await _changeJournal.MarkConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
-        if (_conflictStore is not null)
-        {
-            await _conflictStore.SaveConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
-        }
-
-        return UploadApplicationResult.Conflict(ToFatalFailure(operation, reason));
+        return UploadApplicationResult.Conflict(ToFatalFailure(operation, reason), conflict);
     }
 
     private static FeatureEditError? FindFirstError(FeatureEditResponse response)
@@ -126,6 +129,9 @@ public sealed partial class OfflineSyncEngine
         public static UploadEvaluation Conflict(string reason, FeatureEditError? error) =>
             new(UploadEvaluationOutcome.Conflict, reason, error);
 
+        public static UploadEvaluation RequiresReview(string reason, FeatureEditError? error) =>
+            new(UploadEvaluationOutcome.RequiresReview, reason, error);
+
         public static UploadEvaluation Retryable(string reason, FeatureEditError? error) =>
             new(UploadEvaluationOutcome.RetryableFailure, reason, error);
 
@@ -137,6 +143,7 @@ public sealed partial class OfflineSyncEngine
     {
         Success,
         Conflict,
+        RequiresReview,
         RetryableFailure,
         FatalFailure,
     }
@@ -150,8 +157,10 @@ public sealed partial class OfflineSyncEngine
     {
         public static readonly UploadApplicationResult Success = new(1, 0, 0, 0, []);
 
-        public static UploadApplicationResult Conflict(OfflineSyncFailure failure) =>
-            new(0, 1, 0, 0, [failure]);
+        public OfflineConflictEnvelope? RecordedConflict { get; init; }
+
+        public static UploadApplicationResult Conflict(OfflineSyncFailure failure, OfflineConflictEnvelope conflict) =>
+            new(0, 1, 0, 0, [failure]) { RecordedConflict = conflict };
 
         public static UploadApplicationResult RetryableFailure(OfflineSyncFailure failure) =>
             new(0, 0, 1, 0, [failure]);

@@ -81,6 +81,14 @@ public sealed record FeatureEditRequest
 
     /// <summary>Whether the provider should validate the edit batch without committing it.</summary>
     public bool ValidateOnly { get; init; }
+
+    internal void ThrowIfValidateOnly(string operations)
+    {
+        if (ValidateOnly)
+        {
+            throw new NotSupportedException($"{operations} do not support validate-only execution.");
+        }
+    }
 }
 
 /// <summary>
@@ -176,6 +184,9 @@ public sealed record FeatureEditResult
 /// </summary>
 public sealed record FeatureEditError
 {
+    /// <summary>Whether the provider could not confirm if the edit committed.</summary>
+    public bool CommitUnknown { get; init; }
+
     /// <summary>Provider-specific error code, when available.</summary>
     public int? Code { get; init; }
 

@@ -93,6 +93,34 @@ var result = await engine.SyncAsync(manifest, cancellationToken);
 Hosts that need finer control can call `PushAsync(packageId)` and
 `PullAsync(manifest)` separately.
 
+The engine records an upload only when the provider returns one successful
+result per add, update, patch and delete without item or batch errors.
+When a provider returns delete IDs, they must match the requested IDs,
+including duplicates. The order can differ. If every delete result includes
+an `ObjectId`, the engine compares numeric values, so `0042` and `42` match.
+For string receipts, leading zeros remain significant.
+
+The engine retries incomplete receipts and unknown commits unless the
+operation added a feature without an idempotency key. An unkeyed add may
+have committed even if the provider reports a batch error alongside a
+successful insert. The engine records these uncertain adds as conflicts
+for manual review under every conflict strategy. Check the server for the
+feature before retrying the add.
+
+The journal records each conflict before the optional conflict store
+receives a copy. If that copy fails or is canceled, `PushAsync` propagates
+the error and releases the remaining claims. The journal keeps the conflict
+so the next push skips that edit.
+
+HTTP 409 exceptions follow the same conflict strategy as item errors.
+The engine marks invalid update, patch and delete requests as failed
+when the provider identifies the invalid argument. It treats an argument
+error during an add as an incomplete receipt because the provider may
+have already sent the insert.
+If a provider rejects a forced write under `ClientWins` with
+`NotSupportedException`, the engine records the original conflict and
+continues with the remaining changes.
+
 ## GeoServices Replica Sync (`ReplicaSyncClient`)
 
 When targeting FeatureServer replica endpoints (`createReplica`, `extractChanges`,

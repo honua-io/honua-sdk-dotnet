@@ -168,8 +168,32 @@ public sealed class WfsTransactionTests
         Assert.Equal("parcels.50", editResponse.AddResults[0].Id);
         Assert.False(Assert.Single(editResponse.UpdateResults).Succeeded);
         Assert.Equal("Commit acknowledgement lost", editResponse.UpdateResults[0].Error?.Message);
+        Assert.True(editResponse.UpdateResults[0].Error?.CommitUnknown);
         Assert.False(Assert.Single(editResponse.DeleteResults).Succeeded);
         Assert.Equal("Feature not found", editResponse.DeleteResults[0].Error?.Message);
+        Assert.False(editResponse.DeleteResults[0].Error?.CommitUnknown);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_IncompleteInsertSummary_ConfirmsOnlyMatchingHandle()
+    {
+        const string xml = """
+            <TransactionResponse>
+              <TransactionSummary><totalInserted>1</totalInserted></TransactionSummary>
+              <InsertResults><Feature handle="add-1"><ResourceId rid="parcels.50"/></Feature></InsertResults>
+            </TransactionResponse>
+            """;
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(xml)));
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            Adds = [new FeatureEditFeature(), new FeatureEditFeature()],
+        });
+
+        Assert.False(response.Succeeded);
+        Assert.True(response.AddResults[0].Error?.CommitUnknown);
+        Assert.True(response.AddResults[1].Succeeded);
+        Assert.Equal("parcels.50", response.AddResults[1].Id);
     }
 
     [Fact]
