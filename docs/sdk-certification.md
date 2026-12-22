@@ -21,6 +21,13 @@ checkout. The consumer resolves a published layer and reads a bounded ID result
 through an in-memory GeoServices handler. This verifies packaging and client
 behavior independently of the live certification verdict.
 
+To exercise the same installation against one or more seeded servers, pass
+their base URLs after the package directory. For example, run
+`bash scripts/validate-installed-package.sh "$candidates" "$current" "$previous"`
+on the build host. Each server needs the ten rows in `test_service` layer 0
+from `base-schema.sql`. The consumer compares object IDs with feature IDs
+and checks a five-row window starting at offset one and a zero-row limit.
+
 ## Compliance tiers
 
 | Tier | Trigger | Required scope | Failure semantics |

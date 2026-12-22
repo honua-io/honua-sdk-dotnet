@@ -3,6 +3,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 candidates="${1:?Pass the candidate NuGet package directory}"
+shift
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -52,4 +53,4 @@ CONFIG
 
 export NUGET_PACKAGES="$work/packages"
 dotnet restore "$work/Smoke.csproj" --configfile "$work/NuGet.config"
-dotnet run --project "$work/Smoke.csproj" --no-restore --configuration Release
+dotnet run --project "$work/Smoke.csproj" --no-restore --configuration Release -- "$@"
