@@ -1407,7 +1407,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tier", choices=("pr", "nightly", "release"))
     parser.add_argument("--trx", type=Path, action="append", default=[])
     parser.add_argument("--trx-exit-code", type=int, action="append", default=[])
-    parser.add_argument("--evidence", type=Path, required=True)
+    output = parser.add_mutually_exclusive_group(required=True)
+    output.add_argument("--evidence", type=Path)
+    output.add_argument("--ledger", type=Path, help="Write the source operation inventory without test observations.")
     parser.add_argument("--requirements", type=Path, help="Retained immutable full governed requirements catalog.")
     parser.add_argument("--requirements-revision", help="Independently expected governed catalog revision.")
     parser.add_argument("--started-at")
@@ -1446,6 +1448,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.ledger:
+            if args.trx or args.tier or args.operations_source_root:
+                parser.error("--ledger cannot be combined with evidence inputs")
+            args.ledger.parent.mkdir(parents=True, exist_ok=True)
+            args.ledger.write_text(_render(build_document()), encoding="utf-8")
+            return 0
         operations_root = args.operations_source_root
         if operations_root is not None:
             if not operations_root.is_dir() or not any(operations_root.rglob("*.cs")):

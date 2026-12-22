@@ -143,7 +143,7 @@ public interface IHonuaClient
     /// <summary>Ergonomic server-backed geofencing and local monitor synchronization facade.</summary>
     HonuaGeofenceClient Geofencing => new(Admin);
 
-    /// <summary>Opens a feature layer source (preferring native gRPC when registered).</summary>
+    /// <summary>Opens a service layer using its zero-based service index as <paramref name="layerId"/>, preferring gRPC by default.</summary>
     IHonuaSource Layer(string serviceId, int layerId, string? protocol = null);
 
     /// <summary>Opens an OGC API Features collection source.</summary>

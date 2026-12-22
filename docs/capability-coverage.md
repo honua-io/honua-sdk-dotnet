@@ -40,13 +40,13 @@ the readiness-assessment tool):
   "description": "...",
   "sdkAvailability": {
     "status": "published",
-    "publishedVersion": "2.2.0",       // last verified NuGet release
+    "publishedVersion": "5.4.0",       // last verified NuGet release
     "note": "..."
   },
   "capabilityKeyList": {
     "canonicalUrl": "https://raw.githubusercontent.com/honua-io/honua-server/trunk/docs/gis/data/capability-keys.v1.json",
     "resolvedFrom": "contracts/fixtures/capability-keys.fixture.json (pinned mirror -- see KEY_LIST_URL)",
-    "keyCount": 110
+    "keyCount": 120
   },
   "coverage": [
     {
@@ -57,10 +57,13 @@ the readiness-assessment tool):
     },
     {
       "key": "serve.wfs",
-      "status": "partial",
+      "status": "covered",
       "sinceVersion": "unreleased",
-      "entrypoints": ["Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient"],
-      "note": "WFS 2.0 read/query only; no WFS-T Transaction support ships in this SDK."
+      "entrypoints": [
+        "Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient.GetFeaturesAsync",
+        "Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.TransactionAsync",
+        "Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.SendRawTransactionAsync"
+      ]
     }
   ]
 }
@@ -120,9 +123,11 @@ python3 scripts/generate-sdk-coverage.py --check
 ```
 
 CI runs the `--check` form (see `.github/workflows/ci.yml`, job
-`sdk-coverage`) on every push and pull request, and additionally uploads
-`contracts/sdk-coverage.v1.json` as a build artifact on `trunk` pushes so
-honua-evidence (honua-io/honua-evidence#1) can pull the latest snapshot.
+`sdk-coverage`) on pushes and pull requests. Each push to `trunk` publishes
+the immutable `sdk-coverage-v1` artifact with three files at its root.
+`sdk-coverage.v1.json` describes capabilities, `sdk-certification.v1.json`
+lists declared operations and `source-revision.txt` identifies the commit.
+These inventories do not establish live or installed-package certification.
 `scripts/tests/test_sdk_coverage.py` unit-tests the validation rules
 (unknown-key rejection, partial-requires-note, no-note-on-covered, duplicate
 keys, entrypoint source-truth resolution) plus an end-to-end `--check` smoke

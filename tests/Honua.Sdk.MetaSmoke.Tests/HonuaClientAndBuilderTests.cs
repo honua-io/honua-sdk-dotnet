@@ -3,11 +3,13 @@
 
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin.Geocoding;
+using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Cog;
 using Honua.Sdk.Cog.PmTiles;
 using Honua.Sdk.Cog.Zarr;
@@ -38,6 +40,47 @@ public sealed class HonuaClientAndBuilderTests
 {
     private static readonly Uri BaseUri = new("https://honua.example.com");
     private static readonly Uri GrpcUri = new("https://grpc.honua.example.com");
+
+    [Fact]
+    public void Layer_UsesTheServiceAddressFromPublication()
+    {
+        using var client = HonuaClient.Create(BaseUri, options => options.UseGeoServices = true);
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "sdk-contract", "behavior.v1.json");
+        using var fixture = JsonDocument.Parse(File.ReadAllText(path));
+        var identity = fixture.RootElement.GetProperty("identity");
+
+        foreach (var name in identity.GetProperty("services").EnumerateArray())
+        {
+            var layer = new PublishedLayerSummary
+            {
+                ServiceName = name.GetString()!,
+                StorageLayerId = identity.GetProperty("storageId").GetInt32(),
+                ServiceLayerIndex = identity.GetProperty("serviceLayerIndex").GetInt32()
+            };
+
+            var source = client.Layer(layer);
+            Assert.Equal(layer.ServiceName, source.Descriptor.Locator.ServiceId);
+            Assert.Equal(layer.ServiceLayerIndex, source.Descriptor.Locator.LayerId);
+            Assert.NotEqual(layer.StorageLayerId, source.Descriptor.Locator.LayerId);
+            var rest = client.Sources.Layer(layer, FeatureProtocolIds.GeoServicesFeatureService);
+            Assert.Equal(FeatureProtocolIds.GeoServicesFeatureService, rest.Descriptor.Protocol);
+            Assert.Equal(source.Descriptor.Id, rest.Descriptor.Id);
+        }
+    }
+
+    [Theory]
+    [InlineData("parks", null)]
+    [InlineData("parks", -1)]
+    [InlineData("", 0)]
+    public void Layer_RequiresAResolvedServiceAddress(string serviceName, int? index)
+    {
+        using var client = HonuaClient.Create(BaseUri);
+        var layer = new PublishedLayerSummary { ServiceName = serviceName, StorageLayerId = 37, ServiceLayerIndex = index };
+
+        var error = Assert.Throws<ArgumentException>(() => client.Layer(layer));
+
+        Assert.Contains("ServiceLayerIndex", error.Message);
+    }
 
     [Fact]
     public async Task HonuaClient_Create_ExposesNativeClientsAndDisposesCleanly()

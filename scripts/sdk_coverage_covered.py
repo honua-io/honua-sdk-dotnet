@@ -211,6 +211,15 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": ['Honua.Sdk.Coverages.Wcs.IHonuaWcsClient', 'Honua.Sdk.Coverages.Wcs.HonuaWcsClient'],
     },
     {
+        "key": 'serve.wfs',
+        "status": 'covered',
+        "entrypoints": [
+            'Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient.GetFeaturesAsync',
+            'Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.TransactionAsync',
+            'Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.SendRawTransactionAsync',
+        ],
+    },
+    {
         "key": 'serve.wms',
         "status": 'covered',
         "entrypoints": ['Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient', 'Honua.Sdk.OgcFeatures.Wms.HonuaWmsClient'],

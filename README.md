@@ -58,7 +58,7 @@ registered with `AddHonuaOgcTiles` or `UseOgcTiles = true`); for the pinned 2026
 | **Honua.Sdk.Geometry** | NTS/ProjNet-backed geometry conversion, spatial references, projection, planar analysis, and geofence evaluation |
 | **Honua.Sdk.GeoServices** | GeoServices FeatureServer read/query/edit client -- service/layer metadata, query, count, IDs, extent, statistics, apply-edits -- plus NAServer routing and the ImageServer raster client (`IHonuaRasterDataClient`: raster metadata, coverage statistics, windowed reads) |
 | **Honua.Sdk.Scenes** | Scene metadata client -- list/detail/resolve scene endpoints plus offline scene package contracts |
-| **Honua.Sdk.OgcFeatures** | OGC API Features, OGC API Tiles (`HonuaOgcTilesClient`), OGC API Styles, and WFS 2.0 client -- landing page, conformance, collections, queryables, items, vector/raster tiles, plus WFS GetCapabilities / GetFeature (GeoJSON) / DescribeFeatureType |
+| **Honua.Sdk.OgcFeatures** | OGC API Features, OGC API Tiles (`HonuaOgcTilesClient`), OGC API Styles, and WFS 2.0 client -- landing page, conformance, collections, queryables, items, vector/raster tiles, plus WFS GetCapabilities / GetFeature (GeoJSON) / DescribeFeatureType and typed or raw WFS-T transactions |
 | **Honua.Sdk.Catalogs** | OGC API Records + STAC catalog client -- landing pages, conformance, collections, item / record pages, GET/POST search with paging, raw JSON |
 | **Honua.Sdk.Cli** | `honua doctor` .NET tool -- schema-pinned sanitized diagnostic bundles, anonymous capability probe, and bounded read-only replay |
 | *Geocoding* (in Admin) | Forward/reverse geocoding and autocomplete via `IHonuaGeocodingClient` |
@@ -260,7 +260,7 @@ The deeper capabilities each have their own guide:
 | Console shell / route guards / environment profiles | [docs/console-client-contracts.md](docs/console-client-contracts.md) |
 | Offline sync (planner, conflicts, manifests) | [docs/offline-sync-core.md](docs/offline-sync-core.md) |
 | Field form / validation / record workflow | [Honua.Sdk.Field README](src/Honua.Sdk.Field/README.md) |
-| WFS 2.0 query surface | [Honua.Sdk.OgcFeatures README](src/Honua.Sdk.OgcFeatures/README.md) |
+| WFS 2.0 queries and transactions | [Honua.Sdk.OgcFeatures README](src/Honua.Sdk.OgcFeatures/README.md) |
 | Admin compatibility gate | [docs/compatibility.md](docs/compatibility.md) |
 | Spec workspace validate / plan / apply / artifact retrieval | [docs/spec-workspace-contracts.md](docs/spec-workspace-contracts.md) |
 | Geometry, CRS, geofence evaluation | [docs/geometry-analysis.md](docs/geometry-analysis.md) + [docs/geofencing.md](docs/geofencing.md) |

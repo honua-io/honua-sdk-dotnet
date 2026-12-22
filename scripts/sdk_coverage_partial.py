@@ -48,12 +48,6 @@ PARTIAL_ENTRIES: list[dict[str, Any]] = [
         "note": 'Same contract-only situation as enrichment.datasets: IHonuaElevationDataClient (SampleElevationAsync) is a shipped abstraction with no concrete implementing class in this SDK yet.',
     },
     {
-        "key": 'serve.wfs',
-        "status": 'partial',
-        "entrypoints": ['Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient'],
-        "note": 'WFS 2.0 read/query only (GetCapabilitiesAsync, DescribeFeatureTypeAsync, GetFeaturesAsync, hits-only count, auto-paging). No WFS-T Transaction (insert/update/delete) support ships in this SDK.',
-    },
-    {
         "key": 'serve.3d-tiles-scene',
         "status": 'partial',
         "entrypoints": ['Honua.Sdk.Scenes.HonuaSceneClient', 'Honua.Sdk.Grpc.IHonuaSceneGrpcClient', 'Honua.Sdk.Grpc.IHonuaSceneTileGrpcClient'],

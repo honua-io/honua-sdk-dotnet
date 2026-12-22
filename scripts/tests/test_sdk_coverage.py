@@ -21,6 +21,14 @@ def _load_module():
 
 
 class FixtureTests(unittest.TestCase):
+    def test_wfs_declares_read_and_both_transaction_entrypoints(self) -> None:
+        module = _load_module()
+        rows = module.json.loads(OUTPUT_PATH.read_text(encoding="utf-8"))["coverage"]
+        wfs = next(row for row in rows if row["key"] == "serve.wfs")
+        self.assertEqual("covered", wfs["status"])
+        methods = {entry.rsplit(".", 1)[-1] for entry in wfs["entrypoints"]}
+        self.assertTrue({"GetFeaturesAsync", "TransactionAsync", "SendRawTransactionAsync"} <= methods)
+
     def test_pinned_fixture_has_the_canonical_shape(self) -> None:
         module = _load_module()
         payload = module.json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))

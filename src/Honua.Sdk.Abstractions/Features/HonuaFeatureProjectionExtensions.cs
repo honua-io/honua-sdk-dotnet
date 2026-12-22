@@ -23,6 +23,9 @@ public sealed record FeatureQueryResult<T>
     /// <summary>Number of features returned in this page.</summary>
     public int NumberReturned { get; init; }
 
+    /// <summary>Matching object IDs when the provider reports an IDs-only response.</summary>
+    public IReadOnlyList<long> ObjectIds { get; init; } = [];
+
     /// <summary>Matching feature extent when the provider reports an extent-only response.</summary>
     public FeatureBoundingBox? Extent { get; init; }
 
@@ -70,6 +73,7 @@ public static class HonuaFeatureProjectionExtensions
             Features = projected,
             NumberMatched = result.NumberMatched,
             NumberReturned = result.NumberReturned,
+            ObjectIds = result.ObjectIds,
             Extent = result.Extent,
             HasMoreResults = result.HasMoreResults,
             ObjectIdFieldName = result.ObjectIdFieldName

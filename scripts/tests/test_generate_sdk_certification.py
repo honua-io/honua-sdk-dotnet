@@ -508,6 +508,16 @@ class SdkCertificationTests(unittest.TestCase):
             trunk_ids = {operation["id"] for operation in MODULE.build_document()["operations"]}
             self.assertNotIn(operations[0]["id"], trunk_ids)
 
+    def test_source_ledger_is_separate_from_certification_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = Path(directory) / "contracts" / "sdk-certification.v1.json"
+            self.assertEqual(0, MODULE.main(["--ledger", str(ledger)]))
+            self.assertEqual(MODULE.build_document(), json.loads(ledger.read_text()))
+            with self.assertRaises(SystemExit):
+                MODULE.main(["--ledger", str(ledger), "--evidence", str(ledger)])
+            with self.assertRaises(SystemExit):
+                MODULE.main(["--ledger", str(ledger), "--tier", "pr"])
+
     def test_operations_source_root_must_hold_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             empty = Path(directory)

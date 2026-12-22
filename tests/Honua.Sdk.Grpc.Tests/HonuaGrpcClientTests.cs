@@ -377,6 +377,74 @@ public class HonuaGrpcClientTests
     }
 
     [Fact]
+    public async Task Source_QueryAll_UsesUnaryResponsesForIdsExtentAndZeroCount()
+    {
+        var offsets = new List<long>();
+        var source = CreateUnarySource(request =>
+        {
+            if (request.ReturnExtentOnly)
+            {
+                return new Proto.QueryFeaturesResponse { Extent = new Proto.Extent { Xmin = 1, Xmax = 2 } };
+            }
+
+            if (request.ReturnCountOnly)
+            {
+                return new Proto.QueryFeaturesResponse { Count = 0 };
+            }
+
+            Assert.True(request.ReturnIdsOnly);
+            offsets.Add(request.ResultOffsetLong);
+            var first = request.ResultOffsetLong == 1;
+            var response = new Proto.QueryFeaturesResponse { ExceededTransferLimit = first };
+            response.ObjectIds.AddRange(first ? [2L, 3L] : [4L, 5L]);
+            return response;
+        });
+
+        var ids = await source.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true, Offset = 1, Limit = 3 });
+        var extent = await source.QueryAllAsync(new SourceQuery { ReturnExtentOnly = true });
+        var count = await source.QueryAllAsync(new SourceQuery { ReturnCountOnly = true });
+
+        Assert.Equal([1L, 3L], offsets);
+        Assert.Equal([2L, 3L, 4L], ids.ObjectIds);
+        Assert.True(ids.HasMoreResults);
+        Assert.Equal(1, extent.Extent?.MinX);
+        Assert.Equal(0, count.NumberMatched);
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("repeated")]
+    public async Task Source_QueryAll_StopsWhenGrpcIdsDoNotAdvance(string mode)
+    {
+        var response = new Proto.QueryFeaturesResponse { ExceededTransferLimit = true };
+        if (mode == "repeated")
+        {
+            response.ObjectIds.Add(1);
+        }
+
+        var source = CreateUnarySource(_ => response);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => source.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true }));
+    }
+
+    private static HonuaSource CreateUnarySource(Func<Proto.QueryFeaturesRequest, Proto.QueryFeaturesResponse> respond)
+    {
+        var client = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        client.Setup(c => c.QueryFeaturesAsync(
+            It.IsAny<Proto.QueryFeaturesRequest>(), It.IsAny<Metadata>(),
+            It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns((Proto.QueryFeaturesRequest request, Metadata _, DateTime? _, CancellationToken _) =>
+                CreateAsyncUnaryCall(respond(request)));
+        return new HonuaSource(new SourceDescriptor
+        {
+            Id = "parks/0",
+            Protocol = FeatureProtocolIds.Grpc,
+            Locator = new SourceLocator { ServiceId = "parks", LayerId = 0 }
+        }, new HonuaGrpcClient(client.Object));
+    }
+
+    [Fact]
     public async Task HonuaSourceFacade_QueriesGrpcClientAndExposesNativeProtocol()
     {
         Proto.QueryFeaturesRequest? capturedRequest = null;

@@ -94,51 +94,44 @@ public sealed class HonuaSource : IHonuaSource
     {
         EnsureCapability(FeatureCapabilities.Query);
 
-        var limit = query?.Limit;
-        var providerName = _queryClient.ProviderName;
+        cancellationToken.ThrowIfCancellationRequested();
+        var request = BuildQueryRequest(query);
+        var limit = request.Limit ?? int.MaxValue;
         var features = new List<FeatureRecord>();
-        long? numberMatched = null;
-        string? objectIdFieldName = null;
-        var sawPage = false;
-
-        await foreach (var page in _queryClient.QueryPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
+        var objectIds = new List<long>();
+        var result = new FeatureQueryResult
         {
-            sawPage = true;
-            providerName = page.ProviderName;
-            var remaining = limit.HasValue ? limit.Value - features.Count : int.MaxValue;
-            if (remaining <= 0)
-            {
-                break;
-            }
-
-            features.AddRange(page.Features.Take(remaining));
-            numberMatched ??= page.NumberMatched;
-            objectIdFieldName ??= page.ObjectIdFieldName;
-
-            if (limit.HasValue && features.Count >= limit.Value)
-            {
-                break;
-            }
-        }
-
-        if (!sawPage)
-        {
-            return new FeatureQueryResult
-            {
-                ProviderName = providerName,
-                Features = [],
-                NumberReturned = 0
-            };
-        }
-
-        return new FeatureQueryResult
-        {
-            ProviderName = providerName,
+            ProviderName = _queryClient.ProviderName,
             Features = features,
-            NumberMatched = numberMatched,
-            NumberReturned = features.Count,
-            ObjectIdFieldName = objectIdFieldName
+            ObjectIds = objectIds
         };
+        if (limit <= 0)
+        {
+            return result;
+        }
+
+        await foreach (var page in _queryClient.QueryPagesAsync(request, cancellationToken).ConfigureAwait(false))
+        {
+            var remaining = limit - Math.Max(features.Count, objectIds.Count);
+            features.AddRange(page.Features.Take(remaining));
+            objectIds.AddRange(page.ObjectIds.Take(remaining));
+            result = result with
+            {
+                ProviderName = page.ProviderName,
+                NumberMatched = result.NumberMatched ?? page.NumberMatched,
+                NumberReturned = features.Count,
+                ObjectIdFieldName = result.ObjectIdFieldName ?? page.ObjectIdFieldName,
+                Extent = result.Extent ?? page.Extent,
+                HasMoreResults = page.HasMoreResults || Math.Max(page.Features.Count, page.ObjectIds.Count) > remaining
+            };
+
+            if (features.Count >= limit || objectIds.Count >= limit)
+            {
+                break;
+            }
+        }
+
+        return result;
     }
 
     /// <inheritdoc />

@@ -528,6 +528,42 @@ public sealed class HonuaStacClientTests
     }
 
     [Fact]
+    public async Task SearchPagesAsync_GetThenPost_PreservesFiltersAndFollowsDistinctTokensThroughEmptyPages()
+    {
+        var methods = new List<HttpMethod>();
+        var client = TestHelpers.CreateStacClient(async request =>
+        {
+            methods.Add(request.Method);
+            if (methods.Count > 1)
+            {
+                Assert.NotNull(request.Content);
+                using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync(CancellationToken.None));
+                Assert.Equal("imagery", body.RootElement.GetProperty("collections")[0].GetString());
+                Assert.Equal(1, body.RootElement.GetProperty("limit").GetInt32());
+                Assert.Equal(methods.Count, body.RootElement.GetProperty("token").GetInt32());
+            }
+
+            var token = Math.Min(3, methods.Count + 1);
+            var features = methods.Count == 2 ? "[]" : $$"""[{"type":"Feature","id":"scene-{{methods.Count}}"}]""";
+            return TestHelpers.CreateRawJsonResponse($$"""
+                {"type":"FeatureCollection","features":{{features}},
+                 "links":[{"href":"https://honua.example.test/stac/search","rel":"next","method":"POST",
+                           "body":{"token":{{token}}} }]}
+                """);
+        });
+
+        var ids = new List<string?>();
+        var query = new StacSearchQuery { Collections = ["imagery"], Limit = 1 };
+        await foreach (var page in client.SearchPagesAsync(query))
+        {
+            ids.Add(Assert.Single(page.Features!).Id);
+        }
+
+        Assert.Equal([HttpMethod.Get, HttpMethod.Post, HttpMethod.Post], methods);
+        Assert.Equal(["scene-1", "scene-3"], ids);
+    }
+
+    [Fact]
     public async Task SearchPagesAsync_PostThenFollowsNextLinkWithGet()
     {
         var calls = 0;

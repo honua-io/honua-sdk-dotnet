@@ -9,6 +9,18 @@ For provider-neutral contracts, the ledger also records every concrete client
 implementation and binds canonical tests to each implementation. An operation
 is exercised only when every concrete implementation has live evidence.
 
+Generate the source inventory independently with
+`python3 scripts/generate-sdk-certification.py --ledger /tmp/sdk-certification.v1.json`.
+This lists test mappings and gaps. Live certification still requires execution
+records and the installed package provenance described below.
+
+The PR build also runs `scripts/validate-installed-package.sh` with a directory
+of freshly packed candidate libraries. It installs the exact `Honua.Sdk`
+version using an isolated NuGet cache and compiles a consumer outside the
+checkout. The consumer resolves a published layer and reads a bounded ID result
+through an in-memory GeoServices handler. This verifies packaging and client
+behavior independently of the live certification verdict.
+
 ## Compliance tiers
 
 | Tier | Trigger | Required scope | Failure semantics |

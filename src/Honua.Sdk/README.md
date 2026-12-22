@@ -2,10 +2,10 @@
 
 Umbrella / meta package for the Honua .NET SDK.
 
-Installing this one package brings in every other `Honua.Sdk.*` package and
-exposes a single `AddHonua(o => o.BaseAddress = ...)` DI extension that fans
-the shared cross-cutting configuration (base address, authentication, retry /
-timeout, primary HTTP handler) out across every enabled sub-package.
+Installing `Honua.Sdk` brings in 15 libraries. The `AddHonua(o => o.BaseAddress = ...)`
+DI extension configures the base address, authentication, retry, timeout and
+primary HTTP handler for all enabled clients. Install `Honua.Sdk.AI` and
+`Honua.Sdk.Arrow` separately. `Honua.Sdk.Cli` is a separate .NET tool.
 
 Stable releases are on [nuget.org](https://www.nuget.org/packages/Honua.Sdk/) and install anonymously. An unversioned add resolves to the newest stable release (the current SDK version is in the [repo README](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/README.md#status)). Prereleases stay on the authenticated GitHub Packages feed; see [INSTALL.md](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/INSTALL.md).
 

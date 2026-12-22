@@ -9,7 +9,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>Honua.Sdk</PackageId>
-    <Description>Umbrella / meta package for the Honua .NET SDK. Installing this package brings in every other Honua.Sdk.* package and exposes a single AddHonua(o =&gt; o.BaseAddress = ...) DI registration that fans out across every enabled sub-package. Use the narrower per-package facades (Honua.Sdk.Grpc, Honua.Sdk.Admin, etc.) directly if you want to depend on less.</Description>
+    <Description>Umbrella / meta package for the Honua .NET SDK. This package references the core SDK libraries and exposes a single AddHonua(o =&gt; o.BaseAddress = ...) DI registration that fans out across every enabled sub-package. Install Honua.Sdk.AI, Honua.Sdk.Arrow and the CLI separately. Use the narrower per-package facades (Honua.Sdk.Grpc, Honua.Sdk.Admin, etc.) directly if you want to depend on less.</Description>
     <RootNamespace>Honua.Sdk</RootNamespace>
     <Authors>Honua</Authors>
     <Copyright>Copyright (c) Honua</Copyright>
@@ -22,13 +22,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!--
-      Every other src/Honua.Sdk.* package fans out from this meta. Kept as
-      ProjectReference for in-repo builds; `dotnet pack` transforms each into
-      a versioned PackageReference dependency, which is what consumers see in
-      nuget.org. The publish workflow validates that all sibling packages
-      share the same PackageVersion.
-    -->
     <ProjectReference Include="..\Honua.Sdk.Abstractions\Honua.Sdk.Abstractions.csproj" />
     <ProjectReference Include="..\Honua.Sdk.Admin\Honua.Sdk.Admin.csproj" />
     <ProjectReference Include="..\Honua.Sdk.Field\Honua.Sdk.Field.csproj" />

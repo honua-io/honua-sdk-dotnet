@@ -200,6 +200,18 @@ public sealed record FeatureQueryStatistic
 /// <summary>Provider-neutral feature query request for common read paths.</summary>
 public sealed record FeatureQueryRequest : FeatureQueryBase
 {
+    /// <summary>Creates a query with provider defaults.</summary>
+    public FeatureQueryRequest()
+    {
+    }
+
+    internal FeatureQueryRequest(SourceQuery query, FeatureSource source)
+        : base(query)
+    {
+        Source = source;
+        Filter = query.Where;
+    }
+
     /// <summary>Provider-specific source identifiers.</summary>
     public FeatureSource Source { get; init; } = new();
 
