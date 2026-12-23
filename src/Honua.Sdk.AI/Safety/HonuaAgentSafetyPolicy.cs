@@ -171,6 +171,14 @@ public sealed partial class HonuaAgentSafetyPolicy
         return handler;
     }
 
+    internal int? FindLoweredLimit(IReadOnlyDictionary<string, JsonElement> requested)
+        => LimitKeys.Any(key => requested.TryGetValue(key, out var value)
+            && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt32(out var limit)
+            && limit > MaxFeatures)
+            ? MaxFeatures
+            : null;
+
     private static bool IsMutating(HonuaToolSpec spec)
         => spec.IsMutating || spec.Effect != HonuaToolEffect.Read;
 

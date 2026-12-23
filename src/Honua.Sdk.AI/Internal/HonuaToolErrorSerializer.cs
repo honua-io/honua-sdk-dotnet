@@ -9,10 +9,20 @@ namespace Honua.Sdk.AI.Internal;
 
 internal static class HonuaToolErrorSerializer
 {
+    private const string InvalidArgumentsCode = "invalid_arguments";
+
     internal static HonuaToolErrorDetail Serialize(Exception exception)
     {
         var detail = exception switch
         {
+            HonuaAgentSafetyViolation { ViolationCode: HonuaSafetyViolationCode.InvalidArgument } invalid => new HonuaToolErrorDetail
+            {
+                Code = InvalidArgumentsCode,
+                Kind = "validation",
+                Message = invalid.Message,
+                Retryable = false,
+                Guidance = invalid.Guidance,
+            },
             HonuaAgentSafetyViolation safety => new HonuaToolErrorDetail
             {
                 Code = safety.Code,
@@ -80,7 +90,7 @@ internal static class HonuaToolErrorSerializer
         },
         ArgumentException => new HonuaToolErrorDetail
         {
-            Code = "invalid_arguments",
+            Code = InvalidArgumentsCode,
             Kind = "validation",
             Message = ex.Message,
             Retryable = false,

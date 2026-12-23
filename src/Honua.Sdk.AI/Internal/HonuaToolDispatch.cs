@@ -14,13 +14,15 @@ internal readonly record struct DispatchOutcome
     public required JsonElement Data { get; init; }
 
     public bool Truncated { get; init; }
+
+    public int? AppliedLimit { get; init; }
 }
 
 internal sealed record DispatchContext(HonuaAgentClients Clients, int MaxFeatures);
 
 internal static class HonuaToolDispatch
 {
-    private const int DefaultSearchNum = 25;
+    private const int DefaultErrorCount = 25;
     private const double DefaultGpTimeoutSeconds = 120.0;
 
     internal static Task<DispatchOutcome> DispatchAsync(
@@ -71,47 +73,39 @@ internal static class HonuaToolDispatch
     {
         var client = ctx.Clients.FeatureServerClient
             ?? throw new InvalidOperationException("No feature query client is configured on HonuaAgentClients.");
+        var limit = HonuaNativeToolDispatch.ReadQueryLimit(layerArgs.Arguments, ctx.MaxFeatures);
         var response = await client.QueryAsync(
             layerArgs.ServiceId,
             layerArgs.LayerId,
-            BuildQueryParams(layerArgs.Arguments, ctx.MaxFeatures),
+            BuildQueryParams(layerArgs.Arguments, limit.Applied),
             cancellationToken).ConfigureAwait(false);
-        var features = response.Features ?? [];
-        var truncated = features.Count > ctx.MaxFeatures;
-        var bounded = features.Take(ctx.MaxFeatures)
-            .Select(static f => new FeatureItemPayload { Attributes = f.Attributes, Geometry = f.Geometry })
-            .ToArray();
-
-        var payload = new QueryFeaturesPayload
-        {
-            ObjectIdFieldName = response.ObjectIdFieldName,
-            Count = bounded.Length,
-            ExceededTransferLimit = response.ExceededTransferLimit || truncated,
-            Features = bounded,
-        };
-        return new DispatchOutcome
-        {
-            Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.QueryFeaturesPayload),
-            Truncated = truncated,
-        };
+        return HonuaNativeToolDispatch.BuildFeatureOutcome(
+            new QueryFeaturesPayload
+            {
+                ObjectIdFieldName = response.ObjectIdFieldName,
+                ExceededTransferLimit = response.ExceededTransferLimit,
+                Features = (response.Features ?? [])
+                    .Select(static f => new FeatureItemPayload { Attributes = f.Attributes, Geometry = f.Geometry })
+                    .ToArray(),
+            },
+            limit);
     }
 
-    private static FeatureServerQueryParams BuildQueryParams(IReadOnlyDictionary<string, JsonElement> args, int maxFeatures)
+    private static FeatureServerQueryParams BuildQueryParams(IReadOnlyDictionary<string, JsonElement> args, int limit)
     {
-        var fields = HonuaToolArgParser.OptionalStringList(args, "fields", "out_fields");
-        var limit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "limit", maxFeatures), maxFeatures);
+        var fields = HonuaToolArgParser.OptionalStringList(args, "fields");
         var outputCrs = HonuaToolArgParser.OptionalOutputCrs(args);
         if (outputCrs is { EpsgOrEsriCode: null } or { VcsWkid: not null })
         {
             throw new ArgumentException(
-                $"FeatureServer fallback does not support output_crs '{outputCrs.CrsText}'; supply an EPSG WKID (for example 'EPSG:4326' or 4326).");
+                $"FeatureServer fallback does not support output_crs '{outputCrs.CrsText}'; supply an EPSG WKID (for example 'EPSG:4326' or '4326').");
         }
 
         return new FeatureServerQueryParams
         {
             Where = HonuaToolArgParser.OptionalString(args, "where") ?? "1=1",
             OutFields = fields is { Count: > 0 } ? string.Join(",", fields) : "*",
-            ReturnGeometry = HonuaToolArgParser.OptionalBool(args, "include_geometry", "return_geometry") ?? false,
+            ReturnGeometry = HonuaToolArgParser.OptionalBool(args, "include_geometry") ?? false,
             ResultRecordCount = limit,
             ResultOffset = HonuaToolArgParser.OptionalNonNegativeInt(args, "offset"),
             OutSR = outputCrs?.EpsgOrEsriCode,
@@ -251,13 +245,12 @@ internal static class HonuaToolDispatch
         var client = ctx.Clients.PortalClient
             ?? throw new InvalidOperationException("PortalClient or CatalogClient is not configured on HonuaAgentClients.");
         var start = HonuaToolArgParser.OptionalPositiveInt(args, "start", 1);
-        var num = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "num", DefaultSearchNum), ctx.MaxFeatures);
+        var limit = HonuaNativeToolDispatch.ReadSearchLimit(args, ctx.MaxFeatures);
         var page = await client.SearchAsync(
-            new PortalSearchRequest { Query = HonuaToolArgParser.RequireString(args, "query"), Start = start, Num = num },
+            new PortalSearchRequest { Query = HonuaToolArgParser.RequireString(args, "query"), Start = start, Num = limit.Applied },
             cancellationToken).ConfigureAwait(false);
 
-        var truncated = page.Results.Count > ctx.MaxFeatures;
-        var bounded = page.Results.Take(ctx.MaxFeatures).Select(static item => new PortalSearchEntryPayload
+        var bounded = page.Results.Take(limit.Applied).Select(static item => new PortalSearchEntryPayload
         {
             Id = item.Id,
             Title = item.Title,
@@ -281,7 +274,8 @@ internal static class HonuaToolDispatch
         return new DispatchOutcome
         {
             Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.PortalSearchPayload),
-            Truncated = truncated,
+            Truncated = limit.Shortens(page.Results.Count, page.NextStart > 0),
+            AppliedLimit = limit.Applied,
         };
     }
 
@@ -302,7 +296,11 @@ internal static class HonuaToolDispatch
                 Version = p.Version,
             }).ToArray(),
         };
-        return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.ProcessListPayload) };
+        return new DispatchOutcome
+        {
+            Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.ProcessListPayload),
+            Truncated = list.Links.Any(static link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase)),
+        };
     }
 
     private static async Task<DispatchOutcome> ExecuteProcessAsync(
@@ -345,7 +343,7 @@ internal static class HonuaToolDispatch
         var opsSummary = ctx.Clients.AdminOpsClient is { } ops
             ? await ReadAdminOpsAsync(ops, ctx.MaxFeatures, cancellationToken).ConfigureAwait(false)
             : null;
-        var errorLimit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "limit", DefaultSearchNum), ctx.MaxFeatures);
+        var errorLimit = HonuaResultLimit.Read(args, "limit", (DefaultErrorCount, ctx.MaxFeatures)).Applied;
         var recentErrors = ctx.Clients.AdminObservabilityClient is { } obs
             ? await ReadRecentErrorsAsync(obs, errorLimit, cancellationToken).ConfigureAwait(false)
             : null;
@@ -355,12 +353,18 @@ internal static class HonuaToolDispatch
             OperateStatus = opsSummary?.OperateStatus,
             OperateReasons = opsSummary?.OperateReasons,
             OverallHealthStatus = opsSummary?.OverallHealth,
-            ActiveFindingsCount = opsSummary?.Findings.Length,
+            ActiveFindingsCount = opsSummary?.FindingsCount,
             Findings = opsSummary?.Findings,
             RecentErrors = recentErrors,
         };
         var diagnostics = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.AdminDiagnosticsPayload);
-        return new DispatchOutcome { Data = HonuaJsonSanitizer.SanitizeElement(diagnostics) };
+        var findingsAreCut = opsSummary is not null && opsSummary.FindingsCount > opsSummary.Findings.Length;
+        return new DispatchOutcome
+        {
+            Data = HonuaJsonSanitizer.SanitizeElement(diagnostics),
+            Truncated = findingsAreCut,
+            AppliedLimit = findingsAreCut ? ctx.MaxFeatures : errorLimit,
+        };
     }
 
     private sealed record AdminOpsSummary
@@ -370,6 +374,8 @@ internal static class HonuaToolDispatch
         public required IReadOnlyList<string> OperateReasons { get; init; }
 
         public required string OverallHealth { get; init; }
+
+        public required int FindingsCount { get; init; }
 
         public required AdminFindingSummaryPayload[] Findings { get; init; }
     }
@@ -394,6 +400,7 @@ internal static class HonuaToolDispatch
             OperateStatus = status.Status,
             OperateReasons = status.Reasons,
             OverallHealth = health.OverallStatus,
+            FindingsCount = findingList.Findings.Count,
             Findings = findings,
         };
     }

@@ -131,8 +131,11 @@ public sealed record HonuaToolResultMetadata
     /// <summary>Serialized UTF-8 byte length of <see cref="HonuaToolResult.Data"/>.</summary>
     public int ResponseBytes { get; init; }
 
-    /// <summary>Indicates whether results were capped by <see cref="HonuaAgentSafetyPolicy.MaxFeatures"/>.</summary>
+    /// <summary>True when the requested limit was lowered to <see cref="HonuaAgentSafetyPolicy.MaxFeatures"/>, or more rows exist than the caller asked for and got.</summary>
     public bool? Truncated { get; init; }
+
+    /// <summary>The row limit that was applied, when <see cref="Truncated"/> is true.</summary>
+    public int? AppliedLimit { get; init; }
 }
 
 /// <summary>Deterministic JSON-serializable envelope returned by every <see cref="HonuaAgentToolkit"/> invocation.</summary>

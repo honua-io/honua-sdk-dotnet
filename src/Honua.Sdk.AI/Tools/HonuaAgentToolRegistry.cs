@@ -111,7 +111,7 @@ public sealed class HonuaAgentToolRegistry
             "include_geometry": { "type": "boolean", "description": "Include feature geometries in the response (defaults to false)." },
             "limit": { "type": "integer", "minimum": 1, "description": "Maximum features to return; capped by policy MaxFeatures." },
             "offset": { "type": "integer", "minimum": 0, "description": "Zero-based record offset for pagination." },
-            "output_crs": { "type": "string", "description": "Optional output coordinate reference system (for example 'EPSG:4326' or numeric WKID)." }
+            "output_crs": { "type": "string", "description": "Optional output coordinate reference system (for example 'EPSG:4326', or the WKID as text: '4326')." }
           }
         }
         """),

@@ -145,13 +145,14 @@ public sealed class HonuaAgentToolkit
         var origin = HonuaToolOrigin.Require(_clients, toolName);
         await Policy.ValidateOriginAsync(origin, toolName, cancellationToken).ConfigureAwait(false);
 
-        var boundedArgs = await Policy
-            .AuthorizeAsync(spec, arguments ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal), cancellationToken)
-            .ConfigureAwait(false);
+        var requested = arguments ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        HonuaToolArgumentValidator.Require(toolName, spec.InputSchema, requested);
+        var boundedArgs = await Policy.AuthorizeAsync(spec, requested, cancellationToken).ConfigureAwait(false);
         var outcome = await HonuaToolDispatch
             .DispatchAsync(new DispatchContext(_clients, Policy.MaxFeatures), (toolName, boundedArgs), cancellationToken)
             .ConfigureAwait(false);
 
+        var isTruncated = outcome.Truncated || Policy.FindLoweredLimit(requested) is not null;
         var responseBytes = Policy.EnforceResponseBudget(toolName, outcome.Data);
         return new HonuaToolResult
         {
@@ -161,7 +162,8 @@ public sealed class HonuaAgentToolkit
             Metadata = new HonuaToolResultMetadata
             {
                 ResponseBytes = responseBytes,
-                Truncated = outcome.Truncated ? true : null,
+                Truncated = isTruncated ? true : null,
+                AppliedLimit = isTruncated ? outcome.AppliedLimit : null,
             },
         };
     }

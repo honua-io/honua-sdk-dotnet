@@ -79,6 +79,7 @@ public static class HonuaMcpAIFunctionExtensions
             AIFunctionArguments arguments,
             CancellationToken cancellationToken)
         {
+            HonuaToolArgumentValidator.Require(_tool.Name, _schema, HonuaAIFunctionArgumentWriter.ToJsonElements(arguments));
             var argElement = HonuaAIFunctionArgumentWriter.ToJsonObject(arguments);
             var result = await _client.CallToolAsync(_tool.Name, argElement, cancellationToken).ConfigureAwait(false);
             return JsonSerializer.SerializeToElement(

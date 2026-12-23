@@ -120,6 +120,11 @@ var policy = new HonuaAgentSafetyPolicy
 var aiFunctions = await mcpClient.AsAIFunctionsAsync(policy, cancellationToken);
 ```
 
+Arguments are checked against the tool's `inputSchema` before the call. An argument that is unknown,
+missing or of the wrong type raises `HonuaAgentSafetyViolation` with the code `InvalidArgument`; the message
+names it and lists the valid arguments. When the policy lowers a limit, the result says so in
+`_meta.truncated` and `_meta.appliedLimit`.
+
 The hints come from the server. For a server you do not control, list the tools you accept in
 `AllowedTools`. To guard functions from another MCP client or your own code, wrap each one:
 

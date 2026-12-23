@@ -14,13 +14,21 @@ internal readonly record struct NativeToolInput(
 
 internal static class HonuaNativeToolDispatch
 {
+    private const int DefaultSearchCount = 25;
+
+    internal static HonuaResultLimit ReadQueryLimit(IReadOnlyDictionary<string, JsonElement> arguments, int maxFeatures)
+        => HonuaResultLimit.Read(arguments, "limit", (maxFeatures, maxFeatures));
+
+    internal static HonuaResultLimit ReadSearchLimit(IReadOnlyDictionary<string, JsonElement> arguments, int maxFeatures)
+        => HonuaResultLimit.Read(arguments, "num", (DefaultSearchCount, maxFeatures));
+
     internal static async Task<DispatchOutcome> QueryViaSourceAsync(
         IHonuaSource source,
         NativeToolInput input,
         CancellationToken cancellationToken)
     {
         var page = await source.QueryAsync(BuildSourceQuery(input), cancellationToken).ConfigureAwait(false);
-        return BuildFeatureOutcome(page, input.MaxFeatures);
+        return BuildFeatureOutcome(page, input);
     }
 
     internal static async Task<DispatchOutcome> QueryViaClientAsync(
@@ -29,7 +37,7 @@ internal static class HonuaNativeToolDispatch
         CancellationToken cancellationToken)
     {
         var page = await client.QueryAsync(BuildFeatureQueryRequest(input), cancellationToken).ConfigureAwait(false);
-        return BuildFeatureOutcome(page, input.MaxFeatures);
+        return BuildFeatureOutcome(page, input);
     }
 
     internal static DispatchOutcome DescribeViaDescriptor(SourceDescriptor descriptor, int layerId)
@@ -63,13 +71,12 @@ internal static class HonuaNativeToolDispatch
     {
         var query = HonuaToolArgParser.RequireString(input.Arguments, "query");
         var start = HonuaToolArgParser.OptionalPositiveInt(input.Arguments, "start", 1);
-        var num = Math.Min(HonuaToolArgParser.OptionalPositiveInt(input.Arguments, "num", 25), input.MaxFeatures);
+        var limit = ReadSearchLimit(input.Arguments, input.MaxFeatures);
         var result = await client.SearchAsync(
-            new CatalogQueryOptions { Query = query, Offset = start - 1, Limit = num },
+            new CatalogQueryOptions { Query = query, Offset = start - 1, Limit = limit.Applied },
             cancellationToken).ConfigureAwait(false);
 
-        var truncated = result.Items.Count > input.MaxFeatures;
-        var bounded = result.Items.Take(input.MaxFeatures).Select(static item => new PortalSearchEntryPayload
+        var bounded = result.Items.Take(limit.Applied).Select(static item => new PortalSearchEntryPayload
         {
             Id = item.Id,
             Title = item.Name,
@@ -92,20 +99,21 @@ internal static class HonuaNativeToolDispatch
         return new DispatchOutcome
         {
             Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.PortalSearchPayload),
-            Truncated = truncated,
+            Truncated = limit.Shortens(result.Items.Count, result.NextOffset is not null),
+            AppliedLimit = limit.Applied,
         };
     }
 
     private static SourceQuery BuildSourceQuery(NativeToolInput input)
     {
-        var fields = HonuaToolArgParser.OptionalStringList(input.Arguments, "fields", "out_fields");
+        var fields = HonuaToolArgParser.OptionalStringList(input.Arguments, "fields");
         var outputCrs = HonuaToolArgParser.OptionalOutputCrs(input.Arguments);
         return new SourceQuery
         {
             Where = HonuaToolArgParser.OptionalString(input.Arguments, "where") ?? "1=1",
             Fields = fields is { Count: > 0 } ? fields : null,
-            IncludeGeometry = HonuaToolArgParser.OptionalBool(input.Arguments, "include_geometry", "return_geometry") ?? false,
-            Limit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(input.Arguments, "limit", input.MaxFeatures), input.MaxFeatures),
+            IncludeGeometry = HonuaToolArgParser.OptionalBool(input.Arguments, "include_geometry") ?? false,
+            Limit = ReadQueryLimit(input.Arguments, input.MaxFeatures).Applied,
             Offset = HonuaToolArgParser.OptionalNonNegativeInt(input.Arguments, "offset"),
             OutputCrs = outputCrs?.CrsText,
         };
@@ -130,23 +138,33 @@ internal static class HonuaNativeToolDispatch
         };
     }
 
-    private static DispatchOutcome BuildFeatureOutcome(FeatureQueryResult page, int maxFeatures)
+    private static DispatchOutcome BuildFeatureOutcome(FeatureQueryResult page, NativeToolInput input)
+        => BuildFeatureOutcome(
+            new QueryFeaturesPayload
+            {
+                ObjectIdFieldName = page.ObjectIdFieldName,
+                ExceededTransferLimit = page.HasMoreResults,
+                Features = page.Features
+                    .Select(static f => new FeatureItemPayload { Attributes = f.Attributes, Geometry = f.Geometry })
+                    .ToArray(),
+            },
+            ReadQueryLimit(input.Arguments, input.MaxFeatures));
+
+    internal static DispatchOutcome BuildFeatureOutcome(QueryFeaturesPayload received, HonuaResultLimit limit)
     {
-        var truncated = page.Features.Count > maxFeatures;
-        var bounded = page.Features.Take(maxFeatures)
-            .Select(static f => new FeatureItemPayload { Attributes = f.Attributes, Geometry = f.Geometry })
-            .ToArray();
+        var bounded = received.Features.Take(limit.Applied).ToArray();
         var payload = new QueryFeaturesPayload
         {
-            ObjectIdFieldName = page.ObjectIdFieldName,
+            ObjectIdFieldName = received.ObjectIdFieldName,
             Count = bounded.Length,
-            ExceededTransferLimit = page.HasMoreResults || truncated,
+            ExceededTransferLimit = received.ExceededTransferLimit || received.Features.Count > bounded.Length,
             Features = bounded,
         };
         return new DispatchOutcome
         {
             Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.QueryFeaturesPayload),
-            Truncated = truncated,
+            Truncated = limit.Shortens(received.Features.Count, received.ExceededTransferLimit),
+            AppliedLimit = limit.Applied,
         };
     }
 }
