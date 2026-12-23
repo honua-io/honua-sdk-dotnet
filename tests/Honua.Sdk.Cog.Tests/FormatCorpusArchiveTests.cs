@@ -34,24 +34,23 @@ public sealed class FormatCorpusArchiveTests
     }
 
     [Fact]
-    public Task PmTiles_ArchiveIsReplacedBetweenReads_ReturnsTheNewTile()
-        => ExpectedFailure.WaitingOnAsync("#780", "unsupported compression method", async () =>
-        {
-            const string tile = "0/0/0";
-            var replacement = CorpusFile.Get("replaced.pmtiles");
-            using var original = new HttpMessageInvoker(
-                new RangeCogHttpHandler(CorpusFile.Get("original.pmtiles").ReadBytes(), "\"original\""));
-            using var replaced = new HttpMessageInvoker(new RangeCogHttpHandler(replacement.ReadBytes(), "\"replaced\""));
-            var served = original;
-            using var http = new HttpClient(new CogTestHttpHandler((request, token) => served.SendAsync(request, token)));
-            var client = new HonuaPmTilesClient(http);
-            await ReadTileAsync(client, tile);
+    public async Task PmTiles_ArchiveIsReplacedBetweenReads_ReturnsTheNewTile()
+    {
+        const string tile = "0/0/0";
+        var replacement = CorpusFile.Get("replaced.pmtiles");
+        using var original = new HttpMessageInvoker(
+            new RangeCogHttpHandler(CorpusFile.Get("original.pmtiles").ReadBytes(), "\"original\""));
+        using var replaced = new HttpMessageInvoker(new RangeCogHttpHandler(replacement.ReadBytes(), "\"replaced\""));
+        var served = original;
+        using var http = new HttpClient(new CogTestHttpHandler((request, token) => served.SendAsync(request, token)));
+        var client = new HonuaPmTilesClient(http);
+        await ReadTileAsync(client, tile);
 
-            served = replaced;
-            var actual = await ReadTileAsync(client, tile);
+        served = replaced;
+        var actual = await ReadTileAsync(client, tile);
 
-            Assert.Equal(replacement.Expected.GetProperty("tiles").GetProperty(tile).GetString(), actual, ignoreCase: true);
-        });
+        Assert.Equal(replacement.Expected.GetProperty("tiles").GetProperty(tile).GetString(), actual, ignoreCase: true);
+    }
 
     [Theory]
     [MemberData(nameof(ReadableStores))]

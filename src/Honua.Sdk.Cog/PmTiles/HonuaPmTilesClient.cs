@@ -1,13 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Collections.Concurrent;
-using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
-using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Cog.Exceptions;
-using Honua.Sdk.Cog.Internal;
 using Honua.Sdk.Cog.PmTiles.Internal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -17,9 +12,11 @@ namespace Honua.Sdk.Cog.PmTiles;
 /// <summary>Pure .NET, AOT-safe HTTP Range client for PMTiles v3 archives.</summary>
 public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
 {
+    private const int MaxReadAttempts = 3;
+
     private readonly HttpClient _httpClient;
     private readonly HonuaPmTilesClientOptions _options;
-    private readonly ConcurrentDictionary<string, CachedArchiveHeader> _headerCache = new(StringComparer.Ordinal);
+    private readonly PmTilesArchiveCache _archiveCache;
 
     /// <summary>Initializes a new <see cref="HonuaPmTilesClient"/> using DI-managed <see cref="HttpClient"/> and options.</summary>
     [ActivatorUtilitiesConstructor]
@@ -34,42 +31,20 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _options = options ?? new HonuaPmTilesClientOptions();
         HonuaPmTilesClientOptions.Validate(_options);
+        _archiveCache = new PmTilesArchiveCache(_options.MaxCachedArchives);
     }
 
     /// <summary>Reads and parses the 127-byte PMTiles v3 header from a direct archive URL.</summary>
-    public async Task<PmTilesHeader> GetHeaderAsync(Uri archiveUrl, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(archiveUrl);
-        var cached = await GetOrLoadHeaderAsync(archiveUrl, cancellationToken).ConfigureAwait(false);
-        return cached.Header;
-    }
+    public Task<PmTilesHeader> GetHeaderAsync(Uri archiveUrl, CancellationToken cancellationToken = default)
+        => ReadUnchangedArchiveAsync(archiveUrl, archive => Task.FromResult(archive.Header), cancellationToken);
 
     /// <summary>Reads and parses the 127-byte PMTiles v3 header for a Honua managed PMTiles artifact.</summary>
     public Task<PmTilesHeader> GetHeaderAsync(string artifactId, CancellationToken cancellationToken = default)
         => GetHeaderAsync(ResolveArtifactUri(artifactId), cancellationToken);
 
     /// <summary>Reads and parses the JSON metadata section from a direct PMTiles archive URL.</summary>
-    public async Task<JsonElement> GetMetadataAsync(Uri archiveUrl, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(archiveUrl);
-        var cached = await GetOrLoadHeaderAsync(archiveUrl, cancellationToken).ConfigureAwait(false);
-        var header = cached.Header;
-        if (header.JsonMetadataLength == 0)
-        {
-            using var emptyDoc = JsonDocument.Parse("{}");
-            return emptyDoc.RootElement.Clone();
-        }
-
-        var raw = await ReadSliceAsync(
-            archiveUrl,
-            cached.InitialChunk,
-            new RangeReadSpec(header.JsonMetadataOffset, header.JsonMetadataLength, _options.MaxDirectoryBytes),
-            cancellationToken).ConfigureAwait(false);
-
-        var decompressed = PmTilesBinaryCodec.DecompressPayload(raw, header.InternalCompression, _options.MaxDirectoryBytes);
-        using var document = JsonDocument.Parse(decompressed);
-        return document.RootElement.Clone();
-    }
+    public Task<JsonElement> GetMetadataAsync(Uri archiveUrl, CancellationToken cancellationToken = default)
+        => ReadUnchangedArchiveAsync(archiveUrl, archive => ReadMetadataAsync(archive, cancellationToken), cancellationToken);
 
     /// <summary>Reads and parses the JSON metadata section for a Honua managed PMTiles artifact.</summary>
     public Task<JsonElement> GetMetadataAsync(string artifactId, CancellationToken cancellationToken = default)
@@ -81,29 +56,11 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         PmTilesTileRequest request,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(archiveUrl);
         ArgumentNullException.ThrowIfNull(request);
-
-        var tileId = PmTilesBinaryCodec.XyzToTileId(request.Z, request.X, request.Y);
-        var cached = await GetOrLoadHeaderAsync(archiveUrl, cancellationToken).ConfigureAwait(false);
-        var header = cached.Header;
-        if (request.Z < header.MinZoom || request.Z > header.MaxZoom)
-        {
-            return null;
-        }
-
-        var entry = await ResolveDirectoryEntryAsync(archiveUrl, cached, tileId, cancellationToken).ConfigureAwait(false);
-        if (entry is null)
-        {
-            return null;
-        }
-
-        var raw = await ReadRangeAsync(
+        return await ReadUnchangedArchiveAsync(
             archiveUrl,
-            new RangeReadSpec(checked(header.TileDataOffset + entry.Value.Offset), entry.Value.Length, _options.MaxTileBytes),
+            archive => ReadTileAsync(archive, request, cancellationToken),
             cancellationToken).ConfigureAwait(false);
-
-        return BuildTileResponse(header, request, raw);
     }
 
     /// <summary>Reads a single tile by Z/X/Y coordinates from a Honua managed PMTiles artifact, returning <c>null</c> if absent.</summary>
@@ -112,6 +69,49 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         PmTilesTileRequest request,
         CancellationToken cancellationToken = default)
         => GetTileAsync(ResolveArtifactUri(artifactId), request, cancellationToken);
+
+    private async Task<JsonElement> ReadMetadataAsync(PmTilesArchive archive, CancellationToken cancellationToken)
+    {
+        var header = archive.Header;
+        if (header.JsonMetadataLength == 0)
+        {
+            using var emptyDoc = JsonDocument.Parse("{}");
+            return emptyDoc.RootElement.Clone();
+        }
+
+        var raw = await archive.ReadSectionAsync(
+            new PmTilesRange(header.JsonMetadataOffset, header.JsonMetadataLength, _options.MaxDirectoryBytes),
+            cancellationToken).ConfigureAwait(false);
+
+        var decompressed = PmTilesBinaryCodec.DecompressPayload(raw, header.InternalCompression, _options.MaxDirectoryBytes);
+        using var document = JsonDocument.Parse(decompressed);
+        return document.RootElement.Clone();
+    }
+
+    private async Task<PmTilesTileResponse?> ReadTileAsync(
+        PmTilesArchive archive,
+        PmTilesTileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var tileId = PmTilesBinaryCodec.XyzToTileId(request.Z, request.X, request.Y);
+        var header = archive.Header;
+        if (request.Z < header.MinZoom || request.Z > header.MaxZoom)
+        {
+            return null;
+        }
+
+        var entry = await ResolveDirectoryEntryAsync(archive, tileId, cancellationToken).ConfigureAwait(false);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        var raw = await archive.ReadTileDataAsync(
+            new PmTilesRange(checked(header.TileDataOffset + entry.Value.Offset), entry.Value.Length, _options.MaxTileBytes),
+            cancellationToken).ConfigureAwait(false);
+
+        return BuildTileResponse(header, request, raw);
+    }
 
     private PmTilesTileResponse BuildTileResponse(PmTilesHeader header, PmTilesTileRequest request, byte[] raw)
     {
@@ -135,21 +135,18 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
     }
 
     private async Task<PmTilesDirectoryEntry?> ResolveDirectoryEntryAsync(
-        Uri archiveUrl,
-        CachedArchiveHeader cached,
+        PmTilesArchive archive,
         ulong tileId,
         CancellationToken cancellationToken)
     {
-        var header = cached.Header;
+        var header = archive.Header;
         var directoryOffset = header.RootDirectoryOffset;
         var directoryLength = header.RootDirectoryLength;
 
         for (var depth = 0; depth <= _options.MaxLeafDirectoryDepth; depth++)
         {
-            var rawDirectory = await ReadSliceAsync(
-                archiveUrl,
-                cached.InitialChunk,
-                new RangeReadSpec(directoryOffset, directoryLength, _options.MaxDirectoryBytes),
+            var rawDirectory = await archive.ReadSectionAsync(
+                new PmTilesRange(directoryOffset, directoryLength, _options.MaxDirectoryBytes),
                 cancellationToken).ConfigureAwait(false);
 
             var entries = PmTilesBinaryCodec.DeserializeDirectory(rawDirectory, header.InternalCompression, _options.MaxDirectoryBytes);
@@ -166,127 +163,64 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         throw new InvalidDataException($"PMTiles leaf directory traversal exceeded maximum depth of {_options.MaxLeafDirectoryDepth}.");
     }
 
-    private async Task<CachedArchiveHeader> GetOrLoadHeaderAsync(Uri archiveUrl, CancellationToken cancellationToken)
-    {
-        var key = archiveUrl.IsAbsoluteUri ? archiveUrl.AbsoluteUri : archiveUrl.OriginalString;
-        if (_headerCache.TryGetValue(key, out var cached))
-        {
-            return cached;
-        }
-
-        var initialChunk = await ReadRangeAsync(
-            archiveUrl,
-            new RangeReadSpec(0, PmTilesBinaryCodec.InitialHeaderFetchBytes, _options.MaxDirectoryBytes, RangeReadMode.AllowShort),
-            cancellationToken).ConfigureAwait(false);
-
-        var header = PmTilesBinaryCodec.ParseHeader(initialChunk);
-        var entry = new CachedArchiveHeader(header, initialChunk);
-        _headerCache[key] = entry;
-        return entry;
-    }
-
-    private Task<byte[]> ReadSliceAsync(
+    private async Task<T> ReadUnchangedArchiveAsync<T>(
         Uri archiveUrl,
-        byte[] initialChunk,
-        RangeReadSpec spec,
+        Func<PmTilesArchive, Task<T>> read,
         CancellationToken cancellationToken)
     {
-        if (spec.Length > (ulong)spec.MaxBytes)
+        ArgumentNullException.ThrowIfNull(archiveUrl);
+        var cacheKey = archiveUrl.IsAbsoluteUri ? archiveUrl.AbsoluteUri : archiveUrl.OriginalString;
+        for (var attempt = 1; ; attempt++)
         {
-            throw new InvalidDataException($"PMTiles section of {spec.Length} bytes exceeds maximum allowed size of {spec.MaxBytes} bytes.");
-        }
-
-        var end = checked(spec.Offset + spec.Length);
-        if (end <= (ulong)initialChunk.Length)
-        {
-            var slice = new byte[(int)spec.Length];
-            Buffer.BlockCopy(initialChunk, (int)spec.Offset, slice, 0, (int)spec.Length);
-            return Task.FromResult(slice);
-        }
-
-        return ReadRangeAsync(archiveUrl, spec, cancellationToken);
-    }
-
-    private async Task<byte[]> ReadRangeAsync(
-        Uri archiveUrl,
-        RangeReadSpec spec,
-        CancellationToken cancellationToken)
-    {
-        if (spec.Length == 0)
-        {
-            return [];
-        }
-
-        if (spec.Length > (ulong)spec.MaxBytes)
-        {
-            throw new InvalidDataException($"PMTiles range of {spec.Length} bytes exceeds maximum allowed size of {spec.MaxBytes} bytes.");
-        }
-
-        var start = checked((long)spec.Offset);
-        var end = checked((long)(spec.Offset + spec.Length - 1));
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, archiveUrl);
-        request.Headers.Range = new RangeHeaderValue(start, end);
-
-        using var response = await _httpClient
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw await CogErrorParser.CreateHttpExceptionAsync(response, cancellationToken).ConfigureAwait(false);
-        }
-
-        return await ExtractRangeBytesAsync(response, spec, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task<byte[]> ExtractRangeBytesAsync(
-        HttpResponseMessage response,
-        RangeReadSpec spec,
-        CancellationToken cancellationToken)
-    {
-        var expectedLength = (int)spec.Length;
-        var allowShortRead = spec.Mode == RangeReadMode.AllowShort;
-        var readLimit = response.StatusCode == HttpStatusCode.PartialContent
-            ? Math.Max(expectedLength, spec.MaxBytes)
-            : spec.MaxBytes;
-        var read = await BoundedHttpStreamReader
-            .TryReadBytesAsync(response.Content, readLimit, cancellationToken)
-            .ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaCogException(
-                "PMTILES_RANGE_TOO_LARGE",
-                $"PMTiles response exceeded maximum allowed size of {readLimit} bytes.",
-                new HonuaCogErrorDetails { StatusCode = response.StatusCode });
-        }
-
-        var buffer = read.Bytes!;
-        if (response.StatusCode == HttpStatusCode.PartialContent)
-        {
-            if (!allowShortRead && buffer.Length < expectedLength)
+            var archive = await OpenArchiveAsync(archiveUrl, cacheKey, cancellationToken).ConfigureAwait(false);
+            try
             {
-                throw new InvalidDataException($"PMTiles range read returned {buffer.Length} bytes, expected {expectedLength}.");
+                return await ReadAndConfirmAsync(archive, read, cancellationToken).ConfigureAwait(false);
             }
-
-            return buffer.Length == expectedLength || allowShortRead ? buffer : buffer[..expectedLength];
+            catch (HonuaCogException error) when (error.ErrorCode == PmTilesArchive.ChangedErrorCode)
+            {
+                _archiveCache.RemoveOutdated(cacheKey, archive.Start);
+                if (attempt == MaxReadAttempts)
+                {
+                    throw;
+                }
+            }
         }
+    }
 
-        if (spec.Offset > (ulong)buffer.Length)
+    private static async Task<T> ReadAndConfirmAsync<T>(
+        PmTilesArchive archive,
+        Func<PmTilesArchive, Task<T>> read,
+        CancellationToken cancellationToken)
+    {
+        try
         {
-            throw new InvalidDataException($"PMTiles full response ({buffer.Length} bytes) does not contain offset {spec.Offset}.");
+            var result = await read(archive).ConfigureAwait(false);
+            await archive.ConfirmAsync(cancellationToken).ConfigureAwait(false);
+            return result;
         }
-
-        var available = buffer.Length - (int)spec.Offset;
-        var sliceLength = allowShortRead ? Math.Min(available, expectedLength) : expectedLength;
-        if (available < sliceLength)
+        catch (Exception error) when (error is InvalidDataException or JsonException && !archive.IsConfirmed)
         {
-            throw new InvalidDataException($"PMTiles response truncated at offset {spec.Offset}; expected {sliceLength} bytes, got {available}.");
+            await archive.ConfirmAsync(cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<PmTilesArchive> OpenArchiveAsync(Uri archiveUrl, string cacheKey, CancellationToken cancellationToken)
+    {
+        var reader = new PmTilesRangeReader(_httpClient, archiveUrl);
+        if (_archiveCache.Find(cacheKey) is { } cached)
+        {
+            return PmTilesArchive.FromCache(reader, cached);
         }
 
-        var slice = new byte[sliceLength];
-        Buffer.BlockCopy(buffer, (int)spec.Offset, slice, 0, sliceLength);
-        return slice;
+        var archive = await PmTilesArchive.LoadAsync(reader, _options.MaxDirectoryBytes, cancellationToken).ConfigureAwait(false);
+        if (archive.Start.Version.Validator is not null)
+        {
+            _archiveCache.Store(cacheKey, archive.Start);
+        }
+
+        return archive;
     }
 
     private Uri ResolveArtifactUri(string artifactId)
@@ -311,18 +245,4 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         var encoded = string.Join('/', segments.Select(Uri.EscapeDataString));
         return new Uri($"{prefix}/{encoded}", UriKind.Relative);
     }
-
-    private enum RangeReadMode
-    {
-        Exact,
-        AllowShort,
-    }
-
-    private readonly record struct RangeReadSpec(
-        ulong Offset,
-        ulong Length,
-        int MaxBytes,
-        RangeReadMode Mode = RangeReadMode.Exact);
-
-    private sealed record CachedArchiveHeader(PmTilesHeader Header, byte[] InitialChunk);
 }
