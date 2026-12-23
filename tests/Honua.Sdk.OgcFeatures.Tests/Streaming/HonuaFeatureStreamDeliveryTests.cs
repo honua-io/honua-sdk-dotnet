@@ -168,9 +168,9 @@ public sealed class HonuaFeatureStreamDeliveryTests
         {
             if (IsSubscribe(message))
             {
+                EnqueueChanges(self, 1, 1);
                 self.EnqueueText(Heartbeat);
-                self.EnqueueText(Heartbeat);
-                EnqueueChanges(self, 1, 2);
+                EnqueueChanges(self, 2, 1);
             }
         });
         await using var client = CreateClient(() => socket);
@@ -273,6 +273,28 @@ public sealed class HonuaFeatureStreamDeliveryTests
     }
 
     [Fact]
+    public async Task DisposeDuringAHeartbeatRequest_ClosesTheSocketAfterIt()
+    {
+        var pinging = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var socket = new FakeFeatureStreamWebSocket(async (message, _) =>
+        {
+            if (IsPing(message))
+            {
+                pinging.TrySetResult();
+                await Task.Delay(100);
+            }
+        });
+        socket.EnqueueText(ConnectedFrame(cursor: null));
+        var client = CreateClient(() => socket);
+        await client.ConnectAsync(new FeatureStreamConnectRequest());
+        await pinging.Task;
+
+        await client.DisposeAsync();
+
+        Assert.Equal(WebSocketCloseStatus.NormalClosure, socket.CloseStatus);
+    }
+
+    [Fact]
     public async Task OneMissedHeartbeatReply_LeavesTheNextHeartbeatWorking()
     {
         var answersHeartbeats = false;
@@ -371,9 +393,12 @@ public sealed class HonuaFeatureStreamDeliveryTests
             onMessage(message, self);
             return Task.CompletedTask;
         });
-        socket.EnqueueText($$"""{"type":"status","status":"connected","sessionId":"{{Guid.NewGuid()}}","timestamp":"2026-05-01T12:00:00Z","cursor":{{cursor?.ToString(CultureInfo.InvariantCulture) ?? "null"}}}""");
+        socket.EnqueueText(ConnectedFrame(cursor));
         return socket;
     }
+
+    private static string ConnectedFrame(int? cursor)
+        => $$"""{"type":"status","status":"connected","sessionId":"{{Guid.NewGuid()}}","timestamp":"2026-05-01T12:00:00Z","cursor":{{cursor?.ToString(CultureInfo.InvariantCulture) ?? "null"}}}""";
 
     private static HonuaFeatureStreamClient CreateClient(Func<FakeFeatureStreamWebSocket> nextSocket, int reconnectAttempts = 1)
         => new(

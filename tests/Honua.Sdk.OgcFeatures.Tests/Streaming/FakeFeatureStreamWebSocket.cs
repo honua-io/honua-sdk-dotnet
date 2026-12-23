@@ -16,6 +16,7 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
     private WebSocketState _state = WebSocketState.Open;
     private WebSocketCloseStatus? _closeStatus;
     private string? _closeStatusDescription;
+    private int _sendsInFlight;
 
     public FakeFeatureStreamWebSocket(Func<string, FakeFeatureStreamWebSocket, Task>? onClientMessage = null)
     {
@@ -87,6 +88,11 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
 
     public override Task CloseOutputAsync(WebSocketCloseStatus closeStatus, string? statusDescription, CancellationToken cancellationToken)
     {
+        if (Volatile.Read(ref _sendsInFlight) > 0)
+        {
+            throw new InvalidOperationException("There is already one outstanding SendAsync call for this WebSocket.");
+        }
+
         _closeStatus = closeStatus;
         _closeStatusDescription = statusDescription;
         _state = WebSocketState.CloseSent;
@@ -141,7 +147,15 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
         _sentMessages.Enqueue(text);
         if (_onClientMessage is not null)
         {
-            await _onClientMessage(text, this).ConfigureAwait(false);
+            Interlocked.Increment(ref _sendsInFlight);
+            try
+            {
+                await _onClientMessage(text, this).ConfigureAwait(false);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _sendsInFlight);
+            }
         }
     }
 

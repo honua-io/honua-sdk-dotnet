@@ -1,7 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Collections.Concurrent;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 
@@ -10,12 +9,16 @@ namespace Honua.Sdk.OgcFeatures.Streaming;
 // Matches heartbeat replies, which carry no request ID, to the callers waiting for one.
 internal sealed class FeatureStreamHeartbeatRequests(TimeSpan timeout)
 {
-    private readonly ConcurrentQueue<TaskCompletionSource<FeatureStreamHeartbeat>> _waiters = new();
+    private readonly List<TaskCompletionSource<FeatureStreamHeartbeat>> _waiters = [];
 
     public async Task<FeatureStreamHeartbeat> RequestAsync(Func<CancellationToken, Task> sendPing, CancellationToken cancellationToken)
     {
         var waiter = new TaskCompletionSource<FeatureStreamHeartbeat>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _waiters.Enqueue(waiter);
+        lock (_waiters)
+        {
+            _waiters.Add(waiter);
+        }
+
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var giveUp = timeoutCts.Token.Register(() => waiter.TrySetCanceled(CancellationToken.None));
         timeoutCts.CancelAfter(timeout);
@@ -33,23 +36,28 @@ internal sealed class FeatureStreamHeartbeatRequests(TimeSpan timeout)
         }
         finally
         {
-            waiter.TrySetCanceled(CancellationToken.None);
+            lock (_waiters)
+            {
+                _waiters.Remove(waiter);
+            }
         }
     }
 
     // A waiter that already gave up refuses the reply, so it goes to the next one.
     public void Answer(FeatureStreamHeartbeat heartbeat)
     {
-        while (_waiters.TryDequeue(out var waiter) && !waiter.TrySetResult(heartbeat))
+        lock (_waiters)
         {
+            _waiters.RemoveRange(0, _waiters.FindIndex(waiter => waiter.TrySetResult(heartbeat)) + 1);
         }
     }
 
     public void Fail(Exception error)
     {
-        while (_waiters.TryDequeue(out var waiter))
+        lock (_waiters)
         {
-            waiter.TrySetException(error);
+            _waiters.ForEach(waiter => waiter.TrySetException(error));
+            _waiters.Clear();
         }
     }
 }
