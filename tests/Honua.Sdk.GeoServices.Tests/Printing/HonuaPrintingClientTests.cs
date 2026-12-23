@@ -270,6 +270,7 @@ public sealed class HonuaPrintingClientTests
 
         Assert.Null(ex.StatusCode);
         Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
+        Assert.True(ex.WriteMayHaveCommitted);
     }
 
     [Fact]
@@ -289,6 +290,7 @@ public sealed class HonuaPrintingClientTests
 
         Assert.Null(ex.StatusCode);
         Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
+        Assert.True(ex.WriteMayHaveCommitted);
     }
 
     private sealed class SlowStatusHandler : HttpMessageHandler

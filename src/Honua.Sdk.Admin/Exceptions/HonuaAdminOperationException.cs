@@ -61,5 +61,5 @@ public sealed class HonuaAdminOperationException : HonuaHttpException
     internal static HonuaAdminOperationException WaitExpired(string message, Exception innerException) =>
         new(
             $"{message} The server job may still be running.",
-            HonuaHttpFailure.FromClient(HonuaFailureKind.Timeout, "wait_timeout").WithUnknownWriteOutcome() with { InnerException = innerException });
+            HonuaHttpFailure.JobMayStillRun(innerException));
 }

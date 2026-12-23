@@ -149,6 +149,19 @@ public sealed class FormPackageClientTests
     }
 
     [Theory]
+    [InlineData("""{"error":"Form inspection is not published."}""", "Form inspection is not published.")]
+    [InlineData("""{"error":{"code":400,"message":"Invalid request.","details":["CorrelationId: 7","Unknown form."]}}""", "Invalid request: Unknown form.")]
+    public async Task DownloadAsync_carries_the_servers_explanation(string errorBody, string explanation)
+    {
+        using var client = new HttpClient(new StubHandler(errorBody)) { BaseAddress = new Uri("https://server.example") };
+
+        var ex = await Assert.ThrowsAsync<FormPackageException>(
+            () => new FormPackageClient(client).DownloadAsync("svc1", "inspection"));
+
+        Assert.EndsWith(explanation, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("  ")]
     [InlineData(null)]

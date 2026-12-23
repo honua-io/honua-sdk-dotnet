@@ -51,6 +51,9 @@ public sealed record HonuaHttpFailure
         Receipt = HonuaFailureReceiptFactory.FromClientFailure(kind, code),
     };
 
+    internal static HonuaHttpFailure JobMayStillRun(Exception? innerException) =>
+        FromClient(HonuaFailureKind.Timeout, "wait_timeout").WithUnknownWriteOutcome() with { InnerException = innerException };
+
     internal static HonuaHttpFailure FromException(HonuaHttpException exception) => new()
     {
         StatusCode = exception.StatusCode,

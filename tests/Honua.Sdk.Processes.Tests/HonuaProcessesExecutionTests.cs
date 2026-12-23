@@ -360,6 +360,7 @@ public sealed class HonuaProcessesExecutionTests
         Assert.Equal("job-1", exception.JobId);
         Assert.Null(exception.StatusCode);
         Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
+        Assert.True(exception.WriteMayHaveCommitted);
     }
 
     [Theory]

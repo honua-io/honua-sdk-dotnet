@@ -178,16 +178,17 @@ public sealed class FormPackageClient
             using var probe = JsonDocument.Parse(json);
             if (probe.RootElement.ValueKind != JsonValueKind.Object
                 || !probe.RootElement.TryGetProperty("error", out var error)
-                || error.ValueKind != JsonValueKind.Object)
+                || !ServerExplanation.IsError(error))
             {
                 return;
             }
 
-            var message = error.TryGetProperty("message", out var m) ? m.GetString() : null;
-            int? code = error.TryGetProperty("code", out var c) && c.TryGetInt32(out var cv) ? cv : null;
+            var message = ServerExplanation.OfError(error) ?? "unspecified error";
+            int? code = error.ValueKind == JsonValueKind.Object && error.TryGetProperty("code", out var c)
+                && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var cv) ? cv : null;
             var codeSuffix = code is { } k ? $" ({k.ToString(CultureInfo.InvariantCulture)})" : string.Empty;
             throw new FormPackageException(
-                $"The form server returned an error{codeSuffix}: {message ?? "unspecified error"}.",
+                $"The form server returned an error{codeSuffix}: {message.TrimEnd('.')}.",
                 new HonuaHttpFailure
                 {
                     ResponseBody = json,

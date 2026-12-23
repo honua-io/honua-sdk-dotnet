@@ -75,7 +75,7 @@ internal static class PrintingRequestHelpers
     internal static HonuaFeatureServerException WaitExpired(string jobId, Exception? innerException = null)
         => new(
             $"Print job '{jobId}' did not complete within the configured polling budget. The server job may still be running.",
-            HonuaHttpFailure.FromClient(HonuaFailureKind.Timeout, "wait_timeout") with { InnerException = innerException });
+            HonuaHttpFailure.JobMayStillRun(innerException));
 
     internal static void EnsureWithinPollBudget(PrintPollProgress progress, PrintJobPollOptions options)
     {

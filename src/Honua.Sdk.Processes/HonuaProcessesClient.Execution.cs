@@ -229,13 +229,15 @@ public sealed partial class HonuaProcessesClient
         var failure = timedOut && (wait.DeadlinePassed || failed is null)
             ? HonuaHttpFailure.FromClient(HonuaFailureKind.Timeout, "timeout") with { InnerException = exception }
             : HonuaHttpFailure.FromException(failed!);
+        var jobMayRun = timedOut && (wait.Submitted || wait.JobId is not null);
+        var submissionIsUnsettled = wait.Submitted && (wait.JobId is not null || failure.Receipt!.WriteMayHaveCommitted);
         return new HonuaProcessesException(
             DescribeMessage(exception, timedOut, wait),
             failure with
             {
                 Receipt = failure.Receipt! with
                 {
-                    WriteMayHaveCommitted = wait.Submitted && (wait.JobId is not null || timedOut || failure.Receipt.WriteMayHaveCommitted),
+                    WriteMayHaveCommitted = jobMayRun || submissionIsUnsettled,
                 },
             })
         {

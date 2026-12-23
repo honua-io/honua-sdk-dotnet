@@ -201,6 +201,7 @@ public sealed class ReplicaPageExtensionsTests
                     PollingInterval = TimeSpan.FromMilliseconds(15)
                 }));
         Assert.Equal(StatusCode.DeadlineExceeded, timeoutEx.StatusCode);
+        Assert.True(timeoutEx.FailureReceipt!.WriteMayHaveCommitted);
     }
 
     [Fact]
