@@ -18,10 +18,6 @@ env:
   DOTNET_NOLOGO: true
   # Ephemeral image/source/seed digest come from certification/candidate-pins.json.
   # Keep this compatibility diagnostic distinct from installed RC qualification.
-  # Identifiers seeded by honua-server tests/seed/base-schema.sql.
-  EPHEMERAL_SERVICE_NAME: "test_service"
-  EPHEMERAL_LAYER_ID: "0"
-  EPHEMERAL_OGC_COLLECTION_ID: "0"
 
 permissions:
   attestations: read
@@ -109,23 +105,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: staging
-    services:
-      # Only used when mode == 'ephemeral'. Mirrors conformance.yml so both
-      # lanes certify against the same database shape.
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_USER: honua
-          POSTGRES_PASSWORD: honua
-          POSTGRES_DB: honua_test
-          POSTGIS_GDAL_ENABLED_DRIVERS: ENABLE_ALL
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       STAGING_MODE: ${{ needs.staging-preflight.outputs.mode }}
       HONUA_STAGING_BASE_URL: ${{ vars.HONUA_STAGING_BASE_URL }}
@@ -181,110 +160,49 @@ jobs:
             exit 1
           fi
 
-      # Ephemeral mode: seed a database from honua-server's own base schema and
-      # boot the pinned image against it, then point the suite at localhost.
-      # A configured `staging` environment skips all of this.
-      - name: Seed and boot an ephemeral Honua server
+      # Ephemeral mode: verify the pinned image, boot it, and point the suite at
+      # it. A configured `staging` environment skips all of this.
+      - name: Verify the pinned image and retain its identity
         if: ${{ needs.staging-preflight.outputs.mode == 'ephemeral' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PGPASSWORD: honua
         shell: bash
         run: |
           set -euo pipefail
-
-          mkdir -p .staging artifacts/evidence/staging-inputs
+          mkdir -p artifacts/evidence/staging-inputs
           cp certification/candidate-pins.json artifacts/evidence/staging-inputs/candidate-pins.json
           gh attestation verify "oci://${PINNED_SERVER_IMAGE}" \
             --repo honua-io/honua-server \
             --source-digest "${PINNED_SERVER_SOURCE_SHA}" \
             --deny-self-hosted-runners \
             --format json > artifacts/evidence/staging-inputs/server-attestation.json
-          gh api \
-            "repos/honua-io/honua-server/contents/tests/seed/base-schema.sql?ref=${PINNED_SERVER_SOURCE_SHA}" \
-            -H "Accept: application/vnd.github.raw" > .staging/base-schema.sql
-          test -s .staging/base-schema.sql
-          cp .staging/base-schema.sql artifacts/evidence/staging-inputs/base-schema.sql
-          fixture_revision="sha256:$(sha256sum .staging/base-schema.sql | cut -d' ' -f1)"
-          if [[ "${fixture_revision}" != "${PINNED_SERVER_FIXTURE_REVISION}" ]]; then
-            echo "::error::Staging seed digest does not match the immutable candidate pin."
-            exit 1
-          fi
-          # Modern server images own schema migrations. Apply only extensions
-          # before readiness; loading fixture tables first prevents migration.
-          psql -h localhost -U honua -d honua_test -v ON_ERROR_STOP=1 \
-            -c "CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS postgis_raster;"
 
-          # Two plaintext endpoints, and the gRPC one has to be its own.
-          # Kestrel's Http1AndHttp2 negotiates via ALPN, which requires TLS, so
-          # on a plaintext port it serves HTTP/1.1 and a gRPC call fails with
-          # HTTP_1_1_REQUIRED. h2c therefore needs a dedicated Http2 endpoint,
-          # which 8081 is - and the suite has to be pointed at it, which is what
-          # HONUA_STAGING_GRPC_BASE_URL below does. An external deployment needs
-          # no such split: TLS at the ingress lets ALPN carry gRPC on the same
-          # origin, so that variable stays unset there and defaults to the base.
-          key="$(head -c 32 /dev/urandom | base64)"
-          salt="$(head -c 16 /dev/urandom | base64)"
-          docker run -d --name honua-staging --network host \
-            -e ASPNETCORE_ENVIRONMENT=Development \
-            -e ConnectionStrings__DefaultConnection="Host=localhost;Database=honua_test;Username=honua;Password=honua" \
-            -e Security__ConnectionEncryption__MasterKey="${key}" \
-            -e Security__ConnectionEncryption__Salt="${salt}" \
-            -e HONUA_ADMIN_PASSWORD="ci-admin-password" \
-            -e Kestrel__Endpoints__Http__Url="http://+:8080" \
-            -e Kestrel__Endpoints__Http__Protocols="Http1" \
-            -e Kestrel__Endpoints__Grpc__Url="http://+:8081" \
-            -e Kestrel__Endpoints__Grpc__Protocols="Http2" \
-            "${PINNED_SERVER_IMAGE}"
+      - name: Start an ephemeral Honua server
+        id: server
+        if: ${{ needs.staging-preflight.outputs.mode == 'ephemeral' }}
+        uses: ./.github/actions/start-honua-server
 
-          code=""
-          for i in $(seq 1 60); do
-            code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/healthz/ready || true)"
-            [ "$code" = "200" ] && { echo "ready after $((i*3))s"; break; }
-            sleep 3
-          done
-          if [ "${code}" != "200" ]; then
-            echo "::error::ephemeral honua-server did not become ready"
-            docker logs honua-staging || true
-            exit 1
-          fi
-
-          psql -h localhost -U honua -d honua_test -v ON_ERROR_STOP=1 -f .staging/base-schema.sql
-
-          # Read the WFS type name off the running server rather than pinning a
-          # literal, so a seed change cannot leave the gate asserting a name that
-          # no longer exists.
-          #
-          # WFS is served at the ROOT `/wfs`, not under
-          # `/ogc/services/{serviceId}/`. WMS, WMTS and WCS are service-scoped;
-          # WFS is not, and asking for the scoped path returns 404 -- which
-          # `curl -sf` reports as exit 22 with no body, so the failure reads as
-          # "the server is broken" rather than "that route does not exist".
-          # See honua-server docs/reference/protocols/wms-wfs-wcs-wmts.md.
-          caps="$(curl -sf "http://localhost:8080/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities")"
-          typename="$(printf '%s' "$caps" | grep -oPm1 '(?<=<wfs:Name>)[^<]+' || true)"
-          if [ -z "$typename" ]; then
-            typename="$(printf '%s' "$caps" | grep -oPm1 '(?<=<Name>)[^<]+' || true)"
-          fi
-          if [ -z "$typename" ]; then
-            status="$(curl -s -o /dev/null -w '%{http_code}'               "http://localhost:8080/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities" || true)"
-            echo "::error::could not read a WFS type name from GetCapabilities (HTTP ${status})"
-            printf '%s' "$caps" | head -c 2000
-            exit 1
-          fi
-          echo "resolved WFS type name: ${typename}"
-
+      - name: Point the staging suite at the ephemeral server
+        if: ${{ needs.staging-preflight.outputs.mode == 'ephemeral' }}
+        env:
+          SERVER_IMAGE: ${{ steps.server.outputs.server-image }}
+          SEED_REF: ${{ steps.server.outputs.seed-ref }}
+          FIXTURE_REVISION: ${{ steps.server.outputs.fixture-revision }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "${RUNNER_TEMP}/honua-test-server/tests/seed/base-schema.sql" artifacts/evidence/staging-inputs/base-schema.sql
           {
-            echo "HONUA_STAGING_BASE_URL=http://localhost:8080"
-            echo "HONUA_STAGING_GRPC_BASE_URL=http://localhost:8081"
-            echo "HONUA_STAGING_API_KEY=ci-admin-password"
-            echo "HONUA_STAGING_SERVICE_NAME=${EPHEMERAL_SERVICE_NAME}"
-            echo "HONUA_STAGING_LAYER_ID=${EPHEMERAL_LAYER_ID}"
-            echo "HONUA_STAGING_OGC_COLLECTION_ID=${EPHEMERAL_OGC_COLLECTION_ID}"
-            echo "HONUA_STAGING_WFS_TYPENAME=${typename}"
-            echo "HONUA_STAGING_SERVER_COMMIT=${PINNED_SERVER_SOURCE_SHA}"
-            echo "HONUA_STAGING_SERVER_IMAGE=${PINNED_SERVER_IMAGE}"
-            echo "HONUA_STAGING_SEED_PROFILE=base-schema@${PINNED_SERVER_SOURCE_SHA};${PINNED_SERVER_FIXTURE_REVISION}"
+            echo "HONUA_STAGING_BASE_URL=${HONUA_PROTOCOL_EXTERNAL_BASE_URL}"
+            echo "HONUA_STAGING_GRPC_BASE_URL=${HONUA_PROTOCOL_GRPC_BASE_URL}"
+            echo "HONUA_STAGING_API_KEY=${HONUA_PROTOCOL_API_KEY}"
+            echo "HONUA_STAGING_SERVICE_NAME=${HONUA_PROTOCOL_SERVICE_NAME}"
+            echo "HONUA_STAGING_LAYER_ID=${HONUA_PROTOCOL_LAYER_ID}"
+            echo "HONUA_STAGING_OGC_COLLECTION_ID=${HONUA_PROTOCOL_OGC_COLLECTION_ID}"
+            echo "HONUA_STAGING_WFS_TYPENAME=${HONUA_PROTOCOL_WFS_TYPENAME}"
+            echo "HONUA_STAGING_SERVER_COMMIT=${SEED_REF}"
+            echo "HONUA_STAGING_SERVER_IMAGE=${SERVER_IMAGE}"
+            echo "HONUA_STAGING_SEED_PROFILE=base-schema@${SEED_REF};${FIXTURE_REVISION}"
           } >> "${GITHUB_ENV}"
 
       - name: Configure GitHub Packages
@@ -304,11 +222,10 @@ jobs:
             --results-directory "${TEST_RESULTS_DIR}"
 
       - name: Stop the ephemeral server
-        if: ${{ always() && needs.staging-preflight.outputs.mode == 'ephemeral' }}
-        shell: bash
-        run: |
-          docker logs honua-staging > "${TEST_RESULTS_DIR:-.}/honua-staging.log" 2>&1 || true
-          docker rm -f honua-staging || true
+        if: ${{ always() && steps.server.outcome != 'skipped' }}
+        uses: ./.github/actions/stop-honua-server
+        with:
+          artifact-name: ${{ github.event.repository.name }}-staging-integration-${{ github.run_id }}-server-logs
 
       - name: Write staging summary
         if: always()

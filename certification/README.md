@@ -94,7 +94,8 @@ so external drift does not fail unrelated PRs.
    - Fixture: `gh api "repos/honua-io/honua-server/contents/tests/seed/base-schema.sql?ref=<sha>" -H "Accept: application/vnd.github.raw" | sha256sum`.
    - Cut: `protocolCertification.candidateCutAt` in the honua-release manifest, when the
      server pin is the manifest snapshot. `--follow-manifest` copies it with that snapshot.
-2. Edit `certification/candidate-pins.json`. Change only the fields that moved.
+2. Edit `certification/candidate-pins.json`. Change only the fields that moved. When the
+   server moved, update the table in `conformance/PINS.md` too.
 3. Run `--check` until it exits 0, and run
    `python3 -m unittest discover -s scripts/tests -p 'test_*.py'`.
 4. Open a pull request. Changing the pin file runs `certify`, including `--check`.

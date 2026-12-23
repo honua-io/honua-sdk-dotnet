@@ -1,9 +1,9 @@
 # Protocol Integration Tests
 
-`tests/Honua.Sdk.ProtocolIntegration.Tests` is the SDK-side Testcontainers
-integration suite for real Honua Server protocol coverage. It is skipped by
-default and becomes active only when explicitly configured with a server image
-or an external test server URL.
+`tests/Honua.Sdk.ProtocolIntegration.Tests` is the SDK-side integration suite
+for real Honua Server protocol coverage. Every pull request builds it from
+source and runs all of it against the pinned server. Locally it is skipped until
+a server image or an external test server URL is configured.
 
 This suite complements, rather than replaces:
 
@@ -13,6 +13,19 @@ This suite complements, rather than replaces:
 - server-side fixture tests in `honua-server`.
 
 ## Local Configuration
+
+Start the pinned, seeded server that CI uses, then run the suite against it. The
+start command needs Docker and Python 3:
+
+```bash
+python3 scripts/honua_test_server.py start --work-dir artifacts/honua --env-file artifacts/honua.env
+while IFS='=' read -r name value; do export "$name=$value"; done < artifacts/honua.env
+export HONUA_PROTOCOL_INTEGRATION=true HONUA_PROTOCOL_DESTRUCTIVE=true
+
+dotnet test tests/Honua.Sdk.ProtocolIntegration.Tests/Honua.Sdk.ProtocolIntegration.Tests.csproj \
+  --configuration Release --filter Category=ProtocolIntegration
+python3 scripts/honua_test_server.py stop --log-dir artifacts/honua-logs
+```
 
 Run against a Testcontainers-managed Honua Server image:
 
@@ -71,17 +84,12 @@ Destructive/write tests require:
 
 ## CI Lane
 
-Keep protocol integration CI opt-in until the Honua Server image and fixture
-contract are stable enough to make it a required check. A workflow should be
-`workflow_dispatch` only, accept either a server image or external URL, forward
-the `HONUA_PROTOCOL_*` variables and secrets listed above, and run:
-
-```bash
-dotnet test tests/Honua.Sdk.ProtocolIntegration.Tests/Honua.Sdk.ProtocolIntegration.Tests.csproj \
-  --configuration Release \
-  /p:TreatWarningsAsErrors=true \
-  /p:EnforceCodeStyleInBuild=true
-```
+The `Contract Conformance (pinned)` job in `.github/workflows/conformance.yml`
+runs on every pull request, whatever it changes. It starts one server through
+`.github/actions/start-honua-server`, runs the live conformance reads and every
+test in this suite against it, and fails when a test fails or fewer than 43
+protocol tests are executed. The action reads the WFS type name from the
+server's capabilities document.
 
 With no image or URL, all protocol integration facts are skipped with a clear
 reason.
@@ -128,14 +136,14 @@ The eventual server seed should expose:
 - routing fixture metadata if NAServer coverage is expected locally;
 - realtime stream fixture after server transport lands.
 
-Until those server prerequisites are all available, the suite is intentionally
-useful as a scaffold and opt-in smoke lane rather than a PR-blocking gate.
+The realtime and portal checks are skipped until the pinned server's seed
+provides those fixtures.
 
 ## Contract Conformance Gate
 
 `tests/Honua.Sdk.Conformance.Tests` is a PR-blocking gate
 (`.github/workflows/conformance.yml`) that runs the **shared `geospatial-grpc`
-conformance fixtures** against a **pinned `honua-server:nightly`** image and
+conformance fixtures** against the same **pinned `honua-server`** image and
 fails on contract drift. It is the `honua-sdk-dotnet` child (#181) of the
 Compatibility Train epic (`geospatial-grpc#18`), and the SDK-side answer to
 `honua-server#1238`. See [`conformance/README.md`](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/conformance/README.md) and
@@ -175,7 +183,5 @@ its `knownGap` marker so the assertion becomes a required check.
 
 ### Recorded pins
 
-- Fixtures: `1.0.0` (`conformance/FIXTURE_VERSION` = `Geospatial.Grpc`
-  pin).
-- Server image: `ghcr.io/honua-io/honua-server@sha256:d7a45c871bf318b4882ec8e1c32004803e6d0210246be30120751f05dee1a14d`
-  (`rc-cert-e3ab87c-e3ab87c`, dated `20260821`).
+[`conformance/PINS.md`](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/conformance/PINS.md)
+records the fixture version and the server image.

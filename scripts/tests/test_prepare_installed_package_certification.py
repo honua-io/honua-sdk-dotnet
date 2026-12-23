@@ -206,14 +206,25 @@ class InstalledPackageCertificationTests(unittest.TestCase):
         self.assertEqual(config.count("<add key="), 1)
         self.assertNotIn("nuget.pkg.github.com", config)
 
-    def test_consumer_defines_pre_6_0_constant_only_for_pre_6_pins(self):
-        pre_6 = self._pins(sdkPackageVersion="2.2.0")
-        v6 = self._pins(sdkPackageVersion="6.0.0")
-        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
-            pre_6_project = MODULE._write_consumer(Path(d1), pre_6).read_text(encoding="utf-8")
-            v6_project = MODULE._write_consumer(Path(d2), v6).read_text(encoding="utf-8")
-        self.assertIn("HONUA_SDK_PRE_6_0", pre_6_project)
-        self.assertNotIn("HONUA_SDK_PRE_6_0", v6_project)
+    def test_package_older_than_the_query_api_is_refused_before_restore(self):
+        older = self._pins(sdkPackageVersion="5.9.9")
+        with tempfile.TemporaryDirectory() as directory:
+            consumer = Path(directory) / "consumer"
+            with self.assertRaisesRegex(ValueError, "5.9.9 predates the query API .* 6.0.0 or later"):
+                MODULE.prepare(self._identity(tier="nightly", output=consumer), older)
+            self.assertFalse(consumer.exists())
+        MODULE.require_certifiable_package(self._pins(sdkPackageVersion="6.0.0"))
+
+    def test_following_a_server_pin_updates_the_pin_documentation(self):
+        moved = self._pins(serverImageDigest="sha256:" + "a" * 64, serverSourceSha="b" * 40)
+        with tempfile.TemporaryDirectory() as directory:
+            documentation = Path(directory) / "PINS.md"
+            documentation.write_text(MODULE.PIN_DOCUMENTATION.read_text(encoding="utf-8"), encoding="utf-8")
+            MODULE.update_pin_documentation(documentation, PINS, moved)
+            text = documentation.read_text(encoding="utf-8")
+        for field in ("serverImageDigest", "serverSourceSha"):
+            self.assertIn(moved[field], text)
+            self.assertNotIn(PINS[field], text)
 
     def test_installed_package_bytes_must_match_the_pinned_sha512(self):
         pins, sources = self._consistent()
@@ -425,15 +436,16 @@ class InstalledPackageCertificationTests(unittest.TestCase):
             workflow.index("Resolve certification tier"),
             workflow.index("Verify candidate pins against nuget.org and honua-release"),
         )
-        self.assertIn("schedule) tier=nightly ;;", workflow)
+        self.assertIn("pull_request) tier=pr ;;", workflow)
         self.assertIn("TIER: ${{ steps.tier.outputs.tier }}", workflow)
         emit = workflow.split("Emit and enforce normalized certification evidence", 1)[1]
-        self.assertIn("schedule) tier=nightly ;;", emit)
+        self.assertIn("pull_request) tier=pr ;;", emit)
         self.assertIn('--tier "${tier}"', emit)
         follow = (MODULE.ROOT / ".github/workflows/certification-pin-follow.yml").read_text(encoding="utf-8")
         self.assertIn("schedule:", follow)
         self.assertIn("workflow_dispatch:", follow)
         self.assertIn("--follow-manifest", follow)
+        self.assertIn("git add certification/candidate-pins.json conformance/PINS.md", follow)
         self.assertIn("--check", follow)
         self.assertIn("chore/certification-pin-follow", follow)
         self.assertIn('--ref "${branch}"', follow)
