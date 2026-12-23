@@ -21,6 +21,11 @@ public sealed partial class HonuaOgcFeaturesClient
         string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collectionId);
+        if (query?.Ids is { Count: 0 })
+        {
+            return NoItems();
+        }
+
         var (page, _) = await FetchItemsPageAsync(CreateItemsUri(collectionId, query), cancellationToken).ConfigureAwait(false);
         return page;
     }
@@ -42,6 +47,10 @@ public sealed partial class HonuaOgcFeaturesClient
         string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collectionId);
+        if (query?.Ids is { Count: 0 })
+        {
+            return new[] { NoItems() }.ToAsyncEnumerable();
+        }
 
         return LinkPager.ReadPagesAsync(
             CreateItemsUri(collectionId, query),
@@ -49,6 +58,8 @@ public sealed partial class HonuaOgcFeaturesClient
             query?.MaxPages,
             cancellationToken);
     }
+
+    private static OgcFeatureCollection NoItems() => new() { Features = [], NumberMatched = 0, NumberReturned = 0 };
 
     private async Task<LinkedPage<OgcFeatureCollection, Uri>> ReadLinkedItemsPageAsync(
         Uri requestUri, int firstRow, CancellationToken cancellationToken)
@@ -115,7 +126,17 @@ public sealed partial class HonuaOgcFeaturesClient
     }
 
     private Uri CreateItemsUri(string collectionId, OgcItemsParams? query)
-        => CreateRequestUri($"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}");
+    {
+        if (query?.Ids is { Count: 0 })
+        {
+            throw new ArgumentException(
+                "An empty Ids list selects no features, so there is nothing to request. Leave Ids null to read every feature.",
+                nameof(query));
+        }
+
+        var items = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items";
+        return CreateRequestUri(items + BuildQueryString(query));
+    }
 
     private async Task<(OgcFeatureCollection Page, Uri EffectiveUri)> FetchItemsPageAsync(
         Uri requestUri, CancellationToken cancellationToken)

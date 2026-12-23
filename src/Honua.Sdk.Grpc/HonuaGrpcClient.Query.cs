@@ -150,7 +150,7 @@ public sealed partial class HonuaGrpcClient
 
         if (request.FeatureIds is not { Count: > 0 })
         {
-            return null;
+            return request.SelectsNoRows() ? [] : null;
         }
 
         var objectIds = new List<long>(request.FeatureIds.Count);

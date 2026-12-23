@@ -120,6 +120,10 @@ On `SourceQuery` and `FeatureQueryRequest`, for every protocol:
 - `MaxPages` stops after that many pages. Without it, paging has no page limit.
   When more rows remain, the last page reports `HasMoreResults`.
 
+An empty `Ids` or `FeatureIds` list selects no rows. Leave both null to read every
+row. The same holds for the native ID lists of the FeatureServer, gRPC and OGC API
+Features clients.
+
 `GetItemsPagesAsync`, `GetFeaturePagesAsync` and the native `QueryPagesAsync`
 also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameters
 are page sizes, as the protocols define them.

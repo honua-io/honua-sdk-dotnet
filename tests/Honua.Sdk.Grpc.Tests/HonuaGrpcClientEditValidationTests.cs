@@ -25,6 +25,21 @@ public sealed class HonuaGrpcClientEditValidationTests
     [Theory]
     [InlineData(null)]
     [InlineData("replay-key")]
+    public async Task ApplyEditsAsync_NoEdits_ThrowsBeforeRpc(string? replayKey)
+    {
+        var mockClient = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        var client = new HonuaGrpcClient(mockClient.Object);
+        var request = new FeatureEditRequest { Source = new FeatureSource { ServiceId = "parks", LayerId = 2 }, DeleteObjectIds = [] };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => replayKey is null
+            ? client.ApplyEditsAsync(request)
+            : client.ApplyIdempotentEditsAsync(request, replayKey));
+        mockClient.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("replay-key")]
     public async Task ApplyEditsAsync_ValidateOnly_RejectsBeforeRpc(string? replayKey)
     {
         var mockClient = new Mock<Proto.FeatureService.FeatureServiceClient>();

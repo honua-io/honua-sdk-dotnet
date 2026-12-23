@@ -15,6 +15,7 @@ public sealed partial class HonuaGrpcClient
         Models.ApplyEditsRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        EnsureHasEdits(request);
         var layerRequest = await ToLayerSpatialReferenceAsync(request, cancellationToken).ConfigureAwait(false);
         var protoRequest = ProtoAdapter.ToProtoApplyEditsRequest(layerRequest);
         return await ExecuteUnaryAsync(
@@ -23,6 +24,14 @@ public sealed partial class HonuaGrpcClient
                 (metadata, deadline, token) => _client.ApplyEditsAsync(protoRequest, metadata, deadline, token),
                 ProtoAdapter.FromProtoApplyEditsResponse),
             cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void EnsureHasEdits(Models.ApplyEditsRequest request)
+    {
+        if (request is { Adds: not { Count: > 0 }, Updates: not { Count: > 0 }, Deletes: not { Count: > 0 } })
+        {
+            throw new ArgumentException("At least one add, update, or delete edit is required.", nameof(request));
+        }
     }
 
     /// <summary>Applies provider-neutral feature edits over gRPC.</summary>

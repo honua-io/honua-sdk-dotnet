@@ -45,7 +45,7 @@ public sealed record OgcItemsParams
     /// <summary>CRS for the filter geometry.</summary>
     public string? FilterCrs { get; init; }
 
-    /// <summary>Specific feature IDs to return.</summary>
+    /// <summary>Specific feature IDs to return. An empty list selects no features.</summary>
     public IReadOnlyList<string>? Ids { get; init; }
 
     /// <summary>Comma-separated list of properties to return (projection).</summary>
