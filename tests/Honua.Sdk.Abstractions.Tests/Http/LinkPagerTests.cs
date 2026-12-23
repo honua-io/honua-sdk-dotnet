@@ -40,6 +40,7 @@ public sealed class LinkPagerTests
             : new(page, lastPageRows, "1") { ExpectedRows = 2 }));
 
     [Theory]
+    [InlineData(0, 1)]
     [InlineData(2, 2)]
     [InlineData(3, 3)]
     [InlineData(4, 3)]

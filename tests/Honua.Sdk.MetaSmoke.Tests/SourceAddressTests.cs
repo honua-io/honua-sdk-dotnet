@@ -25,6 +25,7 @@ public sealed class SourceAddressTests
     [InlineData(FeatureProtocolIds.OgcFeatures, "//other.test/gis/" + Collection)]
     [InlineData(FeatureProtocolIds.Wfs, "https://other.test/gis/wfs")]
     [InlineData(FeatureProtocolIds.Wfs, "https://honua.test/gis/wfs-archive")]
+    [InlineData(FeatureProtocolIds.Wfs, "https://honua.test/gis/wfs/other")]
     [InlineData(FeatureProtocolIds.Grpc, "https://other.test/gis")]
     public void FromDescriptor_AddressOfAnotherServer_Throws(string protocol, string address)
     {

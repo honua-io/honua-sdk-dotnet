@@ -53,6 +53,7 @@ public sealed class GetFeaturesTests
     [InlineData("https://honua.test", "/wfs")]
     [InlineData("https://honua.test/gis", "/gis/wfs")]
     [InlineData("https://honua.test/gis/", "/gis/wfs")]
+    [InlineData("https://honua.test//other.test/gis", "/other.test/gis/wfs")]
     public async Task EveryRequest_KeepsTheBasePathOfTheAddress(string address, string expectedPath)
     {
         var paths = new List<string>();

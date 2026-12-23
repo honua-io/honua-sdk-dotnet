@@ -18,7 +18,7 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
         [FeatureProtocolIds.Grpc] = (nameof(IHonuaGrpcClient), string.Empty),
         [FeatureProtocolIds.GeoServicesFeatureService] = (nameof(IHonuaFeatureServerClient), "rest/services/"),
         [FeatureProtocolIds.OgcFeatures] = (nameof(IHonuaOgcFeaturesClient), "ogc/features/"),
-        [FeatureProtocolIds.Wfs] = (nameof(IHonuaWfsClient), "wfs/"),
+        [FeatureProtocolIds.Wfs] = (nameof(IHonuaWfsClient), "wfs"),
     };
 
     private readonly IServiceProvider _serviceProvider =
@@ -78,7 +78,7 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
         }
 
         var root = configuredAddress.GetLeftPart(UriPartial.Path).TrimEnd('/');
-        if (!IsUnder($"{root}/{endpoint.Path}", sourceUrl))
+        if (!IsServedBy($"{root}/{endpoint.Path}", sourceUrl))
         {
             throw new HonuaConfigurationException(
                 $"Source '{descriptor.Id}' is at '{sourceUrl.GetLeftPart(UriPartial.Path)}', but the {descriptor.CanonicalProtocol} client " +
@@ -95,8 +95,14 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
                 : null;
     }
 
-    private static bool IsUnder(string endpointUrl, Uri sourceUrl)
-        => $"{sourceUrl.GetLeftPart(UriPartial.Path).TrimEnd('/')}/".StartsWith(endpointUrl, StringComparison.OrdinalIgnoreCase);
+    // An endpoint without a trailing slash is one address; the others hold their sources below them.
+    private static bool IsServedBy(string endpointUrl, Uri sourceUrl)
+    {
+        var sourcePath = sourceUrl.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        return endpointUrl[^1] == '/'
+            ? $"{sourcePath}/".StartsWith(endpointUrl, StringComparison.OrdinalIgnoreCase)
+            : sourcePath.Equals(endpointUrl, StringComparison.OrdinalIgnoreCase);
+    }
 
     private Uri? ConfiguredAddress(string clientKey)
         => _serviceProvider.GetServices<HonuaClientOrigin>()

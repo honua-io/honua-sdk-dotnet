@@ -30,7 +30,7 @@ internal static class LinkPager
 
             yield return page.Page;
 
-            if (page.CreateNextRequest is null || pageNumber == maxPages)
+            if (page.CreateNextRequest is null || pageNumber >= maxPages)
             {
                 yield break;
             }

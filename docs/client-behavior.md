@@ -160,7 +160,8 @@ even when callers select fewer fields. The source returns only the IDs.
 
 For gRPC feature queries, omit `Limit` to read all matches. A `Limit` above 2,000
 is counted by the client and not sent, because Honua Server rejects a limit above
-its maximum record count with `InvalidArgument`. For a server with a lower
+its maximum record count with `InvalidArgument`. Paged reads ask for one row more
+than `Limit`, so they also count a `Limit` of exactly 2,000. For a server with a lower
 maximum, set `PageSize` to that maximum and read pages: a `Limit` that is not
 below `PageSize` is then also counted by the client.
 

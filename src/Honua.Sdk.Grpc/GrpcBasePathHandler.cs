@@ -8,8 +8,9 @@ internal sealed class GrpcBasePathHandler(string basePath) : DelegatingHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var methodUri = request.RequestUri!;
-        request.RequestUri = new Uri(methodUri, basePath + methodUri.AbsolutePath);
+        var address = new UriBuilder(request.RequestUri!);
+        address.Path = basePath + address.Path;
+        request.RequestUri = address.Uri;
         return base.SendAsync(request, cancellationToken);
     }
 }

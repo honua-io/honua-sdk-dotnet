@@ -18,6 +18,7 @@ public sealed class HonuaODataBasePathTests
     [InlineData("https://honua.test/", "/odata")]
     [InlineData("https://honua.test/gis", "/gis/odata")]
     [InlineData("https://honua.test/gis/", "/gis/odata")]
+    [InlineData("https://honua.test//other.test/gis", "/other.test/gis/odata")]
     public async Task EveryRequest_KeepsTheBasePathOfTheAddress(string address, string serviceRoot)
     {
         var paths = await SentPathsAsync(address, async client =>

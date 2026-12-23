@@ -15,6 +15,7 @@ public sealed class GrpcBasePathTests
     [InlineData("https://honua.test/gis", "/gis" + QueryFeatures)]
     [InlineData("https://honua.test/gis/", "/gis" + QueryFeatures)]
     [InlineData("http://honua.test/a/b", "/a/b" + QueryFeatures)]
+    [InlineData("https://honua.test//other.test/gis", "//other.test/gis" + QueryFeatures)]
     public async Task QueryFeaturesAsync_KeepsTheBasePathOfTheAddress(string address, string expectedPath)
     {
         using var handler = new PathRecorder();
