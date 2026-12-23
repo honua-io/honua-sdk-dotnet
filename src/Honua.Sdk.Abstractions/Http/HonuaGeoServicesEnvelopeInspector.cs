@@ -4,13 +4,12 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Honua.Sdk.Abstractions.Http;
 
 internal sealed record GeoServicesEnvelope(int Code, bool? Retryable, TimeSpan? RetryAfter);
 
-internal static partial class HonuaGeoServicesEnvelopeInspector
+internal static class HonuaGeoServicesEnvelopeInspector
 {
     private const int PrefixProbeBytes = 128;
     private const int MaxEnvelopeBytes = 64 * 1024;
@@ -157,10 +156,29 @@ internal static partial class HonuaGeoServicesEnvelopeInspector
     }
 
     private static bool LooksLikeErrorDocumentPrefix(byte[] bytes)
-        => LooksLikeJsonObjectPrefix(bytes) && !FeatureType().IsMatch(Encoding.UTF8.GetString(bytes));
+        => LooksLikeJsonObjectPrefix(bytes) && !IsFeatureDocument(bytes.AsSpan(SkipBom(bytes)));
 
-    [GeneratedRegex("\"type\"\\s*:\\s*\"Feature(Collection)?\"", RegexOptions.CultureInvariant)]
-    private static partial Regex FeatureType();
+    private static bool IsFeatureDocument(ReadOnlySpan<byte> prefix)
+    {
+        var reader = new Utf8JsonReader(prefix, isFinalBlock: false, state: default);
+        try
+        {
+            while (reader.Read())
+            {
+                if (reader.CurrentDepth == 1 && reader.TokenType == JsonTokenType.PropertyName && reader.ValueTextEquals("type"u8))
+                {
+                    return reader.Read() && reader.TokenType == JsonTokenType.String
+                        && (reader.ValueTextEquals("Feature"u8) || reader.ValueTextEquals("FeatureCollection"u8));
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        return false;
+    }
 
     private static bool LooksLikeJsonObjectPrefix(byte[] bytes)
     {
