@@ -1,0 +1,105 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.Extensions;
+using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.Tests.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Honua.Sdk.GeoServices.Tests.FeatureServer;
+
+public sealed class HonuaFeatureServerClientIdempotentEditTests
+{
+    private const string Receipt = """{"addResults":[{"objectId":42,"success":true}],"updateResults":[],"deleteResults":[]}""";
+
+    [Fact]
+    public async Task ApplyIdempotentEditsAsync_ReplyIsLost_SendsTheSameKeyAgain()
+    {
+        var keys = new List<string>();
+        await using var services = ServicesAnswering(request =>
+        {
+            keys.Add(Assert.Single(request.Headers.GetValues("Idempotency-Key")));
+            return keys.Count == 1
+                ? throw new HttpRequestException(HttpRequestError.ResponseEnded, "The reply was lost.")
+                : TestHelpers.CreateRawJsonResponse(Receipt);
+        });
+
+        var response = await KeyedClient(services).ApplyIdempotentEditsAsync(Add(), "edit-1");
+
+        Assert.True(response.Succeeded);
+        Assert.Equal(["edit-1", "edit-1"], keys);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_ReplyIsLost_SendsNoKeyAndDoesNotSendAgain()
+    {
+        var requests = 0;
+        await using var services = ServicesAnswering(request =>
+        {
+            requests++;
+            Assert.False(request.Headers.Contains("Idempotency-Key"));
+            throw new HttpRequestException(HttpRequestError.ResponseEnded, "The reply was lost.");
+        });
+
+        await Assert.ThrowsAnyAsync<Exception>(
+            () => services.GetRequiredService<HonuaFeatureServerClient>().ApplyEditsAsync(Add()));
+
+        Assert.Equal(1, requests);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict)]
+    [InlineData(HttpStatusCode.OK)]
+    public async Task ApplyIdempotentEditsAsync_FirstRequestIsStillRunning_WaitsForItsReceipt(HttpStatusCode status)
+    {
+        var requests = 0;
+        await using var services = ServicesAnswering(_ =>
+        {
+            requests++;
+            if (requests > 1)
+            {
+                return TestHelpers.CreateRawJsonResponse(Receipt);
+            }
+
+            var stillRunning = TestHelpers.CreateRawJsonResponse("""{"error":{"code":409,"message":"Conflict"}}""");
+            stillRunning.StatusCode = status;
+            return stillRunning;
+        });
+
+        var response = await KeyedClient(services).ApplyIdempotentEditsAsync(Add(), "edit-1");
+
+        Assert.Equal(42, Assert.Single(response.AddResults).ObjectId);
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public async Task ApplyIdempotentEditsAsync_BlankKey_ThrowsBeforeSending()
+    {
+        await using var services = ServicesAnswering(_ => throw new InvalidOperationException("Unexpected HTTP request."));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => KeyedClient(services).ApplyIdempotentEditsAsync(Add(), " "));
+    }
+
+    private static FeatureEditRequest Add() => new()
+    {
+        Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+        Adds = [new FeatureEditFeature()],
+    };
+
+    private static IHonuaIdempotentFeatureEditClient KeyedClient(ServiceProvider services)
+        => Assert.IsAssignableFrom<IHonuaIdempotentFeatureEditClient>(services.GetRequiredService<HonuaFeatureServerClient>());
+
+    private static ServiceProvider ServicesAnswering(Func<HttpRequestMessage, HttpResponseMessage> respond)
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaFeatureServer(options =>
+        {
+            options.BaseAddress = new Uri("https://honua.example/");
+            options.EnableRetry = true;
+            options.PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler(request => Task.FromResult(respond(request)));
+        });
+        return services.BuildServiceProvider();
+    }
+}

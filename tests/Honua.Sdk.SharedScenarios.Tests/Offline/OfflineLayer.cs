@@ -9,6 +9,9 @@ internal sealed record OfflineSettings
 {
     public string EditTransport { get; init; } = FeatureProtocolIds.GeoServicesFeatureService;
 
+    /// <summary>False when the application registers an edit client that has no call with an idempotency key.</summary>
+    public bool SendsIdempotencyKeys { get; init; } = true;
+
     public int? PageSize { get; init; }
 
     public OfflineSyncEngineOptions Engine { get; init; } = new() { RetryDelay = TimeSpan.Zero };
@@ -110,6 +113,8 @@ internal sealed class OfflineLayer(ClientSet clients, int layer, OfflineSettings
 
     private OfflineSyncEngine Engine(OfflineSyncEngineOptions options) => new(
         [clients.FeatureServer, clients.Grpc],
-        [clients.FeatureServer, clients.Grpc],
+        settings.SendsIdempotencyKeys
+            ? [clients.FeatureServer, clients.Grpc]
+            : [new UnkeyedEditClient(clients.FeatureServer), new UnkeyedEditClient(clients.Grpc)],
         new OfflineSyncStores(Local, Queue, Local) { ConflictStore = Queue, Options = options });
 }

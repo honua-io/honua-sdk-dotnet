@@ -150,7 +150,7 @@ public sealed partial class OfflineSyncEngine
 
         if (upload.Outcome == UploadEvaluationOutcome.RequiresReview)
         {
-            return await RecordConflictAsync(operation, upload, cancellationToken).ConfigureAwait(false);
+            return await RecordConflictAsync(operation, upload).ConfigureAwait(false);
         }
 
         if (upload.Outcome == UploadEvaluationOutcome.Conflict)
@@ -195,11 +195,11 @@ public sealed partial class OfflineSyncEngine
         {
             response = await ApplyProviderEditsAsync(upload, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && !IsUnkeyedAdd(upload))
         {
             throw;
         }
-        catch (HonuaException ex) when (IsConflict(ex))
+        catch (HonuaException ex) when (IsConflict(ex) && !IsKeyedAdd(upload))
         {
             return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
         }
@@ -207,7 +207,11 @@ public sealed partial class OfflineSyncEngine
         {
             return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
-        catch (Exception ex) when (IsRetryableSyncException(ex))
+        catch (Exception ex) when (IsUnkeyedAdd(upload) && IsRetryableSyncException(ex) && !EditDelivery.WasNotApplied(ex))
+        {
+            return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
+        }
+        catch (Exception ex) when (IsRetryableSyncException(ex) || (IsKeyedAdd(upload) && ex is HonuaException answered && IsConflict(answered)))
         {
             LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
             return UploadEvaluation.Retryable(FormatException(ex), null);
@@ -271,10 +275,17 @@ public sealed partial class OfflineSyncEngine
     private static UploadEvaluation IncompleteReceipt(EditUpload upload, FeatureEditError? error)
     {
         const string reason = "provider did not return a complete edit receipt";
-        return upload.Client is not IHonuaIdempotentFeatureEditClient && upload.Request.Adds.Count > 0
+        return IsUnkeyedAdd(upload)
             ? UploadEvaluation.RequiresReview($"{reason}. Reconcile the add before retrying.", error)
             : UploadEvaluation.Retryable(reason, error);
     }
+
+    private static bool IsUnkeyedAdd(EditUpload upload)
+        => upload.Request.Adds.Count > 0 && upload.Client is not IHonuaIdempotentFeatureEditClient;
+
+    // An add changes no stored feature, so a conflict means that an earlier request with its key is still running.
+    private static bool IsKeyedAdd(EditUpload upload)
+        => upload.Request.Adds.Count > 0 && upload.Client is IHonuaIdempotentFeatureEditClient;
 
     private static bool HasUnknownCommit(FeatureEditResponse response)
         => IsCommitUnknown(response.Error) ||

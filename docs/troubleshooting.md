@@ -114,8 +114,8 @@ outside that range fail at options assignment time for every package, including
 
 ### Unsafe HTTP methods aren't retried
 
-Intentional for the default REST policy. GeoServices additionally retries `PUT`, `DELETE`, and
-the idempotent POST `/query` fallback according to its protocol-specific policy. If you need a
+Intentional for the default REST policy. GeoServices additionally retries `PUT`, `DELETE`,
+the idempotent POST `/query` fallback and `applyEdits` with an idempotency key according to its protocol-specific policy. If you need a
 different policy, register a custom resilience pipeline on the `HttpClient` after `AddHonua*`.
 
 ---

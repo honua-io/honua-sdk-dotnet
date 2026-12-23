@@ -155,16 +155,11 @@ internal static class EditScenarios
             Source = new FeatureSource { ServiceId = ConformanceLayers.Service, LayerId = Layer },
             Adds = [edit]
         };
-        var isGrpc = run.Case.Transport == "grpc";
-        if (run.Case.Text("key") == "supplied" && !isGrpc)
-        {
-            throw new MissingSdkCapabilityException("The SDK has no edit call that takes an idempotency key on this transport.");
-        }
-
+        IHonuaIdempotentFeatureEditClient keyedClient = run.Case.Transport == "grpc" ? run.Clients.Grpc : run.Clients.FeatureServer;
         try
         {
             var receipt = run.Case.Text("key") == "supplied"
-                ? await run.Clients.Grpc.ApplyIdempotentEditsAsync(request, Guid.NewGuid().ToString(), cancellationToken).ConfigureAwait(false)
+                ? await keyedClient.ApplyIdempotentEditsAsync(request, Guid.NewGuid().ToString(), cancellationToken).ConfigureAwait(false)
                 : await run.Reader.EditAsync(Layer, request, cancellationToken).ConfigureAwait(false);
             return OutcomeOf(receipt);
         }
@@ -182,7 +177,7 @@ internal static class EditScenarios
         var isKeyed = run.Case.Text("key") == "supplied";
         var offline = new OfflineLayer(run.Clients, Layer, new OfflineSettings
         {
-            EditTransport = isKeyed ? FeatureProtocolIds.Grpc : FeatureProtocolIds.GeoServicesFeatureService,
+            SendsIdempotencyKeys = isKeyed,
             Engine = new OfflineSyncEngineOptions { RetryDelay = TimeSpan.Zero, RequireIdempotentEdits = isKeyed }
         });
         await offline.QueueAddAsync(edit, cancellationToken).ConfigureAwait(false);

@@ -393,7 +393,7 @@ public sealed partial class OfflineSyncEngineTests
         {
             ApplyError = new HonuaTransportException("timeout", new TimeoutException("attempt timed out")),
         };
-        var transportJournal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var transportJournal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Update)]);
         var transportEngine = CreateEngine(new FakeQueryClient(), transportEdit, new FakeOfflineStore(), transportJournal);
 
         var transportResult = await transportEngine.PushAsync("field-area-1");

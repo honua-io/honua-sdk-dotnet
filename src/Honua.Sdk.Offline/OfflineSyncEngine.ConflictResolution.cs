@@ -40,13 +40,12 @@ public sealed partial class OfflineSyncEngine
             }
         }
 
-        return await RecordConflictAsync(operation, upload, cancellationToken).ConfigureAwait(false);
+        return await RecordConflictAsync(operation, upload).ConfigureAwait(false);
     }
 
     private async Task<UploadApplicationResult> RecordConflictAsync(
         OfflineChangeJournalEntry operation,
-        UploadEvaluation upload,
-        CancellationToken cancellationToken)
+        UploadEvaluation upload)
     {
         var reason = upload.Reason ?? "conflict requires review";
         LogPushOperationConflict(_logger, operation.PackageId, operation.SourceId, operation.OperationId, reason);
@@ -60,7 +59,8 @@ public sealed partial class OfflineSyncEngine
             Reason = reason,
         };
 
-        await _changeJournal.MarkConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
+        // A canceled add can be stored on the server, so the journal must hold it even though the run ends.
+        await _changeJournal.MarkConflictAsync(conflict, CancellationToken.None).ConfigureAwait(false);
         return UploadApplicationResult.Conflict(ToFatalFailure(operation, reason), conflict);
     }
 

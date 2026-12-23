@@ -109,8 +109,10 @@ source of the manifest or an unsent edit has no matching client, or more than on
 Every source in a manifest needs its own `SourceId`.
 
 Edits carry an idempotency key whenever the edit client implements
-`IHonuaIdempotentFeatureEditClient`, as the gRPC client does. Set
-`RequireIdempotentEdits` to refuse clients that do not.
+`IHonuaIdempotentFeatureEditClient`, as the gRPC and GeoServices REST clients do.
+The key stays the same for every retry of an edit, so the server applies the edit
+once even when its reply was lost. Set `RequireIdempotentEdits` to refuse clients
+that send no key.
 
 ### Complete push, safe pull
 
@@ -188,8 +190,10 @@ never by message text:
 | Conflict (409, 412, or feature edit code 1004) | Follows `ConflictStrategy` | Reported as not retryable |
 | Any other rejection, such as 400, 403 or 404 | Marked failed | Reported as not retryable |
 
-When a success response cannot be read, an add without an idempotency key goes to
-review because the server may already have stored it.
+An add without an idempotency key goes to review when the server may already have
+stored it: the reply was lost, timed out or could not be read, the caller canceled
+while the add was on its way, or the server answered 408, 500, 502 or 504. It stays
+queued when the connection was never made or the server refused the request.
 
 One rejected edit or failed source does not stop the others. When the caller
 cancels, the engine returns claimed edits to pending and throws
