@@ -2,45 +2,65 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Buffers.Binary;
-using System.Globalization;
 using System.IO.Compression;
-using System.Text;
 using Honua.Sdk.Field.Forms;
 using Honua.Sdk.Field.Records;
 
 namespace Honua.Sdk.Field.Export;
 
-/// <summary>Exports captured field records to a zipped Shapefile (.shp, .shx, and .dbf).</summary>
+/// <summary>Exports captured field records to a zipped Shapefile (.shp, .shx, .dbf, and .cpg).</summary>
 public static class ShapefileExporter
 {
+    private static readonly byte[] CodePage = "UTF-8"u8.ToArray();
+    private const string UnsafeFileNameCharacters = "<>:\"/\\|?*";
     private const int FileCode = 9994;
     private const int Version = 1000;
     private const int PointShapeType = 1;
     private const int NullShapeType = 0;
 
-    /// <summary>Exports records to a zipped Shapefile archive as a byte array.</summary>
-    public static byte[] Export(FormDefinition form, IEnumerable<FieldRecord> records, string layerName = "records")
+    /// <summary>Exports records to a zipped Shapefile archive with one attribute table (.dbf) per repeatable section.</summary>
+    public static RecordBinaryExport Export(FormDefinition form, IEnumerable<FieldRecord> records, string layerName = "records")
     {
-        ArgumentNullException.ThrowIfNull(form);
-        ArgumentNullException.ThrowIfNull(records);
+        var source = new ExportSource(form, records);
         ArgumentException.ThrowIfNullOrWhiteSpace(layerName);
 
-        var fields = form.Sections.SelectMany(s => s.Fields).ToList();
-        var recordList = records.ToList();
-
-        var shp = BuildShp(recordList);
-        var shx = BuildShx(recordList);
-        var dbf = BuildDbf(fields, recordList);
+        var warnings = source.WarnAboutAnswersOutsideTheForm();
+        var recordList = source.Rows.Select(row => row.Record).ToList();
 
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            WriteEntry(zip, $"{layerName}.shp", shp);
-            WriteEntry(zip, $"{layerName}.shx", shx);
-            WriteEntry(zip, $"{layerName}.dbf", dbf);
+            WriteEntry(zip, $"{layerName}.shp", BuildShp(recordList));
+            WriteEntry(zip, $"{layerName}.shx", BuildShx(recordList));
+            WriteTable(zip, layerName, DbfTable.Write(source.RecordTable(TableColumn.RecordId, TableColumn.Status), warnings));
+
+            var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { layerName };
+            foreach (var section in source.RepeatSections)
+            {
+                var requestedName = $"{layerName}_{section.SectionId}";
+                var name = UniqueTableName(requestedName, usedNames);
+                if (!string.Equals(name, requestedName, StringComparison.Ordinal))
+                {
+                    warnings.Add(new ExportWarning(null, section.SectionId, $"The section name is not a usable file name, so its table is named '{name}'."));
+                }
+
+                WriteTable(zip, name, DbfTable.Write(source.ChildTable(section), warnings));
+            }
         }
 
-        return buffer.ToArray();
+        return new RecordBinaryExport(buffer.ToArray(), warnings);
+    }
+
+    private static void WriteTable(ZipArchive zip, string name, byte[] table)
+    {
+        WriteEntry(zip, $"{name}.dbf", table);
+        WriteEntry(zip, $"{name}.cpg", CodePage);
+    }
+
+    private static string UniqueTableName(string requested, HashSet<string> used)
+    {
+        var name = string.Concat(requested.Select(c => char.IsControl(c) || UnsafeFileNameCharacters.Contains(c, StringComparison.Ordinal) ? '_' : c)).TrimEnd('.', ' ');
+        return ExportValue.UniqueName(name, used);
     }
 
     private static void WriteEntry(ZipArchive zip, string name, byte[] content)
@@ -125,100 +145,4 @@ public static class ShapefileExporter
             ? (0, 0, 0, 0)
             : (points.Min(p => p.Longitude), points.Min(p => p.Latitude), points.Max(p => p.Longitude), points.Max(p => p.Latitude));
     }
-
-    private static byte[] BuildDbf(List<FormField> fields, List<FieldRecord> records)
-    {
-        var columns = BuildColumns(fields);
-        var recordLength = 1 + columns.Sum(c => c.Length);
-        var headerLength = 32 + (columns.Count * 32) + 1;
-
-        using var output = new MemoryStream();
-        Span<byte> header = stackalloc byte[32];
-        header[0] = 0x03;
-        header[1] = 99;
-        header[2] = 1;
-        header[3] = 1;
-        BinaryPrimitives.WriteInt32LittleEndian(header.Slice(4, 4), records.Count);
-        BinaryPrimitives.WriteInt16LittleEndian(header.Slice(8, 2), (short)headerLength);
-        BinaryPrimitives.WriteInt16LittleEndian(header.Slice(10, 2), (short)recordLength);
-        output.Write(header);
-
-        Span<byte> descriptor = stackalloc byte[32];
-        foreach (var column in columns)
-        {
-            descriptor.Clear();
-            var nameBytes = Encoding.ASCII.GetBytes(column.Name);
-            nameBytes.AsSpan(0, Math.Min(nameBytes.Length, 11)).CopyTo(descriptor);
-            descriptor[11] = (byte)'C';
-            descriptor[16] = (byte)column.Length;
-            output.Write(descriptor);
-        }
-
-        output.WriteByte(0x0D);
-
-        foreach (var record in records)
-        {
-            output.WriteByte(0x20);
-            foreach (var column in columns)
-            {
-                output.Write(FixedAscii(column.Value(record), column.Length));
-            }
-        }
-
-        output.WriteByte(0x1A);
-        return output.ToArray();
-    }
-
-    private static List<DbfColumn> BuildColumns(List<FormField> fields)
-    {
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var columns = new List<DbfColumn>
-        {
-            new("record_id", 50, r => r.RecordId),
-            new("status", 20, r => r.Status.ToString()),
-        };
-        columns.ForEach(c => used.Add(c.Name));
-
-        foreach (var field in fields)
-        {
-            columns.Add(new DbfColumn(UniqueName(field.FieldId, used), 80, r => RecordExporter.CellText(r, field)));
-        }
-
-        return columns;
-    }
-
-    private static string UniqueName(string fieldId, HashSet<string> used)
-    {
-        var cleaned = new string(fieldId.Where(c => char.IsAsciiLetterOrDigit(c) || c == '_').ToArray());
-        if (cleaned.Length == 0)
-        {
-            cleaned = "field";
-        }
-
-        var baseName = cleaned.Length > 10 ? cleaned[..10] : cleaned;
-        var name = baseName;
-        var suffix = 1;
-        while (!used.Add(name))
-        {
-            var tag = (suffix++).ToString(CultureInfo.InvariantCulture);
-            name = string.Concat(baseName.AsSpan(0, Math.Min(baseName.Length, 10 - tag.Length)), tag);
-        }
-
-        return name;
-    }
-
-    private static byte[] FixedAscii(string value, int length)
-    {
-        var buffer = new byte[length];
-        buffer.AsSpan().Fill((byte)' ');
-        for (var i = 0; i < value.Length && i < length; i++)
-        {
-            var c = value[i];
-            buffer[i] = char.IsAscii(c) ? (byte)c : (byte)'?';
-        }
-
-        return buffer;
-    }
-
-    private sealed record DbfColumn(string Name, int Length, Func<FieldRecord, string> Value);
 }
