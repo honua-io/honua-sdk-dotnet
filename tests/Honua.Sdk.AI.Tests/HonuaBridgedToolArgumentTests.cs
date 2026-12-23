@@ -217,6 +217,21 @@ public sealed class HonuaBridgedToolArgumentTests
         Assert.Equal("""{"limit":5}""", sent?.GetRawText());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LoweredLimit_IsReportedOnlyWhenTheBridgedCallSucceeds(bool failed)
+    {
+        var client = new Mock<IHonuaMcpClient>();
+        client.Setup(c => c.CallToolAsync("parcels", It.IsAny<JsonElement?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new McpCallToolResult { IsError = failed });
+        var function = client.Object.ToAIFunction(BridgedTool("""{"type":"object","properties":{"limit":{"type":"integer"}}}"""), Limited);
+
+        var result = Assert.IsType<JsonElement>(await function.InvokeAsync(ToArguments("""{"limit":500}""")));
+
+        Assert.Equal(!failed, result.TryGetProperty("_meta", out var metadata) && metadata.TryGetProperty("truncated", out _));
+    }
+
     private static HonuaAgentSafetyPolicy Limited => new() { MaxFeatures = 50 };
 
     private static McpToolDefinition BridgedTool(string schema) => new()

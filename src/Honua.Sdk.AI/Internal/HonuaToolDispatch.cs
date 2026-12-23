@@ -343,9 +343,10 @@ internal static class HonuaToolDispatch
         var opsSummary = ctx.Clients.AdminOpsClient is { } ops
             ? await ReadAdminOpsAsync(ops, ctx.MaxFeatures, cancellationToken).ConfigureAwait(false)
             : null;
-        var errorLimit = HonuaResultLimit.Read(args, "limit", (DefaultErrorCount, ctx.MaxFeatures)).Applied;
-        var recentErrors = ctx.Clients.AdminObservabilityClient is { } obs
-            ? await ReadRecentErrorsAsync(obs, errorLimit, cancellationToken).ConfigureAwait(false)
+        var errorLimit = HonuaResultLimit.Read(args, "limit", (DefaultErrorCount, ctx.MaxFeatures));
+        // One error more than the limit shows whether the server has more.
+        var receivedErrors = ctx.Clients.AdminObservabilityClient is { } obs
+            ? await obs.GetRecentErrorsAsync(errorLimit.Applied + 1, cancellationToken).ConfigureAwait(false)
             : null;
 
         var payload = new AdminDiagnosticsPayload
@@ -355,15 +356,15 @@ internal static class HonuaToolDispatch
             OverallHealthStatus = opsSummary?.OverallHealth,
             ActiveFindingsCount = opsSummary?.FindingsCount,
             Findings = opsSummary?.Findings,
-            RecentErrors = recentErrors,
+            RecentErrors = receivedErrors?.Take(errorLimit.Applied).Select(Summarize).ToArray(),
         };
         var diagnostics = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.AdminDiagnosticsPayload);
         var findingsAreCut = opsSummary is not null && opsSummary.FindingsCount > opsSummary.Findings.Length;
         return new DispatchOutcome
         {
             Data = HonuaJsonSanitizer.SanitizeElement(diagnostics),
-            Truncated = findingsAreCut,
-            AppliedLimit = findingsAreCut ? ctx.MaxFeatures : errorLimit,
+            Truncated = findingsAreCut || errorLimit.ShortensReceived(receivedErrors?.Count ?? 0),
+            AppliedLimit = findingsAreCut ? ctx.MaxFeatures : errorLimit.Applied,
         };
     }
 
@@ -405,18 +406,11 @@ internal static class HonuaToolDispatch
         };
     }
 
-    private static async Task<AdminRecentErrorPayload[]> ReadRecentErrorsAsync(
-        Admin.IHonuaAdminObservabilityClient obs,
-        int limit,
-        CancellationToken cancellationToken)
+    private static AdminRecentErrorPayload Summarize(Admin.Models.RecentError error) => new()
     {
-        var errors = await obs.GetRecentErrorsAsync(limit, cancellationToken).ConfigureAwait(false);
-        return errors.Take(limit).Select(static e => new AdminRecentErrorPayload
-        {
-            Timestamp = e.Timestamp,
-            CorrelationId = e.CorrelationId,
-            Path = e.Path,
-            StatusCode = e.StatusCode,
-        }).ToArray();
-    }
+        Timestamp = error.Timestamp,
+        CorrelationId = error.CorrelationId,
+        Path = error.Path,
+        StatusCode = error.StatusCode,
+    };
 }

@@ -185,6 +185,28 @@ public sealed class HonuaAgentToolArgumentTests
     }
 
     [Theory]
+    [InlineData("{}", 25, false)]
+    [InlineData("{}", 26, true)]
+    [InlineData("""{"limit":5}""", 26, false)]
+    [InlineData("""{"limit":70}""", 60, true)]
+    public async Task ShortenedRecentErrors_AreReported(string arguments, int recorded, bool shortened)
+    {
+        var observability = new Mock<IHonuaAdminObservabilityClient>();
+        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int? limit, CancellationToken _) => Enumerable.Range(1, recorded)
+                .Take(limit ?? recorded)
+                .Select(id => new RecentError { CorrelationId = $"{id}", Path = "/api", StatusCode = 500 })
+                .ToArray());
+
+        var result = await InvokeAsync(new() { AdminObservabilityClient = observability.Object }, "honua_admin_diagnostics", arguments, Limited);
+
+        var metadata = result.GetProperty("metadata");
+        var returned = result.GetProperty("data").GetProperty("recentErrors").GetArrayLength();
+        Assert.Equal(shortened, metadata.TryGetProperty("truncated", out _));
+        Assert.Equal(shortened, metadata.TryGetProperty("appliedLimit", out var appliedLimit) && appliedLimit.GetInt32() == returned);
+    }
+
+    [Theory]
     [InlineData("""{"service_id":"parcels","layer_id":1.0,"limit":2.0}""", "'layer_id'", "'limit'")]
     [InlineData("""{"service_id":"parcels","layer_id":9999999999,"offset":9999999999}""", "'layer_id'", "'offset'")]
     public async Task NumbersThatAreNoUsableInteger_AreAllNamed(string arguments, string first, string second)
