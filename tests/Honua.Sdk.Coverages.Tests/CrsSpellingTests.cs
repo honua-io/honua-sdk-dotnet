@@ -18,12 +18,12 @@ public sealed class CrsSpellingTests
         ["OGC API Coverages CRS"] = CrsSpellings.UnknownNamesSentAsText,
         ["OGC API Coverages box CRS"] = CrsSpellings.UnknownNamesSentAsText,
         ["OGC API Coverages window output CRS"] = CrsSpellings.UnknownNamesSentAsText,
-        ["OGC API Coverages window extent CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["OGC API Coverages window extent CRS"] = CrsSpellings.SentWithoutLongitudeFirst,
         ["WCS output CRS"] = CrsSpellings.UnknownNamesSentAsText,
         ["WCS subsetting CRS"] = CrsSpellings.UnknownNamesSentAsText,
         ["WCS box CRS"] = CrsSpellings.UnknownNamesSentAsText,
         ["WCS window output CRS"] = CrsSpellings.UnknownNamesSentAsText,
-        ["WCS window extent CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["WCS window extent CRS"] = CrsSpellings.SentWithoutLongitudeFirst,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -51,8 +51,8 @@ public sealed class CrsSpellingTests
             "bbox-crs", http => Coverages(http).GetCoverageAsync("dem", new OgcCoverageRequest { Bbox = [1, 2, 3, 4], BboxCrs = crs })),
         "OGC API Coverages window output CRS" => CrsSpellings.SentParameterAsync(
             "crs", http => ReadWindowAsync(Coverages(http), BoxIn(null), crs)),
-        "OGC API Coverages window extent CRS" => CrsSpellings.SentParameterAsync(
-            "bbox-crs", http => ReadWindowAsync(Coverages(http), BoxIn(crs), outputCrs: null)),
+        "OGC API Coverages window extent CRS" => CrsSpellings.RequireLongitudeFirstAsync(CrsSpellings.SentParameterAsync(
+            "bbox-crs", http => ReadWindowAsync(Coverages(http), BoxIn(crs), outputCrs: null))),
         "WCS output CRS" => CrsSpellings.SentParameterAsync(
             "OUTPUTCRS", http => Wcs(http).GetCoverageAsync(new WcsGetCoverageRequest { ServiceId = "dem", CoverageId = "dem", OutputCrs = crs })),
         "WCS subsetting CRS" => CrsSpellings.SentParameterAsync(
@@ -62,8 +62,8 @@ public sealed class CrsSpellingTests
                 new WcsGetCoverageRequest { ServiceId = "dem", CoverageId = "dem", Bbox = [1, 2, 3, 4], BboxCrs = crs })),
         "WCS window output CRS" => CrsSpellings.SentParameterAsync(
             "OUTPUTCRS", http => ReadWindowAsync(Wcs(http), BoxIn(null), crs)),
-        "WCS window extent CRS" => CrsSpellings.SentParameterAsync(
-            "BBOXCRS", http => ReadWindowAsync(Wcs(http), BoxIn(crs), outputCrs: null)),
+        "WCS window extent CRS" => CrsSpellings.RequireLongitudeFirstAsync(CrsSpellings.SentParameterAsync(
+            "BBOXCRS", http => ReadWindowAsync(Wcs(http), BoxIn(crs), outputCrs: null))),
         _ => throw new InvalidOperationException($"No request is defined for {method}."),
     };
 

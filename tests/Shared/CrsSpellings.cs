@@ -42,6 +42,12 @@ internal static class CrsSpellings
     public static CrsMisread[] UnknownNamesSentAsText { get; } =
         [.. EpsgCodes.Where(item => item.Value is null).Select(item => new CrsMisread($"the text '{item.Key}'", item.Key))];
 
+    public static CrsMisread[] SentWithoutLongitudeFirst { get; } =
+    [
+        .. UnknownNamesSentAsText,
+        .. EpsgCodes.Keys.Where(OrdersLatitudeFirst).Select(name => new CrsMisread($"the text 'latitude-first {name}'", name)),
+    ];
+
     public static TheoryData<string, string> ForEach(params string[] methods)
     {
         var cases = new TheoryData<string, string>();
@@ -90,10 +96,12 @@ internal static class CrsSpellings
     public static async Task<string?> RequireLongitudeFirstAsync(Task<string?> sentCrs)
     {
         var sent = await sentCrs;
-        var ordersLatitudeFirst = sent is not null && EpsgCodes.GetValueOrDefault(sent) == 4326 &&
-            (sent.Contains(":def:crs:EPSG:", StringComparison.Ordinal) || sent.Contains("/def/crs/EPSG/", StringComparison.Ordinal));
-        return ordersLatitudeFirst ? $"latitude-first {sent}" : sent;
+        return sent is not null && OrdersLatitudeFirst(sent) ? $"latitude-first {sent}" : sent;
     }
+
+    private static bool OrdersLatitudeFirst(string name)
+        => EpsgCodes.GetValueOrDefault(name) == 4326 &&
+            (name.Contains(":def:crs:EPSG:", StringComparison.Ordinal) || name.Contains("/def/crs/EPSG/", StringComparison.Ordinal));
 
     private static async Task<string> DescribeOutcomeAsync(string spelling, Func<string, Task<string?>> send)
     {

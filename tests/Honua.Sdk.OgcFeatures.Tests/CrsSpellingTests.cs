@@ -29,7 +29,7 @@ public sealed class CrsSpellingTests
         ["OGC API Maps CRS"] = CrsSpellings.UnknownNamesSentAsText,
         ["OGC API Maps box CRS"] = CrsSpellings.UnknownNamesSentAsText,
         ["WMS map CRS"] = CrsSpellings.UnknownNamesSentAsText,
-        ["Feature stream box CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["Feature stream box CRS"] = CrsSpellings.SentWithoutLongitudeFirst,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -68,9 +68,9 @@ public sealed class CrsSpellingTests
         "WMS map CRS" => CrsSpellings.SentParameterAsync(
             "CRS", http => new HonuaWmsClient(http).GetMapAsync(
                 "parcels", new WmsGetMapRequest { Layers = ["parcels"], BoundingBox = "1,2,3,4", Crs = crs })),
-        "Feature stream box CRS" => Task.FromResult(FeatureStreamWireTranslator.ToSubscribeControlFrame(
+        "Feature stream box CRS" => CrsSpellings.RequireLongitudeFirstAsync(Task.FromResult(FeatureStreamWireTranslator.ToSubscribeControlFrame(
             new FeatureStreamSubscribeRequest { SubscriptionId = "s", Source = new FeatureSource { CollectionId = "parcels" }, Bbox = BoxIn(crs) },
-            resumeCursorOverride: null).BboxCrs),
+            resumeCursorOverride: null).BboxCrs)),
         _ => throw new InvalidOperationException($"No request is defined for {method}."),
     };
 
