@@ -11,8 +11,11 @@ internal readonly record struct ParquetTimestamp(int FractionDigits, bool IsUtc)
     private const string LocalPrefix = "LOCAL_";
     private static readonly string[] UnitNames = ["TIMESTAMP_MILLIS", "TIMESTAMP_MICROS", "TIMESTAMP_NANOS"];
 
-    public static string? NameOf(int unit, bool isUtc)
-        => unit < 1 || unit > UnitNames.Length ? null : isUtc ? UnitNames[unit - 1] : LocalPrefix + UnitNames[unit - 1];
+    public static string? UtcTypeName(int unit)
+        => UnitNames.ElementAtOrDefault(unit - 1);
+
+    public static string? LocalTypeName(int unit)
+        => UtcTypeName(unit) is { } name ? LocalPrefix + name : null;
 
     public static ParquetTimestamp? FromTypeName(string? typeName)
     {

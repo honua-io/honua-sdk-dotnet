@@ -196,7 +196,7 @@ internal static partial class ParquetThriftFooterParser
             }
         }
 
-        return ParquetTimestamp.NameOf(unit, isUtc);
+        return isUtc ? ParquetTimestamp.UtcTypeName(unit) : ParquetTimestamp.LocalTypeName(unit);
     }
 
     private static int ReadUnionMember(ref ThriftCompactReader reader)
@@ -242,8 +242,8 @@ internal static partial class ParquetThriftFooterParser
         null => null,
         0 => "UTF8",
         6 => "DATE",
-        9 => ParquetTimestamp.NameOf(1, isUtc: true),
-        10 => ParquetTimestamp.NameOf(2, isUtc: true),
+        9 => ParquetTimestamp.UtcTypeName(1),
+        10 => ParquetTimestamp.UtcTypeName(2),
         11 => "UINT_8",
         12 => "UINT_16",
         13 => "UINT_32",
