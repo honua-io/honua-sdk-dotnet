@@ -18,5 +18,5 @@ internal static class RequestAddress
     public static Uri LinkedFrom(Uri page, string link, Uri? configuredAddress) =>
         Uri.TryCreate(page, link, out var target) && NextLinkOriginValidator.IsSameOrigin(target.AbsoluteUri, configuredAddress)
             ? target
-            : throw HonuaResponseReader.Default.Invalid(NextLinkOriginValidator.CrossOriginMessage(link));
+            : throw HonuaResponseReader.Default.Invalid(NextLinkOriginValidator.CrossOriginMessage(target?.AbsoluteUri ?? link));
 }

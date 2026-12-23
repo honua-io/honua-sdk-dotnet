@@ -16,6 +16,8 @@ public sealed class ErrorBodyWithSuccessStatusTests
     private const string Problem = $$$"""{"title":"Internal Server Error","status":500,"detail":"{{{Reason}}}"}""";
     private const string NamedError = $$$"""{"error":{"code":"InternalError","message":"{{{Reason}}}"}}""";
     private const string NumberedError = $$$"""{"error":{"code":"503","message":"{{{Reason}}}"}}""";
+    private const string NamedAfterAFeature = $$$"""{"error":{"code":"FeatureNotFound","message":"{{{Reason}}}"}}""";
+    private const string ProblemNamedAfterAFeature = $$$"""{"type":"FeatureNotFound","title":"Not Found","status":404,"detail":"{{{Reason}}}"}""";
     private const string TextError = $$$"""{"error":"{{{Reason}}}"}""";
 
     public static TheoryData<string, HonuaFailureKind> ErrorBodies => new()
@@ -23,6 +25,8 @@ public sealed class ErrorBodyWithSuccessStatusTests
         { Problem, HonuaFailureKind.Server },
         { NumberedError, HonuaFailureKind.Unavailable },
         { NamedError, HonuaFailureKind.Unknown },
+        { ProblemNamedAfterAFeature, HonuaFailureKind.NotFound },
+        { NamedAfterAFeature, HonuaFailureKind.Unknown },
         { TextError, HonuaFailureKind.Unknown },
     };
 

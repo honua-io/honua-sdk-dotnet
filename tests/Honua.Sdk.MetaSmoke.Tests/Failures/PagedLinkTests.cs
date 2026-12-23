@@ -58,6 +58,23 @@ public sealed class PagedLinkTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Clients))]
+    public async Task RelativeLinkOnAPageFromAnotherServer_NamesThatServer(string client)
+    {
+        var pages = Pages("?page=2", []);
+        using var host = new RestClientHost(async (request, token) =>
+        {
+            var page = await pages(request, token);
+            page.RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://moved.example.test/items");
+            return page;
+        });
+
+        var failure = await Assert.ThrowsAnyAsync<HonuaException>(() => Pagers[client](host));
+
+        Assert.Contains("(moved.example.test)", failure.Message, StringComparison.Ordinal);
+    }
+
     private static async Task<List<Uri>> ReadPagesAsync(string client, string? nextLink)
     {
         List<Uri> requested = [];

@@ -4,12 +4,13 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Honua.Sdk.Abstractions.Http;
 
 internal sealed record GeoServicesEnvelope(int Code, bool? Retryable, TimeSpan? RetryAfter);
 
-internal static class HonuaGeoServicesEnvelopeInspector
+internal static partial class HonuaGeoServicesEnvelopeInspector
 {
     private const int PrefixProbeBytes = 128;
     private const int MaxEnvelopeBytes = 64 * 1024;
@@ -156,7 +157,10 @@ internal static class HonuaGeoServicesEnvelopeInspector
     }
 
     private static bool LooksLikeErrorDocumentPrefix(byte[] bytes)
-        => LooksLikeJsonObjectPrefix(bytes) && bytes.AsSpan().IndexOf("\"Feature"u8) < 0;
+        => LooksLikeJsonObjectPrefix(bytes) && !FeatureType().IsMatch(Encoding.UTF8.GetString(bytes));
+
+    [GeneratedRegex("\"type\"\\s*:\\s*\"Feature(Collection)?\"", RegexOptions.CultureInvariant)]
+    private static partial Regex FeatureType();
 
     private static bool LooksLikeJsonObjectPrefix(byte[] bytes)
     {

@@ -4,7 +4,6 @@
 using System.Net;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Grpc;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Honua.Sdk.MetaSmoke.Tests.Failures;
@@ -18,11 +17,7 @@ public sealed class TotalTimeoutRangeTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new HonuaAdminClientOptions { TotalTimeout = tooLong });
         Assert.Throws<ArgumentOutOfRangeException>(() => new HonuaGrpcClientOptions { TotalTimeout = tooLong });
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ServiceCollection().AddHonua(options =>
-        {
-            options.BaseAddress = RestClientHost.BaseAddress;
-            options.TotalTimeout = tooLong;
-        }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HonuaSdkOptions { TotalTimeout = tooLong });
     }
 
     [Fact]

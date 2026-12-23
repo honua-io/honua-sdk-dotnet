@@ -66,7 +66,7 @@ public static class NextLinkOriginValidator
     public static string CrossOriginMessage(string nextLink)
     {
         // Only a parsed link shows which part names the server and which part is user information.
-        var server = Uri.TryCreate(AnyServer, nextLink, out var target) && target.Authority.Length > 0 ? target.Authority : "unreadable";
+        var server = Uri.TryCreate(AnyServer, nextLink, out var target) && target.Authority.Length > 0 && target.Host != AnyServer.Host ? target.Authority : "unreadable";
         return $"Server returned a next-page link to a different origin ({server}), " +
             "which may indicate an open-redirect attack. Paging stopped.";
     }
