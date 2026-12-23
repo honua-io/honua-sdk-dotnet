@@ -68,7 +68,7 @@ public class HonuaOgcFeaturesClientAxisOrderTests
         var client = TestHelpers.CreateOgcFeaturesClient(request =>
         {
             address = WebUtility.UrlDecode(request.RequestUri!.Query);
-            return Task.FromResult(Reply(rows, code));
+            return Task.FromResult(Reply(rows, $"<http://www.opengis.net/def/crs/EPSG/0/{code}>"));
         });
         var query = new FeatureQueryRequest { Source = new FeatureSource { CollectionId = "0" }, OutputCrs = requested };
 
@@ -88,11 +88,13 @@ public class HonuaOgcFeaturesClientAxisOrderTests
         Assert.Equal(result.Features.Select(RawGeometry), page.Features.Select(RawGeometry));
     }
 
-    [Fact]
-    public async Task Query_NorthFirstOutputCrs_ServerDoesNotNameTheSystem_Throws()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("<https://example.test/crs/site>")]
+    public async Task Query_NorthFirstOutputCrs_ServerDoesNotNameAKnownSystem_Throws(string? contentCrs)
     {
         const string rows = """{"type":"FeatureCollection","features":[{"type":"Feature","id":1,"geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]}""";
-        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(rows)));
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(Reply(rows, contentCrs)));
 
         var error = await Assert.ThrowsAsync<HonuaHttpException>(() => client.QueryAsync(new FeatureQueryRequest
         {
@@ -106,10 +108,14 @@ public class HonuaOgcFeaturesClientAxisOrderTests
 
     private static string? RawGeometry(FeatureRecord row) => row.Geometry?.GetRawText();
 
-    private static HttpResponseMessage Reply(string rows, string code)
+    private static HttpResponseMessage Reply(string rows, string? contentCrs)
     {
         var response = TestHelpers.CreateRawJsonResponse(rows);
-        response.Headers.Add("Content-Crs", $"<http://www.opengis.net/def/crs/EPSG/0/{code}>");
+        if (contentCrs is not null)
+        {
+            response.Headers.Add("Content-Crs", contentCrs);
+        }
+
         return response;
     }
 

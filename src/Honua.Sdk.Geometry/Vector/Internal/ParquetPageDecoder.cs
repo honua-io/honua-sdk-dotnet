@@ -390,7 +390,7 @@ internal static class ParquetPageDecoder
         return result;
     }
 
-    private static object?[] ExpandPresenceFlags(bool[]? presenceFlags, object?[] nonNullValues, int count)
+    private static object?[] ExpandPresenceFlags(IReadOnlyList<bool>? presenceFlags, object?[] nonNullValues, int count)
     {
         if (presenceFlags is null)
         {
