@@ -512,6 +512,13 @@ public sealed partial class OfflineSyncEngineTests
             DeleteObjectIds = kind == OfflineEditOperationKind.Delete ? [42] : [],
         };
 
+    private static OfflineChangeJournalEntry CreateOperationOnOtherFeature(OfflineEditOperationKind kind)
+        => CreateOperation(kind) with
+        {
+            OperationId = "op-2",
+            Feature = CreateEditFeature() with { ObjectId = 43 },
+        };
+
     private static FeatureEditFeature CreateEditFeature()
         => new()
         {
@@ -687,11 +694,11 @@ public sealed partial class OfflineSyncEngineTests
 
     private class FakeChangeJournal : IOfflineChangeJournal
     {
-        private readonly List<OfflineChangeJournalEntry> _pending;
+        private readonly List<OfflineChangeJournalEntry> _unsent;
 
         public FakeChangeJournal(IReadOnlyList<OfflineChangeJournalEntry>? pending = null)
         {
-            _pending = pending?.ToList() ?? [];
+            _unsent = pending?.ToList() ?? [];
         }
 
         public List<string> Succeeded { get; } = [];
@@ -706,7 +713,7 @@ public sealed partial class OfflineSyncEngineTests
 
         public Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default)
         {
-            _pending.Add(entry);
+            _unsent.Add(entry);
             return Task.CompletedTask;
         }
 
@@ -715,11 +722,18 @@ public sealed partial class OfflineSyncEngineTests
             int maxCount,
             CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
-                _pending.Where(entry => entry.PackageId == packageId).Take(maxCount).ToArray());
+                _unsent.Where(entry => entry.PackageId == packageId && !IsInConflict(entry.OperationId)).Take(maxCount).ToArray());
+
+        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
+            string packageId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
+                _unsent.Where(entry => entry.PackageId == packageId).ToArray());
 
         public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
         {
             Succeeded.Add(operationId);
+            Remove(operationId);
             return Task.CompletedTask;
         }
 
@@ -738,15 +752,21 @@ public sealed partial class OfflineSyncEngineTests
         public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
         {
             Failed[operationId] = reason;
+            Remove(operationId);
             return Task.CompletedTask;
         }
 
         public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         {
-            _pending.RemoveAll(entry => entry.OperationId == conflict.OperationId);
             Conflicts.Add(conflict);
             return Task.CompletedTask;
         }
+
+        protected void Remove(string operationId)
+            => _unsent.RemoveAll(entry => entry.OperationId == operationId);
+
+        private bool IsInConflict(string operationId)
+            => Conflicts.Any(conflict => conflict.OperationId == operationId);
     }
 
     private sealed class RecordingUploadJournal(OfflineChangeJournalEntry operation)
@@ -757,6 +777,7 @@ public sealed partial class OfflineSyncEngineTests
         public Task MarkUploadedAsync(string operationId, FeatureEditResponse response, CancellationToken cancellationToken)
         {
             Uploads.Add((operationId, response));
+            Remove(operationId);
             return Task.CompletedTask;
         }
     }

@@ -93,6 +93,31 @@ var result = await engine.SyncAsync(manifest, cancellationToken);
 Hosts that need finer control can call `PushAsync(packageId)` and
 `PullAsync(manifest)` separately.
 
+### Edit order
+
+The engine sends edits to one feature strictly in the order they were enqueued.
+While an earlier edit is held for retry, claimed by another run or in an
+unresolved conflict, every later edit to that feature returns to pending and
+waits, across batches and across runs. Edits to other features continue. The
+wait ends when the earlier edit is uploaded, rejected or resolved.
+
+`IOfflineChangeJournal` carries the order, so an implementation must:
+
+- Return edits from `GetPendingAsync` and `GetUnsentAsync` in the order they were
+  enqueued. An edit keeps its position after `MarkPendingAsync` and
+  `MarkRetryAsync`.
+- List every edit that has not been uploaded or rejected in `GetUnsentAsync`,
+  including claimed edits, edits held for retry and unresolved conflicts. This
+  call does not claim anything.
+- Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
+  unchanged in `MarkPendingAsync`.
+- Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host
+  resolves it: `MarkPendingAsync` sends the edit again, `MarkSucceededAsync` or
+  `MarkFailedAsync` drops it. Clearing the copy in `IOfflineConflictStore` does not
+  release the edits that wait behind it.
+
+### Edit receipts
+
 The engine records an upload only when the provider returns one successful
 result per add, update, patch and delete without item or batch errors.
 When a provider returns delete IDs, they must match the requested IDs,

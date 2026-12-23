@@ -76,13 +76,15 @@ public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncChe
 /// </summary>
 public sealed class InMemoryChangeJournal : IOfflineChangeJournal
 {
-    private readonly List<OfflineChangeJournalEntry> _pending;
+    private readonly List<OfflineChangeJournalEntry> _unsent;
+    private readonly HashSet<string> _inConflict = [];
+    private readonly Dictionary<string, DateTimeOffset> _heldUntil = [];
 
     /// <summary>Initializes the journal with seeded pending operations.</summary>
     /// <param name="pending">Pending operations to enqueue.</param>
     public InMemoryChangeJournal(IReadOnlyList<OfflineChangeJournalEntry>? pending = null)
     {
-        _pending = pending?.ToList() ?? [];
+        _unsent = pending?.ToList() ?? [];
     }
 
     /// <summary>Operations marked succeeded.</summary>
@@ -103,7 +105,7 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     /// <inheritdoc />
     public Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default)
     {
-        _pending.Add(entry);
+        _unsent.Add(entry);
         return Task.CompletedTask;
     }
 
@@ -113,13 +115,23 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
         int maxCount,
         CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
-            _pending.Where(entry => entry.PackageId == packageId).Take(maxCount).ToArray());
+            _unsent
+                .Where(entry => entry.PackageId == packageId && IsReady(entry.OperationId))
+                .Take(maxCount)
+                .ToArray());
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
+        string packageId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
+            _unsent.Where(entry => entry.PackageId == packageId).ToArray());
 
     /// <inheritdoc />
     public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
     {
         Succeeded.Add(operationId);
-        _pending.RemoveAll(entry => entry.OperationId == operationId);
+        _unsent.RemoveAll(entry => entry.OperationId == operationId);
         return Task.CompletedTask;
     }
 
@@ -127,6 +139,7 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
     {
         PendingMarks.Add(operationId);
+        _inConflict.Remove(operationId);
         return Task.CompletedTask;
     }
 
@@ -134,6 +147,13 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
     {
         RetryCheckpoints.Add(checkpoint);
+        var position = _unsent.FindIndex(entry => entry.OperationId == checkpoint.OperationId);
+        _unsent[position] = _unsent[position] with { AttemptCount = checkpoint.AttemptCount };
+        if (checkpoint.RetryAfterUtc is { } retryAfter)
+        {
+            _heldUntil[checkpoint.OperationId] = retryAfter;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -141,7 +161,7 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
     {
         Failed[operationId] = reason;
-        _pending.RemoveAll(entry => entry.OperationId == operationId);
+        _unsent.RemoveAll(entry => entry.OperationId == operationId);
         return Task.CompletedTask;
     }
 
@@ -149,9 +169,13 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
     {
         Conflicts.Add(conflict);
-        _pending.RemoveAll(entry => entry.OperationId == conflict.OperationId);
+        _inConflict.Add(conflict.OperationId);
         return Task.CompletedTask;
     }
+
+    private bool IsReady(string operationId)
+        => !_inConflict.Contains(operationId) &&
+           (!_heldUntil.TryGetValue(operationId, out var heldUntil) || heldUntil <= DateTimeOffset.UtcNow);
 }
 
 /// <summary>

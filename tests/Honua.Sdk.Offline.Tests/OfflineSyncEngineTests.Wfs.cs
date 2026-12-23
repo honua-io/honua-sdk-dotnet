@@ -124,7 +124,7 @@ public sealed partial class OfflineSyncEngineTests
             : WfsResponse("<TransactionSummary><totalInserted>1</totalInserted></TransactionSummary>"));
         var journal = new FakeChangeJournal([
             WfsOperation(OfflineEditOperationKind.Update),
-            WfsOperation(OfflineEditOperationKind.Add) with { OperationId = "op-2" },
+            CreateOperationOnOtherFeature(OfflineEditOperationKind.Add) with { Source = new FeatureSource { TypeName = "parks" } },
         ]);
         var engine = CreateEngine(new FakeQueryClient(), new HonuaWfsClient(http), new FakeOfflineStore(), journal,
             options: new OfflineSyncEngineOptions { ConflictStrategy = OfflineConflictStrategy.ManualReview });

@@ -140,6 +140,11 @@ public sealed class OfflineTransportPipelineTests
             => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
                 pending.Where(entry => entry.PackageId == packageId).Take(maxCount).ToArray());
 
+        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
+            string packageId,
+            CancellationToken cancellationToken = default)
+            => GetPendingAsync(packageId, int.MaxValue, cancellationToken);
+
         public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 

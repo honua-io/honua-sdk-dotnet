@@ -1,0 +1,267 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Text.Json;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Offline.Abstractions;
+
+namespace Honua.Sdk.Offline.Tests;
+
+public sealed partial class OfflineSyncEngineTests
+{
+    [Theory]
+    [InlineData(1)]
+    [InlineData(50)]
+    public async Task PushAsync_EarlierEditHeldForRetry_ServerEndsWithTheNewestValue(int batchSize)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 42, "second")]);
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new HttpRequestException("connection dropped"));
+
+        await PushAsync(server, journal, batchSize);
+        Assert.Empty(server.Names);
+
+        await PushAsync(server, journal, batchSize);
+        Assert.Empty(server.Names);
+
+        journal.ReleaseHeldEdits();
+        await PushAsync(server, journal, batchSize);
+        await PushAsync(server, journal, batchSize);
+
+        Assert.Equal("second", server.Names["42"]);
+        Assert.Empty(await journal.GetUnsentAsync(PackageId));
+    }
+
+    [Fact]
+    public async Task PushAsync_EarlierEditHeldForRetry_ReturnsWaitingEditToPendingAndSendsOtherFeatures()
+    {
+        var journal = new ClaimingChangeJournal([
+            UpdateName("op-a", 42, "first"),
+            UpdateName("op-b", 42, "second"),
+            UpdateName("op-c", 43, "other"),
+        ]);
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new HttpRequestException("connection dropped"));
+
+        var result = await PushAsync(server, journal);
+
+        Assert.Equal(1, result.Succeeded);
+        Assert.Equal(1, result.RetryableFailures);
+        Assert.Equal("other", server.Names["43"]);
+        Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
+        Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-b"));
+    }
+
+    [Fact]
+    public async Task PushAsync_EarlierEditRejected_SendsTheNextEdit()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 42, "second")]);
+        var server = new RecordingFeatureServer();
+        server.Reject("op-a", new FeatureEditError { Code = 1006, Message = "value out of range" });
+
+        await PushAsync(server, journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+        Assert.Equal("second", server.Names["42"]);
+    }
+
+    [Fact]
+    public async Task PushAsync_UnresolvedConflict_HoldsLaterEditsUntilTheHostResolvesIt()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 42, "second")]);
+        var server = new RecordingFeatureServer();
+        server.Reject("op-a", new FeatureEditError { Code = 409, Message = "version changed" });
+
+        await PushAsync(server, journal);
+        await PushAsync(server, journal);
+        Assert.Empty(server.Names);
+
+        await journal.MarkFailedAsync("op-a", "reviewer kept the server version");
+        await PushAsync(server, journal);
+
+        Assert.Equal("second", server.Names["42"]);
+    }
+
+    public static TheoryData<string, FeatureEditFeature, OfflineChangeJournalEntry> EquivalentIdentities()
+    {
+        var numeric = new FeatureEditFeature { ObjectId = 42 };
+        var laterDelete = new OfflineChangeJournalEntry
+        {
+            OperationId = "op-b",
+            PackageId = PackageId,
+            SourceId = "parks",
+            Source = new FeatureSource { TypeName = "city:parks" },
+            OperationKind = OfflineEditOperationKind.Delete,
+        };
+        return new TheoryData<string, FeatureEditFeature, OfflineChangeJournalEntry>
+        {
+            { "object ID", numeric, laterDelete with { DeleteObjectIds = [7, 42] } },
+            { "numeric string", numeric, laterDelete with { DeleteIds = ["42"] } },
+            { "WFS resource ID", numeric, laterDelete with { DeleteIds = ["parks.42"] } },
+            { "string ID", new FeatureEditFeature { Id = "park-a" }, laterDelete with { DeleteIds = ["park-a"] } },
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(EquivalentIdentities), DisableDiscoveryEnumeration = true)]
+    public async Task PushAsync_EarlierEditHeldForRetry_RecognizesTheSameFeature(
+        string identity, FeatureEditFeature updated, OfflineChangeJournalEntry later)
+    {
+        Assert.NotEmpty(identity);
+        var journal = new ClaimingChangeJournal([
+            UpdateName("op-a", 42, "first") with { Feature = updated, Source = later.Source },
+            later,
+        ]);
+        var server = new FakeEditClient { ApplyError = new HttpRequestException("connection dropped") };
+        var engine = new OfflineSyncEngine(new FakeQueryClient(), server, new FakeOfflineStore(), journal, new FakeOfflineStore());
+
+        var result = await engine.PushAsync(PackageId);
+
+        Assert.Equal(1, result.RetryableFailures);
+        Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-b"));
+    }
+
+    private const string PackageId = "field-area-1";
+
+    private static Task<OfflinePushResult> PushAsync(
+        IHonuaFeatureEditClient server, IOfflineChangeJournal journal, int batchSize = 50)
+        => new OfflineSyncEngine(
+            new FakeQueryClient(),
+            server,
+            new FakeOfflineStore(),
+            journal,
+            new FakeOfflineStore(),
+            new OfflineSyncEngineOptions { BatchSize = batchSize }).PushAsync(PackageId);
+
+    private static OfflineChangeJournalEntry UpdateName(string operationId, long objectId, string name)
+        => CreateOperation(OfflineEditOperationKind.Update) with
+        {
+            OperationId = operationId,
+            Feature = new FeatureEditFeature
+            {
+                ObjectId = objectId,
+                Attributes = new Dictionary<string, JsonElement>
+                {
+                    ["name"] = JsonSerializer.SerializeToElement(name),
+                    ["operation"] = JsonSerializer.SerializeToElement(operationId),
+                },
+            },
+        };
+
+    private sealed class RecordingFeatureServer : IHonuaFeatureEditClient
+    {
+        private readonly Dictionary<string, Exception> _failOnce = [];
+        private readonly Dictionary<string, FeatureEditError> _rejections = [];
+
+        public string ProviderName => "recording";
+
+        public FeatureEditCapabilities EditCapabilities { get; } = new() { SupportsUpdates = true };
+
+        public Dictionary<string, string> Names { get; } = [];
+
+        public void FailOnce(string operationId, Exception error) => _failOnce[operationId] = error;
+
+        public void Reject(string operationId, FeatureEditError error) => _rejections[operationId] = error;
+
+        public Task<FeatureEditResponse> ApplyEditsAsync(
+            FeatureEditRequest request, CancellationToken cancellationToken = default)
+        {
+            var update = Assert.Single(request.Updates);
+            var operationId = update.Attributes["operation"].GetString()!;
+            if (_failOnce.Remove(operationId, out var failure))
+            {
+                throw failure;
+            }
+
+            var rejected = _rejections.TryGetValue(operationId, out var error);
+            if (!rejected)
+            {
+                Names[$"{update.ObjectId}"] = update.Attributes["name"].GetString()!;
+            }
+
+            return Task.FromResult(new FeatureEditResponse
+            {
+                UpdateResults = [new FeatureEditResult { ObjectId = update.ObjectId, Succeeded = !rejected, Error = error }],
+            });
+        }
+    }
+
+    private sealed class ClaimingChangeJournal(IEnumerable<OfflineChangeJournalEntry> edits) : IOfflineChangeJournal
+    {
+        private readonly List<OfflineChangeJournalEntry> _edits = [.. edits];
+        private readonly Dictionary<string, Status> _statuses = [];
+
+        public enum Status
+        {
+            Pending,
+            Claimed,
+            Held,
+            Conflict,
+            Uploaded,
+            Failed,
+        }
+
+        public Status StatusOf(string operationId) => _statuses.GetValueOrDefault(operationId);
+
+        public void ReleaseHeldEdits()
+        {
+            foreach (var (operationId, _) in _statuses.Where(entry => entry.Value == Status.Held).ToArray())
+            {
+                _statuses[operationId] = Status.Pending;
+            }
+        }
+
+        public Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default)
+        {
+            _edits.Add(entry);
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetPendingAsync(
+            string packageId, int maxCount, CancellationToken cancellationToken = default)
+        {
+            var claimed = _edits
+                .Where(edit => edit.PackageId == packageId && StatusOf(edit.OperationId) == Status.Pending)
+                .Take(maxCount)
+                .ToArray();
+            foreach (var edit in claimed)
+            {
+                _statuses[edit.OperationId] = Status.Claimed;
+            }
+
+            return Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(claimed);
+        }
+
+        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
+            string packageId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(_edits
+                .Where(edit => edit.PackageId == packageId &&
+                    StatusOf(edit.OperationId) is not (Status.Uploaded or Status.Failed))
+                .ToArray());
+
+        public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
+            => SetStatus(operationId, Status.Uploaded);
+
+        public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
+            => SetStatus(operationId, Status.Pending);
+
+        public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
+        {
+            var position = _edits.FindIndex(edit => edit.OperationId == checkpoint.OperationId);
+            _edits[position] = _edits[position] with { AttemptCount = checkpoint.AttemptCount };
+            return SetStatus(checkpoint.OperationId, Status.Held);
+        }
+
+        public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
+            => SetStatus(operationId, Status.Failed);
+
+        public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
+            => SetStatus(conflict.OperationId, Status.Conflict);
+
+        private Task SetStatus(string operationId, Status status)
+        {
+            _statuses[operationId] = status;
+            return Task.CompletedTask;
+        }
+    }
+}

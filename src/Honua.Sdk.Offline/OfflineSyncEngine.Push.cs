@@ -18,6 +18,7 @@ public sealed partial class OfflineSyncEngine
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
 
+        var order = new UnsentEditOrder(await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false));
         var pending = await _changeJournal.GetPendingAsync(packageId, _options.BatchSize, cancellationToken).ConfigureAwait(false);
         var failures = new List<OfflineSyncFailure>();
         var succeeded = 0;
@@ -29,7 +30,18 @@ public sealed partial class OfflineSyncEngine
 
         for (var index = 0; index < pending.Count; index++)
         {
+            if (order.MustWait(pending[index]))
+            {
+                await _changeJournal.MarkPendingAsync(pending[index].OperationId, CancellationToken.None).ConfigureAwait(false);
+                continue;
+            }
+
             var outcome = await ProcessPendingOperationAsync(pending, index, cancellationToken).ConfigureAwait(false);
+            if (outcome.LeavesJournal)
+            {
+                order.Settle(pending[index]);
+            }
+
             succeeded += outcome.Succeeded;
             conflicts += outcome.Conflicts;
             retryableFailures += outcome.RetryableFailures;
@@ -270,17 +282,12 @@ public sealed partial class OfflineSyncEngine
         }
 
         var stringIds = deletes.All(result => result.ObjectId.HasValue)
-            ? request.DeleteIds.Select(NormalizeObjectId)
+            ? request.DeleteIds.Select(FeatureIdentity.NormalizeObjectId)
             : request.DeleteIds;
         var expected = stringIds.Concat(request.DeleteObjectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
         var actual = deletes.Select(result => result.ObjectId?.ToString(CultureInfo.InvariantCulture) ?? result.Id);
         return expected.Order(StringComparer.Ordinal).SequenceEqual(actual.Order(StringComparer.Ordinal));
     }
-
-    private static string NormalizeObjectId(string id)
-        => long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var objectId)
-            ? objectId.ToString(CultureInfo.InvariantCulture)
-            : id;
 
     private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, string writeKind)
     {

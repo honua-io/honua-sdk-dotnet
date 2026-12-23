@@ -159,6 +159,8 @@ public sealed partial class OfflineSyncEngine
 
         public OfflineConflictEnvelope? RecordedConflict { get; init; }
 
+        public bool LeavesJournal => Conflicts == 0 && RetryableFailures == 0;
+
         public static UploadApplicationResult Conflict(OfflineSyncFailure failure, OfflineConflictEnvelope conflict) =>
             new(0, 1, 0, 0, [failure]) { RecordedConflict = conflict };
 

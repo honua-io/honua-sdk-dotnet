@@ -156,7 +156,7 @@ public sealed partial class OfflineSyncEngineTests
         });
         var journal = new FakeChangeJournal([
             CreateOperation(OfflineEditOperationKind.Update),
-            CreateOperation(OfflineEditOperationKind.Add) with { OperationId = "op-2" },
+            CreateOperationOnOtherFeature(OfflineEditOperationKind.Add),
         ]);
         var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal,
             options: new OfflineSyncEngineOptions { ConflictStrategy = OfflineConflictStrategy.ClientWins });
@@ -189,7 +189,7 @@ public sealed partial class OfflineSyncEngineTests
         client.Responses.Enqueue(new FeatureEditResponse { UpdateResults = [new FeatureEditResult { Succeeded = true }] });
         var journal = new FakeChangeJournal([
             CreateOperation(OfflineEditOperationKind.Add),
-            CreateOperation(OfflineEditOperationKind.Update) with { OperationId = "op-2" },
+            CreateOperationOnOtherFeature(OfflineEditOperationKind.Update),
         ]);
         var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal, conflicts);
 

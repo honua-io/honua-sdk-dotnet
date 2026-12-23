@@ -47,9 +47,7 @@ public interface IOfflineFeatureStore
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>
-/// Change journal adapter for local offline edit operations.
-/// </summary>
+/// <summary>Journal of local offline edits; every read returns edits in the order they were enqueued.</summary>
 public interface IOfflineChangeJournal
 {
     /// <summary>
@@ -57,12 +55,15 @@ public interface IOfflineChangeJournal
     /// </summary>
     Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Gets pending local edit operations for a package.
-    /// </summary>
+    /// <summary>Claims up to the requested number of edits that are ready to send, oldest first.</summary>
     Task<IReadOnlyList<OfflineChangeJournalEntry>> GetPendingAsync(
         string packageId,
         int maxCount,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Lists, oldest first and without claiming them, every edit that has not been uploaded or rejected, including claimed edits, edits held for retry and unresolved conflicts.</summary>
+    Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
+        string packageId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -74,14 +75,10 @@ public interface IOfflineChangeJournal
     Task MarkUploadedAsync(string operationId, FeatureEditResponse response, CancellationToken cancellationToken = default)
         => MarkSucceededAsync(operationId, cancellationToken);
 
-    /// <summary>
-    /// Releases a claimed operation back to pending state.
-    /// </summary>
+    /// <summary>Returns a claimed or conflicted edit to pending at its original position, keeping its attempt count and retry time.</summary>
     Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Records a retryable upload failure.
-    /// </summary>
+    /// <summary>Holds an edit for retry at its original position with the attempt count and retry time of the checkpoint.</summary>
     Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -89,9 +86,7 @@ public interface IOfflineChangeJournal
     /// </summary>
     Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Records a conflict that requires review or host-specific resolution.
-    /// </summary>
+    /// <summary>Records a conflict; the edit stays unsent until the host marks it succeeded, pending or failed.</summary>
     Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default);
 }
 
