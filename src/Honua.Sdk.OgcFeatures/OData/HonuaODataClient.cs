@@ -65,15 +65,18 @@ public sealed class HonuaODataClient : IHonuaODataClient
     }
 
     /// <summary>Queries a single page of entities from an OData entity set.</summary>
-    public Task<ODataEntityPage> QueryEntitiesAsync(
+    public async Task<ODataEntityPage> QueryEntitiesAsync(
         string entitySet,
         ODataQueryOptions? query = null,
         CancellationToken cancellationToken = default)
     {
         var uri = ODataUriBuilder.BuildCollectionUri(ServiceRoot, entitySet, query);
-        return query?.TrackChanges == true
+        var read = query?.TrackChanges == true
             ? ReadTrackedPageAsync(uri, cancellationToken)
             : ReadPageAsync(uri, cancellationToken);
+        var page = await read.ConfigureAwait(false);
+        ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+        return page;
     }
 
     /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI.</summary>
@@ -107,6 +110,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
         {
             var read = tracksChanges && uri == firstPage ? ReadTrackedPageAsync(uri, token) : ReadPageAsync(uri, token);
             var page = await read.ConfigureAwait(false);
+            ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
             return new(page, page.Entities.Count, page.NextLink is { } nextLink ? () => ToAbsolute(NextPageUri(nextLink)) : null)
             {
                 MayBeEmpty = true,
@@ -172,7 +176,9 @@ public sealed class HonuaODataClient : IHonuaODataClient
     {
         var uri = ODataUriBuilder.BuildEntityUri(ServiceRoot, key, query);
         using var request = CreateJsonRequest(HttpMethod.Get, uri);
-        return await SendEntityRequestAsync(request, cancellationToken).ConfigureAwait(false);
+        var result = await SendEntityRequestAsync(request, cancellationToken).ConfigureAwait(false);
+        ODataGeometryCrs.EnsureRequested(result.Entity is { } entity ? [entity] : [], query?.OutputCrs);
+        return result;
     }
 
     /// <summary>Requests a change-tracked baseline or delta feed page for an entity set.</summary>
@@ -189,7 +195,9 @@ public sealed class HonuaODataClient : IHonuaODataClient
         }
 
         var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        return ODataResponseParser.ParseDeltaPage(body);
+        var page = ODataResponseParser.ParseDeltaPage(body);
+        ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+        return page;
     }
 
     /// <summary>Polls or continues a delta feed using a server-issued <c>@odata.deltaLink</c> or <c>@odata.nextLink</c>.</summary>
@@ -302,14 +310,16 @@ public sealed class HonuaODataClient : IHonuaODataClient
             throw ODataResponseParser.CreateErrorException(response, body);
         }
 
+        var entity = response.StatusCode == HttpStatusCode.NoContent
+            ? null
+            : ODataResponseParser.ParseOptionalEntity(request, body);
         return new ODataEntityResult
         {
             StatusCode = response.StatusCode,
             ETag = response.Headers.ETag?.ToString(),
             Location = ResponseLocation.Read(response) ?? ResponseLocation.ReadHeader(response, "OData-EntityId"),
-            Entity = response.StatusCode == HttpStatusCode.NoContent
-                ? null
-                : ODataResponseParser.ParseOptionalEntity(request, body),
+            Crs = entity is { } value ? ODataGeometryCrs.ReadShared([value]) : null,
+            Entity = entity,
         };
     }
 

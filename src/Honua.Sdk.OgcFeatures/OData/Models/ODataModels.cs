@@ -95,6 +95,9 @@ public sealed record ODataQueryOptions
     /// <summary>Whether to send <c>Prefer: odata.track-changes</c> to initiate delta tracking.</summary>
     public bool TrackChanges { get; init; }
 
+    /// <summary>Coordinate reference system that the geometry must have. OData cannot convert geometry, so a read throws when the server returns another system.</summary>
+    public string? OutputCrs { get; init; }
+
     /// <summary>Additional query parameters appended verbatim.</summary>
     public IReadOnlyDictionary<string, string>? ExtraParameters { get; init; }
 }
@@ -167,6 +170,9 @@ public sealed record ODataEntityPage
     /// <summary>Delta tracking link from <c>@odata.deltaLink</c>, when change tracking is active.</summary>
     public Uri? DeltaLink { get; init; }
 
+    /// <summary>Coordinate reference system that every geometry on this page names, such as <c>EPSG:3857</c>, or null when they name none or differ.</summary>
+    public string? Crs { get; init; }
+
     /// <summary>Entities returned in the current page.</summary>
     public IReadOnlyList<JsonElement> Entities { get; init; } = [];
 }
@@ -196,6 +202,9 @@ public sealed record ODataDeltaPage
     /// <summary>Terminal cursor from <c>@odata.deltaLink</c> to poll for subsequent changes.</summary>
     public Uri? DeltaLink { get; init; }
 
+    /// <summary>Coordinate reference system that every geometry on this page names, such as <c>EPSG:3857</c>, or null when they name none or differ.</summary>
+    public string? Crs { get; init; }
+
     /// <summary>Added or updated entities in the delta page.</summary>
     public IReadOnlyList<JsonElement> Entities { get; init; } = [];
 
@@ -214,6 +223,9 @@ public sealed record ODataEntityResult
 
     /// <summary>Entity location URI from the <c>Location</c> or <c>OData-EntityId</c> header, when present.</summary>
     public Uri? Location { get; init; }
+
+    /// <summary>Coordinate reference system that the geometry of the entity names, or null when it names none.</summary>
+    public string? Crs { get; init; }
 
     /// <summary>Deserialized entity JSON payload, or <c>null</c> for <c>204 No Content</c> responses.</summary>
     public JsonElement? Entity { get; init; }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
@@ -145,18 +146,7 @@ internal static class ValueScenarios
     }
 
     private static int? StatedSrid(FeatureQueryResult result)
-    {
-        if (result.Extent?.Crs is { } name)
-        {
-            return int.Parse(name.Split(':', '/')[^1], CultureInfo.InvariantCulture);
-        }
-
-        return result.Features[0].Geometry is { } geometry
-            && geometry.TryGetProperty("spatialReference", out var reference)
-            && reference.TryGetProperty("latestWkid", out var code) | reference.TryGetProperty("wkid", out var wkid)
-                ? (code.ValueKind == JsonValueKind.Number ? code : wkid).GetInt32()
-                : null;
-    }
+        => HonuaSpatialReference.TryParse(result.Crs, out var stated) ? stated.LatestWkid : null;
 
     private static long[] SampleIds(ScenarioRun run)
         => run.Environment.Expected("layers.zones_utm.samples").EnumerateArray()

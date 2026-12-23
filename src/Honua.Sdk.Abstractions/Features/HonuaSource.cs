@@ -136,6 +136,7 @@ public sealed class HonuaSource : IHonuaSource
                 NumberReturned = features.Count,
                 ObjectIdFieldName = result.ObjectIdFieldName ?? page.ObjectIdFieldName,
                 Extent = result.Extent ?? page.Extent,
+                Crs = result.Crs ?? page.Crs,
                 HasMoreResults = page.HasMoreResults
             };
         }

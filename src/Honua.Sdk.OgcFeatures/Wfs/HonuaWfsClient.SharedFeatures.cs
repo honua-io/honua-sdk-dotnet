@@ -301,6 +301,7 @@ public sealed partial class HonuaWfsClient
             Features = response.Features.Select(ToFeatureRecord).ToList(),
             NumberMatched = response.NumberMatched,
             NumberReturned = response.NumberReturned,
+            Crs = response.Crs,
             HasMoreResults = response.HasMoreResults,
         };
     }

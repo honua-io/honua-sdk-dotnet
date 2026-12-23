@@ -62,6 +62,17 @@ group-by fields, and having
 clauses. Adapters map only the facets their backing protocol supports. Unsupported
 facets fail with `NotSupportedException` instead of being ignored.
 
+Every result names its coordinates' reference system in `FeatureQueryResult.Crs`,
+as the server stated it: `EPSG:3857` when longitude or easting comes first, or the
+server's own URI when it does not. GeoJSON that names no system is `EPSG:4326`, as
+its standard requires. `Crs` is null when the server did not say. The SDK never
+converts geometry and never repeats the requested system as if it were the answer,
+so compare `Crs` with `OutputCrs` when the difference matters.
+
+The OData client is not a source, but `ODataEntityPage.Crs` states the same. OData
+cannot convert geometry, so a read with `ODataQueryOptions.OutputCrs` throws
+`HonuaODataException` when the server returns another system.
+
 `GetDescriptorAsync()` asks a backing provider for source schema and capability
 metadata when the client implements descriptor discovery. GeoServices maps layer
 metadata directly; OGC API Features combines collection metadata with

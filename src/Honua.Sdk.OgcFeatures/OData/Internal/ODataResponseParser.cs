@@ -43,6 +43,7 @@ internal static class ODataResponseParser
             NextLink = nextLink,
             HasMoreResults = nextLink is not null,
             DeltaLink = TryResolveContextUri(context, TryGetAnnotationString(root, "deltaLink")),
+            Crs = ODataGeometryCrs.ReadShared(entities),
             Entities = entities,
         };
     }
@@ -76,6 +77,7 @@ internal static class ODataResponseParser
             Context = context,
             NextLink = TryResolveContextUri(context, TryGetAnnotationString(root, "nextLink")),
             DeltaLink = TryResolveContextUri(context, TryGetAnnotationString(root, "deltaLink")),
+            Crs = ODataGeometryCrs.ReadShared(entities),
             Entities = entities,
             RemovedEntities = removed,
         };

@@ -10,6 +10,19 @@ namespace Honua.Sdk.Grpc.Tests;
 
 public partial class HonuaGrpcClientTests
 {
+    [Fact]
+    public async Task QueryPagesAsync_OnlyTheFirstPageNamesTheCrs_StatesItOnEveryPage()
+    {
+        var first = CreatePage([1], isLastPage: false);
+        first.SpatialReference = new Proto.SpatialReference { Wkid = 26904 };
+        var client = CreateStreamingClient([first, CreatePage([2], isLastPage: true)], []);
+
+        var pages = await ReadPagesAsync(
+            client, new FeatureQueryRequest { Source = new FeatureSource { ServiceId = "svc", LayerId = 0 } });
+
+        Assert.Equal(["EPSG:26904", "EPSG:26904"], pages.Select(page => page.Crs));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(2)]

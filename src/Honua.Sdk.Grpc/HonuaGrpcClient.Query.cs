@@ -334,6 +334,7 @@ public sealed partial class HonuaGrpcClient
             NumberReturned = response.Features.Count,
             ObjectIds = response.ObjectIds,
             Extent = response.Extent is not null ? ToFeatureBoundingBox(response.Extent) : null,
+            Crs = ReadCrs(response.SpatialReference),
             HasMoreResults = response.ExceededTransferLimit,
             ObjectIdFieldName = response.ObjectIdFieldName,
         };
@@ -346,10 +347,14 @@ public sealed partial class HonuaGrpcClient
             ProviderName = ProviderName,
             Features = page.Features.Select(feature => ToFeatureRecord(feature)).ToList(),
             NumberReturned = page.Features.Count,
+            Crs = ReadCrs(page.SpatialReference),
             HasMoreResults = !page.IsLastPage,
             ObjectIdFieldName = string.IsNullOrWhiteSpace(page.ObjectIdFieldName) ? null : page.ObjectIdFieldName,
         };
     }
+
+    private static string? ReadCrs(Models.SpatialReference? reference)
+        => reference is null ? null : StatedCrs.FromCodes(reference.Wkid, reference.LatestWkid, reference.Wkt);
 
     private static FeatureBoundingBox ToFeatureBoundingBox(Models.Extent extent)
     {

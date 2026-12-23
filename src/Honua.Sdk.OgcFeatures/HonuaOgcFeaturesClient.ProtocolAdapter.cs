@@ -154,6 +154,7 @@ public sealed partial class HonuaOgcFeaturesClient
             Features = features,
             NumberMatched = response.NumberMatched,
             NumberReturned = response.NumberReturned ?? features.Count,
+            Crs = response.Crs,
             HasMoreResults = response.Links?.Any(link =>
                 string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase)) ?? false,
         };

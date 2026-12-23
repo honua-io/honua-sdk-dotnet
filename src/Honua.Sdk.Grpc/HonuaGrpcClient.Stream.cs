@@ -37,9 +37,12 @@ public sealed partial class HonuaGrpcClient
             yield break;
         }
 
+        string? streamCrs = null;
         await foreach (var page in QueryFeaturesStreamAsync(BuildStreamQuery(request), cancellationToken).ConfigureAwait(false))
         {
-            yield return ToFeatureQueryResult(page);
+            var result = ToFeatureQueryResult(page);
+            streamCrs = result.Crs ?? streamCrs;
+            yield return result with { Crs = streamCrs };
         }
     }
 
