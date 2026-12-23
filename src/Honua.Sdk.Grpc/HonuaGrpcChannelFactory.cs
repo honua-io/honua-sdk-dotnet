@@ -61,6 +61,7 @@ internal static class HonuaGrpcChannelFactory
             handler = new GrpcWebHandler(GrpcWebMode.GrpcWeb) { InnerHandler = handler };
         }
 
+        handler = new GrpcHttpErrorHandler { InnerHandler = handler };
         var basePath = address.AbsolutePath.TrimEnd('/');
         return basePath.Length == 0
             ? handler

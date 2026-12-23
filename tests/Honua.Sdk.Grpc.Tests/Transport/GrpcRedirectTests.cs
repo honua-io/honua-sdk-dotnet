@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -44,12 +45,51 @@ public sealed class GrpcRedirectTests
         Assert.Equal((1, 0), (requests, requestsElsewhere));
     }
 
-    private static async Task<WebApplication> StartServerAsync(Action<HttpContext> answer)
+    [Theory]
+    [InlineData(StatusCodes.Status307TemporaryRedirect, 1)]
+    [InlineData(StatusCodes.Status400BadRequest, 1)]
+    [InlineData(StatusCodes.Status404NotFound, 1)]
+    [InlineData(StatusCodes.Status405MethodNotAllowed, 1)]
+    [InlineData(StatusCodes.Status500InternalServerError, 2)]
+    [InlineData(StatusCodes.Status503ServiceUnavailable, 2)]
+    public async Task Read_AnsweredWithAnHttpError_IsClassedAndRetriedLikeTheSameRestFailure(int status, int expectedRequests)
+    {
+        foreach (var (transport, protocol) in new[]
+        {
+            (HonuaGrpcTransport.Native, HttpProtocols.Http2), (HonuaGrpcTransport.GrpcWeb, HttpProtocols.Http1),
+        })
+        {
+            var requests = 0;
+            await using var server = await StartServerAsync(
+                context =>
+                {
+                    Interlocked.Increment(ref requests);
+                    context.Response.StatusCode = status;
+                },
+                protocol);
+            using var client = new HonuaGrpcClient(Options.Create(new HonuaGrpcClientOptions
+            {
+                BaseAddress = new Uri(server.Urls.Single()),
+                Transport = transport,
+                MaxRetryAttempts = 2,
+            }));
+
+            var failure = await Assert.ThrowsAsync<HonuaGrpcException>(
+                () => client.QueryFeaturesAsync(new Models.QueryFeaturesRequest { ServiceId = "parcels", LayerId = 0 }));
+
+            var rest = HonuaFailureReceiptFactory.FromHttpStatus(status);
+            Assert.Equal((rest.Kind, rest.Code, rest.Retryable), (failure.FailureKind, failure.MachineCode, failure.Retryable));
+            Assert.Equal(expectedRequests, requests);
+        }
+    }
+
+    private static async Task<WebApplication> StartServerAsync(
+        Action<HttpContext> answer, HttpProtocols protocol = HttpProtocols.Http2)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(kestrel =>
-            kestrel.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http2));
+            kestrel.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = protocol));
         var app = builder.Build();
         app.Run(context =>
         {

@@ -56,7 +56,7 @@ A client that reads a whole answer into memory limits its size. It fails with th
 `InvalidResponse` kind and the code `response_too_large`, in most clients at 64 MiB. Raise the limit of a download with
 `MaxArtifactBytes` and `MaxEventLength` (Spec), `MaxRawResultBytes` (Processes), or
 `MaxTileBytes` (OGC API Tiles, COG), and of a page of features with `MaxResponseBytes`
-(OGC API Features, WFS) or `FeatureServerMaxResponseBytes` (FeatureServer). Calls that return a stream have no size limit,
+(OGC API Features, WFS) or `FeatureServerMaxResponseBytes` (FeatureServer). A GeoParquet page always stops at 64 MiB. Calls that return a stream have no size limit,
 because your code decides how much to read; only an Admin layer export stops, at its
 download limit.
 
@@ -136,7 +136,8 @@ These types derive from `HonuaHttpException` and exist only for the data they ad
 
 gRPC clients throw `HonuaGrpcException`, which carries the gRPC status. `Internal`
 and `Unknown` mean the same as HTTP `500`: `FailureKind` is `Server` and
-`Retryable` is true. Both exceptions derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
+`Retryable` is true. A gRPC call that is answered with a plain HTTP error, such as a redirect,
+is classed and retried like the same HTTP failure. Both exceptions derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
 
 `ArgumentNullException`, `ArgumentException`, `InvalidOperationException`, and
 `NotSupportedException` are used for local input/configuration problems before
