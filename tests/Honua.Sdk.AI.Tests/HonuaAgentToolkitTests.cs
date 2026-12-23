@@ -54,8 +54,7 @@ public sealed class HonuaAgentToolkitTests
         });
 
         var aiFunctions = toolkit.GetAIFunctions();
-        Assert.Equal(7, aiFunctions.Count);
-        Assert.DoesNotContain(aiFunctions, f => f.Name == "honua_gp_execute");
+        Assert.Equal(["honua_query_features", "honua_describe_layer"], aiFunctions.Select(f => f.Name));
 
         var queryFn = Assert.Single(aiFunctions, f => f.Name == "honua_query_features");
         var aiResult = await queryFn.InvokeAsync(new AIFunctionArguments
@@ -80,9 +79,9 @@ public sealed class HonuaAgentToolkitTests
     public async Task Toolkit_ScenesAndPortalSearch_ReturnDeterministicEnvelopes()
     {
         var toolkit = CreateFullToolkit();
-        Assert.Equal(8, toolkit.ToMcpTools().Count);
-        Assert.Equal(8, toolkit.ToOpenAiTools().Count);
-        Assert.Equal(8, toolkit.ToAnthropicTools().Count);
+        Assert.Equal(6, toolkit.ToMcpTools().Count);
+        Assert.Equal(6, toolkit.ToOpenAiTools().Count);
+        Assert.Equal(6, toolkit.ToAnthropicTools().Count);
 
         var sceneList = await toolkit.InvokeAsync("honua_list_scenes");
         Assert.True(sceneList.Ok);
@@ -231,7 +230,7 @@ public sealed class HonuaAgentToolkitTests
 
         Assert.Equal(123, policy.MaxFeatures);
         Assert.Equal(new Uri("https://gis.example.com"), toolkit.TargetOrigin);
-        Assert.Equal(7, toolkit.ListTools().Count);
+        Assert.Empty(toolkit.ListTools());
     }
 
     private static Dictionary<string, JsonElement> ParseArgs(string json)

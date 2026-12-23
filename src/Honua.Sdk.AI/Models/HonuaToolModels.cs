@@ -28,6 +28,9 @@ public sealed record HonuaToolSpec
     /// <summary>Indicates whether the tool performs a state mutation or submits a compute job.</summary>
     public bool IsMutating { get; init; }
 
+    /// <summary>Names of the <see cref="HonuaAgentClients"/> properties that can serve the tool; at least one must be set for the tool to be listed.</summary>
+    public IReadOnlyList<string> RequiredClients { get; init; } = [];
+
     /// <summary>Discovery tags categorizing the tool.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 

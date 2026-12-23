@@ -5,18 +5,27 @@ Opt-in, NativeAOT-compatible `Microsoft.Extensions.AI` (`AIFunction`) and Model 
 ## Installation
 
 ```bash
+dotnet add package Honua.Sdk
 dotnet add package Honua.Sdk.AI
 ```
 
 ## Quick start
 
 ```csharp
+using Honua.Sdk;
 using Honua.Sdk.AI;
 using Honua.Sdk.AI.Extensions;
 using Honua.Sdk.AI.Safety;
 using Microsoft.Extensions.DependencyInjection;
 
 var services = new ServiceCollection();
+
+// The clients the tools use
+services.AddHonua(options =>
+{
+    options.BaseAddress = new Uri("https://honua.example.com");
+    options.ApiKey = Environment.GetEnvironmentVariable("HONUA_API_KEY");
+});
 services.AddHonuaAI(options =>
 {
     options.Policy = new HonuaAgentSafetyPolicy
@@ -34,6 +43,32 @@ var toolkit = provider.GetRequiredService<HonuaAgentToolkit>();
 var aiFunctions = toolkit.GetAIFunctions();
 var mcpTools = toolkit.ToMcpTools();
 ```
+
+## Which tools are listed
+
+A tool is listed when a configured client can serve it and the policy permits it. `HonuaToolSpec.RequiredClients` names the clients:
+
+| Tool | Client on `HonuaAgentClients` |
+|---|---|
+| `honua_query_features` | `SourceFactory`, `FeatureQueryClient` or `FeatureServerClient` |
+| `honua_describe_layer` | `SourceFactory`, `FeatureDescriptorClient` or `FeatureServerClient` |
+| `honua_list_scenes`, `honua_resolve_scene` | `SceneClient` |
+| `honua_portal_search` | `PortalClient` or `CatalogClient` |
+| `honua_gp_list_processes`, `honua_gp_execute` | `ProcessesClient` |
+| `honua_admin_diagnostics` | `AdminOpsClient` or `AdminObservabilityClient` |
+
+`AddHonuaAI` takes the clients from the service collection. `toolkit.ListTools()` also says why the other tools are missing:
+
+```csharp
+var tools = toolkit.ListTools();
+Console.WriteLine(tools.EmptyReason);
+foreach (var omitted in tools.Omitted)
+{
+    Console.WriteLine($"{omitted.Name}: {omitted.Reason}");
+}
+```
+
+To offer the tools of an MCP server too, pass them to `toolkit.GetAIFunctions(bridgedFunctions)`. Every name occurs once; the toolkit's own tool wins.
 
 ## Safety defaults
 

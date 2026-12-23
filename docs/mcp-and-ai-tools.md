@@ -147,6 +147,17 @@ builder.Services.AddHonuaAI(options =>
 });
 ```
 
+The toolkit lists a tool only when a registered client can serve it. With no Honua client the list is
+empty: `toolkit.ListTools().EmptyReason` says why, and `Omitted` gives the reason for each tool left out.
+
+To give a model the local tools and those of an MCP server, combine them. Each name occurs once, and the
+local tool wins:
+
+```csharp
+var bridged = await mcpClient.AsAIFunctionsAsync(cancellationToken: cancellationToken);
+var chatOptions = new ChatOptions { Tools = [.. toolkit.GetAIFunctions(bridged)] };
+```
+
 Before a tool runs, the policy validates the origin of the client that serves it. Each client registered
 with an `AddHonua*` method carries its own origin, so separate HTTP and gRPC addresses need no extra
 settings. For a local server, permit private addresses:

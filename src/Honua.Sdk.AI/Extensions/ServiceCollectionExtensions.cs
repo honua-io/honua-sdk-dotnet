@@ -1,10 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
+using Honua.Sdk.AI.Internal;
 using Honua.Sdk.AI.Safety;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.Portal;
@@ -56,11 +58,13 @@ public static class ServiceCollectionExtensions
 
     private static HonuaAgentClients ResolveAgentClients(IServiceProvider sp) => new()
     {
-        SourceFactory = sp.GetService<IHonuaSourceFactory>(),
+        SourceFactory = ResolveLayerSourceFactory(sp),
         FeatureQueryClient = sp.GetKeyedService<IHonuaFeatureQueryClient>(FeatureProtocolIds.Grpc)
-            ?? sp.GetService<IHonuaFeatureQueryClient>(),
+            ?? sp.GetServices<IHonuaFeatureQueryClient>()
+                .LastOrDefault(static client => HonuaToolClients.CanAddressLayers(client.ProviderName)),
         FeatureDescriptorClient = sp.GetKeyedService<IHonuaFeatureDescriptorClient>(FeatureProtocolIds.Grpc)
-            ?? sp.GetService<IHonuaFeatureDescriptorClient>(),
+            ?? sp.GetServices<IHonuaFeatureDescriptorClient>()
+                .LastOrDefault(static client => HonuaToolClients.CanAddressLayers(client.ProviderName)),
         FeatureServerClient = sp.GetService<IHonuaFeatureServerClient>(),
         SceneClient = sp.GetService<IHonuaSceneClient>(),
         PortalClient = sp.GetService<IHonuaPortalClient>(),
@@ -69,4 +73,19 @@ public static class ServiceCollectionExtensions
         AdminOpsClient = sp.GetService<IHonuaAdminOpsClient>(),
         AdminObservabilityClient = sp.GetService<IHonuaAdminObservabilityClient>(),
     };
+
+    // AddHonua registers a source factory even when no enabled module can open a layer.
+    private static IHonuaSourceFactory? ResolveLayerSourceFactory(IServiceProvider sp)
+    {
+        var factory = sp.GetService<IHonuaSourceFactory>();
+        try
+        {
+            _ = factory?.Layer("any", 0);
+            return factory;
+        }
+        catch (HonuaConfigurationException)
+        {
+            return null;
+        }
+    }
 }

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.AI.Internal;
 using Honua.Sdk.AI.Models;
 using Honua.Sdk.AI.Safety;
 
@@ -26,7 +27,8 @@ public sealed class HonuaAgentToolRegistry
     }
 
     /// <summary>Creates a registry populated with the built-in Honua agent tools.</summary>
-    public static HonuaAgentToolRegistry CreateDefault() => new(CreateBuiltInSpecs());
+    public static HonuaAgentToolRegistry CreateDefault() =>
+        new(CreateBuiltInSpecs().Select(static spec => spec with { RequiredClients = HonuaToolClients.NamesFor(spec.Name) }));
 
     /// <summary>Registers or replaces a tool specification by name.</summary>
     public void Register(HonuaToolSpec spec)
