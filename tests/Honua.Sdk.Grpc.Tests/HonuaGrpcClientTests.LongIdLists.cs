@@ -58,8 +58,33 @@ public partial class HonuaGrpcClientTests
             Enumerable.Range(1, 5000).Select(id => (long)id),
             (await client.QueryAsync(LongQuery() with { ReturnIdsOnly = true })).ObjectIds);
         var extent = (await client.QueryAsync(LongQuery() with { ReturnExtentOnly = true })).Extent;
-        Assert.Equal((1d, 5000d), (extent!.MinX, extent.MaxX));
+        Assert.Equal((1d, -5000d, 5000d, -1d), (extent!.MinX, extent.MinY, extent.MaxX, extent.MaxY));
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1000)]
+    [InlineData(2000)]
+    public async Task LongIdListWhoseLastRowsAreGone_ReportsNothingMore(int lastExistingId)
+    {
+        var client = CreateSelectingClient([], lastExistingId);
+
+        var result = await client.QueryAsync(LongQuery());
+        var pages = await ReadPagesAsync(client, LongQuery());
+
+        Assert.Equal(lastExistingId, result.Features.Count);
+        Assert.False(result.HasMoreResults);
+        Assert.False(Assert.Single(pages).HasMoreResults);
+    }
+
+    [Fact]
+    public async Task LongIdList_EveryPageButTheLastReportsMore()
+        => Assert.Equal([true, true, false], (await ReadPagesAsync(CreateSelectingClient([]), LongQuery())).Select(page => page.HasMoreResults));
+
+    [Fact]
+    public async Task LongIdList_CountOfDistinctValues_IsRefused()
+        => await Assert.ThrowsAsync<NotSupportedException>(() => CreateSelectingClient([]).QueryAsync(
+            LongQuery() with { ReturnCountOnly = true, ReturnDistinct = true, Fields = ["kind"] }));
 
     [Theory]
     [InlineData("name", false)]
@@ -79,7 +104,7 @@ public partial class HonuaGrpcClientTests
         Ids = [.. Enumerable.Range(1, 5000).Reverse().Select(id => (long)id)],
     };
 
-    private static HonuaGrpcClient CreateSelectingClient(ICollection<Proto.QueryFeaturesRequest> requests)
+    private static HonuaGrpcClient CreateSelectingClient(ICollection<Proto.QueryFeaturesRequest> requests, int lastExistingId = int.MaxValue)
     {
         var client = new Mock<Proto.FeatureService.FeatureServiceClient>();
         client.Setup(c => c.QueryFeaturesStream(
@@ -87,7 +112,7 @@ public partial class HonuaGrpcClientTests
             .Returns((Proto.QueryFeaturesRequest request, Metadata _, DateTime? _, CancellationToken _) =>
             {
                 requests.Add(request);
-                return CreateAsyncServerStreamingCall([CreatePage(request.ObjectIds.Select(id => (int)id), isLastPage: true)]);
+                return CreateAsyncServerStreamingCall([CreatePage(request.ObjectIds.Where(id => id <= lastExistingId).Select(id => (int)id), isLastPage: true)]);
             });
         client.Setup(c => c.QueryFeaturesAsync(
             It.IsAny<Proto.QueryFeaturesRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
@@ -104,7 +129,13 @@ public partial class HonuaGrpcClientTests
         var response = new Proto.QueryFeaturesResponse();
         if (request.ReturnExtentOnly)
         {
-            response.Extent = new Proto.Extent { Xmin = request.ObjectIds.Min(), Xmax = request.ObjectIds.Max() };
+            response.Extent = new Proto.Extent
+            {
+                Xmin = request.ObjectIds.Min(),
+                Ymin = -request.ObjectIds.Max(),
+                Xmax = request.ObjectIds.Max(),
+                Ymax = -request.ObjectIds.Min(),
+            };
         }
         else if (request.ReturnCountOnly)
         {

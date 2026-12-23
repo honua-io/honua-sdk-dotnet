@@ -15,7 +15,7 @@ internal readonly record struct ParquetColumnDecodeContext(
 {
     internal bool IsOptional => Schema is { IsOptional: true };
     internal bool IsUtf8 => Schema is not null && string.Equals(Schema.ConvertedType, "UTF8", StringComparison.OrdinalIgnoreCase);
-    internal bool IsDate => Schema is not null && string.Equals(Schema.ConvertedType, "DATE", StringComparison.OrdinalIgnoreCase);
+    internal bool IsDate => Schema is not null && string.Equals(Schema.ConvertedType, ParquetThriftFooterParser.DateTypeName, StringComparison.OrdinalIgnoreCase);
     internal ParquetTimestamp? Timestamp => ParquetTimestamp.FromTypeName(Schema?.ConvertedType);
     internal bool IsUnsignedInt32 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_32", StringComparison.OrdinalIgnoreCase);
     internal bool IsUnsignedInt64 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_64", StringComparison.OrdinalIgnoreCase);
@@ -173,16 +173,24 @@ internal static class ParquetPageDecoder
         };
     }
 
-    private static object?[] ReadRunLengthBooleans(ReadOnlySpan<byte> data, int count)
+    internal static object?[] ReadRunLengthBooleans(ReadOnlySpan<byte> data, int count)
     {
-        if (data.Length < sizeof(int))
+        if (data.Length < sizeof(int) || BinaryPrimitives.ReadUInt32LittleEndian(data) > (uint)(data.Length - sizeof(int)))
         {
-            throw new InvalidDataException("Truncated Parquet run-length booleans.");
+            throw TruncatedBooleans();
         }
 
-        var flags = DecodeDefinitionLevelsBitWidth1(data[sizeof(int)..], count, out _);
+        var runs = data.Slice(sizeof(int), BinaryPrimitives.ReadInt32LittleEndian(data));
+        var (flags, decodedCount) = DecodeSingleBitRuns(runs, count);
+        if (decodedCount < count)
+        {
+            throw TruncatedBooleans();
+        }
+
         return Array.ConvertAll<byte, object?>(flags, static flag => flag != 0);
     }
+
+    private static InvalidDataException TruncatedBooleans() => new("Truncated Parquet run-length booleans.");
 
     private static object?[] ReadPlainValues(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count) => ctx.Chunk.PhysicalType switch
     {
@@ -264,41 +272,46 @@ internal static class ParquetPageDecoder
 
     private static byte[] DecodeDefinitionLevelsBitWidth1(ReadOnlySpan<byte> rle, int count, out int nonNullCount)
     {
+        var (flags, _) = DecodeSingleBitRuns(rle, count);
+        nonNullCount = flags.Count(static flag => flag != 0);
+        return flags;
+    }
+
+    private static (byte[] Flags, int DecodedCount) DecodeSingleBitRuns(ReadOnlySpan<byte> rle, int count)
+    {
         var flags = new byte[count];
-        nonNullCount = 0;
         var pos = 0;
         var outIdx = 0;
 
         while (outIdx < count && pos < rle.Length)
         {
             var header = ReadUnsignedVarint(rle, ref pos);
-            if ((header & 1) == 0)
+            var isRepeatedValue = (header & 1) == 0;
+            if (isRepeatedValue)
             {
-                var runLen = (int)(header >> 1);
-                var flag = pos < rle.Length && rle[pos++] != 0 ? (byte)1 : (byte)0;
-                for (var i = 0; i < runLen && outIdx < count; i++)
+                if (pos == rle.Length)
                 {
-                    flags[outIdx++] = flag;
-                    nonNullCount += flag;
+                    break;
                 }
+
+                var runLength = (int)Math.Min(header >> 1, (uint)(count - outIdx));
+                flags.AsSpan(outIdx, runLength).Fill((byte)(rle[pos++] != 0 ? 1 : 0));
+                outIdx += runLength;
+                continue;
             }
-            else
+
+            var groups = (int)(header >> 1);
+            for (var g = 0; g < groups && pos < rle.Length; g++)
             {
-                var groups = (int)(header >> 1);
-                for (var g = 0; g < groups && pos < rle.Length; g++)
+                var packed = rle[pos++];
+                for (var bit = 0; bit < 8 && outIdx < count; bit++)
                 {
-                    var packed = rle[pos++];
-                    for (var bit = 0; bit < 8 && outIdx < count; bit++)
-                    {
-                        var flag = (byte)((packed >> bit) & 1);
-                        flags[outIdx++] = flag;
-                        nonNullCount += flag;
-                    }
+                    flags[outIdx++] = (byte)((packed >> bit) & 1);
                 }
             }
         }
 
-        return flags;
+        return (flags, outIdx);
     }
 
     private static object?[] ReadDictionaryIndices(ReadOnlySpan<byte> data, int count, object?[] dictionary)

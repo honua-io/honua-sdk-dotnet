@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Web;
@@ -31,6 +32,24 @@ public sealed class LongIdListTests
         Assert.All(requests, request => Assert.InRange(request.AbsoluteUri.Length, 1, 8000));
         Assert.All(requests, request => Assert.Equal("a=1", HttpUtility.ParseQueryString(request.Query)["filter"]));
         Assert.All(requests, request => Assert.Null(HttpUtility.ParseQueryString(request.Query)["offset"]));
+    }
+
+    [Fact]
+    public async Task LongIdListWhoseLastRowsAreGone_ReportsNothingMore()
+    {
+        var query = Query(5000);
+        await WithSelectingServerAsync(
+            [],
+            async client =>
+            {
+                var result = await client.QueryAsync(query);
+                var pages = await client.QueryPagesAsync(query).ToArrayAsync();
+
+                Assert.Equal(10, result.Features.Count);
+                Assert.False(result.HasMoreResults);
+                Assert.False(Assert.Single(pages).HasMoreResults);
+            },
+            lastExistingId: query.Ids![9]);
     }
 
     [Fact]
@@ -70,7 +89,7 @@ public sealed class LongIdListTests
             () => new HonuaOgcFeaturesClient(http).QueryAsync(Query(1) with { Filter = new string('x', 9000) }));
 
         Assert.Equal(414, error.HttpStatus);
-        Assert.Contains("too long for a request address", error.Message, StringComparison.Ordinal);
+        Assert.Contains("address is too long for the server", error.Message, StringComparison.Ordinal);
     }
 
     private static FeatureQueryRequest Query(int idCount) => new()
@@ -82,12 +101,14 @@ public sealed class LongIdListTests
 
     private static string[] IdsOf(Uri request) => HttpUtility.ParseQueryString(request.Query)["ids"]!.Split(',');
 
-    private static async Task WithSelectingServerAsync(List<Uri> requests, Func<HonuaOgcFeaturesClient, Task> read)
+    private static async Task WithSelectingServerAsync(
+        List<Uri> requests, Func<HonuaOgcFeaturesClient, Task> read, long lastExistingId = long.MaxValue)
     {
         using var handler = new MockHttpHandler(request =>
         {
             requests.Add(request.RequestUri!);
-            var features = string.Join(',', IdsOf(request.RequestUri!).Select(id => $$"""{"id":{{id}},"type":"Feature"}"""));
+            var existing = IdsOf(request.RequestUri!).Where(id => long.Parse(id, CultureInfo.InvariantCulture) <= lastExistingId);
+            var features = string.Join(',', existing.Select(id => $$"""{"id":{{id}},"type":"Feature"}"""));
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(

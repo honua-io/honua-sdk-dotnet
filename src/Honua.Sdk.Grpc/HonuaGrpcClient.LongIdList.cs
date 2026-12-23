@@ -17,8 +17,9 @@ public sealed partial class HonuaGrpcClient
             : [request];
 
     private async Task<FeatureQueryResult> SummarizeAsync(
-        IReadOnlyList<FeatureQueryRequest> parts, CancellationToken cancellationToken)
+        FeatureQueryRequest[] parts, CancellationToken cancellationToken)
     {
+        LongIdList.EnsureCanSplit(parts[0] with { OrderBy = null });
         var total = new FeatureQueryResult { ProviderName = ProviderName };
         foreach (var part in parts)
         {

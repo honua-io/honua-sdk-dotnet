@@ -18,11 +18,14 @@ internal static class ColumnValue
         _ => value.GetRawText(),
     };
 
+    // A decimal keeps 28 decimal places, so a smaller number would lose digits.
+    private const double SmallestExactDecimal = 1e-10;
+
     public static object ReadNumber(string text)
     {
         var approximate = double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
         var hasExactValue = decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) &&
-            (exact != 0 || approximate == 0);
+            (approximate == 0 || Math.Abs(approximate) >= SmallestExactDecimal);
         return hasExactValue ? exact : approximate;
     }
 

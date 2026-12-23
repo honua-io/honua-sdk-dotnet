@@ -10,7 +10,7 @@ import gzip
 import json
 import struct
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -49,6 +49,9 @@ def crs_name(reference):
 
 def field_value(feature, index):
     value = feature.GetField(index)
+    if feature.GetFieldDefnRef(index).GetType() == ogr.OFTDateTime and value:
+        seconds, _, fraction = feature.GetFieldAsISO8601DateTime(index).removesuffix("Z").partition(".")
+        return f"{seconds}.{fraction}".rstrip("0").rstrip(".") + "Z" if fraction else f"{seconds}Z"
     is_date = feature.GetFieldDefnRef(index).GetType() == ogr.OFTDate
     return value.replace("/", "-") if is_date and value else value
 
@@ -238,6 +241,18 @@ def write_geoparquet(corpus):
     days = [date(2024, 2, 29), date(1969, 12, 31), None, date(1, 1, 1), date(9999, 12, 31)]
     write_arrow_geoparquet(corpus, "dates.parquet", {"inspected": pyarrow.array(days, pyarrow.date32())})
     write_page_encodings(corpus)
+    write_visits(corpus)
+
+
+def write_visits(corpus):
+    """Writes times whose text does not sort like the times, and a column inside a group."""
+    midnight = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    seconds = [0.5, 0, 0.25, 0.2, 5 * 3600]
+    write_arrow_geoparquet(corpus, "visits.parquet", {
+        "visit": pyarrow.array(range(1, 6), pyarrow.int32()),
+        "seen": pyarrow.array([midnight + timedelta(seconds=value) for value in seconds], pyarrow.timestamp("ms", tz="UTC")),
+        "extent": pyarrow.array([{"xmin": -157.0 - row, "xmax": -156.0 - row} for row in range(5)]),
+    })
 
 
 def write_page_encodings(corpus):

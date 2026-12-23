@@ -47,6 +47,8 @@ public sealed class LongIdListTests
         var expected = ids.Skip(skipped).Take(rowCount).ToArray();
         Assert.Equal(expected, result.Features.Select(feature => feature.Id));
         Assert.Equal(expected, pages.SelectMany(page => page.Features).Select(feature => feature.Id));
+        Assert.Equal(limit is not null, result.HasMoreResults);
+        Assert.Equal(limit is not null, pages[^1].HasMoreResults);
         Assert.All(requests, request => Assert.InRange(request.AbsoluteUri.Length, 1, 8000));
         await Assert.ThrowsAsync<NotSupportedException>(() => client.QueryAsync(query with { OrderBy = "name" }));
     }

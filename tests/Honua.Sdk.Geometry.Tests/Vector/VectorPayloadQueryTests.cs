@@ -122,6 +122,49 @@ public sealed class VectorPayloadQueryTests
         await Assert.ThrowsAsync<ArgumentException>(() => ReadFileAsync(name, new VectorPayloadQuery { Where = "missing = 1" }));
     }
 
+    [Theory]
+    [InlineData("seen > '2026-01-01T00:00:00Z'", null, "1,3,4,5")]
+    [InlineData("seen >= '2026-01-01 04:00:00'", null, "5")]
+    [InlineData("seen = '2026-01-01T02:00:00.2+02:00'", null, "4")]
+    [InlineData("seen < DATE '2026-01-01'", null, "")]
+    [InlineData(null, "seen", "2,4,3,1,5")]
+    [InlineData(null, "seen DESC", "5,1,3,4,2")]
+    [InlineData("extent.xmin > -160", "extent.xmin", "3,2,1")]
+    public async Task GeoParquet_ComparesTimesAndReadsColumnsInsideAGroup(string? where, string? orderBy, string visits)
+    {
+        var rows = await ReadFileAsync("visits.parquet", new VectorPayloadQuery { Where = where, OrderBy = orderBy });
+
+        Assert.Equal(visits, string.Join(',', rows.Features.Select(row => row.Attributes["visit"].GetInt32())));
+    }
+
+    [Fact]
+    public async Task GeoParquet_ColumnInsideAGroup_IsNotFoundByItsLastNameAlone()
+    {
+        var error = await Assert.ThrowsAsync<ArgumentException>(
+            () => ReadFileAsync("visits.parquet", new VectorPayloadQuery { Where = "xmin > -158" }));
+
+        Assert.Contains("extent.xmin", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("price > 200")]
+    [InlineData("price IS NULL")]
+    public async Task GeoParquet_DecimalStoredWithoutItsScale_IsNotCompared(string where)
+        => await Assert.ThrowsAsync<NotSupportedException>(
+            () => ReadFileAsync("decimal-integer.parquet", new VectorPayloadQuery { Where = where }));
+
+    [Fact]
+    public void Where_KeepsTheDigitsOfVerySmallNumbers()
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(
+            """{"type":"FeatureCollection","features":[{"type":"Feature","id":1,"geometry":null,"properties":{"rate":1.23456789012e-20}}]}""");
+        VectorPayloadFeatureSet Select(string where) => GeoJsonVectorPayloadReader.Instance.Read(
+            document.RootElement, new VectorPayloadReadOptions { Query = new VectorPayloadQuery { Where = where } });
+
+        Assert.Empty(Select("rate = 1.23456789099e-20").Features);
+        Assert.Single(Select("rate = 1.23456789012e-20").Features);
+    }
+
     [Fact]
     public async Task FlatGeobufStream_AppliesTheFilterAndRefusesAnOrder()
     {

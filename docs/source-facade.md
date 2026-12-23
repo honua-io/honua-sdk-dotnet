@@ -74,7 +74,7 @@ cannot convert geometry, so a read with `ODataQueryOptions.OutputCrs` throws
 `HonuaODataException` when the server returns another system.
 
 A long `Ids` or `FeatureIds` list needs no special handling. GeoServices REST sends
-a long filter in the request body. The gRPC, OGC API Features and WFS clients read
+a long filter in the request body, where the server accepts up to 10,000 IDs. The gRPC, OGC API Features and WFS clients read
 a long list in several requests and return the rows as one result, with
 `NumberMatched` left null. Such a list cannot be combined with `OrderBy` or
 `ReturnDistinct`, which need one answer. OGC API Features and WFS have no

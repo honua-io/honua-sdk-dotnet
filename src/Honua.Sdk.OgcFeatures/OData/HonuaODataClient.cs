@@ -83,13 +83,13 @@ public sealed partial class HonuaODataClient : IHonuaODataClient
         => ReadPageAsync(NextPageUri(nextLink), cancellationToken);
 
     private async IAsyncEnumerable<ODataEntityPage> ReadPagesAsync(
-        string entitySet, ODataQueryOptions? query, [EnumeratorCancellation] CancellationToken cancellationToken)
+        string entitySet, ODataQueryOptions? query, int? maxPages, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var tracksChanges = query?.TrackChanges == true;
         var rowsLeft = tracksChanges ? null : query?.Top;
         var firstQuery = rowsLeft is >= 0 and < int.MaxValue ? query! with { Top = rowsLeft + 1 } : query;
         var firstPage = ToAbsolute(ODataUriBuilder.BuildCollectionUri(_basePath, entitySet, firstQuery));
-        var pages = LinkPager.ReadPagesAsync<ODataEntityPage, Uri>(firstPage, ReadLinkedPageAsync, _options.MaxAutoPages, cancellationToken);
+        var pages = LinkPager.ReadPagesAsync<ODataEntityPage, Uri>(firstPage, ReadLinkedPageAsync, maxPages, cancellationToken);
         await foreach (var page in pages.ConfigureAwait(false))
         {
             if (page.Entities.Count >= rowsLeft)

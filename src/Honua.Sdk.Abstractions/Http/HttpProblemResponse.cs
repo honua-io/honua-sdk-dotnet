@@ -8,8 +8,8 @@ namespace Honua.Sdk.Abstractions.Http;
 internal static class HttpProblemResponse
 {
     private const string AddressTooLong =
-        "The filter is too long for a request address, and this protocol cannot send it in the request body. " +
-        "Shorten the filter, or read the Layer over GeoServices REST, which sends a long filter in the body.";
+        "The request address is too long for the server. If a filter or a list of IDs makes it long, shorten it, " +
+        "or read the Layer over GeoServices REST, which sends a long filter in the request body.";
 
     public static string Explain(HttpResponseMessage response, string? body, string whatFailed) =>
         ServerExplanation.In(body) ?? DescribeStatus(response, whatFailed);

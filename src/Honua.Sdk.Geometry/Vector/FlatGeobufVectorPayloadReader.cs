@@ -122,7 +122,9 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
         }.ApplyQuery(options?.Query, ColumnsOf(header));
     }
 
-    private static FileColumns ColumnsOf(FlatGeobufHeaderMetadata header) => new(header.Columns.Select(static column => column.Name));
+    private static FileColumns ColumnsOf(FlatGeobufHeaderMetadata header) => new(header.Columns.Select(
+        static column => KeyValuePair.Create(
+            column.Name, column.Type == FlatGeobufColumnType.DateTime ? FileColumnKind.Time : FileColumnKind.Value)));
 
     private static async Task<byte[]?> ReadSizePrefixedMessageAsync(
         Stream stream,

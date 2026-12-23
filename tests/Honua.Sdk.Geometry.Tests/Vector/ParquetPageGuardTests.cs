@@ -1,0 +1,79 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using Honua.Sdk.Geometry.Vector.Internal;
+
+namespace Honua.Sdk.Geometry.Tests.Vector;
+
+public sealed class ParquetPageGuardTests
+{
+    private const int MaxBytes = 1024;
+
+    // Block of 128 values in 4 miniblocks, one value in all, and that value is 7.
+    private static readonly byte[] OneDelta = [0x80, 0x01, 0x04, 0x01, 0x0E];
+
+    [Fact]
+    public void DeltaPage_ThatIsWhole_IsRead()
+        => Assert.Equal([7, 0, 0, 0], ParquetPlainValues.FromDeltaIntegers(OneDelta, 1, sizeof(int)));
+
+    [Theory]
+    [InlineData(new byte[] { }, 1)]
+    [InlineData(new byte[] { 0x80, 0x01, 0x04, 0x01, 0x0E }, 2)]
+    [InlineData(new byte[] { 0x80, 0x01, 0x00, 0x01, 0x0E }, 1)]
+    [InlineData(new byte[] { 0x81, 0x01, 0x04, 0x01, 0x0E }, 1)]
+    [InlineData(new byte[] { 0x80, 0x01, 0x04, 0x02, 0x0E }, 2)]
+    [InlineData(new byte[] { 0x80, 0x01, 0x04, 0x02, 0x0E, 0x00, 0x01, 0x00 }, 2)]
+    [InlineData(new byte[] { 0x80, 0x01, 0x04, 0x02, 0x0E, 0x00, 0x41, 0x00, 0x00, 0x00 }, 2)]
+    [InlineData(new byte[] { 0x80, 0x01, 0x04, 0x02, 0x0E, 0x00, 0x20, 0x00, 0x00, 0x00, 0x01 }, 2)]
+    public void DeltaPage_WithABrokenHeaderOrMissingBytes_Throws(byte[] page, int count)
+        => Assert.Throws<InvalidDataException>(() => ParquetPlainValues.FromDeltaIntegers(page, count, sizeof(int)));
+
+    [Theory]
+    [InlineData(0x0D, 0)]
+    [InlineData(0x0E, 6)]
+    [InlineData(0x0E, 7)]
+    public void DeltaLengths_AreCheckedAgainstTheBytesThatFollow(byte zigZagLength, int byteCount)
+    {
+        byte[] page = [.. OneDelta[..4], zigZagLength, .. new byte[byteCount]];
+
+        if (zigZagLength == 0x0E && byteCount == 7)
+        {
+            Assert.Equal(sizeof(int) + 7, ParquetPlainValues.FromDeltaLengthByteArrays(page, 1, MaxBytes).Length);
+            return;
+        }
+
+        Assert.Throws<InvalidDataException>(() => ParquetPlainValues.FromDeltaLengthByteArrays(page, 1, MaxBytes));
+    }
+
+    [Fact]
+    public void DeltaLengths_AboveTheSizeLimit_Throw()
+    {
+        byte[] page = [.. OneDelta, .. new byte[7]];
+
+        Assert.Throws<InvalidDataException>(() => ParquetPlainValues.FromDeltaLengthByteArrays(page, 1, maxBytes: 10));
+    }
+
+    [Fact]
+    public void DeltaByteArray_ThatRepeatsBytesOfNoEarlierValue_Throws()
+        => Assert.Throws<InvalidDataException>(
+            () => ParquetPlainValues.FromDeltaByteArrays([.. OneDelta, .. OneDelta, .. new byte[7]], 1, MaxBytes));
+
+    [Fact]
+    public void ByteStreamSplit_WithMissingBytes_Throws()
+        => Assert.Throws<InvalidDataException>(() => ParquetPlainValues.FromByteStreamSplit(new byte[7], 1, sizeof(double)));
+
+    [Fact]
+    public void RunLengthBooleans_ReadRepeatedAndPackedRuns()
+        => Assert.Equal(
+            [true, true, true, false, true, false, false],
+            ParquetPageDecoder.ReadRunLengthBooleans([4, 0, 0, 0, 0x06, 1, 0x03, 0b0010], 7));
+
+    [Theory]
+    [InlineData(new byte[] { 2, 0, 0 }, 1)]
+    [InlineData(new byte[] { 2, 0, 0, 0, 0x06, 1 }, 4)]
+    [InlineData(new byte[] { 1, 0, 0, 0, 0x06 }, 3)]
+    [InlineData(new byte[] { 9, 0, 0, 0, 0x06, 1 }, 3)]
+    [InlineData(new byte[] { 255, 255, 255, 255, 0x06, 1 }, 3)]
+    public void RunLengthBooleans_ThatEndEarly_Throw(byte[] page, int count)
+        => Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadRunLengthBooleans(page, count));
+}

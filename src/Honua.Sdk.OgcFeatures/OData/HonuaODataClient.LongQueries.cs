@@ -18,20 +18,43 @@ public sealed partial class HonuaODataClient
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var parts = ODataObjectIds.InSeveralRequests(query);
+        var pages = parts is [var only]
+            ? ReadPagesAsync(entitySet, only, _options.MaxAutoPages, cancellationToken)
+            : ReadPartsAsync(entitySet, parts, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            yield return page;
+        }
+    }
+
+    // A next link continues one part of the list, so a page of a longer list does not offer it.
+    private async IAsyncEnumerable<ODataEntityPage> ReadPartsAsync(
+        string entitySet, IReadOnlyList<ODataQueryOptions?> parts, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var pagesRead = 0;
+        ODataEntityPage? unreturned = null;
         for (var index = 0; index < parts.Count; index++)
         {
-            var isLastPart = index == parts.Count - 1;
-            ODataEntityPage? lastPage = null;
-            await foreach (var page in ReadPagesAsync(entitySet, parts[index], cancellationToken).ConfigureAwait(false))
+            await foreach (var page in ReadPagesAsync(entitySet, parts[index], maxPages: null, cancellationToken).ConfigureAwait(false))
             {
-                lastPage = page;
-                yield return isLastPart ? page : page with { HasMoreResults = true };
-            }
+                if (unreturned is not null && page.Entities.Count > 0)
+                {
+                    yield return unreturned with { HasMoreResults = true };
+                    unreturned = null;
+                }
 
-            if (lastPage?.NextLink is not null)
-            {
-                yield break;
+                unreturned ??= page with { NextLink = null, HasMoreResults = false };
+                if (++pagesRead == _options.MaxAutoPages)
+                {
+                    yield return unreturned with { HasMoreResults = page.NextLink is not null || index < parts.Count - 1 };
+                    yield break;
+                }
             }
+        }
+
+        if (unreturned is not null)
+        {
+            yield return unreturned;
         }
     }
 

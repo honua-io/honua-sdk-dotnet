@@ -27,6 +27,8 @@ internal static partial class ParquetThriftFooterParser
     internal const int EncodingDeltaByteArray = 7;
     internal const int EncodingRleDictionary = 8;
     internal const int EncodingByteStreamSplit = 9;
+    internal const string DateTypeName = "DATE";
+    internal const string DecimalTypeName = "DECIMAL";
 
     private static ReadOnlySpan<byte> ParquetMagic => "PAR1"u8;
 
@@ -120,8 +122,10 @@ internal static partial class ParquetThriftFooterParser
     private static void ReadSchemaList(ref ThriftCompactReader reader, List<ParquetSchemaColumn> columns)
     {
         var (_, count) = reader.ReadListHeader();
+        var groups = new ParquetSchemaGroups();
         for (var i = 0; i < count; i++)
         {
+            var childCount = 0;
             int? physicalType = null;
             int? repetitionType = null;
             string? name = null;
@@ -135,17 +139,19 @@ internal static partial class ParquetThriftFooterParser
                     case 1: physicalType = reader.ReadInt32(); break;
                     case 3: repetitionType = reader.ReadInt32(); break;
                     case 4: name = reader.ReadString(); break;
+                    case 5: childCount = reader.ReadInt32(); break;
                     case 6: convertedType = reader.ReadInt32(); break;
                     case 10: logicalType = ReadLogicalType(ref reader); break;
                     default: reader.SkipValue(ft); break;
                 }
             }
 
+            var path = groups.Enter(name ?? string.Empty, childCount);
             if (physicalType.HasValue && !string.IsNullOrWhiteSpace(name))
             {
                 columns.Add(new ParquetSchemaColumn
                 {
-                    Name = name,
+                    Name = path,
                     PhysicalType = MapPhysicalTypeName(physicalType.Value),
                     ConvertedType = logicalType ?? MapConvertedTypeName(convertedType),
                     IsOptional = repetitionType == 1,
@@ -166,9 +172,13 @@ internal static partial class ParquetThriftFooterParser
                     reader.SkipValue(ft);
                     result = "UTF8";
                     break;
+                case 5:
+                    reader.SkipValue(ft);
+                    result = DecimalTypeName;
+                    break;
                 case 6:
                     reader.SkipValue(ft);
-                    result = "DATE";
+                    result = DateTypeName;
                     break;
                 case 8:
                     result = ReadTimestampLogicalType(ref reader);
@@ -246,7 +256,8 @@ internal static partial class ParquetThriftFooterParser
     {
         null => null,
         0 => "UTF8",
-        6 => "DATE",
+        5 => DecimalTypeName,
+        6 => DateTypeName,
         9 => ParquetTimestamp.UtcTypeName(1),
         10 => ParquetTimestamp.UtcTypeName(2),
         11 => "UINT_8",

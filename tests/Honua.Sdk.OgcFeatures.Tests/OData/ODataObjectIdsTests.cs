@@ -12,6 +12,9 @@ public sealed class ODataObjectIdsTests
 {
     private static readonly long[] LongList = Enumerable.Range(1, 2500).Select(id => (long)id).ToArray();
 
+    private const string NoRows = """{"value":[]}""";
+    private const string OneRow = """{"value":[{"ObjectId":1}]}""";
+
     [Theory]
     [InlineData(null, new long[] { 7, 9, 7 }, "ObjectId in (7,9)")]
     [InlineData("a eq 1 or b eq 2", new long[] { 7 }, "(a eq 1 or b eq 2) and ObjectId in (7)")]
@@ -36,7 +39,7 @@ public sealed class ODataObjectIdsTests
         var query = new ODataQueryOptions { ObjectIds = LongList };
         var sent = new List<string>();
 
-        var pages = await ReadAsync(client => client.QueryPagesAsync("Features", query).ToListAsync().AsTask(), sent);
+        var pages = await ReadAsync(client => client.QueryPagesAsync("Features", query).ToListAsync().AsTask(), sent, _ => OneRow, maxPages: null);
 
         Assert.Equal([true, true, false], pages.Select(page => page.HasMoreResults));
         Assert.Equal([1000, 1000, 500], sent.Select(request => request.Split("%2C").Length));
@@ -46,17 +49,35 @@ public sealed class ODataObjectIdsTests
     }
 
     [Fact]
-    public async Task LongList_StopsAtThePageLimit()
+    public async Task LongList_WhoseLastRowsAreGone_ReportsNothingMore()
+    {
+        var query = new ODataQueryOptions { ObjectIds = LongList };
+
+        var page = await ReadAsync(
+            client => client.QueryPagesAsync("Features", query).SingleAsync().AsTask(),
+            [],
+            request => request == 1 ? OneRow : NoRows,
+            maxPages: null);
+
+        Assert.Single(page.Entities);
+        Assert.False(page.HasMoreResults);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task LongList_StopsAtThePageLimitOfTheWholeRead(int maxPages)
     {
         var query = new ODataQueryOptions { ObjectIds = LongList };
         var sent = new List<string>();
-        const string Unfinished = """{"value":[{"ObjectId":1}],"@odata.nextLink":"https://honua.test/odata/Features?$skiptoken=1"}""";
 
-        var page = await ReadAsync(
-            client => client.QueryPagesAsync("Features", query).SingleAsync().AsTask(), sent, Unfinished);
+        var pages = await ReadAsync(
+            client => client.QueryPagesAsync("Features", query).ToListAsync().AsTask(), sent, _ => OneRow, maxPages);
 
-        Assert.True(page.HasMoreResults);
-        Assert.Single(sent);
+        Assert.Equal(maxPages, sent.Count);
+        Assert.Equal(maxPages, pages.Count);
+        Assert.All(pages, page => Assert.True(page.HasMoreResults));
+        Assert.All(pages, page => Assert.Null(page.NextLink));
     }
 
     [Fact]
@@ -84,7 +105,8 @@ public sealed class ODataObjectIdsTests
         }
     }
 
-    private static async Task<T> ReadAsync<T>(Func<HonuaODataClient, Task<T>> read, List<string> sent, string page = """{"value":[]}""")
+    private static async Task<T> ReadAsync<T>(
+        Func<HonuaODataClient, Task<T>> read, List<string> sent, Func<int, string>? pageOf = null, int? maxPages = 1)
     {
         using var handler = new MockHttpHandler(async request =>
         {
@@ -92,10 +114,10 @@ public sealed class ODataObjectIdsTests
             sent.Add(request.Content is null ? request.RequestUri.AbsoluteUri : await request.Content.ReadAsStringAsync());
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(isCount ? "4" : page, Encoding.UTF8, "application/json"),
+                Content = new StringContent(isCount ? "4" : pageOf?.Invoke(sent.Count) ?? NoRows, Encoding.UTF8, "application/json"),
             };
         });
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
-        return await read(new HonuaODataClient(http, new HonuaODataClientOptions { MaxAutoPages = 1 }));
+        return await read(new HonuaODataClient(http, new HonuaODataClientOptions { MaxAutoPages = maxPages }));
     }
 }

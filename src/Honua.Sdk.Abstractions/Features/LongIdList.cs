@@ -31,7 +31,7 @@ internal static class LongIdList
         return parts;
     }
 
-    private static void EnsureCanSplit(FeatureQueryRequest request)
+    public static void EnsureCanSplit(FeatureQueryRequest request)
     {
         if (!string.IsNullOrWhiteSpace(request.OrderBy) || request.ReturnDistinct is true)
         {
@@ -49,25 +49,40 @@ internal static class LongIdList
     {
         EnsureCanSplit(request);
         var rowsToSkip = request.Offset ?? 0;
-        for (var index = 0; index < parts.Count; index++)
+        var rowsLeft = request.Limit ?? int.MaxValue;
+        FeatureQueryResult? unreturned = null;
+        await foreach (var page in ReadAllAsync(parts, readPages, cancellationToken).ConfigureAwait(false))
         {
-            var part = parts[index] with { Offset = null, Limit = null, MaxPages = null };
-            await foreach (var page in readPages(part, cancellationToken).ConfigureAwait(false))
+            var rows = Math.Max(page.Features.Count, page.ObjectIds.Count);
+            if (rows > rowsToSkip)
             {
-                var rows = Math.Max(page.Features.Count, page.ObjectIds.Count);
-                if (rows > rowsToSkip)
+                if (unreturned is not null)
                 {
-                    yield return SkipRows(page, rowsToSkip) with
-                    {
-                        NumberMatched = null,
-                        HasMoreResults = page.HasMoreResults || index < parts.Count - 1,
-                    };
+                    yield return unreturned with { HasMoreResults = true };
                 }
 
-                rowsToSkip = Math.Max(0, rowsToSkip - rows);
+                unreturned = SkipRows(page, rowsToSkip) with { NumberMatched = null, HasMoreResults = false };
+                rowsLeft -= rows - rowsToSkip;
+            }
+
+            rowsToSkip = Math.Max(0, rowsToSkip - rows);
+            if (rowsLeft < 0)
+            {
+                break;
             }
         }
+
+        if (unreturned is not null)
+        {
+            yield return unreturned;
+        }
     }
+
+    private static IAsyncEnumerable<FeatureQueryResult> ReadAllAsync(
+        IReadOnlyList<FeatureQueryRequest> parts,
+        Func<FeatureQueryRequest, CancellationToken, IAsyncEnumerable<FeatureQueryResult>> readPages,
+        CancellationToken cancellationToken)
+        => parts.ToAsyncEnumerable().SelectMany(part => readPages(part with { Offset = null, Limit = null, MaxPages = null }, cancellationToken));
 
     private static FeatureQueryResult SkipRows(FeatureQueryResult page, int count)
     {

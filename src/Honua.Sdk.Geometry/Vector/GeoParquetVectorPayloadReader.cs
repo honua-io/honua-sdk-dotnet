@@ -67,8 +67,17 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
             NumberReturned = features.Count,
             Extent = primaryColumnMeta?.BoundingBox,
             Crs = primaryColumnMeta?.Crs,
-        }.ApplyQuery(options?.Query, new FileColumns(schemaByName.Keys.Where(name => name != primaryColumnName)));
+        }.ApplyQuery(options?.Query, new FileColumns(parsed.Metadata.Columns.Where(column => column.Name != primaryColumnName).Select(DescribeColumn)));
     }
+
+    private static KeyValuePair<string, FileColumnKind> DescribeColumn(ParquetSchemaColumn column) => KeyValuePair.Create(
+        column.Name,
+        column.ConvertedType switch
+        {
+            ParquetThriftFooterParser.DateTypeName => FileColumnKind.Time,
+            ParquetThriftFooterParser.DecimalTypeName => FileColumnKind.UnscaledDecimal,
+            var typeName => ParquetTimestamp.FromTypeName(typeName) is null ? FileColumnKind.Value : FileColumnKind.Time,
+        });
 
     private static void DecodeRowGroup(
         byte[] fileBytes,
