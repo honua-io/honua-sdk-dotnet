@@ -160,7 +160,7 @@ public sealed class HonuaPortalSearchAndItemTests
         var ex404 = await Assert.ThrowsAsync<HonuaPortalException>(() => notFoundClient.GetItemAsync("missing"));
         Assert.Equal(HttpStatusCode.NotFound, ex404.StatusCode);
         Assert.Equal(404, ex404.PortalErrorCode);
-        Assert.Equal("Item does not exist or is inaccessible.", ex404.Message);
+        Assert.Equal("Item does not exist or is inaccessible: not-found", ex404.Message);
         Assert.Equal(["not-found"], ex404.Details);
         Assert.Equal(TimeSpan.FromSeconds(12), ex404.RetryAfter);
 
