@@ -4,6 +4,7 @@
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Geometry.Vector;
+using Honua.Sdk.Testing;
 using NetTopologySuite.Geometries;
 
 namespace Honua.Sdk.Geometry.Tests;
@@ -152,32 +153,32 @@ public sealed class VectorPayloadReaderTests
         Assert.Equal(3857, Assert.IsType<Point>(Assert.Single(result.Features).Geometry).SRID);
     }
 
+    private const string AuthorityOrderedParkGml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <wfs:FeatureCollection
+            xmlns:wfs="http://www.opengis.net/wfs/2.0"
+            xmlns:gml="http://www.opengis.net/gml/3.2"
+            xmlns:honua="https://honua.io/schemas/test"
+            numberMatched="1"
+            numberReturned="1">
+          <wfs:member>
+            <honua:park gml:id="parks.1">
+              <honua:name>Kapiolani</honua:name>
+              <honua:rating>5</honua:rating>
+              <honua:shape>
+                <gml:Point srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
+                  <gml:pos>21.267 -157.819</gml:pos>
+                </gml:Point>
+              </honua:shape>
+            </honua:park>
+          </wfs:member>
+        </wfs:FeatureCollection>
+        """;
+
     [Fact]
     public async Task GmlReader_ParsesWfsMembersIntoNtsGeometry()
     {
-        const string gml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <wfs:FeatureCollection
-                xmlns:wfs="http://www.opengis.net/wfs/2.0"
-                xmlns:gml="http://www.opengis.net/gml/3.2"
-                xmlns:honua="https://honua.io/schemas/test"
-                numberMatched="1"
-                numberReturned="1">
-              <wfs:member>
-                <honua:park gml:id="parks.1">
-                  <honua:name>Kapiolani</honua:name>
-                  <honua:rating>5</honua:rating>
-                  <honua:shape>
-                    <gml:Point srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
-                      <gml:pos>21.267 -157.819</gml:pos>
-                    </gml:Point>
-                  </honua:shape>
-                </honua:park>
-              </wfs:member>
-            </wfs:FeatureCollection>
-            """;
-
-        var result = await VectorPayloadReaders.ReadAsync(ToStream(gml), VectorPayloadFormat.Gml);
+        var result = await VectorPayloadReaders.ReadAsync(ToStream(AuthorityOrderedParkGml), VectorPayloadFormat.Gml);
 
         Assert.Equal(VectorPayloadFormat.Gml, result.Format);
         Assert.Equal(1, result.NumberMatched);
@@ -189,6 +190,14 @@ public sealed class VectorPayloadReaderTests
         Assert.Equal(5, feature.Attributes["rating"].GetInt32());
         var point = Assert.IsType<Point>(feature.Geometry);
         Assert.Equal(4326, point.SRID);
+    }
+
+    [Fact]
+    public async Task GmlReader_AuthorityCrsUri_ReadsLatitudeBeforeLongitude()
+    {
+        var result = await VectorPayloadReaders.ReadAsync(ToStream(AuthorityOrderedParkGml), VectorPayloadFormat.Gml);
+
+        var point = Assert.IsType<Point>(Assert.Single(result.Features).Geometry);
         Assert.Equal(-157.819, point.X, 3);
         Assert.Equal(21.267, point.Y, 3);
     }

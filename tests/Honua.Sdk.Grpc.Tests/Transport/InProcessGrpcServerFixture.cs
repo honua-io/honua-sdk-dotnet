@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Grpc.Tests.Transport;
 
@@ -21,11 +23,15 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
     private readonly X509Certificate2 _certificate = CreateLoopbackCertificate();
     private WebApplication? _app;
 
+    public UnavailableGrpcEndpoint Unavailable { get; } = new();
+
     public Uri GrpcWebOnlyAddress { get; } = LoopbackAddress(Uri.UriSchemeHttps);
 
     public Uri NativeAddress { get; } = LoopbackAddress(Uri.UriSchemeHttp);
 
     public Uri CleartextGrpcWebOnlyAddress { get; } = LoopbackAddress(Uri.UriSchemeHttp);
+
+    public ConcurrentQueue<Proto.ApplyEditsRequest> ReceivedEdits { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -42,8 +48,10 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
             kestrel.Listen(IPAddress.Loopback, CleartextGrpcWebOnlyAddress.Port, listen => listen.Protocols = HttpProtocols.Http1);
         });
         builder.Services.AddGrpc();
+        builder.Services.AddSingleton(ReceivedEdits);
 
         _app = builder.Build();
+        _app.Use(Unavailable.InvokeAsync);
         _app.UseGrpcWeb(new GrpcWebOptions { DefaultEnabled = true });
         _app.MapGrpcService<FakeFeatureService>();
         await _app.StartAsync();

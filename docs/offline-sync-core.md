@@ -198,7 +198,7 @@ cancels, the engine returns claimed edits to pending and throws
 ### Edit receipts
 
 The engine records an upload only when the provider returns one successful
-result per add, update, patch and delete without item or batch errors.
+result per add, update and delete without item or batch errors.
 When a provider returns delete IDs, they must match the requested IDs,
 including duplicates. The order can differ. If every delete result includes
 an `ObjectId`, the engine compares numeric values, so `0042` and `42` match.
@@ -217,7 +217,7 @@ the error and releases the remaining claims. The journal keeps the conflict
 so the next push skips that edit.
 
 HTTP 409 exceptions follow the same conflict strategy as item errors.
-The engine marks invalid update, patch and delete requests as failed
+The engine marks invalid update and delete requests as failed
 when the provider identifies the invalid argument. It treats an argument
 error during an add as an incomplete receipt because the provider may
 have already sent the insert.

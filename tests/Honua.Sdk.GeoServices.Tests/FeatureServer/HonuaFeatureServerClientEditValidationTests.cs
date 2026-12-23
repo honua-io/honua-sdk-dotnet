@@ -25,6 +25,19 @@ public sealed class HonuaFeatureServerClientEditValidationTests
         await Assert.ThrowsAsync<NotSupportedException>(() => client.ApplyEditsAsync(request));
     }
 
+    [Fact]
+    public async Task ApplyEditsAsync_UpdateClearingTheGeometry_ThrowsInsteadOfReportingSuccess()
+    {
+        var client = TestHelpers.CreateFeatureServerClient(_ => throw new InvalidOperationException("Unexpected HTTP request."));
+        var request = new FeatureEditRequest
+        {
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+            Updates = [new FeatureEditFeature { ObjectId = 1, Geometry = JsonElement.Parse("null") }],
+        };
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.ApplyEditsAsync(request));
+    }
+
     [Theory]
     [InlineData("ROW_ID", "7")]
     [InlineData("row_id", "7")]

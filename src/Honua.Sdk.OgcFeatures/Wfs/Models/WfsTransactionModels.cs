@@ -67,6 +67,8 @@ public sealed record WfsUpdateOperation : WfsTransactionOperation
     /// <summary>Geometry property name used when <see cref="Geometry"/> is provided.</summary>
     public string GeometryPropertyName { get; init; } = "geom";
 
+    internal bool ClearsGeometry { get; init; }
+
     /// <summary>Optional FES 2.0 <c>ResourceId</c> targeting a single feature by identifier.</summary>
     public string? ResourceId { get; init; }
 

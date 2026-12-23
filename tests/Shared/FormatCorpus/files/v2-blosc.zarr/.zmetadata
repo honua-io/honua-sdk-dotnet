@@ -1,0 +1,36 @@
+{
+  "zarr_consolidated_format":1,
+  "metadata":{
+    ".zgroup":{
+      "zarr_format":2
+    },
+    "height\/.zattrs":{
+      "_ARRAY_DIMENSIONS":[
+        "y",
+        "x"
+      ]
+    },
+    "height\/.zarray":{
+      "chunks":[
+        4,
+        4
+      ],
+      "compressor":{
+        "id":"blosc",
+        "cname":"lz4",
+        "clevel":5,
+        "shuffle":1,
+        "blocksize":0
+      },
+      "dtype":"<i4",
+      "fill_value":0,
+      "filters":null,
+      "order":"C",
+      "shape":[
+        8,
+        8
+      ],
+      "zarr_format":2
+    }
+  }
+}

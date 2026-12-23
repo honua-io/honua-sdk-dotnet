@@ -42,9 +42,6 @@ internal sealed class AssignedFeatureIds
             Feature = edit.Feature is { } feature && Find(edit, feature.Id, feature.ObjectId) is { } updated
                 ? feature with { Id = updated.Id, ObjectId = updated.ObjectId }
                 : edit.Feature,
-            Patch = edit.Patch is { } patch && Find(edit, patch.Id, patch.ObjectId) is { } patched
-                ? patch with { Id = patched.Id, ObjectId = patched.ObjectId }
-                : edit.Patch,
             DeleteIds =
             [
                 .. edit.DeleteIds.Where(id => Find(edit, id) is null),
