@@ -41,13 +41,13 @@ public interface IHonuaWfsClient
     /// </summary>
     Task<long?> GetFeatureCountAsync(string typeName, string? filter = null, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Auto-pages through all matching features, yielding each feature as it becomes available.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown when the internal safety limit of 100 pages is
-    /// reached. Use manual paging with <see cref="GetFeaturesAsync(GetFeaturesRequest, CancellationToken)"/>
-    /// for result sets exceeding this limit.</exception>
+    /// <summary>Reads every matching feature across all pages, yielding each feature as it becomes available.</summary>
     IAsyncEnumerable<WfsFeature> GetFeaturesAsyncEnumerable(
+        GetFeaturesRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Reads every page of matching features, up to <see cref="GetFeaturesRequest.MaxPages"/>.</summary>
+    IAsyncEnumerable<WfsFeatureCollection> GetFeaturePagesAsync(
         GetFeaturesRequest request,
         CancellationToken cancellationToken = default);
 }

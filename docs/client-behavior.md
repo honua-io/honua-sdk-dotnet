@@ -111,10 +111,24 @@ could not complete cleanly.
 
 ## Pagination
 
-On a `HonuaSource`, `SourceQuery.Limit` caps the total number of features or
-object IDs across `QueryPagesAsync` and `QueryAllAsync`. A limit of zero avoids
-the request. A trimmed page retains its metadata and reports `HasMoreResults`.
-Native clients and direct provider adapters keep their own page-size semantics.
+On `SourceQuery` and `FeatureQueryRequest`, for every protocol:
+
+- `Limit` is the total number of features or object IDs across all pages. A limit
+  of zero avoids the request. A trimmed page keeps its metadata and reports
+  `HasMoreResults`.
+- `PageSize` is the number of rows to request in one page.
+- `MaxPages` stops after that many pages. Without it, paging has no page limit.
+  When more rows remain, the last page reports `HasMoreResults`.
+
+`GetItemsPagesAsync`, `GetFeaturePagesAsync` and the native `QueryPagesAsync`
+also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameters
+are page sizes, as the protocols define them.
+
+OGC API Features, WFS and GeoServices REST paging either returns every row or
+throws. It throws `InvalidOperationException` when a page repeats an earlier page
+request, or is empty while the server reports more rows. Two pages with equal
+content are both kept. Set `MaxPages` for a source that returns neither object
+IDs nor a total and may ignore the requested offset.
 
 Native clients expose provider-specific pagination helpers, and read clients
 also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
@@ -122,10 +136,10 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 
 | Client | Pagination behavior |
 |--------|---------------------|
-| WFS | `GetFeaturesAsyncEnumerable` advances `STARTINDEX`; shared queries advance `FeatureQueryRequest.Offset`. Paging stops when `numberMatched` is reached or a page is empty, with a 100-page safety limit. |
-| GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` while the server reports `exceededTransferLimit`. |
+| WFS | `GetFeaturesAsyncEnumerable` advances `STARTINDEX`; shared queries advance `FeatureQueryRequest.Offset`. Paging stops when `numberMatched` is reached or, when the total is unknown, at the first empty page. |
+| GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` while the server reports `exceededTransferLimit`, and throws when a source repeats object IDs. |
 | GeoServices Portal facade | `SearchPagesAsync` advances `start` using the server's 1-based `nextStart` until `-1`, guarding against non-advancing offsets and enforcing a 100-page safety limit. |
-| OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and stops when a resolved URI repeats. |
+| OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and throws when a resolved URI repeats. |
 | STAC | `GetItemsPagesAsync` and `SearchPagesAsync` follow same-origin `rel=next` links. Cross-origin next links are rejected. GET search supports numeric `offset` and opaque `next` tokens. |
 | gRPC | `QueryPagesAsync` streams features until `IsLastPage`. Count, extent and ID queries use unary calls. ID pages advance by the number of IDs returned and reject duplicates. |
 | OGC API Processes | `ListJobsAsync` accepts an optional server-side `limit`. The client does not auto-page jobs because the current OGC Processes job list contract does not expose a shared continuation token. |

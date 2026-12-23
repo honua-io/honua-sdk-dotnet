@@ -46,43 +46,17 @@ public sealed partial class HonuaWfsClient
     }
 
     /// <summary>Executes a provider-neutral feature query and streams pages over WFS.</summary>
-    public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
-        FeatureQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken = default)
+        => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
+        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var current = request;
-        var startIndex = request.Offset ?? 0;
-        var pageCount = 0;
-
-        while (pageCount < MaxAutoPages)
+        await foreach (var page in GetFeaturePagesAsync(BuildWfsQuery(request), cancellationToken).ConfigureAwait(false))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var page = await GetFeaturesAsync(BuildWfsQuery(current), cancellationToken).ConfigureAwait(false);
             yield return ToFeatureQueryResult(page);
-
-            // Advance by the actual features returned rather than server-reported numberReturned.
-            var returnedCount = page.Features.Count;
-            if (returnedCount == 0)
-            {
-                yield break;
-            }
-
-            startIndex += returnedCount;
-            if (page.NumberMatched.HasValue && startIndex >= page.NumberMatched.Value)
-            {
-                yield break;
-            }
-
-            pageCount++;
-            current = request with { Offset = startIndex };
         }
-
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use protocol-specific manual paging for larger result sets.");
     }
 
     /// <summary>Applies provider-neutral feature edits as a WFS-T 2.0 transaction.</summary>
@@ -236,7 +210,7 @@ public sealed partial class HonuaWfsClient
         return new GetFeaturesRequest
         {
             TypeNames = request.Source.TypeName,
-            Count = request.Limit,
+            Count = request.RowsPerPage(),
             StartIndex = request.Offset,
             SortBy = request.OrderBy,
             Filter = request.Filter,

@@ -306,27 +306,20 @@ public sealed class GeoServicesSourcePreservationTests
     }
 
     [Fact]
-    public async Task QueryPagesAsync_RepeatedPageWithoutObjectIdField_FailsBeforeYieldingDuplicates()
+    public async Task QueryPagesAsync_IdenticalPagesWithoutObjectIdField_AreBothKept()
     {
         var calls = 0;
-        var client = TestHelpers.CreateFeatureServerClient(_ =>
-        {
-            calls++;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(
-                """{ "features": [ { "attributes": { "NAME": "a" }, "geometry": { "x": 1, "y": 2 } } ], "exceededTransferLimit": true }"""));
-        });
+        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(++calls == 1
+            ? """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": true }"""
+            : """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": false }""")));
 
-        var pages = 0;
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var names = new List<string>();
+        await foreach (var page in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { OutFields = "NAME", ResultRecordCount = 1 }))
         {
-            await foreach (var _ in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { OutFields = "NAME", ResultRecordCount = 1 }))
-            {
-                pages++;
-            }
-        });
+            names.AddRange(page.Features!.Select(feature => feature.Attributes!["NAME"].GetString()!));
+        }
 
-        Assert.Equal(1, pages);
-        Assert.Equal(2, calls);
+        Assert.Equal(["a", "a"], names);
     }
 
     [Fact]

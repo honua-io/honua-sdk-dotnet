@@ -45,10 +45,7 @@ public interface IHonuaOgcFeaturesClient
     /// </summary>
     Task<OgcFeature> GetItemAsync(string collectionId, string featureId, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Gets features from a collection with automatic paging via <see cref="IAsyncEnumerable{T}"/>.
-    /// Follows HATEOAS "next" links for subsequent pages.
-    /// </summary>
+    /// <summary>Streams every page of a collection by following next links, or throws <see cref="InvalidOperationException"/> when a link repeats or a page is empty before the end.</summary>
     IAsyncEnumerable<OgcFeatureCollection> GetItemsPagesAsync(string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default);
 
     /// <summary>Gets features in a raw HTTP response for non-JSON formats (GML, CSV, HTML, Parquet, Arrow); the caller owns response disposal.</summary>
