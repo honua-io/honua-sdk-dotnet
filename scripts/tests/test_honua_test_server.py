@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import importlib.util
 import json
 import sys
@@ -84,9 +85,10 @@ class ReadinessTests(unittest.TestCase):
                 self.assertEqual(expected, MODULE.answers_ready("http://localhost:8080"))
                 self.assertEqual("http://localhost:8080/healthz/ready", urlopen.call_args.args[0])
 
-    def test_a_refused_connection_is_not_ready(self):
-        with mock.patch.object(MODULE.urllib.request, "urlopen", side_effect=ConnectionRefusedError):
-            self.assertFalse(MODULE.answers_ready("http://localhost:8080"))
+    def test_a_refused_connection_or_a_broken_reply_is_not_ready(self):
+        for error in (ConnectionRefusedError(), http.client.BadStatusLine("")):
+            with self.subTest(error), mock.patch.object(MODULE.urllib.request, "urlopen", side_effect=error):
+                self.assertFalse(MODULE.answers_ready("http://localhost:8080"))
 
 
 class PublishedValueTests(unittest.TestCase):

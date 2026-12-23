@@ -156,9 +156,7 @@ internal static class ReadScenarios
         }
     }
 
-    /// <summary>
-    /// Makes a stream that is one response outlast the timeout, by a caller that takes its time with every page.
-    /// </summary>
+    /// <summary>Makes a stream that is one response outlast the timeout, by a caller that takes its time with every page.</summary>
     private static async IAsyncEnumerable<FeatureQueryResult> Outlasting(
         IAsyncEnumerable<FeatureQueryResult> pages, bool isOneResponse)
     {

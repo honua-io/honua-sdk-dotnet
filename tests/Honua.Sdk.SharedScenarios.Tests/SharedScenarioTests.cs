@@ -5,10 +5,7 @@ using Xunit.Abstractions;
 
 namespace Honua.Sdk.SharedScenarios.Tests;
 
-/// <summary>
-/// Runs every scenario of the cross-SDK suite that applies to this SDK and writes what it observed.
-/// The suite's checker decides from those observations which scenarios pass.
-/// </summary>
+/// <summary>Runs every scenario that applies to this SDK and writes what it observed, from which the suite decides what passes.</summary>
 public sealed class SharedScenarioTests(ITestOutputHelper output)
 {
     private const string ResultsVariable = "SDK_CONFORMANCE_RESULTS";

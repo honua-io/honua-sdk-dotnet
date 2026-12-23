@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -13,7 +14,6 @@ import stat
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ElementTree
@@ -39,7 +39,7 @@ COMMIT = re.compile(r"[0-9a-f]{40}")
 
 
 class StartError(RuntimeError):
-    """The test server could not be started as requested."""
+    """The test server could not be started."""
 
 
 @dataclass(frozen=True)
@@ -176,7 +176,7 @@ def answers_ready(url: str) -> bool:
     try:
         with urllib.request.urlopen(f"{url}/healthz/ready", timeout=5) as response:
             return response.status == 200
-    except (urllib.error.URLError, OSError):
+    except (http.client.HTTPException, OSError):
         return False
 
 
