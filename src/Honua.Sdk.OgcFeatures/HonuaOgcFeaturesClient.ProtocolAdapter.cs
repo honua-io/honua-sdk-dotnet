@@ -188,11 +188,12 @@ public sealed partial class HonuaOgcFeaturesClient
     private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response, FeatureQueryRequest request)
     {
         var isNorthFirst = IsNorthFirst(response.Crs);
-        var features = response.Features?.Select(feature => ToFeatureRecord(feature, request, isNorthFirst)).ToList() ?? [];
-        if (response.Crs is null && IsNorthFirst(CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs)) && features.Exists(static row => row.Geometry is not null))
+        Func<JsonElement, JsonElement> readGeometry = isNorthFirst ? GeoJsonAxisOrder.WithSwappedAxes : static geometry => geometry.Clone();
+        var features = response.Features?.Select(feature => ToFeatureRecord(feature, request, readGeometry)).ToList() ?? [];
+        if (!CrsName.TryParse(response.Crs, out _) && IsNorthFirst(CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs)) && features.Exists(static row => row.Geometry is not null))
         {
             throw HonuaResponseReader.Default.Invalid(
-                $"The server did not say whether it returned the geometry in the requested '{request.OutputCrs}', so its axis order is not known.");
+                $"The server did not name a known coordinate reference system for the geometry requested in '{request.OutputCrs}', so its axis order is not known.");
         }
 
         return new FeatureQueryResult
@@ -209,16 +210,16 @@ public sealed partial class HonuaOgcFeaturesClient
 
     private static bool IsNorthFirst(string? crs) => CrsName.TryParse(crs, out var name) && name.IsNorthFirst;
 
-    private static FeatureRecord ToFeatureRecord(OgcFeature feature, FeatureQueryRequest request, bool isNorthFirst)
+    private static FeatureRecord ToFeatureRecord(
+        OgcFeature feature, FeatureQueryRequest request, Func<JsonElement, JsonElement> readGeometry)
     {
-        var geometry = request.IncludeGeometry is false ? null : feature.Geometry;
         return new FeatureRecord
         {
             Id = feature.Id.HasValue ? JsonElementToString(feature.Id.Value) : null,
             Attributes = feature.Properties?.ToDictionary(
                 kvp => kvp.Key,
                 kvp => kvp.Value.Clone()) ?? new Dictionary<string, JsonElement>(),
-            Geometry = isNorthFirst && geometry is { } shape ? GeoJsonAxisOrder.WithSwappedAxes(shape) : geometry?.Clone(),
+            Geometry = request.IncludeGeometry is not false && feature.Geometry is { } geometry ? readGeometry(geometry) : null,
         };
     }
 
