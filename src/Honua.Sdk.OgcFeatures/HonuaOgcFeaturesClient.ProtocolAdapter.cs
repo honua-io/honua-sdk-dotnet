@@ -139,9 +139,9 @@ public sealed partial class HonuaOgcFeaturesClient
             return request.FeatureIds;
         }
 
-        return request.Ids is { Count: > 0 }
-            ? request.Ids.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList()
-            : null;
+        return request.SelectsNoRows()
+            ? []
+            : request.Ids?.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
     }
 
     private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response, FeatureQueryRequest request)

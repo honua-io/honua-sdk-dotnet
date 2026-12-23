@@ -11,6 +11,8 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
+    private const int ServerMaximumRecordCount = 2000;
+
     /// <summary>Executes a gRPC feature query and returns all results in a single response.</summary>
     public Task<Models.QueryFeaturesResponse> QueryFeaturesAsync(
         Models.QueryFeaturesRequest request, CancellationToken cancellationToken = default)
@@ -26,8 +28,44 @@ public sealed partial class HonuaGrpcClient
     }
 
     /// <summary>Executes a provider-neutral feature query over gRPC.</summary>
-    public async Task<FeatureQueryResult> QueryAsync(
+    public Task<FeatureQueryResult> QueryAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return request.RowsPerPage() is { } rowCount && rowCount > ServerMaximumRecordCount && ReadsRows(request)
+            ? CollectRowsAsync(request, rowCount, cancellationToken)
+            : QueryPageAsync(request, cancellationToken);
+    }
+
+    private static bool ReadsRows(FeatureQueryRequest request)
+        => request is { ReturnCountOnly: not true, ReturnExtentOnly: not true };
+
+    private async Task<FeatureQueryResult> CollectRowsAsync(
+        FeatureQueryRequest request, int rowCount, CancellationToken cancellationToken)
+    {
+        if (request.ReturnIdsOnly is true)
+        {
+            var ids = await QueryPageAsync(request with { Limit = null, PageSize = null }, cancellationToken).ConfigureAwait(false);
+            return ids.TrimTo(rowCount);
+        }
+
+        var features = new List<FeatureRecord>();
+        FeatureQueryResult? firstPage = null;
+        var hasMoreResults = false;
+        var rows = request with { Limit = rowCount, PageSize = null, MaxPages = null };
+        await foreach (var page in QueryPagesAsync(rows, cancellationToken).ConfigureAwait(false))
+        {
+            features.AddRange(page.Features);
+            firstPage ??= page;
+            hasMoreResults = page.HasMoreResults;
+        }
+
+        // Only the first page of a stream describes the layer.
+        var description = firstPage ?? new FeatureQueryResult { ProviderName = ProviderName };
+        return description with { Features = features, NumberReturned = features.Count, HasMoreResults = hasMoreResults };
+    }
+
+    private async Task<FeatureQueryResult> QueryPageAsync(FeatureQueryRequest request, CancellationToken cancellationToken)
     {
         var grpcRequest = BuildGrpcQuery(request);
         var response = await QueryFeaturesAsync(grpcRequest, cancellationToken).ConfigureAwait(false);
@@ -116,7 +154,7 @@ public sealed partial class HonuaGrpcClient
 
         if (request.FeatureIds is not { Count: > 0 })
         {
-            return null;
+            return request.SelectsNoRows() ? [] : null;
         }
 
         var objectIds = new List<long>(request.FeatureIds.Count);

@@ -157,7 +157,7 @@ public sealed class GrpcCallFailureTests
         client.QueryFeaturesAsync(new Models.QueryFeaturesRequest { ServiceId = "parcels", LayerId = 0 }, cancellationToken);
 
     private static Task EditAsync(HonuaGrpcClient client) =>
-        client.ApplyEditsAsync(new Models.ApplyEditsRequest { ServiceId = "parcels", LayerId = 0 });
+        client.ApplyEditsAsync(new Models.ApplyEditsRequest { ServiceId = "parcels", LayerId = 0, Deletes = [1] });
 
     private static async Task<HttpResponseMessage> NoAnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

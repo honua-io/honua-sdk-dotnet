@@ -17,7 +17,7 @@ public sealed record FeatureServerQueryParams
     /// <summary>Comma-separated list of fields to return (default: all with "*").</summary>
     public string? OutFields { get; init; }
 
-    /// <summary>Specific object IDs to return.</summary>
+    /// <summary>Specific object IDs to return. An empty list selects no rows.</summary>
     public IReadOnlyList<long>? ObjectIds { get; init; }
 
     /// <summary>Fields to order results by (e.g., "NAME ASC, POP DESC").</summary>

@@ -18,7 +18,6 @@
   },
   "otherWorkflows": {
     "clean-code.yml": "Reads the pull request text, so it runs again on every edit. It is a required check of its own.",
-    "close-external-prs.yml": "Closes pull requests from outside the organization. It tests nothing.",
     "repo-hygiene-check.yml": "Reads the pull request text and labels, so it runs again on every edit. It is a required check of its own.",
     "security.yml": "Reports advisories. A new advisory is dependency work and does not make a change wrong."
   }

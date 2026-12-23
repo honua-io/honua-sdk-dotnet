@@ -1,8 +1,14 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using System.Dynamic;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Honua.Sdk.Field.Export;
 using Honua.Sdk.Field.Forms;
 using Honua.Sdk.Field.Forms.Expressions;
 using Honua.Sdk.Field.Records;
@@ -124,6 +130,75 @@ public sealed class FormValidatorReloadTests
         Assert.Equal("none", ExpressionEvaluator.Evaluate("coalesce(${note}, 'none')", record.Values));
         Assert.True(ExpressionEvaluator.EvaluateBoolean("${note} = null", record.Values));
     }
+
+    public static TheoryData<object> DictionaryAnswers => new()
+    {
+        Expando(("Note", "pier")),
+        new StringObjectView(new Dictionary<string, object?> { ["Note"] = "pier" }),
+        new StringTextView(new Dictionary<string, string> { ["Note"] = "pier" }),
+        ImmutableDictionary<string, string>.Empty.Add("Note", "pier"),
+        new Hashtable { ["Note"] = "pier" },
+        new ConcurrentDictionary<string, object?> { ["Note"] = "pier" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DictionaryAnswers))]
+    public void DictionaryAnswer_OfAnyType_IsReadAsOneObject(object answer)
+    {
+        var record = Record(("answer", answer));
+
+        Assert.Equal("""{"note":"pier"}""", ExpressionEvaluator.Evaluate("string(${answer})", record.Values));
+        Assert.Contains(
+            "\"note\": \"pier\"",
+            RecordExporter.ToGeoJson(FormOf(new FormField { FieldId = "answer", Label = "Answer" }), [record]).Content,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DictionaryAnswer_WithEntriesThatCannotBeRead_IsRefusedByName()
+    {
+        var form = FormOf(new FormField { FieldId = "answer", Label = "Answer" });
+        var record = Record(("answer", new List<KeyValuePair<int, Guid>> { new(1, Guid.Empty) }));
+
+        var failure = Assert.Throws<NotSupportedException>(() => FormValidator.Validate(form, record));
+
+        Assert.Contains("Dictionary<string, object?>", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("KeyValuePair", failure.Message, StringComparison.Ordinal);
+    }
+
+    private static ExpandoObject Expando(params (string Key, object? Value)[] members)
+    {
+        var expando = new ExpandoObject();
+        foreach (var (key, value) in members)
+        {
+            ((IDictionary<string, object?>)expando)[key] = value;
+        }
+
+        return expando;
+    }
+
+    private class View<TValue>(Dictionary<string, TValue> members) : IReadOnlyDictionary<string, TValue>
+    {
+        public TValue this[string key] => members[key];
+
+        public IEnumerable<string> Keys => members.Keys;
+
+        public IEnumerable<TValue> Values => members.Values;
+
+        public int Count => members.Count;
+
+        public bool ContainsKey(string key) => members.ContainsKey(key);
+
+        public bool TryGetValue(string key, [MaybeNullWhen(false)] out TValue value) => members.TryGetValue(key, out value);
+
+        public IEnumerator<KeyValuePair<string, TValue>> GetEnumerator() => members.GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    private sealed class StringObjectView(Dictionary<string, object?> members) : View<object?>(members);
+
+    private sealed class StringTextView(Dictionary<string, string> members) : View<string>(members);
 
     private static IEnumerable<FormField> FieldsExercisingEveryRule(FormFieldType type)
     {

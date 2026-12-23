@@ -123,7 +123,8 @@ foreach (var warning in export.Warnings)
 | GeoJSON | A nested array named after the section |
 | KML | `Data` entries named `section[row].field` |
 
-Shapefile text is UTF-8. The `.cpg` file next to each table states the encoding.
+Shapefile text is UTF-8. The `.cpg` file next to each table states the encoding, and the `.prj` file next to the shapes
+states their coordinate system, WGS 84.
 
 ## XLSForm workbooks
 
@@ -194,7 +195,7 @@ validate and buffer the workbook before writing to the caller's stream.
 - `Honua.Sdk.Field.Measurement`: `CameraScale`, `ReferenceScale`, and `PixelPoint` for pure-math image-scale calculations.
 - `Honua.Sdk.Field.Migration`: `Survey123LayerImporter`, `FulcrumImporter`, `MigratedForm`, and `MigrationImportException`.
 - `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`.
-- `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf`/`.cpg` zip).
+- `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf`/`.prj`/`.cpg` zip).
 
 ## Documentation
 
