@@ -14,6 +14,8 @@ namespace Honua.Sdk.AI.Safety;
 /// <summary>Guardrails applied before and after every Honua AI agent tool invocation; read-only by default.</summary>
 public sealed partial class HonuaAgentSafetyPolicy
 {
+    internal const string ConfirmationTokenArgument = "confirmation_token";
+
     /// <summary>Default maximum feature or search rows returned per tool call (1,000).</summary>
     public const int DefaultMaxFeatures = 1000;
 
@@ -99,12 +101,12 @@ public sealed partial class HonuaAgentSafetyPolicy
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(arguments);
 
-        CheckToolLists(spec);
+        RequirePermitted(spec);
         string? providedToken = null;
         var cleaned = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var (key, value) in arguments)
         {
-            if (string.Equals(key, "confirmation_token", StringComparison.Ordinal))
+            if (string.Equals(key, ConfirmationTokenArgument, StringComparison.Ordinal))
             {
                 if (value.ValueKind == JsonValueKind.String)
                 {
@@ -117,7 +119,7 @@ public sealed partial class HonuaAgentSafetyPolicy
             cleaned[key] = value;
         }
 
-        if (IsMutating(spec))
+        if (IsMutating(spec) && RequireConfirmationForMutations)
         {
             var confirmationRequest = new HonuaConfirmationRequest
             {
@@ -126,7 +128,7 @@ public sealed partial class HonuaAgentSafetyPolicy
                 Arguments = HonuaJsonSanitizer.SanitizeArguments(cleaned),
                 ConfirmationToken = providedToken,
             };
-            await CheckMutationAuthorizationAsync(confirmationRequest, cancellationToken).ConfigureAwait(false);
+            await VerifyConfirmationAsync(confirmationRequest, cancellationToken).ConfigureAwait(false);
         }
 
         return ClampLimits(spec.Name, cleaned);
@@ -171,10 +173,17 @@ public sealed partial class HonuaAgentSafetyPolicy
         return handler;
     }
 
+    internal int? FindLoweredLimit(IReadOnlyDictionary<string, JsonElement> requested)
+        => LimitKeys.Any(key => requested.TryGetValue(key, out var value)
+            && TryReadLimit(value, out var limit)
+            && limit > MaxFeatures)
+            ? MaxFeatures
+            : null;
+
     private static bool IsMutating(HonuaToolSpec spec)
         => spec.IsMutating || spec.Effect != HonuaToolEffect.Read;
 
-    private void CheckToolLists(HonuaToolSpec spec)
+    internal void RequirePermitted(HonuaToolSpec spec)
     {
         if (DeniedTools.Contains(spec.Name))
         {
@@ -197,26 +206,16 @@ public sealed partial class HonuaAgentSafetyPolicy
                 Guidance = "Inspect permitted tools with ListTools() or add this tool to AllowedTools.",
             });
         }
-    }
 
-    private async ValueTask CheckMutationAuthorizationAsync(
-        HonuaConfirmationRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!AllowMutations)
+        if (IsMutating(spec) && !AllowMutations)
         {
             throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
             {
                 ViolationCode = HonuaSafetyViolationCode.MutationDisabled,
-                ToolName = request.ToolName,
-                Message = $"Tool '{request.ToolName}' is mutating while AllowMutations is false.",
+                ToolName = spec.Name,
+                Message = $"Tool '{spec.Name}' is mutating while AllowMutations is false.",
                 Guidance = "Enable AllowMutations = true with a confirmation handler or token on HonuaAgentSafetyPolicy.",
             });
-        }
-
-        if (RequireConfirmationForMutations)
-        {
-            await VerifyConfirmationAsync(request, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -282,7 +281,7 @@ public sealed partial class HonuaAgentSafetyPolicy
                 continue;
             }
 
-            if (raw.ValueKind != JsonValueKind.Number || !raw.TryGetInt32(out var parsed) || parsed < 1)
+            if (!TryReadLimit(raw, out var parsed))
             {
                 throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
                 {
@@ -300,6 +299,15 @@ public sealed partial class HonuaAgentSafetyPolicy
         }
 
         return arguments;
+    }
+
+    private static bool TryReadLimit(JsonElement value, out double limit)
+    {
+        limit = 0;
+        return value.ValueKind == JsonValueKind.Number
+            && value.TryGetDouble(out limit)
+            && double.IsInteger(limit)
+            && limit >= 1;
     }
 
     private static bool FixedTimeEquals(string left, string right)

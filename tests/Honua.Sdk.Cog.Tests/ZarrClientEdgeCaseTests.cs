@@ -48,6 +48,19 @@ public sealed class ZarrClientEdgeCaseTests
     }
 
     [Fact]
+    public async Task GetMetadataAsync_UnnamedDimension_KeepsTheOtherNamesOnTheirAxes()
+    {
+        using var handler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse(
+            """{"zarr_format":3,"node_type":"array","shape":[4,8,8],"dimension_names":[null,"y","x"]}""")));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        var metadata = await new HonuaZarrClient(http).GetMetadataAsync();
+
+        string?[] expected = [null, "y", "x"];
+        Assert.Equal(expected, metadata.DimensionNames);
+    }
+
+    [Fact]
     public async Task GetAttributesAsync_WhenAbsent_ReturnsEmptyJsonObject()
     {
         using var handler = new CogTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));

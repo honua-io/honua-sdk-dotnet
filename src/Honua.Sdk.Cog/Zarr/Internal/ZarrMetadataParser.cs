@@ -36,7 +36,7 @@ internal static class ZarrMetadataParser
             Compressor = compressor,
             Codecs = codecs,
             FillValue = TryCloneProperty(root, "fill_value"),
-            DimensionNames = ReadStringArray(root, "dimension_names"),
+            DimensionNames = ReadDimensionNames(root),
             Attributes = TryCloneProperty(root, "attributes"),
             RawMetadata = root.Clone(),
         };
@@ -241,24 +241,10 @@ internal static class ZarrMetadataParser
         return [.. values];
     }
 
-    private static string[] ReadStringArray(JsonElement root, string name)
-    {
-        if (!root.TryGetProperty(name, out var element) || element.ValueKind != JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        var values = new List<string>();
-        foreach (var item in element.EnumerateArray())
-        {
-            if (item.ValueKind == JsonValueKind.String && item.GetString() is { } text)
-            {
-                values.Add(text);
-            }
-        }
-
-        return [.. values];
-    }
+    private static string?[] ReadDimensionNames(JsonElement root)
+        => root.TryGetProperty("dimension_names", out var names) && names.ValueKind == JsonValueKind.Array
+            ? [.. names.EnumerateArray().Select(name => name.ValueKind == JsonValueKind.String ? name.GetString() : null)]
+            : [];
 
     private static string? ReadString(JsonElement root, string name)
         => root.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.String

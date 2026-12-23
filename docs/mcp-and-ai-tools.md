@@ -120,6 +120,11 @@ var policy = new HonuaAgentSafetyPolicy
 var aiFunctions = await mcpClient.AsAIFunctionsAsync(policy, cancellationToken);
 ```
 
+Arguments are checked against the tool's `inputSchema` before the call. An argument that is unknown,
+missing or of the wrong type raises `HonuaAgentSafetyViolation` with the code `InvalidArgument`; the message
+names it and lists the valid arguments. When the policy lowers a limit, the result says so in
+`_meta.truncated` and `_meta.appliedLimit`.
+
 The hints come from the server. For a server you do not control, list the tools you accept in
 `AllowedTools`. To guard functions from another MCP client or your own code, wrap each one:
 
@@ -140,6 +145,17 @@ builder.Services.AddHonuaAI(options =>
 {
     options.Policy = new HonuaAgentSafetyPolicy { MaxFeatures = 100 };
 });
+```
+
+The toolkit lists a tool only when a registered client can serve it. With no Honua client the list is
+empty: `toolkit.ListTools().EmptyReason` says why, and `Omitted` gives the reason for each tool left out.
+
+To give a model the local tools and those of an MCP server, combine them. Each name occurs once, and the
+local tool wins:
+
+```csharp
+var bridged = await mcpClient.AsAIFunctionsAsync(cancellationToken: cancellationToken);
+var chatOptions = new ChatOptions { Tools = [.. toolkit.GetAIFunctions(bridged)] };
 ```
 
 Before a tool runs, the policy validates the origin of the client that serves it. Each client registered

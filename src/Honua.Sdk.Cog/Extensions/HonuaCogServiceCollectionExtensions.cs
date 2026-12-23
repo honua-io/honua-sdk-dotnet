@@ -99,6 +99,7 @@ public static class HonuaCogServiceCollectionExtensions
             HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaPmTilesClientOptions.MaxDirectoryBytes), value => options.MaxDirectoryBytes = value);
             HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaPmTilesClientOptions.MaxTileBytes), value => options.MaxTileBytes = value);
             HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaPmTilesClientOptions.MaxLeafDirectoryDepth), value => options.MaxLeafDirectoryDepth = value);
+            HonuaOptionsRegistration.TryReadInt(configurationSection, nameof(HonuaPmTilesClientOptions.MaxCachedArchives), value => options.MaxCachedArchives = value);
             configure?.Invoke(options);
         });
     }

@@ -37,6 +37,26 @@ var metadata = await session.InspectAsync();
 var evaluation = cog.CheckSupport(metadata, CogTileOutputFormat.Png);
 ```
 
+## Read a window
+
+`HonuaCogSession.ReadWindowAsync` returns decoded samples in band, row, column order. `ValidityMask` has one
+byte per sample: 1 for a measured value, 0 for a pixel that is outside the raster, missing from the file, masked
+or equal to the NoData value. Invalid samples hold the NoData value, or zero when there is none.
+
+`IHonuaRasterDataClient.ReadWindowAsync` honours these request fields and throws `NotSupportedException` for a
+value it cannot honour:
+
+| Field | Behaviour |
+|---|---|
+| `BandIndexes` | Bands counted from 1, returned in the requested order. |
+| `ResamplingMethod` | `Nearest` (the default) and `Bilinear`. |
+| `NoData` | One number that fits the pixel type. Matching pixels become invalid, and every invalid pixel holds it. |
+| `Extent.Crs` | EPSG:4326 and EPSG:3857 are converted to the CRS of the raster. Without a CRS, the extent is in the CRS of the raster. |
+| `OutputSpatialReference` | Must equal the CRS of the extent. |
+| `Selector`, `AdditionalParameters`, other formats | Not supported. |
+
+`CogMetadata.Srid` is null and `HasCustomCrs` is true when a file defines its own CRS instead of naming an EPSG code.
+
 ## Budget and promotion errors
 
 - HTTP `501 Not Implemented` throws `HonuaCogUnsupportedCapabilityException` with `Disposition` and `Promotion` (`ProcessId = "raster.resample"`).

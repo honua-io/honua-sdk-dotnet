@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Honua.Sdk.AI.Internal;
+using Honua.Sdk.AI.Models;
 using Honua.Sdk.AI.Safety;
 using Microsoft.Extensions.AI;
 
@@ -11,9 +12,9 @@ namespace Honua.Sdk.AI.Mcp;
 /// <summary>Bridges remote MCP tools discovered via <see cref="IHonuaMcpClient"/> into <c>Microsoft.Extensions.AI</c> <see cref="AIFunction"/> instances.</summary>
 public static class HonuaMcpAIFunctionExtensions
 {
-    private const int MaxToolListPages = 50;
+    private const int MaxToolListPages = 10_000;
 
-    /// <summary>Lists every MCP server tool as an <see cref="AIFunction"/> guarded by a safety policy that is read-only by default.</summary>
+    /// <summary>Lists every MCP server tool as an <see cref="AIFunction"/> guarded by a safety policy that is read-only by default, or throws when the list has no end.</summary>
     public static async Task<IReadOnlyList<AIFunction>> AsAIFunctionsAsync(
         this IHonuaMcpClient client,
         HonuaAgentSafetyPolicy? policy = null,
@@ -22,22 +23,22 @@ public static class HonuaMcpAIFunctionExtensions
         ArgumentNullException.ThrowIfNull(client);
 
         var functions = new List<AIFunction>();
+        var readCursors = new HashSet<string>(StringComparer.Ordinal);
         string? cursor = null;
-        for (var page = 0; page < MaxToolListPages; page++)
+        var readPages = 0;
+        do
         {
             var listed = await client.ListToolsAsync(cursor, cancellationToken).ConfigureAwait(false);
-            foreach (var tool in listed.Tools)
+            functions.AddRange(listed.Tools.Select(tool => client.ToAIFunction(tool, policy)));
+            readPages++;
+            cursor = string.IsNullOrWhiteSpace(listed.NextCursor) ? null : listed.NextCursor;
+            if (cursor is not null && (!readCursors.Add(cursor) || readPages >= MaxToolListPages))
             {
-                functions.Add(client.ToAIFunction(tool, policy));
+                throw new HonuaMcpException(
+                    $"The server's tools/list has no end: after {readPages} pages it still names another page. No partial tool list is returned.");
             }
-
-            if (string.IsNullOrWhiteSpace(listed.NextCursor))
-            {
-                break;
-            }
-
-            cursor = listed.NextCursor;
         }
+        while (cursor is not null);
 
         return functions;
     }
@@ -50,7 +51,20 @@ public static class HonuaMcpAIFunctionExtensions
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(tool);
-        return new HonuaMcpAIFunction(client, tool).WithSafetyPolicy(policy);
+        return new ArgumentCheckedAIFunction(new HonuaMcpAIFunction(client, tool), policy ?? new HonuaAgentSafetyPolicy());
+    }
+
+    private sealed class ArgumentCheckedAIFunction(AIFunction function, HonuaAgentSafetyPolicy policy)
+        : DelegatingAIFunction(function.WithSafetyPolicy(policy))
+    {
+        private readonly HonuaToolSpec _spec = HonuaSafetyPolicyAIFunctionExtensions.Describe(function);
+
+        protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
+        {
+            policy.RequirePermitted(_spec);
+            HonuaToolArgumentValidator.Require(Name, JsonSchema, HonuaAIFunctionArgumentWriter.ToJsonElements(arguments));
+            return base.InvokeCoreAsync(arguments, cancellationToken);
+        }
     }
 
     private sealed class HonuaMcpAIFunction : AIFunction
@@ -81,8 +95,25 @@ public static class HonuaMcpAIFunctionExtensions
         {
             var argElement = HonuaAIFunctionArgumentWriter.ToJsonObject(arguments);
             var result = await _client.CallToolAsync(_tool.Name, argElement, cancellationToken).ConfigureAwait(false);
-            return JsonSerializer.SerializeToElement(result, McpJsonContext.Default.McpCallToolResult);
+            return JsonSerializer.SerializeToElement(
+                result.IsError ? WithoutCredentials(result) : result,
+                McpJsonContext.Default.McpCallToolResult);
         }
+
+        private static McpCallToolResult WithoutCredentials(McpCallToolResult failure) => failure with
+        {
+            Content = failure.Content
+                .Select(static block => block with
+                {
+                    Text = HonuaJsonSanitizer.ScrubStringValue(block.Text),
+                    Resource = Sanitize(block.Resource),
+                })
+                .ToArray(),
+            StructuredContent = Sanitize(failure.StructuredContent),
+        };
+
+        private static JsonElement? Sanitize(JsonElement? value)
+            => value is { } present ? HonuaJsonSanitizer.SanitizeElement(present) : null;
 
         private static JsonElement CreateDefaultSchema()
         {
