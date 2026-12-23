@@ -161,7 +161,7 @@ internal sealed class ErrorResponseRecorder
         var details = error.TryGetProperty("details", out var list) && list.ValueKind == JsonValueKind.Array
             ? list.EnumerateArray().Where(detail => detail.ValueKind == JsonValueKind.String).Select(detail => detail.GetString()!)
             : [];
-        return [message.GetString()!, .. details.Where(detail => !RequestIdentity.Any(detail.StartsWith))];
+        return [message.GetString() ?? "", .. details.Where(detail => !RequestIdentity.Any(detail.StartsWith))];
     }
 
     private sealed class Handler(ErrorResponseRecorder recorder) : DelegatingHandler

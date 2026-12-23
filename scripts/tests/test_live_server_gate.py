@@ -128,7 +128,7 @@ class SharedServerTests(unittest.TestCase):
 
     def test_live_tests_have_no_branches_for_older_packages(self):
         for suite in ("Conformance", "ProtocolIntegration"):
-            for path in (ROOT / f"tests/Honua.Sdk.{suite}.Tests").glob("*.cs"):
+            for path in (ROOT / f"tests/Honua.Sdk.{suite}.Tests").rglob("*.cs"):
                 with self.subTest(path.name):
                     self.assertNotIn("#if ", path.read_text(encoding="utf-8"))
 

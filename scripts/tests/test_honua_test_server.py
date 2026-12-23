@@ -61,7 +61,7 @@ class FakeHost:
         text = " ".join(command)
         for marker, event in (("docker pull", "pull"), ("image inspect", "inspect-image"),
                               ("network create", "network"), (MODULE.DATABASE_IMAGE, "database"),
-                              ("CREATE EXTENSION", "extensions"), (f"--name {MODULE.SERVER_CONTAINER}", "server"),
+                              ("CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS postgis_raster;", "extensions"), (f"--name {MODULE.SERVER_CONTAINER}", "server"),
                               ("--apply", "overlay"), ("-env", "overlay-values"), ("base-schema.sql", "seed")):
             if marker in text and (event != "overlay-values" or MODULE.OVERLAY_VERIFIER in text):
                 return event

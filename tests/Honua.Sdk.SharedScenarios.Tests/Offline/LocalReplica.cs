@@ -8,6 +8,7 @@ namespace Honua.Sdk.SharedScenarios.Tests.Offline;
 internal sealed class LocalReplica : IOfflineFeatureStore, IOfflineSyncCheckpointStore
 {
     private readonly SortedDictionary<long, Dictionary<string, JsonElement>> _rows = [];
+    private readonly Dictionary<long, string> _refreshes = [];
     private readonly Dictionary<string, OfflineSyncCheckpoint> _checkpoints = [];
 
     public Action PageStored { get; set; } = () => { };
@@ -32,12 +33,21 @@ internal sealed class LocalReplica : IOfflineFeatureStore, IOfflineSyncCheckpoin
     {
         foreach (var feature in page.Result.Features)
         {
-            _rows[long.Parse(feature.Id!, CultureInfo.InvariantCulture)] = new(feature.Attributes);
+            var id = long.Parse(feature.Id!, CultureInfo.InvariantCulture);
+            _rows[id] = new(feature.Attributes);
+            _refreshes[id] = page.RefreshId;
         }
 
         PageStored();
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+        string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>(_rows.Keys
+            .Where(id => _refreshes[id] != refreshId)
+            .Select(id => new OfflineFeatureKey { ObjectId = id, Id = id.ToString(CultureInfo.InvariantCulture) })
+            .ToArray());
 
     public Task DeleteFeaturesAsync(
         string packageId,
@@ -49,6 +59,7 @@ internal sealed class LocalReplica : IOfflineFeatureStore, IOfflineSyncCheckpoin
         foreach (var id in objectIds.Concat(featureIds.Select(id => long.Parse(id, CultureInfo.InvariantCulture))))
         {
             _rows.Remove(id);
+            _refreshes.Remove(id);
         }
 
         return Task.CompletedTask;
