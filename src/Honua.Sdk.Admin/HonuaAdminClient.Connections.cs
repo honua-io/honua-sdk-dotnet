@@ -39,7 +39,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.CreateSecureConnectionRequest,
             HonuaAdminJsonContext.Default.ApiResponseSecureConnectionSummary,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "CreateConnection");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "CreateConnection");
     }
 
     /// <summary>Tests a draft secure database connection before saving it.</summary>
@@ -64,7 +64,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateSecureConnectionRequest,
             HonuaAdminJsonContext.Default.ApiResponseSecureConnectionSummary,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateConnection");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "UpdateConnection");
     }
 
     /// <summary>Tests connectivity for an existing secure database connection.</summary>
@@ -104,6 +104,6 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/connections/encryption/rotate-key",
             HonuaAdminJsonContext.Default.ApiResponseKeyRotationResult,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null rotation result.", "RotateEncryptionKey");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null rotation result.", "RotateEncryptionKey");
     }
 }

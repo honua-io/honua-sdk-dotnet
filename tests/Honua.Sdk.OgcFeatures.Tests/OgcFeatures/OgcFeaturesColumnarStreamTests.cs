@@ -6,7 +6,6 @@ using System.Net.Http.Headers;
 using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Geometry.Vector;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -140,7 +139,7 @@ public sealed class OgcFeaturesColumnarStreamTests
     }
 
     [Fact]
-    public async Task GetItemsStreamAsync_HttpError_ThrowsHonuaOgcFeaturesExceptionWithProblemDetails()
+    public async Task GetItemsStreamAsync_HttpError_ThrowsHonuaHttpExceptionWithProblemDetails()
     {
         const string problem = """
             {
@@ -157,14 +156,14 @@ public sealed class OgcFeaturesColumnarStreamTests
 
         var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult<HttpResponseMessage>(trackingResponse));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetItemsStreamAsync("parcels", OgcFeaturesFormat.Arrow));
 
         Assert.True(trackingResponse.Disposed);
         Assert.IsAssignableFrom<HonuaException>(ex);
         Assert.Equal(HttpStatusCode.NotAcceptable, ex.StatusCode);
-        Assert.Equal("Format not supported", ex.ProblemTitle);
-        Assert.Equal("Collection does not support f=arrow on this server version.", ex.ProblemDetail);
+        Assert.Equal("Format not supported", ex.ProblemDetails?.Title);
+        Assert.Equal("Collection does not support f=arrow on this server version.", ex.ProblemDetails?.Detail);
     }
 
     [Fact]
@@ -330,11 +329,11 @@ public sealed class OgcFeaturesColumnarStreamTests
         }
 
         var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult<HttpResponseMessage>(trackingResponse));
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(() => client.GetItemsStreamAsync("parcels", format));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsStreamAsync("parcels", format));
 
         Assert.True(trackingResponse.Disposed);
         Assert.IsAssignableFrom<HonuaException>(ex);
-        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Contains(expectedFormatLabel, ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(mediaType ?? "(none)", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("FeatureCollection", ex.ResponseBody);

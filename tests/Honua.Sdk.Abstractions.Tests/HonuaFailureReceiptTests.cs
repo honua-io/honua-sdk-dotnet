@@ -27,6 +27,22 @@ public sealed class HonuaFailureReceiptTests
         Assert.True(receipt.Retryable);
     }
 
+    [Fact]
+    public void FromHttpResponse_CodeThatIsNotAnHttpStatus_DoesNotTurnARefusalIntoAServerFailure()
+    {
+        const string body = """{"error":{"code":4001,"message":"Invalid field"}}""";
+        using var response = new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            RequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://gis.example.test/edits"),
+        };
+
+        var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body, protocolCode: 4001);
+
+        Assert.Equal("4001", receipt.ProtocolCode);
+        Assert.Equal(HonuaFailureKind.Validation, receipt.Kind);
+        Assert.False(receipt.WriteMayHaveCommitted);
+    }
+
     [Theory]
     [InlineData(498, "Invalid Token")]
     [InlineData(499, "Token Required")]
@@ -152,7 +168,16 @@ public sealed class HonuaFailureReceiptTests
     [Fact]
     public void ReplicaSyncException_InheritsHonuaExceptionAndPopulatesFailureReceipt()
     {
-        var serverError = new ReplicaSyncException("Replica error", HttpStatusCode.OK, serverErrorCode: 400);
+        var serverError = new ReplicaSyncException(
+            "Replica error",
+            new HonuaHttpFailure
+            {
+                StatusCode = HttpStatusCode.OK,
+                Receipt = HonuaFailureReceiptFactory.FromHttpStatus(200, protocolCode: "400"),
+            })
+        {
+            ServerErrorCode = 400,
+        };
         Assert.IsAssignableFrom<HonuaException>(serverError);
         Assert.Equal(200, serverError.HttpStatus);
         Assert.NotNull(serverError.FailureReceipt);
@@ -160,15 +185,16 @@ public sealed class HonuaFailureReceiptTests
         Assert.Equal("400", serverError.FailureReceipt!.ProtocolCode);
         Assert.False(serverError.Retryable);
 
-        var unavailable = new ReplicaSyncException("Gateway timeout", HttpStatusCode.ServiceUnavailable, serverErrorCode: null);
+        var unavailable = new ReplicaSyncException(
+            "Service unavailable", new HonuaHttpFailure { StatusCode = HttpStatusCode.ServiceUnavailable });
         Assert.Equal(503, unavailable.HttpStatus);
         Assert.Equal(HonuaFailureKind.Unavailable, unavailable.FailureKind);
         Assert.True(unavailable.Retryable);
 
         var wrappedTransport = new ReplicaSyncException(
             "Wrapped",
-            new HonuaTransportException("network down", new HttpRequestException("refused")));
-        Assert.Equal(HonuaFailureKind.Unavailable, wrappedTransport.FailureKind);
+            new HonuaHttpException("network down", new HttpRequestException("refused")));
+        Assert.Equal(HonuaFailureKind.Transport, wrappedTransport.FailureKind);
         Assert.True(wrappedTransport.Retryable);
         Assert.Equal("transport_failure", wrappedTransport.MachineCode);
     }

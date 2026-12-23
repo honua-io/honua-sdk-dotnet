@@ -6,7 +6,6 @@ using System.Runtime.CompilerServices;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
-using Honua.Sdk.OgcFeatures.Exceptions;
 
 namespace Honua.Sdk.Offline.Tests;
 
@@ -198,7 +197,8 @@ public sealed partial class OfflineSyncEngineTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PullAsync(CreateManifest(), cancellation.Token));
     }
 
-    private static HonuaOgcFeaturesException HttpFailure(HttpStatusCode status) => new(status, "request failed");
+    private static HonuaHttpException HttpFailure(HttpStatusCode status) =>
+        new("request failed", new HonuaHttpFailure { StatusCode = status });
 
     private static OfflineSourceDescriptor ForCollection(OfflinePackageManifest manifest, string collectionId)
     {

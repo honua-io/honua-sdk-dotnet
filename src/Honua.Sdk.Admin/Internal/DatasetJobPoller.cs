@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
 
 namespace Honua.Sdk.Admin.Internal;
@@ -36,9 +37,9 @@ internal static class DatasetJobPoller
                 await Task.Delay(options.PollInterval, linkedCts.Token).ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"{spec.JobDescription} did not reach a terminal status within {options.Timeout}.");
+            throw HonuaAdminOperationException.WaitExpired($"{spec.JobDescription} did not reach a terminal status within {options.Timeout}.", ex);
         }
     }
 }

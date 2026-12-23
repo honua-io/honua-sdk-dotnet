@@ -214,7 +214,7 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
-        return GeoServicesHttp.DeserializeOrThrow(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
+        return GeoServicesHttp.Json.Read(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
     }
 
     private async Task<T> PostFormJsonAsync<T>(
@@ -231,7 +231,7 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
-        return GeoServicesHttp.DeserializeOrThrow(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
+        return GeoServicesHttp.WriteJson.Read(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
     }
 
     private static string BuildBasePath(string serviceId)

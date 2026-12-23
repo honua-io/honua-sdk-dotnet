@@ -4,6 +4,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
@@ -83,7 +84,7 @@ public sealed class GeoServicesBinaryDownloadTests
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(() => BinaryDownloads[download](http));
 
         Assert.Equal(498, exception.GeoServicesErrorCode);
-        Assert.Equal("Invalid token.", exception.Message);
+        Assert.Equal("Invalid token: Sign in again.", exception.Message);
         Assert.Equal(["Sign in again."], exception.Details);
         Assert.True(body.Disposed);
     }
@@ -98,7 +99,8 @@ public sealed class GeoServicesBinaryDownloadTests
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(() => BinaryDownloads["attachment"](http));
 
         Assert.Equal(404, exception.GeoServicesErrorCode);
-        Assert.Equal(HttpStatusCode.NotFound, exception.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.NotFound, exception.FailureKind);
         Assert.Equal("Layer not found.", exception.Message);
     }
 
@@ -109,7 +111,7 @@ public sealed class GeoServicesBinaryDownloadTests
 
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(() => BinaryDownloads["attachment"](http));
 
-        Assert.Equal(HttpStatusCode.NoContent, exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, exception.FailureKind);
     }
 
     public static TheoryData<string, string, string?> StoredFiles() => new()

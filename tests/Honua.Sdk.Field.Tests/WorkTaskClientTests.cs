@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -93,9 +94,11 @@ public sealed class WorkTaskClientTests
     public async Task CreateAssetRequestAsync_RejectsReceiptForAnotherAsset(string requestedId, string returnedId)
     {
         using var http = CreateHttp(_ => Response(AssetReceipt("accepted", returnedId), HttpStatusCode.Created));
-        var error = await Assert.ThrowsAsync<WorkTaskApiException>(
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(
             () => new WorkTaskClient(http).CreateAssetRequestAsync(AssetRequest with { AssetId = requestedId }));
-        Assert.Equal(201, error.HttpStatus);
+        Assert.Null(error.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, error.FailureKind);
+        Assert.True(error.WriteMayHaveCommitted);
     }
 
     [Fact]
@@ -117,7 +120,7 @@ public sealed class WorkTaskClientTests
         using var http = CreateHttp(_ => Response(AssetReceipt(outcome, "hydrant-1", returnedNotes), HttpStatusCode.Created));
         var client = new WorkTaskClient(http);
 
-        await Assert.ThrowsAsync<WorkTaskApiException>(() => client.CreateAssetRequestAsync(
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.CreateAssetRequestAsync(
             AssetRequest with { Notes = "Original notes" }));
     }
 
@@ -157,10 +160,10 @@ public sealed class WorkTaskClientTests
         using var http = CreateHttp(_ => Response($$"""{"items":[{{TaskJson}}]}"""));
         var client = new WorkTaskClient(http);
 
-        var error = await Assert.ThrowsAsync<WorkTaskApiException>(() => client.ListAssignedAsync(
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListAssignedAsync(
             new AssignedWorkTaskQuery { ServiceId = "inspection", Assignee = "other" }));
-        Assert.Equal(200, error.HttpStatus);
-        Assert.IsType<JsonException>(error.InnerException);
+        Assert.Null(error.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, error.FailureKind);
         await Assert.ThrowsAsync<ArgumentException>(() => client.ListAssignedAsync(
             new AssignedWorkTaskQuery { ServiceId = "inspection", Assignee = " " }));
     }
@@ -196,7 +199,7 @@ public sealed class WorkTaskClientTests
     {
         using var http = CreateHttp(_ => Response(body));
         var part = new PublishedFormPart("photo", "inspection.jpg", "image/jpeg", () => Stream.Null);
-        await Assert.ThrowsAsync<WorkTaskApiException>(() => new WorkTaskClient(http).StageAttachmentAsync(TaskId, part));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => new WorkTaskClient(http).StageAttachmentAsync(TaskId, part));
     }
 
     [Fact]
@@ -254,11 +257,11 @@ public sealed class WorkTaskClientTests
     public async Task TransitionAsync_PreservesOrdinaryHttpFailure(HttpStatusCode status)
     {
         using var http = CreateHttp(_ => Response("{}", status));
-        var error = await Assert.ThrowsAsync<WorkTaskApiException>(() => new WorkTaskClient(http).TransitionAsync(
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => new WorkTaskClient(http).TransitionAsync(
             TaskId, new WorkTaskTransitionRequest { CommandId = CommandId, ExpectedVersion = 2, Action = "start" }));
 
-        Assert.Equal((int)status, error.HttpStatus);
-        Assert.Equal(status, Assert.IsType<HttpRequestException>(error.InnerException).StatusCode);
+        Assert.Equal(status, error.StatusCode);
+        Assert.Equal("{}", error.ResponseBody);
     }
 
     [Theory]
@@ -273,11 +276,11 @@ public sealed class WorkTaskClientTests
             response.Headers.Add("Honua-Command-Outcome", "conflict");
             return response;
         });
-        var error = await Assert.ThrowsAsync<WorkTaskApiException>(() => new WorkTaskClient(http).TransitionAsync(
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => new WorkTaskClient(http).TransitionAsync(
             TaskId, new WorkTaskTransitionRequest { CommandId = CommandId, ExpectedVersion = 2, Action = "start" }));
 
-        Assert.Equal((int)status, error.HttpStatus);
-        Assert.IsType<JsonException>(error.InnerException);
+        Assert.Equal(status == HttpStatusCode.OK ? null : status, error.StatusCode);
+        Assert.Equal(body, error.ResponseBody);
     }
 
     [Fact]
@@ -286,7 +289,7 @@ public sealed class WorkTaskClientTests
         var transportError = new HttpRequestException("Request interrupted.");
         var query = new AssignedWorkTaskQuery { ServiceId = "inspection", Assignee = "worker+1" };
         using var unavailable = CreateHttp(_ => throw transportError);
-        var error = await Assert.ThrowsAsync<WorkTaskApiException>(() => new WorkTaskClient(unavailable).ListAssignedAsync(query));
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => new WorkTaskClient(unavailable).ListAssignedAsync(query));
         Assert.Null(error.HttpStatus);
         Assert.Same(transportError, error.InnerException);
 

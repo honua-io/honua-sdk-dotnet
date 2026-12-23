@@ -1,11 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using Honua.Sdk.OgcFeatures.Wfs.Parsing;
+using Honua.Sdk.Internal.Ogc;
 
 namespace Honua.Sdk.OgcFeatures.WfsTests.Parsing;
 
-public sealed class WfsExceptionParserTests
+public sealed class OwsExceptionReportParserTests
 {
     [Fact]
     public void TryParse_ValidExceptionReport_ReturnsReport()
@@ -19,7 +19,7 @@ public sealed class WfsExceptionParserTests
             </ows:ExceptionReport>
             """;
 
-        var report = WfsExceptionParser.TryParse(xml);
+        var report = OwsExceptionReportParser.TryParse(xml);
 
         Assert.NotNull(report);
         Assert.Equal("InvalidParameterValue", report.ExceptionCode);
@@ -37,7 +37,7 @@ public sealed class WfsExceptionParserTests
             </ows:ExceptionReport>
             """;
 
-        var report = WfsExceptionParser.TryParse(xml);
+        var report = OwsExceptionReportParser.TryParse(xml);
 
         Assert.NotNull(report);
         Assert.Equal("OperationNotSupported", report.ExceptionCode);
@@ -48,7 +48,7 @@ public sealed class WfsExceptionParserTests
     [Fact]
     public void TryParse_NonXml_ReturnsNull()
     {
-        var result = WfsExceptionParser.TryParse("not xml at all");
+        var result = OwsExceptionReportParser.TryParse("not xml at all");
 
         Assert.Null(result);
     }
@@ -56,13 +56,13 @@ public sealed class WfsExceptionParserTests
     [Fact]
     public void TryParse_EmptyString_ReturnsNull()
     {
-        Assert.Null(WfsExceptionParser.TryParse(""));
+        Assert.Null(OwsExceptionReportParser.TryParse(""));
     }
 
     [Fact]
     public void TryParse_NullString_ReturnsNull()
     {
-        Assert.Null(WfsExceptionParser.TryParse(null));
+        Assert.Null(OwsExceptionReportParser.TryParse(null));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class WfsExceptionParserTests
             <root><child>text</child></root>
             """;
 
-        Assert.Null(WfsExceptionParser.TryParse(xml));
+        Assert.Null(OwsExceptionReportParser.TryParse(xml));
     }
 
     [Fact]
@@ -81,6 +81,6 @@ public sealed class WfsExceptionParserTests
     {
         var json = """{ "type": "FeatureCollection", "features": [] }""";
 
-        Assert.Null(WfsExceptionParser.TryParse(json));
+        Assert.Null(OwsExceptionReportParser.TryParse(json));
     }
 }

@@ -35,7 +35,7 @@ public sealed class HonuaSpecExceptionTests
     [Fact]
     public void Status_Ctor_PopulatesProperties()
     {
-        var ex = new HonuaSpecException(HttpStatusCode.NotFound, "missing", "raw");
+        var ex = new HonuaSpecException("missing", new HonuaHttpFailure { StatusCode = HttpStatusCode.NotFound, ResponseBody = "raw" });
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
         Assert.Equal("raw", ex.ResponseBody);
         Assert.Null(ex.Problem);
@@ -45,7 +45,7 @@ public sealed class HonuaSpecExceptionTests
     [Fact]
     public void ProblemDetails_WithoutProblem_FallsBackToStatusAndMessage()
     {
-        var ex = new HonuaSpecException(HttpStatusCode.BadGateway, "upstream down", "raw");
+        var ex = new HonuaSpecException("upstream down", new HonuaHttpFailure { StatusCode = HttpStatusCode.BadGateway, ResponseBody = "raw" });
 
         var problem = ex.ProblemDetails;
         Assert.NotNull(problem);
@@ -65,7 +65,11 @@ public sealed class HonuaSpecExceptionTests
             Code = "SPEC_INVALID",
             NodeId = "foo",
         };
-        var ex = new HonuaSpecException(HttpStatusCode.UnprocessableEntity, "Spec invalid", "raw", specProblem);
+        var ex = new HonuaSpecException(
+            "Spec invalid", new HonuaHttpFailure { StatusCode = HttpStatusCode.UnprocessableEntity, ResponseBody = "raw" })
+        {
+            Problem = specProblem,
+        };
 
         var problem = ex.ProblemDetails;
         Assert.NotNull(problem);

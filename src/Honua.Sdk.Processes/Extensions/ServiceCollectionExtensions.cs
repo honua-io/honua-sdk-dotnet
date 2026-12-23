@@ -30,7 +30,6 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaProcessesClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaProcessesClientOptions>(sp.GetRequiredService<IOptions<HonuaProcessesClientOptions>>().Value, "processes", HonuaProcessesClientOptions.ValidateBaseAddress));
 

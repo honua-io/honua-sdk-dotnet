@@ -19,7 +19,7 @@ public sealed class ClientOptionsTests
     }
 
     [Fact]
-    public void AddHonuaWfs_ConfiguresHttpClientTimeout()
+    public void AddHonuaWfs_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(43);
         var services = new ServiceCollection();
@@ -33,7 +33,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<HonuaWfsClient>();
 
-        Assert.Equal(timeout, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
     }
 
     [Fact]

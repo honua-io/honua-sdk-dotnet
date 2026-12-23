@@ -31,7 +31,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminWebhookChannelsClient
             $"{ApiPrefix}/alerts/channels/{escaped}/pause",
             HonuaAdminJsonContext.Default.ApiResponseAlertChannelStateResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null alert channel state.", "PauseAlertChannel");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null alert channel state.", "PauseAlertChannel");
     }
 
     /// <summary>Resumes delivery for the specified alert or webhook channel.</summary>
@@ -44,7 +44,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminWebhookChannelsClient
             $"{ApiPrefix}/alerts/channels/{escaped}/resume",
             HonuaAdminJsonContext.Default.ApiResponseAlertChannelStateResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null alert channel state.", "ResumeAlertChannel");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null alert channel state.", "ResumeAlertChannel");
     }
 
     /// <summary>Re-queues dead-lettered alert dispatches for redelivery.</summary>
@@ -62,6 +62,6 @@ public sealed partial class HonuaAdminClient : IHonuaAdminWebhookChannelsClient
             $"{ApiPrefix}/alerts/dispatch/redrive{query}",
             HonuaAdminJsonContext.Default.ApiResponseAlertDispatchRedriveResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null dead-letter redrive response.", "RedriveAlertDeadLetters");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null dead-letter redrive response.", "RedriveAlertDeadLetters");
     }
 }

@@ -25,7 +25,12 @@ internal readonly record struct PmTilesRange(
     {
         if (Length > (ulong)MaxBytes)
         {
-            throw new InvalidDataException($"PMTiles range of {Length} bytes exceeds maximum allowed size of {MaxBytes} bytes.");
+            throw PmTilesArchive.Invalid($"PMTiles range of {Length} bytes exceeds maximum allowed size of {MaxBytes} bytes.");
+        }
+
+        if (Offset > long.MaxValue - Length)
+        {
+            throw PmTilesArchive.Invalid($"PMTiles range at offset {Offset} lies outside any archive.");
         }
     }
 }
@@ -88,8 +93,7 @@ internal sealed class PmTilesRangeReader(HttpClient httpClient, Uri archiveUrl)
         {
             throw new HonuaCogException(
                 "PMTILES_RANGE_TOO_LARGE",
-                $"PMTiles response exceeded maximum allowed size of {readLimit} bytes.",
-                new HonuaCogErrorDetails { StatusCode = response.StatusCode });
+                $"PMTiles response exceeded maximum allowed size of {readLimit} bytes.");
         }
 
         var buffer = read.Bytes!;
@@ -97,7 +101,7 @@ internal sealed class PmTilesRangeReader(HttpClient httpClient, Uri archiveUrl)
         {
             if (!allowShortRead && buffer.Length < expectedLength)
             {
-                throw new InvalidDataException($"PMTiles range read returned {buffer.Length} bytes, expected {expectedLength}.");
+                throw PmTilesArchive.Invalid($"PMTiles range read returned {buffer.Length} bytes, expected {expectedLength}.");
             }
 
             return buffer.Length == expectedLength || allowShortRead ? buffer : buffer[..expectedLength];
@@ -105,14 +109,14 @@ internal sealed class PmTilesRangeReader(HttpClient httpClient, Uri archiveUrl)
 
         if (range.Offset > (ulong)buffer.Length)
         {
-            throw new InvalidDataException($"PMTiles full response ({buffer.Length} bytes) does not contain offset {range.Offset}.");
+            throw PmTilesArchive.Invalid($"PMTiles full response ({buffer.Length} bytes) does not contain offset {range.Offset}.");
         }
 
         var available = buffer.Length - (int)range.Offset;
         var sliceLength = allowShortRead ? Math.Min(available, expectedLength) : expectedLength;
         if (available < sliceLength)
         {
-            throw new InvalidDataException($"PMTiles response truncated at offset {range.Offset}; expected {sliceLength} bytes, got {available}.");
+            throw PmTilesArchive.Invalid($"PMTiles response truncated at offset {range.Offset}; expected {sliceLength} bytes, got {available}.");
         }
 
         var slice = new byte[sliceLength];

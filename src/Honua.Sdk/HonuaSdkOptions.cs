@@ -108,12 +108,11 @@ public sealed class HonuaSdkOptions
 
     private int _maxRetryAttempts = 3;
 
-    /// <summary>
-    /// Overall request budget per call, including retry attempts. Defaults to
-    /// 100 seconds. Sub-package options classes additionally enforce
-    /// <c>10 ms &lt; Timeout &lt; 24 h</c> at registration time.
-    /// </summary>
+    /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
+
+    /// <summary>Longest that a whole call may take, including retries and reading the complete response; null, the default, sets no limit.</summary>
+    public TimeSpan? TotalTimeout { get; set; }
 
     /// <summary>
     /// When <c>true</c>, registers the gRPC FeatureService client

@@ -216,13 +216,13 @@ public sealed class HonuaProcessesClientTests
             client.SubmitJobAsync(CanonicalProcessId, CreateExecuteRequest()));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
-        Assert.Equal("Invalid process plan", ex.ProblemTitle);
-        Assert.Equal("Plan step buffer has no input.", ex.ProblemDetail);
+        Assert.Equal("Invalid process plan", ex.ProblemDetails?.Title);
+        Assert.Equal("Plan step buffer has no input.", ex.ProblemDetails?.Detail);
         Assert.Contains("Plan step", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void AddHonuaProcesses_ConfiguresHttpClientTimeoutAndOptions()
+    public void AddHonuaProcesses_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(42);
         var services = new ServiceCollection();
@@ -236,7 +236,7 @@ public sealed class HonuaProcessesClientTests
         using var provider = services.BuildServiceProvider();
         var client = Assert.IsType<HonuaProcessesClient>(provider.GetRequiredService<IHonuaProcessesClient>());
 
-        Assert.Equal(timeout, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
     }
 
     [Fact]

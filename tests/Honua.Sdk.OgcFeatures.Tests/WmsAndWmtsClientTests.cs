@@ -146,7 +146,7 @@ public sealed class WmsAndWmtsClientTests
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
         var client = new HonuaWmsClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaWmsException>(() => client.GetMapAsync("parcels", new WmsGetMapRequest
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(() => client.GetMapAsync("parcels", new WmsGetMapRequest
         {
             Layers = ["missing"],
             BoundingBox = "0,0,10,10",
@@ -178,7 +178,7 @@ public sealed class WmsAndWmtsClientTests
         Assert.Equal([1, 2, 3, 4], tile.Data);
         Assert.Contains(seenQueries, q => q.Contains("/ogc/services/basemap/wmts?", StringComparison.Ordinal));
 
-        var ex = await Assert.ThrowsAsync<HonuaWmtsException>(() => client.GetTileAsync("basemap", new WmtsGetTileRequest
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(() => client.GetTileAsync("basemap", new WmtsGetTileRequest
         {
             Layer = "basemap",
             TileMatrixSet = "GoogleMapsCompatible",
@@ -206,7 +206,7 @@ public sealed class WmsAndWmtsClientTests
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
         var client = new HonuaWmsClient(http);
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => client.GetCapabilitiesAsync("parcels"));
+        await Assert.ThrowsAsync<HonuaOwsException>(() => client.GetCapabilitiesAsync("parcels"));
     }
 
     [Fact]

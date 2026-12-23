@@ -1,9 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
-using Honua.Sdk.Catalogs.Stac.Exceptions;
 using Honua.Sdk.Catalogs.Stac.Models;
 using Honua.Sdk.Catalogs.StacTests.Fixtures;
 using Honua.Sdk.Testing;
@@ -700,14 +700,15 @@ public sealed class HonuaStacClientTests
         var client = TestHelpers.CreateStacClient(_ =>
             Task.FromResult(TestHelpers.CreateRawJsonResponse(json)));
 
-        var ex = await Assert.ThrowsAsync<HonuaStacException>(async () =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var _ in client.SearchPagesAsync(new StacSearchQuery { Limit = 1 }))
             {
             }
         });
 
-        Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Contains("different origin", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -763,13 +764,13 @@ public sealed class HonuaStacClientTests
                 Content = new StringContent(json)
             }));
 
-        var ex = await Assert.ThrowsAsync<HonuaStacException>(() =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             client.SearchAsync(new StacSearchQuery { Bbox = [1, 2, 3, 4] }));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
-        Assert.Equal("https://honua.example.test/problems/invalid-stac-query", ex.ProblemType);
-        Assert.Equal("Invalid STAC query", ex.ProblemTitle);
-        Assert.Equal("The bbox parameter is invalid.", ex.ProblemDetail);
+        Assert.Equal("https://honua.example.test/problems/invalid-stac-query", ex.ProblemDetails?.Type);
+        Assert.Equal("Invalid STAC query", ex.ProblemDetails?.Title);
+        Assert.Equal("The bbox parameter is invalid.", ex.ProblemDetails?.Detail);
         Assert.Contains("bbox parameter", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(json, ex.ResponseBody);
     }

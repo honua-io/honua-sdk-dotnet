@@ -1,11 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Reflection;
 using System.Text;
 using Honua.Sdk.Abstractions.Console.Share;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -212,7 +212,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
             HttpStatusCode.Conflict));
         var client = new HonuaConsoleShareOpenDataClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => client.PublishStacAsync("layer-7"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.PublishStacAsync("layer-7"));
 
         Assert.Equal(HttpStatusCode.Conflict, ex.StatusCode);
         Assert.Equal("Open-data page has blocking errors.", ex.Message);
@@ -262,7 +262,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
             HttpStatusCode.NotFound));
         var client = new HonuaConsoleShareOpenDataClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => client.GetPublicDatasetAsync("private-1"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetPublicDatasetAsync("private-1"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
     }
@@ -414,7 +414,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
         using var http = CreateHttpClient(_ => JsonResponse("not-json", HttpStatusCode.OK));
         var client = new HonuaConsoleShareOpenDataClient(http);
 
-        await Assert.ThrowsAsync<HonuaConsoleShareContractException>(() => client.GetPageAsync("layer-7"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetPageAsync("layer-7"));
     }
 
     [Fact]
@@ -423,7 +423,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
         using var http = CreateHttpClient(_ => JsonResponse("""{ "success": true }"""));
         var client = new HonuaConsoleShareOpenDataClient(http);
 
-        await Assert.ThrowsAsync<HonuaConsoleShareContractException>(() => client.GetPageAsync("layer-7"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetPageAsync("layer-7"));
     }
 
     [Theory]

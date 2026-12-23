@@ -77,7 +77,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
                 $"{ApiPrefix}/operations/{escaped}/cancel",
                 HonuaAdminJsonContext.Default.LayerExportCancelResponse,
                 cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned null export cancel response.", "CancelExportJob");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned null export cancel response.", "CancelExportJob");
     }
 
     /// <summary>Downloads a completed export artifact as a bounded stream the caller disposes.</summary>
@@ -115,8 +115,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         using (response)
         {
             var body = await BoundedReadStream.ReadBoundedErrorBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
-            accepted = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.LayerExportAcceptedJob)
-                ?? throw new HonuaAdminOperationException("Server returned null export acceptance payload.", "ExportLayer");
+            accepted = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.LayerExportAcceptedJob, "Admin API response")
+                ?? throw HonuaAdminOperationException.ForWrite("Server returned null export acceptance payload.", "ExportLayer");
         }
 
         if (!request.WaitForCompletion)
@@ -146,14 +146,14 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         var progress = context.JobProgress!;
         if (progress.Status == LayerExportJobStatus.Failed)
         {
-            throw new HonuaAdminOperationException(
+            throw HonuaAdminOperationException.Failed(
                 progress.ErrorMessage ?? $"Export operation '{progress.JobId}' failed.",
                 "ExportLayer");
         }
 
         if (progress.Status == LayerExportJobStatus.Cancelled)
         {
-            throw new HonuaAdminOperationException(
+            throw HonuaAdminOperationException.Cancelled(
                 $"Export operation '{progress.JobId}' was cancelled.",
                 "ExportLayer");
         }
@@ -223,7 +223,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             using (response)
             {
                 var errorBody = await BoundedReadStream.ReadBoundedErrorBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
-                await AdminHttpHelper.EnsureSuccessAsync(response, errorBody, "Layer export failed").ConfigureAwait(false);
+                AdminHttpHelper.EnsureSuccess(response, errorBody, "Layer export failed");
             }
         }
 

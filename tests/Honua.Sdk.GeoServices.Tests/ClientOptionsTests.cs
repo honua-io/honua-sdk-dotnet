@@ -21,7 +21,7 @@ public sealed class ClientOptionsTests
     }
 
     [Fact]
-    public void AddHonuaFeatureServer_ConfiguresHttpClientTimeout()
+    public void AddHonuaFeatureServer_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(44);
         var services = new ServiceCollection();
@@ -35,7 +35,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<HonuaFeatureServerClient>();
 
-        Assert.Equal(timeout, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class ClientOptionsTests
         var routingClient = provider.GetRequiredService<HonuaRoutingClient>();
 
         Assert.Equal(routingBaseAddress, GetHttpClient(routingClient).BaseAddress);
-        Assert.Equal(routingTimeout, GetHttpClient(routingClient).Timeout);
+        Assert.Equal(routingTimeout, GetRoutingOptions(routingClient).Timeout);
         Assert.Equal("Network", GetRoutingOptions(routingClient).RoutingServiceId);
     }
 

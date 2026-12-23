@@ -126,7 +126,7 @@ public sealed class HonuaOgcMapsClientTests
         using var errorHttp = new HttpClient(errorHandler) { BaseAddress = new Uri("https://honua.test") };
         var errorClient = new HonuaOgcMapsClient(errorHttp);
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcMapsException>(() => errorClient.GetMapAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => errorClient.GetMapAsync());
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
         Assert.Contains("Invalid bbox coordinates", ex.Message, StringComparison.Ordinal);
         Assert.Equal(HonuaFailureKind.Validation, ex.FailureReceipt?.Kind);
@@ -141,7 +141,7 @@ public sealed class HonuaOgcMapsClientTests
         }));
         using var bigHttp = new HttpClient(bigHandler) { BaseAddress = new Uri("https://honua.test") };
         var boundedClient = new HonuaOgcMapsClient(bigHttp, new HonuaOgcMapsClientOptions { MaxImageBytes = 64 });
-        await Assert.ThrowsAsync<HonuaOgcMapsException>(() => boundedClient.GetMapAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => boundedClient.GetMapAsync());
     }
 
     [Fact]

@@ -6,7 +6,6 @@ using System.Net.Http.Headers;
 using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 using Honua.Sdk.Scenes.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using static Honua.Sdk.Scenes.Tests.SceneContractTestHelpers;
@@ -157,14 +156,14 @@ public sealed class HonuaSceneAssetSessionTests
         Assert.Equal(2, kept.Generation);
 
         state.Mode = "401";
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.RefreshAccessAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.RefreshAccessAsync());
         Assert.Equal(HttpStatusCode.Unauthorized, ex.StatusCode);
         Assert.Equal(HonuaSceneAssetSessionStatus.Expired, session.GetSnapshot().Status);
         Assert.DoesNotContain(SecretToken, ex.ResponseBody ?? string.Empty, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task ProactiveRefresh_ViaDiPipeline_FallsBackToActiveEnvelopeOnHonuaTransportException()
+    public async Task ProactiveRefresh_ViaDiPipeline_FallsBackToActiveEnvelopeOnHonuaHttpException()
     {
         var time = new MutableTimeProvider(BaseNow);
         var state = new RefreshTestState();
@@ -193,7 +192,7 @@ public sealed class HonuaSceneAssetSessionTests
         Assert.Equal(HonuaSceneAssetSessionStatus.Active, kept.Status);
         Assert.Equal(1, kept.Generation);
 
-        var forcedEx = await Assert.ThrowsAsync<HonuaSceneException>(() => session.RefreshAccessAsync());
+        var forcedEx = await Assert.ThrowsAsync<HonuaHttpException>(() => session.RefreshAccessAsync());
         Assert.Equal("transport_failure", forcedEx.MachineCode);
         Assert.True(forcedEx.Retryable);
     }
@@ -212,7 +211,7 @@ public sealed class HonuaSceneAssetSessionTests
         await session.EnsureAccessAsync();
 
         state.Mode = "429-secret";
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.RefreshAccessAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.RefreshAccessAsync());
 
         Assert.Equal(HttpStatusCode.TooManyRequests, ex.StatusCode);
         Assert.Equal(429, ex.FailureReceipt!.TransportStatus);

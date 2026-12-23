@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Headers;
 using Honua.Sdk.Abstractions;
@@ -121,6 +122,20 @@ public sealed class PmTilesReplacedArchiveTests
     }
 
     [Fact]
+    public async Task GetMetadataAsync_SectionLiesOutsideAnyArchive_FailsAsAnUnreadableArchive()
+    {
+        var archive = SyntheticPmTiles.Build(0, WorldTile, "tile"u8);
+        BinaryPrimitives.WriteUInt64LittleEndian(archive.AsSpan(24), ulong.MaxValue);
+        BinaryPrimitives.WriteUInt64LittleEndian(archive.AsSpan(32), 2);
+        using var http = new HttpClient(new ArchiveServer(archive, "\"v1\""));
+
+        var unreadable = await Assert.ThrowsAsync<HonuaCogException>(() => new HonuaPmTilesClient(http).GetMetadataAsync(ArchiveUri));
+
+        Assert.Equal("PMTILES_ARCHIVE_INVALID", unreadable.ErrorCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, unreadable.FailureKind);
+    }
+
+    [Fact]
     public async Task GetTileAsync_CachedArchiveWasCorrupt_ReadsTheRepairedArchive()
     {
         var corrupt = SyntheticPmTiles.Build(0, WorldTile, "tile"u8);
@@ -128,7 +143,8 @@ public sealed class PmTilesReplacedArchiveTests
         var server = new ArchiveServer(corrupt, "\"corrupt\"");
         using var http = new HttpClient(server);
         var client = new HonuaPmTilesClient(http);
-        await Assert.ThrowsAsync<InvalidDataException>(() => client.GetTileAsync(ArchiveUri, WorldTile));
+        var unreadable = await Assert.ThrowsAsync<HonuaCogException>(() => client.GetTileAsync(ArchiveUri, WorldTile));
+        Assert.Equal("PMTILES_ARCHIVE_INVALID", unreadable.ErrorCode);
 
         server.Publish(SyntheticPmTiles.Build(0, WorldTile, "repaired"u8), "\"repaired\"");
         var tile = await client.GetTileAsync(ArchiveUri, WorldTile);

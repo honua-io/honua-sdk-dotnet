@@ -8,7 +8,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Console.Share;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -220,31 +219,10 @@ public sealed class HonuaConsoleShareOpenDataClient : IHonuaConsoleShareOpenData
         using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new Internal.ConsoleShareHttpTransport(_http, "Console Share open-data API request failed.")
-                .CreateApiException(response, body);
-        }
-
-        ApiResponseEnvelope<T>? envelope;
-        try
-        {
-            envelope = JsonSerializer.Deserialize(body, typeInfo);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaConsoleShareContractException(
-                $"Failed to deserialize the {operation} response envelope.",
-                operation,
-                body,
-                ex);
-        }
-
-        return envelope?.Data
-            ?? throw new HonuaConsoleShareContractException(
-                $"Server returned an empty {operation} response envelope.",
-                operation,
-                body);
+        HttpProblemResponse.EnsureSuccess(response, body, "Console Share open-data API request failed.");
+        var json = HonuaResponseReader.Default.AnswerTo(message);
+        var answer = $"{operation} response envelope";
+        return json.Read(body, typeInfo, answer).Data ?? throw json.Invalid($"The {answer} has no data.", body);
     }
 
     private Task<T> SendForJsonAsync<T>(

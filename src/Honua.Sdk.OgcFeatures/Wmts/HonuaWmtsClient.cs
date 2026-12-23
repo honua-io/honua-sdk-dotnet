@@ -47,7 +47,7 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
         using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await ReadTextOrThrowAsync(response, _options.MaxCapabilitiesBytes, cancellationToken).ConfigureAwait(false);
         EnsureNotWmtsException(response, body);
-        return WmtsXmlParser.ParseCapabilities(body);
+        return OwsFailures.Reader.Interpret(body, "WMTS capabilities response", () => WmtsXmlParser.ParseCapabilities(body));
     }
 
     /// <summary>Fetches a single raster tile via WMTS 1.0.0 <c>GetTile</c>.</summary>
@@ -69,11 +69,7 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
         {
             var body = await ReadTextOrThrowAsync(response, _options.MaxCapabilitiesBytes, cancellationToken).ConfigureAwait(false);
             EnsureNotWmtsException(response, body);
-            throw new HonuaWmtsException(
-                response.StatusCode,
-                $"WMTS GetTile returned unexpected XML response ({contentType}).",
-                responseBody: body,
-                failureReceipt: HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw OwsFailures.Reader.Invalid($"WMTS GetTile returned unexpected XML response ({contentType}).", body);
         }
 
         var read = await BoundedHttpContentReader
@@ -81,8 +77,8 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaWmtsException(
-                response.StatusCode,
+            throw OwsFailures.TooLarge(
+                response,
                 $"WMTS tile exceeded maximum allowed size of {_options.MaxTileBytes} bytes.");
         }
 
@@ -144,30 +140,16 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
         => OgcClassicClientHelpers.ReadTextOrThrowAsync(
             response,
             maxBytes,
-            static (status, msg) => new HonuaWmtsException(status, msg),
             cancellationToken);
 
     private static void EnsureNotWmtsException(HttpResponseMessage response, string body)
     {
         if (OwsExceptionReportParser.TryParse(body) is { } ows)
         {
-            throw new HonuaWmtsException(
-                response.StatusCode,
-                ows.ExceptionText ?? ows.ExceptionCode,
-                ows.ExceptionCode,
-                ows.Locator,
-                body,
-                HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw OwsFailures.Reported(response, body, new OwsReport(ows.ExceptionCode, ows.ExceptionText, ows.Locator));
         }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HonuaWmtsException(
-                response.StatusCode,
-                $"WMTS request failed with HTTP {(int)response.StatusCode}.",
-                responseBody: body,
-                failureReceipt: HonuaFailureReceiptFactory.FromHttpResponse(response, body));
-        }
+        OwsFailures.EnsureSuccess(response, body, "WMTS");
     }
 
     private static bool IsXmlMediaType(string? mediaType)

@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
@@ -259,10 +260,13 @@ public sealed class MigrationImportLifecycleTests
     {
         var client = TestHelpers.CreateClient(req => Task.FromResult(RawJson(RunningProgressJson)));
 
-        await Assert.ThrowsAsync<TimeoutException>(() => client.WaitForGeoservicesImportJobAsync(
+        var error = await Assert.ThrowsAsync<HonuaAdminOperationException>(() => client.WaitForGeoservicesImportJobAsync(
             "8f1c2a9b3d4e",
             pollInterval: TimeSpan.FromMilliseconds(5),
             timeout: TimeSpan.FromMilliseconds(50)));
+
+        Assert.Equal(HonuaFailureKind.Timeout, error.FailureKind);
+        Assert.True(error.WriteMayHaveCommitted);
     }
 
     [Fact]

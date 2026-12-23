@@ -8,7 +8,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.Catalogs.Stac.Exceptions;
 using Honua.Sdk.Catalogs.Stac.Models;
 
 namespace Honua.Sdk.Catalogs.Stac;
@@ -49,8 +48,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
     public async Task<StacLandingPage> GetLandingPageAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync(BasePath, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, StacJsonContext.Default.StacLandingPage)
-            ?? throw new HonuaStacException(HttpStatusCode.OK, "Failed to deserialize STAC landing page.", body);
+        return HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacLandingPage, "STAC landing page");
     }
 
     /// <inheritdoc />
@@ -61,8 +59,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
     public async Task<IReadOnlyList<StacCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BasePath}/collections", cancellationToken).ConfigureAwait(false);
-        var response = JsonSerializer.Deserialize(body, StacJsonContext.Default.StacCollectionsResponse)
-            ?? throw new HonuaStacException(HttpStatusCode.OK, "Failed to deserialize STAC collections.", body);
+        var response = HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacCollectionsResponse, "STAC collections");
         return response.Collections?.AsReadOnly() ?? (IReadOnlyList<StacCollection>)[];
     }
 
@@ -73,8 +70,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, StacJsonContext.Default.StacCollection)
-            ?? throw new HonuaStacException(HttpStatusCode.OK, "Failed to deserialize STAC collection.", body);
+        return HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacCollection, "STAC collection");
     }
 
     /// <inheritdoc />
@@ -101,8 +97,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(itemId, nameof(itemId))}";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, StacJsonContext.Default.StacItem)
-            ?? throw new HonuaStacException(HttpStatusCode.OK, "Failed to deserialize STAC item detail.", body);
+        return HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacItem, "STAC item detail");
     }
 
     /// <inheritdoc />
@@ -294,7 +289,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        return HonuaResponseReader.Default.ReadDocument(body, "STAC response");
     }
 
     /// <inheritdoc />
@@ -307,7 +302,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(itemId, nameof(itemId))}";
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        return HonuaResponseReader.Default.ReadDocument(body, "STAC response");
     }
 
     /// <inheritdoc />
@@ -324,7 +319,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         }
 
         var body = await GetStringAsync($"{BasePath}/search{BuildQueryString(query)}", cancellationToken).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        return HonuaResponseReader.Default.ReadDocument(body, "STAC response");
     }
 
     /// <inheritdoc />
@@ -334,7 +329,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
     {
         var body = await PostJsonStringAsync($"{BasePath}/search", request ?? new StacSearchRequest(), cancellationToken)
             .ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        return HonuaResponseReader.Default.ReadDocument(body, "STAC response");
     }
 
     /// <inheritdoc />
@@ -372,7 +367,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         var body = JsonSerializer.SerializeToUtf8Bytes(request, StacJsonContext.Default.StacSearchRequest);
         using var content = new ByteArrayContent(body);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        return await _http.PostAsync(CreateRequestUri($"{BasePath}/search"), content, cancellationToken)
+        return await _http.PostReadAsync(CreateRequestUri($"{BasePath}/search"), content, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -380,7 +375,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, body);
+        HttpProblemResponse.EnsureSuccess(response, body, "STAC request failed");
         return body;
     }
 
@@ -389,15 +384,15 @@ public sealed class HonuaStacClient : IHonuaStacClient
         var body = JsonSerializer.SerializeToUtf8Bytes(request, StacJsonContext.Default.StacSearchRequest);
         using var content = new ByteArrayContent(body);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.PostReadAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
         var responseBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, responseBody);
+        HttpProblemResponse.EnsureSuccess(response, responseBody, "STAC request failed");
         return responseBody;
     }
 
     private async Task<string> GetNextPageStringAsync(StacLink nextLink, CancellationToken cancellationToken)
     {
-        ValidateNextLinkOrigin(nextLink.Href);
+        NextLinkOriginValidator.EnsureSameOrigin(nextLink.Href, _http.BaseAddress);
         return await GetStringAsync(nextLink.Href, cancellationToken).ConfigureAwait(false);
     }
 
@@ -412,7 +407,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         JsonElement? mergedBody,
         CancellationToken cancellationToken)
     {
-        ValidateNextLinkOrigin(nextLink.Href);
+        NextLinkOriginValidator.EnsureSameOrigin(nextLink.Href, _http.BaseAddress);
 
         if (!mergedBody.HasValue)
         {
@@ -427,6 +422,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         {
             Content = content,
         };
+        requestMessage.MarkRead();
 
         if (nextLink.Headers is not null)
         {
@@ -444,7 +440,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
         using var response = await _http.SendAsync(requestMessage, cancellationToken).ConfigureAwait(false);
         var responseBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, responseBody);
+        HttpProblemResponse.EnsureSuccess(response, responseBody, "STAC request failed");
         return responseBody;
     }
 
@@ -513,35 +509,12 @@ public sealed class HonuaStacClient : IHonuaStacClient
     }
 
     private static StacItemCollection DeserializeItemCollection(string body, string errorMessage)
-        => JsonSerializer.Deserialize(body, StacJsonContext.Default.StacItemCollection)
-            ?? throw new HonuaStacException(HttpStatusCode.OK, errorMessage, body);
+        => HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacItemCollection, errorMessage);
 
     private static StacLink? FindNextLink(StacItemCollection page)
         => page.Links?.FirstOrDefault(static link =>
             string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrWhiteSpace(link.Href));
-
-    private static void EnsureSuccess(HttpResponseMessage response, string body)
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            var failure = HttpProblemResponse.Describe(response, body, HttpProblemResponse.ReasonOr(response, "STAC request failed"));
-            throw new HonuaStacException(
-                failure.StatusCode, failure.Message, failure.Body, failure.Problem?.Type, failure.Problem?.Title, failure.Problem?.Detail)
-                .WithFailureReceipt(failure.Receipt);
-        }
-    }
-
-    private void ValidateNextLinkOrigin(string nextUrl)
-    {
-        if (!NextLinkOriginValidator.IsSameOrigin(nextUrl, _http.BaseAddress))
-        {
-            throw new HonuaStacException(
-                HttpStatusCode.BadGateway,
-                NextLinkOriginValidator.CrossOriginMessage(nextUrl),
-                nextUrl);
-        }
-    }
 
     private static string BuildQueryString(StacItemsQuery? query)
     {

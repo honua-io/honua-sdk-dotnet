@@ -67,7 +67,8 @@ public sealed class GeoServicesSourceResponseLimitTests
         Assert.Equal(0, body.BytesRead);
         Assert.Equal(Limit, ex.MaxResponseBytes);
         Assert.Equal(Limit + 1, ex.DeclaredContentLength);
-        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Equal(new Uri("https://gis.example.com/gis/rest/services/Hydrants/FeatureServer/0?f=json"), ex.RequestUri);
         Assert.IsAssignableFrom<HonuaException>(ex);
         Assert.True(body.Disposed);
@@ -305,7 +306,8 @@ public sealed class GeoServicesSourceResponseLimitTests
 
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(() => client.QueryAttachmentsAsync("Hydrants", 0, [1]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Equal(400, ex.GeoServicesErrorCode);
     }
 
     // ── helpers ─────────────────────────────────────────────────────

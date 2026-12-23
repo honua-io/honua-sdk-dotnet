@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Coverages.Exceptions;
 
 namespace Honua.Sdk.Abstractions.Raster;
@@ -61,24 +62,20 @@ internal static partial class HonuaRasterBudgetParser
             : response.ReasonPhrase;
 
         JsonElement? payload = TryParseJsonPayload(body);
-        string message = ResolveMessage(payload, body, fallback);
-        HonuaProblemDetails? problem = HonuaProblemDetailsParser.TryParse(body, out HonuaProblemDetails? parsed)
-            ? parsed
-            : null;
-        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
+        string message = ServerExplanation.In(body) ?? fallback;
+        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(
+            response, body, effectiveStatus == response.StatusCode ? null : (int)effectiveStatus);
 
         HonuaRasterBudgetDetails details = new()
         {
             ResponseBody = body,
-            ProblemType = problem?.Type,
-            ProblemTitle = problem?.Title,
-            ProblemDetail = problem?.Detail,
             Payload = payload,
             RetryAfter = receipt.RetryAfter,
             FailureReceipt = receipt,
         };
 
-        return new HonuaRasterBudgetException(effectiveStatus, message, details);
+        return new HonuaRasterBudgetException(
+            response.StatusCode, message, ResolveBudgetDetails(effectiveStatus, details));
     }
 
     public static HonuaRasterBudgetDetails ResolveBudgetDetails(
@@ -120,18 +117,6 @@ internal static partial class HonuaRasterBudgetParser
         {
             return null;
         }
-    }
-
-    private static string ResolveMessage(JsonElement? payload, string? body, string fallback)
-    {
-        if (payload is { ValueKind: JsonValueKind.Object } root
-            && TryGetGeoServicesError(root) is { } geoError
-            && GetOptionalString(geoError, "message") is { } geoMessage)
-        {
-            return geoMessage;
-        }
-
-        return HonuaProblemDetailsParser.ResolveMessage(body, fallback, out _);
     }
 
     private static HonuaRasterBudgetDetails ResolveProblemDetails(

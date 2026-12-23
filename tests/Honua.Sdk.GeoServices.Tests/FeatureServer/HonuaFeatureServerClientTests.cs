@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer;
@@ -1084,9 +1085,9 @@ public class HonuaFeatureServerClientTests
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
             client.QueryCountAsync("svc", 0, new FeatureServerQueryParams()));
 
-        Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, exception.FailureKind);
         Assert.Contains("did not contain a count", exception.Message);
-        Assert.Null(exception.ResponseBody);
+        Assert.Equal(json, exception.ResponseBody);
     }
 
     [Fact]
@@ -1429,9 +1430,10 @@ public class HonuaFeatureServerClientTests
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(
             () => client.QueryAsync("svc", 0, new FeatureServerQueryParams { Where = "BAD SQL" }));
 
-        Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.Validation, ex.FailureKind);
         Assert.Equal(400, ex.GeoServicesErrorCode);
-        Assert.Equal("Invalid WHERE clause", ex.Message);
+        Assert.Equal("Invalid WHERE clause: Syntax error at position 5", ex.Message);
         Assert.NotNull(ex.Details);
         Assert.Single(ex.Details);
         Assert.Contains("Syntax error", ex.Details[0]);

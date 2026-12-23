@@ -174,10 +174,10 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Catalog request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Catalog request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, typeInfo);
+        var envelope = AdminHttpHelper.Json.Read(body, typeInfo, "catalog response");
         return envelope is not null ? envelope.Data : default;
     }
 
@@ -188,8 +188,8 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Catalog request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Catalog request failed");
 
-        return JsonSerializer.Deserialize(body, typeInfo);
+        return AdminHttpHelper.Json.Read(body, typeInfo, "catalog response");
     }
 }

@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -46,7 +45,7 @@ internal static class HonuaSceneAccessEnvelopeParser
         }
         catch (Exception ex) when (ex is InvalidOperationException or JsonException or FormatException)
         {
-            throw new HonuaSceneException($"Scene access envelope validation failed: {ex.Message}", ex);
+            throw SceneFailures.Invalid($"Scene access envelope validation failed: {ex.Message}", ex);
         }
     }
 

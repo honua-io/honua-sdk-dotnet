@@ -165,8 +165,8 @@ public sealed class FeatureAttachmentQueryTests
     [Theory]
     [InlineData(HttpStatusCode.MethodNotAllowed, """{"detail":"unsupported"}""", HttpStatusCode.MethodNotAllowed)]
     [InlineData(HttpStatusCode.ServiceUnavailable, """["unavailable"]""", HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.OK, "invalid document", HttpStatusCode.BadGateway)]
-    public async Task FailurePreservesStatusAndResponse(HttpStatusCode status, string body, HttpStatusCode expected)
+    [InlineData(HttpStatusCode.OK, "invalid document", null)]
+    public async Task FailurePreservesStatusAndResponse(HttpStatusCode status, string body, HttpStatusCode? expected)
     {
         var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(body, status)));
 

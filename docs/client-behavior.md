@@ -34,17 +34,34 @@ builder.Services.AddHonuaWfs(options =>
 });
 ```
 
-For HTTP clients, `Timeout` is the overall resilience-pipeline budget when
-automatic retry is enabled. The pipeline derives a shorter per-attempt budget
-of approximately 45% of `Timeout` and reserves time for retries. With the
-default `Timeout` of 100 seconds, that per-attempt budget is 45 seconds. It
-covers the complete response: headers and the body, including a streaming read
-started with `HttpCompletionOption.ResponseHeadersRead`. `HttpClient.Timeout`
-is infinite in this mode so it does not cut off a later retry that is still
-inside `Timeout`. With retry disabled, `Timeout` is applied directly to
-`HttpClient`, which bounds a buffered read. For gRPC, `Timeout` is converted
-to a per-call deadline. All public async methods also accept a
-`CancellationToken`; use it for caller-driven cancellation.
+`Timeout` limits how long a client waits for the server to answer, including
+retries. With retry enabled, one attempt may take about 45% of `Timeout`, so that
+a second attempt still fits. Once the answer has started, `Timeout` limits
+silence instead: a response body can take as long as it needs while data keeps
+arriving, and fails when no data arrives for `Timeout`.
+
+For a gRPC call with one answer, `Timeout` is the deadline of the call. For a
+gRPC stream it limits the wait for each message.
+
+Set `TotalTimeout` to also limit the whole call, including retries and reading
+the complete response. It is not set by default.
+
+```csharp
+options.Timeout = TimeSpan.FromSeconds(30);      // fail after 30 seconds of silence
+options.TotalTimeout = TimeSpan.FromMinutes(10); // and after 10 minutes in any case
+```
+
+A spec apply stream that ends before its final event throws, because the apply
+may still be running on the server.
+
+A client that runs out of time throws `HonuaHttpException` or
+`HonuaGrpcException` with `FailureKind == HonuaFailureKind.Timeout`, and the
+message names the setting. The SDK sets `HttpClient.Timeout` to infinite on the
+clients it registers. A client that you build on your own `HttpClient` follows
+that client's `HttpClient.Timeout`.
+
+Every asynchronous method accepts a `CancellationToken`. Canceling it always
+throws `OperationCanceledException`, never a Honua exception.
 
 ## Retries
 
@@ -69,23 +86,47 @@ failures, and application-level protocol errors are not retried by the SDK.
 
 ## Error handling
 
-Each package exposes protocol-specific exception types so callers can catch the
-right failure surface without parsing strings.
+Every failed REST request throws `HonuaHttpException` from
+`Honua.Sdk.Abstractions`, whichever client sent it:
 
-| Package | Exception | Notes |
-|---------|-----------|-------|
-| `Honua.Sdk.Admin` | `HonuaAdminApiException` | Non-success HTTP status codes. Includes status code and response body. |
-| `Honua.Sdk.Admin` | `HonuaAdminOperationException` | Successful HTTP responses that fail the expected Admin contract, such as null envelopes or compatibility failures. |
-| `Honua.Sdk.Processes` | `HonuaProcessesException` | Non-success OGC API Processes REST responses, problem-details payloads, and JSON contract failures. |
-| `Honua.Sdk.Spec` | `HonuaSpecException` | Non-success spec REST responses, including structured problem-details payloads. |
-| `Honua.Sdk.OgcFeatures.Wfs` | `HonuaWfsException` | HTTP failures, OGC `ExceptionReport` responses, and content-format mismatches. Includes the OGC exception code when available. |
-| `Honua.Sdk.GeoServices` | `HonuaFeatureServerException` | HTTP failures and GeoServices JSON error envelopes, including 200 responses that carry an error payload. |
-| `Honua.Sdk.GeoServices` (`Honua.Sdk.GeoServices.Portal`) | `HonuaPortalException` | HTTP failures, Portal `/sharing/rest` protocol error envelopes (including 200-with-error payloads), and invalid/cross-origin FeatureServer resolution targets. |
-| `Honua.Sdk.Scenes` | `HonuaSceneException` | HTTP failures, invalid scene JSON, malformed scene contracts, and missing required scene capabilities. |
-| `Honua.Sdk.OgcFeatures` | `HonuaOgcFeaturesException` | HTTP failures, JSON contract failures, and rejected cross-origin next-page links. |
-| `Honua.Sdk.Catalogs` (`Honua.Sdk.Catalogs.Records`) | `HonuaOgcRecordsException` | HTTP failures, RFC 7807 problem-details payloads, JSON contract failures, and rejected cross-origin next-page links. |
-| `Honua.Sdk.Catalogs` (`Honua.Sdk.Catalogs.Stac`) | `HonuaStacException` | HTTP failures, RFC 7807 problem-details payloads, JSON contract failures, and rejected cross-origin next-page links. |
-| `Honua.Sdk.Grpc` | `HonuaGrpcException` | Wraps `RpcException` and preserves the gRPC status code for FeatureService and native ProcessService calls. |
+```csharp
+try
+{
+    var layer = await client.GetLayerInfoAsync("parcels", 0, cancellationToken);
+}
+catch (HonuaHttpException failure) when (failure.FailureKind == HonuaFailureKind.Timeout)
+{
+    logger.LogWarning("{Message}", failure.Message);
+}
+```
+
+| Member | Meaning |
+|--------|---------|
+| `StatusCode`, `HttpStatus` | Status of the HTTP response, or null when no response reported the failure. The SDK never fills in a status itself. |
+| `ResponseBody`, `ProblemDetails` | What the server sent, and its problem document when it sent one. |
+| `FailureKind` | Why it failed. Besides the kinds that follow the status, `Timeout`, `Transport`, `InvalidResponse` and `Configuration` cover failures that have no status. |
+| `FailureReceipt.WriteMayHaveCommitted` | True when a write failed without an answer that settles it. Check the server before sending it again. |
+
+`Message` carries the server's own explanation, including the first detail line of
+a GeoServices error, for example `Unable to complete operation: 'OWNR' is not a
+field`. When the server sent none, it names the server and the status. A gRPC
+message always names the server.
+
+A successful response that cannot be read, such as malformed JSON, fails with the
+`InvalidResponse` kind.
+
+These types derive from `HonuaHttpException` and exist only for the data they add:
+
+| Package | Exception | Adds |
+|---------|-----------|------|
+| `Honua.Sdk.Abstractions` | `HonuaOwsException` | Exception code and locator from an OGC exception report (WFS, WMS, WMTS, WCS). |
+| `Honua.Sdk.Admin` | `HonuaAdminApiException`, `HonuaAdminOperationException` | Capacity accounting; the name of the operation. |
+| `Honua.Sdk.Processes` | `HonuaProcessesException` | The process job. |
+| `Honua.Sdk.Spec` | `HonuaSpecException` | The structured spec problem. |
+| `Honua.Sdk.GeoServices` | `HonuaFeatureServerException`, `HonuaPortalException` | Code and details of a GeoServices error envelope, which may arrive with status 200. |
+
+gRPC clients throw `HonuaGrpcException`, which carries the gRPC status. Both
+derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
 
 `ArgumentNullException`, `ArgumentException`, `InvalidOperationException`, and
 `NotSupportedException` are used for local input/configuration problems before

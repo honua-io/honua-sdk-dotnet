@@ -113,8 +113,8 @@ var bufferJob = await processes.SubmitJobAsync(
 ```
 
 Non-success responses throw `HonuaProcessesException`. When the server returns
-problem-details JSON, the exception preserves `StatusCode`, `ProblemType`,
-`ProblemTitle`, `ProblemDetail`, and the raw `ResponseBody`.
+problem-details JSON, the exception preserves `StatusCode`,
+`ProblemDetails`, and the raw `ResponseBody`.
 
 `ExecuteSyncAsync` accepts a required `timeout` and an optional `pollingInterval`
 (default one second). It preserves 200 document/raw results and waits for 201/202

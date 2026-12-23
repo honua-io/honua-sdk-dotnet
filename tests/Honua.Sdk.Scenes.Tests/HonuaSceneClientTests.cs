@@ -1,8 +1,8 @@
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.Scenes.Tests;
@@ -306,10 +306,10 @@ public sealed class HonuaSceneClientTests
         });
         var client = CreateClient(handler);
 
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => client.GetSceneAsync("missing"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetSceneAsync("missing"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
-        Assert.Contains("404", ex.Message);
+        Assert.Contains("Scene not found", ex.Message);
     }
 
     [Fact]
@@ -324,7 +324,7 @@ public sealed class HonuaSceneClientTests
         });
         var client = CreateClient(handler);
 
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => client.ResolveSceneAsync("protected"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ResolveSceneAsync("protected"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, ex.StatusCode);
         Assert.NotNull(ex.ResponseBody);
@@ -340,7 +340,7 @@ public sealed class HonuaSceneClientTests
         });
         var client = CreateClient(handler);
 
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => client.ResolveSceneAsync(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ResolveSceneAsync(
             "terrain-only",
             new HonuaSceneResolveRequest
             {
@@ -359,7 +359,7 @@ public sealed class HonuaSceneClientTests
         });
         var client = CreateClient(handler);
 
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => client.GetSceneAsync("bad"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetSceneAsync("bad"));
 
         Assert.Contains("malformed", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -373,7 +373,7 @@ public sealed class HonuaSceneClientTests
         });
         var client = CreateClient(handler);
 
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => client.ListScenesAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListScenesAsync());
 
         Assert.Contains("invalid JSON", ex.Message);
     }

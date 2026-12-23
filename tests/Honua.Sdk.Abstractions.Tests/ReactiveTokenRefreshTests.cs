@@ -206,6 +206,7 @@ public sealed class ReactiveTokenRefreshTests
     {
         public Uri? BaseAddress { get; set; } = new Uri("https://example.test");
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+        public TimeSpan? TotalTimeout { get; set; }
         public bool EnableRetry { get; set; }
         public int MaxRetryAttempts { get; set; } = 1;
         public Func<HttpMessageHandler>? PrimaryHttpMessageHandlerFactory { get; set; }

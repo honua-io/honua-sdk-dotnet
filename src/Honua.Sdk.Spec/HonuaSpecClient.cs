@@ -38,14 +38,9 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var response = await PostJsonAsync(
-            $"{SpecPrefix}/validate",
-            request,
-            SpecJsonContext.Default.SpecValidateRequest,
-            SpecJsonContext.Default.SpecValidateResponse,
-            cancellationToken).ConfigureAwait(false);
-
-        return response ?? throw new HonuaSpecException(System.Net.HttpStatusCode.OK, "Server returned null validation response.");
+        using var message = CreateJsonRequest($"{SpecPrefix}/validate", request, SpecJsonContext.Default.SpecValidateRequest);
+        message.MarkRead();
+        return await SendAsync(message, SpecJsonContext.Default.SpecValidateResponse, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -53,14 +48,9 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var response = await PostJsonAsync(
-            $"{SpecPrefix}/plan",
-            request,
-            SpecJsonContext.Default.SpecDocumentRequest,
-            SpecJsonContext.Default.SpecPlanResponse,
-            cancellationToken).ConfigureAwait(false);
-
-        return response ?? throw new HonuaSpecException(System.Net.HttpStatusCode.OK, "Server returned null plan response.");
+        using var message = CreateJsonRequest($"{SpecPrefix}/plan", request, SpecJsonContext.Default.SpecDocumentRequest);
+        message.MarkRead();
+        return await SendAsync(message, SpecJsonContext.Default.SpecPlanResponse, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -68,13 +58,8 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        using var content = JsonContent.Create(request, SpecJsonContext.Default.SpecDocumentRequest);
-        using var message = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri($"{SpecPrefix}/apply"))
-        {
-            Content = content
-        };
+        using var message = CreateJsonRequest($"{SpecPrefix}/apply", request, SpecJsonContext.Default.SpecDocumentRequest);
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
-        message.Options.Set(HonuaRestHttpClientRegistration.BypassAttemptResponseTimeoutKey, true);
 
         var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var disposeResponse = true;
@@ -103,14 +88,8 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             throw new ArgumentException("Apply token is required.", nameof(applyToken));
         }
 
-        var response = await PostJsonAsync(
-            $"{SpecPrefix}/cancel",
-            new SpecCancelRequest { ApplyToken = applyToken },
-            SpecJsonContext.Default.SpecCancelRequest,
-            SpecJsonContext.Default.SpecCancelResponse,
-            cancellationToken).ConfigureAwait(false);
-
-        return response ?? throw new HonuaSpecException(System.Net.HttpStatusCode.OK, "Server returned null cancel response.");
+        using var message = CreateJsonRequest($"{SpecPrefix}/cancel", new SpecCancelRequest { ApplyToken = applyToken }, SpecJsonContext.Default.SpecCancelRequest);
+        return await SendAsync(message, SpecJsonContext.Default.SpecCancelResponse, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -145,19 +124,22 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
         };
     }
 
-    private async Task<TResponse?> PostJsonAsync<TRequest, TResponse>(
-        string url,
-        TRequest requestBody,
-        JsonTypeInfo<TRequest> requestTypeInfo,
+    private static HttpRequestMessage CreateJsonRequest<TRequest>(string url, TRequest body, JsonTypeInfo<TRequest> typeInfo) =>
+        new(HttpMethod.Post, CreateRequestUri(url)) { Content = JsonContent.Create(body, typeInfo) };
+
+    private async Task<TResponse> SendAsync<TResponse>(
+        HttpRequestMessage message,
         JsonTypeInfo<TResponse> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var content = JsonContent.Create(requestBody, requestTypeInfo);
-        using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
-        return JsonSerializer.Deserialize(body, responseTypeInfo);
+        return Json.AnswerTo(message).Read(body, responseTypeInfo, "spec response");
     }
+
+    private static HonuaResponseReader Json { get; } =
+        new(static (message, failure) => new HonuaSpecException(message, failure));
 
     private static async IAsyncEnumerable<SpecApplyEvent> ReadApplyEventsAsync(
         HttpResponseMessage response,
@@ -168,26 +150,19 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             using var reader = new StreamReader(stream, Encoding.UTF8);
             var data = new StringBuilder();
+            var finished = false;
 
-            while (true)
+            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
             {
-                var line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-                if (line is null)
-                {
-                    break;
-                }
-
                 if (line.Length == 0)
                 {
                     if (data.Length > 0)
                     {
                         var json = data.ToString();
                         data.Clear();
-                        var parsed = JsonSerializer.Deserialize(json, SpecJsonContext.Default.SpecApplyEvent);
-                        if (parsed is not null)
-                        {
-                            yield return parsed;
-                        }
+                        var applied = ReadApplyEvent(json, response);
+                        finished |= IsFinal(applied);
+                        yield return applied;
                     }
 
                     continue;
@@ -206,11 +181,15 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
 
             if (data.Length > 0)
             {
-                var parsed = JsonSerializer.Deserialize(data.ToString(), SpecJsonContext.Default.SpecApplyEvent);
-                if (parsed is not null)
-                {
-                    yield return parsed;
-                }
+                var applied = ReadApplyEvent(data.ToString(), response);
+                finished |= IsFinal(applied);
+                yield return applied;
+            }
+
+            if (!finished)
+            {
+                throw Json.AnswerTo(response.RequestMessage).Invalid(
+                    "The spec apply stream ended before its final event. The apply may still be running on the server.");
             }
         }
         finally
@@ -247,13 +226,19 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             // Non-JSON error body.
         }
 
-        var message = problem?.Detail
-            ?? problem?.Title
-            ?? response.ReasonPhrase
-            ?? "Spec request failed.";
-        throw new HonuaSpecException(response.StatusCode, message, body, problem)
-            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+        throw new HonuaSpecException(
+            HttpProblemResponse.Explain(response, body, "Spec request failed."),
+            HonuaHttpFailure.FromResponse(response, body))
+        {
+            Problem = problem,
+        };
     }
+
+    private static bool IsFinal(SpecApplyEvent applied) =>
+        applied.Kind is SpecApplyEventKind.ApplyCompleted or SpecApplyEventKind.ApplyCancelled;
+
+    private static SpecApplyEvent ReadApplyEvent(string json, HttpResponseMessage response)
+        => Json.AnswerTo(response.RequestMessage).Read(json, SpecJsonContext.Default.SpecApplyEvent, "spec apply event");
 
     private static string? TryGetHeader(HttpResponseMessage response, string name)
     {

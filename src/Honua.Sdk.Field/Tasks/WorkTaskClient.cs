@@ -1,7 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Diagnostics.CodeAnalysis;
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -59,11 +59,11 @@ public sealed class WorkTaskClient
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(url, UriKind.Relative));
-        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var page = await ReadSuccessAsync(response, WorkTaskJsonContext.Default.WorkTaskPage, cancellationToken).ConfigureAwait(false);
         if (page.Items is null || page.Items.Any(task => task is null || task.ServiceId != serviceId || task.Assignee != assignee))
         {
-            throw InvalidResponse(response, "The task listing contains items outside the requested service or assignee.");
+            throw HonuaResponseReader.Default.AnswerIn(response).Invalid("The task listing contains items outside the requested service or assignee.");
         }
 
         return page;
@@ -122,11 +122,11 @@ public sealed class WorkTaskClient
         {
             Content = multipart,
         };
-        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var receipt = await ReadSuccessAsync(response, WorkTaskJsonContext.Default.WorkTaskAttachmentResponse, cancellationToken).ConfigureAwait(false);
         if (receipt.AttachmentId == Guid.Empty)
         {
-            throw InvalidResponse(response, "The attachment response is missing its staged identifier.");
+            throw HonuaResponseReader.Default.AnswerIn(response).Invalid("The attachment response is missing its staged identifier.");
         }
 
         return receipt.AttachmentId;
@@ -151,26 +151,30 @@ public sealed class WorkTaskClient
         {
             Content = content,
         };
-        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.Conflict
             && response.Headers.TryGetValues("Honua-Command-Outcome", out var outcomes)
             && outcomes.Contains("conflict", StringComparer.Ordinal))
         {
-            var conflict = await ReadBodyAsync(response, WorkTaskJsonContext.Default.WorkTaskConflict, cancellationToken).ConfigureAwait(false);
+            var conflictBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+            var conflict = HonuaResponseReader.Default.AnswerIn(response).Read(conflictBody, WorkTaskJsonContext.Default.WorkTaskConflict, "task conflict response");
             if (conflict.CommandId != command.CommandId || string.IsNullOrWhiteSpace(conflict.Reason))
             {
-                throw InvalidResponse(response, "The task conflict does not identify the submitted command and reason.");
+                throw HonuaResponseReader.Default.AnswerIn(response).Invalid("The task conflict does not identify the submitted command and reason.", conflictBody);
             }
 
-            throw new WorkTaskVersionConflictException(conflict.CommandId, conflict.Reason, conflict.CurrentVersion)
-                .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, body: null));
+            throw new WorkTaskVersionConflictException(conflict.Reason, HonuaHttpFailure.FromResponse(response, conflictBody))
+            {
+                CommandId = conflict.CommandId,
+                CurrentVersion = conflict.CurrentVersion,
+            };
         }
 
         var receipt = await ReadSuccessAsync(response, WorkTaskJsonContext.Default.WorkTaskReceipt, cancellationToken).ConfigureAwait(false);
         if (receipt.CommandId != command.CommandId || receipt.Task?.TaskId != command.TaskId
             || receipt.Outcome is not ("accepted" or "duplicate"))
         {
-            throw InvalidResponse(response, "The task receipt does not confirm acceptance of the submitted command.");
+            throw HonuaResponseReader.Default.AnswerIn(response).Invalid("The task receipt does not confirm acceptance of the submitted command.");
         }
 
         if (command.AssetRequest is { } assetRequest
@@ -178,58 +182,20 @@ public sealed class WorkTaskClient
                 || receipt.Task.AssetId != assetRequest.AssetId || receipt.Task.Type != assetRequest.Type
                 || (assetRequest.Notes is not null && receipt.Task.Notes != assetRequest.Notes)))
         {
-            throw InvalidResponse(response, "The task receipt does not match the asset-linked request.");
+            throw HonuaResponseReader.Default.AnswerIn(response).Invalid("The task receipt does not match the asset-linked request.");
         }
 
         return receipt;
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new WorkTaskApiException("The task request failed.", (int?)ex.StatusCode, ex);
-        }
-    }
-
-    private static Task<T> ReadSuccessAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> typeInfo,
+    private static async Task<T> ReadSuccessAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
         where T : class
     {
-        try
-        {
-            response.EnsureSuccessStatusCode();
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new WorkTaskApiException("The task response could not be read.", (int)response.StatusCode, ex)
-                .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, body: null));
-        }
-
-        return ReadBodyAsync(response, typeInfo, cancellationToken);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        HttpProblemResponse.EnsureSuccess(response, body, "The task request failed.");
+        return HonuaResponseReader.Default.AnswerIn(response).Read(body, typeInfo, "task response");
     }
-
-    private static async Task<T> ReadBodyAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> typeInfo,
-        CancellationToken cancellationToken)
-        where T : class
-    {
-        try
-        {
-            return await response.Content.ReadFromJsonAsync(typeInfo, cancellationToken).ConfigureAwait(false)
-                ?? throw new JsonException("The server returned a null task response.");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or InvalidOperationException)
-        {
-            throw new WorkTaskApiException("The task response could not be read.", (int)response.StatusCode, ex);
-        }
-    }
-
-    private static WorkTaskApiException InvalidResponse(HttpResponseMessage response, string message)
-        => new(message, (int)response.StatusCode, new JsonException(message));
 
     private static void ValidateCommand(Guid taskId, Guid commandId, long expectedVersion)
     {
@@ -239,66 +205,38 @@ public sealed class WorkTaskClient
     }
 }
 
-/// <summary>The task request failed or the server returned an invalid task response.</summary>
-[SuppressMessage("Design", "CA1032:Implement standard exception constructors",
-    Justification = "The protocol failure requires the underlying error and available HTTP status.")]
-public sealed class WorkTaskApiException : HonuaException
-{
-    private HonuaFailureReceipt _failureReceipt;
-
-    internal WorkTaskApiException(string message, int? httpStatus, Exception innerException) : base(message, innerException)
-    {
-        HttpStatus = httpStatus;
-        _failureReceipt = httpStatus is > 0
-            ? HonuaFailureReceiptFactory.FromHttpStatus(httpStatus.Value)
-            : HonuaFailureReceiptFactory.FromTransportFailure();
-    }
-
-    /// <summary>HTTP status associated with the failure, when available.</summary>
-    public override int? HttpStatus { get; }
-
-    /// <summary>Normalized machine failure receipt captured from the task request failure.</summary>
-    public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
-
-    internal WorkTaskApiException WithFailureReceipt(HonuaFailureReceipt receipt)
-    {
-        _failureReceipt = receipt;
-        return this;
-    }
-}
-
 /// <summary>The server rejected a task command with a version conflict.</summary>
-[SuppressMessage("Design", "CA1032:Implement standard exception constructors",
-    Justification = "A version conflict requires its server command identifier and version context.")]
-public sealed class WorkTaskVersionConflictException : HonuaException
+public sealed class WorkTaskVersionConflictException : HonuaHttpException
 {
-    private HonuaFailureReceipt _failureReceipt;
-
-    internal WorkTaskVersionConflictException(Guid commandId, string reason, long? currentVersion) : base(reason)
+    /// <summary>Creates an exception with a default message.</summary>
+    public WorkTaskVersionConflictException()
+        : base("The task was changed by another command.")
     {
-        CommandId = commandId;
-        CurrentVersion = currentVersion;
-        _failureReceipt = HonuaFailureReceiptFactory.FromHttpStatus(
-            (int)HttpStatusCode.Conflict, protocolCode: "version_conflict");
+    }
+
+    /// <summary>Creates an exception with a message.</summary>
+    public WorkTaskVersionConflictException(string message)
+        : base(message)
+    {
+    }
+
+    /// <summary>Creates an exception with a message and its cause.</summary>
+    public WorkTaskVersionConflictException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+
+    /// <summary>Creates an exception with a message and everything known about the failed request.</summary>
+    public WorkTaskVersionConflictException(string message, HonuaHttpFailure failure)
+        : base(message, failure)
+    {
     }
 
     /// <summary>Identifier of the rejected command.</summary>
-    public Guid CommandId { get; }
+    public Guid CommandId { get; init; }
 
     /// <summary>Current server task version, when the server supplies it.</summary>
-    public long? CurrentVersion { get; }
-
-    /// <summary>HTTP status associated with the conflict.</summary>
-    public override int? HttpStatus => (int)HttpStatusCode.Conflict;
-
-    /// <summary>Normalized machine failure receipt classifying this task version conflict.</summary>
-    public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
-
-    internal WorkTaskVersionConflictException WithFailureReceipt(HonuaFailureReceipt receipt)
-    {
-        _failureReceipt = receipt;
-        return this;
-    }
+    public long? CurrentVersion { get; init; }
 }
 
 internal sealed record WorkTaskAssetRequestBody

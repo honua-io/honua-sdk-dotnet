@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -62,7 +61,7 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             (currentUri, currentMethod) = AdvanceRedirectHop(response, target.CleanTarget, hopRequest);
         }
 
-        throw new HonuaSceneException($"Scene '{sceneId}' exceeded the maximum redirect limit ({options.MaxRedirects}).");
+        throw SceneFailures.Invalid($"Scene '{sceneId}' exceeded the maximum redirect limit ({options.MaxRedirects}).");
     }
 
     private EvaluatedHopTarget EvaluateHopTarget(HopEvaluation hop, SceneAccessEnvelopeState envelope)
@@ -77,7 +76,7 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
         {
             if (!envelope.IsMethodAllowed(hop.Method.Method))
             {
-                throw new HonuaSceneException(
+                throw SceneFailures.Rejected(
                     $"HTTP method '{hop.Method.Method}' is not permitted by the scene access envelope for scene '{sceneId}'.");
             }
 
@@ -89,12 +88,12 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             var reason = hop.IsRedirect
                 ? $"Redirect target for scene '{sceneId}' fell outside authorized asset scopes."
                 : $"Target URI for scene '{sceneId}' is outside authorized asset scopes.";
-            throw new HonuaSceneException(reason);
+            throw SceneFailures.Rejected(reason);
         }
 
         return cleanTarget is not null
             ? new EvaluatedHopTarget(cleanTarget, ScopeDecision.UnauthenticatedOutOfScope)
-            : throw new HonuaSceneException($"Target URI for scene '{sceneId}' is not a valid credential-free HTTP(S) asset URI.");
+            : throw SceneFailures.Rejected($"Target URI for scene '{sceneId}' is not a valid credential-free HTTP(S) asset URI.");
     }
 
     private static HttpRequestMessage BuildWireRequest(WireRequestPlan plan)
@@ -163,10 +162,9 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
         {
             return await invoker.SendAsync(wireRequest, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException and not HonuaSceneException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            var scrubbed = HonuaSceneUriSecurity.ScrubSecret(ex.Message, activeToken);
-            throw new HonuaSceneException($"Scene asset request failed: {scrubbed}");
+            throw SceneFailures.Scrub(ex, activeToken, "Scene asset request failed");
         }
     }
 
@@ -181,22 +179,19 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
 
         if (location is null)
         {
-            throw new HonuaSceneException(
-                statusCode,
+            throw SceneFailures.Invalid(
                 $"Redirect response ({(int)statusCode}) for scene '{sceneId}' omitted a Location header.");
         }
 
         if (hop.HopIndex >= options.MaxRedirects)
         {
-            throw new HonuaSceneException(
-                statusCode,
+            throw SceneFailures.Invalid(
                 $"Scene '{sceneId}' exceeded the maximum redirect limit ({options.MaxRedirects}).");
         }
 
         if (!Uri.TryCreate(cleanTarget, location, out var nextTarget))
         {
-            throw new HonuaSceneException(
-                statusCode,
+            throw SceneFailures.Invalid(
                 $"Redirect response ({(int)statusCode}) for scene '{sceneId}' contained an invalid Location header.");
         }
 

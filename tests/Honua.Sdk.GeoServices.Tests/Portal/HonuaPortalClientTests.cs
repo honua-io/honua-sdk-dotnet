@@ -78,6 +78,21 @@ public sealed class HonuaPortalClientTests
     }
 
     [Fact]
+    public async Task GenerateTokenAsync_UnreadableAnswer_IsNotKeptOnTheException()
+    {
+        using var handler = new MockHttpHandler(_ => Task.FromResult(JsonResponse("""{"token":"tok-123","expires":""")));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example") };
+        var client = new HonuaPortalClient(http);
+
+        var failure = await Assert.ThrowsAsync<HonuaPortalException>(() =>
+            client.GenerateTokenAsync(new PortalGenerateTokenRequest { Username = "alice", Password = "secret" }));
+
+        Assert.Null(failure.ResponseBody);
+        Assert.Null(failure.InnerException);
+        Assert.Equal("The Portal generateToken response is not readable.", failure.Message);
+    }
+
+    [Fact]
     public async Task GenerateTokenAsync_RefererBinding_UsesExplicitOrDefaultOriginReferer()
     {
         var bodies = new List<string>();
@@ -302,7 +317,9 @@ public sealed class HonuaPortalClientTests
             Timeout = TimeSpan.FromMilliseconds(50),
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetInfoAsync());
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetInfoAsync());
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Contains("client option Timeout (50 ms)", failure.Message, StringComparison.Ordinal);
     }
 
     private sealed class StalledBodyHttpContent : HttpContent

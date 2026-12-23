@@ -31,7 +31,7 @@ public sealed partial class HonuaRoutingClient
                 .Where(parameter => !string.IsNullOrWhiteSpace(parameter.Value))
                 .Select(parameter => new KeyValuePair<string, string>(parameter.Key, parameter.Value!)));
 
-        using var response = await _http.PostAsync(CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.PostReadAsync(CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;

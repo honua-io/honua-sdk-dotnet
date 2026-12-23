@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using Honua.Sdk.Scenes.Exceptions;
 using static Honua.Sdk.Scenes.Tests.SceneContractTestHelpers;
 
 namespace Honua.Sdk.Scenes.Tests;
@@ -41,7 +41,7 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         var badUri = new Uri(badTarget, UriKind.Absolute);
 
         Assert.False(session.IsUriInScope(badUri));
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync(badUri));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync(badUri));
         Assert.Equal(0, requestsSent);
         Assert.DoesNotContain(SecretToken, ex.Message, StringComparison.Ordinal);
     }
@@ -63,7 +63,7 @@ public sealed class HonuaSceneAssetSessionSecurityTests
 
         using var session = await OpenProtectedSessionAsync(assetHandler);
 
-        await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync(nestedReference));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync(nestedReference));
         Assert.Equal(0, requestsSent);
     }
 
@@ -78,7 +78,7 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         });
 
         using var session = await OpenProtectedSessionAsync(assetHandler);
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync(
             new Uri("https://maps.example.test/scenes/protected-campus/tileset.json"),
             HttpMethod.Post));
 
@@ -137,7 +137,7 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         });
 
         using var session = await OpenProtectedSessionAsync(assetHandler);
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync("tileset.json"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync("tileset.json"));
 
         Assert.Single(seenHops);
         Assert.DoesNotContain(SecretToken, ex.Message, StringComparison.Ordinal);
@@ -226,7 +226,7 @@ public sealed class HonuaSceneAssetSessionSecurityTests
             new HonuaSceneAssetSessionOptions { TimeProvider = new MutableTimeProvider(BaseNow), AssetInnerHandler = assetHandler });
         await session.EnsureAccessAsync();
 
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync("v1/tile.b3dm"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync("v1/tile.b3dm"));
         Assert.Equal(2, envelopeCalls);
         Assert.Equal(1, assetCalls);
         Assert.DoesNotContain(RotatedSecretToken, ex.Message, StringComparison.Ordinal);
@@ -290,15 +290,15 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         using var autoHttp = new HttpClientHandler { AllowAutoRedirect = true };
         using var wrappedAuto = new PassThroughDelegatingHandler { InnerHandler = autoSockets };
 
-        Assert.Throws<HonuaSceneException>(() => client.CreateAssetSession(
+        Assert.Throws<HonuaHttpException>(() => client.CreateAssetSession(
             resolution,
             endpoint,
             new HonuaSceneAssetSessionOptions { AssetInnerHandler = autoSockets }));
-        Assert.Throws<HonuaSceneException>(() => client.CreateAssetSession(
+        Assert.Throws<HonuaHttpException>(() => client.CreateAssetSession(
             resolution,
             endpoint,
             new HonuaSceneAssetSessionOptions { AssetInnerHandler = autoHttp }));
-        Assert.Throws<HonuaSceneException>(() => client.CreateAssetSession(
+        Assert.Throws<HonuaHttpException>(() => client.CreateAssetSession(
             resolution,
             endpoint,
             new HonuaSceneAssetSessionOptions { AssetInnerHandler = wrappedAuto }));
@@ -309,13 +309,13 @@ public sealed class HonuaSceneAssetSessionSecurityTests
             endpoint,
             new HonuaSceneAssetSessionOptions { AssetInnerHandler = manualSockets });
 
-        Assert.Throws<HonuaSceneException>(() => session.CreateMessageHandler(autoHttp));
+        Assert.Throws<HonuaHttpException>(() => session.CreateMessageHandler(autoHttp));
         using var safeHandler = session.CreateMessageHandler(manualSockets);
         Assert.NotNull(safeHandler);
     }
 
     [Fact]
-    public async Task RedirectLoopExceedingMaxRedirects_AndMissingLocationHeader_ThrowHonuaSceneException()
+    public async Task RedirectLoopExceedingMaxRedirects_AndMissingLocationHeader_ThrowHonuaHttpException()
     {
         var loopHandler = new RecordingHandler((_, _) =>
             Task.FromResult(RedirectResponse(
@@ -326,14 +326,14 @@ public sealed class HonuaSceneAssetSessionSecurityTests
             loopHandler,
             new HonuaSceneAssetSessionOptions { MaxRedirects = 2, TimeProvider = new MutableTimeProvider(BaseNow), AssetInnerHandler = loopHandler });
 
-        var loopEx = await Assert.ThrowsAsync<HonuaSceneException>(() => loopSession.FetchAssetAsync("tileset.json"));
+        var loopEx = await Assert.ThrowsAsync<HonuaHttpException>(() => loopSession.FetchAssetAsync("tileset.json"));
         Assert.Contains("maximum redirect", loopEx.Message, StringComparison.OrdinalIgnoreCase);
 
         var missingLocationHandler = new RecordingHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found)));
         using var missingSession = await OpenProtectedSessionAsync(missingLocationHandler);
 
-        var missingEx = await Assert.ThrowsAsync<HonuaSceneException>(() => missingSession.FetchAssetAsync("tileset.json"));
+        var missingEx = await Assert.ThrowsAsync<HonuaHttpException>(() => missingSession.FetchAssetAsync("tileset.json"));
         Assert.Contains("Location", missingEx.Message, StringComparison.OrdinalIgnoreCase);
     }
 

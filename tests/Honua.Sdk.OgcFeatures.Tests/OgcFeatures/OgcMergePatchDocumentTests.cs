@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
 namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
@@ -49,13 +49,13 @@ public sealed class OgcMergePatchDocumentTests
 
     [Theory]
     [InlineData(HttpStatusCode.Conflict, """{"detail":"stale revision"}""", HttpStatusCode.Conflict)]
-    [InlineData(HttpStatusCode.OK, "invalid document", HttpStatusCode.BadGateway)]
-    public async Task FailureCarriesStatusAndOriginalBody(HttpStatusCode status, string body, HttpStatusCode expected)
+    [InlineData(HttpStatusCode.OK, "invalid document", null)]
+    public async Task FailureCarriesStatusAndOriginalBody(HttpStatusCode status, string body, HttpStatusCode? expected)
     {
         var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(body, status)));
         using var patch = JsonDocument.Parse("{}");
 
-        var error = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.PatchItemDocumentAsync(CreateRequest(patch.RootElement)));
 
         Assert.Equal(expected, error.StatusCode);

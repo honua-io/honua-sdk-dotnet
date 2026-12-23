@@ -78,7 +78,7 @@ public sealed partial class HonuaWfsClient :
 
         await EnsureSuccessAsync(response, body).ConfigureAwait(false);
 
-        return WfsCapabilitiesParser.Parse(body);
+        return OwsFailures.Reader.Interpret(body, "WFS capabilities response", () => WfsCapabilitiesParser.Parse(body));
     }
 
     /// <inheritdoc />
@@ -92,7 +92,7 @@ public sealed partial class HonuaWfsClient :
 
         await EnsureSuccessAsync(response, body).ConfigureAwait(false);
 
-        return WfsDescribeFeatureTypeParser.Parse(body);
+        return OwsFailures.Reader.Interpret(body, "WFS DescribeFeatureType response", () => WfsDescribeFeatureTypeParser.Parse(body));
     }
 
     /// <inheritdoc />
