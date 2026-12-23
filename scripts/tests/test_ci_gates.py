@@ -193,6 +193,24 @@ class BrowserSmokeTests(unittest.TestCase):
             set(runs) - whole_solution)
 
 
+class PinFollowTests(unittest.TestCase):
+    JOB = load("certification-pin-follow.yml")["jobs"]["follow"]
+    APP_TOKEN = "${{ steps.app-token.outputs.token }}"
+
+    def test_the_pin_branch_is_pushed_with_a_token_that_starts_checks(self) -> None:
+        # GitHub starts no workflow for a push made with GITHUB_TOKEN.
+        mint, checkout = (next(step for step in self.JOB["steps"] if step.get("uses", "").startswith(action))
+                          for action in ("actions/create-github-app-token@", "actions/checkout@"))
+        self.assertEqual("app-token", mint["id"])
+        self.assertEqual("write", mint["with"]["permission-contents"])
+        self.assertLess(self.JOB["steps"].index(mint), self.JOB["steps"].index(checkout))
+        self.assertEqual(self.APP_TOKEN, checkout["with"].get("token"))
+
+    def test_the_default_token_cannot_push(self) -> None:
+        self.assertEqual({"contents": "read"}, self.JOB["permissions"])
+        self.assertNotIn("GITHUB_TOKEN", json.dumps(self.JOB))
+
+
 class RunTestsScriptTests(unittest.TestCase):
     def run_with(self, executed: int, exit_code: int) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as directory:

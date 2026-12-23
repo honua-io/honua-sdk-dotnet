@@ -17,32 +17,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      # contents: write pushes the pin branch. pull-requests: read finds the
-      # open pin pull request; the app token opens or edits it. Job-level
-      # write is the least privilege that still lets this job publish the pin.
-      contents: write
-      pull-requests: read
+      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: trunk
-          fetch-depth: 0
-
-      # Repository settings do not let GITHUB_TOKEN create pull requests, so
-      # only the pull request calls use the release automation app token.
-      - name: Mint pull request token
+      # A push made with GITHUB_TOKEN starts no checks, and repository settings
+      # do not let it create pull requests. The release automation app does both.
+      - name: Mint pin branch token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-          permission-contents: read
+          permission-contents: write
           permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: trunk
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Open or update one pin pull request
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -86,7 +82,7 @@ jobs:
           )"
           existing="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${branch}" --base trunk --state open --json number --jq '.[0].number')"
           if [[ -z "${existing}" || "${existing}" == "null" ]]; then
-            GH_TOKEN="${PR_TOKEN}" gh pr create \
+            gh pr create \
               --repo "${GITHUB_REPOSITORY}" \
               --base trunk \
               --head "${branch}" \
@@ -94,6 +90,6 @@ jobs:
               --body "${body}"
             echo "Opened the pin pull request."
           else
-            GH_TOKEN="${PR_TOKEN}" gh pr edit "${existing}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
+            gh pr edit "${existing}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
             echo "Updated pull request #${existing}"
           fi
