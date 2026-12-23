@@ -19,7 +19,7 @@ internal sealed class BoundedLineReader(TextReader reader, Func<Exception> lineT
         {
             var end = _unread.Span.IndexOfAny('\r', '\n');
             var part = end < 0 ? _unread : _unread[..end];
-            if (line.Length + part.Length > maxLength)
+            if ((long)line.Length + part.Length > maxLength)
             {
                 throw lineTooLong();
             }
