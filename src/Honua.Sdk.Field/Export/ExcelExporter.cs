@@ -1,11 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Collections;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
-using System.Text.Json;
 using System.Xml;
 using Honua.Sdk.Field.Forms;
 using Honua.Sdk.Field.Records;
@@ -18,29 +16,68 @@ public static class ExcelExporter
     private const string SpreadsheetMlNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private const string RelationshipsNamespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
-    private static readonly string[] FixedColumns = ["record_id", "status", "latitude", "longitude"];
+    private const int MaxCellCharacters = 32_767;
+    private const int MaxSheetNameLength = 31;
+    private const double LargestExactInteger = 999_999_999_999_999;
 
-    /// <summary>Exports records to an .xlsx workbook byte array.</summary>
-    public static byte[] Export(FormDefinition form, IEnumerable<FieldRecord> records, string sheetName = "Records")
+    /// <summary>Exports records to an .xlsx workbook with one additional sheet per repeatable section.</summary>
+    public static RecordBinaryExport Export(FormDefinition form, IEnumerable<FieldRecord> records, string sheetName = "Records")
     {
-        ArgumentNullException.ThrowIfNull(form);
-        ArgumentNullException.ThrowIfNull(records);
+        var source = new ExportSource(form, records);
         ArgumentException.ThrowIfNullOrWhiteSpace(sheetName);
 
-        var fields = form.Sections.SelectMany(s => s.Fields).ToList();
-        var headers = FixedColumns.Concat(fields.Select(f => f.FieldId)).ToList();
+        var warnings = source.WarnAboutAnswersOutsideTheForm();
+        var sheetNames = NameSheets(sheetName, source, warnings);
+        ExportTable[] tables =
+        [
+            source.RecordTable(TableColumn.RecordId, TableColumn.Status, TableColumn.Latitude, TableColumn.Longitude),
+            .. source.RepeatSections.Select(source.ChildTable),
+        ];
 
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            AddEntry(zip, "[Content_Types].xml", ContentTypes());
+            AddEntry(zip, "[Content_Types].xml", ContentTypes(tables.Length));
             AddEntry(zip, "_rels/.rels", RootRelationships());
-            AddEntry(zip, "xl/workbook.xml", Workbook(sheetName));
-            AddEntry(zip, "xl/_rels/workbook.xml.rels", WorkbookRelationships());
-            AddEntry(zip, "xl/worksheets/sheet1.xml", Worksheet(fields, headers, records));
+            AddEntry(zip, "xl/workbook.xml", Workbook(sheetNames));
+            AddEntry(zip, "xl/_rels/workbook.xml.rels", WorkbookRelationships(tables.Length));
+            for (var i = 0; i < tables.Length; i++)
+            {
+                AddEntry(zip, $"xl/worksheets/sheet{i + 1}.xml", Worksheet(tables[i], warnings));
+            }
         }
 
-        return buffer.ToArray();
+        return new RecordBinaryExport(buffer.ToArray(), warnings);
+    }
+
+    private static List<string> NameSheets(string recordSheetName, ExportSource source, List<ExportWarning> warnings)
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = new List<string> { UniqueSheetName(recordSheetName, used) };
+        foreach (var sectionId in source.RepeatSections.Select(section => section.SectionId))
+        {
+            var name = UniqueSheetName(sectionId, used);
+            names.Add(name);
+            if (!string.Equals(name, sectionId, StringComparison.Ordinal))
+            {
+                warnings.Add(new ExportWarning(null, sectionId, $"The section name is not a usable sheet name, so the sheet is named '{name}'."));
+            }
+        }
+
+        return names;
+    }
+
+    private static string UniqueSheetName(string requested, HashSet<string> used)
+    {
+        var baseName = SanitizeSheetName(requested);
+        var name = baseName;
+        for (var suffix = 2; !used.Add(name); suffix++)
+        {
+            var tag = string.Create(CultureInfo.InvariantCulture, $" {suffix}");
+            name = baseName[..Math.Min(baseName.Length, MaxSheetNameLength - tag.Length)] + tag;
+        }
+
+        return name;
     }
 
     private static void AddEntry(ZipArchive zip, string path, string content)
@@ -49,14 +86,14 @@ public static class ExcelExporter
         stream.Write(Encoding.UTF8.GetBytes(content));
     }
 
-    private static string ContentTypes() =>
-        """
+    private static string ContentTypes(int sheetCount) =>
+        $"""
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
           <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
           <Default Extension="xml" ContentType="application/xml"/>
           <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-          <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+          {ForEachSheet(sheetCount, number => $"<Override PartName=\"/xl/worksheets/sheet{number}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>")}
         </Types>
         """;
 
@@ -68,34 +105,40 @@ public static class ExcelExporter
         </Relationships>
         """;
 
-    private static string WorkbookRelationships() =>
-        """
+    private static string WorkbookRelationships(int sheetCount) =>
+        $"""
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+          {ForEachSheet(sheetCount, number => $"<Relationship Id=\"rId{number}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{number}.xml\"/>")}
         </Relationships>
         """;
 
-    private static string Workbook(string sheetName)
+    private static string ForEachSheet(int sheetCount, Func<int, string> element)
+        => string.Concat(Enumerable.Range(1, sheetCount).Select(element));
+
+    private static string Workbook(List<string> sheetNames)
     {
-        var safe = SanitizeSheetName(sheetName);
         var output = new StringBuilder();
         using var writer = XmlWriter.Create(output, Settings());
         writer.WriteStartElement(null, "workbook", SpreadsheetMlNamespace);
         writer.WriteAttributeString("xmlns", "r", null, RelationshipsNamespace);
         writer.WriteStartElement("sheets", SpreadsheetMlNamespace);
-        writer.WriteStartElement("sheet", SpreadsheetMlNamespace);
-        writer.WriteAttributeString("name", safe);
-        writer.WriteAttributeString("sheetId", "1");
-        writer.WriteAttributeString("r", "id", RelationshipsNamespace, "rId1");
-        writer.WriteEndElement();
+        for (var number = 1; number <= sheetNames.Count; number++)
+        {
+            writer.WriteStartElement("sheet", SpreadsheetMlNamespace);
+            writer.WriteAttributeString("name", sheetNames[number - 1]);
+            writer.WriteAttributeString("sheetId", number.ToString(CultureInfo.InvariantCulture));
+            writer.WriteAttributeString("r", "id", RelationshipsNamespace, string.Create(CultureInfo.InvariantCulture, $"rId{number}"));
+            writer.WriteEndElement();
+        }
+
         writer.WriteEndElement();
         writer.WriteEndElement();
         writer.Flush();
         return Declaration + output;
     }
 
-    private static string Worksheet(List<FormField> fields, List<string> headers, IEnumerable<FieldRecord> records)
+    private static string Worksheet(ExportTable table, List<ExportWarning> warnings)
     {
         var output = new StringBuilder();
         using var writer = XmlWriter.Create(output, Settings());
@@ -103,24 +146,11 @@ public static class ExcelExporter
         writer.WriteStartElement("sheetData", SpreadsheetMlNamespace);
 
         var rowIndex = 1;
-        WriteRow(writer, rowIndex++, headers.Select(Cell.Text));
+        WriteRow(writer, rowIndex++, table.Columns.Select(column => Cell.Text(column.Name)));
 
-        foreach (var record in records)
+        foreach (var row in table.Rows)
         {
-            var cells = new List<Cell>
-            {
-                Cell.Text(record.RecordId),
-                Cell.Text(record.Status.ToString()),
-                NumberOrBlank(record.Location?.Latitude),
-                NumberOrBlank(record.Location?.Longitude),
-            };
-
-            foreach (var field in fields)
-            {
-                cells.Add(CellFor(record, field));
-            }
-
-            WriteRow(writer, rowIndex++, cells);
+            WriteRow(writer, rowIndex++, table.Columns.Select(column => CellFor(row, column, warnings)));
         }
 
         writer.WriteEndElement();
@@ -144,36 +174,36 @@ public static class ExcelExporter
         writer.WriteEndElement();
     }
 
-    private static Cell CellFor(FieldRecord record, FormField field)
+    private static Cell CellFor(ExportRow row, TableColumn column, List<ExportWarning> warnings)
     {
-        if (record.Values.TryGetValue(field.FieldId, out var value)
-            && value is not null
-            && !FormFieldTypes.IsMedia(field.Type))
+        var value = FieldValue.Canonical(column.Value(row));
+        return value switch
         {
-            switch (value)
-            {
-                case bool b:
-                    return b ? Cell.True : Cell.False;
-                case JsonElement { ValueKind: JsonValueKind.Number } element:
-                    return Cell.Number(element.GetDouble());
-                case JsonElement { ValueKind: JsonValueKind.True }:
-                    return Cell.True;
-                case JsonElement { ValueKind: JsonValueKind.False }:
-                    return Cell.False;
-                case sbyte or byte or short or ushort or int or uint or long or ulong:
-                    return Cell.Number(Convert.ToDouble(value, CultureInfo.InvariantCulture));
-                case float or double or decimal:
-                    return Cell.Number(Convert.ToDouble(value, CultureInfo.InvariantCulture));
-                case string or IEnumerable:
-                    break;
-            }
-        }
+            bool flag => flag ? Cell.True : Cell.False,
+            FieldNumber number when IsExactInACell(number.Value) => Cell.Number(number.Value),
+            _ => Cell.Text(FitCell(FieldValue.Text(value), Warn)),
+        };
 
-        return Cell.Text(RecordExporter.CellText(record, field));
+        void Warn(string message)
+            => warnings.Add(new ExportWarning(row.Record.RecordId, row.Answers.PathPrefix + column.Name, message));
     }
 
-    private static Cell NumberOrBlank(double? value)
-        => value is { } v ? Cell.Number(v) : Cell.Text(string.Empty);
+    // Spreadsheets keep 15 significant digits, so a longer identifier is written as text.
+    private static bool IsExactInACell(double value)
+        => double.IsFinite(value) && (Math.Abs(value) <= LargestExactInteger || !double.IsInteger(value));
+
+    private static string FitCell(string value, Action<string> warn)
+    {
+        var safe = ExportValue.XmlSafe(value, warn);
+        var formulaPrefixLength = ExportValue.NeutralizeFormula(safe).Length - safe.Length;
+        var cut = ExportValue.CutToFit(safe, MaxCellCharacters - formulaPrefixLength, rune => rune.Utf16SequenceLength);
+        if (cut.Length < safe.Length)
+        {
+            warn($"Text of {safe.Length} characters was cut to {cut.Length}, the most a cell holds.");
+        }
+
+        return cut;
+    }
 
     private static string SanitizeSheetName(string name)
     {
@@ -183,7 +213,7 @@ public static class ExcelExporter
             cleaned = "Records";
         }
 
-        return cleaned.Length <= 31 ? cleaned : cleaned[..31];
+        return cleaned.Length <= MaxSheetNameLength ? cleaned : cleaned[..MaxSheetNameLength];
     }
 
     private static string ColumnName(int index)
@@ -203,7 +233,7 @@ public static class ExcelExporter
     }
 
     private static XmlWriterSettings Settings()
-        => new() { OmitXmlDeclaration = true, ConformanceLevel = ConformanceLevel.Fragment, Indent = false };
+        => new() { OmitXmlDeclaration = true, ConformanceLevel = ConformanceLevel.Fragment, Indent = false, NewLineHandling = NewLineHandling.Entitize };
 
     private enum CellKind
     {
@@ -231,7 +261,7 @@ public static class ExcelExporter
         public static Cell False => new(CellKind.Boolean, "0");
 
         public static Cell Text(string value)
-            => new(CellKind.InlineText, RecordExporter.NeutralizeFormula(value));
+            => new(CellKind.InlineText, ExportValue.NeutralizeFormula(value));
 
         public void Write(XmlWriter writer, string reference)
         {

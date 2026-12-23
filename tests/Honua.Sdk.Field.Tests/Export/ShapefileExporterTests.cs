@@ -27,6 +27,9 @@ public sealed class ShapefileExporterTests
         ],
     };
 
+    private static FormSection Section(string sectionId, bool repeatable, params string[] fieldIds)
+        => FormRuleTestSupport.Section(sectionId, repeatable, fieldIds.Select(id => new FormField { FieldId = id, Label = id }).ToArray());
+
     private static FieldRecord Record(string id, string siteName, FieldGeoPoint? location) => new()
     {
         RecordId = id,
@@ -36,9 +39,9 @@ public sealed class ShapefileExporterTests
         Values = { ["site_name"] = siteName },
     };
 
-    private static Dictionary<string, byte[]> Unzip(byte[] zipBytes)
+    private static Dictionary<string, byte[]> Unzip(RecordBinaryExport export)
     {
-        using var archive = new ZipArchive(new MemoryStream(zipBytes), ZipArchiveMode.Read);
+        using var archive = new ZipArchive(new MemoryStream(export.Content.ToArray()), ZipArchiveMode.Read);
         return archive.Entries.ToDictionary(e => e.Name, e =>
         {
             using var s = e.Open();
@@ -100,6 +103,21 @@ public sealed class ShapefileExporterTests
         var recordId = Encoding.ASCII.GetString(dbf, headerLength + 1, 50).TrimEnd();
         Assert.Equal("r1", recordId);
         Assert.True(recordLength > 50);
+    }
+
+    [Fact]
+    public void MoreFieldsThanTheFormatHolds_AreReported()
+    {
+        var fieldIds = Enumerable.Range(0, 260).Select(index => $"f{index}").ToArray();
+        var form = Form() with { Sections = [Section("main", repeatable: false, fieldIds)] };
+        var record = new FieldRecord { RecordId = "r1", FormId = "field-site", Values = fieldIds.ToDictionary(id => id, object? (_) => new string('x', 254)) };
+
+        var export = ShapefileExporter.Export(form, [record]);
+
+        var row = ExportReaders.Dbf(Unzip(export)["records.dbf"])[0];
+        Assert.Equal(255, row.Count);
+        Assert.Equal(new string('x', 254), row["f252"]);
+        Assert.Equal(fieldIds[253..], export.Warnings.Select(warning => warning.FieldId));
     }
 
     [Fact]

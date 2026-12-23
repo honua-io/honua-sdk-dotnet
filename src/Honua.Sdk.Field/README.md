@@ -93,6 +93,36 @@ if (!validation.IsValid)
 }
 ```
 
+## Record exports
+
+Every export returns the content and a list of warnings. A warning names the
+record and field when the format cannot hold an answer unchanged, for example
+text over 32,767 characters in a workbook.
+
+```csharp
+using Honua.Sdk.Field.Export;
+
+var export = RecordExporter.ToCsv(form, records);
+File.WriteAllText("records.csv", export.Content);
+foreach (var table in export.ChildTables)
+{
+    File.WriteAllText($"{table.SectionId}.csv", table.Content);
+}
+
+foreach (var warning in export.Warnings)
+{
+    Console.WriteLine($"{warning.RecordId} {warning.FieldId}: {warning.Message}");
+}
+```
+
+| Format | Rows of a repeatable section |
+| --- | --- |
+| CSV and mapped CSV | One child table per section, keyed by `record_id` |
+| Excel | One sheet per section, keyed by `record_id` |
+| Shapefile | One `.dbf` table per section, keyed by `record_id` |
+| GeoJSON | A nested array named after the section |
+| KML | `Data` entries named `section[row].field` |
+
 ## XLSForm workbooks
 
 `Honua.Sdk.Field.Forms.Authoring` reads and writes `.xlsx` files and converts
