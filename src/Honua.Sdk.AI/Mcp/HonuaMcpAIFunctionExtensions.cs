@@ -81,8 +81,18 @@ public static class HonuaMcpAIFunctionExtensions
         {
             var argElement = HonuaAIFunctionArgumentWriter.ToJsonObject(arguments);
             var result = await _client.CallToolAsync(_tool.Name, argElement, cancellationToken).ConfigureAwait(false);
-            return JsonSerializer.SerializeToElement(result, McpJsonContext.Default.McpCallToolResult);
+            return JsonSerializer.SerializeToElement(
+                result.IsError ? WithoutCredentials(result) : result,
+                McpJsonContext.Default.McpCallToolResult);
         }
+
+        private static McpCallToolResult WithoutCredentials(McpCallToolResult failure) => failure with
+        {
+            Content = failure.Content
+                .Select(static block => block with { Text = HonuaJsonSanitizer.ScrubStringValue(block.Text) })
+                .ToArray(),
+            StructuredContent = failure.StructuredContent is { } details ? HonuaJsonSanitizer.SanitizeElement(details) : null,
+        };
 
         private static JsonElement CreateDefaultSchema()
         {

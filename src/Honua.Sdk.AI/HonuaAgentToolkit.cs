@@ -152,13 +152,12 @@ public sealed class HonuaAgentToolkit
             .DispatchAsync(new DispatchContext(_clients, Policy.MaxFeatures), (toolName, boundedArgs), cancellationToken)
             .ConfigureAwait(false);
 
-        var sanitized = HonuaAgentSafetyPolicy.SanitizeJsonElement(outcome.Data);
-        var responseBytes = Policy.EnforceResponseBudget(toolName, sanitized);
+        var responseBytes = Policy.EnforceResponseBudget(toolName, outcome.Data);
         return new HonuaToolResult
         {
             Tool = toolName,
             Ok = true,
-            Data = sanitized,
+            Data = outcome.Data,
             Metadata = new HonuaToolResultMetadata
             {
                 ResponseBytes = responseBytes,

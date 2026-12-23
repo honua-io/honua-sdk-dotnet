@@ -222,14 +222,14 @@ internal static class HonuaToolDispatch
         var payload = new SceneResolutionPayload
         {
             SceneId = resolution.SceneId,
-            TilesetUrl = resolution.TilesetUrl?.AbsoluteUri,
-            TerrainUrl = resolution.TerrainUrl?.AbsoluteUri,
+            TilesetUrl = HonuaJsonSanitizer.ScrubStringValue(resolution.TilesetUrl?.AbsoluteUri),
+            TerrainUrl = HonuaJsonSanitizer.ScrubStringValue(resolution.TerrainUrl?.AbsoluteUri),
             Capabilities = resolution.Capabilities,
             Endpoints = resolution.Endpoints.Select(static ep => new SceneEndpointPayload
             {
                 Kind = ep.Kind,
                 Format = ep.Format,
-                Url = ep.Url?.AbsoluteUri,
+                Url = HonuaJsonSanitizer.ScrubStringValue(ep.Url?.AbsoluteUri),
                 MediaType = ep.MediaType,
                 RequiresAuthentication = ep.RequiresAuthentication,
             }).ToArray(),
@@ -264,7 +264,7 @@ internal static class HonuaToolDispatch
             Type = item.Type,
             Owner = item.Owner,
             Access = item.Access,
-            Url = item.Url,
+            Url = HonuaJsonSanitizer.ScrubStringValue(item.Url),
             Snippet = item.Snippet,
             Tags = item.Tags,
         }).ToArray();
@@ -359,7 +359,8 @@ internal static class HonuaToolDispatch
             Findings = opsSummary?.Findings,
             RecentErrors = recentErrors,
         };
-        return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.AdminDiagnosticsPayload) };
+        var diagnostics = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.AdminDiagnosticsPayload);
+        return new DispatchOutcome { Data = HonuaJsonSanitizer.SanitizeElement(diagnostics) };
     }
 
     private sealed record AdminOpsSummary

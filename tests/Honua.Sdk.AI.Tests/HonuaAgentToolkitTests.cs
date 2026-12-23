@@ -39,7 +39,7 @@ public sealed class HonuaAgentToolkitTests
                         {
                             ["objectid"] = JsonElement.Parse("1"),
                             ["apn"] = JsonElement.Parse("\"APN-100\""),
-                            ["api_token"] = JsonElement.Parse("\"must-be-stripped\""),
+                            ["api_token"] = JsonElement.Parse("\"kept\""),
                         },
                     },
                 ],
@@ -69,7 +69,7 @@ public sealed class HonuaAgentToolkitTests
         Assert.True(envelope.GetProperty("ok").GetBoolean());
         var attrs = envelope.GetProperty("data").GetProperty("features")[0].GetProperty("attributes");
         Assert.Equal("APN-100", attrs.GetProperty("apn").GetString());
-        Assert.False(attrs.TryGetProperty("api_token", out _));
+        Assert.Equal("kept", attrs.GetProperty("api_token").GetString());
 
         var describe = await toolkit.InvokeAsync("honua_describe_layer", ParseArgs("""{"service_id":"parcels","layer_id":0}"""));
         Assert.True(describe.Ok);

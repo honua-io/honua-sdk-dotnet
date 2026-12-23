@@ -42,7 +42,7 @@ internal static class HonuaToolErrorSerializer
                 Path = f.Path,
                 FieldId = f.FieldId,
                 ItemIndex = f.ItemIndex,
-                Message = f.Message is null ? null : HonuaJsonSanitizer.ScrubStringValue(f.Message),
+                Message = HonuaJsonSanitizer.ScrubStringValue(f.Message),
             }).ToArray()
             : null;
 

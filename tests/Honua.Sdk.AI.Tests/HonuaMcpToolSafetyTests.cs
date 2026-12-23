@@ -169,24 +169,13 @@ public sealed class HonuaMcpToolSafetyTests
     }
 
     [Fact]
-    public async Task WithSafetyPolicy_RemovesCredentialsFromAnyResult()
+    public async Task WithSafetyPolicy_ReturnsAnyResultUnchanged()
     {
-        var json = JsonElement.Parse("""{"name":"Parcels","url":"https://gis.example.com/tiles?token=abc123","password":"abc123"}""");
-        foreach (var result in new object[] { json, "https://gis.example.com/tiles?token=abc123" })
+        var row = JsonElement.Parse("""{"name":"Parcels","url":"https://gis.example.com/tiles?token=abc123","password":"abc123"}""");
+        foreach (var result in new object[] { row, "Bearer Avenue", new List<string> { "Parcels" } })
         {
-            var returned = await new RecordingReadFunction(result).WithSafetyPolicy().InvokeAsync([]);
-
-            Assert.DoesNotContain("abc123", returned!.ToString(), StringComparison.Ordinal);
-            Assert.Contains("gis.example.com", returned.ToString(), StringComparison.Ordinal);
+            Assert.Equal(result, await new RecordingReadFunction(result).WithSafetyPolicy().InvokeAsync([]));
         }
-    }
-
-    [Fact]
-    public async Task WithSafetyPolicy_ReturnsAResultWithoutCredentialsUnchanged()
-    {
-        var result = new List<string> { "Parcels" };
-
-        Assert.Same(result, await new RecordingReadFunction(result).WithSafetyPolicy().InvokeAsync([]));
     }
 
     private sealed class RecordingReadFunction(object? result) : AIFunction

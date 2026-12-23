@@ -60,10 +60,8 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
                 return null;
             }
 
-            var returned = ToJson(result);
-            var sanitized = HonuaAgentSafetyPolicy.SanitizeJsonElement(returned);
-            _policy.EnforceResponseBudget(_spec.Name, sanitized);
-            return JsonElement.DeepEquals(returned, sanitized) ? result : sanitized;
+            _policy.EnforceResponseBudget(_spec.Name, ToJson(result));
+            return result;
         }
 
         private JsonElement ToJson(object result)

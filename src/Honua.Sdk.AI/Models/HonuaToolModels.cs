@@ -144,7 +144,7 @@ public sealed record HonuaToolResult
     /// <summary>Indicates whether the tool executed successfully.</summary>
     public required bool Ok { get; init; }
 
-    /// <summary>Sanitized JSON result payload when <see cref="Ok"/> is true.</summary>
+    /// <summary>JSON result payload, with data names and values unchanged, when <see cref="Ok"/> is true.</summary>
     public JsonElement? Data { get; init; }
 
     /// <summary>Structured failure receipt envelope when <see cref="Ok"/> is false.</summary>
