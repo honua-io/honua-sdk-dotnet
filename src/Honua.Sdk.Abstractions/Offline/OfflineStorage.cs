@@ -84,7 +84,7 @@ public interface IOfflineChangeJournal
     /// </summary>
     Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default);
 
-    /// <summary>Records a successful provider edit and its response, including any assigned feature identifiers.</summary>
+    /// <summary>Records a successful provider edit; after an add, replaces the local identifiers of the feature in the store and in later edits with the assigned ones.</summary>
     Task MarkUploadedAsync(string operationId, FeatureEditResponse response, CancellationToken cancellationToken = default)
         => MarkSucceededAsync(operationId, cancellationToken);
 

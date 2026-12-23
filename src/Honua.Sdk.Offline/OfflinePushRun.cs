@@ -14,6 +14,7 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
     private readonly HashSet<string> _openClaims = new(StringComparer.Ordinal);
     private readonly List<OfflineSyncFailure> _failures = [];
     private UnsentEditOrder _order = new([]);
+    private AssignedFeatureIds _assignedIds = new();
     private int _repeatedEdits;
     private int _succeeded;
     private int _conflicts;
@@ -33,6 +34,9 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
             ? edit with { Source = edit.Source with { Protocol = protocol } }
             : edit;
 
+    // The journal replaces local identifiers when it records an add, but this batch was claimed before that.
+    public OfflineChangeJournalEntry WithServerIds(OfflineChangeJournalEntry edit) => _assignedIds.ApplyTo(edit);
+
     public void Claim(IReadOnlyList<OfflineChangeJournalEntry> edits)
         => _openClaims.UnionWith(edits.Select(edit => edit.OperationId).Where(id => !_finished.Contains(id)));
 
@@ -41,6 +45,7 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
     public void StartBatch(IReadOnlyList<OfflineChangeJournalEntry> unsentEdits)
     {
         _order = new UnsentEditOrder(unsentEdits);
+        _assignedIds = new AssignedFeatureIds();
         _repeatedEdits = 0;
     }
 
@@ -65,6 +70,11 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
         _retryableFailures += outcome.RetryableFailures;
         _fatalFailures += outcome.FatalFailures;
         _failures.AddRange(outcome.Failures);
+        if (outcome.AddedFeature is { } added)
+        {
+            _assignedIds.Record(edit, added);
+        }
+
         if (outcome.LeavesJournal)
         {
             _order.Settle(edit);

@@ -55,8 +55,9 @@ public sealed partial class OfflineSyncEngine
         var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
         EnsureEditClients(unsent.Concat(claimed).Select(run.WithProtocol));
         run.StartBatch(unsent);
-        foreach (var edit in claimed.Select(run.WithProtocol))
+        foreach (var claimedEdit in claimed)
         {
+            var edit = run.WithServerIds(run.WithProtocol(claimedEdit));
             if (run.TryStart(edit))
             {
                 run.Record(edit, await ProcessPendingOperationAsync(run, edit, cancellationToken).ConfigureAwait(false));
@@ -144,7 +145,7 @@ public sealed partial class OfflineSyncEngine
         {
             await _changeJournal.MarkUploadedAsync(operation.OperationId, response, cancellationToken).ConfigureAwait(false);
             LogPushOperationSucceeded(_logger, operation.PackageId, operation.SourceId, operation.OperationId);
-            return UploadApplicationResult.Success;
+            return UploadApplicationResult.Success with { AddedFeature = response.AddResults is [var added, ..] ? added : null };
         }
 
         if (upload.Outcome == UploadEvaluationOutcome.RequiresReview)

@@ -165,6 +165,10 @@ wait ends when the earlier edit is uploaded, rejected or resolved.
 - List every edit that has not been uploaded or rejected in `GetUnsentAsync`,
   including claimed edits, edits held for retry and unresolved conflicts. This
   call does not claim anything.
+- Replace the local identifier of an added feature with the one in the edit
+  response, in the feature store and in every later edit, in `MarkUploadedAsync`.
+  The engine does the same for the later edits it has already claimed. It does not
+  change attributes, so keep local identifiers out of `Attributes`.
 - Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
   unchanged in `MarkPendingAsync`.
 - Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host

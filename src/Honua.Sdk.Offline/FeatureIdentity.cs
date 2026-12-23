@@ -23,6 +23,9 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
         return Create(edit.SourceId, edit.Source.TypeName, ids);
     }
 
+    public static HashSet<FeatureIdentity> Of(OfflineChangeJournalEntry edit, string? id, long? objectId)
+        => Create(edit.SourceId, edit.Source.TypeName, [id, FormatObjectId(objectId)]);
+
     public static HashSet<FeatureIdentity> Of(OfflineSourceDescriptor source, FeatureRecord feature, string? objectIdField)
     {
         var objectId = objectIdField is not null && feature.Attributes.TryGetValue(objectIdField, out var value)
