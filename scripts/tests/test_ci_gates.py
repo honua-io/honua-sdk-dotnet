@@ -211,6 +211,49 @@ class PinFollowTests(unittest.TestCase):
         self.assertNotIn("GITHUB_TOKEN", json.dumps(self.JOB))
 
 
+class CloseExternalPullRequestsTests(unittest.TestCase):
+    WORKFLOW = load("close-external-prs.yml")
+
+    def test_it_uses_events_that_can_start_it(self) -> None:
+        # GitHub refuses to start pull_request_target workflows of a public repository.
+        self.assertEqual({"schedule", "workflow_dispatch"}, set(self.WORKFLOW["on"]))
+
+    def test_it_closes_only_pull_requests_from_outside(self) -> None:
+        def pull(number: int, association: str, head: str | None, user: str = "User") -> dict:
+            return {"number": number, "author_association": association, "user": {"type": user},
+                    "head": {"repo": head and {"full_name": head}}}
+
+        self.assertEqual([2, 3, 4], self.closed([
+            pull(1, "MEMBER", "honua-io/sdk"),
+            pull(2, "NONE", "outsider/sdk"),
+            pull(3, "CONTRIBUTOR", "outsider/sdk"),
+            pull(4, "NONE", None),
+            pull(5, "CONTRIBUTOR", "honua-io/sdk"),
+            pull(6, "COLLABORATOR", "collaborator/sdk"),
+            pull(7, "CONTRIBUTOR", "automation/sdk", user="Bot"),
+        ]))
+        self.assertEqual([], self.closed([]))
+
+    def closed(self, pulls: list[dict]) -> list[int]:
+        step = self.WORKFLOW["jobs"]["close"]["steps"][0]
+        with tempfile.TemporaryDirectory() as directory:
+            calls, gh = Path(directory) / "calls", Path(directory) / "gh"
+            gh.write_text(
+                "#!/usr/bin/env bash\n"
+                "if [[ \"$1\" == api ]]; then printf '%s' \"$PULLS\"; else echo \"$2 $3\" >> \"$CALLS\"; fi\n",
+                encoding="utf-8")
+            gh.chmod(0o755)
+            calls.touch()
+            subprocess.run(
+                ["bash", "-eo", "pipefail", "-c", step["run"]], check=True, capture_output=True,
+                env={"PATH": f"{directory}:/usr/bin:/bin", "REPO": "honua-io/sdk",
+                     "PULLS": json.dumps(pulls), "CALLS": str(calls)})
+            lines = calls.read_text(encoding="utf-8").splitlines()
+        numbers = [int(line.removeprefix("close ")) for line in lines if line.startswith("close ")]
+        self.assertEqual([f"{verb} {number}" for number in numbers for verb in ("comment", "close")], lines)
+        return numbers
+
+
 class RunTestsScriptTests(unittest.TestCase):
     def run_with(self, executed: int, exit_code: int) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as directory:
