@@ -34,20 +34,21 @@ public sealed class HonuaStacClient : IHonuaStacClient
         "Proxy-Authorization",
     };
 
-    private readonly HttpClient _http;
+    private readonly HonuaRestTransport _rest;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaStacClient"/> class.
     /// </summary>
     public HonuaStacClient(HttpClient httpClient)
     {
-        _http = httpClient;
+        _rest = new HonuaRestTransport(
+            httpClient, static (response, body) => HttpProblemResponse.EnsureSuccess(response, body, "STAC request failed"));
     }
 
     /// <inheritdoc />
     public async Task<StacLandingPage> GetLandingPageAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync(BasePath, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(BasePath, cancellationToken).ConfigureAwait(false);
         return HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacLandingPage, "STAC landing page");
     }
 
@@ -58,7 +59,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
     /// <inheritdoc />
     public async Task<IReadOnlyList<StacCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath}/collections", cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync($"{BasePath}/collections", cancellationToken).ConfigureAwait(false);
         var response = HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacCollectionsResponse, "STAC collections");
         return response.Collections?.AsReadOnly() ?? (IReadOnlyList<StacCollection>)[];
     }
@@ -69,7 +70,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}";
 
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         return HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacCollection, "STAC collection");
     }
 
@@ -80,10 +81,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
-
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return DeserializeItemCollection(body, "Failed to deserialize STAC items response.");
+        return (await ReadItemsPageAsync(collectionId, query, cancellationToken).ConfigureAwait(false)).Items;
     }
 
     /// <inheritdoc />
@@ -96,7 +94,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(itemId, nameof(itemId))}";
 
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         return HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacItem, "STAC item detail");
     }
 
@@ -105,16 +103,8 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchQuery? query = null,
         CancellationToken cancellationToken = default)
     {
-        // `intersects` is only valid on POST /search per the STAC API spec; a conformant server
-        // may ignore it on a GET and silently return unfiltered results. Route such searches to
-        // the POST path so the geometry filter is actually honored.
-        if (query?.Intersects is not null)
-        {
-            return await PostSearchAsync(ToSearchRequest(query), cancellationToken).ConfigureAwait(false);
-        }
-
-        var body = await GetStringAsync($"{BasePath}/search{BuildQueryString(query)}", cancellationToken).ConfigureAwait(false);
-        return DeserializeItemCollection(body, "Failed to deserialize STAC search response.");
+        using var request = CreateSearchRequest(query);
+        return (await ReadPageAsync(request, cancellationToken).ConfigureAwait(false)).Items;
     }
 
     private static StacSearchRequest ToSearchRequest(StacSearchQuery query)
@@ -155,9 +145,8 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchRequest? request,
         CancellationToken cancellationToken = default)
     {
-        var body = await PostJsonStringAsync($"{BasePath}/search", request ?? new StacSearchRequest(), cancellationToken)
-            .ConfigureAwait(false);
-        return DeserializeItemCollection(body, "Failed to deserialize STAC search response.");
+        using var search = CreateSearchPost(request);
+        return (await ReadPageAsync(search, cancellationToken).ConfigureAwait(false)).Items;
     }
 
     /// <inheritdoc />
@@ -168,10 +157,10 @@ public sealed class HonuaStacClient : IHonuaStacClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
 
-        var page = await GetItemsAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
+        var (page, address) = await ReadItemsPageAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
         yield return page;
 
-        var visitedHrefs = new HashSet<string>(StringComparer.Ordinal);
+        var visitedPages = new HashSet<Uri>();
         var pageCount = 0;
         while (pageCount < MaxAutoPages)
         {
@@ -181,13 +170,13 @@ public sealed class HonuaStacClient : IHonuaStacClient
                 yield break;
             }
 
-            if (!visitedHrefs.Add(nextLink.Href))
+            var nextPage = _rest.FollowLink(address, nextLink.Href);
+            if (!visitedPages.Add(nextPage))
             {
                 yield break;
             }
 
-            var body = await GetNextPageStringAsync(nextLink, cancellationToken).ConfigureAwait(false);
-            page = DeserializeItemCollection(body, "Failed to deserialize paged STAC items response.");
+            (page, address) = await ReadPageAsync(nextPage, cancellationToken).ConfigureAwait(false);
 
             pageCount++;
 
@@ -195,7 +184,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
             // server may emit an empty intermediate page that still advertises a rel=next
             // link, and stopping here would silently drop the remaining items. Continuation
             // is governed solely by the next link (its absence ends paging at the top of the
-            // loop), the visited-href set, and the MaxAutoPages guard. This matches the OGC
+            // loop), the visited-page set, and the MaxAutoPages guard. This matches the OGC
             // Features client, which evaluates the continuation signal before its empty-page
             // check.
             if (page.Features is not (null or { Count: 0 }))
@@ -214,7 +203,8 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchQuery? query = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var page = await SearchAsync(query, cancellationToken).ConfigureAwait(false);
+        using var request = CreateSearchRequest(query);
+        var page = await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
         var original = query is null ? new StacSearchRequest() : ToSearchRequest(query);
         await foreach (var result in ReadSearchPagesAsync(page, original, cancellationToken).ConfigureAwait(false))
         {
@@ -228,7 +218,8 @@ public sealed class HonuaStacClient : IHonuaStacClient
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var original = request ?? new StacSearchRequest();
-        var page = await PostSearchAsync(original, cancellationToken).ConfigureAwait(false);
+        using var search = CreateSearchPost(original);
+        var page = await ReadPageAsync(search, cancellationToken).ConfigureAwait(false);
         await foreach (var result in ReadSearchPagesAsync(page, original, cancellationToken).ConfigureAwait(false))
         {
             yield return result;
@@ -236,14 +227,15 @@ public sealed class HonuaStacClient : IHonuaStacClient
     }
 
     private async IAsyncEnumerable<StacItemCollection> ReadSearchPagesAsync(
-        StacItemCollection page,
+        StacPage firstPage,
         StacSearchRequest original,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var requestBody = JsonSerializer.SerializeToElement(original, StacJsonContext.Default.StacSearchRequest);
+        var (page, address) = firstPage;
         yield return page;
 
-        var visitedHrefs = new HashSet<string>(StringComparer.Ordinal);
+        var visitedLinks = new HashSet<string>(StringComparer.Ordinal);
         var pageCount = 0;
         while (pageCount < MaxAutoPages)
         {
@@ -257,15 +249,14 @@ public sealed class HonuaStacClient : IHonuaStacClient
             JsonElement? mergedBody = isPost
                 ? ResolvePostNextLinkBody(nextLink, requestBody)
                 : null;
-            var visitedKey = BuildVisitedLinkKey(isPost ? "POST" : "GET", nextLink.Href, mergedBody);
-
-            if (!visitedHrefs.Add(visitedKey))
+            var nextPage = _rest.FollowLink(address, nextLink.Href);
+            if (!visitedLinks.Add(BuildVisitedLinkKey(isPost ? "POST" : "GET", nextPage.AbsoluteUri, mergedBody)))
             {
                 yield break;
             }
 
-            var body = await FollowNextLinkAsync(nextLink, mergedBody, cancellationToken).ConfigureAwait(false);
-            page = DeserializeItemCollection(body, "Failed to deserialize paged STAC search response.");
+            using var request = CreateNextRequest(nextPage, nextLink, mergedBody);
+            (page, address) = await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
 
             pageCount++;
 
@@ -287,8 +278,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(ItemsPath(collectionId, query), cancellationToken).ConfigureAwait(false);
         return HonuaResponseReader.Default.ReadDocument(body, "STAC response");
     }
 
@@ -301,7 +291,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(itemId, nameof(itemId))}";
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         return HonuaResponseReader.Default.ReadDocument(body, "STAC response");
     }
 
@@ -310,16 +300,8 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchQuery? query = null,
         CancellationToken cancellationToken = default)
     {
-        // `intersects` is only valid on POST /search per the STAC API spec; a conformant server
-        // may ignore it on a GET and silently return unfiltered results. Route such searches to
-        // the POST path so the geometry filter is actually honored (mirrors SearchAsync).
-        if (query?.Intersects is not null)
-        {
-            return await PostSearchJsonAsync(ToSearchRequest(query), cancellationToken).ConfigureAwait(false);
-        }
-
-        var body = await GetStringAsync($"{BasePath}/search{BuildQueryString(query)}", cancellationToken).ConfigureAwait(false);
-        return HonuaResponseReader.Default.ReadDocument(body, "STAC response");
+        using var request = CreateSearchRequest(query);
+        return await ReadJsonAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -327,9 +309,8 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchRequest? request,
         CancellationToken cancellationToken = default)
     {
-        var body = await PostJsonStringAsync($"{BasePath}/search", request ?? new StacSearchRequest(), cancellationToken)
-            .ConfigureAwait(false);
-        return HonuaResponseReader.Default.ReadDocument(body, "STAC response");
+        using var search = CreateSearchPost(request);
+        return await ReadJsonAsync(search, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -339,8 +320,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
-        return await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        return await _rest.GetAsync(ItemsPath(collectionId, query), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -348,101 +328,71 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchQuery? query = null,
         CancellationToken cancellationToken = default)
     {
-        // `intersects` is only valid on POST /search per the STAC API spec; a conformant server
-        // may ignore it on a GET and silently return unfiltered results. Route such searches to
-        // the POST path so the geometry filter is actually honored (mirrors SearchAsync).
-        if (query?.Intersects is not null)
+        using var request = CreateSearchRequest(query);
+        return await _rest.SendAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<StacPage> ReadItemsPageAsync(string collectionId, StacItemsQuery? query, CancellationToken cancellationToken) =>
+        ReadPageAsync(new Uri(ItemsPath(collectionId, query), UriKind.Relative), cancellationToken);
+
+    private async Task<StacPage> ReadPageAsync(Uri address, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        return await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<StacPage> ReadPageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var document = await _rest.SendForDocumentAsync(request, cancellationToken).ConfigureAwait(false);
+        var items = HonuaResponseReader.Default.Read(document.Body, StacJsonContext.Default.StacItemCollection, "STAC items response");
+        return new StacPage(items, document.Address);
+    }
+
+    private async Task<JsonDocument> ReadJsonAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var document = await _rest.SendForDocumentAsync(request, cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.ReadDocument(document.Body, "STAC response");
+    }
+
+    private static string ItemsPath(string collectionId, StacItemsQuery? query) =>
+        $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
+
+    // A GET search may ignore the intersects filter and return every item, so that filter is sent with POST.
+    private static HttpRequestMessage CreateSearchRequest(StacSearchQuery? query) => query?.Intersects is null
+        ? new HttpRequestMessage(HttpMethod.Get, new Uri($"{BasePath}/search{BuildQueryString(query)}", UriKind.Relative))
+        : CreateSearchPost(ToSearchRequest(query));
+
+    private static HttpRequestMessage CreateSearchPost(StacSearchRequest? search) => CreatePost(
+        new Uri($"{BasePath}/search", UriKind.Relative),
+        JsonSerializer.SerializeToUtf8Bytes(search ?? new StacSearchRequest(), StacJsonContext.Default.StacSearchRequest));
+
+    private static HttpRequestMessage CreateNextRequest(Uri nextPage, StacLink nextLink, JsonElement? mergedBody)
+    {
+        if (mergedBody is not { } body)
         {
-            return await PostSearchRawAsync(ToSearchRequest(query), cancellationToken).ConfigureAwait(false);
+            return new HttpRequestMessage(HttpMethod.Get, nextPage);
         }
 
-        return await _http.GetAsync(CreateRequestUri($"{BasePath}/search{BuildQueryString(query)}"), cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private async Task<HttpResponseMessage> PostSearchRawAsync(
-        StacSearchRequest request,
-        CancellationToken cancellationToken)
-    {
-        var body = JsonSerializer.SerializeToUtf8Bytes(request, StacJsonContext.Default.StacSearchRequest);
-        using var content = new ByteArrayContent(body);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        return await _http.PostReadAsync(CreateRequestUri($"{BasePath}/search"), content, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
-    {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        HttpProblemResponse.EnsureSuccess(response, body, "STAC request failed");
-        return body;
-    }
-
-    private async Task<string> PostJsonStringAsync(string url, StacSearchRequest request, CancellationToken cancellationToken)
-    {
-        var body = JsonSerializer.SerializeToUtf8Bytes(request, StacJsonContext.Default.StacSearchRequest);
-        using var content = new ByteArrayContent(body);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        using var response = await _http.PostReadAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
-        var responseBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        HttpProblemResponse.EnsureSuccess(response, responseBody, "STAC request failed");
-        return responseBody;
-    }
-
-    private async Task<string> GetNextPageStringAsync(StacLink nextLink, CancellationToken cancellationToken)
-    {
-        NextLinkOriginValidator.EnsureSameOrigin(nextLink.Href, _http.BaseAddress);
-        return await GetStringAsync(nextLink.Href, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Follows a STAC pagination link, honoring its advertised HTTP method, headers, and body.
-    /// When the link advertises <c>method:POST</c> the continuation body (typically carrying the
-    /// continuation token) is merged onto the original search request body and re-POSTed; otherwise
-    /// the href is fetched with a plain GET (current behavior).
-    /// </summary>
-    private async Task<string> FollowNextLinkAsync(
-        StacLink nextLink,
-        JsonElement? mergedBody,
-        CancellationToken cancellationToken)
-    {
-        NextLinkOriginValidator.EnsureSameOrigin(nextLink.Href, _http.BaseAddress);
-
-        if (!mergedBody.HasValue)
+        var request = CreatePost(nextPage, JsonSerializer.SerializeToUtf8Bytes(body, StacJsonContext.Default.JsonElement));
+        var allowedHeaders = nextLink.Headers?.Where(
+            static header => !string.IsNullOrWhiteSpace(header.Key) && !RestrictedNextLinkHeaders.Contains(header.Key.Trim()));
+        foreach (var (name, value) in allowedHeaders ?? [])
         {
-            return await GetStringAsync(nextLink.Href, cancellationToken).ConfigureAwait(false);
+            request.Headers.TryAddWithoutValidation(name, value);
         }
 
-        var payload = JsonSerializer.SerializeToUtf8Bytes(mergedBody.Value, StacJsonContext.Default.JsonElement);
-        using var content = new ByteArrayContent(payload);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-
-        using var requestMessage = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(nextLink.Href))
-        {
-            Content = content,
-        };
-        requestMessage.MarkRead();
-
-        if (nextLink.Headers is not null)
-        {
-            foreach (var header in nextLink.Headers)
-            {
-                if (string.IsNullOrWhiteSpace(header.Key) ||
-                    RestrictedNextLinkHeaders.Contains(header.Key.Trim()))
-                {
-                    continue;
-                }
-
-                requestMessage.Headers.TryAddWithoutValidation(header.Key, header.Value);
-            }
-        }
-
-        using var response = await _http.SendAsync(requestMessage, cancellationToken).ConfigureAwait(false);
-        var responseBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        HttpProblemResponse.EnsureSuccess(response, responseBody, "STAC request failed");
-        return responseBody;
+        return request;
     }
+
+    private static HttpRequestMessage CreatePost(Uri address, byte[] json)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = new ByteArrayContent(json) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        request.MarkRead();
+        return request;
+    }
+
+    private sealed record StacPage(StacItemCollection Items, Uri Address);
 
     private static JsonElement ResolvePostNextLinkBody(StacLink nextLink, JsonElement originalBody)
     {
@@ -507,9 +457,6 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
         return JsonSerializer.Deserialize(buffer.ToArray(), StacJsonContext.Default.JsonElement);
     }
-
-    private static StacItemCollection DeserializeItemCollection(string body, string errorMessage)
-        => HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacItemCollection, errorMessage);
 
     private static StacLink? FindNextLink(StacItemCollection page)
         => page.Links?.FirstOrDefault(static link =>
@@ -665,6 +612,4 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
         return parts.Count > 0 ? string.Join(",", parts) : null;
     }
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 }

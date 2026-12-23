@@ -5,6 +5,7 @@ using System.Reflection;
 using Honua.Sdk.Catalogs.Records;
 using Honua.Sdk.Catalogs.Records.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Catalogs.RecordsTests;
 
@@ -33,7 +34,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<HonuaOgcRecordsClient>();
 
-        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, ClientInternals.HttpClientOf(client).Timeout);
     }
 
     [Fact]
@@ -61,14 +62,5 @@ public sealed class ClientOptionsTests
             services.AddHonuaOgcRecords(options => { options.BaseAddress = new Uri("https://localhost:5001"); options.Timeout = TimeSpan.FromMilliseconds(10); }));
 
         Assert.Contains("timeout", ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static HttpClient GetHttpClient(HonuaOgcRecordsClient client)
-    {
-        var field = typeof(HonuaOgcRecordsClient).GetField("_http", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-
-        var value = field!.GetValue(client);
-        return Assert.IsType<HttpClient>(value);
     }
 }
