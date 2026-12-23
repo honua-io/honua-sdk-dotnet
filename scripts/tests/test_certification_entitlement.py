@@ -132,7 +132,7 @@ class GeneratorEntitlementTests(unittest.TestCase):
                          image_source_revision="b" * 40, server_image="ghcr.io/honua-io/honua-server@sha256:" + "c" * 64,
                          release_cut="2026-10-01T00:00:00Z", sdk_package_id="Honua.Sdk",
                          sdk_package_digest="sha256:" + "f" * 64, candidate_cut="2026-01-01T00:00:00Z", fixture_revision="sha256:" + "d" * 64,
-                         seed_revision="b" * 40, evidence_uri="https://example.test/run/1", allow_nonpass=True,
+                         seed_revision="b" * 40, evidence_uri="https://example.test/run/1",
                          entitlement_observation=obs_path, **Base._request_context())
         helper = Base()
         return args, Base._write_evidence(helper, args, copy.deepcopy(self.DOCUMENT))
@@ -197,7 +197,7 @@ class GeneratorEntitlementTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             args, code = self._run(Path(directory), "release", self._signed(), outcome="Failed")
             observed = json.loads(args.evidence.read_text())["observations"][0]
-            self.assertEqual(0, code)  # allow_nonpass
+            self.assertEqual(1, code)
             self.assertEqual("fail", observed["result"])
             self.assertNotIn("entitlement", observed["evidence_receipt"])
 

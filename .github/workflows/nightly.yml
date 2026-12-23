@@ -1,0 +1,66 @@
+name: Nightly Live Suite
+
+# Runs the live suite from the source on trunk, against the pinned server and against the
+# newest one. The pinned result decides whether packages can be published and, after a day,
+# whether other pull requests can merge: see docs/release.md. The newest result is an early
+# warning about the pins.
+
+on:
+  schedule:
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  pinned:
+    name: Pinned server
+    uses: ./.github/workflows/conformance.yml
+    with:
+      mode: pinned
+
+  newest:
+    name: Newest server
+    uses: ./.github/workflows/conformance.yml
+    with:
+      mode: moving
+
+  report:
+    name: Nightly Report
+    needs: [pinned, newest]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      PINNED_RESULT: ${{ needs.pinned.result }}
+      PINNED_EVIDENCE: ${{ needs.pinned.outputs.evidence }}
+      NEWEST_RESULT: ${{ needs.newest.result }}
+      NEWEST_EVIDENCE: ${{ needs.newest.outputs.evidence }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Write the nightly evidence
+        run: |
+          python3 scripts/ci/nightly_report.py write --directory nightly-evidence
+          cat nightly-evidence/report.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Open, update or close the nightly issue
+        if: ${{ github.ref == 'refs/heads/trunk' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/nightly_report.py publish --directory nightly-evidence
+
+      - name: Upload nightly evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: nightly-evidence/
+          if-no-files-found: error
+          retention-days: 90

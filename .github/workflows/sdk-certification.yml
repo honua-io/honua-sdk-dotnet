@@ -2,12 +2,8 @@ name: .NET SDK Protocol Certification
 run-name: ${{ inputs.nightly_dispatch_id && format('.NET SDK Protocol Certification [{0}]', inputs.nightly_dispatch_id) || '.NET SDK Protocol Certification' }}
 
 on:
-  # The published package is certified when its pin moves and on dispatch. Pull requests
-  # test the current source in conformance.yml.
-  pull_request:
-    branches: [trunk]
-    paths:
-      - "certification/candidate-pins.json"
+  # The published package is certified only when the release process dispatches it. Pull requests and the
+  # nightly run test the current source.
   workflow_dispatch:
     inputs:
       tier:
@@ -89,27 +85,17 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Resolve certification tier
         id: tier
         env:
-          EVENT_NAME: ${{ github.event_name }}
           INPUT_TIER: ${{ inputs.tier }}
         shell: bash
         run: |
           set -euo pipefail
           # A later pin failure skips the identity step. Resolve the tier here so evidence still receives it.
-          case "${EVENT_NAME}" in
-            pull_request) tier=pr ;;
-            workflow_dispatch)
-              tier="${INPUT_TIER}"
-              [[ -n "${tier}" ]] || { echo '::error::workflow_dispatch tier input is empty.'; exit 1; }
-              ;;
-            *) tier=pr ;;
-          esac
-          echo "tier=${tier}" >> "${GITHUB_OUTPUT}"
+          [[ -n "${INPUT_TIER}" ]] || { echo '::error::workflow_dispatch tier input is empty.'; exit 1; }
+          echo "tier=${INPUT_TIER}" >> "${GITHUB_OUTPUT}"
 
       - name: Require the nightly dispatch contract
         id: dispatch
@@ -207,21 +193,8 @@ jobs:
       - name: Verify candidate pins against nuget.org and honua-release
         if: ${{ inputs.nightly_dispatch_id == '' }}
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Pull requests check only a pin advance, so external drift does not fail unrelated ones.
-          if [[ "${EVENT_NAME}" == pull_request ]]; then
-            git fetch --no-tags --depth=1 origin "${BASE_REF}"
-            if git diff --quiet FETCH_HEAD HEAD -- certification/candidate-pins.json; then
-              echo "certification/candidate-pins.json is unchanged from ${BASE_REF}."
-              exit 0
-            fi
-          fi
-          python3 scripts/prepare-installed-package-certification.py --pins certification/candidate-pins.json --check
+        run: python3 scripts/prepare-installed-package-certification.py --pins certification/candidate-pins.json --check
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -401,7 +374,6 @@ jobs:
         if: always()
         env:
           TIER: ${{ steps.tier.outputs.tier }}
-          EVENT_NAME: ${{ github.event_name }}
           INPUT_TIER: ${{ inputs.tier }}
           SERVER_IMAGE: ${{ steps.identity.outputs.image }}
           SERVER_SOURCE_SHA: ${{ steps.identity.outputs.source-sha }}
@@ -415,7 +387,7 @@ jobs:
           RELEASE_CUT: ${{ steps.identity.outputs.release-cut }}
           STARTED_AT: ${{ steps.identity.outputs.started-at }}
           ENTITLEMENT_OBSERVATION: artifacts/evidence/entitlement-observation.json
-          SDK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          SDK_COMMIT: ${{ github.sha }}
           # honua-release nightly correlation: with GITHUB_RUN_ID/RUN_ATTEMPT/REPOSITORY/WORKFLOW_REF
           # the generator records identity.producer_run in every executed receipt (RECEIPT-V2.md).
           HONUA_NIGHTLY_DISPATCH_ID: ${{ inputs.nightly_dispatch_id || '' }}
@@ -424,14 +396,7 @@ jobs:
           HONUA_PROTOCOL_GRPC_BASE_URL: "http://localhost:8081"
         run: |
           set -euo pipefail
-          tier="${TIER}"
-          if [[ -z "${tier}" ]]; then
-            case "${EVENT_NAME}" in
-              pull_request) tier=pr ;;
-              workflow_dispatch) tier="${INPUT_TIER:-nightly}" ;;
-              *) tier=pr ;;
-            esac
-          fi
+          tier="${TIER:-${INPUT_TIER:-nightly}}"
           [[ "${tier}" == pr || "${tier}" == nightly || "${tier}" == release ]] || {
             echo "::error::Certification tier must be pr, nightly, or release."
             exit 1
@@ -475,7 +440,6 @@ jobs:
             --service-id "${HONUA_PROTOCOL_SERVICE_NAME}" \
             --layer-id "${HONUA_PROTOCOL_LAYER_ID}" \
             --collection-id "${HONUA_PROTOCOL_OGC_COLLECTION_ID}" \
-            --allow-nonpass \
             ${ENTITLEMENT_OBSERVATION:+--entitlement-observation "${ENTITLEMENT_OBSERVATION}"} \
             ${RELEASE_CUT:+--release-cut "${RELEASE_CUT}"}
 

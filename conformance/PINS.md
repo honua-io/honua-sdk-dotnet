@@ -67,11 +67,12 @@ See `HONUA_CONFORMANCE_KNOWN_GAPS` in
 
 ## Moving canary and promotion
 
-The weekly scheduled run of `.github/workflows/conformance.yml` leaves these
-deterministic pins untouched and tests the newest published fixture asset plus
-the current official `honua-server:nightly` image. Its evidence artifact records
-both the values in this file and the moving candidates. A drift verdict creates
-or updates a single drift issue with schema, live and protocol outcomes.
+`.github/workflows/nightly.yml` runs the suite twice: against these pins, and
+against the newest published fixture asset plus the current official
+`honua-server:nightly` image. The second run is the moving canary. The evidence
+artifact records both sets of values. A failure of either run creates or updates
+one issue. See [Merge and publication gates](../docs/release.md#merge-and-publication-gates)
+for what a failure against these pins blocks.
 
 ### Where the drift signal goes (#300)
 
@@ -83,20 +84,19 @@ exists — a true-positive early warning is the canary working correctly.
 A scheduled workflow run always has `trunk` HEAD as its head SHA, so GitHub
 attaches its job check-runs to that commit; that cannot be turned off. What the
 canary no longer does is let those check-runs carry a **failure** conclusion:
-every step of the scheduled `conformance` job is non-fatal, and the
+every step of the canary's `conformance` job is non-fatal, and the
 `Enforce conformance outcomes` step publishes a `verdict` output (`clean` /
-`drift`) and exits 0. Pull requests and trunk pushes are unchanged — there the
-same step still fails the job on any non-success surface, because those runs
-*are* the commit's build verdict.
+`drift`) and exits 0. Pull requests, trunk pushes and the nightly run against
+the pins are unchanged — there the same step still fails the job on any
+non-success surface, because those runs *are* a verdict on the commit.
 
 The drift signal therefore travels entirely through:
 
-- the **`Moving compatibility canary drift detected`** issue, created/updated by
-  the `Moving Canary Evidence and Alert` job — now keyed off the `verdict`
-  output rather than the conformance job's result, so making the job green does
-  not silence the alert;
-- the **`compatibility-canary-evidence`** artifact (90-day retention), which
-  records the verdict, the failing surfaces, and both pin tables;
+- the **`Nightly live suite is failing`** issue, created or updated by the
+  `Nightly Report` job from the `verdict` output rather than the conformance
+  job's result, so making the job green does not silence the alert;
+- the **`nightly-evidence`** artifact (90-day retention), which records the
+  verdict, the failing surfaces, and the pins of both runs;
 - the run's step summary.
 
 The alert job itself is still allowed to fail. That is deliberate: a broken
