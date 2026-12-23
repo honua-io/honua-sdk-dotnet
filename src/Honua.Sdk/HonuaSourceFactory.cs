@@ -3,12 +3,24 @@
 
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.Grpc;
+using Honua.Sdk.OgcFeatures;
+using Honua.Sdk.OgcFeatures.Wfs;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk;
 
 internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHonuaSourceFactory
 {
+    private static readonly Dictionary<string, (string ClientKey, string Path)> Endpoints = new(StringComparer.Ordinal)
+    {
+        [FeatureProtocolIds.Grpc] = (nameof(IHonuaGrpcClient), string.Empty),
+        [FeatureProtocolIds.GeoServicesFeatureService] = (nameof(IHonuaFeatureServerClient), "rest/services/"),
+        [FeatureProtocolIds.OgcFeatures] = (nameof(IHonuaOgcFeaturesClient), "ogc/features/"),
+        [FeatureProtocolIds.Wfs] = (nameof(IHonuaWfsClient), "wfs"),
+    };
+
     private readonly IServiceProvider _serviceProvider =
         serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
 
@@ -52,8 +64,36 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
     public IHonuaSource FromDescriptor(SourceDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
+        EnsureServedByConfiguredAddress(descriptor);
         return CreateSource(descriptor, preResolvedQueryClient: null);
     }
+
+    private void EnsureServedByConfiguredAddress(SourceDescriptor descriptor)
+    {
+        if (!Uri.TryCreate(descriptor.Locator.Url, UriKind.Absolute, out var sourceUrl)
+            || (sourceUrl.Scheme != Uri.UriSchemeHttp && sourceUrl.Scheme != Uri.UriSchemeHttps)
+            || !Endpoints.TryGetValue(descriptor.CanonicalProtocol, out var endpoint)
+            || ConfiguredAddress(endpoint.ClientKey) is not { } configuredAddress)
+        {
+            return;
+        }
+
+        var root = configuredAddress.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        if (!IsUnder($"{root}/{endpoint.Path}", sourceUrl))
+        {
+            throw new HonuaConfigurationException(
+                $"Source '{descriptor.Id}' is at '{sourceUrl.GetLeftPart(UriPartial.Path)}', but the {descriptor.CanonicalProtocol} client " +
+                $"is configured for '{root}'. Configure a client with the base address of that server to open the source.");
+        }
+    }
+
+    private static bool IsUnder(string endpointUrl, Uri sourceUrl)
+        => $"{sourceUrl.GetLeftPart(UriPartial.Path).TrimEnd('/')}/".StartsWith(endpointUrl, StringComparison.OrdinalIgnoreCase);
+
+    private Uri? ConfiguredAddress(string clientKey)
+        => _serviceProvider.GetServices<HonuaClientOrigin>()
+            .LastOrDefault(origin => origin.ClientKey == clientKey)?
+            .ResolveBaseAddress(_serviceProvider);
 
     private HonuaSource CreateSource(SourceDescriptor descriptor, IHonuaFeatureQueryClient? preResolvedQueryClient)
     {

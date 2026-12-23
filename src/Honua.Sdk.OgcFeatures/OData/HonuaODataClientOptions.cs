@@ -14,7 +14,7 @@ public sealed class HonuaODataClientOptions : HonuaAuthenticatedClientOptionsBas
     /// <summary>Default OData service root path prefix (<c>/odata</c>).</summary>
     public const string DefaultBasePath = "/odata";
 
-    /// <summary>Route path prefix for the OData v4 service root.</summary>
+    /// <summary>Path of the OData v4 service root below the path of the base address.</summary>
     public string BasePath { get; set; } = DefaultBasePath;
 
     /// <summary>Maximum allowed response size in bytes.</summary>

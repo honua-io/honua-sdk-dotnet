@@ -10,7 +10,7 @@ namespace Honua.Sdk.Abstractions.Features;
 /// </summary>
 public sealed record SourceLocator
 {
-    /// <summary>Fully qualified URL to the protocol endpoint, when known.</summary>
+    /// <summary>URL of the protocol endpoint, when known. A source factory opens an absolute URL only below its configured address.</summary>
     public string? Url { get; init; }
 
     /// <summary>Honua service identifier for gRPC and GeoServices FeatureServer providers.</summary>

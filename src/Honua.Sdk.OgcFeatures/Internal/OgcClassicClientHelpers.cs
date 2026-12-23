@@ -32,6 +32,9 @@ internal static class OgcClassicClientHelpers
         return trimmed[0] == '/' ? trimmed : "/" + trimmed;
     }
 
+    internal static string PathOf(Uri? baseAddress)
+        => baseAddress?.AbsolutePath.TrimEnd('/') ?? string.Empty;
+
     internal static void AddQueryParamIfValue(List<string> parts, string rawKey, string? value)
     {
         if (!string.IsNullOrWhiteSpace(value))
