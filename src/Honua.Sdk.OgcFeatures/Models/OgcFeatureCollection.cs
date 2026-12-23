@@ -32,7 +32,7 @@ public sealed class OgcFeatureCollection
     [JsonPropertyName("links")]
     public IReadOnlyList<OgcLink>? Links { get; init; }
 
-    /// <summary>Coordinate reference system of the feature geometry from the <c>Content-Crs</c> header, or null when the server did not state one.</summary>
+    /// <summary>Coordinate reference system of the feature geometry: the <c>Content-Crs</c> header, the GeoJSON default when the default was requested, or null when neither tells.</summary>
     [JsonIgnore]
     public string? Crs { get; internal set; }
 }

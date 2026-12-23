@@ -64,6 +64,22 @@ public sealed class FlatGeobufReaderTests
         Assert.Equal("Indexed Park", set.Features[0].Attributes["name"].GetString());
     }
 
+    [Fact]
+    public async Task Query_ComparesADateTimeColumnAsTimes()
+    {
+        using var file = new MemoryStream();
+        file.Write([0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62, 0x00]);
+        WriteLengthPrefixed(file, BuildFlatGeobufHeaderMessage(indexNodeSize: 0, FlatGeobufColumnType.DateTime));
+        WriteLengthPrefixed(file, BuildFlatGeobufPointFeatureMessage(-122, 37, 1, "2026-01-01T05:00:00+05:00"));
+        WriteLengthPrefixed(file, BuildFlatGeobufPointFeatureMessage(-122, 37, 2, "2026-01-01T01:00:00Z"));
+        file.Position = 0;
+
+        var rows = await VectorPayloadReaders.ReadAsync(
+            file, VectorPayloadFormat.FlatGeobuf, new VectorPayloadReadOptions { Query = new VectorPayloadQuery { OrderBy = "name" } });
+
+        Assert.Equal([1, 2], rows.Features.Select(row => row.Attributes["id"].GetInt32()));
+    }
+
     private static byte[] BuildSyntheticFlatGeobuf()
     {
         using var output = new MemoryStream();
@@ -73,13 +89,14 @@ public sealed class FlatGeobufReaderTests
         return output.ToArray();
     }
 
-    private static byte[] BuildFlatGeobufHeaderMessage(ushort indexNodeSize)
+    private static byte[] BuildFlatGeobufHeaderMessage(
+        ushort indexNodeSize, FlatGeobufColumnType nameType = FlatGeobufColumnType.Utf8String)
     {
         var b = new BackwardFlatBufferBuilder();
         var col0Name = b.CreateString("id");
         var col0 = b.CreateTable(2, [Field.Offset(0, col0Name), Field.Byte(1, (byte)FlatGeobufColumnType.Int32)]);
         var col1Name = b.CreateString("name");
-        var col1 = b.CreateTable(2, [Field.Offset(0, col1Name), Field.Byte(1, (byte)FlatGeobufColumnType.Utf8String)]);
+        var col1 = b.CreateTable(2, [Field.Offset(0, col1Name), Field.Byte(1, (byte)nameType)]);
         var columnsVec = b.CreateOffsetVector([col0, col1]);
 
         var orgStr = b.CreateString("EPSG");

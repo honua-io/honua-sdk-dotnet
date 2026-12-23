@@ -245,14 +245,20 @@ def write_geoparquet(corpus):
 
 
 def write_visits(corpus):
-    """Writes times whose text does not sort like the times, and a column inside a group."""
+    """Writes times whose text does not sort like the times, and columns inside groups, in both page versions."""
     midnight = datetime(2026, 1, 1, tzinfo=timezone.utc)
     seconds = [0.5, 0, 0.25, 0.2, 5 * 3600]
-    write_arrow_geoparquet(corpus, "visits.parquet", {
+    whole_group = pyarrow.struct([pyarrow.field("floor", pyarrow.int32(), nullable=False)])
+    columns = {
         "visit": pyarrow.array(range(1, 6), pyarrow.int32()),
         "seen": pyarrow.array([midnight + timedelta(seconds=value) for value in seconds], pyarrow.timestamp("ms", tz="UTC")),
-        "extent": pyarrow.array([{"xmin": -157.0 - row, "xmax": -156.0 - row} for row in range(5)]),
-    })
+        "extent": pyarrow.array([{"xmin": -157.0}, None, {"xmin": -159.0}, {"xmin": None}, {"xmin": -161.0}]),
+        "place": pyarrow.array([{"floor": 5}, {"floor": 4}, None, {"floor": 2}, {"floor": 1}], whole_group),
+        "entry": pyarrow.array([{"floor": row} for row in range(5)], whole_group),
+    }
+    for page_version in ("1.0", "2.0"):
+        write_arrow_geoparquet(
+            corpus, f"visits-pages-{page_version[0]}.parquet", columns, data_page_version=page_version)
 
 
 def write_page_encodings(corpus):

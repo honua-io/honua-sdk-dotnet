@@ -146,15 +146,22 @@ internal static partial class ParquetThriftFooterParser
                 }
             }
 
-            var path = groups.Enter(name ?? string.Empty, childCount);
+            if (i == 0)
+            {
+                groups.EnterRoot(childCount);
+                continue;
+            }
+
+            var path = groups.Enter(name ?? string.Empty, repetitionType, childCount);
             if (physicalType.HasValue && !string.IsNullOrWhiteSpace(name))
             {
                 columns.Add(new ParquetSchemaColumn
                 {
-                    Name = path,
+                    Name = path.Name,
                     PhysicalType = MapPhysicalTypeName(physicalType.Value),
                     ConvertedType = logicalType ?? MapConvertedTypeName(convertedType),
                     IsOptional = repetitionType == 1,
+                    Path = path,
                 });
             }
         }

@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 
 namespace Honua.Sdk.Geometry.Vector.Internal;
@@ -13,7 +14,7 @@ internal readonly record struct ParquetColumnDecodeContext(
     ParquetSchemaColumn? Schema,
     int MaxBytes)
 {
-    internal bool IsOptional => Schema is { IsOptional: true };
+    internal int MaximumDefinitionLevel => Schema?.Path.MaximumDefinitionLevel ?? 0;
     internal bool IsUtf8 => Schema is not null && string.Equals(Schema.ConvertedType, "UTF8", StringComparison.OrdinalIgnoreCase);
     internal bool IsDate => Schema is not null && string.Equals(Schema.ConvertedType, ParquetThriftFooterParser.DateTypeName, StringComparison.OrdinalIgnoreCase);
     internal ParquetTimestamp? Timestamp => ParquetTimestamp.FromTypeName(Schema?.ConvertedType);
@@ -27,6 +28,12 @@ internal static class ParquetPageDecoder
     {
         var values = new List<object?>(ctx.RowCount);
         var chunk = ctx.Chunk;
+        if (ctx.Schema is { Path.IsRepeated: true })
+        {
+            throw new NotSupportedException(
+                $"Parquet column '{chunk.ColumnName}' holds a list in every row, which the built-in GeoParquet reader cannot read.");
+        }
+
         var startOffset = chunk.DictionaryPageOffset.HasValue && chunk.DictionaryPageOffset.Value < chunk.DataPageOffset
             ? chunk.DictionaryPageOffset.Value
             : chunk.DataPageOffset;
@@ -72,10 +79,10 @@ internal static class ParquetPageDecoder
             input.Header.UncompressedSize,
             input.Context.MaxBytes);
         var span = pageBytes.AsSpan();
-        byte[]? presentFlags = null;
+        bool[]? presentFlags = null;
         var nonNullCount = input.Count;
 
-        if (input.Context.IsOptional)
+        if (input.Context.MaximumDefinitionLevel > 0)
         {
             if (span.Length < 4)
             {
@@ -89,7 +96,7 @@ internal static class ParquetPageDecoder
                 throw new InvalidDataException("Invalid Parquet V1 definition levels length.");
             }
 
-            presentFlags = DecodeDefinitionLevelsBitWidth1(span[..defByteLen], input.Count, out nonNullCount);
+            presentFlags = ReadPresentFlags(span[..defByteLen], input, out nonNullCount);
             span = span[defByteLen..];
         }
 
@@ -105,12 +112,12 @@ internal static class ParquetPageDecoder
             throw new InvalidDataException("Parquet V2 level bytes exceed page size.");
         }
 
-        byte[]? presentFlags = null;
+        bool[]? presentFlags = null;
         var nonNullCount = input.Count;
-        if (input.Context.IsOptional && input.Header.DefLevelsByteLen > 0)
+        if (input.Context.MaximumDefinitionLevel > 0 && input.Header.DefLevelsByteLen > 0)
         {
             var defSlice = pageSlice.Slice(input.Header.RepLevelsByteLen, input.Header.DefLevelsByteLen);
-            presentFlags = DecodeDefinitionLevelsBitWidth1(defSlice, input.Count, out nonNullCount);
+            presentFlags = ReadPresentFlags(defSlice, input, out nonNullCount);
         }
 
         var effectiveCodec = input.Header.IsCompressed
@@ -181,13 +188,13 @@ internal static class ParquetPageDecoder
         }
 
         var runs = data.Slice(sizeof(int), BinaryPrimitives.ReadInt32LittleEndian(data));
-        var (flags, decodedCount) = DecodeSingleBitRuns(runs, count);
+        var (flags, decodedCount) = DecodeRuns(runs, count, bitWidth: 1);
         if (decodedCount < count)
         {
             throw TruncatedBooleans();
         }
 
-        return Array.ConvertAll<byte, object?>(flags, static flag => flag != 0);
+        return Array.ConvertAll<int, object?>(flags, static flag => flag != 0);
     }
 
     private static InvalidDataException TruncatedBooleans() => new("Truncated Parquet run-length booleans.");
@@ -270,96 +277,71 @@ internal static class ParquetPageDecoder
         return result;
     }
 
-    private static byte[] DecodeDefinitionLevelsBitWidth1(ReadOnlySpan<byte> rle, int count, out int nonNullCount)
+    private static bool[] ReadPresentFlags(ReadOnlySpan<byte> definitionLevels, PageDecodeInput input, out int presentCount)
     {
-        var (flags, _) = DecodeSingleBitRuns(rle, count);
-        nonNullCount = flags.Count(static flag => flag != 0);
+        var present = input.Context.MaximumDefinitionLevel;
+        var (levels, _) = DecodeRuns(definitionLevels, input.Count, bitWidth: BitOperations.Log2((uint)present) + 1);
+        var flags = Array.ConvertAll(levels, level => level == present);
+        presentCount = flags.Count(static flag => flag);
         return flags;
-    }
-
-    private static (byte[] Flags, int DecodedCount) DecodeSingleBitRuns(ReadOnlySpan<byte> rle, int count)
-    {
-        var flags = new byte[count];
-        var pos = 0;
-        var outIdx = 0;
-
-        while (outIdx < count && pos < rle.Length)
-        {
-            var header = ReadUnsignedVarint(rle, ref pos);
-            var isRepeatedValue = (header & 1) == 0;
-            if (isRepeatedValue)
-            {
-                if (pos == rle.Length)
-                {
-                    break;
-                }
-
-                var runLength = (int)Math.Min(header >> 1, (uint)(count - outIdx));
-                flags.AsSpan(outIdx, runLength).Fill((byte)(rle[pos++] != 0 ? 1 : 0));
-                outIdx += runLength;
-                continue;
-            }
-
-            var groups = (int)(header >> 1);
-            for (var g = 0; g < groups && pos < rle.Length; g++)
-            {
-                var packed = rle[pos++];
-                for (var bit = 0; bit < 8 && outIdx < count; bit++)
-                {
-                    flags[outIdx++] = (byte)((packed >> bit) & 1);
-                }
-            }
-        }
-
-        return (flags, outIdx);
     }
 
     private static object?[] ReadDictionaryIndices(ReadOnlySpan<byte> data, int count, object?[] dictionary)
     {
+        var result = new object?[count];
         if (data.Length == 0)
         {
-            return new object?[count];
+            return result;
         }
 
         var bitWidth = data[0];
-        var pos = 1;
-        var result = new object?[count];
-        var outIdx = 0;
         if (bitWidth == 0)
         {
             Array.Fill(result, dictionary.Length > 0 ? dictionary[0] : null);
             return result;
         }
 
-        var byteWidth = (bitWidth + 7) / 8;
-        while (outIdx < count && pos < data.Length)
+        var (indices, decodedCount) = DecodeRuns(data[1..], count, bitWidth);
+        for (var i = 0; i < decodedCount; i++)
         {
-            var header = ReadUnsignedVarint(data, ref pos);
-            if ((header & 1) == 0)
-            {
-                var runLen = (int)(header >> 1);
-                var index = ReadLittleEndianIndex(data, ref pos, byteWidth);
-                var val = (uint)index < (uint)dictionary.Length ? dictionary[index] : null;
-                for (var i = 0; i < runLen && outIdx < count; i++)
-                {
-                    result[outIdx++] = val;
-                }
-            }
-            else
-            {
-                var groups = (int)(header >> 1);
-                var totalBytes = ((groups * 8 * bitWidth) + 7) / 8;
-                var bitBuffer = data.Slice(pos, Math.Min(totalBytes, data.Length - pos));
-                pos += bitBuffer.Length;
-                for (var i = 0; i < groups * 8 && outIdx < count; i++)
-                {
-                    var idx = ExtractBitPackedInt(bitBuffer, i * bitWidth, bitWidth);
-                    result[outIdx++] = (uint)idx < (uint)dictionary.Length ? dictionary[idx] : null;
-                }
-            }
+            result[i] = (uint)indices[i] < (uint)dictionary.Length ? dictionary[indices[i]] : null;
         }
 
         return result;
+    }
+
+    private static (int[] Values, int DecodedCount) DecodeRuns(ReadOnlySpan<byte> data, int count, int bitWidth)
+    {
+        var values = new int[count];
+        var pos = 0;
+        var decoded = 0;
+        while (decoded < count && pos < data.Length)
+        {
+            var header = ReadUnsignedVarint(data, ref pos);
+            var isRepeatedValue = (header & 1) == 0;
+            if (isRepeatedValue)
+            {
+                if (pos == data.Length)
+                {
+                    break;
+                }
+
+                var runLength = (int)Math.Min(header >> 1, (uint)(count - decoded));
+                values.AsSpan(decoded, runLength).Fill(ReadLittleEndianIndex(data, ref pos, (bitWidth + 7) / 8));
+                decoded += runLength;
+                continue;
+            }
+
+            var packed = data.Slice(pos, (int)Math.Min((long)(header >> 1) * bitWidth, data.Length - pos));
+            pos += packed.Length;
+            var packedCount = Math.Min(packed.Length * 8L / bitWidth, count - decoded);
+            for (var i = 0; i < packedCount; i++)
+            {
+                values[decoded++] = ExtractBitPackedInt(packed, i * bitWidth, bitWidth);
+            }
+        }
+
+        return (values, decoded);
     }
 
     private static int ReadLittleEndianIndex(ReadOnlySpan<byte> data, ref int pos, int byteWidth)
@@ -408,7 +390,7 @@ internal static class ParquetPageDecoder
         return result;
     }
 
-    private static object?[] ExpandPresenceFlags(byte[]? presenceFlags, object?[] nonNullValues, int count)
+    private static object?[] ExpandPresenceFlags(bool[]? presenceFlags, object?[] nonNullValues, int count)
     {
         if (presenceFlags is null)
         {
@@ -419,7 +401,7 @@ internal static class ParquetPageDecoder
         var srcIdx = 0;
         for (var i = 0; i < count; i++)
         {
-            result[i] = presenceFlags[i] != 0 && srcIdx < nonNullValues.Length ? nonNullValues[srcIdx++] : null;
+            result[i] = presenceFlags[i] && srcIdx < nonNullValues.Length ? nonNullValues[srcIdx++] : null;
         }
 
         return result;

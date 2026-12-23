@@ -162,7 +162,8 @@ Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionab
 `NotSupportedException` naming the codec.
 
 Pages in every standard encoding are read: plain, dictionary, run-length, delta and
-byte-stream-split.
+byte-stream-split. A file with a list column, or with a geometry column that is not WKB,
+throws `NotSupportedException`.
 
 ## Select rows from a file
 

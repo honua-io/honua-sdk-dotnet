@@ -2357,7 +2357,7 @@
       }
     ]
   },
-  "visits.parquet": {
+  "visits-pages-1.parquet": {
     "crs": "EPSG:4326",
     "features": [
       {
@@ -2365,8 +2365,9 @@
         "attributes": {
           "visit": 1,
           "seen": "2026-01-01T00:00:00.5Z",
-          "extent.xmax": -156.0,
-          "extent.xmin": -157.0
+          "extent.xmin": -157.0,
+          "place.floor": 5,
+          "entry.floor": 0
         }
       },
       {
@@ -2374,8 +2375,9 @@
         "attributes": {
           "visit": 2,
           "seen": "2026-01-01T00:00:00Z",
-          "extent.xmax": -157.0,
-          "extent.xmin": -158.0
+          "extent.xmin": null,
+          "place.floor": 4,
+          "entry.floor": 1
         }
       },
       {
@@ -2383,8 +2385,9 @@
         "attributes": {
           "visit": 3,
           "seen": "2026-01-01T00:00:00.25Z",
-          "extent.xmax": -158.0,
-          "extent.xmin": -159.0
+          "extent.xmin": -159.0,
+          "place.floor": null,
+          "entry.floor": 2
         }
       },
       {
@@ -2392,8 +2395,9 @@
         "attributes": {
           "visit": 4,
           "seen": "2026-01-01T00:00:00.2Z",
-          "extent.xmax": -159.0,
-          "extent.xmin": -160.0
+          "extent.xmin": null,
+          "place.floor": 2,
+          "entry.floor": 3
         }
       },
       {
@@ -2401,8 +2405,64 @@
         "attributes": {
           "visit": 5,
           "seen": "2026-01-01T05:00:00Z",
-          "extent.xmax": -160.0,
-          "extent.xmin": -161.0
+          "extent.xmin": -161.0,
+          "place.floor": 1,
+          "entry.floor": 4
+        }
+      }
+    ]
+  },
+  "visits-pages-2.parquet": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "visit": 1,
+          "seen": "2026-01-01T00:00:00.5Z",
+          "extent.xmin": -157.0,
+          "place.floor": 5,
+          "entry.floor": 0
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "visit": 2,
+          "seen": "2026-01-01T00:00:00Z",
+          "extent.xmin": null,
+          "place.floor": 4,
+          "entry.floor": 1
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "visit": 3,
+          "seen": "2026-01-01T00:00:00.25Z",
+          "extent.xmin": -159.0,
+          "place.floor": null,
+          "entry.floor": 2
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "visit": 4,
+          "seen": "2026-01-01T00:00:00.2Z",
+          "extent.xmin": null,
+          "place.floor": 2,
+          "entry.floor": 3
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "visit": 5,
+          "seen": "2026-01-01T05:00:00Z",
+          "extent.xmin": -161.0,
+          "place.floor": 1,
+          "entry.floor": 4
         }
       }
     ]

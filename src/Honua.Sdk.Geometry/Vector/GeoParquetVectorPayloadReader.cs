@@ -47,6 +47,12 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
             geo.Columns.TryGetValue(primaryColumnName, out primaryColumnMeta);
         }
 
+        if (primaryColumnMeta is { Encoding: { } encoding } && !string.Equals(encoding, "WKB", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new NotSupportedException(
+                $"The geometry column '{primaryColumnName}' has the encoding '{encoding}'. The built-in GeoParquet reader reads WKB.");
+        }
+
         var schemaByName = parsed.Metadata.Columns.ToDictionary(static c => c.Name, StringComparer.Ordinal);
         var srid = primaryColumnMeta?.Srid ?? 4326;
         var wkbReader = new WKBReader(NtsGeometryServices.Instance);

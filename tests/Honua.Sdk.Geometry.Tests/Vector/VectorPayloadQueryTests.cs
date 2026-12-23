@@ -129,21 +129,50 @@ public sealed class VectorPayloadQueryTests
     [InlineData("seen < DATE '2026-01-01'", null, "")]
     [InlineData(null, "seen", "2,4,3,1,5")]
     [InlineData(null, "seen DESC", "5,1,3,4,2")]
-    [InlineData("extent.xmin > -160", "extent.xmin", "3,2,1")]
+    [InlineData("extent.xmin > -160", "extent.xmin", "3,1")]
+    [InlineData("extent.xmin IS NULL", null, "2,4")]
+    [InlineData("place.floor IS NULL OR place.floor = 2", null, "3,4")]
+    [InlineData("entry.floor >= 3", null, "4,5")]
     public async Task GeoParquet_ComparesTimesAndReadsColumnsInsideAGroup(string? where, string? orderBy, string visits)
     {
-        var rows = await ReadFileAsync("visits.parquet", new VectorPayloadQuery { Where = where, OrderBy = orderBy });
+        foreach (var name in new[] { "visits-pages-1.parquet", "visits-pages-2.parquet" })
+        {
+            var rows = await ReadFileAsync(name, new VectorPayloadQuery { Where = where, OrderBy = orderBy });
 
-        Assert.Equal(visits, string.Join(',', rows.Features.Select(row => row.Attributes["visit"].GetInt32())));
+            Assert.Equal(visits, string.Join(',', rows.Features.Select(row => row.Attributes["visit"].GetInt32())));
+        }
     }
 
     [Fact]
     public async Task GeoParquet_ColumnInsideAGroup_IsNotFoundByItsLastNameAlone()
     {
         var error = await Assert.ThrowsAsync<ArgumentException>(
-            () => ReadFileAsync("visits.parquet", new VectorPayloadQuery { Where = "xmin > -158" }));
+            () => ReadFileAsync("visits-pages-1.parquet", new VectorPayloadQuery { Where = "xmin > -158" }));
 
         Assert.Contains("extent.xmin", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("inspected > '2024-02-28T23:59:59Z'", null, "2024-02-29,9999-12-31")]
+    [InlineData("inspected IS NOT NULL", "inspected DESC", "9999-12-31,2024-02-29,1969-12-31,0001-01-01")]
+    public async Task GeoParquet_ComparesDatesAsTimes(string where, string? orderBy, string dates)
+    {
+        var rows = await ReadFileAsync("dates.parquet", new VectorPayloadQuery { Where = where, OrderBy = orderBy });
+
+        Assert.Equal(dates, string.Join(',', rows.Features.Select(row => row.Attributes["inspected"].GetString())));
+    }
+
+    [Fact]
+    public async Task GeoParquet_GeometryThatIsNotWkb_IsRefused()
+    {
+        var file = await File.ReadAllBytesAsync(CorpusFile.Get("dates.parquet").FullPath);
+        var encoding = file.AsSpan().LastIndexOf("\"WKB\""u8);
+        "\"XYZ\""u8.CopyTo(file.AsSpan(encoding));
+
+        var refused = await Assert.ThrowsAsync<NotSupportedException>(
+            () => VectorPayloadReaders.ReadAsync(new MemoryStream(file), VectorPayloadFormat.GeoParquet));
+
+        Assert.Contains("'XYZ'", refused.Message, StringComparison.Ordinal);
     }
 
     [Theory]

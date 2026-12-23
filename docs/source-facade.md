@@ -80,7 +80,7 @@ a long list in several requests and return the rows as one result, with
 `ReturnDistinct`, which need one answer. OGC API Features and WFS have no
 request body for any other long filter: the server refuses it with HTTP 414, and the
 exception says so. The OData client sends a read with a long filter in the body of a
-`$batch` request. Put a long id list in `ODataQueryOptions.ObjectIds`: the server limits
+`$batch` request, and does not retry when only the answer inside the batch asks for it. Put a long id list in `ODataQueryOptions.ObjectIds`: the server limits
 how many values one filter may list, and `QueryPagesAsync` and `GetCountAsync` read such
 a list in several requests.
 
