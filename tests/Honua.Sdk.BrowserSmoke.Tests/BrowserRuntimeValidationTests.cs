@@ -11,9 +11,10 @@ using Xunit;
 
 namespace Honua.Sdk.BrowserSmoke.Tests;
 
+[Trait("Category", "BrowserRuntime")]
 public sealed class BrowserRuntimeValidationTests
 {
-    [BrowserRuntimeFact]
+    [Fact]
     public async Task RuntimeValidation_UsesBrowserHttpClientAndCorsPreflight()
     {
         var appUri = CreateLoopbackUri();

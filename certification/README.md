@@ -128,6 +128,7 @@ fails the run and does not open a pull request. The workflow opens or updates
 one pull request, branch `chore/certification-pin-follow` into `trunk`. It
 does not merge. It does not certify the package either: that needs a
 dispatch. Commits on the branch
-use the repository owner identity. Repository settings do not let
-`GITHUB_TOKEN` create pull requests, so the job opens or edits the pull request
-with the release automation app token (`BOT_APP_ID`), scoped to pull requests.
+use the repository owner identity. A push made with `GITHUB_TOKEN` starts no
+checks, and repository settings do not let it create pull requests, so the job
+pushes the branch and opens or edits the pull request with the release
+automation app token (`BOT_APP_ID`), scoped to contents and pull requests.
