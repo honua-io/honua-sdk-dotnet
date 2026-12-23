@@ -146,11 +146,15 @@ internal static class RestClientCalls
             new AlertRuleTestRequest { Rule = new AlertRuleRequest { ServiceId = "fleet", RuleName = "north", TriggerType = "enter" } }, host.Caller),
         ["BatchGeocode"] = host => host.Client<HonuaGeocodingClient>().BatchGeocodeAsync(["1 Main Street"], cancellationToken: host.Caller),
         ["ConnectionTest"] = host => host.Client<HonuaAdminClient>().TestConnectionAsync("7b0c1b52-6f0e-4d6b-8c35-3b5d5a0c8f11", host.Caller),
+        ["DeployPlan"] = host => host.Client<HonuaAdminClient>().CreateDeployPlanAsync(
+            new CreateDeployPlanRequest { TargetId = "production", DesiredRevision = "2" }, host.Caller),
         ["DraftConnectionTest"] = host => host.Client<HonuaAdminClient>().TestDraftConnectionAsync(
             new CreateSecureConnectionRequest { Name = "gis", Host = "db", DatabaseName = "gis", Username = "reader" }, host.Caller),
         ["EncryptionValidation"] = host => host.Client<HonuaAdminClient>().ValidateEncryptionAsync(host.Caller),
         ["ImageExport"] = host => host.Client<HonuaImageServerClient>().ExportImageAsync(
             new ExportImageRequest { ServiceId = "imagery", BoundingBox = new ImageServerExtent(), Width = 1, Height = 1 }, host.Caller),
+        ["MapExport"] = host => host.Client<HonuaPrintingClient>().ExportMapAsync(
+            new PrintMapRequest { RawMapJson = "{}" }, host.Caller),
         ["MigrationScan"] = host => host.Client<HonuaAdminClient>().ScanMigrationSourceAsync(new MigrationInventoryScanRequest(), cancellationToken: host.Caller),
         ["MigrationScanSet"] = host => host.Client<HonuaAdminClient>().ScanMigrationSourceAsync(new MigrationInventoryScanRequest(), "all", cancellationToken: host.Caller),
         ["OidcProviderTest"] = host => host.Client<HonuaAdminClient>().TestOidcProviderAsync(Guid.Empty, host.Caller),

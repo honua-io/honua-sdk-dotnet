@@ -138,13 +138,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
     /// <inheritdoc />
     public async Task<DeployPlan> CreateDeployPlanAsync(CreateDeployPlanRequest request, CancellationToken cancellationToken = default)
     {
-        var data = await PostRawAsync(
-            $"{ApiPrefix}/deploy/plan",
-            request,
-            HonuaAdminJsonContext.Default.CreateDeployPlanRequest,
-            HonuaAdminJsonContext.Default.DeployPlan,
-            cancellationToken).ConfigureAwait(false);
-        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null deploy plan.", "CreateDeployPlan");
+        using var post = CreateReadingPost(
+            $"{ApiPrefix}/deploy/plan", JsonContent.Create(request, HonuaAdminJsonContext.Default.CreateDeployPlanRequest));
+        var data = await SendRawJsonAsync(post, HonuaAdminJsonContext.Default.DeployPlan, cancellationToken).ConfigureAwait(false);
+        return data ?? throw new HonuaAdminOperationException("Server returned null deploy plan.", "CreateDeployPlan");
     }
 
     /// <inheritdoc />
