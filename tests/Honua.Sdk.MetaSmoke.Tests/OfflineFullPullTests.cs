@@ -29,7 +29,8 @@ public sealed class OfflineFullPullTests
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://features.example.test/") };
         using var channel = GrpcChannel.ForAddress(http.BaseAddress, new GrpcChannelOptions { HttpHandler = handler });
         var store = new CountingFeatureStore();
-        var engine = new OfflineSyncEngine(CreateClient(protocol, http, channel), new UnusedEditClient(), store, new EmptyJournal(), store);
+        var engine = new OfflineSyncEngine(
+            [CreateClient(protocol, http, channel)], [], new OfflineSyncStores(store, new EmptyJournal(), store));
 
         var result = await engine.PullAsync(CreateManifest(protocol));
 
@@ -96,16 +97,6 @@ public sealed class OfflineFullPullTests
 
         public Task SaveCheckpointAsync(OfflineSyncCheckpoint checkpoint, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
-    }
-
-    private sealed class UnusedEditClient : IHonuaFeatureEditClient
-    {
-        public string ProviderName => "unused";
-
-        public FeatureEditCapabilities EditCapabilities { get; } = new();
-
-        public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
     }
 
     private sealed class EmptyJournal : IOfflineChangeJournal

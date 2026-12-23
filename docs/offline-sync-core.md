@@ -71,26 +71,46 @@ Use `Honua.Sdk.Offline` when a process can run the orchestration engine:
 using Honua.Sdk.Offline;
 
 var engine = new OfflineSyncEngine(
-    queryClient,
-    editClient,
-    featureStore,
-    changeJournal,
-    checkpointStore,
-    new OfflineSyncEngineOptions
+    [grpcClient, wfsClient],
+    [grpcClient, wfsClient],
+    new OfflineSyncStores(featureStore, changeJournal, checkpointStore)
     {
-        BatchSize = 50,
-        MaxAttempts = 8,
-        ConflictStrategy = OfflineConflictStrategy.ManualReview,
-    },
-    stateStore,
-    conflictStore);
+        StateStore = stateStore,
+        ConflictStore = conflictStore,
+        Options = new OfflineSyncEngineOptions
+        {
+            BatchSize = 50,
+            MaxAttempts = 8,
+            ConflictStrategy = OfflineConflictStrategy.ManualReview,
+        },
+    });
 
 var result = await engine.SyncAsync(manifest, cancellationToken);
 ```
 
 `SyncAsync` pushes pending local edits first, then pulls remote feature pages.
 Hosts that need finer control can call `PushAsync(packageId)` and
-`PullAsync(manifest)` separately.
+`PullAsync(manifest)` separately. `services.AddHonuaOffline()` builds the engine from
+every feature client registered in the container.
+
+### One package, several protocols
+
+The engine sends each query and edit to the client whose `ProviderName` is the
+protocol of the source, whatever the registration order. A pull takes the protocol
+from `SourceDescriptor.Protocol`. An edit takes it from
+`OfflineChangeJournalEntry.Source.Protocol`; `SourceDescriptor.ToFeatureSource()`
+sets it. When an edit names no protocol, `SyncAsync` uses the protocol of its source
+in the manifest, and `PushAsync` infers it from the identifiers: `CollectionId` means
+OGC API Features, `TypeName` means WFS, and `ServiceId` means gRPC or GeoServices
+REST. When both of those are registered, `PushAsync` cannot choose.
+
+The engine throws `HonuaConfigurationException` before it sends a request when a
+source of the manifest or an unsent edit has no matching client, or more than one.
+Every source in a manifest needs its own `SourceId`.
+
+Edits carry an idempotency key whenever the edit client implements
+`IHonuaIdempotentFeatureEditClient`, as the gRPC client does. Set
+`RequireIdempotentEdits` to refuse clients that do not.
 
 ### Complete push, safe pull
 
@@ -163,7 +183,7 @@ never by message text:
 | Conflict (409, 412, or feature edit code 1004) | Follows `ConflictStrategy` | Reported as not retryable |
 | Any other rejection, such as 400, 403 or 404 | Marked failed | Reported as not retryable |
 
-When a success response cannot be read, an add without idempotent edits goes to
+When a success response cannot be read, an add without an idempotency key goes to
 review because the server may already have stored it.
 
 One rejected edit or failed source does not stop the others. When the caller

@@ -91,14 +91,14 @@ public static class OfflineConflictDemo
         var store = new InMemoryOfflineStore();
 
         var engine = new OfflineSyncEngine(
-            new ScriptedQueryClient(),
-            editClient,
-            store,
-            journal,
-            store,
-            new OfflineSyncEngineOptions { ConflictStrategy = strategy },
-            store,
-            conflictStore);
+            [new ScriptedQueryClient()],
+            [editClient],
+            new OfflineSyncStores(store, journal, store)
+            {
+                Options = new OfflineSyncEngineOptions { ConflictStrategy = strategy },
+                StateStore = store,
+                ConflictStore = conflictStore,
+            });
 
         var push = await engine.PushAsync(PackageId, cancellationToken).ConfigureAwait(false);
 

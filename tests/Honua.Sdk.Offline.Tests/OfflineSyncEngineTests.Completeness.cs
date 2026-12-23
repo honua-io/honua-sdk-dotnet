@@ -23,8 +23,9 @@ public sealed partial class OfflineSyncEngineTests
         var states = new FakeOfflineStore();
         var query = new FakeQueryClient();
         query.Pages.Enqueue(ServerPage(Enumerable.Range(1, 121)));
-        var engine = new OfflineSyncEngine(
-            query, server, local, journal, states, new OfflineSyncEngineOptions { BatchSize = batchSize }, states);
+        var engine = CreateEngine(
+            query, server, local, journal,
+            options: new OfflineSyncEngineOptions { BatchSize = batchSize }, stateStore: states);
 
         var result = await engine.SyncAsync(CreateManifest());
 
@@ -86,7 +87,7 @@ public sealed partial class OfflineSyncEngineTests
         var local = new LocalNameStore([edit]);
         var query = new FakeQueryClient();
         query.Pages.Enqueue(ServerPage([42]));
-        var engine = new OfflineSyncEngine(query, server, local, journal, new FakeOfflineStore());
+        var engine = CreateEngine(query, server, local, journal);
 
         var result = await engine.SyncAsync(CreateManifest());
 
@@ -104,7 +105,7 @@ public sealed partial class OfflineSyncEngineTests
         query.Pages.Enqueue(ServerPage([1, 2, 3]));
         var manifest = CreateManifest();
         manifest = manifest with { Sources = [manifest.Sources[0] with { MaxFeatureCount = 2 }] };
-        var engine = new OfflineSyncEngine(query, new FakeEditClient(), local, journal, new FakeOfflineStore());
+        var engine = CreateEngine(query, new FakeEditClient(), local, journal);
 
         var result = await engine.PullAsync(manifest);
 
@@ -127,7 +128,7 @@ public sealed partial class OfflineSyncEngineTests
             },
         };
         query.Pages.Enqueue(new FeatureQueryResult { Features = [row], NumberReturned = 1, ObjectIdFieldName = "OBJECTID" });
-        var engine = new OfflineSyncEngine(query, new FakeEditClient(), local, journal, new FakeOfflineStore());
+        var engine = CreateEngine(query, new FakeEditClient(), local, journal);
 
         await engine.PullAsync(CreateManifest());
 

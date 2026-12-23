@@ -5,7 +5,7 @@ using Honua.Sdk.Offline.Abstractions;
 
 namespace Honua.Sdk.Offline;
 
-internal sealed class OfflinePushRun(int batchSize)
+internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, string> sourceProtocols)
 {
     private const int ConsecutiveHoldLimit = 50;
 
@@ -27,6 +27,11 @@ internal sealed class OfflinePushRun(int batchSize)
     public int ClaimSize => (int)Math.Min(int.MaxValue, (long)batchSize + _repeatedEdits);
 
     public IReadOnlyCollection<string> OpenClaims => _openClaims;
+
+    public OfflineChangeJournalEntry WithProtocol(OfflineChangeJournalEntry edit)
+        => string.IsNullOrWhiteSpace(edit.Source.Protocol) && sourceProtocols.TryGetValue(edit.SourceId, out var protocol)
+            ? edit with { Source = edit.Source with { Protocol = protocol } }
+            : edit;
 
     public void Claim(IReadOnlyList<OfflineChangeJournalEntry> edits)
         => _openClaims.UnionWith(edits.Select(edit => edit.OperationId).Where(id => !_finished.Contains(id)));

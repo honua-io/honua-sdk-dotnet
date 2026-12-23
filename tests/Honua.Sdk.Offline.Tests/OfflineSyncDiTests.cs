@@ -19,7 +19,7 @@ public sealed class OfflineSyncDiTests
             Options = new OfflineSyncEngineOptions { BatchSize = 50 },
         };
 
-        var engine = new OfflineSyncEngine(new StubFeatureClient(), new StubFeatureClient(), stores);
+        var engine = new OfflineSyncEngine([new StubFeatureClient()], [new StubFeatureClient()], stores);
         Assert.NotNull(engine);
     }
 

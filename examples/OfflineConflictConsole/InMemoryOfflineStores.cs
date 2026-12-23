@@ -252,7 +252,7 @@ public sealed class ScriptedQueryClient : IHonuaFeatureQueryClient
     public Queue<FeatureQueryResult> Pages { get; } = new();
 
     /// <inheritdoc />
-    public string ProviderName => "scripted-offline";
+    public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
     /// <inheritdoc />
     public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
@@ -293,7 +293,7 @@ public sealed class ScriptedEditClient : IHonuaFeatureEditClient
     public List<FeatureEditRequest> Requests { get; } = [];
 
     /// <inheritdoc />
-    public string ProviderName => "scripted-offline";
+    public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
     /// <inheritdoc />
     public FeatureEditCapabilities EditCapabilities { get; } = new()

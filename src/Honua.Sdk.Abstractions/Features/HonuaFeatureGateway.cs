@@ -3,12 +3,11 @@
 
 namespace Honua.Sdk.Abstractions.Features;
 
-/// <summary>Default <see cref="IHonuaFeatureGateway"/> routing query and attachment operations to the first registered provider advertising each capability.</summary>
+/// <summary>Default <see cref="IHonuaFeatureGateway"/> routing each operation to the client of the source's protocol, or to the first capable client when the source names no protocol.</summary>
 public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
 {
-    private readonly List<IHonuaFeatureQueryClient> _queryClients;
-    private readonly List<IHonuaFeatureAttachmentClient> _attachmentClients;
-    private readonly IHonuaFeatureQueryClient _primaryQueryClient;
+    private readonly FeatureClientSet<IHonuaFeatureQueryClient> _queryClients;
+    private readonly FeatureClientSet<IHonuaFeatureAttachmentClient> _attachmentClients;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaFeatureGateway"/> class.
@@ -26,17 +25,15 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         ArgumentNullException.ThrowIfNull(queryClients);
         ArgumentNullException.ThrowIfNull(attachmentClients);
 
-        _queryClients = queryClients.Where(static c => c is not IHonuaFeatureGateway).ToList();
-        _attachmentClients = attachmentClients.Where(static c => c is not IHonuaFeatureGateway).ToList();
+        _queryClients = new(queryClients, static client => client.ProviderName);
+        _attachmentClients = new(attachmentClients, static client => client.ProviderName);
 
-        if (_queryClients.Count == 0)
+        if (_queryClients.All.Count == 0)
         {
             throw new ArgumentException(
                 "The feature gateway requires at least one feature query provider.",
                 nameof(queryClients));
         }
-
-        _primaryQueryClient = _queryClients[0];
     }
 
     /// <inheritdoc />
@@ -45,23 +42,23 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
     /// <inheritdoc cref="IHonuaFeatureQueryClient.QueryCapabilities" />
     public FeatureQueryCapabilities QueryCapabilities => new()
     {
-        SupportsTimeFilter = _queryClients.Any(static c => c.QueryCapabilities.SupportsTimeFilter),
-        SupportsStatistics = _queryClients.Any(static c => c.QueryCapabilities.SupportsStatistics),
-        SupportsGroupBy = _queryClients.Any(static c => c.QueryCapabilities.SupportsGroupBy),
-        SupportsHaving = _queryClients.Any(static c => c.QueryCapabilities.SupportsHaving),
+        SupportsTimeFilter = _queryClients.All.Any(static c => c.QueryCapabilities.SupportsTimeFilter),
+        SupportsStatistics = _queryClients.All.Any(static c => c.QueryCapabilities.SupportsStatistics),
+        SupportsGroupBy = _queryClients.All.Any(static c => c.QueryCapabilities.SupportsGroupBy),
+        SupportsHaving = _queryClients.All.Any(static c => c.QueryCapabilities.SupportsHaving),
         NativeSurface = "feature gateway (capability-routed)",
     };
 
     /// <inheritdoc />
     public FeatureAttachmentCapabilities AttachmentCapabilities => new()
     {
-        SupportsList = _attachmentClients.Any(static c => c.AttachmentCapabilities.SupportsList),
-        SupportsDownload = _attachmentClients.Any(static c => c.AttachmentCapabilities.SupportsDownload),
-        SupportsAdd = _attachmentClients.Any(static c => c.AttachmentCapabilities.SupportsAdd),
-        SupportsUpdate = _attachmentClients.Any(static c => c.AttachmentCapabilities.SupportsUpdate),
-        SupportsDelete = _attachmentClients.Any(static c => c.AttachmentCapabilities.SupportsDelete),
+        SupportsList = _attachmentClients.All.Any(static c => c.AttachmentCapabilities.SupportsList),
+        SupportsDownload = _attachmentClients.All.Any(static c => c.AttachmentCapabilities.SupportsDownload),
+        SupportsAdd = _attachmentClients.All.Any(static c => c.AttachmentCapabilities.SupportsAdd),
+        SupportsUpdate = _attachmentClients.All.Any(static c => c.AttachmentCapabilities.SupportsUpdate),
+        SupportsDelete = _attachmentClients.All.Any(static c => c.AttachmentCapabilities.SupportsDelete),
         NativeSurface = "feature gateway (capability-routed)",
-        UnsupportedReason = _attachmentClients.Count == 0
+        UnsupportedReason = _attachmentClients.All.Count == 0
             ? "No attachment-capable feature provider is registered. Enable the GeoServices FeatureServer client (UseGeoServices) or another attachment provider."
             : null,
     };
@@ -86,7 +83,7 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ResolveAttachmentClient(static c => c.SupportsList, "list")
+        return ResolveAttachmentClient(request.Source, static c => c.SupportsList, "list")
             .ListAttachmentsAsync(request, cancellationToken);
     }
 
@@ -96,7 +93,7 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ResolveAttachmentClient(static c => c.SupportsDownload, "download")
+        return ResolveAttachmentClient(request.Source, static c => c.SupportsDownload, "download")
             .DownloadAttachmentAsync(request, cancellationToken);
     }
 
@@ -106,7 +103,7 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ResolveAttachmentClient(static c => c.SupportsAdd, "add")
+        return ResolveAttachmentClient(request.Source, static c => c.SupportsAdd, "add")
             .AddAttachmentAsync(request, cancellationToken);
     }
 
@@ -116,7 +113,7 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ResolveAttachmentClient(static c => c.SupportsUpdate, "update")
+        return ResolveAttachmentClient(request.Source, static c => c.SupportsUpdate, "update")
             .UpdateAttachmentAsync(request, cancellationToken);
     }
 
@@ -126,30 +123,18 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ResolveAttachmentClient(static c => c.SupportsDelete, "delete")
+        return ResolveAttachmentClient(request.Source, static c => c.SupportsDelete, "delete")
             .DeleteAttachmentAsync(request, cancellationToken);
     }
 
     private IHonuaFeatureQueryClient ResolveQueryClient(FeatureQueryRequest request)
     {
         var facets = RequiredQueryFacets.For(request);
-        if (facets.None || facets.SupportedBy(_primaryQueryClient.QueryCapabilities))
-        {
-            return _primaryQueryClient;
-        }
-
-        foreach (var client in _queryClients)
-        {
-            if (facets.SupportedBy(client.QueryCapabilities))
-            {
-                return client;
-            }
-        }
-
-        throw new NotSupportedException(
-            $"No registered feature query provider supports {facets.Describe()}. " +
-            "Enable the GeoServices FeatureServer client (UseGeoServices) or another provider whose " +
-            "QueryCapabilities advertise the required facet.");
+        return _queryClients.GetCandidates(request.Source).FirstOrDefault(client => facets.SupportedBy(client.QueryCapabilities))
+            ?? throw new NotSupportedException(
+                $"No registered feature query provider for this source supports {facets.Describe()}. " +
+                "Enable the GeoServices FeatureServer client (UseGeoServices) or another provider whose " +
+                "QueryCapabilities advertise the required facet.");
     }
 
     private readonly record struct RequiredQueryFacets
@@ -161,8 +146,6 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         public bool GroupBy { get; init; }
 
         public bool Having { get; init; }
-
-        public bool None => !TimeFilter && !Statistics && !GroupBy && !Having;
 
         public static RequiredQueryFacets For(FeatureQueryRequest request) => new()
         {
@@ -195,19 +178,12 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
     }
 
     private IHonuaFeatureAttachmentClient ResolveAttachmentClient(
+        FeatureSource source,
         Func<FeatureAttachmentCapabilities, bool> supports,
         string operation)
-    {
-        foreach (var client in _attachmentClients)
-        {
-            if (supports(client.AttachmentCapabilities))
-            {
-                return client;
-            }
-        }
-
-        throw new NotSupportedException(
-            $"No registered feature provider supports attachment {operation}. " +
-            "Enable the GeoServices FeatureServer client (UseGeoServices) or another attachment-capable provider.");
-    }
+        => (_attachmentClients.All.Count == 0 ? [] : _attachmentClients.GetCandidates(source))
+            .FirstOrDefault(client => supports(client.AttachmentCapabilities))
+            ?? throw new NotSupportedException(
+                $"No registered feature provider for this source supports attachment {operation}. " +
+                "Enable the GeoServices FeatureServer client (UseGeoServices) or another attachment-capable provider.");
 }

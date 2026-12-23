@@ -18,11 +18,11 @@ public sealed partial class OfflineSyncEngine
         var storedPageCount = 0;
         var storedFeatureCount = 0;
 
+        ValidateSources(manifest);
         LogPullStarted(_logger, manifest.PackageId, manifest.Sources.Count);
 
         foreach (var source in manifest.Sources)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(source.SourceId);
             cancellationToken.ThrowIfCancellationRequested();
 
             var sourceResult = await PullSourceAsync(manifest, source, cancellationToken).ConfigureAwait(false);
@@ -42,6 +42,21 @@ public sealed partial class OfflineSyncEngine
             StoredFeatureCount = storedFeatureCount,
             Failures = failures,
         };
+    }
+
+    private void ValidateSources(OfflinePackageManifest manifest)
+    {
+        var sourceIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var source in manifest.Sources)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(source.SourceId);
+            if (!sourceIds.Add(source.SourceId))
+            {
+                throw new ArgumentException($"The manifest has more than one source '{source.SourceId}'.", nameof(manifest));
+            }
+
+            _queryClients.GetFor(source.Source.ToFeatureSource());
+        }
     }
 
     private async Task<SourcePullOutcome> PullSourceAsync(
@@ -103,7 +118,9 @@ public sealed partial class OfflineSyncEngine
     private async Task PullSourcePagesAsync(SourcePullContext context, CancellationToken cancellationToken)
     {
         var query = context.Request.Query;
-        var pages = _queryClient.QueryPagesAsync(query, cancellationToken).TakeRequestedAsync(query, cancellationToken);
+        var pages = _queryClients.GetFor(query.Source)
+            .QueryPagesAsync(query, cancellationToken)
+            .TakeRequestedAsync(query, cancellationToken);
         await ProtectUnsentEditsAsync(context, cancellationToken).ConfigureAwait(false);
         await foreach (var page in pages.ConfigureAwait(false))
         {

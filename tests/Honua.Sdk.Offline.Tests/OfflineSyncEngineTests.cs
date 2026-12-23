@@ -86,19 +86,18 @@ public sealed partial class OfflineSyncEngineTests
     public async Task PushAsync_ReusesKeyAfterRestartAndRequiresAnEditReceipt(OfflineEditOperationKind kind)
     {
         var journal = new FakeChangeJournal([CreateOperation(kind)]);
-        var options = new OfflineSyncEngineOptions { RequireIdempotentEdits = true };
         var client = new FakeIdempotentEditClient();
         var store = new FakeOfflineStore();
 
-        var first = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        var first = CreateEngine(new FakeQueryClient(), client, store, journal);
         Assert.Equal(1, (await first.PushAsync("field-area-1")).RetryableFailures);
         Assert.Empty(journal.Succeeded);
 
-        var second = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        var second = CreateEngine(new FakeQueryClient(), client, store, journal);
         Assert.Equal(1, (await second.PushAsync("field-area-1")).RetryableFailures);
         Assert.Empty(journal.Succeeded);
 
-        var third = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        var third = CreateEngine(new FakeQueryClient(), client, store, journal);
         Assert.Equal(1, (await third.PushAsync("field-area-1")).Succeeded);
         Assert.Equal(["op-1"], journal.Succeeded);
         Assert.Equal(3, client.Keys.Count);
@@ -107,11 +106,18 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
-    public void Constructor_RejectsUnkeyedClientWhenKeyedWritesAreRequired()
+    public async Task PushAsync_RequiresKeyedWrites_RejectsAnUnkeyedClientBeforeSending()
     {
-        Assert.Throws<ArgumentException>("editClient", () => CreateEngine(
-            new FakeQueryClient(), new FakeEditClient(), new FakeOfflineStore(), new FakeChangeJournal(),
-            options: new OfflineSyncEngineOptions { RequireIdempotentEdits = true }));
+        var client = new FakeEditClient();
+        var engine = CreateEngine(
+            new FakeQueryClient(), client, new FakeOfflineStore(),
+            new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]),
+            options: new OfflineSyncEngineOptions { RequireIdempotentEdits = true });
+
+        var error = await Assert.ThrowsAsync<HonuaConfigurationException>(() => engine.PushAsync(PackageId));
+
+        Assert.Contains(nameof(OfflineSyncEngineOptions.RequireIdempotentEdits), error.Message, StringComparison.Ordinal);
+        Assert.Empty(client.Requests);
     }
 
     [Fact]
@@ -441,24 +447,24 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     private static OfflineSyncEngine CreateEngine(
-        FakeQueryClient queryClient,
+        IHonuaFeatureQueryClient queryClient,
         IHonuaFeatureEditClient editClient,
-        FakeOfflineStore store,
-        FakeChangeJournal journal,
+        IOfflineFeatureStore store,
+        IOfflineChangeJournal journal,
         FakeConflictStore? conflictStore = null,
         OfflineSyncEngineOptions? options = null,
         IOfflineSyncStateStore? stateStore = null,
         ILogger<OfflineSyncEngine>? logger = null)
         => new(
-            queryClient,
-            editClient,
-            store,
-            journal,
-            store,
-            options,
-            stateStore,
-            conflictStore,
-            logger);
+            [queryClient],
+            [editClient],
+            new OfflineSyncStores(store, journal, store as IOfflineSyncCheckpointStore ?? new FakeOfflineStore())
+            {
+                Options = options,
+                StateStore = stateStore,
+                ConflictStore = conflictStore,
+                Logger = logger,
+            });
 
     private static OfflinePackageManifest CreateManifest()
         => new()
@@ -539,7 +545,7 @@ public sealed partial class OfflineSyncEngineTests
 
     private sealed class FakeQueryClient : IHonuaFeatureQueryClient
     {
-        public string ProviderName => "fake";
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
         public Queue<FeatureQueryResult> Pages { get; } = new();
 
@@ -578,7 +584,7 @@ public sealed partial class OfflineSyncEngineTests
 
     private class FakeEditClient : IHonuaFeatureEditClient
     {
-        public string ProviderName => "fake";
+        public string ProviderName { get; init; } = FeatureProtocolIds.OgcFeatures;
 
         public FeatureEditCapabilities EditCapabilities { get; init; } = new()
         {

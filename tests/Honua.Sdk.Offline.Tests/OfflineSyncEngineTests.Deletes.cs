@@ -111,7 +111,7 @@ public sealed partial class OfflineSyncEngineTests
             query.Pages.Enqueue(page);
         }
 
-        var engine = new OfflineSyncEngine(query, new FakeEditClient(), local, new ListJournal(unsentEdits), new FakeOfflineStore());
+        var engine = CreateEngine(query, new FakeEditClient(), local, new ListJournal(unsentEdits));
         return engine.PullAsync(CreateManifest());
     }
 
