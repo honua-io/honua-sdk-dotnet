@@ -58,7 +58,7 @@ internal sealed class GuardedResponseContent : HttpContent
         }
         catch (Exception ex) when (RequestLimits.IsRequestFailure(ex))
         {
-            throw _limits.Translate(ex, answered: true, cancellationToken);
+            throw _limits.Translate(ex, cancellationToken);
         }
     }
 
@@ -70,7 +70,7 @@ internal sealed class GuardedResponseContent : HttpContent
         }
         catch (Exception ex) when (RequestLimits.IsRequestFailure(ex))
         {
-            throw _limits.Translate(ex, answered: true, cancellationToken);
+            throw _limits.Translate(ex, cancellationToken);
         }
     }
 

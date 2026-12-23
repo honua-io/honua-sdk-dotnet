@@ -92,7 +92,7 @@ public sealed record HonuaHttpFailure
             InnerException = exception,
         };
         var mayHaveCommitted = status is { } answer
-            ? HttpWriteOutcome.MayHaveCommitted(request, (int)answer, declaredRetryable: null)
+            ? HttpWriteOutcome.MayHaveCommitted(request, (int)answer)
             : !NeverReachedServer(exception) && HttpWriteOutcome.IsWrite(request);
         return mayHaveCommitted ? failure.WithUnknownWriteOutcome() : failure;
     }

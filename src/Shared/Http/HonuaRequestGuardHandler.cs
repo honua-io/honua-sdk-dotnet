@@ -50,8 +50,8 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : De
 
     private static Exception Translate(Exception exception, RequestLimits limits, CancellationToken callerToken) => exception switch
     {
-        _ when callerToken.IsCancellationRequested => limits.Translate(exception, answered: false, callerToken),
-        TimeoutRejectedException attempt => limits.Expired(attempt, answered: false, attempt.Timeout),
+        _ when callerToken.IsCancellationRequested => limits.Translate(exception, callerToken),
+        TimeoutRejectedException attempt => limits.Expired(attempt, attempt.Timeout),
         BrokenCircuitException open => limits.Paused(open),
         _ => throw new ArgumentOutOfRangeException(nameof(exception)),
     };

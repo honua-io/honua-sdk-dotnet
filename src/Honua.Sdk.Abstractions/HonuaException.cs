@@ -3,13 +3,7 @@
 
 namespace Honua.Sdk.Abstractions;
 
-/// <summary>
-/// Base type for every exception thrown by an official <c>Honua.Sdk.*</c> client.
-/// Callers can write a single <c>catch (HonuaException)</c> to handle any SDK
-/// failure uniformly without having to enumerate per-protocol exception types
-/// (<c>HonuaGrpcException</c>, <c>HonuaHttpException</c>, etc., all derive from
-/// this class).
-/// </summary>
+/// <summary>Base type for every exception an <c>Honua.Sdk.*</c> client throws, so one <c>catch (HonuaException)</c> handles any SDK failure.</summary>
 public abstract class HonuaException : Exception
 {
     /// <summary>

@@ -53,14 +53,6 @@ internal static class HonuaRestHttpClientRegistration
             registration.ConfigureRetry);
     }
 
-    /// <summary>
-    /// Configures the shared Honua REST transport on <paramref name="httpBuilder"/>:
-    /// the primary HTTP message handler (the caller-supplied
-    /// <see cref="IHonuaClientOptions.PrimaryHttpMessageHandlerFactory"/> when present,
-    /// otherwise the credential-safe no-redirect default) and, when
-    /// <see cref="IHonuaClientOptions.EnableRetry"/> is set, the standard resilience
-    /// pipeline with the shared attempt budget from <see cref="HonuaResilienceTimeouts"/>.
-    /// </summary>
     public static IHttpClientBuilder ConfigureHonuaRestHttpClient(
         this IHttpClientBuilder httpBuilder,
         IHonuaClientOptions options,

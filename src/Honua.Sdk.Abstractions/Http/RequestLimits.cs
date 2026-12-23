@@ -11,6 +11,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
     private readonly long _started = Stopwatch.GetTimestamp();
     private readonly TimeSpan _silence = timeouts.Silence > TimeSpan.Zero ? timeouts.Silence : Timeout.InfiniteTimeSpan;
     private bool _totalEndsFirst;
+    private bool _answered;
 
     public TimeSpan NextWait()
     {
@@ -37,7 +38,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
         }
         catch (Exception ex) when (IsRequestFailure(ex))
         {
-            throw Translate(ex, answered: false, callerToken);
+            throw Translate(ex, callerToken);
         }
     }
 
@@ -51,7 +52,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
         }
         catch (Exception ex) when (IsRequestFailure(ex))
         {
-            throw Translate(ex, answered: false, callerToken);
+            throw Translate(ex, callerToken);
         }
     }
 
@@ -62,7 +63,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
         return wait;
     }
 
-    public Exception Translate(Exception exception, bool answered, CancellationToken callerToken)
+    public Exception Translate(Exception exception, CancellationToken callerToken)
     {
         if (callerToken.IsCancellationRequested)
         {
@@ -70,23 +71,23 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
         }
 
         return exception is OperationCanceledException or TimeoutException
-            ? Expired(exception, answered)
+            ? Expired(exception)
             : HttpTransport.ConnectionFailed(exception, request);
     }
 
-    public HonuaHttpException Expired(Exception exception, bool answered, TimeSpan? waited = null) => new(
-        _totalEndsFirst && waited is null ? DescribeTotal() : DescribeSilence(answered, waited ?? _silence),
+    public HonuaHttpException Expired(Exception exception, TimeSpan? waited = null) => new(
+        _totalEndsFirst && waited is null ? DescribeTotal() : DescribeSilence(waited ?? _silence),
         HonuaHttpFailure.FromTimeout(exception, request));
 
     private string DescribeTotal() =>
         $"The call to {HttpTransport.Origin(request)} did not finish within {Format(timeouts.Total!.Value)}. " +
         $"The client option {nameof(IHonuaClientOptions.TotalTimeout)} sets this limit.";
 
-    private string DescribeSilence(bool answered, TimeSpan waited)
+    private string DescribeSilence(TimeSpan waited)
     {
         var origin = HttpTransport.Origin(request);
         var source = $"The {timeouts.SilenceSetting} ({Format(_silence)}) sets this limit.";
-        return answered
+        return _answered
             ? $"{origin} sent no data for {Format(waited)}. {source}"
             : $"No answer from {origin} within {Format(waited)}. {source}";
     }
@@ -102,6 +103,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
 
     private HttpResponseMessage Guard(HttpResponseMessage response)
     {
+        _answered = true;
         response.RequestMessage ??= request;
         response.Content = new GuardedResponseContent(response.Content, this);
         return response;

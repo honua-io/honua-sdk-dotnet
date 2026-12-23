@@ -152,14 +152,8 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             var data = new StringBuilder();
             var finished = false;
 
-            while (true)
+            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
             {
-                var line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-                if (line is null)
-                {
-                    break;
-                }
-
                 if (line.Length == 0)
                 {
                     if (data.Length > 0)

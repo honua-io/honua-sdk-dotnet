@@ -50,7 +50,7 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
         try
         {
             var read = inner.Read(buffer);
-            return wait.IsCancellationRequested ? throw limits.Expired(new TimeoutException(), answered: true) : read;
+            return wait.IsCancellationRequested ? throw limits.Expired(new TimeoutException()) : read;
         }
         catch (Exception ex) when (RequestLimits.IsRequestFailure(ex) || (wait.IsCancellationRequested && ex is ObjectDisposedException))
         {
@@ -78,6 +78,6 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
 
     private Exception Translate(Exception exception, CancellationTokenSource wait, CancellationToken callerToken) =>
         wait.IsCancellationRequested && !callerToken.IsCancellationRequested
-            ? limits.Expired(exception, answered: true)
-            : limits.Translate(exception, answered: true, callerToken);
+            ? limits.Expired(exception)
+            : limits.Translate(exception, callerToken);
 }

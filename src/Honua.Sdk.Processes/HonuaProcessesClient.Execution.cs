@@ -232,7 +232,7 @@ public sealed partial class HonuaProcessesClient
         var jobMayRun = timedOut && (wait.Submitted || wait.JobId is not null);
         var submissionIsUnsettled = wait.Submitted && (wait.JobId is not null || failure.Receipt!.WriteMayHaveCommitted);
         return new HonuaProcessesException(
-            DescribeMessage(exception, timedOut, wait),
+            timedOut ? DescribeTimeout(exception, wait) : exception.Message,
             failure with
             {
                 Receipt = failure.Receipt! with
@@ -245,15 +245,8 @@ public sealed partial class HonuaProcessesClient
         };
     }
 
-    private static string DescribeMessage(Exception exception, bool timedOut, WaitState wait)
-    {
-        if (!timedOut)
-        {
-            return exception.Message;
-        }
-
-        return wait.DeadlinePassed
+    private static string DescribeTimeout(Exception exception, WaitState wait) =>
+        wait.DeadlinePassed
             ? "Process execution exceeded the elapsed timeout passed as 'timeout'. The server job may still be running."
             : $"A process HTTP request timed out: {exception.Message} The server job may still be running.";
-    }
 }

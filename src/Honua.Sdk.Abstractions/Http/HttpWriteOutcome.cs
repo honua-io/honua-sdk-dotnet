@@ -27,8 +27,7 @@ internal static class HttpWriteOutcome
         && request.Method != HttpMethod.Trace
         && !(request.Options.TryGetValue(ReadOnlyKey, out var readOnly) && readOnly);
 
-    public static bool MayHaveCommitted(HttpRequestMessage? request, int status, bool? declaredRetryable) =>
+    public static bool MayHaveCommitted(HttpRequestMessage? request, int status) =>
         IsWrite(request)
-        && declaredRetryable != true
         && status is >= 200 and < 300 or (int)HttpStatusCode.RequestTimeout or >= 500 and not (int)HttpStatusCode.NotImplemented;
 }
