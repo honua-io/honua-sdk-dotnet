@@ -257,7 +257,7 @@ wraps NetTopologySuite for planar distance, area, length, centroid, buffer,
 simplify, intersection, containment, overlap, nearest point, nearest vertex, and
 envelope operations. ProjNet projection is opt-in through
 `PlanarGeometryAnalysisOptions.AnalysisSpatialReference`; planar measurements on
-EPSG:4326 coordinates throw by default so callers do not accidentally treat
+coordinates in a geographic CRS throw by default so callers do not accidentally treat
 degrees as meters. True geodesic behavior remains separate from the planar NTS
 surface.
 

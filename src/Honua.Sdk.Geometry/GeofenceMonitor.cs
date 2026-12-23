@@ -299,7 +299,7 @@ public sealed class GeofenceMonitor : IDisposable
     {
         foreach (var zone in _zones.Values)
         {
-            HonuaGeofenceEvaluator.EnsureCompatibleKnownSrids(zone.ActiveGeometry, sample.ProjectedPoint, _options.AnalysisOptions);
+            AnalysisProjection.EnsureCompatibleKnownSrids(zone.ActiveGeometry, sample.ProjectedPoint, _options.AnalysisOptions);
         }
 
         var events = new List<GeofenceEvent>();

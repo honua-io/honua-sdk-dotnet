@@ -13,7 +13,7 @@ internal static class GeofenceMonitorSupport
 {
     internal static GeofenceMonitorOptions ValidateOptions(GeofenceMonitorOptions options)
     {
-        HonuaGeofenceEvaluator.EnsureFinite(options.HysteresisDistance, nameof(options.HysteresisDistance));
+        AnalysisProjection.EnsureFinite(options.HysteresisDistance, nameof(options.HysteresisDistance));
         ArgumentOutOfRangeException.ThrowIfNegative(options.HysteresisDistance);
         if (options.DwellDuration is { } dwell && dwell < TimeSpan.Zero)
         {
@@ -33,8 +33,8 @@ internal static class GeofenceMonitorSupport
         ArgumentNullException.ThrowIfNull(zone);
         ArgumentException.ThrowIfNullOrWhiteSpace(zone.ZoneId);
         ArgumentNullException.ThrowIfNull(zone.Geometry);
-        HonuaGeofenceEvaluator.EnsureNotEmpty(zone.Geometry, nameof(zone.Geometry));
-        HonuaGeofenceEvaluator.EnsureFinite(zone.BufferDistance, nameof(zone.BufferDistance));
+        AnalysisProjection.EnsureNotEmpty(zone.Geometry, nameof(zone.Geometry));
+        AnalysisProjection.EnsureFinite(zone.BufferDistance, nameof(zone.BufferDistance));
         ArgumentOutOfRangeException.ThrowIfNegative(zone.BufferDistance);
 
         var hysteresis = ResolveHysteresis(zone, options);
@@ -55,8 +55,8 @@ internal static class GeofenceMonitorSupport
 
     internal static Point PreparePosition(Point location, PlanarGeometryAnalysisOptions? analysisOptions)
     {
-        HonuaGeofenceEvaluator.EnsureNotEmpty(location, nameof(location));
-        var projected = HonuaGeofenceEvaluator.ProjectForAnalysis(location, analysisOptions);
+        AnalysisProjection.EnsureNotEmpty(location, nameof(location));
+        var projected = AnalysisProjection.Project(location, analysisOptions);
         return projected as Point
             ?? throw new InvalidOperationException("Projected geofence position did not remain a point geometry.");
     }
@@ -165,7 +165,7 @@ internal static class GeofenceMonitorSupport
     private static double ResolveHysteresis(GeofenceZone zone, GeofenceMonitorOptions options)
     {
         var hysteresis = zone.HysteresisDistance ?? options.HysteresisDistance;
-        HonuaGeofenceEvaluator.EnsureFinite(hysteresis, nameof(zone.HysteresisDistance));
+        AnalysisProjection.EnsureFinite(hysteresis, nameof(zone.HysteresisDistance));
         ArgumentOutOfRangeException.ThrowIfNegative(hysteresis);
         return hysteresis;
     }
@@ -186,10 +186,10 @@ internal static class GeofenceMonitorSupport
         GeofenceMonitorOptions options,
         double hysteresis)
     {
-        var active = HonuaGeofenceEvaluator.ProjectForAnalysis(zone.Geometry, options.AnalysisOptions);
+        var active = AnalysisProjection.Project(zone.Geometry, options.AnalysisOptions);
         if (zone.BufferDistance > 0 || hysteresis > 0)
         {
-            HonuaGeofenceEvaluator.EnsurePlanarMeasurementAllowed(active, options.AnalysisOptions);
+            AnalysisProjection.EnsurePlanarMeasurementAllowed(active, options.AnalysisOptions);
         }
 
         if (zone.BufferDistance <= 0)
@@ -198,7 +198,7 @@ internal static class GeofenceMonitorSupport
         }
 
         var buffered = active.Buffer(zone.BufferDistance);
-        HonuaGeofenceEvaluator.EnsureNotEmpty(buffered, nameof(zone.Geometry));
+        AnalysisProjection.EnsureNotEmpty(buffered, nameof(zone.Geometry));
         return buffered;
     }
 
@@ -210,7 +210,7 @@ internal static class GeofenceMonitorSupport
         }
 
         var exitGeometry = activeGeometry.Buffer(hysteresis);
-        HonuaGeofenceEvaluator.EnsureNotEmpty(exitGeometry, nameof(activeGeometry));
+        AnalysisProjection.EnsureNotEmpty(exitGeometry, nameof(activeGeometry));
         return PreparedGeometryFactory.Prepare(exitGeometry);
     }
 }
