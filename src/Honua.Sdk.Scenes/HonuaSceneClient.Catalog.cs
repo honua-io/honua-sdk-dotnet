@@ -164,7 +164,6 @@ public sealed partial class HonuaSceneClient
         var method = new HttpMethod(context.Affordance.Method.ToUpperInvariant());
 
         using var request = new HttpRequestMessage(method, requestUri);
-        request.MarkRead();
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var raw = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
@@ -210,16 +209,18 @@ public sealed partial class HonuaSceneClient
             return null;
         }
 
-        var scrubbed = TokenMember().Matches(raw)
-            .Select(static member => member.Groups["value"].Value)
-            .Aggregate(raw, static (text, token) => HonuaSceneUriSecurity.ScrubSecret(text, token)!);
-        return TokenThatIsNotText().IsMatch(raw) ? "[redacted]" : scrubbed;
+        var tokens = TokenMember().Matches(raw);
+        if (tokens.Count == 0)
+        {
+            return raw;
+        }
+
+        // An escaped, cut off or nested token can also stand elsewhere in the body in another spelling.
+        return raw.Contains('\\', StringComparison.Ordinal) || tokens.Any(static token => !token.Groups["value"].Success && !token.Groups["none"].Success)
+            ? "[redacted]"
+            : tokens.Aggregate(raw, static (text, token) => HonuaSceneUriSecurity.ScrubSecret(text, token.Groups["value"].Value)!);
     }
 
-    // An error body can end in the middle of the token, so the closing quote is optional.
-    [GeneratedRegex("""\"token"\s*:\s*"(?<value>(?:[^"\\]|\\.)+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""\"token"(?:\s*:\s*(?:"(?<value>[^"]*)"|(?<none>null)))?""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TokenMember();
-
-    [GeneratedRegex("""\"token"(?!\s*:\s*(?:"|null))""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex TokenThatIsNotText();
 }

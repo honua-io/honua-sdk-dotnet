@@ -8,7 +8,7 @@ internal sealed class ManualClock : TimeProvider
 {
     private readonly Lock _sync = new();
     private readonly HashSet<ManualTimer> _timers = [];
-    private TimeSpan _now;
+    private TimeSpan _now = TimeSpan.FromSeconds(1);
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 

@@ -206,6 +206,21 @@ public sealed class HonuaAgentToolArgumentTests
         Assert.Equal(shortened, metadata.TryGetProperty("appliedLimit", out var appliedLimit) && appliedLimit.GetInt32() == returned);
     }
 
+    [Fact]
+    public async Task RecentErrors_WithTheLargestLimit_AskForAPositiveNumber()
+    {
+        var observability = new Mock<IHonuaAdminObservabilityClient>();
+        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        await InvokeAsync(
+            new() { AdminObservabilityClient = observability.Object },
+            "honua_admin_diagnostics",
+            "{\"limit\":" + int.MaxValue + "}",
+            new HonuaAgentSafetyPolicy { MaxFeatures = int.MaxValue });
+
+        observability.Verify(c => c.GetRecentErrorsAsync(int.MaxValue, It.IsAny<CancellationToken>()));
+    }
+
     [Theory]
     [InlineData("""{"service_id":"parcels","layer_id":1.0,"limit":2.0}""", "'layer_id'", "'limit'")]
     [InlineData("""{"service_id":"parcels","layer_id":9999999999,"offset":9999999999}""", "'layer_id'", "'offset'")]

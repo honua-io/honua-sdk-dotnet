@@ -159,7 +159,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             var data = new StringBuilder();
             var finished = false;
 
-            while (await reader.ReadLineAsync(_options.MaxEventLength - data.Length, cancellationToken).ConfigureAwait(false) is { } line)
+            while (await reader.ReadLineAsync(_options.MaxEventLength, cancellationToken).ConfigureAwait(false) is { } line)
             {
                 if (line.Length == 0)
                 {
@@ -183,6 +183,10 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
                     }
 
                     data.Append(line.AsSpan("data:".Length).TrimStart());
+                    if (data.Length > _options.MaxEventLength)
+                    {
+                        throw EventTooLong(response);
+                    }
                 }
             }
 

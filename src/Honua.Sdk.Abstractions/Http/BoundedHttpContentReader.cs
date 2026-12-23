@@ -153,8 +153,8 @@ internal static class BoundedHttpContentReader
         {
             while (true)
             {
-                var remainingPlusOne = (maxBytes - buffered.Length) + 1;
-                var toRead = (int)Math.Min(buffer.Length, remainingPlusOne);
+                var remaining = maxBytes - buffered.Length;
+                var toRead = remaining < buffer.Length ? (int)remaining + 1 : buffer.Length;
                 var read = await stream.ReadAsync(buffer.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {

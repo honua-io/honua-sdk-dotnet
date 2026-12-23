@@ -226,8 +226,28 @@ public sealed class HonuaSceneAssetSessionTests
     [Theory]
     [InlineData("""{"detail":"The session quota is used up.","token":"SECRET"}""")]
     [InlineData("""{"detail":"The session quota is used up for SECRET.","token" : "SECRET"}""")]
-    [InlineData("""{"detail":"The session quota is used up.","token":"SECRET""")]
     public async Task RefusedSession_KeepsTheServersReasonWithoutTheToken(string refusal)
+    {
+        var failure = await RefusalOfSessionAsync(refusal);
+
+        Assert.Contains("The session quota is used up", failure.ResponseBody, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecretToken, failure.ToString() + failure.ResponseBody, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"detail":"SECRET/1 was refused.","token":"SECRET""")]
+    [InlineData("""{"detail":"SECRET/1 was refused.","token":"SECRET\/1"}""")]
+    [InlineData("""{"detail":"SECRET\/1 was refused.","token":"SECRET/1"}""")]
+    [InlineData("""{"detail":"SECRET/1 was refused.","token":["SECRET/1"]}""")]
+    public async Task RefusedSession_TokenThatCannotBeReadExactly_HidesTheWholeBody(string refusal)
+    {
+        var failure = await RefusalOfSessionAsync(refusal);
+
+        Assert.Equal("[redacted]", failure.ResponseBody);
+        Assert.DoesNotContain(SecretToken, failure.ToString(), StringComparison.Ordinal);
+    }
+
+    private static async Task<HonuaHttpException> RefusalOfSessionAsync(string refusal)
     {
         var client = CreateClient(new RecordingHandler((request, _) => Task.FromResult(request.Method == HttpMethod.Get
             ? JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json"))
@@ -238,10 +258,7 @@ public sealed class HonuaSceneAssetSessionTests
         var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
         using var session = client.CreateAssetSession(resolution, resolution.Endpoints[0]);
 
-        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => session.EnsureAccessAsync());
-
-        Assert.Contains("The session quota is used up", failure.ResponseBody, StringComparison.Ordinal);
-        Assert.DoesNotContain(SecretToken, failure.ToString() + failure.ResponseBody, StringComparison.Ordinal);
+        return await Assert.ThrowsAsync<HonuaHttpException>(() => session.EnsureAccessAsync());
     }
 
     private static RecordingHandler CreateTransportFailureRefreshHandler(MutableTimeProvider time, RefreshTestState state) => new((request, _) =>

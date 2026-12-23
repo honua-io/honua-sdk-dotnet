@@ -93,9 +93,11 @@ public sealed class ResponseSizeTests
         var tenBytes = Download(() => Reply("application/octet-stream", [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]));
         using var lowered = new RestClientHost(tenBytes, configure: options => SetLimits(options, 9));
         using var raised = new RestClientHost(tenBytes, configure: options => SetLimits(options, 10));
+        using var unlimited = new RestClientHost(tenBytes, configure: options => SetLimits(options, long.MaxValue));
 
         AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => Downloads[download](lowered)));
         Assert.Equal(10, await Downloads[download](raised));
+        Assert.Equal(10, await Downloads[download](unlimited));
     }
 
     [Theory]
@@ -145,6 +147,19 @@ public sealed class ResponseSizeTests
 
         AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => ReadEventsAsync(lowered)));
         Assert.Single(await ReadEventsAsync(raised));
+    }
+
+    [Fact]
+    public async Task ApplyEventLimit_DoesNotCountKeepAliveComments()
+    {
+        const string start = """data: {"sequence":1,"kind":"ApplyCompleted","applyToken":"a",""";
+        const string end = """data: "timestamp":"2026-04-29T07:00:01Z"}""";
+        var stream = Encoding.UTF8.GetBytes($"{start}\n: {new string('-', 80)}\n{end}\n\n");
+        using var host = new RestClientHost(
+            (_, _) => Task.FromResult(Reply("text/event-stream", [stream])),
+            configure: options => SetLimits(options, start.Length + end.Length));
+
+        Assert.Single(await ReadEventsAsync(host));
     }
 
     private static void SetLimits(IHonuaClientOptions options, long limit)
