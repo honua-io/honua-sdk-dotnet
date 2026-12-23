@@ -126,7 +126,7 @@ internal sealed class BinaryNode : ExpressionNode
             return null;
         }
 
-        return !EvaluationScope.IsText(left) && !EvaluationScope.IsText(right)
+        return FieldValue.Canonical(left) is not string && FieldValue.Canonical(right) is not string
             && scope.TryToNumber(left, out var leftNumber) && scope.TryToNumber(right, out var rightNumber)
                 ? leftNumber + rightNumber
                 : FieldValue.Text(left) + FieldValue.Text(right);

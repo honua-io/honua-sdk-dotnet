@@ -71,6 +71,9 @@ public sealed class FormRuleClockTests
     [InlineData("'route 2026-03-10' = '2026-03-10'", false)]
     [InlineData("'17:00:00' <= '17:00'", true)]
     [InlineData("'0001-01-01' < today()", true)]
+    [InlineData("'7:30' < '17:00'", true)]
+    [InlineData("'2026-03-10 23:30:00-10:00' = '2026-03-11 09:30:00Z'", true)]
+    [InlineData("'2026-03-10' + 1 = '2026-03-101'", true)]
     public void Comparison_UsesTheMomentNotTheText(string expression, bool expected)
         => Assert.Equal(expected, Evaluate(expression, LateEveningInHawaii));
 

@@ -8,7 +8,7 @@ namespace Honua.Sdk.Field.Forms.Expressions;
 internal sealed class EvaluationScope
 {
     private const double NumericEqualityTolerance = 1e-9;
-    private static readonly string[] TimeFormats = ["HH:mm", "HH:mm:ss.FFFFFFF"];
+    private static readonly string[] TimeFormats = ["H:mm", "H:mm:ss.FFFFFFF"];
 
     private readonly IReadOnlyDictionary<string, object?> _values;
     private readonly TimeProvider _clock;
@@ -25,7 +25,7 @@ internal sealed class EvaluationScope
 
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now, _timeZone).DateTime);
 
-    public object? ValueOf(string name) => _values.TryGetValue(name, out var value) ? value : null;
+    public object? ValueOf(string name) => _values.TryGetValue(name, out var value) && !FieldValue.IsNull(value) ? value : null;
 
     public static bool ToBoolean(object? value) => FieldValue.Canonical(value) switch
     {
@@ -118,8 +118,6 @@ internal sealed class EvaluationScope
             throw new ExpressionEvaluationException("add-days() result is outside the supported date range.");
         }
     }
-
-    public static bool IsText(object? value) => FieldValue.Canonical(value) is string text && !FieldMoment.IsIso(text);
 
     private bool TryToMoment(object? value, out FieldMoment moment)
     {

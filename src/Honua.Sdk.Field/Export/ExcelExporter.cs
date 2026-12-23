@@ -74,7 +74,7 @@ public static class ExcelExporter
         for (var suffix = 2; !used.Add(name); suffix++)
         {
             var tag = string.Create(CultureInfo.InvariantCulture, $" {suffix}");
-            name = baseName[..Math.Min(baseName.Length, MaxSheetNameLength - tag.Length)] + tag;
+            name = FitSheetName(baseName, MaxSheetNameLength - tag.Length) + tag;
         }
 
         return name;
@@ -207,14 +207,18 @@ public static class ExcelExporter
 
     private static string SanitizeSheetName(string name)
     {
-        var cleaned = new string(name.Select(c => "[]:*?/\\".Contains(c, StringComparison.Ordinal) ? ' ' : c).ToArray()).Trim();
+        var cleaned = new string(name.Select(c => "[]:*?/\\".Contains(c, StringComparison.Ordinal) ? ' ' : c).ToArray());
+        cleaned = ExportValue.XmlSafe(cleaned, _ => { }).Trim(' ', '\'');
         if (cleaned.Length == 0)
         {
             cleaned = "Records";
         }
 
-        return cleaned.Length <= MaxSheetNameLength ? cleaned : cleaned[..MaxSheetNameLength];
+        return FitSheetName(cleaned, MaxSheetNameLength);
     }
+
+    private static string FitSheetName(string name, int length)
+        => ExportValue.CutToFit(name, length, rune => rune.Utf16SequenceLength).TrimEnd(' ', '\'');
 
     private static string ColumnName(int index)
     {

@@ -16,7 +16,13 @@ internal enum MomentKind
 internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset, MomentKind Kind)
 {
     private static readonly string[] IsoFormats =
-        ["yyyy-MM-dd", "yyyy-MM-dd'T'HH:mmK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"];
+    [
+        "yyyy-MM-dd",
+        "yyyy-MM-dd'T'HH:mmK",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
+        "yyyy-MM-dd HH:mmK",
+        "yyyy-MM-dd HH:mm:ss.FFFFFFFK",
+    ];
 
     public long UtcTicks => WallClock.Ticks - Offset.Ticks;
 

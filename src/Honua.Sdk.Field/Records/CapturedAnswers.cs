@@ -26,12 +26,15 @@ internal sealed record CapturedAnswers(
             return [];
         }
 
-        return rows.Select((row, index) => new CapturedAnswers(row.Values, MediaOf(row, section, record))
-        {
-            PathPrefix = $"{section.SectionId}[{index}].",
-            RowIndex = index,
-            RepeatRowId = row.RepeatRowId,
-        });
+        return rows
+            .Select((row, index) => (Row: row, Index: index))
+            .Where(item => item.Row is not null)
+            .Select(item => new CapturedAnswers(item.Row.Values, MediaOf(item.Row, section, record))
+            {
+                PathPrefix = $"{section.SectionId}[{item.Index}].",
+                RowIndex = item.Index,
+                RepeatRowId = item.Row.RepeatRowId,
+            });
     }
 
     // A field the row leaves blank stays blank even when the record has an answer under the same identifier.

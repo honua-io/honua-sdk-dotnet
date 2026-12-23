@@ -12,6 +12,7 @@ namespace Honua.Sdk.Field.Export;
 public static class ShapefileExporter
 {
     private static readonly byte[] CodePage = "UTF-8"u8.ToArray();
+    private const string UnsafeFileNameCharacters = "<>:\"/\\|?*";
     private const int FileCode = 9994;
     private const int Version = 1000;
     private const int PointShapeType = 1;
@@ -36,7 +37,14 @@ public static class ShapefileExporter
             var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { layerName };
             foreach (var section in source.RepeatSections)
             {
-                WriteTable(zip, UniqueTableName($"{layerName}_{section.SectionId}", usedNames), DbfTable.Write(source.ChildTable(section), warnings));
+                var requestedName = $"{layerName}_{section.SectionId}";
+                var name = UniqueTableName(requestedName, usedNames);
+                if (!string.Equals(name, requestedName, StringComparison.Ordinal))
+                {
+                    warnings.Add(new ExportWarning(null, section.SectionId, $"The section name is not a usable file name, so its table is named '{name}'."));
+                }
+
+                WriteTable(zip, name, DbfTable.Write(source.ChildTable(section), warnings));
             }
         }
 
@@ -51,7 +59,7 @@ public static class ShapefileExporter
 
     private static string UniqueTableName(string requested, HashSet<string> used)
     {
-        var name = string.Join('_', requested.Split(Path.GetInvalidFileNameChars().Union(['/', '\\', ':']).ToArray()));
+        var name = string.Concat(requested.Select(c => char.IsControl(c) || UnsafeFileNameCharacters.Contains(c, StringComparison.Ordinal) ? '_' : c));
         while (!used.Add(name))
         {
             name += "_rows";

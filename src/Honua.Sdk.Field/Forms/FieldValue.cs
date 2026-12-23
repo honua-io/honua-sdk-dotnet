@@ -5,6 +5,7 @@ using System.Collections;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Honua.Sdk.Field.Records;
 
@@ -21,6 +22,7 @@ internal static class FieldValue
     {
         null or bool or string or FieldNumber => value,
         JsonElement element => FromJson(element),
+        JsonNode node => FromJson(ParseNode(node)),
         sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal
             => new FieldNumber(((IFormattable)value).ToString(null, CultureInfo.InvariantCulture)),
         DateOnly date => date.ToString(DateFormat, CultureInfo.InvariantCulture),
@@ -52,6 +54,9 @@ internal static class FieldValue
         _ => false,
     };
 
+    public static bool IsNull(object? value)
+        => value is null or JsonElement { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined };
+
     public static bool TryToNumber(object? value, out double number)
     {
         switch (Canonical(value))
@@ -74,7 +79,10 @@ internal static class FieldValue
             case JsonElement element:
                 WriteElement(writer, element);
                 return;
-            case IReadOnlyDictionary<string, object?> members:
+            case JsonNode node:
+                WriteElement(writer, ParseNode(node));
+                return;
+            case IDictionary members:
                 WriteObject(writer, members);
                 return;
             case not null when ToElement(value) is { } structured:
@@ -107,8 +115,14 @@ internal static class FieldValue
     };
 
     private static bool IsObject(object value)
-        => value is IReadOnlyDictionary<string, object?>
+        => value is IDictionary
             or FieldAddressValue or FieldRecordLinkValue or FieldBarcodeValue or FieldGeoPoint;
+
+    private static JsonElement ParseNode(JsonNode node)
+    {
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        return document.RootElement.Clone();
+    }
 
     private static JsonElement? ToElement(object value) => value switch
     {
@@ -131,13 +145,13 @@ internal static class FieldValue
         return json == "{}" ? string.Empty : json;
     }
 
-    private static void WriteObject(Utf8JsonWriter writer, IReadOnlyDictionary<string, object?> members)
+    private static void WriteObject(Utf8JsonWriter writer, IDictionary members)
     {
         writer.WriteStartObject();
-        foreach (var (name, member) in members.Where(member => member.Value is not null))
+        foreach (var key in members.Keys.Cast<object>().Where(key => !IsNull(members[key])))
         {
-            writer.WritePropertyName(JsonNamingPolicy.CamelCase.ConvertName(name));
-            WriteJson(writer, member);
+            writer.WritePropertyName(JsonNamingPolicy.CamelCase.ConvertName(Text(key)));
+            WriteJson(writer, members[key]);
         }
 
         writer.WriteEndObject();

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Honua.Sdk.Field.Forms;
 using Honua.Sdk.Field.Forms.Expressions;
 using Honua.Sdk.Field.Records;
@@ -37,7 +38,7 @@ public sealed class FormValidatorReloadTests
         ],
         [FormFieldType.YesNo] = [true, false],
         [FormFieldType.SingleChoice] = ["a"],
-        [FormFieldType.MultipleChoice] = [new[] { "a", "b" }, new List<string> { "b" }, Array.Empty<string>(), new List<object> { "a", 2 }],
+        [FormFieldType.MultipleChoice] = [new Dictionary<string, string> { ["a"] = "b" }, JsonNode.Parse("""["a","b"]"""), new[] { "a", "b" }, new List<string> { "b" }, Array.Empty<string>(), new List<object> { "a", 2 }],
         [FormFieldType.Classification] = ["a"],
         [FormFieldType.Address] = [new FieldAddressValue { Formatted = "1 Bay St, Hilo", Lines = ["1 Bay St"], Locality = "Hilo" }],
         [FormFieldType.Hyperlink] = ["https://example.com/a", new Uri("https://example.com/a%20b"), "nope"],
@@ -50,7 +51,7 @@ public sealed class FormValidatorReloadTests
         [FormFieldType.Sketch] = [null],
         [FormFieldType.File] = [null],
         [FormFieldType.Barcode] = [new FieldBarcodeValue { Value = "HI-3", ScannedAtUtc = new DateTimeOffset(2026, 3, 10, 1, 2, 3, TimeSpan.Zero) }],
-        [FormFieldType.Location] = [new FieldGeoPoint(19.72, -155.08), new Dictionary<string, object?> { ["Latitude"] = 19.72, ["Note"] = null }],
+        [FormFieldType.Location] = [new FieldGeoPoint(19.72, -155.08), new Dictionary<string, object?> { ["Latitude"] = 19.72, ["Note"] = null }, new Dictionary<string, string> { ["Note"] = "pier" }, new Dictionary<string, int>(), JsonNode.Parse("""{"Note":"pier","Depth":3}""")],
         [FormFieldType.GeoShape] = [new List<FieldGeoPoint> { new(19.7, -155.1), new(19.8, -155.0, 3) }],
         [FormFieldType.GeoTrace] = [new[] { new FieldGeoPoint(19.7, -155.1) }, Array.Empty<FieldGeoPoint>()],
     };
@@ -119,6 +120,7 @@ public sealed class FormValidatorReloadTests
     {
         var record = Reload(Record(("note", null)));
 
+        Assert.Null(ExpressionEvaluator.Evaluate("${note}", record.Values));
         Assert.Equal("none", ExpressionEvaluator.Evaluate("coalesce(${note}, 'none')", record.Values));
         Assert.True(ExpressionEvaluator.EvaluateBoolean("${note} = null", record.Values));
     }

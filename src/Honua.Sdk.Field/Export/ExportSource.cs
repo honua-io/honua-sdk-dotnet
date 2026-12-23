@@ -110,7 +110,7 @@ internal sealed class ExportSource
                 CapturedAnswers.OfRepeatRows(section, record).SelectMany(answers => PlacedMedia(answers, section.Fields))))
             .Select(media => media.AttachmentId)
             .ToHashSet(StringComparer.Ordinal);
-        var captured = record.Media.Concat(record.Repeats.Values.Where(rows => rows is not null).SelectMany(rows => rows).SelectMany(repeat => repeat.Media));
+        var captured = record.Media.Concat(record.Repeats.Values.Where(rows => rows is not null).SelectMany(rows => rows).Where(repeat => repeat is not null).SelectMany(repeat => repeat.Media));
 
         warnings.AddRange(captured
             .Where(media => !placed.Contains(media.AttachmentId))

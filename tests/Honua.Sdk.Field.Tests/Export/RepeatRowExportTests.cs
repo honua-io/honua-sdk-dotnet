@@ -202,14 +202,18 @@ public sealed class RepeatRowExportTests
         var form = Form(
             Section("records", true, Field("a")),
             Section("defects/on the north side of the bridge", true, Field("b")),
-            Section("defects on the north side of the bridge", true, Field("c")));
+            Section("defects on the north side of the bridge", true, Field("c")),
+            Section("'quoted'", true, Field("d")),
+            Section(new string('a', 30) + "🌳", true, Field("e")));
 
         var export = ExcelExporter.Export(form, []);
 
         var names = ExportReaders.Workbook(export.Content).Keys.ToArray();
-        Assert.Equal(4, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(6, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(names, name => Assert.True(name.Length <= 31));
-        Assert.Equal(3, export.Warnings.Count);
+        Assert.Contains("quoted", names);
+        Assert.Contains(new string('a', 30), names);
+        Assert.Equal(5, export.Warnings.Count);
     }
 
     [Fact]
@@ -257,6 +261,31 @@ public sealed class RepeatRowExportTests
 
         var address = document.RootElement.GetProperty("features")[0].GetProperty("properties").GetProperty("address");
         Assert.Equal("Unit 2", address.GetProperty("lines")[1].GetString());
+    }
+
+    [Fact]
+    public void EveryFormat_SkipsAnEmptyRowAndAnUndefinedAnswer()
+    {
+        var record = Record(("name", default(JsonElement)));
+        record.Repeats["trees"] = [null!, new FieldRepeatInstance { Values = { ["species"] = "koa" } }];
+
+        Assert.Contains("koa", RecordExporter.ToGeoJson(Inspection, [record]).Content, StringComparison.Ordinal);
+        Assert.Contains("trees[1].species", RecordExporter.ToKml(Inspection, [record]).Content, StringComparison.Ordinal);
+        Assert.Equal("1", Assert.Single(ExportReaders.Csv(RecordExporter.ToCsv(Inspection, [record]).ChildTables[0].Content))["row_index"]);
+        Assert.True(FormValidator.Validate(Inspection, record).IsValid);
+    }
+
+    [Fact]
+    public void Shapefile_SectionNamesThatClashAsFileNames_AreRenamedAndReported()
+    {
+        var form = Form(Section("a/b", true, Field("x")), Section("a_b", true, Field("y")));
+
+        var export = ShapefileExporter.Export(form, []);
+
+        var files = ExportReaders.Unzip(export.Content).Keys;
+        Assert.Contains("records_a_b.dbf", files);
+        Assert.Contains("records_a_b_rows.dbf", files);
+        Assert.Equal(["a/b", "a_b"], export.Warnings.Select(warning => warning.FieldId));
     }
 
     private static FormField Field(string fieldId, FormFieldType type = FormFieldType.Text)

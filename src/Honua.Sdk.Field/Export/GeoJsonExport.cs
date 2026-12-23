@@ -125,7 +125,7 @@ internal static class GeoJsonExport
             {
                 FieldValue.WriteJson(writer, ExportValue.MediaOf(answers, field).Select(ExportValue.MediaName).ToArray());
             }
-            else if (answers.Values.GetValueOrDefault(field.FieldId) is JsonElement element)
+            else if (answers.Values.GetValueOrDefault(field.FieldId) is JsonElement { ValueKind: not JsonValueKind.Undefined } element)
             {
                 element.WriteTo(writer);
             }
