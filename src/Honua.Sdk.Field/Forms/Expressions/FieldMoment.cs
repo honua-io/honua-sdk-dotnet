@@ -45,7 +45,7 @@ internal readonly partial record struct FieldMoment(DateTime WallClock, TimeSpan
         => DateTime.TryParseExact(text, WrittenFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _);
 
     // Four digits outside a time or an offset, or the last part of a short date such as 1/2/26.
-    [GeneratedRegex("""(?<![\d.:+])\d{4}(?!\d)|\d{1,2}[/.-](?:[a-z]+|\d{1,2})[/.-]\d{2}(?!\d)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<![\d.:+]|:\d{2} ?-)\d{4}(?!\d)|\d{1,2}[/.-](?:[a-z]+|\d{1,2})[/.-]\d{2}(?!\d)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Year();
 
     private static string[] WithOptionalTime(string[] dates)

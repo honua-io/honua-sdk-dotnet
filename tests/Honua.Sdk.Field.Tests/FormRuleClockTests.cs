@@ -97,6 +97,8 @@ public sealed class FormRuleClockTests
         { "1-2 9:00", ComparisonOperator.LessThan, "9999-03-10", false },
         { "1/May 9:00:00.5000", ComparisonOperator.LessThan, "9999-03-10", false },
         { "1/2Z", ComparisonOperator.LessThan, "9999-03-10", false },
+        { "1/2 09:00-1000", ComparisonOperator.LessThan, "9999-03-10", false },
+        { "03-10-2026", ComparisonOperator.LessThan, "9999-03-10", true },
         { "1/2/26", ComparisonOperator.LessThan, "9999-03-10", true },
         { "Tue, 10 Mar 2026 09:00:00 GMT", ComparisonOperator.LessThan, "2026-03-11", true },
     };
