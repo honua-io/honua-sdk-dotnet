@@ -18,6 +18,20 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
         return new PolicyEnforcedAIFunction(function, policy ?? new HonuaAgentSafetyPolicy());
     }
 
+    internal static HonuaToolSpec Describe(AIFunction function)
+    {
+        var hints = HonuaToolHints.FromDeclaredHints(function.AdditionalProperties, function.Name);
+        return new HonuaToolSpec
+        {
+            Name = function.Name,
+            Title = hints.Title,
+            Description = function.Description,
+            InputSchema = function.JsonSchema,
+            Effect = hints.Effect,
+            IsMutating = hints.IsDestructive,
+        };
+    }
+
     private sealed class PolicyEnforcedAIFunction : DelegatingAIFunction
     {
         private readonly HonuaAgentSafetyPolicy _policy;
@@ -27,16 +41,7 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
             : base(function)
         {
             _policy = policy;
-            var hints = HonuaToolHints.FromDeclaredHints(function.AdditionalProperties, function.Name);
-            _spec = new HonuaToolSpec
-            {
-                Name = function.Name,
-                Title = hints.Title,
-                Description = function.Description,
-                InputSchema = function.JsonSchema,
-                Effect = hints.Effect,
-                IsMutating = hints.IsDestructive,
-            };
+            _spec = Describe(function);
         }
 
         protected override async ValueTask<object?> InvokeCoreAsync(

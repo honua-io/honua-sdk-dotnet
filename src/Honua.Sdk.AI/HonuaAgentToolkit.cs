@@ -198,6 +198,7 @@ public sealed class HonuaAgentToolkit
         await Policy.ValidateOriginAsync(origin, toolName, cancellationToken).ConfigureAwait(false);
 
         var requested = arguments ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        Policy.RequirePermitted(spec);
         HonuaToolArgumentValidator.Require(toolName, spec.InputSchema, requested);
         var boundedArgs = await Policy.AuthorizeAsync(spec, requested, cancellationToken).ConfigureAwait(false);
         var outcome = await HonuaToolDispatch

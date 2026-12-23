@@ -12,6 +12,8 @@ internal static class HonuaToolArgumentValidator
     private static readonly string[] KeywordsThatDeclareMoreArguments =
         ["patternProperties", "allOf", "anyOf", "oneOf", "if", "$ref", "$dynamicRef", "dependentSchemas", "propertyNames"];
 
+    private static readonly JsonElement Null = JsonElement.Parse("null");
+
     internal static void Require(string toolName, JsonElement schema, IReadOnlyDictionary<string, JsonElement> arguments)
     {
         var problems = FindProblems(schema, arguments).ToArray();
@@ -95,8 +97,8 @@ internal static class HonuaToolArgumentValidator
     private static IEnumerable<string> FindObjectProblems(string path, JsonElement schema, JsonElement value)
     {
         var members = value.EnumerateObject()
-            .DistinctBy(static member => member.Name, StringComparer.Ordinal)
-            .ToDictionary(static member => member.Name, static member => member.Value, StringComparer.Ordinal);
+            .GroupBy(static member => member.Name, StringComparer.Ordinal)
+            .ToDictionary(static repeated => repeated.Key, static repeated => repeated.Last().Value, StringComparer.Ordinal);
         var isClosed = TryGetMember(schema, "additionalProperties", out var additional)
             && additional.ValueKind == JsonValueKind.False
             && !TryGetMember(schema, "patternProperties", out _);
@@ -120,7 +122,7 @@ internal static class HonuaToolArgumentValidator
 
     private static bool AcceptsNull(JsonElement schema, string name)
         => !TryGetPropertySchema(schema, name, out var propertySchema)
-            || !FindValueProblems(name, propertySchema, JsonElement.Parse("null")).Any();
+            || !FindValueProblems(name, propertySchema, Null).Any();
 
     private static bool MatchesType(JsonElement schema, JsonElement value, out string expectedType)
     {

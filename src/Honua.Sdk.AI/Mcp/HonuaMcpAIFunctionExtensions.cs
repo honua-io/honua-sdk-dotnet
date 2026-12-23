@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Honua.Sdk.AI.Internal;
+using Honua.Sdk.AI.Models;
 using Honua.Sdk.AI.Safety;
 using Microsoft.Extensions.AI;
 
@@ -50,13 +51,17 @@ public static class HonuaMcpAIFunctionExtensions
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(tool);
-        return new ArgumentCheckedAIFunction(new HonuaMcpAIFunction(client, tool).WithSafetyPolicy(policy));
+        return new ArgumentCheckedAIFunction(new HonuaMcpAIFunction(client, tool), policy ?? new HonuaAgentSafetyPolicy());
     }
 
-    private sealed class ArgumentCheckedAIFunction(AIFunction function) : DelegatingAIFunction(function)
+    private sealed class ArgumentCheckedAIFunction(AIFunction function, HonuaAgentSafetyPolicy policy)
+        : DelegatingAIFunction(function.WithSafetyPolicy(policy))
     {
+        private readonly HonuaToolSpec _spec = HonuaSafetyPolicyAIFunctionExtensions.Describe(function);
+
         protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
         {
+            policy.RequirePermitted(_spec);
             HonuaToolArgumentValidator.Require(Name, JsonSchema, HonuaAIFunctionArgumentWriter.ToJsonElements(arguments));
             return base.InvokeCoreAsync(arguments, cancellationToken);
         }

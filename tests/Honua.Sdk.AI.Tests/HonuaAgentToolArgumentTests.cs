@@ -285,10 +285,14 @@ public sealed class HonuaAgentToolArgumentTests
         Assert.Contains(second, error.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task LimitBeyondEveryInteger_IsLoweredToTheMaximum()
+    [Theory]
+    [InlineData("9999999999")]
+    [InlineData("99999999999999999999")]
+    public async Task LimitBeyondEveryInteger_IsLoweredToTheMaximum(string limit)
     {
-        var result = await QueryAsync(FeatureServer(Rows(50)), """{"service_id":"parcels","layer_id":0,"limit":9999999999}""");
+        var arguments = "{\"service_id\":\"parcels\",\"layer_id\":0,\"limit\":" + limit + "}";
+
+        var result = await QueryAsync(FeatureServer(Rows(50)), arguments);
 
         Assert.Equal(50, result.GetProperty("metadata").GetProperty("appliedLimit").GetInt32());
     }
@@ -304,7 +308,7 @@ public sealed class HonuaAgentToolArgumentTests
         var function = client.Object.ToAIFunction(BridgedTool("""
             {"type":"object","required":["filter"],"properties":{
               "filter":{"type":["string","null"]},
-              "choice":{"anyOf":[{"type":"string"},{"type":"null"}]},
+              "choice":{"type":"string"},
               "options":{"type":"object","required":["note"],"properties":{"note":{"type":["string","null"]},"depth":{"type":"integer"}}}}}
             """));
 
@@ -343,6 +347,67 @@ public sealed class HonuaAgentToolArgumentTests
     }
 
     public static TheoryData<object> SmallAndUnsignedNumbers => [(sbyte)5, (byte)5, (short)5, (ushort)5, 5u, 5ul];
+
+    [Theory]
+    [InlineData("""{"type":["string","null"]}""", true)]
+    [InlineData("""{"anyOf":[{"type":"string"},{"type":"null"}]}""", true)]
+    [InlineData("""{"enum":["open",null]}""", true)]
+    [InlineData("""{"enum":["open"]}""", false)]
+    [InlineData("""{"type":"string"}""", false)]
+    public async Task NullForARequiredArgument_IsAcceptedWhenItsSchemaAllowsNull(string argumentSchema, bool accepted)
+    {
+        var client = new Mock<IHonuaMcpClient>();
+        client.Setup(c => c.CallToolAsync("parcels", It.IsAny<JsonElement?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new McpCallToolResult());
+        var function = client.Object.ToAIFunction(BridgedTool(
+            "{\"type\":\"object\",\"required\":[\"choice\"],\"properties\":{\"choice\":" + argumentSchema + "}}"));
+
+        var failure = await Record.ExceptionAsync(() => function.InvokeAsync(ToArguments("""{"choice":null}""")).AsTask());
+
+        Assert.Equal(accepted, failure is null);
+    }
+
+    [Fact]
+    public async Task NumberBeyondEveryDouble_IsRefused()
+    {
+        var policy = new HonuaAgentSafetyPolicy { AllowMutations = true, ConfirmationHandler = (_, _) => ValueTask.FromResult(true) };
+
+        var error = await RefusedAsync(
+            new() { ProcessesClient = new Mock<IHonuaProcessesClient>(MockBehavior.Strict).Object },
+            "honua_gp_execute",
+            """{"process_id":"geometry.buffer","inputs":{},"timeout_seconds":1e309}""",
+            policy);
+
+        Assert.Contains("'timeout_seconds'", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RepeatedMember_IsCheckedByItsLastValue()
+    {
+        var function = new Mock<IHonuaMcpClient>(MockBehavior.Strict).Object.ToAIFunction(BridgedTool("""
+            {"type":"object","properties":{"options":{"type":"object","properties":{"depth":{"type":"integer"}}}}}
+            """));
+
+        await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(
+            () => function.InvokeAsync(ToArguments("""{"options":{"depth":1,"depth":"bad"}}""")).AsTask());
+    }
+
+    [Fact]
+    public async Task ToolThatThePolicyRefuses_IsRefusedBeforeItsArgumentsAreChecked()
+    {
+        var bridged = BridgedTool("""{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}""");
+        var client = Mock.Of<IHonuaMcpClient>();
+        var denied = client.ToAIFunction(bridged, new HonuaAgentSafetyPolicy { DeniedTools = new HashSet<string> { "parcels" } });
+        var write = client.ToAIFunction(bridged with { Annotations = null });
+        var toolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = Origin, ProcessesClient = Mock.Of<IHonuaProcessesClient>() });
+
+        var deniedCall = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(() => denied.InvokeAsync([]).AsTask());
+        var writeCall = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(() => write.InvokeAsync([]).AsTask());
+        var localWrite = await toolkit.InvokeAsync("honua_gp_execute");
+
+        Assert.Equal(HonuaSafetyViolationCode.ToolDenied, deniedCall.ViolationCode);
+        Assert.Equal(HonuaSafetyViolationCode.MutationDisabled, writeCall.ViolationCode);
+        Assert.Equal("agent.safety.mutation_disabled", localWrite.Error!.Code);
+    }
 
     [Theory]
     [MemberData(nameof(SmallAndUnsignedNumbers))]
