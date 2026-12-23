@@ -183,7 +183,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         {
             additional = new Dictionary<string, string?>(StringComparer.Ordinal)
             {
-                ["bandIds"] = string.Join(',', bands.Select(static b => b.ToString(CultureInfo.InvariantCulture))),
+                ["bandIds"] = string.Join(',', bands.Select(static band => ToBandId(band).ToString(CultureInfo.InvariantCulture))),
             };
         }
 
@@ -210,27 +210,33 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         }
 
         var bands = new List<RasterBandStatistics>();
-        var index = 0;
         foreach (var band in statistics.EnumerateArray())
         {
-            var bandIndex = bandIndexes is { Count: > 0 } && index < bandIndexes.Count
-                ? bandIndexes[index]
-                : index;
-
             bands.Add(new RasterBandStatistics
             {
-                BandIndex = bandIndex,
+                BandIndex = bands.Count + 1,
                 Minimum = ReadDouble(band, "min"),
                 Maximum = ReadDouble(band, "max"),
                 Mean = ReadDouble(band, "mean"),
                 StandardDeviation = ReadDouble(band, "standardDeviation"),
                 Count = ReadLong(band, "count"),
             });
-            index++;
         }
 
-        return bands;
+        return bandIndexes is { Count: > 0 } && bands.Count > 0 ? SelectBands(bands, bandIndexes) : bands;
     }
+
+    // The operation has no band parameter, so the service returns the statistics of every band.
+    private static List<RasterBandStatistics> SelectBands(List<RasterBandStatistics> bands, IReadOnlyList<int> bandIndexes)
+        => [.. bandIndexes.Select(bandIndex => ToBandId(bandIndex) < bands.Count
+            ? bands[ToBandId(bandIndex)]
+            : throw new ArgumentOutOfRangeException(nameof(bandIndexes), bandIndex, $"The raster has bands 1 to {bands.Count}."))];
+
+    // GeoServices REST counts bandIds from 0.
+    private static int ToBandId(int bandIndex)
+        => bandIndex >= 1
+            ? bandIndex - 1
+            : throw new ArgumentOutOfRangeException(nameof(bandIndex), bandIndex, "Band indexes count from 1.");
 
     private static List<RasterBandMetadata> BuildBands(ImageServerMetadata metadata)
     {
@@ -246,7 +252,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         {
             bands.Add(new RasterBandMetadata
             {
-                BandIndex = band,
+                BandIndex = band + 1,
                 PixelType = pixelType,
                 DataType = metadata.PixelType,
                 Minimum = ValueAt(metadata.MinValues, band),

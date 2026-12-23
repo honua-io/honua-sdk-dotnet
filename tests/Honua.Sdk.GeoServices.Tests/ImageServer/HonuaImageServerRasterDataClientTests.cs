@@ -66,7 +66,7 @@ public sealed class HonuaImageServerRasterDataClientTests
         Assert.Equal(-160.3, metadata.Extent!.MinX, precision: 4);
         Assert.Equal("4326", metadata.SpatialReference);
         Assert.Single(metadata.Bands);
-        Assert.Equal(0, metadata.Bands[0].BandIndex);
+        Assert.Equal(1, metadata.Bands[0].BandIndex);
         Assert.Equal(0.0, metadata.Bands[0].Minimum);
         Assert.Equal(4207.5, metadata.Bands[0].Maximum);
         Assert.Contains("Histograms", metadata.Capabilities);
@@ -122,7 +122,7 @@ public sealed class HonuaImageServerRasterDataClientTests
         Assert.Equal(4326, geometry.RootElement.GetProperty("spatialReference").GetProperty("wkid").GetInt32());
 
         var band = Assert.Single(response.Bands);
-        Assert.Equal(0, band.BandIndex);
+        Assert.Equal(1, band.BandIndex);
         Assert.Equal(1.0, band.Minimum);
         Assert.Equal(9.0, band.Maximum);
         Assert.Equal(5.0, band.Mean);
@@ -160,7 +160,7 @@ public sealed class HonuaImageServerRasterDataClientTests
             Width = 512,
             Height = 256,
             Format = RasterWindowFormat.GeoTiff,
-            BandIndexes = [0, 1, 2],
+            BandIndexes = [1, 2, 3],
             ResamplingMethod = RasterResamplingMethod.Bilinear,
         });
 
@@ -199,6 +199,49 @@ public sealed class HonuaImageServerRasterDataClientTests
                 Height = 256,
             }));
     }
+
+    [Fact]
+    public async Task ReadWindowAsync_BandZero_ThrowsBecauseBandsStartAtOne()
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse("{}")));
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            client.ReadWindowAsync(new RasterWindowReadRequest
+            {
+                Source = new SpatialDataSource { ServiceId = "Elevation" },
+                Extent = new FeatureBoundingBox { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 },
+                Width = 1,
+                Height = 1,
+                BandIndexes = [0],
+            }));
+    }
+
+    [Fact]
+    public async Task GetCoverageStatisticsAsync_BandsAreSelected_ReturnsTheStatisticsOfThoseBands()
+    {
+        var client = CreateThreeBandStatisticsClient();
+
+        var response = await client.GetCoverageStatisticsAsync(SelectBands(3, 1));
+
+        Assert.Equal([(3, 30.0), (1, 10.0)], response.Bands.Select(band => (band.BandIndex, band.Mean!.Value)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public async Task GetCoverageStatisticsAsync_BandDoesNotExist_Throws(int band)
+        => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => CreateThreeBandStatisticsClient().GetCoverageStatisticsAsync(SelectBands(band)));
+
+    private static RasterCoverageStatisticsRequest SelectBands(params int[] bands) => new()
+    {
+        Source = new SpatialDataSource { ServiceId = "Elevation" },
+        BandIndexes = bands,
+    };
+
+    private static HonuaImageServerRasterDataClient CreateThreeBandStatisticsClient()
+        => CreateClient((_, _) => Task.FromResult(JsonResponse(
+            """{ "statistics": [{ "mean": 10.0 }, { "mean": 20.0 }, { "mean": 30.0 }] }""")));
 
     private static HonuaImageServerRasterDataClient CreateClient(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
