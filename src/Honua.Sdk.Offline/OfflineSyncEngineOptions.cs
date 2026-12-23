@@ -25,12 +25,16 @@ public sealed record OfflineSyncEngineOptions
     /// <summary>Conflict strategy used when providers reject an edit due to stale local state.</summary>
     public OfflineConflictStrategy ConflictStrategy { get; init; } = OfflineConflictStrategy.ManualReview;
 
+    /// <summary>Clock for the retry times and the sync state times that the engine records.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>
     /// Validates option values.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when an option value is outside its supported range.</exception>
     public void Validate()
     {
+        ArgumentNullException.ThrowIfNull(Clock);
         if (BatchSize <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(BatchSize), BatchSize, "Batch size must be greater than zero.");

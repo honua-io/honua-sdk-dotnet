@@ -64,6 +64,13 @@ duplicate operation handles and explicit unknown commit states set
 `FeatureEditError.CommitUnknown`. Check server state before resending an
 insert that may have committed.
 
+## Sending an Edit Again Safely
+
+The gRPC and GeoServices REST clients implement `IHonuaIdempotentFeatureEditClient`. Pass a new key for each edit to
+`ApplyIdempotentEditsAsync()` and reuse that key when you send the same edit again: the server applies it once and
+returns the first receipt. The GeoServices REST client also sends a keyed edit again by itself after a transient
+failure, for example a lost reply. `ApplyEditsAsync()` sends no key and never sends an edit twice.
+
 ## Updates Change Only What You Send
 
 An entry in `FeatureEditRequest.Updates` changes the attributes it lists, and the geometry when it has one. Everything
@@ -99,7 +106,7 @@ populate `UnsupportedReason`, and throw `NotSupportedException` from
 Check `EditCapabilities.SupportsValidateOnly` before requesting a dry run.
 GeoServices FeatureServer, gRPC, OGC API Features and WFS-T reject shared
 requests with `ValidateOnly = true` by throwing `NotSupportedException` before
-sending any edits. This also applies to gRPC edits with an idempotency key.
+sending any edits. This also applies to edits with an idempotency key.
 
 ## Shared Attachment Abstraction
 

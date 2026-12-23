@@ -24,7 +24,7 @@ public sealed partial class HonuaFeatureServerClient :
     IHonuaFeatureServerClient,
     IHonuaFeatureServerEditClient,
     IHonuaFeatureQueryClient,
-    IHonuaFeatureEditClient,
+    IHonuaIdempotentFeatureEditClient,
     IHonuaFeatureDescriptorClient,
     IHonuaFeatureAttachmentClient
 {

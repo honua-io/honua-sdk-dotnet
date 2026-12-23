@@ -39,8 +39,9 @@ internal sealed class Rows
         HasMore = page.HasMoreResults;
     }
 
+    /// <summary>The object id of a row. WFS puts the type name in front of it.</summary>
     public static long IdOf(FeatureRecord feature)
         => long.Parse(
-            feature.Id ?? throw new InvalidOperationException("A returned row has no id."),
+            (feature.Id ?? throw new InvalidOperationException("A returned row has no id.")).Split('.')[^1],
             CultureInfo.InvariantCulture);
 }

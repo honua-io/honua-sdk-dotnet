@@ -9,11 +9,13 @@ using Polly;
 
 namespace Honua.Sdk.GeoServices;
 
-// Retries idempotent HTTP methods plus the idempotent /query POST fallback, honors
-// Honua-Retryable: false on 503 responses, and retries HTTP 200 GeoServices error
-// envelopes carrying 429/503 or Honua-Retryable: true.
+// Retries idempotent HTTP methods, the idempotent /query POST fallback and posts with an
+// idempotency key, honors Honua-Retryable: false on 503 responses, and retries HTTP 200
+// GeoServices error envelopes carrying 429/503 or Honua-Retryable: true.
 internal static class GeoServicesRetryPolicy
 {
+    public const string IdempotencyKeyHeader = "Idempotency-Key";
+
     public static bool IsRetryableRequest(HttpRequestMessage? request)
     {
         if (request is null)
@@ -32,7 +34,7 @@ internal static class GeoServicesRetryPolicy
             return true;
         }
 
-        return method == HttpMethod.Post && IsQueryRequest(request);
+        return method == HttpMethod.Post && (HasIdempotencyKey(request) || IsQueryRequest(request));
     }
 
     public static async ValueTask<bool> ShouldRetryAsync(
@@ -61,12 +63,16 @@ internal static class GeoServicesRetryPolicy
             return false;
         }
 
+        // The server answers 409 while the first request with the same key is still running.
+        var waitsForFirstRequest = request is not null && HasIdempotencyKey(request);
         if (response.StatusCode != HttpStatusCode.OK)
         {
-            return IsTransientOutcome(outcome);
+            return IsTransientOutcome(outcome) || (waitsForFirstRequest && response.StatusCode == HttpStatusCode.Conflict);
         }
 
-        return await ShouldRetryGeoServicesEnvelopeAsync(response, cancellationToken).ConfigureAwait(false);
+        var envelope = await ReadErrorEnvelopeAsync(response, cancellationToken).ConfigureAwait(false);
+        return envelope is not null && (envelope.Retryable
+            ?? (headerRetryable == true || envelope.Code is 429 or 503 || (waitsForFirstRequest && envelope.Code == (int)HttpStatusCode.Conflict)));
     }
 
     public static async ValueTask<TimeSpan?> TryGetRetryDelayAsync(
@@ -97,29 +103,16 @@ internal static class GeoServicesRetryPolicy
     private static bool IsTransientOutcome(Outcome<HttpResponseMessage> outcome)
         => HttpClientResiliencePredicates.IsTransient(outcome);
 
-    private static async ValueTask<bool> ShouldRetryGeoServicesEnvelopeAsync(
+    private static bool HasIdempotencyKey(HttpRequestMessage request) => request.Headers.Contains(IdempotencyKeyHeader);
+
+    private static async ValueTask<GeoServicesEnvelope?> ReadErrorEnvelopeAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
         var headerAllowsRetry = HonuaRestHttpClientRegistration.TryParseRetryableHeader(response) == true;
-        if (!headerAllowsRetry && !HonuaGeoServicesEnvelopeInspector.IsJsonResponse(response))
-        {
-            return false;
-        }
-
-        var envelope = await HonuaGeoServicesEnvelopeInspector.TryInspectAsync(response, cancellationToken)
-            .ConfigureAwait(false);
-        if (envelope is null)
-        {
-            return false;
-        }
-
-        if (envelope.Retryable is { } bodyRetryable)
-        {
-            return bodyRetryable;
-        }
-
-        return headerAllowsRetry || envelope.Code is 429 or 503;
+        return headerAllowsRetry || HonuaGeoServicesEnvelopeInspector.IsJsonResponse(response)
+            ? await HonuaGeoServicesEnvelopeInspector.TryInspectAsync(response, cancellationToken).ConfigureAwait(false)
+            : null;
     }
 
     private static TimeSpan? TryGetRetryAfterHeader(HttpResponseMessage response)

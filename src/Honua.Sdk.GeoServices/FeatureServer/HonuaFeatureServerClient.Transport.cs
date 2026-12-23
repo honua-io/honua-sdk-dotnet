@@ -61,9 +61,7 @@ public sealed partial class HonuaFeatureServerClient
 
         if (url.Length > PostFallbackThreshold)
         {
-            var content = new FormUrlEncodedContent(
-                parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!)));
-            using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(basePath)) { Content = content };
+            using var request = CreateFormPost(basePath, parameters);
             request.MarkRead();
             return await _http.SendAsync(
                 request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
@@ -76,23 +74,27 @@ public sealed partial class HonuaFeatureServerClient
     private async Task<string> PostFormAsync(
         string path, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(path));
-        return await SendFormAsync(request, parameters, cancellationToken).ConfigureAwait(false);
+        using var request = CreateFormPost(path, parameters);
+        return await SendForStringAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string> PostQueryAsync(
         string path, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(path));
+        using var request = CreateFormPost(path, parameters);
         request.MarkRead();
-        return await SendFormAsync(request, parameters, cancellationToken).ConfigureAwait(false);
+        return await SendForStringAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string> SendFormAsync(
-        HttpRequestMessage request, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
+    private HttpRequestMessage CreateFormPost(string path, List<(string Key, string? Value)> parameters)
+        => new(HttpMethod.Post, CreateRequestUri(path))
+        {
+            Content = new FormUrlEncodedContent(
+                parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!))),
+        };
+
+    private async Task<string> SendForStringAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        request.Content = new FormUrlEncodedContent(
-            parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!)));
         using var response = await _http.SendAsync(
             request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);

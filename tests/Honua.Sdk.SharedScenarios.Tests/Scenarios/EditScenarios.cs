@@ -1,5 +1,6 @@
 using System.Text;
 using Honua.Sdk.Offline;
+using Honua.Sdk.SharedScenarios.Tests.Live;
 using Honua.Sdk.SharedScenarios.Tests.Offline;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
 using Honua.Sdk.SharedScenarios.Tests.Suite;
@@ -148,6 +149,13 @@ internal static class EditScenarios
     private static async Task<IReadOnlyList<FeatureRecord>> ReadAsync(ScenarioRun run, long id, CancellationToken cancellationToken)
         => (await run.Reader.CollectAsync(Layer, new SourceQuery { Ids = [id] }, cancellationToken).ConfigureAwait(false)).Features;
 
+    private static IHonuaIdempotentFeatureEditClient KeyedClientOf(ScenarioRun run) => run.Case.Transport switch
+    {
+        "grpc" => run.Clients.Grpc,
+        "geoservices-rest" => run.Clients.FeatureServer,
+        var transport => throw new MissingSdkCapabilityException($"The SDK sends no idempotency key over {transport}."),
+    };
+
     private static async Task<string> AddDirectlyAsync(ScenarioRun run, FeatureEditFeature edit, CancellationToken cancellationToken)
     {
         var request = new FeatureEditRequest
@@ -155,16 +163,10 @@ internal static class EditScenarios
             Source = new FeatureSource { ServiceId = ConformanceLayers.Service, LayerId = Layer },
             Adds = [edit]
         };
-        var isGrpc = run.Case.Transport == "grpc";
-        if (run.Case.Text("key") == "supplied" && !isGrpc)
-        {
-            throw new MissingSdkCapabilityException("The SDK has no edit call that takes an idempotency key on this transport.");
-        }
-
         try
         {
             var receipt = run.Case.Text("key") == "supplied"
-                ? await run.Clients.Grpc.ApplyIdempotentEditsAsync(request, Guid.NewGuid().ToString(), cancellationToken).ConfigureAwait(false)
+                ? await KeyedClientOf(run).ApplyIdempotentEditsAsync(request, Guid.NewGuid().ToString(), cancellationToken).ConfigureAwait(false)
                 : await run.Reader.EditAsync(Layer, request, cancellationToken).ConfigureAwait(false);
             return OutcomeOf(receipt);
         }
@@ -177,10 +179,10 @@ internal static class EditScenarios
     private static async Task<string> AddFromQueueAsync(ScenarioRun run, FeatureEditFeature edit, CancellationToken cancellationToken)
     {
         var isKeyed = run.Case.Text("key") == "supplied";
-        var offline = new OfflineLayer(run.Clients, Layer, new OfflineSettings
+        using var offline = new OfflineLayer(run.Clients, PublishedLayer.Editable, new OfflineSettings
         {
-            EditTransport = isKeyed ? FeatureProtocolIds.Grpc : FeatureProtocolIds.GeoServicesFeatureService,
-            Engine = new OfflineSyncEngineOptions { RetryDelay = TimeSpan.Zero, RequireIdempotentEdits = isKeyed }
+            SendsIdempotencyKeys = isKeyed,
+            Engine = new OfflineSyncEngineOptions { RequireIdempotentEdits = isKeyed }
         });
         await offline.QueueAddAsync(edit, cancellationToken).ConfigureAwait(false);
         await offline.DrainUntilEmptyAsync(cancellationToken).ConfigureAwait(false);
