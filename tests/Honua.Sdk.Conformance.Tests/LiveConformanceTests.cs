@@ -36,15 +36,9 @@ public sealed class LiveConformanceTests(LiveConformanceFixture fixture)
                 ServiceId = _fixture.Options.ServiceName,
                 LayerId = _fixture.Options.LayerId,
                 Where = "1=1",
-#if HONUA_SDK_PRE_6_0
-                ReturnGeometry = true,
-                OutFields = ["*"],
-                ResultRecordCount = 1,
-#else
                 IncludeGeometry = true,
                 Fields = ["*"],
                 Limit = 1,
-#endif
             },
             timeout.Token).ConfigureAwait(false);
 
@@ -70,13 +64,8 @@ public sealed class LiveConformanceTests(LiveConformanceFixture fixture)
                 ServiceId = _fixture.Options.ServiceName,
                 LayerId = _fixture.Options.LayerId,
                 Where = "1=1",
-#if HONUA_SDK_PRE_6_0
-                ReturnGeometry = false,
-                ResultRecordCount = 1,
-#else
                 IncludeGeometry = false,
                 Limit = 1,
-#endif
             },
             timeout.Token).ConfigureAwait(false);
 

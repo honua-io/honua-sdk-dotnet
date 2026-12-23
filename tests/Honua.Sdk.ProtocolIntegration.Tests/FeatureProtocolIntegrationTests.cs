@@ -25,13 +25,8 @@ public sealed class FeatureProtocolIntegrationTests(ProtocolIntegrationFixture f
                 ServiceId = _fixture.Options.ServiceName,
                 LayerId = _fixture.Options.LayerId,
                 Where = "1=1",
-#if HONUA_SDK_PRE_6_0
-                ReturnGeometry = false,
-                ResultRecordCount = 3
-#else
                 IncludeGeometry = false,
                 Limit = 3
-#endif
             },
             timeout.Token).ConfigureAwait(false);
 
@@ -199,11 +194,7 @@ public sealed class FeatureProtocolIntegrationTests(ProtocolIntegrationFixture f
                 {
                     Where = BuildWhere(source.Descriptor.CanonicalProtocol),
                     FilterLanguage = BuildFilterLanguage(source.Descriptor.CanonicalProtocol),
-#if HONUA_SDK_PRE_6_0
-                    ReturnGeometry = false,
-#else
                     IncludeGeometry = false,
-#endif
                     Limit = 1
                 },
                 timeout.Token).ConfigureAwait(false);
