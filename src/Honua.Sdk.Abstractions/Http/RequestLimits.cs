@@ -1,14 +1,29 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics;
 using System.Globalization;
 
 namespace Honua.Sdk.Abstractions.Http;
 
-internal sealed class RequestLimits(
-    HttpRequestMessage request, TimeSpan timeout, string setting = "client option " + nameof(IHonuaClientOptions.Timeout))
+internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts timeouts)
 {
-    public TimeSpan Wait { get; } = timeout > TimeSpan.Zero ? timeout : Timeout.InfiniteTimeSpan;
+    private readonly long _started = Stopwatch.GetTimestamp();
+    private readonly TimeSpan _silence = timeouts.Silence > TimeSpan.Zero ? timeouts.Silence : Timeout.InfiniteTimeSpan;
+    private bool _totalEndsFirst;
+
+    public TimeSpan NextWait()
+    {
+        if (timeouts.Total is not { } total)
+        {
+            return _silence;
+        }
+
+        var elapsed = Stopwatch.GetElapsedTime(_started);
+        var remaining = elapsed < total ? total - elapsed : TimeSpan.Zero;
+        _totalEndsFirst = _silence == Timeout.InfiniteTimeSpan || remaining < _silence;
+        return _totalEndsFirst ? remaining : _silence;
+    }
 
     public static bool IsRequestFailure(Exception exception) =>
         exception is OperationCanceledException or HttpRequestException or IOException or TimeoutException;
@@ -43,7 +58,7 @@ internal sealed class RequestLimits(
     public CancellationTokenSource StartWait(CancellationToken callerToken)
     {
         var wait = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
-        wait.CancelAfter(Wait);
+        wait.CancelAfter(NextWait());
         return wait;
     }
 
@@ -59,14 +74,21 @@ internal sealed class RequestLimits(
             : HttpTransport.ConnectionFailed(exception, request);
     }
 
-    public HonuaHttpException Expired(Exception exception, bool answered, TimeSpan? waited = null)
+    public HonuaHttpException Expired(Exception exception, bool answered, TimeSpan? waited = null) => new(
+        _totalEndsFirst && waited is null ? DescribeTotal() : DescribeSilence(answered, waited ?? _silence),
+        HonuaHttpFailure.FromTimeout(exception, request));
+
+    private string DescribeTotal() =>
+        $"The call to {HttpTransport.Origin(request)} did not finish within {Format(timeouts.Total!.Value)}. " +
+        $"The client option {nameof(IHonuaClientOptions.TotalTimeout)} sets this limit.";
+
+    private string DescribeSilence(bool answered, TimeSpan waited)
     {
         var origin = HttpTransport.Origin(request);
-        var wait = Format(waited ?? Wait);
-        var source = $"The {setting} ({Format(Wait)}) sets this limit.";
-        return new HonuaHttpException(
-            answered ? $"{origin} sent no data for {wait}. {source}" : $"No answer from {origin} within {wait}. {source}",
-            HonuaHttpFailure.FromTimeout(exception, request));
+        var source = $"The {timeouts.SilenceSetting} ({Format(_silence)}) sets this limit.";
+        return answered
+            ? $"{origin} sent no data for {Format(waited)}. {source}"
+            : $"No answer from {origin} within {Format(waited)}. {source}";
     }
 
     public HonuaHttpException Paused(Exception exception) =>

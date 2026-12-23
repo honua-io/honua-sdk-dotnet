@@ -12,7 +12,7 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : De
 {
     protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var limits = new RequestLimits(request, options.Timeout);
+        var limits = new RequestLimits(request, RequestTimeouts.Of(options));
         return limits.Send(
             token =>
             {
@@ -30,7 +30,7 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : De
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var limits = new RequestLimits(request, options.Timeout);
+        var limits = new RequestLimits(request, RequestTimeouts.Of(options));
         return limits.SendAsync(
             async token =>
             {

@@ -5,6 +5,8 @@ using System.Net;
 using Grpc.Core;
 using Honua.Sdk.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
+using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Grpc.Tests;
 
@@ -57,6 +59,64 @@ public sealed class GrpcCallFailureTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => QueryAsync(client, caller.Token));
     }
 
+    [Fact]
+    public async Task StreamLongerThanTheTimeout_CompletesWhileMessagesArrive()
+    {
+        var client = CreateStreamClient(messages: 8, TimeSpan.FromMilliseconds(100), new() { Timeout = TimeSpan.FromMilliseconds(400) });
+
+        Assert.Equal(8, await CountPagesAsync(client));
+    }
+
+    [Fact]
+    public async Task StreamThatStaysSilent_FailsWithTheTimeoutSetting()
+    {
+        var client = CreateStreamClient(messages: 1, TimeSpan.FromSeconds(30), new() { Timeout = TimeSpan.FromMilliseconds(100) });
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => CountPagesAsync(client));
+
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Contains("sent no data for 100 ms. The client option Timeout", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(5)]
+    public async Task StreamDeadline_IsTheTotalTimeout(int? minutes)
+    {
+        DateTime? deadline = null;
+        var total = minutes is { } value ? TimeSpan.FromMinutes(value) : (TimeSpan?)null;
+        var client = CreateStreamClient(messages: 1, TimeSpan.Zero, new() { TotalTimeout = total }, used => deadline = used);
+
+        await CountPagesAsync(client);
+
+        Assert.Equal(total is null, deadline is null);
+        Assert.True(deadline is null || deadline > DateTime.UtcNow.AddMinutes(4));
+    }
+
+    private static async Task<int> CountPagesAsync(HonuaGrpcClient client)
+    {
+        var pages = 0;
+        await foreach (var _ in client.QueryFeaturesStreamAsync(new Models.QueryFeaturesRequest { ServiceId = "parcels", LayerId = 0 }))
+        {
+            pages++;
+        }
+
+        return pages;
+    }
+
+    private static HonuaGrpcClient CreateStreamClient(
+        int messages, TimeSpan interval, HonuaGrpcClientOptions options, Action<DateTime?>? onDeadline = null)
+    {
+        var service = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        service
+            .Setup(c => c.QueryFeaturesStream(
+                It.IsAny<Proto.QueryFeaturesRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Callback((Proto.QueryFeaturesRequest _, Metadata _, DateTime? deadline, CancellationToken _) => onDeadline?.Invoke(deadline))
+            .Returns(new AsyncServerStreamingCall<Proto.FeaturePage>(
+                new PacedReader(messages, interval), Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => [], () => { }));
+        return new HonuaGrpcClient(service.Object, options);
+    }
+
     private static Task QueryAsync(HonuaGrpcClient client, CancellationToken cancellationToken = default) =>
         client.QueryFeaturesAsync(new Models.QueryFeaturesRequest { ServiceId = "parcels", LayerId = 0 }, cancellationToken);
 
@@ -83,5 +143,18 @@ public sealed class GrpcCallFailureTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             reply(request, cancellationToken);
+    }
+
+    private sealed class PacedReader(int messages, TimeSpan interval) : IAsyncStreamReader<Proto.FeaturePage>
+    {
+        private int _read;
+
+        public Proto.FeaturePage Current { get; } = new();
+
+        public async Task<bool> MoveNext(CancellationToken cancellationToken)
+        {
+            await Task.Delay(interval, cancellationToken);
+            return _read++ < messages;
+        }
     }
 }

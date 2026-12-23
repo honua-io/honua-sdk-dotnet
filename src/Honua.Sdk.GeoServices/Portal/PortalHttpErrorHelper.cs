@@ -19,7 +19,7 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
         cancellationToken.ThrowIfCancellationRequested();
 
         using var response = await _httpClient
-            .SendWithinAsync(request, new RequestLimits(request, _options.Timeout), cancellationToken)
+            .SendWithinAsync(request, new RequestLimits(request, RequestTimeouts.Of(_options)), cancellationToken)
             .ConfigureAwait(false);
 
         string body;

@@ -262,7 +262,7 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
     private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
         _timeout == Timeout.InfiniteTimeSpan
             ? _httpClient!.SendOrFailAsync(request, cancellationToken)
-            : _httpClient!.SendWithinAsync(request, new RequestLimits(request, _timeout), cancellationToken);
+            : _httpClient!.SendWithinAsync(request, new RequestLimits(request, new RequestTimeouts(_timeout)), cancellationToken);
 
     private async Task<byte[]> ReadBoundedStreamAsync(
         CogRangeRequestMeta meta,

@@ -413,6 +413,7 @@ public sealed class AuthenticationTests
         public Uri? BaseAddress { get; set; }
 
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+        public TimeSpan? TotalTimeout { get; set; }
 
         public bool EnableRetry { get; set; }
 

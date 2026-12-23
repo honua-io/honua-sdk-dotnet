@@ -40,7 +40,19 @@ a second attempt still fits. Once the answer has started, `Timeout` limits
 silence instead: a response body can take as long as it needs while data keeps
 arriving, and fails when no data arrives for `Timeout`.
 
-For a gRPC call, `Timeout` is the deadline of the call.
+For a gRPC call with one answer, `Timeout` is the deadline of the call. For a
+gRPC stream it limits the wait for each message.
+
+Set `TotalTimeout` to also limit the whole call, including retries and reading
+the complete response. It is not set by default.
+
+```csharp
+options.Timeout = TimeSpan.FromSeconds(30);      // fail after 30 seconds of silence
+options.TotalTimeout = TimeSpan.FromMinutes(10); // and after 10 minutes in any case
+```
+
+A spec apply stream that ends before its final event throws, because the apply
+may still be running on the server.
 
 A client that runs out of time throws `HonuaHttpException` or
 `HonuaGrpcException` with `FailureKind == HonuaFailureKind.Timeout`, and the

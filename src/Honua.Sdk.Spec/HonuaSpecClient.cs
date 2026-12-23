@@ -150,6 +150,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             using var reader = new StreamReader(stream, Encoding.UTF8);
             var data = new StringBuilder();
+            var finished = false;
 
             while (true)
             {
@@ -165,7 +166,9 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
                     {
                         var json = data.ToString();
                         data.Clear();
-                        yield return ReadApplyEvent(json, response);
+                        var applied = ReadApplyEvent(json, response);
+                        finished |= IsFinal(applied);
+                        yield return applied;
                     }
 
                     continue;
@@ -184,7 +187,15 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
 
             if (data.Length > 0)
             {
-                yield return ReadApplyEvent(data.ToString(), response);
+                var applied = ReadApplyEvent(data.ToString(), response);
+                finished |= IsFinal(applied);
+                yield return applied;
+            }
+
+            if (!finished)
+            {
+                throw Json.AnswerTo(response.RequestMessage).Invalid(
+                    "The spec apply stream ended before its final event. The apply may still be running on the server.");
             }
         }
         finally
@@ -228,6 +239,9 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             Problem = problem,
         };
     }
+
+    private static bool IsFinal(SpecApplyEvent applied) =>
+        applied.Kind is SpecApplyEventKind.ApplyCompleted or SpecApplyEventKind.ApplyCancelled;
 
     private static SpecApplyEvent ReadApplyEvent(string json, HttpResponseMessage response)
         => Json.AnswerTo(response.RequestMessage).Read(json, SpecJsonContext.Default.SpecApplyEvent, "spec apply event");

@@ -184,7 +184,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
                     Context = ToProtoContext(context)
                 },
                 metadata,
-                deadline: CreateDeadline(),
+                deadline: HonuaGrpcClientSupport.CreateStreamDeadline(_options),
                 cancellationToken: cancellationToken);
         }
         catch (RpcException ex)
@@ -194,23 +194,9 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
 
         using (call)
         {
-            while (true)
+            var stream = new HonuaGrpcCall("ExecutePlanStream", _options);
+            while (await HonuaGrpcStream.ReadNextAsync(call, stream, cancellationToken).ConfigureAwait(false) is { } current)
             {
-                Proto.ExecutionEvent current;
-                try
-                {
-                    if (!await call.ResponseStream.MoveNext(cancellationToken).ConfigureAwait(false))
-                    {
-                        yield break;
-                    }
-
-                    current = call.ResponseStream.Current;
-                }
-                catch (RpcException ex)
-                {
-                    throw await HonuaGrpcFailures.TranslateAsync(ex, new("ExecutePlanStream", _options), call.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-                }
-
                 yield return ToExecutionEvent(current);
             }
         }

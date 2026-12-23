@@ -4,6 +4,7 @@
 using System.Collections.Frozen;
 using Grpc.Core;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Grpc;
 
@@ -32,6 +33,16 @@ internal static class HonuaGrpcFailures
         return new HonuaGrpcException(
             exception.StatusCode, exception.Status.Detail, exception, Classify(receipt, exception, call.Method));
     }
+
+    public static HonuaGrpcException Silence(Exception exception, HonuaGrpcCall call) => new(
+        StatusCode.DeadlineExceeded,
+        $"The server sent no data for {RequestLimits.Format(call.Options.Timeout)}. " +
+        $"The client option {nameof(call.Options.Timeout)} sets this limit.",
+        exception,
+        HonuaFailureReceiptFactory.FromGrpc((int)StatusCode.DeadlineExceeded, null, null) with
+        {
+            WriteMayHaveCommitted = WriteMethods.Contains(call.Method),
+        });
 
     private static HonuaFailureReceipt Classify(HonuaFailureReceipt receipt, RpcException exception, string method)
     {

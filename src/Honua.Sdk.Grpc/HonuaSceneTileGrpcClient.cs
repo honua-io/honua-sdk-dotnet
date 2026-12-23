@@ -113,12 +113,13 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         using var call = _client.StreamTiles(
             SceneGrpcProtoConverter.ToProtoStreamTilesRequest(_delivery.SceneId, request),
             metadata,
-            deadline: CreateDeadline(),
+            deadline: HonuaGrpcClientSupport.CreateStreamDeadline(_options),
             cancellationToken: cancellationToken);
 
-        while (await MoveNextTileAsync(call, cancellationToken).ConfigureAwait(false))
+        var context = new HonuaGrpcCall("StreamTiles", _options);
+        while (await HonuaGrpcStream.ReadNextAsync(call, context, cancellationToken).ConfigureAwait(false) is { } tile)
         {
-            yield return SceneGrpcProtoConverter.FromProtoTile(call.ResponseStream.Current);
+            yield return SceneGrpcProtoConverter.FromProtoTile(tile);
         }
     }
 
@@ -132,20 +133,6 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         {
             await _ownedChannel.ShutdownAsync().ConfigureAwait(false);
             _ownedChannel.Dispose();
-        }
-    }
-
-    private async Task<bool> MoveNextTileAsync(
-        AsyncServerStreamingCall<Proto.Tile> call,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await call.ResponseStream.MoveNext(cancellationToken).ConfigureAwait(false);
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("StreamTiles", _options), call.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -175,6 +162,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         derived.EnableRetry = source.EnableRetry;
         derived.MaxRetryAttempts = source.MaxRetryAttempts;
         derived.Timeout = source.Timeout;
+        derived.TotalTimeout = source.TotalTimeout;
         derived.EnableCompressionNegotiation = source.EnableCompressionNegotiation;
         derived.AcceptedCompressionEncodings = source.AcceptedCompressionEncodings;
         derived.MaxReceiveMessageSize = source.MaxReceiveMessageSize;

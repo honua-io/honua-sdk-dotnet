@@ -8,7 +8,7 @@ internal static class HttpTransport
     // For clients that an application builds on its own HttpClient, without the registered request pipeline.
     public static Task<HttpResponseMessage> SendOrFailAsync(
         this HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken) =>
-        http.SendWithinAsync(request, new RequestLimits(request, http.Timeout, "HttpClient.Timeout"), cancellationToken);
+        http.SendWithinAsync(request, new RequestLimits(request, new RequestTimeouts(http.Timeout, SilenceSetting: "HttpClient.Timeout")), cancellationToken);
 
     public static Task<HttpResponseMessage> SendWithinAsync(
         this HttpClient http, HttpRequestMessage request, RequestLimits limits, CancellationToken cancellationToken) =>

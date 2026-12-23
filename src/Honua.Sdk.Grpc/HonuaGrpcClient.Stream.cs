@@ -79,13 +79,14 @@ public sealed partial class HonuaGrpcClient
         using var call = _client.QueryFeaturesStream(
             protoRequest,
             metadata,
-            deadline: CreateDeadline(),
+            deadline: HonuaGrpcClientSupport.CreateStreamDeadline(_options),
             cancellationToken: cancellationToken);
         IReadOnlyList<Proto.FieldDefinition>? streamFields = null;
         Proto.CoordinateTransform? streamTransform = null;
         HonuaSpatialReference? streamSpatialReference = null;
 
-        while (await MoveNextStreamPageAsync(call, cancellationToken).ConfigureAwait(false) is { } protoPage)
+        var context = new HonuaGrpcCall("QueryFeaturesStream", _options);
+        while (await HonuaGrpcStream.ReadNextAsync(call, context, cancellationToken).ConfigureAwait(false) is { } protoPage)
         {
             if (protoPage.Fields.Count > 0)
             {
@@ -102,28 +103,12 @@ public sealed partial class HonuaGrpcClient
                 streamSpatialReference = GrpcGeometryConverter.ReadSpatialReference(protoPage.SpatialReference);
             }
 
-            var context = new ProtoAdapter.FeatureDecodeContext(streamFields, streamTransform, streamSpatialReference);
-            yield return ProtoAdapter.FromProtoPage(protoPage, context);
+            var decoding = new ProtoAdapter.FeatureDecodeContext(streamFields, streamTransform, streamSpatialReference);
+            yield return ProtoAdapter.FromProtoPage(protoPage, decoding);
             if (protoPage.IsLastPage)
             {
                 yield break;
             }
-        }
-    }
-
-    private async Task<Proto.FeaturePage?> MoveNextStreamPageAsync(
-        AsyncServerStreamingCall<Proto.FeaturePage> call,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await call.ResponseStream.MoveNext(cancellationToken).ConfigureAwait(false)
-                ? call.ResponseStream.Current
-                : null;
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("QueryFeaturesStream", _options), call.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 }

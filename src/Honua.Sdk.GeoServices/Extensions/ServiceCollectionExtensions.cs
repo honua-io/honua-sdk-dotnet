@@ -331,6 +331,12 @@ public static class ServiceCollectionExtensions
             set => inner.Timeout = value;
         }
 
+        public TimeSpan? TotalTimeout
+        {
+            get => inner.TotalTimeout;
+            set => inner.TotalTimeout = value;
+        }
+
         public bool EnableRetry
         {
             get => inner.EnableRetry;

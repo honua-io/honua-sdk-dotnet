@@ -93,7 +93,10 @@ internal static class HonuaGrpcClientSupport
     }
 
     public static DateTime CreateDeadline(HonuaGrpcClientOptions options)
-        => DateTime.UtcNow.Add(options.Timeout);
+        => DateTime.UtcNow.Add(options.TotalTimeout < options.Timeout ? options.TotalTimeout.Value : options.Timeout);
+
+    public static DateTime? CreateStreamDeadline(HonuaGrpcClientOptions options)
+        => options.TotalTimeout is { } total && total < DateTime.MaxValue - DateTime.UtcNow ? DateTime.UtcNow.Add(total) : null;
 
     public static void ValidateAuthenticationTransport(HonuaGrpcClientOptions options, Uri address)
     {

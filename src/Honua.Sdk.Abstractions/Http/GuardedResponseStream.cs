@@ -98,7 +98,7 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
             _wait = new CancellationTokenSource();
         }
 
-        _wait.CancelAfter(limits.Wait);
+        _wait.CancelAfter(limits.NextWait());
         return _wait;
     }
 

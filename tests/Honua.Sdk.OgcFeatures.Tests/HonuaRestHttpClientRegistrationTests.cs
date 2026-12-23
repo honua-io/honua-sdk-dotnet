@@ -360,6 +360,8 @@ public sealed class HonuaRestHttpClientRegistrationTests
 
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
+        public TimeSpan? TotalTimeout { get; set; }
+
         public bool EnableRetry { get; set; } = true;
 
         public int MaxRetryAttempts { get; set; } = 3;
