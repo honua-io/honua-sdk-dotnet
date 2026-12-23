@@ -99,7 +99,7 @@ internal static class HonuaNativeToolDispatch
         return new DispatchOutcome
         {
             Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.PortalSearchPayload),
-            Truncated = limit.Shortens(result.Items.Count, result.NextOffset is not null),
+            Truncated = result.NextOffset is not null ? limit.ShortensWhenMoreExist(result.Items.Count) : limit.ShortensReceived(result.Items.Count),
             AppliedLimit = limit.Applied,
         };
     }
@@ -163,7 +163,7 @@ internal static class HonuaNativeToolDispatch
         return new DispatchOutcome
         {
             Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.QueryFeaturesPayload),
-            Truncated = limit.Shortens(received.Features.Count, received.ExceededTransferLimit),
+            Truncated = received.ExceededTransferLimit ? limit.ShortensWhenMoreExist(received.Features.Count) : limit.ShortensReceived(received.Features.Count),
             AppliedLimit = limit.Applied,
         };
     }

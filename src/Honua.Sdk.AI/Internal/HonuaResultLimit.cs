@@ -13,7 +13,8 @@ internal readonly record struct HonuaResultLimit(int Applied, bool IsRequested)
         return new HonuaResultLimit(Math.Min(requested ?? bounds.Default, bounds.Maximum), requested is not null);
     }
 
+    internal bool ShortensReceived(int receivedCount) => receivedCount > Applied && !IsRequested;
+
     // A caller that got the number of rows it asked for has its whole answer, even when more rows exist.
-    internal bool Shortens(int availableCount, bool moreExist)
-        => (moreExist || availableCount > Applied) && !(IsRequested && availableCount >= Applied);
+    internal bool ShortensWhenMoreExist(int receivedCount) => !IsRequested || receivedCount < Applied;
 }

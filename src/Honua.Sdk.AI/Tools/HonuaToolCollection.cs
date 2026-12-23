@@ -24,13 +24,13 @@ public sealed class HonuaToolCollection : IReadOnlyList<HonuaToolSpec>
     /// <summary>Says why the list is empty; null when it holds a tool.</summary>
     public string? EmptyReason { get; }
 
-    /// <inheritdoc />
+    /// <summary>Number of tools that can run.</summary>
     public int Count => _tools.Count;
 
-    /// <inheritdoc />
+    /// <summary>Returns the tool at a position of the list.</summary>
     public HonuaToolSpec this[int index] => _tools[index];
 
-    /// <inheritdoc />
+    /// <summary>Enumerates the tools that can run.</summary>
     public IEnumerator<HonuaToolSpec> GetEnumerator() => _tools.GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

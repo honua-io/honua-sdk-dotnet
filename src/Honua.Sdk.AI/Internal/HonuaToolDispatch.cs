@@ -274,7 +274,7 @@ internal static class HonuaToolDispatch
         return new DispatchOutcome
         {
             Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.PortalSearchPayload),
-            Truncated = limit.Shortens(page.Results.Count, page.NextStart > 0),
+            Truncated = page.NextStart > 0 ? limit.ShortensWhenMoreExist(page.Results.Count) : limit.ShortensReceived(page.Results.Count),
             AppliedLimit = limit.Applied,
         };
     }
