@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Net;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Testing;
+using Polly.Timeout;
 using Xunit;
 
 namespace Honua.Sdk.MetaSmoke.Tests.Failures;
@@ -23,6 +24,9 @@ public sealed class RestClientTimeoutTests
         Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new PacedContent([], Timeout.InfiniteTimeSpan) });
 
     public static TheoryData<string> Clients => [.. RestClientCalls.Reads.Keys];
+
+    // FormPackage runs on the application's own HttpClient, which has no retry pipeline to reject an attempt.
+    public static TheoryData<string> ClientsWithARetryPipeline => [.. RestClientCalls.Reads.Keys.Where(client => client != "FormPackage")];
 
     [Theory]
     [MemberData(nameof(Clients))]
@@ -49,6 +53,22 @@ public sealed class RestClientTimeoutTests
             using var host = new RestClientHost(reply, enableRetry: true) { Caller = caller.Token };
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RestClientCalls.Reads[client](host));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ClientsWithARetryPipeline))]
+    public async Task CallerWhoCancelsAsTheTimeRunsOut_GetsOperationCanceled(string client)
+    {
+        using var caller = new CancellationTokenSource();
+        using var host = new RestClientHost(CancelAsTimeRunsOut) { Caller = caller.Token };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RestClientCalls.Reads[client](host));
+
+        async Task<HttpResponseMessage> CancelAsTimeRunsOut(HttpRequestMessage request, CancellationToken token)
+        {
+            await caller.CancelAsync();
+            throw new TimeoutRejectedException();
         }
     }
 

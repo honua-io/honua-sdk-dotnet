@@ -76,7 +76,7 @@ public static partial class HonuaFailureReceiptFactory
         JsonElement? root = TryParseObject(input.Body);
         JsonElement? source = UnwrapErrorObject(root);
         int? numericProtocol = TryParseProtocolStatus(input.ProtocolCode);
-        int classificationStatus = numericProtocol ?? input.TransportStatus;
+        int classificationStatus = numericProtocol is >= 100 and < 600 ? numericProtocol.Value : input.TransportStatus;
         HonuaFailureKind kind = ParseKind(GetString(source, "kind"))
             ?? ClassifyHttp(classificationStatus, input.TransportStatus);
         string? normalizedProtocol = NormalizeNonEmpty(input.ProtocolCode);

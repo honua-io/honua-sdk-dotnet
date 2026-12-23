@@ -18,16 +18,15 @@ internal static class SceneFailures
 
     public static HonuaHttpException Scrub(Exception exception, string? secretToken, string context)
     {
-        var failed = exception as HonuaHttpException;
-        var receipt = (exception as HonuaException)?.FailureReceipt ?? HonuaHttpFailure.FromTransport(exception).Receipt!;
+        var failure = HonuaHttpFailure.FromCause(exception);
         var message = HonuaSceneUriSecurity.ScrubSecret(exception.Message, secretToken);
         return new HonuaHttpException(
-            failed is null ? $"{context}: {message}" : message ?? context,
+            exception is HonuaHttpException ? message ?? context : $"{context}: {message}",
             new HonuaHttpFailure
             {
-                StatusCode = failed?.StatusCode,
-                ResponseBody = HonuaSceneUriSecurity.ScrubSecret(failed?.ResponseBody, secretToken),
-                Receipt = HonuaSceneUriSecurity.ScrubReceipt(receipt, secretToken),
+                StatusCode = failure.StatusCode,
+                ResponseBody = HonuaSceneUriSecurity.ScrubSecret(failure.ResponseBody, secretToken),
+                Receipt = failure.Receipt is { } receipt ? HonuaSceneUriSecurity.ScrubReceipt(receipt, secretToken) : null,
             });
     }
 }

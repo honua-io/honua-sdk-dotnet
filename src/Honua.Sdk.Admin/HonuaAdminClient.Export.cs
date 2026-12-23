@@ -115,8 +115,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         using (response)
         {
             var body = await BoundedReadStream.ReadBoundedErrorBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
-            accepted = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.LayerExportAcceptedJob, "Admin API response")
-                ?? throw new HonuaAdminOperationException("Server returned null export acceptance payload.", "ExportLayer");
+            accepted = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.LayerExportAcceptedJob, "Admin API response")
+                ?? throw HonuaAdminOperationException.ForWrite("Server returned null export acceptance payload.", "ExportLayer");
         }
 
         if (!request.WaitForCompletion)

@@ -22,7 +22,7 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : De
                 }
                 catch (Exception ex) when (IsRejection(ex))
                 {
-                    throw Translate(ex, limits);
+                    throw Translate(ex, limits, cancellationToken);
                 }
             },
             cancellationToken);
@@ -40,7 +40,7 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : De
                 }
                 catch (Exception ex) when (IsRejection(ex))
                 {
-                    throw Translate(ex, limits);
+                    throw Translate(ex, limits, cancellationToken);
                 }
             },
             cancellationToken);
@@ -48,8 +48,9 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : De
 
     private static bool IsRejection(Exception exception) => exception is TimeoutRejectedException or BrokenCircuitException;
 
-    private static HonuaHttpException Translate(Exception exception, RequestLimits limits) => exception switch
+    private static Exception Translate(Exception exception, RequestLimits limits, CancellationToken callerToken) => exception switch
     {
+        _ when callerToken.IsCancellationRequested => limits.Translate(exception, answered: false, callerToken),
         TimeoutRejectedException attempt => limits.Expired(attempt, answered: false, attempt.Timeout),
         BrokenCircuitException open => limits.Paused(open),
         _ => throw new ArgumentOutOfRangeException(nameof(exception)),

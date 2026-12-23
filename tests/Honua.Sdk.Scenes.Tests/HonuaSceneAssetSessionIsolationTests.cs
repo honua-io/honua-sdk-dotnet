@@ -46,6 +46,31 @@ public sealed class HonuaSceneAssetSessionIsolationTests
         AssertOfflineManifestCredentialFree();
     }
 
+    [Theory]
+    [InlineData(true, HttpStatusCode.Forbidden, HonuaFailureKind.Authorization)]
+    [InlineData(false, null, HonuaFailureKind.Unknown)]
+    public async Task AssetFailure_KeepsItsStatusAndKind(bool answered, HttpStatusCode? status, HonuaFailureKind kind)
+    {
+        var assetHandler = new RecordingHandler((_, _) => throw (answered
+            ? new HttpRequestException("refused", null, HttpStatusCode.Forbidden)
+            : new InvalidOperationException("The handler is not configured.")));
+        var discoveryHandler = new RecordingHandler((request, _) =>
+            Task.FromResult(JsonResponse(request.Method == HttpMethod.Get
+                ? ReadContractFixture("scene-resolve-protected.v1.json")
+                : ReadContractFixture("scene-access-envelope.v1.json").Replace("<opaque-token>", SecretToken, StringComparison.Ordinal))));
+        var client = CreateClient(discoveryHandler);
+        var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+        using var session = client.CreateAssetSession(
+            resolution,
+            resolution.Endpoints[0],
+            new HonuaSceneAssetSessionOptions { TimeProvider = new MutableTimeProvider(BaseNow), AssetInnerHandler = assetHandler });
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync("tileset.json"));
+
+        Assert.Equal(status, failure.StatusCode);
+        Assert.Equal(kind, failure.FailureKind);
+    }
+
     [Fact]
     public async Task EnvelopeValidation_RejectsMismatchedSceneIdWrongContractVersionExpiredAndSchemeDowngrade()
     {

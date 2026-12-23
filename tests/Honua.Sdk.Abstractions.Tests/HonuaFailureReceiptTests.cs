@@ -27,6 +27,22 @@ public sealed class HonuaFailureReceiptTests
         Assert.True(receipt.Retryable);
     }
 
+    [Fact]
+    public void FromHttpResponse_CodeThatIsNotAnHttpStatus_DoesNotTurnARefusalIntoAServerFailure()
+    {
+        const string body = """{"error":{"code":4001,"message":"Invalid field"}}""";
+        using var response = new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            RequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://gis.example.test/edits"),
+        };
+
+        var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body, protocolCode: 4001);
+
+        Assert.Equal("4001", receipt.ProtocolCode);
+        Assert.Equal(HonuaFailureKind.Validation, receipt.Kind);
+        Assert.False(receipt.WriteMayHaveCommitted);
+    }
+
     [Theory]
     [InlineData(498, "Invalid Token")]
     [InlineData(499, "Token Required")]
