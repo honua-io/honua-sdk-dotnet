@@ -44,7 +44,16 @@ public sealed partial class OfflineSyncEngineTests
         HttpFailure(HttpStatusCode.Unauthorized),
         HttpFailure(HttpStatusCode.TooManyRequests),
         HttpFailure(HttpStatusCode.ServiceUnavailable),
+        HttpFailure(HttpStatusCode.NotImplemented),
+        ClientFailure(HonuaFailureKind.Transport, "circuit_open"),
+        ClientFailure(HonuaFailureKind.Authentication, "token_unavailable"),
     ];
+
+    private static HonuaHttpException ClientFailure(HonuaFailureKind kind, string code)
+        => new("The request was not sent.", new HonuaHttpFailure
+        {
+            Receipt = new HonuaFailureReceipt { Kind = kind, Code = code, Retryable = true },
+        });
 
     [Theory]
     [MemberData(nameof(FailuresBeforeTheServerAppliedAnything), DisableDiscoveryEnumeration = true)]

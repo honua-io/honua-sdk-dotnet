@@ -8,13 +8,19 @@ namespace Honua.Sdk.Offline;
 
 internal static class EditDelivery
 {
+    // The client stops sending for a while after too many failures.
+    private const string RequestsArePaused = "circuit_open";
+
     public static bool WasNotApplied(Exception exception)
-        => exception is HonuaException { HttpStatus: { } status } answered
-            ? IsRefusal(status) || answered.FailureKind == HonuaFailureKind.Authentication
-            : FailedToConnect(exception);
+        => exception switch
+        {
+            HonuaException { FailureKind: HonuaFailureKind.Authentication } or HonuaException { MachineCode: RequestsArePaused } => true,
+            HonuaException { HttpStatus: { } status } => IsRefusal(status),
+            _ => FailedToConnect(exception),
+        };
 
     // 408, 500, 502 and 504 can follow a commit.
-    private static bool IsRefusal(int status) => status is (>= 300 and < 500 and not 408) or 503;
+    private static bool IsRefusal(int status) => status is (>= 300 and < 500 and not 408) or 501 or 503;
 
     private static bool FailedToConnect(Exception? exception)
         => exception switch
