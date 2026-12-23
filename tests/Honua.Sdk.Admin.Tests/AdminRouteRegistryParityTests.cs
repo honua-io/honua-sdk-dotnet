@@ -143,6 +143,11 @@ public sealed partial class AdminRouteRegistryParityTests
 
     private static string InferHttpMethod(string[] lines, int lineIndex)
     {
+        if (lineIndex > 0 && lines[lineIndex - 1].EndsWith("CreateReadingPost(", StringComparison.Ordinal))
+        {
+            return "POST";
+        }
+
         var start = Math.Max(0, lineIndex - 4);
         var end = Math.Min(lines.Length - 1, lineIndex + 3);
         var localMethod = MatchHttpMethod(string.Join('\n', lines[start..(end + 1)]));

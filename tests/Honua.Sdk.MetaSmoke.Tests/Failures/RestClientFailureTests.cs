@@ -25,6 +25,8 @@ public sealed class RestClientFailureTests
 
     public static TheoryData<string> Writes => [.. RestClientCalls.Writes.Keys];
 
+    public static TheoryData<string> PostReads => [.. RestClientCalls.PostReads.Keys];
+
     [Theory]
     [MemberData(nameof(Reads))]
     public async Task Refusal_ReportsTheStatusSent(string client)
@@ -203,6 +205,27 @@ public sealed class RestClientFailureTests
 
         Assert.False(unreachable.FailureReceipt.WriteMayHaveCommitted);
         Assert.False(rejected.FailureReceipt.WriteMayHaveCommitted);
+    }
+
+    [Theory]
+    [MemberData(nameof(PostReads))]
+    public async Task PostThatOnlyReads_NeverReportsACommit(string call)
+    {
+        var cutOff = new HttpRequestException(HttpRequestError.ResponseEnded, "The response ended prematurely.");
+        ServerReply[] replies =
+        [
+            (_, _) => throw new OperationCanceledException("The request timed out."),
+            (_, _) => throw cutOff,
+            Reply(HttpStatusCode.InternalServerError, Problem, "application/problem+json"),
+            Reply(HttpStatusCode.OK, "{\"id\":", "application/json"),
+        ];
+
+        foreach (var reply in replies)
+        {
+            var failure = await FailureOf(RestClientCalls.PostReads[call], reply);
+
+            Assert.False(failure.FailureReceipt.WriteMayHaveCommitted, failure.Message);
+        }
     }
 
     private static void AssertInvalidResponse(HonuaHttpException failure)

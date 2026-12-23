@@ -76,12 +76,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         }
 
         var query = exportJson ? BuildQuery(("export", "json")) : string.Empty;
-        var data = await PostRawAsync(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/import/scan{query}",
-            request,
-            HonuaAdminJsonContext.Default.MigrationInventoryScanRequest,
-            HonuaAdminJsonContext.Default.MigrationSourceInventoryArtifact,
-            cancellationToken).ConfigureAwait(false);
+            JsonContent.Create(request, HonuaAdminJsonContext.Default.MigrationInventoryScanRequest));
+        var data = await SendRawJsonAsync(post, HonuaAdminJsonContext.Default.MigrationSourceInventoryArtifact, cancellationToken).ConfigureAwait(false);
 
         return data ?? throw new HonuaAdminOperationException("Server returned null migration inventory artifact.", "ScanMigrationSource");
     }
@@ -112,12 +110,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
 
         var scanRequest = request with { ArtifactSet = "all" };
         var query = exportJson ? BuildQuery(("export", "json")) : string.Empty;
-        var data = await PostRawAsync(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/import/scan{query}",
-            scanRequest,
-            HonuaAdminJsonContext.Default.MigrationInventoryScanRequest,
-            HonuaAdminJsonContext.Default.MigrationScanArtifactSet,
-            cancellationToken).ConfigureAwait(false);
+            JsonContent.Create(scanRequest, HonuaAdminJsonContext.Default.MigrationInventoryScanRequest));
+        var data = await SendRawJsonAsync(post, HonuaAdminJsonContext.Default.MigrationScanArtifactSet, cancellationToken).ConfigureAwait(false);
 
         return data ?? throw new HonuaAdminOperationException("Server returned null migration scan artifact set.", "ScanMigrationSource");
     }
@@ -232,14 +228,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<ApiResponse<T>> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
-        using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
-        AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
-
-        var envelope = AdminHttpHelper.WriteJson.ReadOrDefault(body, responseTypeInfo, "Admin API response");
-        return envelope is not null ? envelope.Data : default;
+        using var request = CreatePost(url, EmptyDocument());
+        return await SendEnvelopeAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<TResponse?> PostAsync<TResponse>(
@@ -249,14 +239,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<ApiResponse<TResponse>> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var content = JsonContent.Create(requestBody, requestTypeInfo);
-        using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
-        AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
-
-        var envelope = AdminHttpHelper.WriteJson.ReadOrDefault(body, responseTypeInfo, "Admin API response");
-        return envelope is not null ? envelope.Data : default;
+        using var request = CreatePost(url, JsonContent.Create(requestBody, requestTypeInfo));
+        return await SendEnvelopeAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<TResponse?> PostRawAsync<TResponse>(
@@ -266,10 +250,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<TResponse> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(url))
-        {
-            Content = JsonContent.Create(requestBody, requestTypeInfo)
-        };
+        using var request = CreatePost(url, JsonContent.Create(requestBody, requestTypeInfo));
         return await SendRawJsonAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
@@ -278,11 +259,21 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<TResponse> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(url))
-        {
-            Content = new StringContent(string.Empty, Encoding.UTF8, "application/json")
-        };
+        using var request = CreatePost(url, new StringContent(string.Empty, Encoding.UTF8, "application/json"));
         return await SendRawJsonAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static StringContent EmptyDocument() => new("{}", Encoding.UTF8, "application/json");
+
+    private HttpRequestMessage CreatePost(string url, HttpContent content)
+        => new(HttpMethod.Post, CreateRequestUri(url)) { Content = content };
+
+    // For a POST that changes nothing, so that a failure does not say it may have.
+    private HttpRequestMessage CreateReadingPost(string url, HttpContent content)
+    {
+        var request = CreatePost(url, content);
+        request.MarkRead();
+        return request;
     }
 
     private async Task<TResponse?> SendRawJsonAsync<TResponse>(
