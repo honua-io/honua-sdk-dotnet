@@ -35,10 +35,7 @@ public sealed class PublishedFormSubmissionClient
         ArgumentNullException.ThrowIfNull(submission.Files);
         var envelope = ReadSavedEnvelope(submission.RequestJson);
         var route = $"api/v1/forms/{Uri.EscapeDataString(submission.FormId)}/submissions";
-        var uri = _httpClient.BaseAddress is { } server
-            ? new Uri(server.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/" + route, UriKind.Absolute)
-            : new Uri(route, UriKind.Relative);
-        using var request = new HttpRequestMessage(HttpMethod.Post, uri);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(route, UriKind.Relative));
         SetRequestContent(request, submission);
 
         using var deadline = submission.Files.Count > 0 && submission.CreateUploadDeadline is not null

@@ -83,7 +83,7 @@ public sealed partial class HonuaAdminClient
         request.PollOptions?.Validate();
         var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));
         using var content = JsonContent.Create(request, HonuaAdminJsonContext.Default.PublishLayerRequest);
-        using var response = await _http.PostAsync(
+        using var response = await _http.PostOrFailAsync(
             CreateRequestUri($"{LayersPath(normalizedConnectionId)}/"), content, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
@@ -172,7 +172,7 @@ public sealed partial class HonuaAdminClient
     {
         var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));
         var url = $"{ApiPrefix}/connections/{HonuaPathSegment.Escape(normalizedConnectionId, nameof(normalizedConnectionId))}/tables";
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 

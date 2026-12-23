@@ -16,7 +16,7 @@ internal static class HttpWriteOutcome
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = content };
         request.MarkRead();
-        return await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     public static bool IsWrite(HttpRequestMessage? request) =>

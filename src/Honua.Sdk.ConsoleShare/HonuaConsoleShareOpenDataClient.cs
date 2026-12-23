@@ -216,7 +216,7 @@ public sealed class HonuaConsoleShareOpenDataClient : IHonuaConsoleShareOpenData
     {
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         HttpProblemResponse.EnsureSuccess(response, body, "Console Share open-data API request failed.");

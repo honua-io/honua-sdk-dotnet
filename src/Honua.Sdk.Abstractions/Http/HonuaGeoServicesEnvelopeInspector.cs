@@ -51,6 +51,14 @@ internal static class HonuaGeoServicesEnvelopeInspector
         return body is null ? null : Encoding.UTF8.GetString(body.AsSpan(SkipBom(body)));
     }
 
+    public static async ValueTask<string?> TryPeekErrorDocumentAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await TryPeekBodyAsync(response, LooksLikeErrorDocumentPrefix, cancellationToken).ConfigureAwait(false);
+        return body is null ? null : Encoding.UTF8.GetString(body.AsSpan(SkipBom(body)));
+    }
+
     private static async ValueTask<byte[]?> TryPeekBodyAsync(
         HttpResponseMessage response,
         Func<byte[], bool> isCandidatePrefix,
@@ -145,6 +153,31 @@ internal static class HonuaGeoServicesEnvelopeInspector
 
         var firstProperty = SkipWhitespace(bytes, Array.IndexOf(bytes, (byte)'{') + 1);
         return bytes.AsSpan(firstProperty).StartsWith(ErrorPropertyBytes);
+    }
+
+    private static bool LooksLikeErrorDocumentPrefix(byte[] bytes)
+        => LooksLikeJsonObjectPrefix(bytes) && !IsFeatureDocument(bytes.AsSpan(SkipBom(bytes)));
+
+    private static bool IsFeatureDocument(ReadOnlySpan<byte> prefix)
+    {
+        var reader = new Utf8JsonReader(prefix, isFinalBlock: false, state: default);
+        try
+        {
+            while (reader.Read())
+            {
+                if (reader.CurrentDepth == 1 && reader.TokenType == JsonTokenType.PropertyName && reader.ValueTextEquals("type"u8))
+                {
+                    return reader.Read() && reader.TokenType == JsonTokenType.String
+                        && (reader.ValueTextEquals("Feature"u8) || reader.ValueTextEquals("FeatureCollection"u8));
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        return false;
     }
 
     private static bool LooksLikeJsonObjectPrefix(byte[] bytes)

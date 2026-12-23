@@ -208,7 +208,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<ApiResponse<T>> typeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
@@ -265,11 +265,11 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
 
     private static StringContent EmptyDocument() => new("{}", Encoding.UTF8, "application/json");
 
-    private HttpRequestMessage CreatePost(string url, HttpContent content)
+    private static HttpRequestMessage CreatePost(string url, HttpContent content)
         => new(HttpMethod.Post, CreateRequestUri(url)) { Content = content };
 
     // For a POST that changes nothing, so that a failure does not say it may have.
-    private HttpRequestMessage CreateReadingPost(string url, HttpContent content)
+    private static HttpRequestMessage CreateReadingPost(string url, HttpContent content)
     {
         var request = CreatePost(url, content);
         request.MarkRead();
@@ -281,7 +281,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<TResponse> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 
@@ -290,7 +290,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
 
     private async Task<MigrationRunArtifactDownload> GetRawTextAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 
@@ -316,7 +316,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         JsonTypeInfo<ApiResponse<TResponse>> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
@@ -327,8 +327,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
 
     private async Task DeleteEnvelopeAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await _http.DeleteAsync(
-            CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.DeleteOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
@@ -336,19 +335,14 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
 
     private async Task<(string Body, string? ETag)> SendWithETagAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
         return (body, GetETag(response));
     }
 
-    private Uri CreateRequestUri(string url)
-    {
-        var uri = new Uri(url, UriKind.RelativeOrAbsolute);
-        if (uri.IsAbsoluteUri || _http.BaseAddress is null) return uri;
-        return new Uri(_http.BaseAddress.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/" + url.TrimStart('/'), UriKind.Absolute);
-    }
+    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 
     private static string? GetETag(HttpResponseMessage response) => response.Headers.ETag?.ToString();
 

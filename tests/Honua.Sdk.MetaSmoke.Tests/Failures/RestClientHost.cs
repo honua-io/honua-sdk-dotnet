@@ -10,7 +10,22 @@ namespace Honua.Sdk.MetaSmoke.Tests.Failures;
 
 internal delegate Task<HttpResponseMessage> ServerReply(HttpRequestMessage request, CancellationToken cancellationToken);
 
-/// <summary>Registers every REST client the packages offer against one scripted server.</summary>
+internal sealed record RestClientSettings
+{
+    public Uri Address { get; init; } = RestClientHost.BaseAddress;
+
+    public TimeSpan? Timeout { get; init; }
+
+    public TimeSpan? TotalTimeout { get; init; }
+
+    public bool EnableRetry { get; init; }
+
+    public bool ApplicationHttpClient { get; init; }
+
+    public Action<IHonuaClientOptions>? Configure { get; init; }
+}
+
+/// <summary>Registers every client the packages offer against one scripted server.</summary>
 internal sealed class RestClientHost : IDisposable
 {
     public static readonly Uri BaseAddress = new("https://gis.example.test");
@@ -18,9 +33,11 @@ internal sealed class RestClientHost : IDisposable
     private static readonly MethodInfo[] Registrations = FindRegistrations();
     private readonly ServiceProvider _provider;
     private readonly ServiceCollection _services = new();
+    private readonly RestClientSettings _settings;
 
-    public RestClientHost(ServerReply reply, TimeSpan? timeout = null, bool enableRetry = false, TimeSpan? totalTimeout = null, Action<IHonuaClientOptions>? configure = null)
+    public RestClientHost(ServerReply reply, RestClientSettings? settings = null)
     {
+        _settings = settings ?? new RestClientSettings();
         foreach (var registration in Registrations)
         {
             var optionsType = registration.GetParameters()[1].ParameterType.GenericTypeArguments[0];
@@ -30,28 +47,46 @@ internal sealed class RestClientHost : IDisposable
         }
 
         _provider = _services.BuildServiceProvider();
-        HttpClient = new HttpClient(new MockHttpHandler((request, ct) => reply(request, ct))) { BaseAddress = BaseAddress };
-
-        HttpClient.Timeout = timeout ?? HttpClient.Timeout;
+        HttpClient = new HttpClient(new MockHttpHandler((request, ct) => reply(request, ct))) { BaseAddress = _settings.Address };
+        HttpClient.Timeout = _settings.Timeout ?? HttpClient.Timeout;
 
         void Configure(IHonuaClientOptions options)
         {
-            options.BaseAddress = BaseAddress;
+            options.BaseAddress = _settings.Address;
             options.PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler((request, ct) => reply(request, ct));
-            options.EnableRetry = enableRetry;
-            options.Timeout = timeout ?? options.Timeout;
-            options.TotalTimeout = totalTimeout;
-            configure?.Invoke(options);
+            options.EnableRetry = _settings.EnableRetry;
+            options.Timeout = _settings.Timeout ?? options.Timeout;
+            options.TotalTimeout = _settings.TotalTimeout;
+            _settings.Configure?.Invoke(options);
         }
     }
 
     public HttpClient HttpClient { get; }
+
+    public HashSet<Type> UsedClients { get; } = [];
+
+    public IEnumerable<Type> RegisteredClients => _services
+        .Select(service => service.ServiceType)
+        .Where(type => type.Assembly.GetName().Name!.StartsWith("Honua.Sdk", StringComparison.Ordinal)
+            && type.Name.EndsWith("Client", StringComparison.Ordinal))
+        .Select(type => _provider.GetRequiredService(type).GetType())
+        .Distinct();
+
+    public Uri AddressOf(string path) => new($"{_settings.Address.AbsoluteUri.TrimEnd('/')}/{path}");
 
     public CancellationToken Caller { get; init; }
 
     public T Client<T>()
         where T : class
     {
+        UsedClients.Add(typeof(T));
+        if (_settings.ApplicationHttpClient)
+        {
+            var takesHttpClient = typeof(T).GetConstructors().Any(
+                constructor => constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(HttpClient)));
+            return ActivatorUtilities.CreateInstance<T>(_provider, takesHttpClient ? [HttpClient] : []);
+        }
+
         IEnumerable<Type> registered = [typeof(T), .. typeof(T).GetInterfaces()];
         return registered.Select(_provider.GetService).OfType<T>().FirstOrDefault()
             ?? throw new InvalidOperationException($"No package registers {typeof(T).Name}.");

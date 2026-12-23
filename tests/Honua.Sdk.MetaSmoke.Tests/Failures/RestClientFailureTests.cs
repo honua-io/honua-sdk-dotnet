@@ -66,18 +66,19 @@ public sealed class RestClientFailureTests
 
     [Theory]
     [MemberData(nameof(GeoServices))]
-    public async Task ErrorEnvelope_NamesTheFirstDetailThatIsNotACorrelationId(string client)
+    public async Task ErrorEnvelope_KeepsEveryDetailThatExplainsTheFailure(string client)
     {
         const string body = """
-            {"error":{"code":400,"message":"Unable to complete operation.","details":["CorrelationId: 0HN","'OWNR' is not a field"]}}
+            {"error":{"code":400,"message":"Unable to complete operation.","details":["CorrelationId: 0HN","Timestamp: 2026-05-01T00:00:00Z","'OWNR' is not a field.","Fields: OWNER, AREA."]}}
             """;
 
         foreach (var status in new[] { HttpStatusCode.OK, HttpStatusCode.BadRequest })
         {
             var failure = await FailureOf(client, Reply(status, body, "application/json"));
 
-            Assert.Contains("Unable to complete operation: 'OWNR' is not a field", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("Unable to complete operation. 'OWNR' is not a field. Fields: OWNER, AREA.", failure.Message, StringComparison.Ordinal);
             Assert.DoesNotContain("0HN", failure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("Timestamp", failure.Message, StringComparison.Ordinal);
         }
     }
 

@@ -41,11 +41,7 @@ public static class OgcFeaturesVectorClientExtensions
         // Route failures through the package error mapper so a non-Honua client surfaces the same
         // HonuaHttpException (with RFC 7807 Problem Details) as the concrete client, instead
         // of a generic HttpRequestException that would escape a catch(HonuaException) handler.
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            HonuaOgcFeaturesClient.EnsureSuccess(response, errorBody);
-        }
+        await HonuaOgcFeaturesClient.EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
         using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(

@@ -91,9 +91,9 @@ public sealed class ResponseSizeTests
     public async Task DownloadLimit_CanBeLoweredAndRaised(string download)
     {
         var tenBytes = Download(() => Reply("application/octet-stream", [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]));
-        using var lowered = new RestClientHost(tenBytes, configure: options => SetLimits(options, 9));
-        using var raised = new RestClientHost(tenBytes, configure: options => SetLimits(options, 10));
-        using var unlimited = new RestClientHost(tenBytes, configure: options => SetLimits(options, long.MaxValue));
+        using var lowered = new RestClientHost(tenBytes, new() { Configure = options => SetLimits(options, 9) });
+        using var raised = new RestClientHost(tenBytes, new() { Configure = options => SetLimits(options, 10) });
+        using var unlimited = new RestClientHost(tenBytes, new() { Configure = options => SetLimits(options, long.MaxValue) });
 
         AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => Downloads[download](lowered)));
         Assert.Equal(10, await Downloads[download](raised));
@@ -109,7 +109,7 @@ public sealed class ResponseSizeTests
     {
         var failure = Record.Exception(() => new RestClientHost(
             Download(() => Declaring(1)),
-            configure: options => options.GetType().GetProperty(setting)?.SetValue(options, 0L)));
+            new() { Configure = options => options.GetType().GetProperty(setting)?.SetValue(options, 0L) }));
 
         Assert.Equal($"{setting} must be greater than zero.", Assert.IsType<HonuaConfigurationException>(failure?.GetBaseException()).Message);
     }
@@ -142,8 +142,8 @@ public sealed class ResponseSizeTests
         const string data = """{"sequence":1,"kind":"ApplyCompleted","applyToken":"a","timestamp":"2026-04-29T07:00:01Z"}""";
         var stream = Encoding.UTF8.GetBytes($": a comment\n\ndata: {data}\n\n");
         ServerReply reply = (_, _) => Task.FromResult(Reply("text/event-stream", [stream]));
-        using var lowered = new RestClientHost(reply, configure: options => SetLimits(options, data.Length));
-        using var raised = new RestClientHost(reply, configure: options => SetLimits(options, data.Length + "data: ".Length));
+        using var lowered = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data.Length) });
+        using var raised = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data.Length + "data: ".Length) });
 
         AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => ReadEventsAsync(lowered)));
         Assert.Single(await ReadEventsAsync(raised));
@@ -157,8 +157,8 @@ public sealed class ResponseSizeTests
         var stream = Encoding.UTF8.GetBytes($"{start}\n: {new string('-', 60)}\n{end}\n\n");
         ServerReply reply = (_, _) => Task.FromResult(Reply("text/event-stream", [stream]));
         var data = start.Length + end.Length - (2 * "data: ".Length) + "\n".Length;
-        using var lowered = new RestClientHost(reply, configure: options => SetLimits(options, data - 1));
-        using var raised = new RestClientHost(reply, configure: options => SetLimits(options, data));
+        using var lowered = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data - 1) });
+        using var raised = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data) });
 
         AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => ReadEventsAsync(lowered)));
         Assert.Single(await ReadEventsAsync(raised));

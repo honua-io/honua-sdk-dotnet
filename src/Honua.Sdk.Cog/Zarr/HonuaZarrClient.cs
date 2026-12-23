@@ -145,7 +145,7 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
         var chunkUri = BuildItemUri(storeUrl, request.ArrayPath, chunkKey);
 
         using var response = await _httpClient
-            .GetAsync(chunkUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .GetOrFailAsync(chunkUri, cancellationToken)
             .ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -188,7 +188,7 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
     private async Task<JsonElement?> TryFetchJsonAsync(Uri uri, CancellationToken cancellationToken)
     {
         using var response = await _httpClient
-            .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .GetOrFailAsync(uri, cancellationToken)
             .ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {

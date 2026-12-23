@@ -43,7 +43,7 @@ public sealed partial class HonuaAdminClient
             Content = content
         };
 
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);

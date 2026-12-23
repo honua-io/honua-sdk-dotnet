@@ -5,10 +5,32 @@ namespace Honua.Sdk.Abstractions.Http;
 
 internal static class HttpTransport
 {
-    // For clients that an application builds on its own HttpClient, without the registered request pipeline.
+    public static async Task<HttpResponseMessage> GetOrFailAsync(this HttpClient http, Uri address, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        return await http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task<HttpResponseMessage> PostOrFailAsync(
+        this HttpClient http, Uri address, HttpContent? content, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = content };
+        return await http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task<HttpResponseMessage> DeleteOrFailAsync(this HttpClient http, Uri address, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, address);
+        return await http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
     public static Task<HttpResponseMessage> SendOrFailAsync(
-        this HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken) =>
-        http.SendWithinAsync(request, new RequestLimits(request, new RequestTimeouts(http.Timeout, SilenceSetting: "HttpClient.Timeout")), cancellationToken);
+        this HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.RequestUri = request.RequestUri is { } address ? RequestAddress.Below(http.BaseAddress, address) : http.BaseAddress;
+        var timeouts = new RequestTimeouts(http.Timeout, SilenceSetting: "HttpClient.Timeout");
+        return http.SendWithinAsync(request, new RequestLimits(request, timeouts), cancellationToken);
+    }
 
     public static Task<HttpResponseMessage> SendWithinAsync(
         this HttpClient http, HttpRequestMessage request, RequestLimits limits, CancellationToken cancellationToken) =>

@@ -44,7 +44,8 @@ For a gRPC call with one answer, `Timeout` is the deadline of the call. For a
 gRPC stream it limits the wait for each message.
 
 Set `TotalTimeout` to also limit the whole call, including retries and reading
-the complete response. It is not set by default.
+the complete response. It is not set by default,
+and it can be at most 49 days.
 
 ```csharp
 options.Timeout = TimeSpan.FromSeconds(30);      // fail after 30 seconds of silence

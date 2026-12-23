@@ -21,16 +21,14 @@ public sealed partial class HonuaWfsClient
         }
     }
 
-    private static Task EnsureSuccessAsync(HttpResponseMessage response, string body)
+    private static void EnsureSuccess(HttpResponseMessage response, string body)
     {
         ThrowIfExceptionReport(response, body);
-
         OwsFailures.EnsureSuccess(response, body, "WFS");
-        return Task.CompletedTask;
     }
 
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Ownership of the returned stream transfers to the caller.")]
-    private static async Task<Stream> EnsureGetFeatureSuccessAndGetStreamAsync(
+    private async Task<Stream> EnsureGetFeatureSuccessAndGetStreamAsync(
         HttpResponseMessage response, string requestedMediaType, CancellationToken cancellationToken)
     {
         var contentType = response.Content.Headers.ContentType?.MediaType ?? "";
@@ -57,16 +55,13 @@ public sealed partial class HonuaWfsClient
         return bytesRead == 0 ? stream : new PrefixedStream(prefix, bytesRead, stream);
     }
 
-    private static async Task ThrowForInvalidGetFeatureResponseAsync(
+    private async Task ThrowForInvalidGetFeatureResponseAsync(
         HttpResponseMessage response,
         string requestedMediaType,
         string contentType,
         CancellationToken cancellationToken)
     {
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        ThrowIfExceptionReport(response, body);
-
-        OwsFailures.EnsureSuccess(response, body, "WFS");
+        var body = await _rest.ReadStringAsync(response, cancellationToken).ConfigureAwait(false);
         throw OwsFailures.Reader.Invalid($"Expected content type '{requestedMediaType}' but received '{contentType}'.", body);
     }
 

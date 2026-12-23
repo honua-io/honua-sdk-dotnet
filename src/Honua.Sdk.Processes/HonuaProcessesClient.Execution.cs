@@ -54,7 +54,7 @@ public sealed partial class HonuaProcessesClient
             }
 
             using var message = new HttpRequestMessage(HttpMethod.Post,
-                CreateRequestUri($"{BasePath}/processes/{HonuaPathSegment.Escape(processId, nameof(processId))}/execution"))
+                new Uri($"{BasePath}/processes/{HonuaPathSegment.Escape(processId, nameof(processId))}/execution", UriKind.Relative))
             {
                 Content = JsonContent.Create(request, ProcessesJsonContext.Default.HonuaProcessExecuteRequest)
             };
@@ -66,16 +66,10 @@ public sealed partial class HonuaProcessesClient
             ApplyIdempotencyKey(message, request.IdempotencyKey);
 
             submitting = true;
-            using var response = await _http.SendOrFailAsync(message, deadline.Token).ConfigureAwait(false);
+            using var response = await _rest.OpenAsync(message, deadline.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.OK)
             {
                 return await ReadExecutionResultAsync(response, request.Response, null, deadline.Token).ConfigureAwait(false);
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw CreateException(response,
-                    await BoundedHttpContentReader.ReadResponseStringAsync(response, deadline.Token).ConfigureAwait(false));
             }
 
             if (response.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.Accepted))
@@ -92,8 +86,9 @@ public sealed partial class HonuaProcessesClient
             jobId = submitted.JobId;
             var terminal = await WaitForTerminalCoreAsync(jobId, submitted, interval, deadline.Token).ConfigureAwait(false);
             using var resultsRequest = new HttpRequestMessage(
-                HttpMethod.Get, CreateRequestUri($"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}/results"));
-            using var resultsResponse = await _http.SendOrFailAsync(resultsRequest, deadline.Token).ConfigureAwait(false);
+                HttpMethod.Get,
+                new Uri($"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}/results", UriKind.Relative));
+            using var resultsResponse = await _rest.OpenAsync(resultsRequest, deadline.Token).ConfigureAwait(false);
             return await ReadExecutionResultAsync(resultsResponse, request.Response, terminal, deadline.Token).ConfigureAwait(false);
         }
         catch (HonuaProcessesException ex)
@@ -166,12 +161,6 @@ public sealed partial class HonuaProcessesClient
     private async Task<HonuaProcessExecutionResponse> ReadExecutionResultAsync(HttpResponseMessage response,
         string mode, HonuaProcessJobStatus? job, CancellationToken cancellationToken)
     {
-        if (!response.IsSuccessStatusCode)
-        {
-            throw CreateException(response,
-                await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false));
-        }
-
         if (response.StatusCode != HttpStatusCode.OK)
         {
             throw Json.AnswerTo(response.RequestMessage)

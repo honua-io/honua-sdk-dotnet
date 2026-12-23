@@ -111,7 +111,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminSchedulesClient
         CancellationToken cancellationToken = default)
     {
         var escapedId = HonuaPathSegment.Escape(publicationId, nameof(publicationId));
-        using var response = await _http.DeleteAsync(
+        using var response = await _http.DeleteOrFailAsync(
             CreateRequestUri($"{ConsolePrefix}/workflow-publications/{escapedId}"),
             cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);

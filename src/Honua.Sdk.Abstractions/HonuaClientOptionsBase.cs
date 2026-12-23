@@ -38,19 +38,11 @@ public abstract class HonuaClientOptionsBase : IHonuaClientOptions
     /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
-    /// <summary>Longest that a whole call may take, including retries and reading the complete response; null, the default, sets no limit.</summary>
+    /// <summary>Longest that a whole call may take, including retries and reading the complete response; at most 49 days; null, the default, sets no limit.</summary>
     public TimeSpan? TotalTimeout
     {
         get => _totalTimeout;
-        set
-        {
-            if (value <= TimeSpan.Zero)
-            {
-                throw new ArgumentOutOfRangeException(nameof(value), value, "TotalTimeout must be positive, or null for no limit.");
-            }
-
-            _totalTimeout = value;
-        }
+        set => _totalTimeout = HonuaClientOptionsValidation.RequireTotalTimeout(value);
     }
 
     /// <summary>Maximum number of total sends including the original call (default: 3, range [2, 5]); prefer <see cref="RetryCount"/> for retry-only semantics.</summary>

@@ -239,9 +239,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
     private async Task<string> GetJsonStringAsync(string path, CancellationToken cancellationToken)
     {
         using var requestMessage = new HttpRequestMessage(HttpMethod.Get, GeoServicesHttp.CreateRequestUri(path));
-        using var response = await _http
-            .SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(requestMessage, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp
             .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
             .ConfigureAwait(false);
@@ -259,9 +257,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         {
             Content = content,
         };
-        using var response = await _http
-            .SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(requestMessage, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp
             .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
             .ConfigureAwait(false);
@@ -278,9 +274,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         long maxBytes,
         CancellationToken cancellationToken)
     {
-        using var response = await _http
-            .SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(requestMessage, cancellationToken).ConfigureAwait(false);
 
         await GeoServicesBinaryResponse
             .EnsureNotJsonAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)

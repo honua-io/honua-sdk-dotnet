@@ -15,6 +15,9 @@ public static class HonuaClientOptionsValidation
     private static readonly TimeSpan MinTimeout = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan MaxTimeout = TimeSpan.FromHours(24);
 
+    // The longest wait a .NET timer accepts is a little over 49 days.
+    private static readonly TimeSpan LongestTotalTimeout = TimeSpan.FromDays(49);
+
     /// <summary>
     /// Validates that a configured base address is present, absolute, and uses
     /// HTTP or HTTPS, throwing <see cref="HonuaConfigurationException"/> otherwise.
@@ -57,4 +60,8 @@ public static class HonuaClientOptionsValidation
             throw new HonuaConfigurationException($"{settingName} must be greater than zero.");
         }
     }
+
+    internal static TimeSpan? RequireTotalTimeout(TimeSpan? limit) => limit is null || (limit > TimeSpan.Zero && limit <= LongestTotalTimeout)
+        ? limit
+        : throw new ArgumentOutOfRangeException(nameof(limit), limit, "TotalTimeout must be positive and at most 49 days, or null for no limit.");
 }

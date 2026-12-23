@@ -60,9 +60,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
             Content = new FormUrlEncodedContent(formPairs),
         };
         message.MarkRead();
-        using var response = await _http
-            .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
 
         var mediaType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
         await GeoServicesBinaryResponse
@@ -177,9 +175,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         ArgumentOutOfRangeException.ThrowIfNegative(request.X);
 
         var path = $"{BuildServiceBasePath(serviceId)}/tile/{request.Z.ToString(CultureInfo.InvariantCulture)}/{request.Y.ToString(CultureInfo.InvariantCulture)}/{request.X.ToString(CultureInfo.InvariantCulture)}";
-        using var response = await _http
-            .GetAsync(GeoServicesHttp.CreateRequestUri(path), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(GeoServicesHttp.CreateRequestUri(path), cancellationToken).ConfigureAwait(false);
 
         await GeoServicesBinaryResponse
             .EnsureNotJsonAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)

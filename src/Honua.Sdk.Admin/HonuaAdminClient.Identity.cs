@@ -25,7 +25,7 @@ public sealed partial class HonuaAdminClient
     /// <summary>Gets a single OIDC identity provider by identifier, or null when not found.</summary>
     public async Task<OidcProviderResponse?> GetOidcProviderAsync(Guid providerId, CancellationToken cancellationToken = default)
     {
-        using var response = await _http.GetAsync(
+        using var response = await _http.GetOrFailAsync(
             CreateRequestUri($"{ApiPrefix}/oidc/providers/{providerId:D}"), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
