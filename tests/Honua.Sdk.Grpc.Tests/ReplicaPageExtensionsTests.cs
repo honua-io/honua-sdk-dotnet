@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.Processes.Models;
 using Honua.Sdk.Testing;
@@ -169,6 +170,19 @@ public sealed class ReplicaPageExtensionsTests
 
         Assert.Equal("successful", terminal.Status);
         Assert.Equal(100, terminal.Progress);
+    }
+
+    [Theory]
+    [InlineData("another-job", "running")]
+    [InlineData("job-1", "sleeping")]
+    public async Task WaitForTerminalAsync_AnswerThatBreaksTheContract_IsAnInvalidResponse(string jobId, string status)
+    {
+        var client = new StubProcessGrpcClient(_ => new HonuaProcessJobStatus { JobId = jobId, Status = status });
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.WaitForTerminalAsync("job-1", TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureReceipt!.Kind);
+        Assert.False(failure.FailureReceipt.Retryable);
     }
 
     [Fact]

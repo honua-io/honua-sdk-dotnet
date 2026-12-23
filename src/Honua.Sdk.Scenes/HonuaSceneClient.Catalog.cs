@@ -209,6 +209,11 @@ public sealed partial class HonuaSceneClient
             return null;
         }
 
+        if (OtherSecretMember().IsMatch(raw))
+        {
+            return "[redacted]";
+        }
+
         var tokens = TokenMember().Matches(raw);
         if (tokens.Count == 0)
         {
@@ -218,9 +223,12 @@ public sealed partial class HonuaSceneClient
         // An escaped, cut off or nested token can also stand elsewhere in the body in another spelling.
         return raw.Contains('\\', StringComparison.Ordinal) || tokens.Any(static token => !token.Groups["value"].Success && !token.Groups["none"].Success)
             ? "[redacted]"
-            : tokens.Aggregate(raw, static (text, token) => HonuaSceneUriSecurity.ScrubSecret(text, token.Groups["value"].Value)!);
+            : tokens.OrderByDescending(static token => token.Groups["value"].Length).Aggregate(raw, static (text, token) => HonuaSceneUriSecurity.ScrubSecret(text, token.Groups["value"].Value)!);
     }
 
     [GeneratedRegex("""\"token"(?:\s*:\s*(?:"(?<value>[^"]*)"|(?<none>null)))?""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TokenMember();
+
+    [GeneratedRegex("""\"(?!token")[^"]*(?:token|secret|password|credential|signature|api[_-]?key|authorization)[^"]*"\s*:""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OtherSecretMember();
 }

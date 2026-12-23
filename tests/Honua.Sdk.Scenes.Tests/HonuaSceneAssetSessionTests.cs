@@ -239,12 +239,22 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("""{"detail":"SECRET/1 was refused.","token":"SECRET\/1"}""")]
     [InlineData("""{"detail":"SECRET\/1 was refused.","token":"SECRET/1"}""")]
     [InlineData("""{"detail":"SECRET/1 was refused.","token":["SECRET/1"]}""")]
+    [InlineData("""{"token":"other","accessToken":"SECRET"}""")]
+    [InlineData("""{"token":null,"client_secret":"SECRET"}""")]
     public async Task RefusedSession_TokenThatCannotBeReadExactly_HidesTheWholeBody(string refusal)
     {
         var failure = await RefusalOfSessionAsync(refusal);
 
         Assert.Equal("[redacted]", failure.ResponseBody);
         Assert.DoesNotContain(SecretToken, failure.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefusedSession_TokenThatStartsWithAnother_IsRemovedWhole()
+    {
+        var failure = await RefusalOfSessionAsync("""{"token":"ab","next":{"token":"ab-second-part"}}""");
+
+        Assert.DoesNotContain("second-part", failure.ResponseBody, StringComparison.Ordinal);
     }
 
     private static async Task<HonuaHttpException> RefusalOfSessionAsync(string refusal)

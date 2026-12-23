@@ -148,7 +148,7 @@ public static class ReplicaPageExtensions
             var status = await client.GetJobAsync(jobId, cancellationToken).ConfigureAwait(false);
             if (!string.Equals(status.JobId, jobId, StringComparison.Ordinal))
             {
-                throw new HonuaGrpcException(StatusCode.Internal, $"Job status returned a missing or mismatched jobID for '{jobId}'.");
+                throw InvalidAnswer($"Job status returned a missing or mismatched jobID for '{jobId}'.");
             }
 
             if (TryEvaluateTerminal(jobId, status))
@@ -167,10 +167,19 @@ public static class ReplicaPageExtensions
         "failed" or "dismissed" => throw new HonuaGrpcException(
             StatusCode.FailedPrecondition,
             $"Process job '{jobId}' {status.Status}: {status.Message}"),
-        _ => throw new HonuaGrpcException(
-            StatusCode.Internal,
-            $"Process job '{jobId}' returned an unknown status '{status.Status}'.")
+        _ => throw InvalidAnswer($"Process job '{jobId}' returned an unknown status '{status.Status}'.")
     };
+
+    private static HonuaGrpcException InvalidAnswer(string message) => new(
+        StatusCode.Internal,
+        message,
+        innerException: null,
+        HonuaFailureReceiptFactory.FromGrpc((int)StatusCode.Internal, null, null) with
+        {
+            Kind = HonuaFailureKind.InvalidResponse,
+            Code = "invalid_response",
+            Retryable = false,
+        });
 
     private static void ValidateDuration(TimeSpan value, string paramName)
     {
