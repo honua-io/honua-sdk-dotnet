@@ -5,6 +5,7 @@ using System.Globalization;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
+using Polly;
 
 namespace Honua.Sdk.Offline;
 
@@ -96,14 +97,23 @@ public sealed partial class OfflineSyncEngine
         => exception is { HttpStatus: >= 200 and < 300, FailureReceipt.ProtocolCode: { } protocolCode }
             && int.TryParse(protocolCode, CultureInfo.InvariantCulture, out var code) ? code : null;
 
+    // An SDK exception classifies its own failure. Any other exception is as transient as its cause.
+    private static bool IsRetryableSyncException(Exception? exception)
+        => exception switch
+        {
+            null => false,
+            HonuaException failure => IsRetryable(failure),
+            HttpRequestException or IOException or TimeoutException or OperationCanceledException or ExecutionRejectedException => true,
+            _ => IsRetryableSyncException(exception.InnerException),
+        };
+
     // An unclassified failure or an expired sign-in says nothing about the edit, so it stays queued.
-    private static bool IsRetryableSyncException(Exception exception)
-        => exception is HttpRequestException or TimeoutException or OperationCanceledException
-            || exception is HonuaException { Retryable: true }
-            || exception is HonuaException { FailureKind: HonuaFailureKind.Authentication or HonuaFailureKind.Transport
-                or HonuaFailureKind.Timeout or HonuaFailureKind.Server or HonuaFailureKind.Unavailable }
-            || exception is HonuaException { FailureKind: HonuaFailureKind.InvalidResponse, MachineCode: not "response_too_large" }
-            || (exception is HonuaException { FailureKind: HonuaFailureKind.Unknown } unclassified && !IsRejection(unclassified));
+    private static bool IsRetryable(HonuaException failure)
+        => failure.Retryable
+            || failure.FailureKind is HonuaFailureKind.Authentication or HonuaFailureKind.Transport
+                or HonuaFailureKind.Timeout or HonuaFailureKind.Server or HonuaFailureKind.Unavailable
+            || failure is { FailureKind: HonuaFailureKind.InvalidResponse, MachineCode: not "response_too_large" }
+            || (failure.FailureKind == HonuaFailureKind.Unknown && !IsRejection(failure));
 
     private static bool IsRejection(HonuaException exception)
         => exception.HttpStatus switch

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
@@ -36,7 +37,7 @@ public sealed class HonuaOgcFeaturesClientPagingTests
         });
 
         var pages = new List<OgcFeatureCollection>();
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var page in client.GetItemsPagesAsync("roads"))
             {
@@ -124,7 +125,7 @@ public sealed class HonuaOgcFeaturesClientPagingTests
             return Task.FromResult(response);
         });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ReadPagesAsync(client.GetItemsPagesAsync("roads")));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => ReadPagesAsync(client.GetItemsPagesAsync("roads")));
 
         Assert.Equal(1, requests);
     }
@@ -142,7 +143,7 @@ public sealed class HonuaOgcFeaturesClientPagingTests
         });
         var pageCount = 0;
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var _ in client.GetItemsPagesAsync("roads"))
             {
@@ -208,7 +209,7 @@ public sealed class HonuaOgcFeaturesClientPagingTests
         var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(
             CreatePageJson(++requests == 1 ? """{"type":"Feature","id":"1","properties":{}}""" : "", $"?offset={requests}"))));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ReadPagesAsync(client.GetItemsPagesAsync("roads")));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => ReadPagesAsync(client.GetItemsPagesAsync("roads")));
 
         Assert.Equal(2, requests);
     }

@@ -198,6 +198,10 @@ of those claims, the engine logs the error with event ID 1029 and releases the
 others. The caller sees the cancellation or error that ended the push, or the
 journal error when nothing else went wrong.
 
+A pull that loses its connection or times out part way is retryable, whatever type
+of exception reports it. So is a pull whose pages contradict each other, because the
+data can change while it is read.
+
 A pull fails when a source returns the same page twice in a row and gives neither
 feature identifiers nor a total. Such a source may ignore the requested offset, and
 the pull would never end.

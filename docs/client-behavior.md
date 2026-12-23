@@ -166,7 +166,7 @@ also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameter
 are page sizes, as the protocols define them.
 
 OGC API Features, WFS and GeoServices REST paging either returns every row or
-throws. It throws `InvalidOperationException` when a page repeats an earlier page
+throws. It throws `HonuaHttpException` with `FailureKind` `InvalidResponse` when a page repeats an earlier page
 request, or is empty while the server reports more rows. GeoServices
 REST paging also throws when an object ID repeats, and WFS paging when a page has
 only features whose identifiers were already returned. Other equal pages are kept. Set `MaxPages` for a source that returns neither object

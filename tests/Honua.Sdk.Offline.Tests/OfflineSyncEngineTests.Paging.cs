@@ -1,9 +1,13 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Net;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 
 namespace Honua.Sdk.Offline.Tests;
 
@@ -104,6 +108,32 @@ public sealed partial class OfflineSyncEngineTests
         var result = await PullPagesAsync(new FakeOfflineStore(), WithMaxFeatureCount(0), [ServerPage([1])]);
 
         Assert.False(Assert.Single(result.Failures).Retryable);
+    }
+
+    public static TheoryData<Exception, bool> PagingErrors() => new()
+    {
+        { new IOException("The connection was reset."), true },
+        { new TimeoutRejectedException("The request took too long."), true },
+        { new BrokenCircuitException("Requests are paused."), true },
+        { new InvalidOperationException("Paging stopped.", new TaskCanceledException("timed out", new TimeoutException())), true },
+        { new InvalidOperationException("Paging stopped.", new HttpRequestException("reset", new IOException("reset"))), true },
+        { new HonuaHttpException("denied", new HttpRequestException("reset", new IOException("reset"))), true },
+        { new InvalidOperationException("Paging stopped.", new FormatException("bad offset")), false },
+        { new InvalidOperationException("The client is not configured."), false },
+        { new ArgumentException("The page size is not valid."), false },
+        { new HonuaHttpException("denied", new HonuaHttpFailure { StatusCode = HttpStatusCode.Forbidden, InnerException = new IOException("reset") }), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(PagingErrors), DisableDiscoveryEnumeration = true)]
+    public async Task PullAsync_PagingError_IsRetryableWhenItsCauseIsTransient(Exception error, bool retryable)
+    {
+        var query = new FakeQueryClient { PagesError = error };
+        query.Pages.Enqueue(ServerPage([1]) with { HasMoreResults = true });
+
+        var result = await CreateEngine(query, new FakeEditClient(), new FakeOfflineStore(), new FakeChangeJournal()).PullAsync(CreateManifest());
+
+        Assert.Equal(retryable, Assert.Single(result.Failures).Retryable);
     }
 
     [Theory]

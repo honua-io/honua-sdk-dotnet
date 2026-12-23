@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Net;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Wfs;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
@@ -380,7 +381,7 @@ public sealed class PaginationTests
             ? """{ "type": "FeatureCollection", "numberMatched": 3, "features": [{ "type": "Feature", "id": "1", "properties": {} }] }"""
             : """{ "type": "FeatureCollection", "numberMatched": 3, "features": [] }""")));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var _ in client.GetFeaturesAsyncEnumerable(new GetFeaturesRequest { TypeNames = "parcels" }))
             {
@@ -402,7 +403,7 @@ public sealed class PaginationTests
                 $$"""{ "type": "FeatureCollection", "numberMatched": {{numberMatched}}, "features": [{ "type": "Feature", "id": "{{id}}", "properties": {} }] }"""));
         });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaOwsException>(async () =>
         {
             await foreach (var _ in client.GetFeaturesAsyncEnumerable(new GetFeaturesRequest { TypeNames = "parcels" }))
             {
