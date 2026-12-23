@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using System.Numerics;
 using Honua.Sdk.Field.Forms;
 using Honua.Sdk.Field.Forms.Expressions;
 
@@ -38,11 +39,12 @@ internal static class AnswerEquality
 
     // Double precision merges long identifiers and decimal precision merges tiny numbers, so both must agree.
     private static bool AreSameNumber(object left, object right)
-        => FieldValue.TryToNumber(left, out var leftNumber)
-            && FieldValue.TryToNumber(right, out var rightNumber)
+        => TryParse<double>(left, out var leftNumber)
+            && TryParse<double>(right, out var rightNumber)
             && leftNumber.Equals(rightNumber)
-            && (!TryToDecimal(left, out var leftDecimal) || !TryToDecimal(right, out var rightDecimal) || leftDecimal == rightDecimal);
+            && (!TryParse<decimal>(left, out var leftDecimal) || !TryParse<decimal>(right, out var rightDecimal) || leftDecimal == rightDecimal);
 
-    private static bool TryToDecimal(object value, out decimal number)
-        => decimal.TryParse(FieldValue.Text(value), NumberStyles.Any, CultureInfo.InvariantCulture, out number);
+    private static bool TryParse<TNumber>(object value, out TNumber number)
+        where TNumber : struct, INumberBase<TNumber>
+        => TNumber.TryParse(FieldValue.Text(value), NumberStyles.Float, CultureInfo.InvariantCulture, out number);
 }

@@ -96,6 +96,8 @@ public sealed class RecordWorkflowTests
         { 9007199254740993L, 9007199254740992L, false },
         { 1e-30, 1e-29, false },
         { "007", "7", false },
+        { -5, "(5)", false },
+        { 1000, "1,000", false },
         { "a-100", "A-100", true },
         { new[] { "koa" }, new List<string> { "ohia" }, false },
         { new[] { "a b" }, new[] { "a", "b" }, false },

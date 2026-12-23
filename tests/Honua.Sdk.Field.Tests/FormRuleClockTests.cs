@@ -115,7 +115,7 @@ public sealed class FormRuleClockTests
     [InlineData("'12/31/2025' < '1/2/2026'", true)]
     [InlineData("'1/2/2026' = '01/02/2026'", true)]
     [InlineData("'31 Dec 2025' < '2 Jan 2026'", true)]
-    [InlineData("'December 31, 2025' < 'January 2, 2026'", true)]
+    [InlineData("'December 31, 2025' < 'April 2, 2026'", true)]
     [InlineData("'2025/12/31' < '1/2/2026'", true)]
     [InlineData("'1/2/2026 9:00' < '1/2/2026 10:00 AM'", true)]
     [InlineData("'1/2' = '01/02'", false)]

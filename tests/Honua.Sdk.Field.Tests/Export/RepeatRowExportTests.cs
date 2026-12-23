@@ -264,16 +264,19 @@ public sealed class RepeatRowExportTests
     }
 
     [Fact]
-    public void Kml_KeepsRepeatRowNamesDistinctWhenTheirReplacedCharactersMatch()
+    public void Kml_KeepsRepeatRowNamesDistinctAndStableWhenTheirReplacedCharactersMatch()
     {
         var form = Form(Section("s\u0001", true, Field("note")), Section("s\u0002", true, Field("note")));
-        var record = Record();
-        record.Repeats["s\u0001"] = [new FieldRepeatInstance { Values = { ["note"] = "first" } }];
-        record.Repeats["s\u0002"] = [new FieldRepeatInstance { Values = { ["note"] = "second" } }];
+        var full = Record();
+        full.Repeats["s\u0001"] = [new FieldRepeatInstance { Values = { ["note"] = "first" } }];
+        full.Repeats["s\u0002"] = [new FieldRepeatInstance { Values = { ["note"] = "second" } }];
+        var partial = Record();
+        partial.Repeats["s\u0002"] = [new FieldRepeatInstance { Values = { ["note"] = "only second" } }];
 
-        var placemark = ExportReaders.Placemarks(RecordExporter.ToKml(form, [record]).Content)[0];
+        var placemarks = ExportReaders.Placemarks(RecordExporter.ToKml(form, [full, partial]).Content);
 
-        Assert.Equal(["first", "second"], placemark.Where(entry => entry.Key.StartsWith("s\uFFFD[0].note", StringComparison.Ordinal)).Select(entry => entry.Value));
+        Assert.Equal(("first", "second"), (placemarks[0]["s\uFFFD[0].note"], placemarks[0]["s\uFFFD_2[0].note"]));
+        Assert.Equal("only second", placemarks[1]["s\uFFFD_2[0].note"]);
     }
 
     [Fact]
