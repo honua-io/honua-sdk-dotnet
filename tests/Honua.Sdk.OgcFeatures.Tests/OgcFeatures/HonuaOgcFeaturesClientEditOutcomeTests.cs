@@ -172,6 +172,31 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
     }
 
     [Fact]
+    public async Task ErrorThatIsNoCancellation_AfterAnAnsweredEdit_IsReportedInTheResults()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var requests = 0;
+        var client = EditClient(_ =>
+        {
+            if (++requests == 1)
+            {
+                return TestHelpers.CreateNoContentResponse();
+            }
+
+            cancellation.Cancel();
+            throw new InvalidOperationException("The handler is broken.");
+        });
+
+        var response = await client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a", "b", "c"] }, cancellation.Token);
+
+        Assert.Equal(
+            [FeatureEditOutcome.Succeeded, FeatureEditOutcome.Unknown, FeatureEditOutcome.NotSent],
+            response.DeleteResults.Select(result => result.Outcome));
+        Assert.Contains("The handler is broken.", response.DeleteResults[1].Error?.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task CallerCancelsBeforeTheFirstEdit_NothingIsSent()
     {
         var client = EditClient(_ => throw new InvalidOperationException("Unexpected request."));

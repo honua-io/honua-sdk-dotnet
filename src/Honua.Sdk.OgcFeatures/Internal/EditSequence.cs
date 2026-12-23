@@ -45,9 +45,9 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
             _answered++;
             return result;
         }
-        catch (Exception ex) when (CanReport(ex) || (cancellationToken.IsCancellationRequested && LostAfterSending(ex)))
+        catch (Exception ex) when (CanReport(ex) || IsCancellation(ex))
         {
-            if (cancellationToken.IsCancellationRequested)
+            if (IsCancellation(ex))
             {
                 StopForCancellation();
             }
@@ -65,6 +65,9 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
         WasCanceled = true;
         _stopReason = "The caller canceled the edits.";
     }
+
+    private bool IsCancellation(Exception exception)
+        => cancellationToken.IsCancellationRequested && LostAfterSending(exception);
 
     // Results already collected are never lost. With none, the original exception says more than a result would.
     private bool CanReport(Exception exception)
