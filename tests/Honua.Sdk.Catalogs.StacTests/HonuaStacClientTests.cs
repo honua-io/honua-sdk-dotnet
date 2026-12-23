@@ -683,7 +683,7 @@ public sealed class HonuaStacClientTests
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
             {
-                await foreach (var _ in client.SearchPagesAsync(new StacSearchQuery { Limit = 1 }))
+                await foreach (var _ in client.SearchPagesAsync(new StacSearchQuery { Limit = 1 }).Take(10))
                 {
                 }
             });
@@ -848,7 +848,7 @@ public sealed class HonuaStacClientTests
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
             {
-                await foreach (var _ in client.PostSearchPagesAsync(new StacSearchRequest { Limit = 1 }))
+                await foreach (var _ in client.PostSearchPagesAsync(new StacSearchRequest { Limit = 1 }).Take(10))
                 {
                 }
             });

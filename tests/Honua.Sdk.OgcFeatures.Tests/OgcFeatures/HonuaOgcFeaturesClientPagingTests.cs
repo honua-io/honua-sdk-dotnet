@@ -62,7 +62,7 @@ public sealed class HonuaOgcFeaturesClientPagingTests
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
             {
-                await foreach (var _ in client.GetItemsPagesAsync("roads"))
+                await foreach (var _ in client.GetItemsPagesAsync("roads").Take(10))
                 {
                 }
             });

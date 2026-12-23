@@ -194,7 +194,7 @@ public sealed class VectorPayloadReaderTests
 
     [Fact]
     public Task GmlReader_AuthorityCrsUri_ReadsLatitudeBeforeLongitude()
-        => ExpectedFailure.WaitingOnAsync("#775", "Actual:   21.26", async () =>
+        => ExpectedFailure.WaitingOnAsync("#775", "Actual:   21.26699", async () =>
         {
             var result = await VectorPayloadReaders.ReadAsync(ToStream(AuthorityOrderedParkGml), VectorPayloadFormat.Gml);
 

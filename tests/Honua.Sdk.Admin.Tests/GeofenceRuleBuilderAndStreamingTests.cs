@@ -108,7 +108,7 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
             {
-                await foreach (var _ in client.StreamAlertRuleEventsAsync(new AlertRuleEventStreamRequest { RuleId = 44, PageSize = 1 }))
+                await foreach (var _ in client.StreamAlertRuleEventsAsync(new AlertRuleEventStreamRequest { RuleId = 44, PageSize = 1 }).Take(10))
                 {
                 }
             });

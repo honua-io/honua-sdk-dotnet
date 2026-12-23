@@ -139,7 +139,7 @@ internal static class HonuaOriginGuard
 
         return IsIpv4EmbeddedIPv6(b)
             || IsNat64IPv6(b)
-            || IsDiscardOrUniqueLocalIPv6(b)
+            || IsDiscardDummyOrUniqueLocalIPv6(b)
             || IsReserved2001Or6To4IPv6(b)
             || IsDocumentationOrSegmentRoutingIPv6(b);
     }
@@ -169,7 +169,7 @@ internal static class HonuaOriginGuard
         return IsAllZero(b[4..12]) || (b[4] == 0x00 && b[5] == 0x01);
     }
 
-    private static bool IsDiscardOrUniqueLocalIPv6(ReadOnlySpan<byte> b)
+    private static bool IsDiscardDummyOrUniqueLocalIPv6(ReadOnlySpan<byte> b)
     {
         if ((b[0] & 0xfe) == 0xfc)
         {

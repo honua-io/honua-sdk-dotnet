@@ -17,10 +17,10 @@ public sealed class FormatCorpusVectorTests
 
     private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
     {
-        ["gml3-ogc-url.gml"] = ("#775", "Actual:   21.26"),
+        ["gml3-ogc-url.gml"] = ("#775", "Actual:   21.26699"),
         ["gml3-application-members.gml"] = ("#776", "Actual:   0"),
         ["gml3-curve.gml"] = ("backlog item NET-056", "returned no geometry"),
-        ["gml3-curved-surface.gml"] = ("backlog item NET-056", "Actual:   29"),
+        ["gml3-curved-surface.gml"] = ("backlog item NET-056", "The curve runs 29.3 m away from the arc."),
         ["gml3-nil.gml"] = ("backlog item NET-056", "Null 'name' was read as String"),
         ["curves.fgb"] = ("backlog item NET-056", "returned no geometry"),
         ["custom-crs.parquet"] = ("backlog item NET-054", "CRS custom was read as EPSG:4326"),
@@ -85,12 +85,14 @@ public sealed class FormatCorpusVectorTests
         var isSurface = recordedWkt.StartsWith("CURVEPOLYGON", StringComparison.Ordinal);
         Assert.Equal(isSurface ? Dimension.Surface : Dimension.Curve, actual.Dimension);
 
+        const double toleranceInMetres = 0.5;
         var curve = isSurface ? actual.Boundary : actual;
         double[] degrees = isSurface ? [90, 135, 225, 315] : [90, 135, 45];
         foreach (var angle in degrees.Select(double.DegreesToRadians))
         {
             var onArc = new Point(600100 + (100 * Math.Cos(angle)), 2400000 + (100 * Math.Sin(angle)));
-            Assert.Equal(0, curve.Distance(onArc), 0);
+            var distance = curve.Distance(onArc);
+            Assert.True(distance <= toleranceInMetres, $"The curve runs {distance:F1} m away from the arc.");
         }
     }
 

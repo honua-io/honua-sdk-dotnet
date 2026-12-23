@@ -47,9 +47,9 @@ public sealed class FormatCorpusCogTests
 
             var window = await ReadWindowAsync(file, recorded with { MinX = recorded.MinX + shiftEast, MaxX = recorded.MaxX + shiftEast });
 
-            Assert.True(
-                window.GetType().GetProperties().Any(property => property.Name.Contains("Valid") || property.Name.Contains("Mask")),
-                "The window does not say which pixels are valid.");
+            var expected = file.Expected.GetProperty("window").GetProperty("valid").EnumerateArray()
+                .Select(item => item.GetBoolean() && shiftEast == 0);
+            Assert.Equal(expected, ReportedValidity(window));
         });
 
     [Fact]
@@ -119,6 +119,20 @@ public sealed class FormatCorpusCogTests
         Assert.Equal(expected, samples.Chunk(samples.Length / bandCount).SelectMany(ValidOnly));
 
         IEnumerable<short> ValidOnly(short[] band) => band.Zip(valid).Where(pair => pair.Second).Select(pair => pair.First);
+    }
+
+    private static IEnumerable<bool> ReportedValidity(CogWindowData window)
+    {
+        var validity = window.GetType().GetProperties()
+            .SingleOrDefault(property => property.Name.Contains("Valid") || property.Name.Contains("Mask"));
+        Assert.True(validity is not null, "The window does not say which pixels are valid.");
+        return validity.GetValue(window) switch
+        {
+            ReadOnlyMemory<byte> mask => mask.ToArray().Select(value => value > 0),
+            IEnumerable<byte> mask => mask.Select(value => value > 0),
+            IEnumerable<bool> mask => mask,
+            var other => throw new NotSupportedException($"Read the values of {validity.Name} ({other?.GetType()}) here."),
+        };
     }
 
     private static void AssertCrs(string? recorded, int? srid)

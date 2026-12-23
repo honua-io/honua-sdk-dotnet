@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Collections.Concurrent;
+using System.Globalization;
 using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 
@@ -26,7 +27,7 @@ public sealed class UnavailableGrpcEndpoint
 
         _calls.AddOrUpdate((scope, context.Request.Path.Value!), 1, (_, calls) => calls + 1);
         context.Response.ContentType = "application/grpc";
-        context.Response.Headers["grpc-status"] = ((int)StatusCode.Unavailable).ToString();
+        context.Response.Headers["grpc-status"] = ((int)StatusCode.Unavailable).ToString(CultureInfo.InvariantCulture);
         await context.Response.StartAsync();
     }
 }

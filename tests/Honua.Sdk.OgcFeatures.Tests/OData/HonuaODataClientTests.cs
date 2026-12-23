@@ -152,7 +152,7 @@ public sealed class HonuaODataClientTests
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
             {
-                await foreach (var _ in client.QueryPagesAsync("Features"))
+                await foreach (var _ in client.QueryPagesAsync("Features").Take(10))
                 {
                 }
             });
