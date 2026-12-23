@@ -25,9 +25,8 @@ public sealed partial class HonuaOgcFeaturesClient :
     {
         SupportsAdds = true,
         SupportsUpdates = true,
-        SupportsPatches = true,
         SupportsDeletes = true,
-        NativeSurface = "OGC API Features create/update/patch/delete"
+        NativeSurface = "OGC API Features create/merge-patch/delete"
     };
 
     private static readonly FeatureAttachmentCapabilities OgcAttachmentCapabilities = new()

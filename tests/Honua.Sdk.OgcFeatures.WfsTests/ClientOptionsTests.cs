@@ -55,7 +55,6 @@ public sealed class ClientOptionsTests
         Assert.Equal("wfs", editClient.ProviderName);
         Assert.True(editClient.EditCapabilities.SupportsAdds);
         Assert.True(editClient.EditCapabilities.SupportsUpdates);
-        Assert.False(editClient.EditCapabilities.SupportsPatches);
         Assert.True(editClient.EditCapabilities.SupportsDeletes);
         Assert.True(editClient.EditCapabilities.SupportsRollbackOnFailure);
         Assert.Null(editClient.EditCapabilities.UnsupportedReason);

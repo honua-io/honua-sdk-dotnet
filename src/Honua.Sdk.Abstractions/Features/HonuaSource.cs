@@ -244,7 +244,6 @@ public sealed class HonuaSource : IHonuaSource
             SupportsEditProtocol(descriptor, editClient) &&
             (editCapabilities.SupportsAdds ||
              editCapabilities.SupportsUpdates ||
-             editCapabilities.SupportsPatches ||
              editCapabilities.SupportsDeletes))
         {
             if (FeatureCapabilities.Contains(normalizedDeclared, FeatureCapabilities.ApplyEdits) || descriptor.Capabilities.Count == 0)

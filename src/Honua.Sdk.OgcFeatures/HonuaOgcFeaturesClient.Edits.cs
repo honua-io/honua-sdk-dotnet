@@ -6,6 +6,7 @@ using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -13,24 +14,30 @@ namespace Honua.Sdk.OgcFeatures;
 
 public sealed partial class HonuaOgcFeaturesClient
 {
-    /// <summary>Creates a new feature item in an OGC API Features collection.</summary>
-    public Task<OgcFeature> CreateItemAsync(string collectionId, OgcFeature feature, CancellationToken cancellationToken = default)
+    /// <summary>Creates a new feature item. The returned ID comes from the response body or its Location header, and is null when the server sends neither.</summary>
+    public async Task<OgcFeature> CreateItemAsync(string collectionId, OgcFeature feature, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collectionId);
         ArgumentNullException.ThrowIfNull(feature);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items?f=json";
-        return SendFeatureAsync(HttpMethod.Post, url, feature, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(url)) { Content = CreateGeoJsonContent(feature) };
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        EnsureSuccess(response, body);
+
+        var created = string.IsNullOrWhiteSpace(body) ? WithId(feature, null) : ReadEditedFeature(request, body);
+        return ReadId(created) is null ? WithId(created, ResponseLocation.ReadItemId(response)) : created;
     }
 
-    /// <summary>Replaces an existing feature item in an OGC API Features collection.</summary>
-    public Task<OgcFeature> UpdateItemAsync(
+    /// <summary>Replaces a whole feature item in an OGC API Features collection. Properties and geometry that the new feature leaves out are erased.</summary>
+    public Task<OgcFeature> ReplaceItemAsync(
         string collectionId, string featureId, OgcFeature feature, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collectionId);
         ArgumentNullException.ThrowIfNull(featureId);
         ArgumentNullException.ThrowIfNull(feature);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(featureId, nameof(featureId))}?f=json";
-        return SendFeatureAsync(HttpMethod.Put, url, feature, cancellationToken);
+        return SendReplacementAsync(url, feature, cancellationToken);
     }
 
     /// <summary>Applies a JSON Merge Patch to an existing feature item in an OGC API Features collection.</summary>
@@ -70,41 +77,25 @@ public sealed partial class HonuaOgcFeaturesClient
         EnsureSuccess(response, body);
     }
 
-    /// <summary>Applies provider-neutral add, update, patch, and delete edits sequentially to an OGC collection.</summary>
+    /// <summary>Applies provider-neutral add, update, and delete edits one at a time. If the connection is lost part way, each result says what is known about its edit.</summary>
     public async Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var collectionId = GetEditCollectionId(request);
         EnsureSupportedEditRequest(request);
 
-        var addResults = await ApplyEditBatchAsync(request.Adds, (item, ct) => ApplyAddAsync(collectionId, item, ct), cancellationToken).ConfigureAwait(false);
-        var updateResults = await ApplyEditBatchAsync(request.Updates, (item, ct) => ApplyUpdateAsync(collectionId, item, ct), cancellationToken).ConfigureAwait(false);
-        var patchResults = await ApplyEditBatchAsync(request.Patches, (item, ct) => ApplyPatchAsync(collectionId, item, ct), cancellationToken).ConfigureAwait(false);
-        var deleteResults = await ApplyEditBatchAsync(ResolveDeleteIds(request), (id, ct) => ApplyDeleteAsync(collectionId, id, ct), cancellationToken).ConfigureAwait(false);
-
+        var sequence = new EditSequence(cancellationToken);
         return new FeatureEditResponse
         {
             ProviderName = ProviderName,
-            AddResults = addResults,
-            UpdateResults = updateResults,
-            PatchResults = patchResults,
-            DeleteResults = deleteResults
+            AddResults = await sequence.SendAsync(request.Adds.Select(add => PendingFeatureEdit(add, ct => ApplyAddAsync(collectionId, add, ct)))).ConfigureAwait(false),
+            UpdateResults = await sequence.SendAsync(request.Updates.Select(update => PendingFeatureEdit(update, ct => ApplyUpdateAsync(collectionId, update, ct)))).ConfigureAwait(false),
+            DeleteResults = await sequence.SendAsync(ResolveDeleteIds(request).Select(id => new PendingEdit(id, null, ct => ApplyDeleteAsync(collectionId, id, ct)))).ConfigureAwait(false),
         };
     }
 
-    private static async Task<List<FeatureEditResult>> ApplyEditBatchAsync<TItem>(
-        IReadOnlyList<TItem> items,
-        Func<TItem, CancellationToken, Task<FeatureEditResult>> apply,
-        CancellationToken cancellationToken)
-    {
-        var results = new List<FeatureEditResult>(items.Count);
-        foreach (var item in items)
-        {
-            results.Add(await apply(item, cancellationToken).ConfigureAwait(false));
-        }
-
-        return results;
-    }
+    private static PendingEdit PendingFeatureEdit(FeatureEditFeature feature, Func<CancellationToken, Task<FeatureEditResult>> send)
+        => new(ResolveOptionalFeatureId(feature), feature.ObjectId, send);
 
     private static string GetEditCollectionId(FeatureEditRequest request)
     {
@@ -126,7 +117,6 @@ public sealed partial class HonuaOgcFeaturesClient
 
         var operationCount = request.Adds.Count +
             request.Updates.Count +
-            request.Patches.Count +
             request.DeleteIds.Count +
             request.DeleteObjectIds.Count;
         if (operationCount == 0)
@@ -149,15 +139,6 @@ public sealed partial class HonuaOgcFeaturesClient
             _ = ResolveFeatureId(update);
         }
 
-        foreach (var patch in request.Patches)
-        {
-            _ = ResolveFeatureId(patch);
-            if (patch.Patch.ValueKind == JsonValueKind.Undefined)
-            {
-                throw new ArgumentException("OGC API Features patches require a JSON Merge Patch payload.", nameof(request));
-            }
-        }
-
         foreach (var deleteId in request.DeleteIds)
         {
             if (string.IsNullOrWhiteSpace(deleteId))
@@ -172,13 +153,22 @@ public sealed partial class HonuaOgcFeaturesClient
         try
         {
             var response = await CreateItemAsync(collectionId, ToOgcFeature(feature), cancellationToken).ConfigureAwait(false);
-            return BuildSuccessEditResult(response, ResolveOptionalFeatureId(feature));
+            return response.Id is null ? CreatedWithoutId : BuildSuccessEditResult(response, fallbackId: null);
         }
         catch (HonuaHttpException ex) when (IsAnswer(ex))
         {
             return ToFeatureEditResult(feature, ex);
         }
     }
+
+    private static FeatureEditResult CreatedWithoutId => new()
+    {
+        Error = new FeatureEditError
+        {
+            CommitUnknown = true,
+            Message = "The server accepted the new feature without returning its ID.",
+        },
+    };
 
     private async Task<FeatureEditResult> ApplyUpdateAsync(string collectionId, FeatureEditFeature feature, CancellationToken cancellationToken)
     {
@@ -186,27 +176,12 @@ public sealed partial class HonuaOgcFeaturesClient
 
         try
         {
-            var response = await UpdateItemAsync(collectionId, featureId, ToOgcFeature(feature, featureId), cancellationToken).ConfigureAwait(false);
+            var response = await PatchItemAsync(collectionId, featureId, ToMergePatch(feature), cancellationToken).ConfigureAwait(false);
             return BuildSuccessEditResult(response, ResolveOptionalFeatureId(feature));
         }
         catch (HonuaHttpException ex) when (IsAnswer(ex))
         {
             return ToFeatureEditResult(feature, ex);
-        }
-    }
-
-    private async Task<FeatureEditResult> ApplyPatchAsync(string collectionId, FeatureEditPatch patch, CancellationToken cancellationToken)
-    {
-        var featureId = ResolveFeatureId(patch);
-
-        try
-        {
-            var response = await PatchItemAsync(collectionId, featureId, patch.Patch, cancellationToken).ConfigureAwait(false);
-            return BuildSuccessEditResult(response, ResolveOptionalFeatureId(patch));
-        }
-        catch (HonuaHttpException ex) when (IsAnswer(ex))
-        {
-            return ToFeatureEditResult(patch, ex);
         }
     }
 
@@ -232,9 +207,29 @@ public sealed partial class HonuaOgcFeaturesClient
         }
     }
 
-    private static OgcFeature ToOgcFeature(FeatureEditFeature feature, string? featureId = null)
+    private static JsonElement ToMergePatch(FeatureEditFeature feature)
     {
-        var id = featureId ?? ResolveOptionalFeatureId(feature);
+        var patch = new Dictionary<string, JsonElement>();
+        if (feature.Attributes.Count > 0)
+        {
+            patch["properties"] = ToJsonObject(feature.Attributes);
+        }
+
+        if (feature.Geometry is { ValueKind: not JsonValueKind.Undefined } geometry)
+        {
+            patch["geometry"] = geometry;
+        }
+
+        return ToJsonObject(patch);
+    }
+
+    private static JsonElement ToJsonObject(IReadOnlyDictionary<string, JsonElement> members)
+        => JsonSerializer.SerializeToElement(
+            new Dictionary<string, JsonElement>(members), OgcFeaturesJsonContext.Default.DictionaryStringJsonElement);
+
+    private static OgcFeature ToOgcFeature(FeatureEditFeature feature)
+    {
+        var id = ResolveOptionalFeatureId(feature);
 
         return new OgcFeature
         {
@@ -248,19 +243,10 @@ public sealed partial class HonuaOgcFeaturesClient
         => ResolveOptionalFeatureId(feature) ??
            throw new ArgumentException("OGC API Features updates require FeatureEditFeature.Id or ObjectId.");
 
-    private static string ResolveFeatureId(FeatureEditPatch patch)
-        => ResolveOptionalFeatureId(patch) ??
-           throw new ArgumentException("OGC API Features patches require FeatureEditPatch.Id or ObjectId.");
-
     private static string? ResolveOptionalFeatureId(FeatureEditFeature feature)
         => !string.IsNullOrWhiteSpace(feature.Id)
             ? feature.Id
             : feature.ObjectId?.ToString(CultureInfo.InvariantCulture);
-
-    private static string? ResolveOptionalFeatureId(FeatureEditPatch patch)
-        => !string.IsNullOrWhiteSpace(patch.Id)
-            ? patch.Id
-            : patch.ObjectId?.ToString(CultureInfo.InvariantCulture);
 
     private static List<string> ResolveDeleteIds(FeatureEditRequest request)
     {
@@ -269,9 +255,12 @@ public sealed partial class HonuaOgcFeaturesClient
         return ids;
     }
 
+    private static string? ReadId(OgcFeature feature)
+        => feature.Id is { } id && JsonElementToString(id) is { Length: > 0 } text ? text : null;
+
     private static FeatureEditResult BuildSuccessEditResult(OgcFeature response, string? fallbackId)
     {
-        var id = response.Id.HasValue ? JsonElementToString(response.Id.Value) : fallbackId;
+        var id = ReadId(response) ?? fallbackId;
         return new FeatureEditResult
         {
             Id = id,
@@ -289,23 +278,14 @@ public sealed partial class HonuaOgcFeaturesClient
             Error = ToFeatureEditError(exception)
         };
 
-    private static FeatureEditResult ToFeatureEditResult(FeatureEditPatch patch, HonuaHttpException exception)
-        => new()
-        {
-            Id = ResolveOptionalFeatureId(patch),
-            ObjectId = patch.ObjectId,
-            Succeeded = false,
-            Error = ToFeatureEditError(exception)
-        };
-
     private static bool IsAnswer(HonuaHttpException exception)
         => exception.StatusCode is not null || exception.FailureKind == HonuaFailureKind.InvalidResponse;
 
     private static FeatureEditError ToFeatureEditError(HonuaHttpException exception)
         => new()
         {
+            CommitUnknown = exception.HttpStatus is null or (>= 200 and < 300) or 502 or 504,
             Code = exception.HttpStatus,
-            CommitUnknown = exception.WriteMayHaveCommitted,
             Message = exception.Message,
             Details = exception.ResponseBody
         };

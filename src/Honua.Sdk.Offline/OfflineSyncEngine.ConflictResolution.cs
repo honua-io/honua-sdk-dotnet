@@ -68,14 +68,14 @@ public sealed partial class OfflineSyncEngine
         => response.Error ??
            response.AddResults.FirstOrDefault(result => result.Error is not null)?.Error ??
            response.UpdateResults.FirstOrDefault(result => result.Error is not null)?.Error ??
-           response.DeleteResults.FirstOrDefault(result => result.Error is not null)?.Error ??
-           response.PatchResults.FirstOrDefault(result => result.Error is not null)?.Error;
+           response.DeleteResults.FirstOrDefault(result => result.Error is not null)?.Error;
 
     private static bool IsConflict(FeatureEditError? error)
         => error?.Code is 409 or 412 or UpdateConflictCode;
 
     private static bool IsRetryable(FeatureEditError? error)
-        => error?.Code is 408 or HttpLocked or 429 or 500 or 502 or 503 or 504 or FeatureLockedCode;
+        => error is { NotSent: true }
+            || error?.Code is 408 or HttpLocked or 429 or 500 or 502 or 503 or 504 or FeatureLockedCode;
 
     private static bool IsCommitUnknown(FeatureEditError? error)
         => error is { CommitUnknown: true } or { Code: CommitOutcomeUnknownCode };

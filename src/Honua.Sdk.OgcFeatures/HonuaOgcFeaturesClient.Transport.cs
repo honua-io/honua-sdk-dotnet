@@ -23,22 +23,25 @@ public sealed partial class HonuaOgcFeaturesClient
         return (body, response.RequestMessage?.RequestUri ?? requestUri);
     }
 
-    private async Task<OgcFeature> SendFeatureAsync(
-        HttpMethod method, string url, OgcFeature feature, CancellationToken cancellationToken)
+    private async Task<OgcFeature> SendReplacementAsync(string url, OgcFeature feature, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, CreateRequestUri(url))
+        using var request = new HttpRequestMessage(HttpMethod.Put, CreateRequestUri(url))
         {
             Content = CreateGeoJsonContent(feature)
         };
         var body = await SendForBodyAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return feature;
-        }
-
-        return HonuaResponseReader.Default.AnswerTo(request).Read(body, OgcFeaturesJsonContext.Default.OgcFeature, "edited feature");
+        return string.IsNullOrWhiteSpace(body) ? feature : ReadEditedFeature(request, body);
     }
+
+    private static OgcFeature WithId(OgcFeature feature, string? id) => new()
+    {
+        Type = feature.Type,
+        Id = id is null ? null : JsonSerializer.SerializeToElement(id, OgcFeaturesJsonContext.Default.String),
+        Geometry = feature.Geometry,
+        Properties = feature.Properties,
+        Links = feature.Links,
+    };
 
     private async Task<OgcFeature> SendMergePatchAsync(
         string url, string featureId, JsonElement patch, CancellationToken cancellationToken)
@@ -54,7 +57,7 @@ public sealed partial class HonuaOgcFeaturesClient
             };
         }
 
-        return HonuaResponseReader.Default.AnswerTo(request).Read(body, OgcFeaturesJsonContext.Default.OgcFeature, "patched feature");
+        return ReadEditedFeature(request, body);
     }
 
     private HttpRequestMessage CreateMergePatchRequest(string url, JsonElement patch) =>
@@ -67,6 +70,9 @@ public sealed partial class HonuaOgcFeaturesClient
         EnsureSuccess(response, body);
         return body;
     }
+
+    private static OgcFeature ReadEditedFeature(HttpRequestMessage request, string body)
+        => HonuaResponseReader.Default.AnswerTo(request).Read(body, OgcFeaturesJsonContext.Default.OgcFeature, "edited feature");
 
     private static StringContent CreateGeoJsonContent(OgcFeature feature)
     {

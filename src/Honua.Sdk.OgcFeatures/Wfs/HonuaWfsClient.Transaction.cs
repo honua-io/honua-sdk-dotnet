@@ -94,7 +94,7 @@ public sealed partial class HonuaWfsClient
         var (sourcePrefix, _) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
         var needsNamespace = sourcePrefix is not null && !string.Equals(sourcePrefix, "honua", StringComparison.Ordinal);
         var hasGeometry = plan.Operations.Any(static op =>
-            op is WfsInsertOperation { Geometry: not null } or WfsUpdateOperation { Geometry: not null });
+            op is WfsInsertOperation { Geometry: not null } or WfsUpdateOperation { Geometry: not null } or WfsUpdateOperation { ClearsGeometry: true });
 
         if (!needsNamespace && !hasGeometry)
         {
@@ -107,10 +107,7 @@ public sealed partial class HonuaWfsClient
         }
 
         var schema = await DescribeFeatureTypeAsync(typeName, cancellationToken).ConfigureAwait(false);
-        var geometryProperty = ResolveGeometryPropertyName(schema);
-        var operations = geometryProperty is null
-            ? plan.Operations
-            : ApplyGeometryPropertyName(plan.Operations, geometryProperty);
+        var operations = ApplyGeometryPropertyName(plan.Operations, ResolveGeometryPropertyName(schema));
 
         var baseRequest = new WfsTransactionRequest
         {
@@ -137,12 +134,12 @@ public sealed partial class HonuaWfsClient
         };
     }
 
-    private static string? ResolveGeometryPropertyName(WfsFeatureTypeSchema schema)
+    private static string ResolveGeometryPropertyName(WfsFeatureTypeSchema schema)
         => schema.Properties
             .FirstOrDefault(static p =>
                 !string.IsNullOrWhiteSpace(p.Name)
                 && p.Type.Contains("gml:", StringComparison.OrdinalIgnoreCase))
-            ?.Name;
+            ?.Name ?? "geom";
 
     private static List<WfsTransactionOperation> ApplyGeometryPropertyName(
         List<WfsTransactionOperation> operations,
@@ -155,6 +152,10 @@ public sealed partial class HonuaWfsClient
             {
                 WfsInsertOperation { Geometry: not null } insert => insert with { GeometryPropertyName = geometryPropertyName },
                 WfsUpdateOperation { Geometry: not null } update => update with { GeometryPropertyName = geometryPropertyName },
+                WfsUpdateOperation { ClearsGeometry: true } update => update with
+                {
+                    Properties = new Dictionary<string, JsonElement>(update.Properties) { [geometryPropertyName] = JsonElement.Parse("null") },
+                },
                 _ => op,
             });
         }
@@ -165,11 +166,6 @@ public sealed partial class HonuaWfsClient
     private static void ValidateSharedEditRequest(FeatureEditRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Patches.Count > 0)
-        {
-            throw new NotSupportedException("WFS-T transactions do not support partial JSON Merge Patch operations.");
-        }
-
         request.ThrowIfValidateOnly("WFS-T transactions");
 
         if (string.IsNullOrWhiteSpace(request.Source.TypeName))
@@ -214,6 +210,7 @@ public sealed partial class HonuaWfsClient
                 ResourceId = rid,
                 Properties = feature.Attributes,
                 Geometry = ParseSharedGeometry(feature.Geometry),
+                ClearsGeometry = feature.Geometry is { ValueKind: JsonValueKind.Null },
             });
         }
 
@@ -256,8 +253,11 @@ public sealed partial class HonuaWfsClient
 
         if (objectId.HasValue)
         {
-            var (_, localType) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
-            return string.Format(CultureInfo.InvariantCulture, "{0}.{1}", localType, objectId.Value);
+            // The server names a feature "<namespace prefix>.<type>.<object ID>" and also accepts the bare object ID.
+            var (prefix, localType) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
+            return prefix is null
+                ? objectId.Value.ToString(CultureInfo.InvariantCulture)
+                : string.Create(CultureInfo.InvariantCulture, $"{prefix}.{localType}.{objectId.Value}");
         }
 
         throw new ArgumentException("WFS-T updates and deletes require a feature Id or ObjectId.");

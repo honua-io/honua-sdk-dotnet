@@ -107,16 +107,20 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
     [Fact]
     public async Task HeartbeatAndUnsubscribe_HandleTimeoutsAndErrors()
     {
-        var ws = new FakeFeatureStreamWebSocket((msg, self) =>
+        static FakeFeatureStreamWebSocket ConnectedSocket()
         {
-            if (msg.Contains("\"type\":\"unsubscribe\"", StringComparison.Ordinal))
+            var ws = new FakeFeatureStreamWebSocket((msg, self) =>
             {
-                self.EnqueueText("""{"type":"error","code":"subscription-not-found","message":"Subscription was not found.","subscriptionId":"missing-sub"}""");
-            }
+                if (msg.Contains("\"type\":\"unsubscribe\"", StringComparison.Ordinal))
+                {
+                    self.EnqueueText("""{"type":"error","code":"subscription-not-found","message":"Subscription was not found.","subscriptionId":"missing-sub"}""");
+                }
 
-            return Task.CompletedTask;
-        });
-        ws.EnqueueText(ConnectedFrame(TestSessionId));
+                return Task.CompletedTask;
+            });
+            ws.EnqueueText(ConnectedFrame(TestSessionId));
+            return ws;
+        }
 
         await using var client = CreateClient(
             new HonuaFeatureStreamClientOptions
@@ -125,7 +129,7 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
                 ApiKey = "dev-key",
                 HeartbeatTimeout = TimeSpan.FromMilliseconds(80),
             },
-            () => ws);
+            ConnectedSocket);
 
         await Assert.ThrowsAsync<HonuaFeatureStreamException>(() =>
             client.HeartbeatAsync(new FeatureStreamHeartbeatRequest { ConnectionId = "none" }));
@@ -135,6 +139,7 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
             client.HeartbeatAsync(new FeatureStreamHeartbeatRequest { ConnectionId = conn.ConnectionId }));
         Assert.Equal("heartbeat-timeout", timeoutEx.ErrorCode);
 
+        await client.ConnectAsync(new FeatureStreamConnectRequest());
         var unsubEx = await Assert.ThrowsAsync<HonuaFeatureStreamException>(() =>
             client.UnsubscribeAsync(new FeatureStreamUnsubscribeRequest { SubscriptionId = "missing-sub" }));
         Assert.Equal("subscription-not-found", unsubEx.ErrorCode);

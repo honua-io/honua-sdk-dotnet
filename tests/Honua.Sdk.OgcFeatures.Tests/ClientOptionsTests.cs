@@ -60,7 +60,6 @@ public sealed class ClientOptionsTests
         Assert.Equal("ogc-features", editClient.ProviderName);
         Assert.True(editClient.EditCapabilities.SupportsAdds);
         Assert.True(editClient.EditCapabilities.SupportsUpdates);
-        Assert.True(editClient.EditCapabilities.SupportsPatches);
         Assert.True(editClient.EditCapabilities.SupportsDeletes);
         Assert.False(editClient.EditCapabilities.SupportsRollbackOnFailure);
         Assert.IsType<HonuaOgcFeaturesClient>(nativeEditClient);

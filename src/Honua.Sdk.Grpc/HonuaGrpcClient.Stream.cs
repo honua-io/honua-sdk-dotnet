@@ -83,16 +83,15 @@ public sealed partial class HonuaGrpcClient
 
         var protoRequest = ProtoAdapter.ToProtoRequest(request);
         var metadata = await BuildMetadataAsync("QueryFeaturesStream", cancellationToken).ConfigureAwait(false);
-        using var call = _client.QueryFeaturesStream(
-            protoRequest,
-            metadata,
-            deadline: HonuaGrpcClientSupport.CreateStreamDeadline(_options),
-            cancellationToken: cancellationToken);
+        var context = Call("QueryFeaturesStream");
+        using var call = await HonuaGrpcClientSupport.OpenStreamAsync(
+            () => _client.QueryFeaturesStream(protoRequest, metadata, HonuaGrpcClientSupport.CreateStreamDeadline(_options), cancellationToken),
+            context,
+            cancellationToken).ConfigureAwait(false);
         IReadOnlyList<Proto.FieldDefinition>? streamFields = null;
         Proto.CoordinateTransform? streamTransform = null;
         HonuaSpatialReference? streamSpatialReference = null;
 
-        var context = Call("QueryFeaturesStream");
         while (await HonuaGrpcStream.ReadNextAsync(call, context, cancellationToken).ConfigureAwait(false) is { } protoPage)
         {
             if (protoPage.Fields.Count > 0)

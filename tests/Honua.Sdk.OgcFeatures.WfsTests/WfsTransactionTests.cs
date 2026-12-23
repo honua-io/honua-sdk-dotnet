@@ -278,17 +278,9 @@ public sealed class WfsTransactionTests
     }
 
     [Fact]
-    public async Task ApplyEditsAsync_RejectsUnsupportedPatchesValidateOnlyAndMissingTypeName()
+    public async Task ApplyEditsAsync_RejectsValidateOnlyAndMissingTypeName()
     {
         var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("HTTP should not be invoked."));
-        using var patchDoc = JsonDocument.Parse("""{"name":"x"}""");
-
-        await Assert.ThrowsAsync<NotSupportedException>(() =>
-            ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
-            {
-                Source = new FeatureSource { TypeName = "parcels" },
-                Patches = [new FeatureEditPatch { Id = "parcels.1", Patch = patchDoc.RootElement }],
-            }));
 
         await Assert.ThrowsAsync<NotSupportedException>(() =>
             ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
@@ -385,8 +377,8 @@ public sealed class WfsTransactionTests
         Assert.Contains("<topp:the_geom>", capturedXml, StringComparison.Ordinal);
         Assert.Contains("<wfs:ValueReference>the_geom</wfs:ValueReference>", capturedXml, StringComparison.Ordinal);
         Assert.Contains("typeName=\"topp:parcels\"", capturedXml, StringComparison.Ordinal);
-        Assert.Contains("rid=\"parcels.12\"", capturedXml, StringComparison.Ordinal);
-        Assert.Contains("rid=\"parcels.99\"", capturedXml, StringComparison.Ordinal);
+        Assert.Contains("rid=\"topp.parcels.12\"", capturedXml, StringComparison.Ordinal);
+        Assert.Contains("rid=\"topp.parcels.99\"", capturedXml, StringComparison.Ordinal);
         Assert.Contains("srsName=\"http://www.opengis.net/def/crs/OGC/1.3/CRS84\"", capturedXml, StringComparison.Ordinal);
 
         Assert.False(response.Succeeded);
@@ -394,6 +386,6 @@ public sealed class WfsTransactionTests
         Assert.True(Assert.Single(response.UpdateResults).Succeeded);
         var failedDelete = Assert.Single(response.DeleteResults);
         Assert.False(failedDelete.Succeeded);
-        Assert.Equal("parcels.99", failedDelete.Id);
+        Assert.Equal("topp.parcels.99", failedDelete.Id);
     }
 }

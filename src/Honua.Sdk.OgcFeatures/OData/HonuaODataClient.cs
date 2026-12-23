@@ -281,7 +281,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
         {
             StatusCode = response.StatusCode,
             ETag = response.Headers.ETag?.ToString(),
-            Location = ExtractLocation(response),
+            Location = ResponseLocation.Read(response) ?? ResponseLocation.ReadHeader(response, "OData-EntityId"),
             Entity = response.StatusCode == HttpStatusCode.NoContent
                 ? null
                 : ODataResponseParser.ParseOptionalEntity(body),
@@ -317,28 +317,5 @@ public sealed class HonuaODataClient : IHonuaODataClient
         }
 
         return read.Text ?? string.Empty;
-    }
-
-    private static Uri? ExtractLocation(HttpResponseMessage response)
-    {
-        if (response.Headers.TryGetValues("Location", out var locationValues)
-            && ODataUriBuilder.ParseRelativeOrHttpUri(locationValues.FirstOrDefault()) is { } locationUri)
-        {
-            return locationUri;
-        }
-
-        if (response.Headers.Location is { } fallbackLocation
-            && ODataUriBuilder.ParseRelativeOrHttpUri(fallbackLocation.OriginalString) is { } parsedFallback)
-        {
-            return parsedFallback;
-        }
-
-        if (response.Headers.TryGetValues("OData-EntityId", out var values)
-            && ODataUriBuilder.ParseRelativeOrHttpUri(values.FirstOrDefault()) is { } entityUri)
-        {
-            return entityUri;
-        }
-
-        return null;
     }
 }
