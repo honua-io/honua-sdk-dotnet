@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -178,7 +179,7 @@ class BrowserSmokeTests(unittest.TestCase):
     PROJECT = "tests/Honua.Sdk.BrowserSmoke.Tests"
 
     def test_the_browser_smoke_test_cannot_skip_itself(self) -> None:
-        for source in (ROOT / self.PROJECT).glob("*.cs"):
+        for source in (ROOT / self.PROJECT).rglob("*.cs"):
             with self.subTest(source.name):
                 self.assertNotRegex(source.read_text(encoding="utf-8"), r"\bSkip(Unless|When)?\b")
 
@@ -188,6 +189,8 @@ class BrowserSmokeTests(unittest.TestCase):
                 if "dotnet test Honua.Sdk.sln" in step.get("run", "") or "run-tests.sh " + self.PROJECT in step.get("run", "")}
         whole_solution = {name for name, run in runs.items() if '--filter "Category!=BrowserRuntime"' in run}
         self.assertEqual({("ci.yml", "Run unit tests with coverage")}, whole_solution)
+        smoke_test = (ROOT / self.PROJECT / "BrowserRuntimeValidationTests.cs").read_text(encoding="utf-8")
+        self.assertIn('[Trait("Category", "BrowserRuntime")]', smoke_test)
         self.assertEqual(
             {("ci.yml", "Run browser runtime validation"), ("browser-trim.yml", "Validate trimmed browser runtime")},
             set(runs) - whole_solution)
@@ -208,7 +211,6 @@ class PinFollowTests(unittest.TestCase):
 
     def test_the_default_token_cannot_push(self) -> None:
         self.assertEqual({"contents": "read"}, self.JOB["permissions"])
-        self.assertNotIn("GITHUB_TOKEN", json.dumps(self.JOB))
 
 
 class CloseExternalPullRequestsTests(unittest.TestCase):
@@ -234,24 +236,28 @@ class CloseExternalPullRequestsTests(unittest.TestCase):
         ]))
         self.assertEqual([], self.closed([]))
 
-    def closed(self, pulls: list[dict]) -> list[int]:
+    def test_one_failure_does_not_keep_the_others_open(self) -> None:
+        outside = [{"number": number, "author_association": "NONE", "user": {"type": "User"}, "head": {"repo": None}}
+                   for number in (2, 3)]
+        self.assertEqual([2, 3], self.closed(outside, refused=2))
+
+    def closed(self, pulls: list[dict], refused: int | None = None) -> list[int]:
         step = self.WORKFLOW["jobs"]["close"]["steps"][0]
         with tempfile.TemporaryDirectory() as directory:
             calls, gh = Path(directory) / "calls", Path(directory) / "gh"
             gh.write_text(
                 "#!/usr/bin/env bash\n"
-                "if [[ \"$1\" == api ]]; then printf '%s' \"$PULLS\"; else echo \"$2 $3\" >> \"$CALLS\"; fi\n",
+                "if [[ \"$1\" == api ]]; then printf '%s' \"$PULLS\"; else echo \"$2 $3\" >> \"$CALLS\"; [[ \"$3\" != \"$REFUSED\" ]]; fi\n",
                 encoding="utf-8")
             gh.chmod(0o755)
             calls.touch()
-            subprocess.run(
-                ["bash", "-eo", "pipefail", "-c", step["run"]], check=True, capture_output=True,
-                env={"PATH": f"{directory}:/usr/bin:/bin", "REPO": "honua-io/sdk",
+            run = subprocess.run(
+                ["bash", "-eo", "pipefail", "-c", step["run"]], check=False, capture_output=True, text=True,
+                env={"PATH": f"{directory}{os.pathsep}{os.environ['PATH']}", "REFUSED": str(refused), "REPO": "honua-io/sdk",
                      "PULLS": json.dumps(pulls), "CALLS": str(calls)})
             lines = calls.read_text(encoding="utf-8").splitlines()
-        numbers = [int(line.removeprefix("close ")) for line in lines if line.startswith("close ")]
-        self.assertEqual([f"{verb} {number}" for number in numbers for verb in ("comment", "close")], lines)
-        return numbers
+        self.assertEqual(refused is not None, run.returncode != 0, run.stderr)
+        return [int(line.removeprefix("close ")) for line in lines]
 
 
 class RunTestsScriptTests(unittest.TestCase):

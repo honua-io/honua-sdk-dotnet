@@ -38,7 +38,9 @@ jobs:
 
       - name: Open or update one pin pull request
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          # The app token reads this repository only; the manifest is in another one.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_TOKEN: ${{ steps.app-token.outputs.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -80,9 +82,9 @@ jobs:
           The published package itself is certified on a release dispatch.
           EOF
           )"
-          existing="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${branch}" --base trunk --state open --json number --jq '.[0].number')"
+          existing="$(GH_TOKEN="${PR_TOKEN}" gh pr list --repo "${GITHUB_REPOSITORY}" --head "${branch}" --base trunk --state open --json number --jq '.[0].number')"
           if [[ -z "${existing}" || "${existing}" == "null" ]]; then
-            gh pr create \
+            GH_TOKEN="${PR_TOKEN}" gh pr create \
               --repo "${GITHUB_REPOSITORY}" \
               --base trunk \
               --head "${branch}" \
@@ -90,6 +92,6 @@ jobs:
               --body "${body}"
             echo "Opened the pin pull request."
           else
-            gh pr edit "${existing}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
+            GH_TOKEN="${PR_TOKEN}" gh pr edit "${existing}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
             echo "Updated pull request #${existing}"
           fi
