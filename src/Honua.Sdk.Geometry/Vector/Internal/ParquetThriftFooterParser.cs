@@ -165,6 +165,9 @@ internal static partial class ParquetThriftFooterParser
                     reader.SkipValue(ft);
                     result = "DATE";
                     break;
+                case 8:
+                    result = ReadTimestampLogicalType(ref reader);
+                    break;
                 case 10:
                     result = ReadIntegerLogicalType(ref reader);
                     break;
@@ -175,6 +178,38 @@ internal static partial class ParquetThriftFooterParser
         }
 
         return result;
+    }
+
+    private static string? ReadTimestampLogicalType(ref ThriftCompactReader reader)
+    {
+        const int thriftTrue = 1;
+        var isUtc = false;
+        var unit = 0;
+        short last = 0;
+        while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
+        {
+            switch (fid)
+            {
+                case 1: isUtc = ft == thriftTrue; break;
+                case 2: unit = ReadUnionMember(ref reader); break;
+                default: reader.SkipValue(ft); break;
+            }
+        }
+
+        return ParquetTimestamp.NameOf(unit, isUtc);
+    }
+
+    private static int ReadUnionMember(ref ThriftCompactReader reader)
+    {
+        var member = 0;
+        short last = 0;
+        while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
+        {
+            member = fid;
+            reader.SkipValue(ft);
+        }
+
+        return member;
     }
 
     private static string? ReadIntegerLogicalType(ref ThriftCompactReader reader)
@@ -207,6 +242,8 @@ internal static partial class ParquetThriftFooterParser
         null => null,
         0 => "UTF8",
         6 => "DATE",
+        9 => ParquetTimestamp.NameOf(1, isUtc: true),
+        10 => ParquetTimestamp.NameOf(2, isUtc: true),
         11 => "UINT_8",
         12 => "UINT_16",
         13 => "UINT_32",
