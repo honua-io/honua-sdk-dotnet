@@ -219,7 +219,8 @@ item and the next item is sent; 502 and 504 are recorded as `Unknown`. When the
 connection is lost, the item in flight is `Unknown`, the items after it are
 `NotSent`, and the call returns the results. If the connection cannot be opened
 for the first item, nothing was sent and the call raises the error. Cancelling
-the call raises `OperationCanceledException`.
+the call raises `FeatureEditCanceledException`, an `OperationCanceledException` whose `Response` has the result of
+every edit: those already answered, `Unknown` for the item in flight and `NotSent` for the rest.
 
 A new feature gets its ID from the response body, or from the `Location` header
 when the body has none. If the server sends neither, the outcome is `Unknown`,

@@ -77,7 +77,7 @@ public sealed partial class HonuaOgcFeaturesClient
         EnsureSuccess(response, body);
     }
 
-    /// <summary>Applies provider-neutral add, update, and delete edits one at a time. If the connection is lost part way, each result says what is known about its edit.</summary>
+    /// <summary>Applies provider-neutral add, update, and delete edits one at a time. If the connection is lost part way, each result says what is known about its edit; if the caller cancels, <see cref="FeatureEditCanceledException"/> carries those results.</summary>
     public async Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -85,13 +85,14 @@ public sealed partial class HonuaOgcFeaturesClient
         EnsureSupportedEditRequest(request);
 
         var sequence = new EditSequence(cancellationToken);
-        return new FeatureEditResponse
+        var response = new FeatureEditResponse
         {
             ProviderName = ProviderName,
             AddResults = await sequence.SendAsync(request.Adds.Select(add => PendingFeatureEdit(add, ct => ApplyAddAsync(collectionId, add, ct)))).ConfigureAwait(false),
             UpdateResults = await sequence.SendAsync(request.Updates.Select(update => PendingFeatureEdit(update, ct => ApplyUpdateAsync(collectionId, update, ct)))).ConfigureAwait(false),
             DeleteResults = await sequence.SendAsync(ResolveDeleteIds(request).Select(id => new PendingEdit(id, null, ct => ApplyDeleteAsync(collectionId, id, ct)))).ConfigureAwait(false),
         };
+        return sequence.WasCanceled ? throw new FeatureEditCanceledException(response, cancellationToken) : response;
     }
 
     private static PendingEdit PendingFeatureEdit(FeatureEditFeature feature, Func<CancellationToken, Task<FeatureEditResult>> send)
