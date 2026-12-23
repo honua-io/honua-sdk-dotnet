@@ -92,7 +92,7 @@ public sealed partial class HonuaWfsClient
         CancellationToken cancellationToken)
     {
         var (sourcePrefix, _) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
-        var needsNamespace = sourcePrefix is not null && !string.Equals(sourcePrefix, "honua", StringComparison.Ordinal);
+        var needsNamespace = sourcePrefix is not null and not WfsTransactionXmlBuilder.DefaultNamespacePrefix;
         var hasGeometry = plan.Operations.Any(static op =>
             op is WfsInsertOperation { Geometry: not null } or WfsUpdateOperation { Geometry: not null } or WfsUpdateOperation { ClearsGeometry: true });
 
@@ -253,9 +253,10 @@ public sealed partial class HonuaWfsClient
 
         if (objectId.HasValue)
         {
-            // The server names a feature "<namespace prefix>.<type>.<object ID>" and also accepts the bare object ID.
+            // The server names a feature "<namespace prefix>.<type>.<object ID>", without the prefix in its default
+            // namespace, and also accepts the bare object ID.
             var (prefix, localType) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
-            return prefix is null
+            return prefix is null or WfsTransactionXmlBuilder.DefaultNamespacePrefix
                 ? objectId.Value.ToString(CultureInfo.InvariantCulture)
                 : string.Create(CultureInfo.InvariantCulture, $"{prefix}.{localType}.{objectId.Value}");
         }

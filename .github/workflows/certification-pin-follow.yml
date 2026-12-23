@@ -2,8 +2,6 @@ name: Certification pin follow
 
 on:
   schedule:
-    # After the 15:30 protocol certification schedule, so a drifted pin gets a
-    # pull request the same day.
     - cron: "0 16 * * *"
   workflow_dispatch:
 
@@ -104,7 +102,7 @@ jobs:
           python3 scripts/prepare-installed-package-certification.py \
             --pins certification/candidate-pins.json \
             --check
-          git add certification/candidate-pins.json
+          git add certification/candidate-pins.json conformance/PINS.md
           git commit -m "chore(certification): follow the published Honua.Sdk pin"
           git push origin "HEAD:${branch}"
           version="$(python3 -c 'import json; print(json.load(open("certification/candidate-pins.json"))["sdkPackageVersion"])')"
