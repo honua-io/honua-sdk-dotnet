@@ -107,11 +107,7 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
                 """{"success":true,"data":{"ruleId":44,"items":[],"nextCursor":"cur-1"}}""")));
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
-            {
-                await foreach (var _ in client.StreamAlertRuleEventsAsync(new AlertRuleEventStreamRequest { RuleId = 44, PageSize = 1 }).Take(10))
-                {
-                }
-            });
+                await client.StreamAlertRuleEventsAsync(new AlertRuleEventStreamRequest { RuleId = 44, PageSize = 1 }).Take(10).CountAsync());
         });
 
     [Fact]

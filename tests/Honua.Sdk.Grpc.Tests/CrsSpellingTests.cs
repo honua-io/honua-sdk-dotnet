@@ -58,15 +58,13 @@ public sealed class CrsSpellingTests
             .Callback<Proto.QueryFeaturesRequest, Metadata, DateTime?, CancellationToken>((message, _, _, _) => sent = message)
             .Throws(new RpcException(new Status(StatusCode.Unavailable, "captured")));
 
-        try
+        var failure = await Record.ExceptionAsync(() => new HonuaGrpcClient(service.Object).QueryAsync(request));
+        if (sent is null)
         {
-            await new HonuaGrpcClient(service.Object).QueryAsync(request);
-        }
-        catch (Exception) when (sent is not null)
-        {
+            throw failure ?? new InvalidOperationException("No query was sent.");
         }
 
-        var reference = select(sent!);
+        var reference = select(sent);
         return reference switch
         {
             null => null,

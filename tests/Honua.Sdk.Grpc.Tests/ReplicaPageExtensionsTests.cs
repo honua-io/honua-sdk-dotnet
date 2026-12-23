@@ -66,9 +66,7 @@ public sealed class ReplicaPageExtensionsTests
             });
 
             var firstRequest = new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, Checkpoint = "cp-0" };
-            await foreach (var _ in client.DownloadReplicaPagesAsync(firstRequest))
-            {
-            }
+            await client.DownloadReplicaPagesAsync(firstRequest).CountAsync();
 
             Assert.Equal("page-2", requests[1].PageToken);
             Assert.Null(requests[1].Checkpoint);

@@ -61,11 +61,7 @@ public sealed class HonuaOgcFeaturesClientPagingTests
                 """)));
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
-            {
-                await foreach (var _ in client.GetItemsPagesAsync("roads").Take(10))
-                {
-                }
-            });
+                await client.GetItemsPagesAsync("roads").Take(10).CountAsync());
         });
 
     [Fact]
@@ -90,11 +86,7 @@ public sealed class HonuaOgcFeaturesClientPagingTests
         var client = new HonuaOgcFeaturesClient(http);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-        {
-            await foreach (var _ in client.GetItemsPagesAsync("roads", cancellationToken: cancellation.Token))
-            {
-            }
-        });
+            await client.GetItemsPagesAsync("roads", cancellationToken: cancellation.Token).CountAsync());
 
         Assert.Equal(2, requests);
         Assert.True(requestWasCancelled);

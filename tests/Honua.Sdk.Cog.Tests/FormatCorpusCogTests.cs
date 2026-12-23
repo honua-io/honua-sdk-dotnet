@@ -39,7 +39,7 @@ public sealed class FormatCorpusCogTests
     [InlineData("mask.tif", 0, "Decoded COG tile is shorter than expected")]
     [InlineData("sparse-nodata.tif", 0, "does not say which pixels are valid")]
     [InlineData("deflate.tif", 5000, "does not say which pixels are valid")]
-    public Task ReadWindowAsync_WindowHoldsEmptyPixels_SaysWhichPixelsAreValid(string name, double shiftEast, string symptom)
+    public Task ReadWindowAsync_WindowHoldsEmptyPixels_SaysWhichPixelsAreValid(string name, int shiftEast, string symptom)
         => ExpectedFailure.WaitingOnAsync("#778", symptom, async () =>
         {
             var file = CorpusFile.Get(name);

@@ -89,7 +89,7 @@ public sealed class FormatCorpusArchiveTests
     private static HttpResponseMessage ServeStoreFile(CorpusFile store, HttpRequestMessage request)
     {
         var relativePath = request.RequestUri!.AbsolutePath[$"/{store.Name}/".Length..];
-        var path = Path.Combine(store.FullPath, relativePath);
+        var path = Path.Join(store.FullPath, relativePath);
         return File.Exists(path)
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(path)) }
             : new HttpResponseMessage(HttpStatusCode.NotFound);

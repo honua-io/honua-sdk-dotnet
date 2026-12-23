@@ -1318,11 +1318,7 @@ public class HonuaFeatureServerClientTests
                     : """{ "features": [], "exceededTransferLimit": true }""")));
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
-            {
-                await foreach (var _ in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }).Take(10))
-                {
-                }
-            });
+                await client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }).Take(10).CountAsync());
         });
 
     // ── QueryStatisticsAsync ────────────────────────────────────────

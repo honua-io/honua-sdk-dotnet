@@ -7,10 +7,10 @@ namespace Honua.Sdk.Testing;
 
 internal sealed class CorpusFile
 {
-    private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "FormatCorpus");
+    private static readonly string Root = Path.Join(AppContext.BaseDirectory, "FormatCorpus");
 
     private static readonly Lazy<JsonDocument> ExpectedValues =
-        new(() => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Root, "expected.json"))));
+        new(() => JsonDocument.Parse(File.ReadAllBytes(Path.Join(Root, "expected.json"))));
 
     private CorpusFile(string name, JsonElement expected)
     {
@@ -22,7 +22,7 @@ internal sealed class CorpusFile
 
     public JsonElement Expected { get; }
 
-    public string FullPath => Path.Combine(Root, Name);
+    public string FullPath => Path.Join(Root, Name);
 
     public string? Crs => Expected.GetProperty("crs").GetString();
 

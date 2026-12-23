@@ -83,15 +83,8 @@ internal static class CrsSpellings
             sent = query[parameter] ?? form[parameter];
         })) { BaseAddress = new Uri("http://localhost:5000") };
 
-        try
-        {
-            await call(http);
-        }
-        catch (Exception) when (requests > 0)
-        {
-        }
-
-        return sent;
+        var failure = await Record.ExceptionAsync(() => call(http));
+        return failure is null || requests > 0 ? sent : throw failure;
     }
 
     public static async Task<string?> RequireLongitudeFirstAsync(Task<string?> sentCrs)
