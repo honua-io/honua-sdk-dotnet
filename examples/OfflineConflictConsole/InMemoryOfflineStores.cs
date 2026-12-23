@@ -37,7 +37,6 @@ public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncChe
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
     public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
         string packageId,
         string sourceId,

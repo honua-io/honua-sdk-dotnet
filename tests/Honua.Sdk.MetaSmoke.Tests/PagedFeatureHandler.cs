@@ -78,7 +78,7 @@ internal sealed class PagedFeatureHandler(int featureCount) : HttpMessageHandler
 
     private static IEnumerable<object> CreateGeoJsonFeatures((int Start, int Count) window)
         => Enumerable.Range(window.Start, window.Count)
-            .Select(id => new { type = "Feature", id = $"{id}", geometry = (object?)null, properties = new { } });
+            .Select(id => new { type = "Feature", id = $"{id}", geometry = default(object), properties = new { } });
 
     private static HttpResponseMessage CreateJson(object body) => new(HttpStatusCode.OK)
     {

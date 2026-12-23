@@ -208,7 +208,7 @@ public sealed partial class HonuaWfsClient :
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Reads every page of matching features, up to <see cref="GetFeaturesRequest.MaxPages"/>.</summary>
     public IAsyncEnumerable<WfsFeatureCollection> GetFeaturePagesAsync(
         GetFeaturesRequest request, CancellationToken cancellationToken = default)
     {

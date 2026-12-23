@@ -124,9 +124,7 @@ public interface IOfflineConflictStore
     Task ResolveConflictAsync(string operationId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>
-/// Checkpoint store adapter for source-level pull progress.
-/// </summary>
+/// <summary>Checkpoint store adapter for source-level pull progress.</summary>
 public interface IOfflineSyncCheckpointStore
 {
     /// <summary>

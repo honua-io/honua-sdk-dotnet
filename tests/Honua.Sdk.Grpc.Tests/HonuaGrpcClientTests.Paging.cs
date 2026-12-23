@@ -18,12 +18,9 @@ public partial class HonuaGrpcClientTests
         var pages = Enumerable.Range(1, pageCount).Select(id => CreatePage([id], isLastPage: false));
         var client = CreateStreamingClient(pages, []);
 
-        var error = await Assert.ThrowsAsync<HonuaGrpcException>(async () =>
-        {
-            await foreach (var _ in client.QueryFeaturesStreamAsync(new Models.QueryFeaturesRequest { ServiceId = "svc", LayerId = 0 }))
-            {
-            }
-        });
+        var request = new Models.QueryFeaturesRequest { ServiceId = "svc", LayerId = 0 };
+        var error = await Assert.ThrowsAsync<HonuaGrpcException>(
+            async () => await client.QueryFeaturesStreamAsync(request).CountAsync());
 
         Assert.Equal(StatusCode.Unavailable, error.StatusCode);
         Assert.True(error.Retryable);
