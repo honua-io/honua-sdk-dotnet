@@ -6,10 +6,12 @@ using System.Text;
 namespace Honua.Sdk.Spec;
 
 // Splits UTF-8 text into lines as StreamReader.ReadLine does, but stops at a length limit instead of buffering a line of any size.
+// A comment of an event stream carries no data, so it is cut at the limit instead.
 // StreamReader.ReadAsync can wait for more data while it holds text, so this class decodes each read itself.
 internal sealed class BoundedLineReader(Stream stream, Func<Exception> lineTooLong)
 {
     private const int BufferBytes = 4096;
+    private const char CommentMark = ':';
     private readonly byte[] _bytes = new byte[BufferBytes];
     private readonly char[] _text = new char[Encoding.UTF8.GetMaxCharCount(BufferBytes)];
     private readonly Decoder _decoder = Encoding.UTF8.GetDecoder();
@@ -24,12 +26,13 @@ internal sealed class BoundedLineReader(Stream stream, Func<Exception> lineTooLo
         {
             var end = _unread.Span.IndexOfAny('\r', '\n');
             var part = end < 0 ? _unread : _unread[..end];
-            if ((long)line.Length + part.Length > maxLength)
+            var room = (int)Math.Min(part.Length, maxLength - line.Length);
+            line.Append(part[..room]);
+            if (room < part.Length && line[0] != CommentMark)
             {
                 throw lineTooLong();
             }
 
-            line.Append(part);
             if (end >= 0)
             {
                 _lastLineEndedWithCarriageReturn = _unread.Span[end] == '\r';

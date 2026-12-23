@@ -159,15 +159,16 @@ public sealed class ResponseSizeTests
     }
 
     [Theory]
-    [InlineData("MaxArtifactBytes")]
-    [InlineData("MaxEventLength")]
-    [InlineData("MaxRawResultBytes")]
-    [InlineData("MaxTileBytes")]
-    public void SizeLimitOfZero_IsRefused(string setting)
+    [InlineData(typeof(HonuaSpecClientOptions), "MaxArtifactBytes")]
+    [InlineData(typeof(HonuaSpecClientOptions), "MaxEventLength")]
+    [InlineData(typeof(HonuaProcessesClientOptions), "MaxRawResultBytes")]
+    [InlineData(typeof(HonuaCogClientOptions), "MaxTileBytes")]
+    [InlineData(typeof(HonuaOgcFeaturesClientOptions), "MaxTileBytes")]
+    public void SizeLimitOfZero_IsRefused(Type client, string setting)
     {
         var failure = Record.Exception(() => new RestClientHost(
             Download(() => Declaring(1)),
-            new() { Configure = options => options.GetType().GetProperty(setting)?.SetValue(options, 0L) }));
+            new() { Configure = options => (options.GetType() == client ? client.GetProperty(setting) : null)?.SetValue(options, 0L) }));
 
         Assert.Equal($"{setting} must be greater than zero.", Assert.IsType<HonuaConfigurationException>(failure?.GetBaseException()).Message);
     }
@@ -212,7 +213,7 @@ public sealed class ResponseSizeTests
     {
         const string start = """data: {"sequence":1,"kind":"ApplyCompleted","applyToken":"a",""";
         const string end = """data: "timestamp":"2026-04-29T07:00:01Z"}""";
-        var stream = Encoding.UTF8.GetBytes($"{start}\n: {new string('-', 60)}\n{end}\n\n");
+        var stream = Encoding.UTF8.GetBytes($"{start}\n: {new string('-', 200)}\n{end}\n\n");
         ServerReply reply = (_, _) => Task.FromResult(Reply("text/event-stream", [stream]));
         var data = start.Length + end.Length - (2 * "data: ".Length) + "\n".Length;
         using var lowered = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data - 1) });
