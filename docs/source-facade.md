@@ -48,6 +48,13 @@ var page = await source.QueryAsync(new SourceQuery
 });
 ```
 
+`IHonuaSourceFactory.FromDescriptor()` opens a source on the server the client is
+configured for. It throws `HonuaConfigurationException` when `Locator.Url` is an
+absolute URL outside the protocol's address on that server, such as
+`rest/services/` below the configured base address and its path. Configure a client
+with the base address of the other server instead. gRPC has no address of its own,
+so a gRPC source may be at any URL below the configured base address.
+
 `SourceQuery` also carries the shared high-value query facets: output fields,
 order by, offset/count, distinct, count-only, IDs-only, extent-only, bounding
 boxes, explicit geometry spatial filters, output CRS, time filters, statistics,

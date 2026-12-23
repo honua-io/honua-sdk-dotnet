@@ -30,20 +30,21 @@ internal static class LinkPager
 
             yield return page.Page;
 
-            if (page.CreateNextRequest is null || pageNumber == maxPages)
+            if (page.CreateNextRequest is null || pageNumber >= maxPages)
             {
                 yield break;
             }
 
             var next = page.CreateNextRequest();
-            if (page.RowCount == 0 || !requested.Add(next))
+            var isUnexpectedlyEmpty = page.RowCount == 0 && !page.MayBeEmpty;
+            if (isUnexpectedlyEmpty || !requested.Add(next))
             {
                 if (rowsRead >= page.ExpectedRows)
                 {
                     yield break;
                 }
 
-                throw page.RowCount == 0
+                throw isUnexpectedlyEmpty
                     ? new InvalidOperationException(
                         $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete.")
                     : AlreadyRead($"Page {pageNumber} points");
@@ -63,4 +64,6 @@ internal sealed record LinkedPage<TPage, TRequest>(TPage Page, int RowCount, Fun
     public long? ExpectedRows { get; init; }
 
     public TRequest? ServedBy { get; init; }
+
+    public bool MayBeEmpty { get; init; }
 }
