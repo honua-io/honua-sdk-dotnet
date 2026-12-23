@@ -40,7 +40,6 @@ public sealed class SuiteRunnerTests
     {
         var scenarioCase = Assert.Single(new ScenarioCatalog(Parse(Scenarios), Parse(Sdks)).CasesFor("pr"));
 
-        Assert.True(scenarioCase.NeedsProxy);
         Assert.True(scenarioCase.MayChangeData);
     }
 

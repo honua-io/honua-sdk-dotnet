@@ -4,6 +4,7 @@
 using System.Runtime.CompilerServices;
 using Grpc.Core;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.Grpc.Conversion;
 using Proto = Geospatial.V1;
@@ -15,13 +16,22 @@ public sealed partial class HonuaGrpcClient
     /// <summary>Executes a provider-neutral feature query and streams pages over gRPC.</summary>
     public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
-        => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+        => ReadRequestedPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    private IAsyncEnumerable<FeatureQueryResult> ReadRequestedPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var parts = SplitLongIdList(request);
+        return parts.Length > 1 && ReadsRows(request)
+            ? LongIdList.ReadPartsAsync(request, parts, ReadQueryPagesAsync, cancellationToken)
+            : ReadQueryPagesAsync(parts is [var whole] ? whole : request, cancellationToken);
+    }
 
     private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
         FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        if (request.ReturnCountOnly is true || request.ReturnExtentOnly is true)
+        if (!ReadsRows(request))
         {
             yield return await QueryAsync(request, cancellationToken).ConfigureAwait(false);
             yield break;
@@ -37,9 +47,12 @@ public sealed partial class HonuaGrpcClient
             yield break;
         }
 
+        string? streamCrs = null;
         await foreach (var page in QueryFeaturesStreamAsync(BuildStreamQuery(request), cancellationToken).ConfigureAwait(false))
         {
-            yield return ToFeatureQueryResult(page);
+            var result = ToFeatureQueryResult(page);
+            streamCrs = result.Crs ?? streamCrs;
+            yield return result with { Crs = streamCrs };
         }
     }
 
@@ -51,31 +64,25 @@ public sealed partial class HonuaGrpcClient
         return BuildGrpcQuery(request) with { Limit = isCountedHere ? null : request.Limit + 1 };
     }
 
-    private async IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(
-        FeatureQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    private IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(FeatureQueryRequest request, CancellationToken cancellationToken)
     {
         var seenIds = new HashSet<long>();
-        while (true)
+        return LinkPager.ReadPagesAsync<FeatureQueryResult, FeatureQueryRequest>(request, ReadPageAsync, maxPages: null, cancellationToken);
+
+        async Task<LinkedPage<FeatureQueryResult, FeatureQueryRequest>> ReadPageAsync(FeatureQueryRequest pageRequest, CancellationToken token)
         {
-            var page = await QueryAsync(request, cancellationToken).ConfigureAwait(false);
+            var page = await QueryAsync(pageRequest, token).ConfigureAwait(false);
             if (page.ObjectIds.Any(id => !seenIds.Add(id)))
             {
-                throw new InvalidOperationException("gRPC returned a repeated object ID.");
+                throw HonuaGrpcFailures.IncompletePages("The server returned an object ID twice. The result is incomplete.");
             }
 
-            yield return page;
-            if (!page.HasMoreResults)
+            return new(page, page.ObjectIds.Count, page.HasMoreResults ? NextPage : null)
             {
-                yield break;
-            }
+                CreateIncompleteFailure = HonuaGrpcFailures.IncompletePages,
+            };
 
-            if (page.ObjectIds.Count == 0)
-            {
-                throw new InvalidOperationException("gRPC indicated more results without returning any object IDs.");
-            }
-
-            request = request with { Offset = checked((request.Offset ?? 0) + page.ObjectIds.Count) };
+            FeatureQueryRequest NextPage() => pageRequest with { Offset = checked((pageRequest.Offset ?? 0) + page.ObjectIds.Count) };
         }
     }
 

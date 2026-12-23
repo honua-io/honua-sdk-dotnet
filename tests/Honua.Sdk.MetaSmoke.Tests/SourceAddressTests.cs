@@ -28,6 +28,11 @@ public sealed class SourceAddressTests
     [InlineData(FeatureProtocolIds.Wfs, "https://honua.test/gis/wfs-archive")]
     [InlineData(FeatureProtocolIds.Wfs, "https://honua.test/gis/wfs/other")]
     [InlineData(FeatureProtocolIds.Grpc, "https://other.test/gis")]
+    [InlineData(FeatureProtocolIds.GeoServicesFeatureService, "other.test/gis/" + Layer)]
+    [InlineData(FeatureProtocolIds.GeoServicesFeatureService, "other.test:8080/gis/" + Layer)]
+    [InlineData(FeatureProtocolIds.GeoServicesFeatureService, "ftp://other.test/gis/" + Layer)]
+    [InlineData(FeatureProtocolIds.OgcFeatures, "other.test/gis/" + Collection)]
+    [InlineData(FeatureProtocolIds.OgcFeatures, "\\\\other.test\\gis\\" + Collection)]
     public void FromDescriptor_AddressOfAnotherServer_Throws(string protocol, string address)
     {
         using var provider = CreateProvider();

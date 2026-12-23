@@ -26,7 +26,7 @@ public sealed partial class HonuaOgcFeaturesClient
             return NoItems();
         }
 
-        var (page, _) = await FetchItemsPageAsync(CreateItemsUri(collectionId, query), cancellationToken).ConfigureAwait(false);
+        var (page, _) = await FetchItemsPageAsync(CreateItemsUri(collectionId, query), query?.Crs, cancellationToken).ConfigureAwait(false);
         return page;
     }
 
@@ -54,7 +54,7 @@ public sealed partial class HonuaOgcFeaturesClient
 
         return LinkPager.ReadPagesAsync(
             CreateItemsUri(collectionId, query),
-            (requestUri, token) => ReadLinkedItemsPageAsync(requestUri, query?.Offset ?? 0, token),
+            (requestUri, token) => ReadLinkedItemsPageAsync(requestUri, query, token),
             query?.MaxPages,
             cancellationToken);
     }
@@ -62,13 +62,13 @@ public sealed partial class HonuaOgcFeaturesClient
     private static OgcFeatureCollection NoItems() => new() { Features = [], NumberMatched = 0, NumberReturned = 0 };
 
     private async Task<LinkedPage<OgcFeatureCollection, Uri>> ReadLinkedItemsPageAsync(
-        Uri requestUri, int firstRow, CancellationToken cancellationToken)
+        Uri requestUri, OgcItemsParams? query, CancellationToken cancellationToken)
     {
-        var (page, effectiveUri) = await FetchItemsPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
+        var (page, effectiveUri) = await FetchItemsPageAsync(requestUri, query?.Crs, cancellationToken).ConfigureAwait(false);
         Func<Uri>? createNext = TryGetNextLinkHref(page) is { } nextHref ? () => ResolveNextLink(effectiveUri, nextHref) : null;
         return new(page, page.Features?.Count ?? 0, createNext)
         {
-            ExpectedRows = page.NumberMatched - firstRow,
+            ExpectedRows = page.NumberMatched - (query?.Offset ?? 0),
             ServedBy = effectiveUri,
         };
     }
@@ -133,10 +133,11 @@ public sealed partial class HonuaOgcFeaturesClient
     }
 
     private async Task<(OgcFeatureCollection Page, Uri EffectiveUri)> FetchItemsPageAsync(
-        Uri requestUri, CancellationToken cancellationToken)
+        Uri requestUri, string? requestedCrs, CancellationToken cancellationToken)
     {
-        var (body, effectiveUri) = await GetPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
+        var (body, effectiveUri, contentCrs) = await GetPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
         var page = HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcFeatureCollection, "items");
+        page.Crs = StatedCrs.FromName(contentCrs) ?? StatedCrs.FromUnnamedGeoJson(requestedCrs);
         return (page, effectiveUri);
     }
 

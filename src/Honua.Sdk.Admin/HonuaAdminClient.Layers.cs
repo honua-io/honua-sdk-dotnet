@@ -73,7 +73,7 @@ public sealed partial class HonuaAdminClient
             connectionId,
             new LayerListQuery { Page = pageNumber, ServiceName = serviceName },
             cancellationToken).ConfigureAwait(false);
-        return new AdminCatalogWalker.Slice<PublishedLayerSummary>(page.Items, page.Page, page.PageSize, page.Total);
+        return new AdminCatalogWalker.Slice<PublishedLayerSummary>(page.Items, page.Page, page.Total);
     }
 
     /// <summary>Publishes a PostGIS table as a layer on a connection, waiting for the background job when the server queues a large table.</summary>

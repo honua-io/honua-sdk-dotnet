@@ -3,8 +3,6 @@ namespace Honua.Sdk.SharedScenarios.Tests.Suite;
 /// <summary>One scenario on one transport with one value for each of its parameters.</summary>
 internal sealed record ScenarioCase(string Scenario, string Transport, IReadOnlyDictionary<string, JsonElement> Parameters)
 {
-    public bool NeedsProxy { get; init; }
-
     /// <summary>Whether the scenario uses a layer that accepts edits, so that it starts from the seeded rows.</summary>
     public bool MayChangeData { get; init; }
 
@@ -20,8 +18,6 @@ internal sealed class ScenarioCatalog(JsonElement scenarioList, JsonElement sdkL
     private const string Sdk = "dotnet";
     private static readonly string[] Tiers = ["pr", "nightly", "candidate"];
     private static readonly string[] ReadPathParameters = ["readPath", "path", "source"];
-    private static readonly string[] ProxyRequirements = ["fault-proxy", "request-recorder", "second-origin", "path-prefix"];
-
     private static readonly string[] EditableLayers = ["editable", "replica"];
 
     public string Version => scenarioList.GetProperty("version").GetString()!;
@@ -56,7 +52,6 @@ internal sealed class ScenarioCatalog(JsonElement scenarioList, JsonElement sdkL
             {
                 yield return new ScenarioCase(scenario.GetProperty("id").GetString()!, transport, parameters)
                 {
-                    NeedsProxy = Strings(scenario, "requires").Intersect(ProxyRequirements).Any(),
                     MayChangeData = Strings(scenario, "layers").Intersect(EditableLayers).Any()
                 };
             }

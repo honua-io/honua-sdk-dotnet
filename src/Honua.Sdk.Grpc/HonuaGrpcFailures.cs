@@ -34,6 +34,12 @@ internal static class HonuaGrpcFailures
             exception.StatusCode, Describe(exception, call), exception, Classify(receipt, exception, call.Method));
     }
 
+    public static HonuaGrpcException IncompletePages(string message) => new(
+        StatusCode.DataLoss,
+        message,
+        innerException: null,
+        AsInvalidResponse(HonuaFailureReceiptFactory.FromGrpc((int)StatusCode.DataLoss, null, null)));
+
     public static HonuaGrpcException Silence(Exception exception, HonuaGrpcCall call) => new(
         StatusCode.DeadlineExceeded,
         $"{call.Server} sent no data for {RequestLimits.Format(call.Options.Timeout)}. " +
@@ -72,11 +78,14 @@ internal static class HonuaGrpcFailures
 
         if (AnswerWasNotGrpc(exception.Status))
         {
-            receipt = receipt with { Kind = HonuaFailureKind.InvalidResponse, Code = "invalid_response" };
+            receipt = AsInvalidResponse(receipt);
         }
 
         return receipt with { WriteMayHaveCommitted = WriteMethods.Contains(method) && OutcomeIsUnknown(exception.StatusCode) };
     }
+
+    private static HonuaFailureReceipt AsInvalidResponse(HonuaFailureReceipt receipt)
+        => receipt with { Kind = HonuaFailureKind.InvalidResponse, Code = "invalid_response" };
 
     // The gRPC library reports a web page sent with a success status as a call it cancelled itself.
     private static bool AnswerWasNotGrpc(Status status) => status.StatusCode == StatusCode.Cancelled

@@ -34,6 +34,31 @@ public sealed class HonuaFeatureProjectionExtensionsTests
     }
 
     [Fact]
+    public void Project_KeepsEveryMemberOfThePage()
+    {
+        var page = new FeatureQueryResult
+        {
+            ProviderName = "features",
+            NumberMatched = 9,
+            NumberReturned = 2,
+            ObjectIds = [4, 7],
+            Extent = new FeatureBoundingBox { MinX = 1, MinY = 2, MaxX = 3, MaxY = 4 },
+            Crs = "EPSG:3857",
+            HasMoreResults = true,
+            ObjectIdFieldName = "id",
+        };
+
+        var projected = page.Project(ProjectionTestJsonContext.Default.ParcelRecord);
+
+        foreach (var member in typeof(FeatureQueryResult).GetProperties().Where(member => member.Name != nameof(page.Features)))
+        {
+            var copy = typeof(FeatureQueryResult<ParcelRecord>).GetProperty(member.Name);
+            Assert.True(copy is not null, $"The projected page has no {member.Name}.");
+            Assert.Equal(member.GetValue(page), copy.GetValue(projected));
+        }
+    }
+
+    [Fact]
     public void Deserialize_RespectsStrictUnmappedMembers_WhenTargetOmitsIdAndGeometry()
     {
         var record = new FeatureRecord

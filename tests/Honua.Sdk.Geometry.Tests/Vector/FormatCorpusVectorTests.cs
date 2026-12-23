@@ -109,6 +109,9 @@ public sealed class FormatCorpusVectorTests
                     Assert.Equal(JsonValueKind.Number, value.ValueKind);
                     Assert.Equal(attribute.Value.GetDecimal(), value.GetDecimal());
                     break;
+                case JsonValueKind.True or JsonValueKind.False:
+                    Assert.Equal(attribute.Value.ValueKind, value.ValueKind);
+                    break;
                 default:
                     Assert.Equal(attribute.Value.GetString(), value.GetString());
                     break;

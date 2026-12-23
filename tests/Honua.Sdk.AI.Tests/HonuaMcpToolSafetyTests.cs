@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.AI.Mcp;
 using Honua.Sdk.AI.Safety;
 using Microsoft.Extensions.AI;
@@ -159,7 +160,8 @@ public sealed class HonuaMcpToolSafetyTests
         var error = await Assert.ThrowsAsync<HonuaMcpException>(() => client.Object.AsAIFunctionsAsync());
 
         Assert.Contains("tools/list", error.Message, StringComparison.Ordinal);
-        Assert.Contains(repeatsTheCursor ? "after 2 pages" : "after 10000 pages", error.Message, StringComparison.Ordinal);
+        Assert.Contains("incomplete", error.Message, StringComparison.Ordinal);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, error.FailureKind);
     }
 
     [Fact]

@@ -31,7 +31,7 @@ public sealed partial class HonuaAdminClient
     {
         var page = await ListServicesPageAsync(new ServiceListQuery { Page = pageNumber }, cancellationToken)
             .ConfigureAwait(false);
-        return new AdminCatalogWalker.Slice<ServiceSummary>(page.Items, page.Page, page.PageSize, page.Total);
+        return new AdminCatalogWalker.Slice<ServiceSummary>(page.Items, page.Page, page.Total);
     }
 
     /// <summary>Gets the settings for a named service.</summary>

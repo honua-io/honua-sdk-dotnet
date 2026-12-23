@@ -87,7 +87,7 @@ public sealed partial class HonuaWcsClient
             Format = MapFormat(request.Format),
             Bbox = box.Coordinates,
             BboxCrs = box.Crs,
-            OutputCrs = CrsRequestText.ToRasterOgcUri(request.OutputSpatialReference),
+            OutputCrs = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,
             RangeSubset = request.BandIndexes is { Count: > 0 }

@@ -4,6 +4,8 @@
 using System.Text.Json;
 using NetTopologySuite.Geometries;
 
+using Honua.Sdk.Geometry.Vector.Internal;
+
 namespace Honua.Sdk.Geometry.Vector;
 
 /// <summary>Schema column entry extracted from a Parquet file footer.</summary>
@@ -20,6 +22,8 @@ public sealed record ParquetSchemaColumn
 
     /// <summary>Whether values in this column may be null.</summary>
     public bool IsOptional { get; init; }
+
+    internal ParquetSchemaPath Path { get; init; }
 }
 
 /// <summary>GeoParquet column metadata entry from the <c>geo</c> footer JSON.</summary>

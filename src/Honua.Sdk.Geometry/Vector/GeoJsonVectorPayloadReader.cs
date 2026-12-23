@@ -53,7 +53,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
                 Features = [feature],
                 NumberReturned = 1,
                 Crs = frame.Crs
-            };
+            }.ApplyQuery(options?.Query);
         }
 
         if (!string.Equals(type, "FeatureCollection", StringComparison.OrdinalIgnoreCase))
@@ -80,7 +80,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             Extent = ReadBbox(root, frame),
             Crs = frame.Crs,
             Links = links
-        };
+        }.ApplyQuery(options?.Query);
     }
 
     private static VectorPayloadFeature ReadFeature(JsonElement featureElement, CoordinateFrame frame)

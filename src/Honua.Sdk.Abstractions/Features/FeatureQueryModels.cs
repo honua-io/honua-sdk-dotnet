@@ -261,6 +261,9 @@ public sealed record FeatureQueryResult
     /// <summary>Matching feature extent when the provider reports an extent-only response.</summary>
     public FeatureBoundingBox? Extent { get; init; }
 
+    /// <summary>Coordinate reference system of the feature geometry, such as <c>EPSG:3857</c>, or null when the server did not state one.</summary>
+    public string? Crs { get; init; }
+
     /// <summary>Whether the provider indicates more results may be available.</summary>
     public bool HasMoreResults { get; init; }
 

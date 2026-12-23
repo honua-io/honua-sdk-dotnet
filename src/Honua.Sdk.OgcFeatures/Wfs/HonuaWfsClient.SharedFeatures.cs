@@ -13,6 +13,8 @@ namespace Honua.Sdk.OgcFeatures.Wfs;
 
 public sealed partial class HonuaWfsClient
 {
+    private const int ServerMaximumIdCount = 1000;
+
     /// <summary>Discovers WFS schema and capabilities for a feature source descriptor.</summary>
     public async Task<SourceDescriptor> GetDescriptorAsync(SourceDescriptor descriptor, CancellationToken cancellationToken = default)
     {
@@ -48,6 +50,13 @@ public sealed partial class HonuaWfsClient
             return NoRows();
         }
 
+        if (SplitLongIdList(request, query).Length > 1)
+        {
+            return await QueryPagesAsync(request with { Limit = request.RowsPerPage(), MaxPages = null }, cancellationToken)
+                .CollectRowsAsync(ProviderName, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var response = await GetFeaturesAsync(query, cancellationToken).ConfigureAwait(false);
         return ToFeatureQueryResult(response);
     }
@@ -66,6 +75,17 @@ public sealed partial class HonuaWfsClient
         if (request.SelectsNoRows())
         {
             yield return NoRows();
+            yield break;
+        }
+
+        var parts = SplitLongIdList(request, query);
+        if (parts.Length > 1)
+        {
+            await foreach (var page in LongIdList.ReadPartsAsync(request, parts, ReadQueryPagesAsync, cancellationToken).ConfigureAwait(false))
+            {
+                yield return page;
+            }
+
             yield break;
         }
 
@@ -240,7 +260,7 @@ public sealed partial class HonuaWfsClient
                     MaxY = request.Bbox.MaxY,
                     Crs = CrsRequestText.ToLongitudeFirstOgcUri(request.Bbox.Crs)
                 },
-            ResourceId = BuildResourceId(request),
+            ResourceId = ResourceIds(request) is { Length: > 0 } ids ? string.Join(",", ids) : null,
             PropertyName = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
             SrsName = CrsRequestText.ToLongitudeFirstOgcUri(request.OutputCrs),
         };
@@ -281,17 +301,24 @@ public sealed partial class HonuaWfsClient
         }
     }
 
-    private static string? BuildResourceId(FeatureQueryRequest request)
+    private FeatureQueryRequest[] SplitLongIdList(FeatureQueryRequest request, GetFeaturesRequest query)
     {
-        if (request.FeatureIds is { Count: > 0 })
+        if (ResourceIds(request) is not { Length: > 0 } ids)
         {
-            return string.Join(",", request.FeatureIds);
+            return [request];
         }
 
-        return request.Ids is { Count: > 0 }
-            ? string.Join(",", request.Ids.Select(id => id.ToString(CultureInfo.InvariantCulture)))
-            : null;
+        var address = _rest.AddressOf(BuildGetFeatureUrl(
+            query with { ResourceId = null, Count = ServerMaximumIdCount, StartIndex = ServerMaximumIdCount }, DefaultGeoJsonHandler.MediaType));
+        return LongIdList.Split(ids, IdListLimit.ForAddress(ServerMaximumIdCount, address.OriginalString.Length))
+            .Select(part => request with { FeatureIds = part, Ids = null })
+            .ToArray();
     }
+
+    private static string[]? ResourceIds(FeatureQueryRequest request)
+        => request.FeatureIds is { Count: > 0 } featureIds
+            ? featureIds.Distinct().ToArray()
+            : request.Ids?.Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
 
     private FeatureQueryResult ToFeatureQueryResult(WfsFeatureCollection response)
     {
@@ -301,6 +328,7 @@ public sealed partial class HonuaWfsClient
             Features = response.Features.Select(ToFeatureRecord).ToList(),
             NumberMatched = response.NumberMatched,
             NumberReturned = response.NumberReturned,
+            Crs = response.Crs,
             HasMoreResults = response.HasMoreResults,
         };
     }

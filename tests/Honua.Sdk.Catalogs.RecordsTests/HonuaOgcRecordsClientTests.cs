@@ -228,6 +228,19 @@ public sealed class HonuaOgcRecordsClientTests
     }
 
     [Fact]
+    public async Task GetRecordsPagesAsync_FromAnOffset_LeftoverLinkAfterTheLastRow_Completes()
+    {
+        var client = TestHelpers.CreateOgcRecordsClient(request => Task.FromResult(TestHelpers.CreateRawJsonResponse($$"""
+            {
+                "type": "FeatureCollection", "numberMatched": 11, "features": [{ "type": "Feature", "id": "last" }],
+                "links": [{ "href": "{{request.RequestUri}}", "rel": "next" }]
+            }
+            """)));
+
+        Assert.Equal(1, await client.GetRecordsPagesAsync("default", new OgcRecordsQuery { Offset = 10 }).CountAsync());
+    }
+
+    [Fact]
     public async Task GetRecordsPagesAsync_FollowsSameOriginNextLinks()
     {
         var calls = 0;
@@ -422,4 +435,37 @@ public sealed class HonuaOgcRecordsClientTests
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetCollectionAsync(badId));
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordAsync("default", badId));
     }
+
+    public static TheoryData<OgcRecordsQuery> EmptyIdLists =>
+    [
+        new OgcRecordsQuery { Ids = [] },
+        new OgcRecordsQuery { ExternalIds = [] },
+        new OgcRecordsQuery { Ids = [], ExternalIds = ["a"] },
+    ];
+
+    [Theory]
+    [MemberData(nameof(EmptyIdLists))]
+    public async Task EmptyIdList_SelectsNoRecords(OgcRecordsQuery query)
+    {
+        var client = CreateClientOverOneRecord();
+
+        Assert.Empty((await client.GetRecordsAsync("catalog", query)).Records!);
+        Assert.Empty((await client.SearchAsync("catalog", query)).Records!);
+        var page = Assert.Single(await client.GetRecordsPagesAsync("catalog", query).ToListAsync());
+        Assert.Empty(page.Records!);
+        Assert.Equal(0, page.NumberMatched);
+    }
+
+    [Theory]
+    [MemberData(nameof(EmptyIdLists))]
+    public async Task EmptyIdList_WithoutATypedResult_Throws(OgcRecordsQuery query)
+    {
+        var client = CreateClientOverOneRecord();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordsJsonAsync("catalog", query));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordsRawAsync("catalog", query));
+    }
+
+    private static HonuaOgcRecordsClient CreateClientOverOneRecord() => TestHelpers.CreateOgcRecordsClient(_ => Task.FromResult(
+        TestHelpers.CreateRawJsonResponse("""{ "type": "FeatureCollection", "features": [{ "type": "Feature", "id": "every-record" }] }""")));
 }

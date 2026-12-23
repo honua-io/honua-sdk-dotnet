@@ -48,6 +48,28 @@ public sealed class HonuaGeoprocessingTop12Tests
     }
 
     [Fact]
+    public async Task SpatialJoinAsync_EmptyTargetObjectIdList_SelectsNoRows()
+    {
+        var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
+        var client = CreateRecordingClient(calls);
+        var target = HonuaLayerReference.FromCatalogLayer(10, new HonuaLayerSelection { Where = "active = 1", ObjectIds = [] });
+
+        _ = await client.SpatialJoinAsync(target, new HonuaSpatialJoinRequest { JoinLayer = HonuaLayerReference.FromCatalogLayer(20) });
+
+        Assert.Equal("1=0", Assert.Single(calls).Inputs.GetProperty("where").GetString());
+    }
+
+    [Fact]
+    public async Task SpatialJoinAsync_EmptyJoinObjectIdList_IsRefused()
+    {
+        var client = CreateRecordingClient([]);
+        var joinLayer = HonuaLayerReference.FromCatalogLayer(20, new HonuaLayerSelection { ObjectIds = [] });
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.SpatialJoinAsync(
+            HonuaLayerReference.FromCatalogLayer(10), new HonuaSpatialJoinRequest { JoinLayer = joinLayer }));
+    }
+
+    [Fact]
     public async Task SpatialJoinAsync_DispatchesManagedProcessWithoutSourceCrs()
     {
         var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
