@@ -10,7 +10,7 @@ internal static class StatedCrs
         => HonuaSpatialReference.LabelFor(wkid, latestWkid) ?? (string.IsNullOrWhiteSpace(wkt) ? null : wkt);
 
     public static string? FromName(string? name)
-        => CrsName.TryParse(name, out var crs) && !crs.IsLatitudeFirst && crs.Reference.CrsText is { } label
+        => CrsName.TryParse(name, out var crs) && !crs.IsNorthFirst && crs.Reference.CrsText is { } label
             ? label
             : string.IsNullOrWhiteSpace(name) ? null : name.Trim().TrimStart('<').TrimEnd('>');
 
@@ -21,7 +21,7 @@ internal static class StatedCrs
     // RFC 7946 coordinates without a stated CRS are WGS 84, unless the request asked for another system.
     public static string? FromUnnamedGeoJson(string? requestedCrs)
         => string.IsNullOrWhiteSpace(requestedCrs) ||
-           (CrsName.TryParse(requestedCrs, out var requested) && !requested.IsLatitudeFirst &&
+           (CrsName.TryParse(requestedCrs, out var requested) && !requested.IsNorthFirst &&
             requested.Reference.IsEquivalentTo(HonuaSpatialReference.Wgs84))
             ? HonuaSpatialReference.Wgs84.Identifier
             : null;

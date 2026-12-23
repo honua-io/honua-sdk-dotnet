@@ -92,7 +92,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         var geometry = geometryJson.HasValue
             ? GeoJsonGeometryConverter.ReadGeometry(geometryJson.Value, frame.Factory)
             : null;
-        if (geometry is not null && frame.IsLatitudeFirst)
+        if (geometry is not null && frame.IsNorthFirst)
         {
             geometry.Apply(SwapXyCoordinateFilter.Instance);
             geometryJson = GeoJsonGeometryConverter.WriteGeometry(geometry);
@@ -178,7 +178,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             6 => new Envelope(coordinates[0], coordinates[3], coordinates[1], coordinates[4]),
             _ => null,
         };
-        return extent is not null && frame.IsLatitudeFirst
+        return extent is not null && frame.IsNorthFirst
             ? new Envelope(extent.MinY, extent.MaxY, extent.MinX, extent.MaxX)
             : extent;
     }
@@ -193,7 +193,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
 
         // Many GeoJSON files name EPSG:4326 as a URN in their crs member but still put longitude first,
         // so only the CRS that the server reports for the coordinates changes the order.
-        return frame with { IsLatitudeFirst = coordinateCrs?.IsLatitudeFirst == true };
+        return frame with { IsNorthFirst = coordinateCrs?.IsNorthFirst == true };
     }
 
     private static CoordinateFrame? ReadDeclaredFrame(JsonElement root, GeometryFactory? factory)
@@ -282,5 +282,5 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         };
     }
 
-    private sealed record CoordinateFrame(string? Crs, GeometryFactory? Factory, bool IsLatitudeFirst = false);
+    private sealed record CoordinateFrame(string? Crs, GeometryFactory? Factory, bool IsNorthFirst = false);
 }

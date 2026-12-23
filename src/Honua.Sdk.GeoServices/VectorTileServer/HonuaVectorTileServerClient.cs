@@ -134,9 +134,9 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
 
     private async Task<string> GetStringAsync(string path, CancellationToken cancellationToken)
     {
-        var uri = GeoServicesHttp.ResolveRequestUri(_http.BaseAddress, path);
+        var uri = GeoServicesHttp.CreateRequestUri(path);
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
@@ -161,9 +161,9 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         string path,
         CancellationToken cancellationToken)
     {
-        var uri = GeoServicesHttp.ResolveRequestUri(_http.BaseAddress, path);
+        var uri = GeoServicesHttp.CreateRequestUri(path);
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
 
         var eTag = response.Headers.ETag?.ToString();
         var contentType = response.Content.Headers.ContentType?.MediaType;

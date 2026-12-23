@@ -308,10 +308,9 @@ public sealed partial class HonuaWfsClient
             return [request];
         }
 
-        var address = CreateRequestUri(BuildGetFeatureUrl(
+        var address = _rest.AddressOf(BuildGetFeatureUrl(
             query with { ResourceId = null, Count = ServerMaximumIdCount, StartIndex = ServerMaximumIdCount }, DefaultGeoJsonHandler.MediaType));
-        var addressLength = address.OriginalString.Length + (_httpClient.BaseAddress?.OriginalString.Length ?? 0);
-        return LongIdList.Split(ids, IdListLimit.ForAddress(ServerMaximumIdCount, addressLength))
+        return LongIdList.Split(ids, IdListLimit.ForAddress(ServerMaximumIdCount, address.OriginalString.Length))
             .Select(part => request with { FeatureIds = part, Ids = null })
             .ToArray();
     }

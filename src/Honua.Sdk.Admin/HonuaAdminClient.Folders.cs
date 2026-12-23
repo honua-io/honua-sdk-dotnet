@@ -54,7 +54,7 @@ public sealed partial class HonuaAdminClient
         return (await SendWithETagAsync(message, cancellationToken).ConfigureAwait(false)).ETag;
     }
 
-    private HttpRequestMessage CreateFolderMutationRequest(HttpMethod method, string path, FolderMutationOptions options, HttpContent? content = null)
+    private static HttpRequestMessage CreateFolderMutationRequest(HttpMethod method, string path, FolderMutationOptions options, HttpContent? content = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.IfMatch);
@@ -63,7 +63,7 @@ public sealed partial class HonuaAdminClient
         return message;
     }
 
-    private Uri FolderUri(string path, string? namespaceName)
+    private static Uri FolderUri(string path, string? namespaceName)
         => CreateRequestUri(namespaceName is null ? path : path + "?namespace=" + Uri.EscapeDataString(namespaceName));
 
     private async Task<(T Value, string? ETag)> ReadFolderResponseAsync<T>(

@@ -163,7 +163,7 @@ public sealed partial class HonuaSceneClient
         var method = new HttpMethod(context.Affordance.Method.ToUpperInvariant());
 
         using var request = new HttpRequestMessage(method, requestUri);
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _rest.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var raw = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)

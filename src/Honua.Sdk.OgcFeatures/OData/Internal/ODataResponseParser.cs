@@ -94,15 +94,21 @@ internal static class ODataResponseParser
         return document.RootElement.Clone();
     }
 
-    public static HonuaODataException CreateErrorException(HttpResponseMessage response, string body)
+    public static void EnsureSuccess(HttpResponseMessage response, string body)
     {
+        var error = ErrorDocument.Find(response, body);
+        if (response.IsSuccessStatusCode && error is null)
+        {
+            return;
+        }
+
         var (errorCode, message) = TryExtractODataError(body);
         if (string.IsNullOrWhiteSpace(message))
         {
             message = HttpProblemResponse.Explain(response, body, "OData request failed");
         }
 
-        return new HonuaODataException(message, HonuaHttpFailure.FromResponse(response, body)) { ErrorCode = errorCode };
+        throw new HonuaODataException(message, HonuaHttpFailure.FromResponse(response, body, error?.Status)) { ErrorCode = errorCode };
     }
 
     private static (string? Code, string? Message) TryExtractODataError(string body)
@@ -229,7 +235,7 @@ internal static class ODataResponseParser
 
         if (ODataUriBuilder.ParseRelativeOrHttpUri(rawLink) is not { } linkUri)
         {
-            throw Reader.Invalid($"Invalid or disallowed OData continuation link '{rawLink}'.");
+            throw Reader.Invalid("The server sent an OData continuation link that is not a relative or HTTP(S) address.");
         }
 
         if (linkUri.IsAbsoluteUri)

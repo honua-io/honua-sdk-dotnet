@@ -227,6 +227,4 @@ public sealed partial class HonuaCatalogClient
 
     private static string BuildQuery(params ReadOnlySpan<(string Key, string? Value)> parameters)
         => AdminQueryString.Format(parameters);
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 }

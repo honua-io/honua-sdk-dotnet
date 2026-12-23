@@ -15,7 +15,14 @@ internal sealed record PmTilesArchiveVersion(string? Validator, long? Length)
         response.Content.Headers.ContentRange?.Length
             ?? (response.StatusCode == HttpStatusCode.OK ? response.Content.Headers.ContentLength : null));
 
-    internal bool Contradicts(PmTilesArchiveVersion other)
-        => (Validator is not null && other.Validator is not null && Validator != other.Validator)
-            || (Length is not null && other.Length is not null && Length != other.Length);
+    // A validator that appears or disappears also means another version.
+    internal bool DiffersFrom(PmTilesArchiveVersion start)
+        => Validator != start.Validator || HasOtherLength(start);
+
+    // For an error response, which may leave out the validator of the archive.
+    internal bool Contradicts(PmTilesArchiveVersion start)
+        => (Validator is not null && Validator != start.Validator) || HasOtherLength(start);
+
+    private bool HasOtherLength(PmTilesArchiveVersion start)
+        => Length is not null && start.Length is not null && Length != start.Length;
 }

@@ -148,7 +148,7 @@ public sealed class HonuaPortalSearchAndItemTests
         Assert.Equal(498, ex200.PortalErrorCode);
         Assert.Equal(HttpStatusCode.OK, ex200.StatusCode);
         Assert.Equal(HonuaFailureKind.Authentication, ex200.FailureKind);
-        Assert.Equal("Invalid token: Token expired.", ex200.Message);
+        Assert.Equal("Invalid token. Token expired.", ex200.Message);
         Assert.Equal(["Token expired."], ex200.Details);
 
         using var notFoundHandler = new MockHttpHandler(_ => Task.FromResult(HonuaPortalClientTests.JsonResponse("""
@@ -160,7 +160,7 @@ public sealed class HonuaPortalSearchAndItemTests
         var ex404 = await Assert.ThrowsAsync<HonuaPortalException>(() => notFoundClient.GetItemAsync("missing"));
         Assert.Equal(HttpStatusCode.NotFound, ex404.StatusCode);
         Assert.Equal(404, ex404.PortalErrorCode);
-        Assert.Equal("Item does not exist or is inaccessible: not-found", ex404.Message);
+        Assert.Equal("Item does not exist or is inaccessible. not-found", ex404.Message);
         Assert.Equal(["not-found"], ex404.Details);
         Assert.Equal(TimeSpan.FromSeconds(12), ex404.RetryAfter);
 

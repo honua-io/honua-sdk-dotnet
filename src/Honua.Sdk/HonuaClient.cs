@@ -73,7 +73,7 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(baseAddress);
         if (!Uri.TryCreate(baseAddress, UriKind.Absolute, out var uri))
         {
-            throw new HonuaConfigurationException($"Honua base address '{baseAddress}' must be an absolute URI.");
+            throw new HonuaConfigurationException("The Honua base address must be an absolute URI.");
         }
 
         return Create(uri, configure);
@@ -123,7 +123,7 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(address);
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
         {
-            throw new HonuaConfigurationException($"Honua server address '{address}' must be an absolute URI.");
+            throw new HonuaConfigurationException("The Honua server address must be an absolute URI.");
         }
 
         return ConnectAsync(uri, configure, cancellationToken);

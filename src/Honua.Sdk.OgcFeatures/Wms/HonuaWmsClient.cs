@@ -47,7 +47,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("VERSION", effectiveVersion),
         ]);
 
-        using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(uri, cancellationToken).ConfigureAwait(false);
         var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         EnsureNotWmsException(response, body);
         return OwsFailures.Reader.Interpret(body, "WMS capabilities response", () => WmsXmlParser.ParseCapabilities(body));
@@ -65,9 +65,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         var version = string.IsNullOrWhiteSpace(request.Version) ? _options.DefaultVersion : request.Version.Trim();
         var query = BuildGetMapQuery(request, version);
 
-        using var response = await _http
-            .GetAsync(BuildQueryUri(serviceId, query), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? request.Format;
         var isImageXml = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
@@ -158,9 +156,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("FEATURE_COUNT", Math.Max(1, request.FeatureCount).ToString(CultureInfo.InvariantCulture)),
         };
 
-        using var response = await _http
-            .GetAsync(BuildQueryUri(serviceId, query), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
 
         var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         EnsureNotWmsException(response, body);

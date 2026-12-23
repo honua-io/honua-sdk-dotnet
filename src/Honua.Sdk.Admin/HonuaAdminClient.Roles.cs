@@ -24,7 +24,7 @@ public sealed partial class HonuaAdminClient
     /// <summary>Gets a single RBAC role by identifier, or null when not found.</summary>
     public async Task<RoleResponse?> GetRoleAsync(Guid roleId, CancellationToken cancellationToken = default)
     {
-        using var response = await _http.GetAsync(
+        using var response = await _http.GetOrFailAsync(
             CreateRequestUri($"{ApiPrefix}/roles/{roleId:D}"), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)

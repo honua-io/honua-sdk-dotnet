@@ -218,7 +218,7 @@ public sealed class HonuaImageServerClientTests
         Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
         Assert.Equal(HonuaFailureKind.Validation, exception.FailureKind);
         Assert.Equal(400, exception.GeoServicesErrorCode);
-        Assert.Equal("Unable to complete operation: Invalid bounding box.", exception.Message);
+        Assert.Equal("Unable to complete operation. Invalid bounding box.", exception.Message);
         Assert.Equal(["Invalid bounding box."], exception.Details!);
     }
 

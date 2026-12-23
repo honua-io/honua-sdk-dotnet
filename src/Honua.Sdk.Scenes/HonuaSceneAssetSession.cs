@@ -91,7 +91,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
 
         return Uri.TryCreate(EndpointUrl, relativeAssetPath.Trim(), out var resolved)
             ? resolved
-            : throw SceneFailures.Rejected($"Invalid nested scene asset reference '{relativeAssetPath}'.");
+            : throw SceneFailures.Rejected("The nested scene asset reference is not a valid address.");
     }
 
     /// <summary>Ensures an active, unexpired access envelope is loaded in host memory.</summary>

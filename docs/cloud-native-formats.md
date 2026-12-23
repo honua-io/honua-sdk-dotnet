@@ -154,7 +154,8 @@ foreach (var feature in featureSet.Features)
 }
 ```
 
-Date columns are returned as ISO 8601 text such as `2024-02-29`.
+Date columns are returned as ISO 8601 text such as `2024-02-29`. Timestamp columns are
+returned as `2024-02-29T12:30:45.25Z`, or without the `Z` when the column holds local time.
 
 If a GeoParquet file uses a compression codec that requires an external native decompressor (such as
 Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable

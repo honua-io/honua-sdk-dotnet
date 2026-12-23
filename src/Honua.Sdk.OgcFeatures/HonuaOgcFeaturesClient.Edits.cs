@@ -21,7 +21,7 @@ public sealed partial class HonuaOgcFeaturesClient
         ArgumentNullException.ThrowIfNull(feature);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items?f=json";
         using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(url)) { Content = CreateGeoJsonContent(feature) };
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
 
@@ -72,7 +72,7 @@ public sealed partial class HonuaOgcFeaturesClient
         ArgumentNullException.ThrowIfNull(featureId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(featureId, nameof(featureId))}?f=json";
 
-        using var response = await _http.DeleteAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.DeleteOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
     }

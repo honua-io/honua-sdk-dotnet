@@ -37,15 +37,14 @@ internal static class ServerExplanation
         }
 
         var message = Text(error, "message");
-        var detail = FirstDetail(error);
-        if (message is null || detail is null)
+        var details = Details(error).Where(detail => message?.Contains(detail, StringComparison.OrdinalIgnoreCase) != true);
+        var explanation = string.Join(' ', details.Distinct(StringComparer.OrdinalIgnoreCase));
+        if (message is null || explanation.Length == 0)
         {
-            return message ?? detail;
+            return message ?? (explanation.Length == 0 ? null : explanation);
         }
 
-        return message.Contains(detail, StringComparison.OrdinalIgnoreCase)
-            ? message
-            : $"{message.TrimEnd('.', ':', ' ')}: {detail}";
+        return char.IsPunctuation(message[^1]) ? $"{message} {explanation}" : $"{message}: {explanation}";
     }
 
     private static string? In(JsonElement root)
@@ -64,18 +63,19 @@ internal static class ServerExplanation
             ?? Text(root, "title");
     }
 
-    private static string? FirstDetail(JsonElement error)
+    private static IEnumerable<string> Details(JsonElement error)
     {
         if (!error.TryGetProperty("details", out var details))
         {
-            return null;
+            return [];
         }
 
         var lines = details.ValueKind == JsonValueKind.Array ? details.EnumerateArray().Select(TextOf) : [TextOf(details)];
-        return lines.FirstOrDefault(static line => line is not null && !IsCorrelationId(line));
+        return lines.OfType<string>().Where(static line => !IdentifiesTheRequest(line));
     }
 
-    private static bool IsCorrelationId(string line) => line.StartsWith("CorrelationId", StringComparison.OrdinalIgnoreCase)
+    private static bool IdentifiesTheRequest(string line) => line.StartsWith("CorrelationId", StringComparison.OrdinalIgnoreCase)
+        || line.StartsWith("Timestamp:", StringComparison.OrdinalIgnoreCase)
         || line.StartsWith("Correlation ID", StringComparison.OrdinalIgnoreCase);
 
     private static string? Text(JsonElement parent, string name) =>

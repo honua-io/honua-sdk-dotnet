@@ -82,8 +82,10 @@ internal sealed class PmTilesArchive
         }
 
         var version = PmTilesArchiveVersion.Of(response);
-        var isOutdatedCache = IsFromCache && (isPastTheEnd || version.Validator != Start.Version.Validator);
-        if (isOutdatedCache || version.Contradicts(Start.Version))
+        var isReplaced = isPastTheEnd
+            ? IsFromCache || version.Contradicts(Start.Version)
+            : version.DiffersFrom(Start.Version);
+        if (isReplaced)
         {
             throw new HonuaCogException(
                 ChangedErrorCode,

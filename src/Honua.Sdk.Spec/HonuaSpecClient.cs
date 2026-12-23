@@ -23,14 +23,14 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     private const string ApplyTokenHeader = "X-Spec-Apply-Token";
     private const string ContentHashHeader = "X-Spec-Content-Hash";
 
-    private readonly HttpClient _http;
+    private readonly HonuaRestTransport _rest;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSpecClient"/> class.
     /// </summary>
     public HonuaSpecClient(HttpClient httpClient)
     {
-        _http = httpClient;
+        _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
     }
 
     /// <inheritdoc />
@@ -61,23 +61,9 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
         using var message = CreateJsonRequest($"{SpecPrefix}/apply", request, SpecJsonContext.Default.SpecDocumentRequest);
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
-        var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        var disposeResponse = true;
-        try
-        {
-            var applyToken = TryGetHeader(response, ApplyTokenHeader);
-            await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
-            var events = ReadApplyEventsAsync(response, cancellationToken);
-            disposeResponse = false;
-            return new SpecApplyStream(applyToken, events, response);
-        }
-        finally
-        {
-            if (disposeResponse)
-            {
-                response.Dispose();
-            }
-        }
+        var response = await _rest.OpenAsync(message, cancellationToken).ConfigureAwait(false);
+        return new SpecApplyStream(
+            TryGetHeader(response, ApplyTokenHeader), ReadApplyEventsAsync(response, cancellationToken), response);
     }
 
     /// <inheritdoc />
@@ -100,18 +86,9 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             throw new ArgumentException("Content hash is required.", nameof(hash));
         }
 
-        using var response = await _http.GetAsync(
-            CreateRequestUri($"{SpecPrefix}/artifact/{HonuaPathSegment.Escape(hash, nameof(hash))}"),
-            cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            // Error bodies are problem-details JSON; only read them as a string
-            // on failure so the success path streams binary bytes directly.
-            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            EnsureSuccess(response, errorBody);
-        }
-
+        using var message = new HttpRequestMessage(
+            HttpMethod.Get, new Uri($"{SpecPrefix}/artifact/{HonuaPathSegment.Escape(hash, nameof(hash))}", UriKind.Relative));
+        using var response = await _rest.OpenAsync(message, cancellationToken).ConfigureAwait(false);
         var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
         var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
         var contentHash = TryGetHeader(response, ContentHashHeader) ?? hash;
@@ -125,16 +102,14 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     }
 
     private static HttpRequestMessage CreateJsonRequest<TRequest>(string url, TRequest body, JsonTypeInfo<TRequest> typeInfo) =>
-        new(HttpMethod.Post, CreateRequestUri(url)) { Content = JsonContent.Create(body, typeInfo) };
+        new(HttpMethod.Post, new Uri(url, UriKind.Relative)) { Content = JsonContent.Create(body, typeInfo) };
 
     private async Task<TResponse> SendAsync<TResponse>(
         HttpRequestMessage message,
         JsonTypeInfo<TResponse> responseTypeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, body);
+        var (body, _) = await _rest.SendForDocumentAsync(message, cancellationToken).ConfigureAwait(false);
         return Json.AnswerTo(message).Read(body, responseTypeInfo, "spec response");
     }
 
@@ -198,17 +173,6 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
         }
     }
 
-    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        if (response.IsSuccessStatusCode)
-        {
-            return;
-        }
-
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, body);
-    }
-
     private static void EnsureSuccess(HttpResponseMessage response, string body)
     {
         if (response.IsSuccessStatusCode)
@@ -246,6 +210,4 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             ? values.FirstOrDefault()
             : null;
     }
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 }

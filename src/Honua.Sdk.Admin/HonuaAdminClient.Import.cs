@@ -164,7 +164,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
         };
 
         using var content = JsonContent.Create(payload, HonuaAdminJsonContext.Default.DatasetUrlImportPayload);
-        using var response = await _http.PostAsync(
+        using var response = await _http.PostOrFailAsync(
             CreateRequestUri($"{ApiPrefix}/import/upload-url"),
             content,
             cancellationToken).ConfigureAwait(false);
@@ -197,7 +197,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
         string tableName,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.PostAsync(
+        using var response = await _http.PostOrFailAsync(
             CreateRequestUri($"{ApiPrefix}/import/upload"),
             form,
             cancellationToken).ConfigureAwait(false);
