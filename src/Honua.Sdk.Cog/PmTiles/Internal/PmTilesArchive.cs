@@ -12,24 +12,23 @@ internal sealed class PmTilesArchive
     internal const string ChangedErrorCode = "asset-changed";
 
     private readonly PmTilesRangeReader _reader;
-    private readonly bool _isFromCache;
 
-    private PmTilesArchive(PmTilesRangeReader reader, PmTilesArchiveStart start, bool isFromCache)
+    private PmTilesArchive(PmTilesRangeReader reader, PmTilesArchiveStart start)
     {
         _reader = reader;
         Start = start;
-        _isFromCache = isFromCache;
-        IsConfirmed = !isFromCache;
     }
 
     internal PmTilesArchiveStart Start { get; }
 
     internal PmTilesHeader Header => Start.Header;
 
-    internal bool IsConfirmed { get; private set; }
+    internal bool IsConfirmed { get; private set; } = true;
+
+    private bool IsFromCache { get; init; }
 
     internal static PmTilesArchive FromCache(PmTilesRangeReader reader, PmTilesArchiveStart start)
-        => new(reader, start, isFromCache: true);
+        => new(reader, start) { IsFromCache = true, IsConfirmed = false };
 
     internal static async Task<PmTilesArchive> LoadAsync(
         PmTilesRangeReader reader,
@@ -42,7 +41,7 @@ internal sealed class PmTilesArchive
             response => version = PmTilesArchiveVersion.Of(response),
             cancellationToken).ConfigureAwait(false);
         var start = new PmTilesArchiveStart(PmTilesBinaryCodec.ParseHeader(initialChunk), initialChunk, version);
-        return new PmTilesArchive(reader, start, isFromCache: false);
+        return new PmTilesArchive(reader, start);
     }
 
     internal Task<byte[]> ReadSectionAsync(PmTilesRange range, CancellationToken cancellationToken)
@@ -76,7 +75,7 @@ internal sealed class PmTilesArchive
         }
 
         var version = PmTilesArchiveVersion.Of(response);
-        var isOutdatedCache = _isFromCache && (isPastTheEnd || version.Validator != Start.Version.Validator);
+        var isOutdatedCache = IsFromCache && (isPastTheEnd || version.Validator != Start.Version.Validator);
         if (isOutdatedCache || version.Contradicts(Start.Version))
         {
             throw new HonuaCogException(
