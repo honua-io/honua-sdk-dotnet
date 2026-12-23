@@ -20,8 +20,6 @@ internal sealed record ClientSettings
 
     public TimeSpan? Timeout { get; init; }
 
-    public bool GrpcThroughProxy { get; init; }
-
     public Func<HttpMessageHandler>? PrimaryHandler { get; init; }
 }
 
@@ -37,9 +35,7 @@ internal sealed class ClientSet : IAsyncDisposable
         services.AddHonua(options =>
         {
             options.BaseAddress = address;
-            options.GrpcBaseAddress = settings.GrpcThroughProxy ? address : environment.Grpc;
-            // The proxy speaks HTTP/1.1, which gRPC-Web can use and native gRPC cannot.
-            options.GrpcTransport = settings.GrpcThroughProxy ? HonuaGrpcTransport.GrpcWeb : HonuaGrpcTransport.Automatic;
+            options.GrpcBaseAddress = address;
             options.ApiKey = settings.ApiKey;
             options.BearerToken = settings.BearerToken;
             options.Timeout = settings.Timeout ?? options.Timeout;

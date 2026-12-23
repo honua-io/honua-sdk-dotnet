@@ -13,7 +13,7 @@ internal static class BoundingBoxAxisOrder
 
     public static OgcBoundingBox ToOgcOrder(this FeatureBoundingBox box)
     {
-        var crs = CrsRequestText.ToRasterOgcUri(box.Crs);
+        var crs = CrsRequestText.ToOgcUriOfEitherOrder(box.Crs);
         var ordered = CrsName.TryParse(crs, out var name) && name.IsNorthFirst ? box.WithSwappedAxes() : box;
         return new OgcBoundingBox([ordered.MinX, ordered.MinY, ordered.MaxX, ordered.MaxY], crs);
     }

@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Honua.Sdk.Geometry.Vector.Internal;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
@@ -59,7 +60,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             ObjectIds = ReadObjectIds(root),
             Extent = ReadExtent(root, rootFactory),
             Crs = spatialReference?.CrsText
-        };
+        }.ApplyQuery(options?.Query);
     }
 
     private static IEnumerable<VectorPayloadFeature> ReadFeatures(

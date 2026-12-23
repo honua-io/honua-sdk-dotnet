@@ -54,6 +54,8 @@ internal sealed class HonuaRestTransport(HttpClient http, Action<HttpResponseMes
         }
     }
 
+    public Uri AddressOf(string endpoint) => RequestAddress.Below(http.BaseAddress, new Uri(endpoint, UriKind.Relative));
+
     public Uri FollowLink(Uri page, string link) => RequestAddress.LinkedFrom(page, link, http.BaseAddress);
 }
 

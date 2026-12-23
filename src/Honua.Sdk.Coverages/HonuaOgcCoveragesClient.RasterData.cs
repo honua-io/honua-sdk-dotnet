@@ -84,7 +84,7 @@ public sealed partial class HonuaOgcCoveragesClient
             Format = MapFormat(request.Format),
             Bbox = box.Coordinates,
             BboxCrs = box.Crs,
-            Crs = CrsRequestText.ToRasterOgcUri(request.OutputSpatialReference),
+            Crs = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,
             Properties = request.BandIndexes is { Count: > 0 }

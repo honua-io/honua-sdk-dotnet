@@ -52,8 +52,8 @@ internal static class CrsRequestText
     public static string? ToLongitudeFirstOgcUri(string? crs)
         => ReadOptional(crs) is not { } name ? null : LongitudeFirstUri(name, crs);
 
-    // For raster windows, where the client puts box coordinates in the order of the URI it sends.
-    public static string? ToRasterOgcUri(string? crs)
+    // For coordinates that the client puts in the order of the URI it sends, or reads in the order the server states.
+    public static string? ToOgcUriOfEitherOrder(string? crs)
         => ReadOptional(crs) is not { } name ? null : KnownLongitudeFirstUri(name) ?? AuthorityUri(name, crs);
 
     private static string? KnownLongitudeFirstUri(CrsName name)

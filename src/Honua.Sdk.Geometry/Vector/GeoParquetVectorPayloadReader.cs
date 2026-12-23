@@ -47,6 +47,12 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
             geo.Columns.TryGetValue(primaryColumnName, out primaryColumnMeta);
         }
 
+        if (primaryColumnMeta is { Encoding: { } encoding } && !string.Equals(encoding, "WKB", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new NotSupportedException(
+                $"The geometry column '{primaryColumnName}' has the encoding '{encoding}'. The built-in GeoParquet reader reads WKB.");
+        }
+
         var schemaByName = parsed.Metadata.Columns.ToDictionary(static c => c.Name, StringComparer.Ordinal);
         var srid = primaryColumnMeta?.Srid ?? 4326;
         var wkbReader = new WKBReader(NtsGeometryServices.Instance);
@@ -67,8 +73,17 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
             NumberReturned = features.Count,
             Extent = primaryColumnMeta?.BoundingBox,
             Crs = primaryColumnMeta?.Crs,
-        };
+        }.ApplyQuery(options?.Query, new FileColumns(parsed.Metadata.Columns.Where(column => column.Name != primaryColumnName).Select(DescribeColumn)));
     }
+
+    private static KeyValuePair<string, FileColumnKind> DescribeColumn(ParquetSchemaColumn column) => KeyValuePair.Create(
+        column.Name,
+        column.ConvertedType switch
+        {
+            ParquetThriftFooterParser.DateTypeName => FileColumnKind.Time,
+            ParquetThriftFooterParser.DecimalTypeName => FileColumnKind.UnscaledDecimal,
+            var typeName => ParquetTimestamp.FromTypeName(typeName) is null ? FileColumnKind.Value : FileColumnKind.Time,
+        });
 
     private static void DecodeRowGroup(
         byte[] fileBytes,

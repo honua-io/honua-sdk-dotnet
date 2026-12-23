@@ -42,7 +42,7 @@ internal sealed class ScenarioRun(ScenarioCase scenarioCase, ConformanceEnvironm
 
     public ClientSet Connect(ClientSettings settings)
     {
-        var clients = new ClientSet(Environment, settings with { GrpcThroughProxy = Case.NeedsProxy });
+        var clients = new ClientSet(Environment, settings);
         _clientSets.Add(clients);
         return clients;
     }

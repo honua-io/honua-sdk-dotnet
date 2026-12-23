@@ -1526,7 +1526,7 @@ public class HonuaFeatureServerClientTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(capturedUrl);
-        Assert.Contains("f=flatgeobuf", capturedUrl);
+        Assert.Contains("f=fgb", capturedUrl);
     }
 
     private static JsonElement JsonValue<T>(T value)

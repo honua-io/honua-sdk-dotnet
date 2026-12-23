@@ -62,6 +62,30 @@ group-by fields, and having
 clauses. Adapters map only the facets their backing protocol supports. Unsupported
 facets fail with `NotSupportedException` instead of being ignored.
 
+Every result names its coordinates' reference system in `FeatureQueryResult.Crs`,
+as the server stated it, for example `EPSG:3857`. A shared OGC API Features query puts
+longitude or easting first, whatever order the server sent. The protocol's own item
+methods return the rows as sent, and `Crs` is the server's URI when latitude or northing
+comes first. GeoJSON that names no system is `EPSG:4326`, as its standard requires. `Crs`
+is null when the server did not say. The SDK never converts geometry to another system
+and never repeats the requested system as if it were the answer, so compare `Crs` with
+`OutputCrs` when the difference matters.
+
+The OData client is not a source, but `ODataEntityPage.Crs` states the same. OData
+cannot convert geometry, so a read with `ODataQueryOptions.OutputCrs` throws
+`HonuaODataException` when the server returns another system.
+
+A long `Ids` or `FeatureIds` list needs no special handling. GeoServices REST sends
+a long filter in the request body, where the server accepts up to 10,000 IDs. The gRPC, OGC API Features and WFS clients read
+a long list in several requests and return the rows as one result, with
+`NumberMatched` left null. Such a list cannot be combined with `OrderBy` or
+`ReturnDistinct`, which need one answer. OGC API Features and WFS have no
+request body for any other long filter: the server refuses it with HTTP 414, and the
+exception says so. The OData client sends a read with a long filter in the body of a
+`$batch` request, and does not retry when only the answer inside the batch asks for it. Put a long id list in `ODataQueryOptions.ObjectIds`: the server limits
+how many values one filter may list, and `QueryPagesAsync` and `GetCountAsync` read such
+a list in several requests.
+
 `GetDescriptorAsync()` asks a backing provider for source schema and capability
 metadata when the client implements descriptor discovery. GeoServices maps layer
 metadata directly; OGC API Features combines collection metadata with

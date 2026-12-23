@@ -43,6 +43,10 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
+        if (!string.IsNullOrWhiteSpace(options?.Query?.OrderBy))
+        {
+            throw new NotSupportedException("Rows are streamed in the order of the file. Use ReadAsync to order them.");
+        }
 
         var header = await ReadHeaderAsync(stream, cancellationToken).ConfigureAwait(false);
         var indexBytes = FlatGeobufBinaryDecoder.ComputeSpatialIndexSize(header.FeaturesCount, header.IndexNodeSize);
@@ -52,7 +56,11 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
         }
 
         var factory = options?.GeometryFactory ?? NtsGeometryServices.Instance.CreateGeometryFactory(header.Srid ?? 0);
-        while (true)
+        var query = options?.Query ?? new VectorPayloadQuery();
+        var isSelected = VectorPayloadSelection.Filter(query, ColumnsOf(header));
+        var rowsToSkip = query.Offset;
+        var rowsToReturn = query.Limit ?? int.MaxValue;
+        while (rowsToReturn > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var featureBytes = await ReadSizePrefixedMessageAsync(stream, DefaultMaxMessageBytes, cancellationToken).ConfigureAwait(false);
@@ -61,7 +69,14 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
                 yield break;
             }
 
-            yield return FlatGeobufBinaryDecoder.DecodeFeature(featureBytes, header, factory);
+            var feature = FlatGeobufBinaryDecoder.DecodeFeature(featureBytes, header, factory);
+            if (!isSelected(feature) || rowsToSkip-- > 0)
+            {
+                continue;
+            }
+
+            yield return feature;
+            rowsToReturn--;
         }
     }
 
@@ -104,8 +119,12 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
             NumberReturned = features.Count,
             Extent = header.Envelope,
             Crs = header.Crs,
-        };
+        }.ApplyQuery(options?.Query, ColumnsOf(header));
     }
+
+    private static FileColumns ColumnsOf(FlatGeobufHeaderMetadata header) => new(header.Columns.Select(
+        static column => KeyValuePair.Create(
+            column.Name, column.Type == FlatGeobufColumnType.DateTime ? FileColumnKind.Time : FileColumnKind.Value)));
 
     private static async Task<byte[]?> ReadSizePrefixedMessageAsync(
         Stream stream,

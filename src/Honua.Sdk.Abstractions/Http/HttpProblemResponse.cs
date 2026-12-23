@@ -1,10 +1,16 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Net;
+
 namespace Honua.Sdk.Abstractions.Http;
 
 internal static class HttpProblemResponse
 {
+    private const string AddressTooLong =
+        "The request address is too long for the server. If a filter or a list of IDs makes it long, shorten it, " +
+        "or read the Layer over GeoServices REST, which sends a long filter in the request body.";
+
     public static string Explain(HttpResponseMessage response, string? body, string whatFailed) =>
         ServerExplanation.In(body) ?? DescribeStatus(response, whatFailed);
 
@@ -22,6 +28,7 @@ internal static class HttpProblemResponse
     private static string DescribeStatus(HttpResponseMessage response, string whatFailed)
     {
         var server = response.RequestMessage is { } request ? HttpTransport.Origin(request) : "The server";
-        return $"{whatFailed.TrimEnd('.')}: {server} answered HTTP {(int)response.StatusCode} {response.ReasonPhrase}".TrimEnd() + ".";
+        var answer = $"{whatFailed.TrimEnd('.')}: {server} answered HTTP {(int)response.StatusCode} {response.ReasonPhrase}".TrimEnd() + ".";
+        return response.StatusCode == HttpStatusCode.RequestUriTooLong ? $"{answer} {AddressTooLong}" : answer;
     }
 }

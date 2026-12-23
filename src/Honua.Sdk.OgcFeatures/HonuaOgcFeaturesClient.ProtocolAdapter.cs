@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Models;
 
@@ -12,11 +13,20 @@ namespace Honua.Sdk.OgcFeatures;
 
 public sealed partial class HonuaOgcFeaturesClient
 {
+    private const int ServerMaximumIdCount = 1000;
+
     /// <summary>Executes a provider-neutral feature query against an OGC API Features collection.</summary>
     public async Task<FeatureQueryResult> QueryAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
     {
         var (collectionId, query) = BuildOgcQuery(request);
+        if (SplitLongIdList(request, collectionId, query).Length > 1)
+        {
+            return await QueryPagesAsync(request with { Limit = request.RowsPerPage(), MaxPages = null }, cancellationToken)
+                .CollectRowsAsync(ProviderName, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var response = await GetItemsAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
         return ToFeatureQueryResult(response, request);
     }
@@ -30,10 +40,41 @@ public sealed partial class HonuaOgcFeaturesClient
         FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var (collectionId, query) = BuildOgcQuery(request);
+        var parts = SplitLongIdList(request, collectionId, query);
+        if (parts.Length > 1)
+        {
+            await foreach (var page in LongIdList.ReadPartsAsync(request, parts, ReadQueryPagesAsync, cancellationToken).ConfigureAwait(false))
+            {
+                yield return page;
+            }
+
+            yield break;
+        }
+
         await foreach (var page in GetItemsPagesAsync(collectionId, query, cancellationToken).ConfigureAwait(false))
         {
             yield return ToFeatureQueryResult(page, request);
         }
+    }
+
+    private FeatureQueryRequest[] SplitLongIdList(
+        FeatureQueryRequest request, string collectionId, OgcItemsParams query)
+    {
+        if (query.Ids is not { Count: > 0 } ids)
+        {
+            return [request];
+        }
+
+        var address = CreateItemsUri(collectionId, query with { Ids = null, Limit = ServerMaximumIdCount });
+        var addressLength = address.OriginalString.Length + (address.IsAbsoluteUri ? 0 : _http.BaseAddress?.OriginalString.Length ?? 0);
+        return LongIdList.Split(ids, IdListLimit.ForAddress(ServerMaximumIdCount, addressLength))
+            .Select(part => request with
+            {
+                FeatureIds = part,
+                Ids = null,
+                PageSize = Math.Min(request.PageSize ?? part.Count, part.Count),
+            })
+            .ToArray();
     }
 
     private static (string CollectionId, OgcItemsParams Query) BuildOgcQuery(FeatureQueryRequest request)
@@ -55,7 +96,7 @@ public sealed partial class HonuaOgcFeaturesClient
                 ? null
                 : [request.Bbox.MinX, request.Bbox.MinY, request.Bbox.MaxX, request.Bbox.MaxY],
             BboxCrs = CrsRequestText.ToLongitudeFirstOgcUri(request.Bbox?.Crs),
-            Crs = CrsRequestText.ToLongitudeFirstOgcUri(request.OutputCrs),
+            Crs = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs),
             Filter = request.Filter,
             FilterLang = !string.IsNullOrWhiteSpace(request.Filter) &&
                 request.FilterLanguage == FeatureFilterLanguage.Cql2Text
@@ -132,21 +173,27 @@ public sealed partial class HonuaOgcFeaturesClient
             $"{timeFilter.Start:O}/{end:O}");
     }
 
-    private static IReadOnlyList<string>? BuildIds(FeatureQueryRequest request)
+    private static List<string>? BuildIds(FeatureQueryRequest request)
     {
         if (request.FeatureIds is { Count: > 0 })
         {
-            return request.FeatureIds;
+            return request.FeatureIds.Distinct().ToList();
         }
 
         return request.SelectsNoRows()
             ? []
-            : request.Ids?.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
+            : request.Ids?.Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
     }
 
     private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response, FeatureQueryRequest request)
     {
-        var features = response.Features?.Select(feature => ToFeatureRecord(feature, request)).ToList() ?? [];
+        var isNorthFirst = IsNorthFirst(response.Crs);
+        var features = response.Features?.Select(feature => ToFeatureRecord(feature, request, isNorthFirst)).ToList() ?? [];
+        if (response.Crs is null && IsNorthFirst(CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs)) && features.Exists(static row => row.Geometry is not null))
+        {
+            throw HonuaResponseReader.Default.Invalid(
+                $"The server did not say whether it returned the geometry in the requested '{request.OutputCrs}', so its axis order is not known.");
+        }
 
         return new FeatureQueryResult
         {
@@ -154,20 +201,24 @@ public sealed partial class HonuaOgcFeaturesClient
             Features = features,
             NumberMatched = response.NumberMatched,
             NumberReturned = response.NumberReturned ?? features.Count,
+            Crs = isNorthFirst ? CrsRequestText.Read(response.Crs)?.CrsText : response.Crs,
             HasMoreResults = response.Links?.Any(link =>
                 string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase)) ?? false,
         };
     }
 
-    private static FeatureRecord ToFeatureRecord(OgcFeature feature, FeatureQueryRequest request)
+    private static bool IsNorthFirst(string? crs) => CrsName.TryParse(crs, out var name) && name.IsNorthFirst;
+
+    private static FeatureRecord ToFeatureRecord(OgcFeature feature, FeatureQueryRequest request, bool isNorthFirst)
     {
+        var geometry = request.IncludeGeometry is false ? null : feature.Geometry;
         return new FeatureRecord
         {
             Id = feature.Id.HasValue ? JsonElementToString(feature.Id.Value) : null,
             Attributes = feature.Properties?.ToDictionary(
                 kvp => kvp.Key,
                 kvp => kvp.Value.Clone()) ?? new Dictionary<string, JsonElement>(),
-            Geometry = request.IncludeGeometry is false ? null : feature.Geometry?.Clone(),
+            Geometry = isNorthFirst && geometry is { } shape ? GeoJsonAxisOrder.WithSwappedAxes(shape) : geometry?.Clone(),
         };
     }
 

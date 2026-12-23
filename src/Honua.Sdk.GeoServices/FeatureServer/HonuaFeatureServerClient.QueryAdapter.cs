@@ -214,6 +214,9 @@ public sealed partial class HonuaFeatureServerClient
             NumberReturned = features.Count,
             ObjectIds = objectIds ?? [],
             Extent = ToFeatureBoundingBox(response.Extent, fallbackCrs: null),
+            Crs = response.SpatialReference is { } reference
+                ? StatedCrs.FromCodes(reference.Wkid, reference.LatestWkid, reference.LatestWkt ?? reference.Wkt)
+                : null,
             HasMoreResults = response.ExceededTransferLimit,
             ObjectIdFieldName = response.ObjectIdFieldName,
         };

@@ -161,6 +161,45 @@ If a GeoParquet file uses a compression codec that requires an external native d
 Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable
 `NotSupportedException` naming the codec.
 
+Pages in every standard encoding are read: plain, dictionary, run-length, delta and
+byte-stream-split. A file with a list column, or with a geometry column that is not WKB,
+throws `NotSupportedException`.
+
+## Select rows from a file
+
+Every vector reader applies `VectorPayloadReadOptions.Query` while it reads:
+
+```csharp
+await using var parks = File.OpenRead("parks.parquet");
+var largeParks = await VectorPayloadReaders.ReadAsync(
+    parks,
+    VectorPayloadFormat.GeoParquet,
+    new VectorPayloadReadOptions
+    {
+        Query = new VectorPayloadQuery
+        {
+            Where = "category = 'park' AND area > 5",
+            Bounds = new Envelope(-158.3, -157.6, 21.2, 21.8),
+            TimeField = "opened_at",
+            TimeFrom = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            OrderBy = "area DESC, name",
+            Limit = 100,
+        },
+    },
+    cancellationToken);
+```
+
+`Where` takes the comparisons, `IN`, `BETWEEN`, `LIKE`, `IS NULL`, `AND`, `OR` and `NOT` of SQL, on
+columns and literal values. Large integers and decimals are compared exactly. The exception is a GeoParquet
+decimal column that is stored as integers: the reader does not know its scale yet, so a query on it throws
+`NotSupportedException`. GeoParquet and FlatGeobuf declare which columns hold times, and those are compared as
+times, to 100 nanoseconds. GeoServices JSON holds times as milliseconds since 1970, which compare as numbers and
+cannot be used as `TimeField`. Other formats hold times as text. A time without a zone counts as UTC. A nested
+GeoParquet column has the name of its group in front, as in `bbox.xmin`. A condition that cannot be
+applied, such as one that names an unknown column or calls a function, throws `ArgumentException`.
+`Bounds` uses the coordinate system of the file, and both times are inclusive.
+`FlatGeobufVectorPayloadReader.ReadStreamingAsync` applies the same query except `OrderBy`.
+
 ## Runnable Sample
 
 See all four cloud-native readers running end-to-end with synthetic in-memory fixtures in

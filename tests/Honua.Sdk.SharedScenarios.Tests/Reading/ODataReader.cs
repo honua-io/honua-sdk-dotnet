@@ -20,13 +20,15 @@ internal sealed class ODataReader(ClientSet clients) : LayerReader
     {
         var rows = new List<FeatureRecord>();
         var hasMore = false;
+        string? crs = null;
         await foreach (var page in StreamAsync(layer, query, cancellationToken).ConfigureAwait(false))
         {
             rows.AddRange(page.Features);
             hasMore = page.HasMoreResults;
+            crs ??= page.Crs;
         }
 
-        return new FeatureQueryResult { Features = rows, HasMoreResults = hasMore };
+        return new FeatureQueryResult { Features = rows, HasMoreResults = hasMore, Crs = crs };
     }
 
     public override async IAsyncEnumerable<FeatureQueryResult> StreamAsync(
@@ -103,28 +105,25 @@ internal sealed class ODataReader(ClientSet clients) : LayerReader
 
     private static ODataQueryOptions Options(int layer, SourceQuery query)
     {
-        if (query.OutputCrs is not null || query.TimeFilter is not null)
+        if (query.TimeFilter is not null)
         {
-            throw Missing(query.OutputCrs is null ? "a time filter" : "an output coordinate system");
+            throw Missing("a time filter");
         }
 
         return new ODataQueryOptions
         {
             Filter = string.Join(" and ", Conditions(layer, query)),
+            ObjectIds = query.Ids,
             OrderBy = query.OrderBy is null ? null : [query.OrderBy],
             Top = query.Limit,
-            Skip = query.Offset
+            Skip = query.Offset,
+            OutputCrs = query.OutputCrs
         };
     }
 
     private static IEnumerable<string> Conditions(int layer, SourceQuery query)
     {
         yield return Filter(layer, query.Where);
-        if (query.Ids is not null)
-        {
-            yield return $"ObjectId in ({string.Join(',', query.Ids)})";
-        }
-
         if (query.Bbox is { } box)
         {
             var corners = string.Create(
@@ -145,7 +144,8 @@ internal sealed class ODataReader(ClientSet clients) : LayerReader
     private static FeatureQueryResult ToResult(ODataEntityPage page) => new()
     {
         Features = page.Entities.Select(ToRecord).ToArray(),
-        HasMoreResults = page.HasMoreResults
+        HasMoreResults = page.HasMoreResults,
+        Crs = page.Crs
     };
 
     private static FeatureRecord ToRecord(JsonElement entity) => new()

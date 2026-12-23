@@ -70,7 +70,7 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
             Crs = root.DescendantsAndSelf()
                 .Select(element => element.Attribute("srsName")?.Value)
                 .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
-        };
+        }.ApplyQuery(options?.Query);
     }
 
     // A server that writes page links ends them with a page that has no next link.
