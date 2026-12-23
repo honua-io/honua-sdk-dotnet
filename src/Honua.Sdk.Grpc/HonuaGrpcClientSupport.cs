@@ -92,6 +92,20 @@ internal static class HonuaGrpcClientSupport
         return metadata;
     }
 
+    public static async Task<AsyncServerStreamingCall<TResponse>> OpenStreamAsync<TResponse>(
+        Func<AsyncServerStreamingCall<TResponse>> open,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return open();
+        }
+        catch (RpcException ex)
+        {
+            throw await HonuaGrpcException.TranslateAsync(ex, responseHeaders: null, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     public static DateTime CreateDeadline(HonuaGrpcClientOptions options)
         => DateTime.UtcNow.Add(options.Timeout);
 

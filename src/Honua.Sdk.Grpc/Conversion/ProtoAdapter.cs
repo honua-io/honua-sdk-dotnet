@@ -264,11 +264,33 @@ internal static partial class ProtoAdapter
                 attr.BytesValue = Google.Protobuf.ByteString.CopyFrom(bytes);
                 break;
             default:
-                attr.StringValue = value.ToString() ?? string.Empty;
+                SetIntegerOrGuid(attr, value);
                 break;
         }
 
         return attr;
+    }
+
+    private static void SetIntegerOrGuid(Proto.AttributeValue attr, object value)
+    {
+        switch (value)
+        {
+            case sbyte or byte or short or ushort:
+                attr.Int32Value = Convert.ToInt32(value, CultureInfo.InvariantCulture);
+                break;
+            case uint or ulong and <= long.MaxValue:
+                attr.Int64Value = Convert.ToInt64(value, CultureInfo.InvariantCulture);
+                break;
+            case ulong unsignedLong:
+                attr.DecimalValue = unsignedLong.ToString(CultureInfo.InvariantCulture);
+                break;
+            case Guid guid:
+                attr.StringValue = guid.ToString("D");
+                break;
+            default:
+                throw new NotSupportedException(
+                    $"gRPC feature edits cannot send an attribute value of type '{value.GetType()}'. Pass JSON objects and arrays as JsonElement or JsonNode.");
+        }
     }
 
     private static string? ToJsonValueText(object? value) => value switch

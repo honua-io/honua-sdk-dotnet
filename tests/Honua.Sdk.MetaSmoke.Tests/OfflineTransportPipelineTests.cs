@@ -92,7 +92,7 @@ public sealed class OfflineTransportPipelineTests
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
-            => throw new HttpRequestException("Simulated socket reset");
+            => throw new HttpRequestException(HttpRequestError.ConnectionError, "Simulated refused connection");
     }
 
     private sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncCheckpointStore, IOfflineSyncStateStore

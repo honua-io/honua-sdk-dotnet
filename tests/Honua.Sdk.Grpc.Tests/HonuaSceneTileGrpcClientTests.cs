@@ -152,7 +152,7 @@ public sealed class HonuaSceneTileGrpcClientTests
         Assert.Throws<HonuaConfigurationException>(() => sceneClient.OpenTileDelivery(insecureDelivery));
     }
 
-    private static HonuaSceneGrpcTileDelivery CreateDelivery(
+    internal static HonuaSceneGrpcTileDelivery CreateDelivery(
         string sceneId,
         HonuaGrpcTransport profile,
         Uri targetUri) => new()

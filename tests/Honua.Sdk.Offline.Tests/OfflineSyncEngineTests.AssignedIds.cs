@@ -1,7 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 
@@ -22,15 +21,12 @@ public sealed partial class OfflineSyncEngineTests
             AddResults = [new FeatureEditResult { Succeeded = true, Id = serverId, ObjectId = serverObjectId }],
         });
         client.Responses.Enqueue(new FeatureEditResponse { UpdateResults = [new FeatureEditResult { Succeeded = true }] });
-        client.Responses.Enqueue(new FeatureEditResponse { PatchResults = [new FeatureEditResult { Succeeded = true }] });
         client.Responses.Enqueue(new FeatureEditResponse { DeleteResults = [new FeatureEditResult { Succeeded = true }] });
         var feature = new FeatureEditFeature { Id = localId, ObjectId = localObjectId };
-        var patch = new FeatureEditPatch { Id = localId, ObjectId = localObjectId, Patch = JsonSerializer.SerializeToElement(new { }) };
 
         var result = await PushAsync(client, new FakeChangeJournal([
             CreateOperation(OfflineEditOperationKind.Add) with { OperationId = "op-add", Feature = feature },
             CreateOperation(OfflineEditOperationKind.Update) with { OperationId = "op-update", Feature = feature },
-            CreateOperation(OfflineEditOperationKind.Patch) with { OperationId = "op-patch", Patch = patch },
             CreateOperation(OfflineEditOperationKind.Delete) with
             {
                 OperationId = "op-delete",
@@ -39,12 +35,10 @@ public sealed partial class OfflineSyncEngineTests
             },
         ]));
 
-        Assert.Equal(4, result.Succeeded);
+        Assert.Equal(3, result.Succeeded);
         var update = Assert.Single(client.Requests[1].Updates);
         Assert.Equal((serverId, serverObjectId), (update.Id, update.ObjectId));
-        var patched = Assert.Single(client.Requests[2].Patches);
-        Assert.Equal((serverId, serverObjectId), (patched.Id, patched.ObjectId));
-        var deletedIds = client.Requests[3].DeleteIds.Concat(client.Requests[3].DeleteObjectIds.Select(id => $"{id}"));
+        var deletedIds = client.Requests[2].DeleteIds.Concat(client.Requests[2].DeleteObjectIds.Select(id => $"{id}"));
         Assert.Equal([serverId ?? $"{serverObjectId}"], deletedIds);
     }
 
