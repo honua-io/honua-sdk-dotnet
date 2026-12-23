@@ -100,18 +100,16 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.PackageId);
 
-        var currentPhase = OfflineSyncPhase.Pushing;
         LogSyncStarted(_logger, manifest.PackageId);
+        var state = await BeginStateAsync(manifest.PackageId, sourceId: null, cancellationToken).ConfigureAwait(false);
 
         try
         {
-            LogPackagePhase(_logger, manifest.PackageId, OfflineSyncPhase.Pushing);
-            await SaveStateAsync(manifest.PackageId, null, OfflineSyncPhase.Pushing, null, cancellationToken).ConfigureAwait(false);
+            state = await EnterPhaseAsync(state, OfflineSyncPhase.Pushing, cancellationToken).ConfigureAwait(false);
             var push = await PushAsync(manifest.PackageId, cancellationToken).ConfigureAwait(false);
 
-            currentPhase = OfflineSyncPhase.Pulling;
-            LogPackagePhase(_logger, manifest.PackageId, OfflineSyncPhase.Pulling);
-            await SaveStateAsync(manifest.PackageId, null, OfflineSyncPhase.Pulling, null, cancellationToken).ConfigureAwait(false);
+            state = state with { PendingChangeCount = push.PendingChangeCount };
+            state = await EnterPhaseAsync(state, OfflineSyncPhase.Pulling, cancellationToken).ConfigureAwait(false);
             var pull = await PullAsync(manifest, cancellationToken).ConfigureAwait(false);
 
             var result = new OfflineSyncRunResult
@@ -122,76 +120,81 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
             };
 
             await SaveStateAsync(
-                manifest.PackageId,
-                null,
-                result.Succeeded ? OfflineSyncPhase.Completed : OfflineSyncPhase.Failed,
-                result.Succeeded ? null : "sync completed with failures",
+                result.Succeeded ? ToCompleted(state) : ToFailed(state, "sync completed with failures or unsent edits"),
                 cancellationToken).ConfigureAwait(false);
-
-            if (result.Succeeded)
-            {
-                LogSyncCompleted(_logger, manifest.PackageId, push.Succeeded, pull.StoredFeatureCount);
-            }
-            else
-            {
-                LogSyncCompletedWithFailures(
-                    _logger,
-                    manifest.PackageId,
-                    push.Failures.Count,
-                    pull.Failures.Count);
-            }
-
+            LogSyncResult(result);
             return result;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            LogSyncCanceled(_logger, manifest.PackageId, currentPhase);
-            throw;
-        }
-        catch (HttpRequestException ex)
-        {
-            var diagnostic = FormatException(ex);
-            LogSyncFailed(_logger, ex, manifest.PackageId, currentPhase);
-            await SaveStateAsync(manifest.PackageId, null, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            throw;
-        }
-        catch (TimeoutException ex)
-        {
-            var diagnostic = FormatException(ex);
-            LogSyncFailed(_logger, ex, manifest.PackageId, currentPhase);
-            await SaveStateAsync(manifest.PackageId, null, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
+            LogSyncCanceled(_logger, manifest.PackageId, state.Phase);
             throw;
         }
         catch (Exception ex)
         {
-            // Drive any unexpected failure to a terminal Failed state so operators are not left stuck in-progress.
-            var diagnostic = FormatException(ex);
-            LogSyncFailed(_logger, ex, manifest.PackageId, currentPhase);
-            await SaveStateAsync(manifest.PackageId, null, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
+            LogSyncFailed(_logger, ex, manifest.PackageId, state.Phase);
+            await SaveStateAsync(ToFailed(state, FormatException(ex)), cancellationToken).ConfigureAwait(false);
             throw;
         }
     }
 
-    private async Task SaveStateAsync(
-        string packageId,
-        string? sourceId,
-        OfflineSyncPhase phase,
-        string? error,
-        CancellationToken cancellationToken)
+    private void LogSyncResult(OfflineSyncRunResult result)
     {
-        if (_stateStore is null)
+        if (result.Succeeded)
         {
-            return;
+            LogSyncCompleted(_logger, result.PackageId, result.Push.Succeeded, result.Pull.StoredFeatureCount);
         }
+        else
+        {
+            LogSyncCompletedWithFailures(
+                _logger,
+                result.PackageId,
+                result.Push.Failures.Count,
+                result.Pull.Failures.Count,
+                result.Push.PendingChangeCount);
+        }
+    }
 
-        await _stateStore.SaveStateAsync(new OfflineSyncState
+    private async Task<OfflineSyncState> BeginStateAsync(string packageId, string? sourceId, CancellationToken cancellationToken)
+    {
+        var state = new OfflineSyncState
         {
             PackageId = packageId,
             SourceId = sourceId,
-            Phase = phase,
             LastStartedAtUtc = DateTimeOffset.UtcNow,
-            LastSucceededAtUtc = phase == OfflineSyncPhase.Completed ? DateTimeOffset.UtcNow : null,
-            LastError = error,
-        }, cancellationToken).ConfigureAwait(false);
+        };
+        if (_stateStore is null)
+        {
+            return state;
+        }
+
+        var previous = await _stateStore.GetStateAsync(packageId, sourceId, cancellationToken).ConfigureAwait(false);
+        var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
+        return state with
+        {
+            LastSucceededAtUtc = previous?.LastSucceededAtUtc,
+            LastSyncToken = previous?.LastSyncToken,
+            PendingChangeCount = unsent.Count(edit => sourceId is null || edit.SourceId == sourceId),
+        };
     }
+
+    private async Task<OfflineSyncState> EnterPhaseAsync(
+        OfflineSyncState state,
+        OfflineSyncPhase phase,
+        CancellationToken cancellationToken)
+    {
+        LogPackagePhase(_logger, state.PackageId, phase);
+        var entered = state with { Phase = phase };
+        await SaveStateAsync(entered, cancellationToken).ConfigureAwait(false);
+        return entered;
+    }
+
+    private static OfflineSyncState ToCompleted(OfflineSyncState state)
+        => state with { Phase = OfflineSyncPhase.Completed, LastSucceededAtUtc = DateTimeOffset.UtcNow };
+
+    private static OfflineSyncState ToFailed(OfflineSyncState state, string error)
+        => state with { Phase = OfflineSyncPhase.Failed, LastError = error };
+
+    private Task SaveStateAsync(OfflineSyncState state, CancellationToken cancellationToken)
+        => _stateStore?.SaveStateAsync(state, cancellationToken) ?? Task.CompletedTask;
 }

@@ -13,7 +13,7 @@ public sealed record OfflineSyncEngineOptions
     /// <summary>Requires stable package and operation identities and a key from the first dispatch of each pending edit.</summary>
     public bool RequireIdempotentEdits { get; init; }
 
-    /// <summary>Maximum number of local edit operations to upload in one push run.</summary>
+    /// <summary>Number of local edit operations to claim from the journal at a time; a push run claims batches until none is left to send.</summary>
     public int BatchSize { get; init; } = 50;
 
     /// <summary>Maximum number of attempts before a local operation is marked failed.</summary>

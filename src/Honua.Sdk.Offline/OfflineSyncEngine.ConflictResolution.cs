@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -9,6 +10,16 @@ namespace Honua.Sdk.Offline;
 
 public sealed partial class OfflineSyncEngine
 {
+    // GeoServices REST per-feature edit result codes.
+    private const int UpdateConflictCode = 1004;
+    private const int FeatureLockedCode = 1005;
+    private const int CommitOutcomeUnknownCode = 1009;
+
+    private const int HttpLocked = 423;
+    private const string GrpcFailedPrecondition = "9";
+    private const string GrpcOutOfRange = "11";
+    private const string GrpcUnimplemented = "12";
+
     private async Task<UploadApplicationResult> HandleConflictAsync(
         OfflineChangeJournalEntry operation,
         UploadEvaluation upload,
@@ -61,15 +72,43 @@ public sealed partial class OfflineSyncEngine
            response.PatchResults.FirstOrDefault(result => result.Error is not null)?.Error;
 
     private static bool IsConflict(FeatureEditError? error)
-        => error?.Code == 409 ||
-           (error?.Message.Contains("conflict", StringComparison.OrdinalIgnoreCase) ?? false);
+        => error?.Code is 409 or 412 or UpdateConflictCode;
 
     private static bool IsRetryable(FeatureEditError? error)
-        => error?.Code is 408 or 429 or 500 or 502 or 503 or 504;
+        => error?.Code is 408 or HttpLocked or 429 or 500 or 502 or 503 or 504 or FeatureLockedCode;
 
+    private static bool IsCommitUnknown(FeatureEditError? error)
+        => error is { CommitUnknown: true } or { Code: CommitOutcomeUnknownCode };
+
+    private static bool IsConflict(HonuaException exception)
+        => exception.HttpStatus is 409 or 412
+            || exception.FailureKind == HonuaFailureKind.Conflict
+            || GetEditErrorCode(exception) == UpdateConflictCode;
+
+    // A success status without an error code means the response could not be read.
+    private static bool IsCommitUnknown(HonuaException exception)
+        => exception is { FailureKind: HonuaFailureKind.Unknown, HttpStatus: >= 200 and < 300 }
+            && (GetEditErrorCode(exception) is null or CommitOutcomeUnknownCode);
+
+    private static int? GetEditErrorCode(HonuaException exception)
+        => exception is { HttpStatus: >= 200 and < 300, FailureReceipt.ProtocolCode: { } protocolCode }
+            && int.TryParse(protocolCode, CultureInfo.InvariantCulture, out var code) ? code : null;
+
+    // An unclassified failure or an expired sign-in says nothing about the edit, so it stays queued.
     private static bool IsRetryableSyncException(Exception exception)
-        => exception is HttpRequestException or TimeoutException or HonuaTransportException
-            || exception is HonuaException { Retryable: true };
+        => exception is HttpRequestException or TimeoutException or OperationCanceledException or HonuaTransportException
+            || exception is HonuaException { Retryable: true }
+            || exception is HonuaException { FailureKind: HonuaFailureKind.Authentication }
+            || (exception is HonuaException { FailureKind: HonuaFailureKind.Unknown } unclassified && !IsRejection(unclassified));
+
+    private static bool IsRejection(HonuaException exception)
+        => exception.HttpStatus switch
+        {
+            null => exception.FailureReceipt?.ProtocolCode is GrpcFailedPrecondition or GrpcOutOfRange or GrpcUnimplemented,
+            >= 200 and < 300 => GetEditErrorCode(exception) is not (null or FeatureLockedCode),
+            >= 400 and < 500 and not HttpLocked => true,
+            _ => false,
+        };
 
     private static string FormatException(Exception exception)
         => exception.ToString();
@@ -146,26 +185,5 @@ public sealed partial class OfflineSyncEngine
         RequiresReview,
         RetryableFailure,
         FatalFailure,
-    }
-
-    private sealed record UploadApplicationResult(
-        int Succeeded,
-        int Conflicts,
-        int RetryableFailures,
-        int FatalFailures,
-        IReadOnlyList<OfflineSyncFailure> Failures)
-    {
-        public static readonly UploadApplicationResult Success = new(1, 0, 0, 0, []);
-
-        public OfflineConflictEnvelope? RecordedConflict { get; init; }
-
-        public static UploadApplicationResult Conflict(OfflineSyncFailure failure, OfflineConflictEnvelope conflict) =>
-            new(0, 1, 0, 0, [failure]) { RecordedConflict = conflict };
-
-        public static UploadApplicationResult RetryableFailure(OfflineSyncFailure failure) =>
-            new(0, 0, 1, 0, [failure]);
-
-        public static UploadApplicationResult FatalFailure(OfflineSyncFailure failure) =>
-            new(0, 0, 0, 1, [failure]);
     }
 }

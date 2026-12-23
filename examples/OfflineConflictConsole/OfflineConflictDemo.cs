@@ -122,7 +122,8 @@ public static class OfflineConflictDemo
                 $"    local edit: kind={conflict.LocalOperation.OperationKind} " +
                 $"name={ReadLocalAttribute(conflict.LocalOperation, "name")}", cancellationToken);
 
-            // Resolve path: a host reviewer accepts the local edit and clears the envelope.
+            // Resolve path: a host reviewer keeps the local edit, so it returns to the queue and the envelope is cleared.
+            await journal.MarkPendingAsync(conflict.OperationId, cancellationToken).ConfigureAwait(false);
             await conflictStore.ResolveConflictAsync(conflict.OperationId, cancellationToken).ConfigureAwait(false);
             var remaining = await conflictStore.ListConflictsAsync(PackageId, cancellationToken).ConfigureAwait(false);
             await output.WriteLineAsync($"  resolved by reviewer: open conflicts now {remaining.Count}", cancellationToken);

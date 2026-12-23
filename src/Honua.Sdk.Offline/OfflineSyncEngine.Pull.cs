@@ -50,10 +50,11 @@ public sealed partial class OfflineSyncEngine
         CancellationToken cancellationToken)
     {
         var counts = new PullPageCounts();
+        var state = await BeginStateAsync(manifest.PackageId, source.SourceId, cancellationToken).ConfigureAwait(false);
         try
         {
             LogSourcePhase(_logger, manifest.PackageId, source.SourceId, OfflineSyncPhase.Pulling);
-            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Pulling, null, cancellationToken).ConfigureAwait(false);
+            await SaveStateAsync(state with { Phase = OfflineSyncPhase.Pulling }, cancellationToken).ConfigureAwait(false);
             var checkpoint = await _checkpointStore.GetCheckpointAsync(manifest.PackageId, source.SourceId, cancellationToken).ConfigureAwait(false);
             var request = OfflineDownloadPlanner.CreateRequest(manifest, source, checkpoint);
 
@@ -70,24 +71,37 @@ public sealed partial class OfflineSyncEngine
                 PulledFeatureCount = counts.StoredFeatureCount,
             }, cancellationToken).ConfigureAwait(false);
 
+            await SaveStateAsync(ToCompleted(state), cancellationToken).ConfigureAwait(false);
             LogPullSourceCompleted(_logger, manifest.PackageId, source.SourceId, counts.StoredFeatureCount);
             return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, null);
         }
-        catch (Exception ex) when (IsRetryableSyncException(ex))
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            var diagnostic = FormatException(ex);
-            LogPullSourceRetryableFailure(_logger, ex, manifest.PackageId, source.SourceId);
-            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, CreateRetryablePullFailure(manifest.PackageId, source.SourceId, diagnostic));
+            var failure = CreatePullFailure(manifest.PackageId, source.SourceId, ex);
+            await SaveStateAsync(ToFailed(state, failure.Reason), cancellationToken).ConfigureAwait(false);
+            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, failure);
         }
-        catch (InvalidOperationException ex)
+    }
+
+    private OfflineSyncFailure CreatePullFailure(string packageId, string sourceId, Exception exception)
+    {
+        var retryable = IsRetryableSyncException(exception);
+        if (retryable)
         {
-            // Record provider auto-pagination safety-limit failures per source rather than aborting remaining sources.
-            var diagnostic = FormatException(ex);
-            LogPullSourceFatalFailure(_logger, ex, manifest.PackageId, source.SourceId);
-            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, CreateFatalPullFailure(manifest.PackageId, source.SourceId, diagnostic));
+            LogPullSourceRetryableFailure(_logger, exception, packageId, sourceId);
         }
+        else
+        {
+            LogPullSourceFatalFailure(_logger, exception, packageId, sourceId);
+        }
+
+        return new OfflineSyncFailure
+        {
+            PackageId = packageId,
+            SourceId = sourceId,
+            Retryable = retryable,
+            Reason = FormatException(exception),
+        };
     }
 
     private async Task PullSourcePagesAsync(SourcePullContext context, CancellationToken cancellationToken)
@@ -97,7 +111,8 @@ public sealed partial class OfflineSyncEngine
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var pageToStore = LimitPage(page, remaining);
+            var limitedPage = LimitPage(page, remaining);
+            var pageToStore = await RemoveUnsentFeaturesAsync(context, limitedPage, cancellationToken).ConfigureAwait(false);
             await _featureStore.SaveFeaturesAsync(new OfflineFeaturePage
             {
                 PackageId = context.PackageId,
@@ -112,13 +127,28 @@ public sealed partial class OfflineSyncEngine
 
             if (remaining is not null)
             {
-                remaining -= pageToStore.NumberReturned;
+                remaining -= limitedPage.NumberReturned;
                 if (remaining <= 0)
                 {
                     break;
                 }
             }
         }
+    }
+
+    private async Task<FeatureQueryResult> RemoveUnsentFeaturesAsync(
+        SourcePullContext context,
+        FeatureQueryResult page,
+        CancellationToken cancellationToken)
+    {
+        var unsentEdits = await _changeJournal.GetUnsentAsync(context.PackageId, cancellationToken).ConfigureAwait(false);
+        var unsentFeatures = unsentEdits.SelectMany(FeatureIdentity.Of).ToHashSet();
+        var features = page.Features
+            .Where(feature => !unsentFeatures.Overlaps(FeatureIdentity.Of(context.Source, feature, page.ObjectIdFieldName)))
+            .ToArray();
+        return features.Length == page.Features.Count
+            ? page
+            : page with { Features = features, NumberReturned = features.Length };
     }
 
     private readonly record struct SourcePullContext(
@@ -132,12 +162,6 @@ public sealed partial class OfflineSyncEngine
         public int StoredPageCount { get; set; }
         public int StoredFeatureCount { get; set; }
     }
-
-    private static OfflineSyncFailure CreateRetryablePullFailure(string packageId, string sourceId, string reason)
-        => new() { PackageId = packageId, SourceId = sourceId, Retryable = true, Reason = reason };
-
-    private static OfflineSyncFailure CreateFatalPullFailure(string packageId, string sourceId, string reason)
-        => new() { PackageId = packageId, SourceId = sourceId, Retryable = false, Reason = reason };
 
     private static FeatureQueryResult LimitPage(FeatureQueryResult page, int? remaining)
     {
