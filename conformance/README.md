@@ -129,6 +129,8 @@ The tests in the `Live` folder of the same project use the same environment and 
 - Writes: each test imports and publishes its own layer, edits it over one protocol, reads it back over another and
   deletes the layer. An edit that a protocol cannot do must raise `NotSupportedException`.
 - Offline sync: generated histories of edits and faults, run by the offline engine against the server.
+  `tests/Honua.Sdk.Offline.Tests` plays 10,000 of them in memory. Set `HONUA_OFFLINE_HISTORIES` to play more and
+  `HONUA_OFFLINE_HISTORY_SEED` to start at another seed. A failure prints the smallest history that still fails.
 
 ```bash
 dotnet test tests/Honua.Sdk.SharedScenarios.Tests --configuration Release --filter Category=Live

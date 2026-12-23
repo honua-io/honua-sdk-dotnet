@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\src\Honua.Sdk.Offline\Honua.Sdk.Offline.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Honua.Sdk.Offline.Tests\Histories\*.cs" Exclude="..\Honua.Sdk.Offline.Tests\Histories\InMemoryHistoryServer.cs" LinkBase="Histories" />
+  </ItemGroup>
+
 </Project>
