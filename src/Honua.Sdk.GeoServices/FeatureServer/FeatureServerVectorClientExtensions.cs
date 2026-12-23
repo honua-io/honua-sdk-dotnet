@@ -55,6 +55,9 @@ public static class FeatureServerVectorClientExtensions
             return await VectorPayloadReaders.ReadAsync(jsonStream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
+        await GeoServicesBinaryResponse
+            .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
         using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
     }

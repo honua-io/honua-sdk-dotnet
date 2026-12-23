@@ -6,7 +6,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -19,7 +18,12 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
     /// <summary>Default maximum static map image payload size in bytes (32 MiB).</summary>
     public const long DefaultMaxResponseBytes = 32L * 1024 * 1024;
 
-    private const long MaxErrorBodyBytes = 1024L * 1024;
+    private static readonly GeoServicesErrorPolicy ImageErrorPolicy = new()
+    {
+        MaxErrorBytes = 1024L * 1024,
+        EnsureSuccess = ThrowError,
+    };
+
     private readonly HttpClient _http;
     private readonly long _maxResponseBytes;
 
@@ -71,25 +75,13 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
             return StaticMapImageResult.NotModified(eTag);
         }
 
-        var contentType = response.Content.Headers.ContentType?.MediaType;
-        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(contentType))
-        {
-            await ThrowErrorAsync(response, cancellationToken).ConfigureAwait(false);
-        }
-
-        var read = await BoundedHttpContentReader
-            .TryReadBytesAsync(response.Content, maxBytes, cancellationToken)
+        await GeoServicesBinaryResponse
+            .EnsureNotJsonAsync(response, ImageErrorPolicy, cancellationToken)
             .ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaFeatureServerResponseTooLargeException(
-                response.StatusCode,
-                GeoServicesHttp.RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
-                maxBytes,
-                read.DeclaredContentLength);
-        }
-
-        return new StaticMapImageResult(read.Buffer!, contentType, eTag);
+        var image = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, maxBytes, cancellationToken)
+            .ConfigureAwait(false);
+        return new StaticMapImageResult(image, response.Content.Headers.ContentType?.MediaType, eTag);
     }
 
     private long ResolveMaxBytes(long? overrideBytes)
@@ -120,21 +112,8 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
         return message;
     }
 
-    private static async Task ThrowErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static void ThrowError(HttpResponseMessage response, string body)
     {
-        var read = await BoundedHttpContentReader
-            .TryReadStringAsync(response.Content, MaxErrorBodyBytes, cancellationToken)
-            .ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaFeatureServerResponseTooLargeException(
-                response.StatusCode,
-                GeoServicesHttp.RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
-                MaxErrorBodyBytes,
-                read.DeclaredContentLength);
-        }
-
-        var body = read.Text ?? string.Empty;
         if (response.IsSuccessStatusCode && GeoServicesHttp.TryExtractGeoServicesError(body, response) is { } geoError)
         {
             throw geoError;
