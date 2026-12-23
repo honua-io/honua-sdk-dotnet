@@ -120,6 +120,7 @@ internal static class CrsSpellingTable
         }
         catch (Exception) when (requests > 0)
         {
+            // The stub server refuses every request; the test reads only what was sent.
         }
 
         return sent;

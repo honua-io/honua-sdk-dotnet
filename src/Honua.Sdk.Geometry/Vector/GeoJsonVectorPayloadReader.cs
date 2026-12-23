@@ -185,10 +185,11 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
 
     private static CoordinateFrame ResolveCoordinateFrame(JsonElement root, VectorPayloadReadOptions? options)
     {
-        var coordinateCrs = string.IsNullOrWhiteSpace(options?.CoordinateCrs) ? null : CrsName.Parse(options.CoordinateCrs);
+        var crsText = string.IsNullOrWhiteSpace(options?.CoordinateCrs) ? null : options.CoordinateCrs;
+        var coordinateCrs = crsText is null ? null : CrsName.Parse(crsText);
         var frame = ReadDeclaredFrame(root, options?.GeometryFactory)
             ?? new CoordinateFrame(
-                coordinateCrs is null ? null : options?.CoordinateCrs, WithSrid(options?.GeometryFactory, coordinateCrs?.Reference.EpsgOrEsriCode));
+                crsText, WithSrid(options?.GeometryFactory, coordinateCrs?.Reference.EpsgOrEsriCode));
 
         // Many GeoJSON files name EPSG:4326 as a URN in their crs member but still put longitude first,
         // so only the CRS that the server reports for the coordinates changes the order.

@@ -52,6 +52,7 @@ public sealed class CrsSpellingTableTests
         }
         catch (Exception) when (sent is not null)
         {
+            // The stub server refuses every request; the test reads only what was sent.
         }
 
         var reference = select(sent!);

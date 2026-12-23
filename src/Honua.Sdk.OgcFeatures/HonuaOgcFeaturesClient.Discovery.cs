@@ -202,8 +202,7 @@ public sealed partial class HonuaOgcFeaturesClient
 
     private static FeatureBoundingBox? ToFeatureBoundingBox(OgcSpatialExtent? spatialExtent, string? fallbackCrs)
     {
-        var bbox = spatialExtent?.Bbox is { Count: > 0 } bboxes ? bboxes[0] : null;
-        if (bbox is null || bbox.Count is not (4 or 6))
+        if (spatialExtent?.Bbox is not { Count: > 0 } bboxes || bboxes[0] is not { Count: 4 or 6 } bbox)
         {
             return null;
         }
@@ -215,7 +214,7 @@ public sealed partial class HonuaOgcFeaturesClient
             MinY = bbox[1],
             MaxX = is3D ? bbox[3] : bbox[2],
             MaxY = is3D ? bbox[4] : bbox[3],
-            Crs = spatialExtent?.Crs,
+            Crs = spatialExtent.Crs,
         }.FromOgcOrder();
         return extent.Crs is null ? extent with { Crs = fallbackCrs } : extent;
     }
