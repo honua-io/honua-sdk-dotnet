@@ -60,7 +60,7 @@ internal abstract class LayerReader
         int layer, FeatureEditRequest request, CancellationToken cancellationToken);
 
     /// <summary>The edit that sets one field and leaves the others as they are.</summary>
-    public virtual FeatureEditRequest Setting(long objectId, string field, string value) => new()
+    public static FeatureEditRequest Setting(long objectId, string field, string value) => new()
     {
         RollbackOnFailure = false,
         Updates = [new FeatureEditFeature { ObjectId = objectId, Attributes = Json.Fields((field, value)) }]

@@ -50,19 +50,6 @@ internal sealed class OgcFeaturesReader(ClientSet clients) : SourceReader
                 CollectionId(layer), new OgcItemsParams { Filter = where, Format = OgcFeaturesFormat.GeoJson }, cancellationToken)
             .ConfigureAwait(false);
 
-    public override FeatureEditRequest Setting(long objectId, string field, string value) => new()
-    {
-        RollbackOnFailure = false,
-        Patches =
-        [
-            new FeatureEditPatch
-            {
-                ObjectId = objectId,
-                Patch = Json.From(new { properties = Json.Fields((field, value)) })
-            }
-        ]
-    };
-
     private static string CollectionId(int layer) => layer.ToString(CultureInfo.InvariantCulture);
 
     private static FeatureQueryResult ToResult(OgcFeatureCollection page) => new()

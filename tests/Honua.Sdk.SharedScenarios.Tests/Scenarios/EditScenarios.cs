@@ -19,17 +19,16 @@ internal static class EditScenarios
         long? addedId = null;
         await run.StepAsync("batch", async () =>
         {
-            var update = run.Reader.Setting(updatedId, "status", "closed");
-            var missing = run.Reader.Setting(MissingId, "status", "closed");
+            var update = LayerReader.Setting(updatedId, "status", "closed");
+            var missing = LayerReader.Setting(MissingId, "status", "closed");
             var receipt = await run.Reader.EditAsync(Layer, update with
             {
                 Adds = [NewPoint(run, "conformance add", ("amount", 0.1), ("details", new { a = new object?[] { 1, null, "" } }))],
                 Updates = [.. update.Updates, .. missing.Updates],
-                Patches = [.. update.Patches, .. missing.Patches],
                 DeleteObjectIds = [DeletedId]
             }, cancellationToken).ConfigureAwait(false);
             FeatureEditResult[] outcomes =
-                [.. receipt.AddResults, .. receipt.UpdateResults, .. receipt.PatchResults, .. receipt.DeleteResults];
+                [.. receipt.AddResults, .. receipt.UpdateResults, .. receipt.DeleteResults];
             run.Observations["outcomeCount"] = outcomes.Length;
             run.Observations["succeededCount"] = outcomes.Count(outcome => outcome.Succeeded);
             run.Observations["failedId"] = outcomes.Where(outcome => !outcome.Succeeded).Select(IdOf).FirstOrDefault();
