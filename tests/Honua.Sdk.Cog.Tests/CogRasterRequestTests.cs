@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
@@ -113,6 +114,17 @@ public sealed class CogRasterRequestTests
     }
 
     [Fact]
+    public async Task ReadWindowAsync_NoDataEqualsAStoredSample_MarksThatPixelInvalid()
+    {
+        using var http = new HttpClient(new RangeCogHttpHandler(TwoBands()));
+
+        await using var result = await CreateClient(http).ReadWindowAsync(
+            DefaultRequest with { BandIndexes = [1], NoData = FirstBand[1].ToString(CultureInfo.InvariantCulture) });
+
+        Assert.Equal([0, 0, 1, 1], result.ValidityMask!.Value.ToArray()[..4]);
+    }
+
+    [Fact]
     public async Task ReadWindowAsync_ExtentHasNoCrs_IsInTheCrsOfTheRaster()
     {
         using var http = new HttpClient(new RangeCogHttpHandler(TwoBands()));
@@ -156,7 +168,7 @@ public sealed class CogRasterRequestTests
         Height = 4,
         BandCount = 2,
         GeoKeys = geoKeys,
-        NoData = StoredNoData.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        NoData = StoredNoData.ToString(CultureInfo.InvariantCulture),
         Tiles = [[.. FirstBand.Zip(SecondBand).SelectMany(pair => new[] { pair.First, pair.Second })]],
     });
 

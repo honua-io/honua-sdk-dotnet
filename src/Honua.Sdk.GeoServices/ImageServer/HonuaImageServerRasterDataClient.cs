@@ -97,6 +97,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         ArgumentNullException.ThrowIfNull(request);
         var serviceId = RequireServiceId(request.Source);
 
+        var bandIds = request.BandIndexes?.Select(ToBandId).ToArray();
         var form = new List<(string Key, string? Value)>
         {
             ("f", "json"),
@@ -121,7 +122,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             .ComputeStatisticsHistogramsAsync(serviceId, form, cancellationToken)
             .ConfigureAwait(false);
         var root = document.RootElement;
-        var bands = ParseBandStatistics(root, request.BandIndexes);
+        var bands = ParseBandStatistics(root, bandIds);
 
         return new RasterCoverageStatisticsResponse
         {
@@ -200,7 +201,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
     }
 
     private static List<RasterBandStatistics> ParseBandStatistics(
-        JsonElement root, IReadOnlyList<int>? bandIndexes)
+        JsonElement root, int[]? bandIds)
     {
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("statistics", out var statistics) ||
@@ -223,14 +224,14 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             });
         }
 
-        return bandIndexes is { Count: > 0 } && bands.Count > 0 ? SelectBands(bands, bandIndexes) : bands;
+        return bandIds is { Length: > 0 } && bands.Count > 0 ? SelectBands(bands, bandIds) : bands;
     }
 
     // The operation has no band parameter, so the service returns the statistics of every band.
-    private static List<RasterBandStatistics> SelectBands(List<RasterBandStatistics> bands, IReadOnlyList<int> bandIndexes)
-        => [.. bandIndexes.Select(bandIndex => ToBandId(bandIndex) < bands.Count
-            ? bands[ToBandId(bandIndex)]
-            : throw new ArgumentOutOfRangeException(nameof(bandIndexes), bandIndex, $"The raster has bands 1 to {bands.Count}."))];
+    private static List<RasterBandStatistics> SelectBands(List<RasterBandStatistics> bands, int[] bandIds)
+        => [.. bandIds.Select(bandId => bandId < bands.Count
+            ? bands[bandId]
+            : throw new ArgumentOutOfRangeException(nameof(bandIds), bandId + 1, $"The raster has bands 1 to {bands.Count}."))];
 
     // GeoServices REST counts bandIds from 0.
     private static int ToBandId(int bandIndex)

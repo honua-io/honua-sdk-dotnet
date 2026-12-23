@@ -88,7 +88,7 @@ public sealed class PmTilesReplacedArchiveTests
             () => new HonuaPmTilesClient(http).GetTileAsync(ArchiveUri, WorldTile));
 
         Assert.Equal("asset-changed", error.ErrorCode);
-        Assert.InRange(server.RequestCount, 2, 10);
+        Assert.Equal(6, server.RequestCount);
     }
 
     [Fact]
@@ -102,6 +102,22 @@ public sealed class PmTilesReplacedArchiveTests
         await client.GetTileAsync(ArchiveUri, WorldTile);
 
         Assert.Equal(3, server.RequestCount);
+    }
+
+    [Fact]
+    public async Task GetHeaderAsync_ServerIgnoresRangesOfALargeArchive_ReadsTheCachedHeader()
+    {
+        var archive = SyntheticPmTiles.Build(0, WorldTile, new byte[50_000]);
+        using var http = new HttpClient(new CogTestHttpHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(archive),
+            Headers = { ETag = EntityTagHeaderValue.Parse("\"only\"") },
+        })));
+        var client = new HonuaPmTilesClient(http);
+
+        var first = await client.GetHeaderAsync(ArchiveUri);
+
+        Assert.Equal(first, await client.GetHeaderAsync(ArchiveUri));
     }
 
     [Fact]

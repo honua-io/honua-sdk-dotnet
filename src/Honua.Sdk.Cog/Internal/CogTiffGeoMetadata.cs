@@ -105,7 +105,7 @@ internal static class CogTiffGeoMetadata
             return keys;
         }
 
-        foreach (var entry in directory.Skip(headerLength).Take((int)directory[3] * entryLength).Chunk(entryLength))
+        foreach (var entry in directory.Skip(headerLength).Chunk(entryLength).Take((int)Math.Clamp(directory[3], 0, int.MaxValue)))
         {
             if (entry is [var key, 0, _, var keyValue])
             {

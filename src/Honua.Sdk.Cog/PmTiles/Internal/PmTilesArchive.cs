@@ -63,10 +63,7 @@ internal sealed class PmTilesArchive
     {
         if (!IsConfirmed)
         {
-            await _reader.ReadAsync(
-                new PmTilesRange(0, PmTilesBinaryCodec.HeaderSize, Start.InitialChunk.Length, PmTilesRangeReadMode.AllowShort),
-                RequireSameVersion,
-                cancellationToken).ConfigureAwait(false);
+            await _reader.InspectHeaderResponseAsync(RequireSameVersion, cancellationToken).ConfigureAwait(false);
         }
     }
 

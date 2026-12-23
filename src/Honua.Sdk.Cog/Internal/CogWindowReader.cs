@@ -72,7 +72,7 @@ internal static class CogWindowReader
         Int128 tileBytes = (Int128)plan.Overview.TileWidth * plan.Overview.TileHeight * metadata.BandCount * elemBytes;
         Int128 maskTileBytes = plan.Overview.Mask?.TileBytes ?? 0;
         Int128 totalDecoded = outputBytes + validityBytes + (plan.Tiles.Count * tileBytes) + (plan.MaskTiles.Count * maskTileBytes);
-        if (outputBytes > int.MaxValue || tileBytes > int.MaxValue || totalDecoded > limits.MaxDecodedBytes)
+        if (outputBytes > int.MaxValue || tileBytes > int.MaxValue || maskTileBytes > int.MaxValue || totalDecoded > limits.MaxDecodedBytes)
         {
             throw new HonuaCogException(
                 "byte-limit-exceeded",
@@ -112,8 +112,9 @@ internal static class CogWindowReader
         }
 
         var (x, y) = ((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2);
-        var centre = toRasterCrs(x, y);
-        return (DistanceBetween(centre, toRasterCrs(x + width, y)), DistanceBetween(centre, toRasterCrs(x, y + height)));
+        return (
+            DistanceBetween(toRasterCrs(x - (width / 2), y), toRasterCrs(x + (width / 2), y)),
+            DistanceBetween(toRasterCrs(x, y - (height / 2)), toRasterCrs(x, y + (height / 2))));
     }
 
     private static double DistanceBetween((double X, double Y) first, (double X, double Y) second)

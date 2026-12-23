@@ -38,23 +38,37 @@ internal sealed class PmTilesRangeReader(HttpClient httpClient, Uri archiveUrl)
         CancellationToken cancellationToken)
     {
         range.RequireWithinLimit();
-        var start = checked((long)range.Offset);
-        var end = checked((long)(range.Offset + range.Length - 1));
+        using var response = await SendAsync(range.Offset, range.Length, cancellationToken).ConfigureAwait(false);
+        await RequireSuccessAsync(response, inspectResponse, cancellationToken).ConfigureAwait(false);
+        return await ExtractRangeBytesAsync(response, range, cancellationToken).ConfigureAwait(false);
+    }
 
+    // Leaves the body unread, because a server that ignores ranges sends the whole archive.
+    internal async Task InspectHeaderResponseAsync(Action<HttpResponseMessage> inspectResponse, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(0, PmTilesBinaryCodec.HeaderSize, cancellationToken).ConfigureAwait(false);
+        await RequireSuccessAsync(response, inspectResponse, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(ulong offset, ulong length, CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Get, archiveUrl);
-        request.Headers.Range = new RangeHeaderValue(start, end);
-
-        using var response = await httpClient
+        request.Headers.Range = new RangeHeaderValue(checked((long)offset), checked((long)(offset + length - 1)));
+        return await httpClient
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
+    }
 
+    private static async Task RequireSuccessAsync(
+        HttpResponseMessage response,
+        Action<HttpResponseMessage> inspectResponse,
+        CancellationToken cancellationToken)
+    {
         inspectResponse(response);
         if (!response.IsSuccessStatusCode)
         {
             throw await CogErrorParser.CreateHttpExceptionAsync(response, cancellationToken).ConfigureAwait(false);
         }
-
-        return await ExtractRangeBytesAsync(response, range, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<byte[]> ExtractRangeBytesAsync(

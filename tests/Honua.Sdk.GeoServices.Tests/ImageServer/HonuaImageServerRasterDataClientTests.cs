@@ -233,6 +233,14 @@ public sealed class HonuaImageServerRasterDataClientTests
         => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => CreateThreeBandStatisticsClient().GetCoverageStatisticsAsync(SelectBands(band)));
 
+    [Fact]
+    public async Task GetCoverageStatisticsAsync_BandZeroOfAServiceWithoutStatistics_Throws()
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse("""{ "statistics": [] }""")));
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.GetCoverageStatisticsAsync(SelectBands(0)));
+    }
+
     private static RasterCoverageStatisticsRequest SelectBands(params int[] bands) => new()
     {
         Source = new SpatialDataSource { ServiceId = "Elevation" },
