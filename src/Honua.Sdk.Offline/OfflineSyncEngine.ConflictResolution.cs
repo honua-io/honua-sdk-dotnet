@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -79,8 +80,19 @@ public sealed partial class OfflineSyncEngine
     private static bool IsCommitUnknown(FeatureEditError? error)
         => error is { CommitUnknown: true } or { Code: CommitOutcomeUnknownCode };
 
-    private static bool IsUnreadableSuccess(HonuaException exception)
-        => exception is { FailureKind: HonuaFailureKind.Unknown, HttpStatus: >= 200 and < 300 };
+    private static bool IsConflict(HonuaException exception)
+        => exception.HttpStatus is 409 or 412
+            || exception.FailureKind == HonuaFailureKind.Conflict
+            || GetEditErrorCode(exception) == UpdateConflictCode;
+
+    // A success status without an error code means the response could not be read.
+    private static bool IsCommitUnknown(HonuaException exception)
+        => exception is { FailureKind: HonuaFailureKind.Unknown, HttpStatus: >= 200 and < 300 }
+            && (GetEditErrorCode(exception) is null or CommitOutcomeUnknownCode);
+
+    private static int? GetEditErrorCode(HonuaException exception)
+        => exception is { HttpStatus: >= 200 and < 300, FailureReceipt.ProtocolCode: { } protocolCode }
+            && int.TryParse(protocolCode, CultureInfo.InvariantCulture, out var code) ? code : null;
 
     // An unclassified failure or an expired sign-in says nothing about the edit, so it stays queued.
     private static bool IsRetryableSyncException(Exception exception)

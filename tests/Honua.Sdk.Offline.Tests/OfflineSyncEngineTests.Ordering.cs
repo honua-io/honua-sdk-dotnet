@@ -102,6 +102,19 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PushAsync_HostReturnsAConflictToPendingMidway_LeavesTheEditPending()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 43, "second")]);
+        var server = new RecordingFeatureServer();
+        server.Reject("op-a", new FeatureEditError { Code = 409, Message = "version changed" });
+        journal.AfterFirstUpload = () => journal.MarkPendingAsync("op-a");
+
+        await PushAsync(server, journal, batchSize: 1);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-a"));
+    }
+
+    [Fact]
     public async Task PushAsync_CallerCancelsWhileEditsWait_ThrowsAndReleasesEveryClaim()
     {
         using var cancellation = new CancellationTokenSource();

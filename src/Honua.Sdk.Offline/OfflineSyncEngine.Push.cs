@@ -28,7 +28,7 @@ public sealed partial class OfflineSyncEngine
         }
         finally
         {
-            await ReleaseClaimsAsync(run.ClaimsToRelease).ConfigureAwait(false);
+            await ReleaseClaimsAsync(run.OpenClaims).ConfigureAwait(false);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -40,50 +40,31 @@ public sealed partial class OfflineSyncEngine
     {
         var claimSize = run.ClaimSize;
         var claimed = await _changeJournal.GetPendingAsync(packageId, claimSize, cancellationToken).ConfigureAwait(false);
-        run.StartBatch(await GetUnsentAfterClaimAsync(packageId, claimed, cancellationToken).ConfigureAwait(false));
-        for (var index = 0; index < claimed.Count; index++)
+        run.Claim(claimed);
+        // Reading after the claim shows earlier edits that another run has claimed in the meantime.
+        run.StartBatch(await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false));
+        foreach (var edit in claimed)
         {
-            if (run.TryStart(claimed[index]))
+            if (run.TryStart(edit))
             {
-                run.Record(
-                    claimed[index],
-                    await ProcessPendingOperationAsync(claimed, index, cancellationToken).ConfigureAwait(false));
+                run.Record(edit, await ProcessPendingOperationAsync(run, edit, cancellationToken).ConfigureAwait(false));
             }
         }
 
         return run.MayHaveMore(claimed, claimSize);
     }
 
-    // Reading after the claim shows earlier edits that another run has claimed in the meantime.
-    private async Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAfterClaimAsync(
-        string packageId,
-        IReadOnlyList<OfflineChangeJournalEntry> claimed,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
-        }
-        catch
-        {
-            await ReleaseClaimsAsync(claimed.Select(edit => edit.OperationId)).ConfigureAwait(false);
-            throw;
-        }
-    }
-
     private async Task<UploadApplicationResult> ProcessPendingOperationAsync(
-        IReadOnlyList<OfflineChangeJournalEntry> pending,
-        int index,
+        OfflinePushRun run,
+        OfflineChangeJournalEntry operation,
         CancellationToken cancellationToken)
     {
-        var operation = pending[index];
-        var firstPending = index;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             var result = await ApplyPendingOperationAsync(operation, cancellationToken).ConfigureAwait(false);
             // The journal has finalized this claim, even if the optional copy fails.
-            firstPending++;
+            run.CloseClaim(operation);
             if (result.RecordedConflict is { } conflict && _conflictStore is not null)
             {
                 await _conflictStore.SaveConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
@@ -94,12 +75,12 @@ public sealed partial class OfflineSyncEngine
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             LogPushCanceled(_logger, operation.PackageId, operation.OperationId);
-            await ReleaseClaimsAsync(pending.Skip(firstPending).Select(edit => edit.OperationId)).ConfigureAwait(false);
             throw;
         }
         catch
         {
-            await ReleaseClaimsAsync(pending.Skip(index + 1).Select(edit => edit.OperationId)).ConfigureAwait(false);
+            // The provider may have committed this edit, so it must not be sent again right away.
+            run.CloseClaim(operation);
             throw;
         }
     }
@@ -195,11 +176,11 @@ public sealed partial class OfflineSyncEngine
         {
             throw;
         }
-        catch (HonuaException ex) when (ex.HttpStatus is 409 or 412 || ex.FailureKind == HonuaFailureKind.Conflict)
+        catch (HonuaException ex) when (IsConflict(ex))
         {
             return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
         }
-        catch (HonuaException ex) when (IsUnreadableSuccess(ex))
+        catch (HonuaException ex) when (IsCommitUnknown(ex))
         {
             return IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }

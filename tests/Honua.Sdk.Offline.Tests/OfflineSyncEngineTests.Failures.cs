@@ -39,11 +39,26 @@ public sealed partial class OfflineSyncEngineTests
     {
         var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
         var server = new RecordingFeatureServer();
-        server.FailOnce("op-a", new UnclassifiedGrpcException(protocolCode));
+        server.FailOnce("op-a", new ProtocolCodeException(protocolCode));
 
         await PushAsync(server, journal);
 
         Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+    }
+
+    [Theory]
+    [InlineData(1004, ClaimingChangeJournal.Status.Conflict)]
+    [InlineData(1005, ClaimingChangeJournal.Status.Held)]
+    [InlineData(1009, ClaimingChangeJournal.Status.Held)]
+    public async Task PushAsync_ErrorCodeInASuccessStatus_IsClassifiedByCode(int code, object expected)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new ProtocolCodeException(code, httpStatus: 200));
+
+        await PushAsync(server, journal);
+
+        Assert.Equal(expected, journal.StatusOf("op-a"));
     }
 
     [Fact]
@@ -65,7 +80,7 @@ public sealed partial class OfflineSyncEngineTests
         HttpFailure(HttpStatusCode.ServiceUnavailable),
         HttpFailure(HttpStatusCode.MovedPermanently),
         HttpFailure(HttpStatusCode.Locked),
-        new UnclassifiedGrpcException(protocolCode: 2),
+        new ProtocolCodeException(protocolCode: 2),
     ];
 
     [Theory]
@@ -197,11 +212,13 @@ public sealed partial class OfflineSyncEngineTests
         };
     }
 
-#pragma warning disable CA1032 // Only the protocol code matters to these tests.
-    private sealed class UnclassifiedGrpcException(int protocolCode) : HonuaException("request failed")
+#pragma warning disable CA1032 // Only the status and the protocol code matter to these tests.
+    private sealed class ProtocolCodeException(int protocolCode, int? httpStatus = null) : HonuaException("request failed")
 #pragma warning restore CA1032
     {
-        public override HonuaFailureReceipt FailureReceipt { get; } = HonuaFailureReceiptFactory.FromGrpc(protocolCode, null, null);
+        public override int? HttpStatus => httpStatus;
+
+        public override HonuaFailureReceipt FailureReceipt { get; } = new() { ProtocolCode = $"{protocolCode}" };
     }
 
     private sealed class CountingTimeoutClient : IHonuaFeatureEditClient

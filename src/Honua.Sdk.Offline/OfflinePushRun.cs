@@ -10,8 +10,8 @@ internal sealed class OfflinePushRun(int batchSize)
     private const int ConsecutiveHoldLimit = 50;
 
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _deferred = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _claimsToRelease = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _finished = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _openClaims = new(StringComparer.Ordinal);
     private readonly List<OfflineSyncFailure> _failures = [];
     private UnsentEditOrder _order = new([]);
     private int _repeatedEdits;
@@ -26,7 +26,12 @@ internal sealed class OfflinePushRun(int batchSize)
     // A journal can return deferred edits again, so they must not use up the batch.
     public int ClaimSize => (int)Math.Min(int.MaxValue, (long)batchSize + _repeatedEdits);
 
-    public IReadOnlyCollection<string> ClaimsToRelease => _claimsToRelease;
+    public IReadOnlyCollection<string> OpenClaims => _openClaims;
+
+    public void Claim(IReadOnlyList<OfflineChangeJournalEntry> edits)
+        => _openClaims.UnionWith(edits.Select(edit => edit.OperationId).Where(id => !_finished.Contains(id)));
+
+    public void CloseClaim(OfflineChangeJournalEntry edit) => _openClaims.Remove(edit.OperationId);
 
     public void StartBatch(IReadOnlyList<OfflineChangeJournalEntry> unsentEdits)
     {
@@ -39,22 +44,10 @@ internal sealed class OfflinePushRun(int batchSize)
         if (!_seen.Add(edit.OperationId))
         {
             _repeatedEdits++;
-            if (_deferred.Contains(edit.OperationId))
-            {
-                _claimsToRelease.Add(edit.OperationId);
-            }
-
             return false;
         }
 
-        if (!ServerIsUnavailable && !_order.MustWait(edit))
-        {
-            return true;
-        }
-
-        _deferred.Add(edit.OperationId);
-        _claimsToRelease.Add(edit.OperationId);
-        return false;
+        return !ServerIsUnavailable && !_order.MustWait(edit);
     }
 
     public bool MayHaveMore(IReadOnlyList<OfflineChangeJournalEntry> claimed, int claimSize)
@@ -70,17 +63,10 @@ internal sealed class OfflinePushRun(int batchSize)
         if (outcome.LeavesJournal)
         {
             _order.Settle(edit);
+            _finished.Add(edit.OperationId);
         }
 
-        if (outcome.RetryableFailures > 0)
-        {
-            _deferred.Add(edit.OperationId);
-            _consecutiveHolds++;
-        }
-        else
-        {
-            _consecutiveHolds = 0;
-        }
+        _consecutiveHolds = outcome.RetryableFailures > 0 ? _consecutiveHolds + 1 : 0;
     }
 
     public OfflinePushResult ToResult(string packageId, int pendingChangeCount) => new()
