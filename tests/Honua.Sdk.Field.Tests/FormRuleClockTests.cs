@@ -77,6 +77,39 @@ public sealed class FormRuleClockTests
     public void Comparison_UsesTheMomentNotTheText(string expression, bool expected)
         => Assert.Equal(expected, Evaluate(expression, LateEveningInHawaii));
 
+    public static TheoryData<object, ComparisonOperator, object, bool> DateRules => new()
+    {
+        { new DateOnly(2026, 3, 10), ComparisonOperator.GreaterThan, "2026-03-09", true },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.GreaterThan, "2026-03-10", false },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.LessThan, new DateOnly(2026, 3, 11), true },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.LessThan, "2026-03-09", false },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.Equals, "2026-03-10T00:00:00", true },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.NotEquals, "2026-03-10T00:00:00", false },
+        { new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.Zero), ComparisonOperator.LessThan, "2026-03-10T00:00:00", true },
+        { new DateTimeOffset(2026, 3, 10, 11, 0, 0, TimeSpan.Zero), ComparisonOperator.GreaterThan, "2026-03-10T00:00:00", true },
+        { new TimeOnly(9, 0), ComparisonOperator.LessThan, "17:00", true },
+        { 12.5, ComparisonOperator.GreaterThan, 3, true },
+        { "9.5", ComparisonOperator.LessThan, "10", true },
+        { "koa", ComparisonOperator.GreaterThan, "2026-03-10", false },
+    };
+
+    [Theory]
+    [MemberData(nameof(DateRules))]
+    public void VisibilityRule_ComparesDates(object answer, ComparisonOperator comparison, object matchValue, bool isVisible)
+    {
+        var form = FormOf(new FormField
+        {
+            FieldId = "follow_up",
+            Label = "Follow up",
+            Required = true,
+            VisibilityRule = new FieldVisibilityRule { DependsOnFieldId = "answer", Operator = comparison, MatchValue = matchValue },
+        });
+        var record = Record(("answer", answer));
+
+        Assert.Equal(isVisible, !FormValidator.Validate(form, record, LateEveningInHawaii).IsValid);
+        Assert.Equal(isVisible, !FormValidator.Validate(form, Reload(record), LateEveningInHawaii).IsValid);
+    }
+
     [Fact]
     public void WholeDays_AreNotShiftedByDaylightSaving()
     {

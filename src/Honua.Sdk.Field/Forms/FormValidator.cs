@@ -103,7 +103,7 @@ public static class FormValidator
         // A boolean relevance expression, when present, supersedes the single-comparison rule.
         if (string.IsNullOrWhiteSpace(field.RelevanceExpression))
         {
-            return field.VisibilityRule is null || Matches(field.VisibilityRule, rules.Values);
+            return field.VisibilityRule is null || Matches(field.VisibilityRule, rules);
         }
 
         var relevance = rules.Evaluate(field.RelevanceExpression);
@@ -116,21 +116,22 @@ public static class FormValidator
         return EvaluationScope.ToBoolean(relevance.Value);
     }
 
-    private static bool Matches(FieldVisibilityRule rule, IReadOnlyDictionary<string, object?> values)
+    private static bool Matches(FieldVisibilityRule rule, RuleScope rules)
     {
-        if (!values.TryGetValue(rule.DependsOnFieldId, out var actual))
+        if (!rules.Values.TryGetValue(rule.DependsOnFieldId, out var actual))
         {
             return false;
         }
 
         var expected = rule.MatchValue;
+        var dateOrder = DateOrTimeOrder.Compare(actual, expected, rules.Options.EffectiveTimeZone);
 
         return rule.Operator switch
         {
-            ComparisonOperator.Equals => AreEqual(actual, expected),
-            ComparisonOperator.NotEquals => !AreEqual(actual, expected),
-            ComparisonOperator.GreaterThan => FieldValue.TryToNumber(actual, out var a) && FieldValue.TryToNumber(expected, out var b) && a > b,
-            ComparisonOperator.LessThan => FieldValue.TryToNumber(actual, out var c) && FieldValue.TryToNumber(expected, out var d) && c < d,
+            ComparisonOperator.Equals => dateOrder is 0 || AreEqual(actual, expected),
+            ComparisonOperator.NotEquals => dateOrder is not 0 && !AreEqual(actual, expected),
+            ComparisonOperator.GreaterThan => dateOrder > 0 || (FieldValue.TryToNumber(actual, out var a) && FieldValue.TryToNumber(expected, out var b) && a > b),
+            ComparisonOperator.LessThan => dateOrder < 0 || (FieldValue.TryToNumber(actual, out var c) && FieldValue.TryToNumber(expected, out var d) && c < d),
             ComparisonOperator.Contains => FieldValue.Text(actual).Contains(FieldValue.Text(expected), StringComparison.OrdinalIgnoreCase),
             _ => true,
         };
@@ -305,7 +306,7 @@ public static class FormValidator
         }
     }
 
-    private readonly record struct RuleScope(IReadOnlyDictionary<string, object?> Values, ExpressionEvaluationOptions Options)
+    private readonly record struct RuleScope(Dictionary<string, object?> Values, ExpressionEvaluationOptions Options)
     {
         public ExpressionResult Evaluate(string expression)
             => ExpressionEvaluator.EvaluateDetailed(expression, Values, Options);
