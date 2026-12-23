@@ -10,12 +10,12 @@ internal static class WfsResourceId
 {
     public static string RemoveTypePrefix(string id, string? typeName)
     {
-        if (string.IsNullOrEmpty(typeName))
+        if (typeName?.Trim() is not { Length: > 0 } name)
         {
             return id;
         }
 
-        string[] prefixes = [$"{typeName.Replace(':', '.')}.", $"{typeName.Split(':')[^1]}."];
+        string[] prefixes = [$"{name.Replace(':', '.')}.", $"{name.Split(':')[^1]}."];
         var prefix = prefixes.FirstOrDefault(candidate => id.StartsWith(candidate, StringComparison.Ordinal));
         return prefix is null ? id : id[prefix.Length..];
     }

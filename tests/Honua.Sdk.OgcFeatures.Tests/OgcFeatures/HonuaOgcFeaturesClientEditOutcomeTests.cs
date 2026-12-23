@@ -158,6 +158,20 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
     }
 
     [Fact]
+    public async Task ErrorThatIsNoCancellation_IsNotHiddenByOne()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var client = EditClient(_ =>
+        {
+            cancellation.Cancel();
+            throw new InvalidOperationException("The handler is broken.");
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, DeleteIds = ["a"] }, cancellation.Token));
+    }
+
+    [Fact]
     public async Task CallerCancelsBeforeTheFirstEdit_NothingIsSent()
     {
         var client = EditClient(_ => throw new InvalidOperationException("Unexpected request."));

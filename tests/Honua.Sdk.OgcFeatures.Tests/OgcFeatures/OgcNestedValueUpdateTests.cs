@@ -40,7 +40,7 @@ public sealed class OgcNestedValueUpdateTests
     {
         var server = new MergingServer(stored);
 
-        await UpdateAsync(server, server.Properties.ContainsKey("Details") ? "Details" : "details", """{"a":{"b":1}}""");
+        await UpdateAsync(server, "details", """{"a":{"b":1}}""");
 
         AssertJson("""{"a":{"b":1}}""", server.Properties.Single().Value!);
     }
@@ -160,12 +160,12 @@ public sealed class OgcNestedValueUpdateTests
     private static void AssertJson(string expected, JsonNode actual)
         => Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), actual), actual.ToJsonString());
 
-    // Applies RFC 7396 merge patches and refuses a patch for an older version, as an OGC API Features server does.
+    // Applies RFC 7396 merge patches, matches property names in any case and refuses a patch for an older version.
     private sealed class MergingServer(string properties)
     {
         private int _version;
 
-        public JsonObject Properties { get; private set; } = JsonNode.Parse(properties)!.AsObject();
+        public JsonObject Properties { get; private set; } = Parse(properties);
 
         public List<string> Requests { get; } = [];
 
@@ -175,7 +175,7 @@ public sealed class OgcNestedValueUpdateTests
 
         public void Store(string properties)
         {
-            Properties = JsonNode.Parse(properties)!.AsObject();
+            Properties = Parse(properties);
             _version++;
         }
 
@@ -196,6 +196,9 @@ public sealed class OgcNestedValueUpdateTests
             Store(Merge(Properties, patch).ToJsonString());
             return TestHelpers.CreateNoContentResponse();
         }
+
+        private static JsonObject Parse(string json)
+            => JsonNode.Parse(json, new JsonNodeOptions { PropertyNameCaseInsensitive = true })!.AsObject();
 
         private EntityTagHeaderValue Version => new($"\"{_version}\"");
 

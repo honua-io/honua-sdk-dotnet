@@ -105,6 +105,22 @@ public sealed partial class OfflineSyncEngineTests
                 : ApplyEditsAsync(request, cancellationToken);
     }
 
+    [Theory]
+    [InlineData("request")]
+    [InlineData("feature")]
+    [InlineData("geometry")]
+    public async Task PushAsync_UpdateThatTheClientRefusesToSend_IsNotRetried(string parameterName)
+    {
+        var journal = new RecordingUploadJournal(CreateOperation(OfflineEditOperationKind.Update));
+        var client = new FakeEditClient { ApplyError = new ArgumentException("The value is not valid.", parameterName) };
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
+
+        var result = await engine.PushAsync("field-area-1");
+
+        Assert.Equal(1, result.FatalFailures);
+        Assert.Empty(journal.RetryCheckpoints);
+    }
+
     [Fact]
     public async Task PushAsync_UnkeyedUpdate_RequiresMatchingResultType()
     {

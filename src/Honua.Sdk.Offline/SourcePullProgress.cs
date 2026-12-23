@@ -36,7 +36,7 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
             throw Incomplete("the source returned a page that contains only features it already returned");
         }
 
-        if (page.HasMoreResults && ProvesNothing(page) && _lastPage is { } previous && HasSameFeatures(page, previous))
+        if (page.HasMoreResults && ProvesNothing(page) && _lastPage is { } previous && Repeats(page, previous))
         {
             throw Incomplete("the source returned the same page twice, without identifiers or a total that show progress, so it may ignore the requested offset");
         }
@@ -95,9 +95,12 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
             page.Features.Count > 0 &&
             page.Features.All(feature => FeatureIdentity.Of(source, feature, page.ObjectIdFieldName).Count == 0);
 
-    private static bool HasSameFeatures(FeatureQueryResult page, FeatureQueryResult other)
-        => page.Features.Count == other.Features.Count &&
-            page.Features.Zip(other.Features).All(pair => HasSameContent(pair.First, pair.Second));
+    private bool Repeats(FeatureQueryResult page, FeatureQueryResult previous)
+        => (page.Features.Count == previous.Features.Count || IsCutShortByTheLimit(page, previous)) &&
+            page.Features.Zip(previous.Features).All(pair => HasSameContent(pair.First, pair.Second));
+
+    private bool IsCutShortByTheLimit(FeatureQueryResult page, FeatureQueryResult previous)
+        => page.Features.Count < previous.Features.Count && _distinctRows + page.Features.Count >= source.MaxFeatureCount;
 
     private static bool HasSameContent(FeatureRecord feature, FeatureRecord other)
         => feature.Attributes.Count == other.Attributes.Count &&

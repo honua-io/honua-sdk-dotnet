@@ -45,7 +45,7 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
             _answered++;
             return result;
         }
-        catch (Exception ex) when (cancellationToken.IsCancellationRequested || CanReport(ex))
+        catch (Exception ex) when (CanReport(ex) || (cancellationToken.IsCancellationRequested && LostAfterSending(ex)))
         {
             if (cancellationToken.IsCancellationRequested)
             {

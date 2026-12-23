@@ -224,7 +224,7 @@ public sealed partial class OfflineSyncEngine
         }
         catch (ArgumentException ex)
         {
-            return request.Adds.Count == 0 && ex.ParamName is "request" or "feature"
+            return request.Adds.Count == 0 && ex.ParamName is "request" or "feature" or "geometry"
                 ? UploadEvaluation.Fatal(ex.Message)
                 : IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }

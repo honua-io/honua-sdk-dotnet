@@ -254,7 +254,7 @@ public sealed class WfsTransactionTests
 
         var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
         {
-            Source = new FeatureSource { TypeName = "topp:parcels" },
+            Source = new FeatureSource { TypeName = " topp:parcels " },
             RollbackOnFailure = false,
             Updates =
             [

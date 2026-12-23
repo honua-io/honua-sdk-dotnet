@@ -139,6 +139,7 @@ public sealed partial class OfflineSyncEngineTests
     [Theory]
     [InlineData(null)]
     [InlineData(1000)]
+    [InlineData(3)]
     public async Task PullAsync_SourceRepeatsAPageAndProvesNothing_StopsAtTheFirstRepeat(int? maxFeatureCount)
     {
         var store = new FakeOfflineStore();
