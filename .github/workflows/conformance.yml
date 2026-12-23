@@ -62,9 +62,9 @@ jobs:
       fixture-version: ${{ steps.resolve-pins.outputs.fixture-version }}
       fixture-package-published: ${{ steps.resolve-pins.outputs.fixture-package-published }}
       pinned-server-image: ${{ steps.resolve-pins.outputs.pinned-server-image }}
-      server-image: ${{ steps.resolve-pins.outputs.server-image }}
+      server-image: ${{ steps.start-server.outputs.server-image || steps.resolve-pins.outputs.server-image }}
       pinned-server-seed-ref: ${{ steps.resolve-pins.outputs.pinned-server-seed-ref }}
-      server-seed-ref: ${{ steps.resolve-pins.outputs.server-seed-ref }}
+      server-seed-ref: ${{ steps.start-server.outputs.seed-ref || steps.resolve-pins.outputs.server-seed-ref }}
       # Contract surfaces: only these can express real drift.
       schema-outcome: ${{ steps.schema.outcome }}
       live-outcome: ${{ steps.live.outcome }}

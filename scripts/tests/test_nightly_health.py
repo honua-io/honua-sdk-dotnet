@@ -135,6 +135,12 @@ class NightlyWorkflowTests(unittest.TestCase):
         self.assertEqual(f"{self.NIGHTLY['jobs']['pinned']['name']} / Contract Conformance (pinned)",
                          nightly_health.PINNED_JOB)
 
+    def test_the_evidence_names_the_server_that_ran(self) -> None:
+        outputs = self.CONFORMANCE["jobs"]["conformance"]["outputs"]
+        for output, started in (("server-image", "server-image"), ("server-seed-ref", "seed-ref")):
+            with self.subTest(output):
+                self.assertIn(f"steps.start-server.outputs.{started} ||", outputs[output])
+
     def test_the_report_always_runs_and_changes_the_issue_only_for_trunk(self) -> None:
         report = self.NIGHTLY["jobs"]["report"]
         self.assertEqual("${{ always() }}", report["if"])
