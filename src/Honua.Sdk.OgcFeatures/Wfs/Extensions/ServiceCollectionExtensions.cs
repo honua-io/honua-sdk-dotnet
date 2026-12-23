@@ -27,8 +27,12 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaWfsClientOptions.ValidateBaseAddress(o.BaseAddress);
-        HonuaWfsClientOptions.ValidateTimeout(o.Timeout); });
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o =>
+        {
+            HonuaWfsClientOptions.ValidateBaseAddress(o.BaseAddress);
+            HonuaWfsClientOptions.ValidateTimeout(o.Timeout);
+            HonuaWfsClientOptions.ValidateSizeLimits(o);
+        });
         HonuaOptionsRegistration.RegisterOrigin<HonuaWfsClientOptions>(services, nameof(IHonuaWfsClient));
         var httpBuilder = services.AddHttpClient<HonuaWfsClient>((sp, client) =>
         {

@@ -25,6 +25,9 @@ public sealed class HonuaGrpcTelemetryInterceptorTests
         Marshallers.StringMarshaller,
         Marshallers.StringMarshaller);
 
+    // Listeners hear the whole process, and other test classes run at the same time. This value follows only the calls of this test.
+    private readonly AsyncLocal<bool> _isCallOfThisTest = new();
+
     [Fact]
     public async Task AsyncUnaryCall_Success_EmitsSpanAndDurationMetric()
     {
@@ -147,17 +150,40 @@ public sealed class HonuaGrpcTelemetryInterceptorTests
         using ActivityListener activityListener = CreateActivityListener(stopped);
         using MeterListener meterListener = CreateMeterListener([], errors);
 
-        ClientInterceptorContext<string, string> context = new(UnaryMethod, "localhost", new CallOptions());
-        Assert.Throws<ObjectDisposedException>(() =>
-            HonuaGrpcTelemetryInterceptor.Instance.AsyncUnaryCall(
-                "req",
-                context,
-                (_, _) => throw new ObjectDisposedException("GrpcChannel")));
+        FailBeforeSending();
 
         Activity span = Assert.Single(stopped, a => a.OperationName == "honua.grpc /geospatial.v1.FeatureService/QueryFeatures");
         Assert.Equal(ActivityStatusCode.Error, span.Status);
         Assert.Equal(nameof(ObjectDisposedException), span.GetTagItem("error.type"));
         Assert.Contains(nameof(ObjectDisposedException), errors);
+    }
+
+    [Fact]
+    public async Task Listeners_RecordOnlyTheCallsOfTheirOwnTest()
+    {
+        List<Activity> stopped = [];
+        List<string> errors = [];
+        using ActivityListener activityListener = CreateActivityListener(stopped);
+        using MeterListener meterListener = CreateMeterListener([], errors);
+
+        Task callOfAnotherTest;
+        using (ExecutionContext.SuppressFlow())
+        {
+            callOfAnotherTest = Task.Run(FailBeforeSending);
+        }
+
+        await callOfAnotherTest;
+        FailBeforeSending();
+
+        Assert.Single(stopped);
+        Assert.Single(errors);
+    }
+
+    private static void FailBeforeSending()
+    {
+        ClientInterceptorContext<string, string> context = new(UnaryMethod, "localhost", new CallOptions());
+        Assert.Throws<ObjectDisposedException>(() => HonuaGrpcTelemetryInterceptor.Instance.AsyncUnaryCall(
+            "req", context, (_, _) => throw new ObjectDisposedException("GrpcChannel")));
     }
 
     [Fact]
@@ -197,20 +223,28 @@ public sealed class HonuaGrpcTelemetryInterceptorTests
         Assert.Equal("done", await unaryCall.ResponseAsync);
     }
 
-    private static ActivityListener CreateActivityListener(List<Activity> activities)
+    private ActivityListener CreateActivityListener(List<Activity> activities)
     {
+        _isCallOfThisTest.Value = true;
         ActivityListener listener = new()
         {
             ShouldListenTo = source => source.Name == HonuaTelemetry.SourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activities.Add,
+            ActivityStopped = activity =>
+            {
+                if (_isCallOfThisTest.Value)
+                {
+                    activities.Add(activity);
+                }
+            },
         };
         ActivitySource.AddActivityListener(listener);
         return listener;
     }
 
-    private static MeterListener CreateMeterListener(List<double> durations, List<string> errors)
+    private MeterListener CreateMeterListener(List<double> durations, List<string> errors)
     {
+        _isCallOfThisTest.Value = true;
         MeterListener listener = new()
         {
             InstrumentPublished = (instrument, meterListener) =>
@@ -223,14 +257,14 @@ public sealed class HonuaGrpcTelemetryInterceptorTests
         };
         listener.SetMeasurementEventCallback<double>((inst, value, tags, _) =>
         {
-            if (inst.Name == HonuaTelemetry.RequestDurationMetricName && HasTag(tags, "honua.sdk.protocol", "grpc"))
+            if (_isCallOfThisTest.Value && inst.Name == HonuaTelemetry.RequestDurationMetricName && HasTag(tags, "honua.sdk.protocol", "grpc"))
             {
                 durations.Add(value);
             }
         });
         listener.SetMeasurementEventCallback<long>((inst, _, tags, _) =>
         {
-            if (inst.Name == HonuaTelemetry.RequestErrorsMetricName && HasTag(tags, "honua.sdk.protocol", "grpc"))
+            if (_isCallOfThisTest.Value && inst.Name == HonuaTelemetry.RequestErrorsMetricName && HasTag(tags, "honua.sdk.protocol", "grpc"))
             {
                 foreach (KeyValuePair<string, object?> tag in tags)
                 {

@@ -67,10 +67,16 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
 
             var json = ToJson(result);
             _policy.EnforceResponseBudget(_spec.Name, json);
-            return _policy.FindLoweredLimit(requested) is { } appliedLimit
+            return !IsFailure(json) && _policy.FindLoweredLimit(requested) is { } appliedLimit
                 ? HonuaAppliedLimitNote.AddTo(json, appliedLimit)
                 : result;
         }
+
+        // A failed call has no rows, so a lowered limit cut nothing.
+        private static bool IsFailure(JsonElement result)
+            => result.ValueKind == JsonValueKind.Object
+                && result.TryGetProperty("isError", out var isError)
+                && isError.ValueKind == JsonValueKind.True;
 
         private JsonElement ToJson(object result)
             => result is JsonElement json

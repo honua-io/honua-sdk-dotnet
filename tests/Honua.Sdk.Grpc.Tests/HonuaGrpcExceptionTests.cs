@@ -8,6 +8,21 @@ namespace Honua.Sdk.Grpc.Tests;
 
 public sealed class HonuaGrpcExceptionTests
 {
+    [Theory]
+    [InlineData(StatusCode.Internal)]
+    [InlineData(StatusCode.Unknown)]
+    public void ServerFailureStatus_IsClassedLikeAnHttp500(StatusCode status)
+    {
+        using var response = new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError);
+        var http = HonuaFailureReceiptFactory.FromHttpResponse(response, body: null);
+
+        var receipt = new HonuaGrpcException(status, "failed").FailureReceipt!;
+
+        Assert.Equal(http.Kind, receipt.Kind);
+        Assert.Equal(http.Code, receipt.Code);
+        Assert.Equal(http.Retryable, receipt.Retryable);
+    }
+
     [Fact]
     public void Default_Ctor_HasUnknownStatus()
     {

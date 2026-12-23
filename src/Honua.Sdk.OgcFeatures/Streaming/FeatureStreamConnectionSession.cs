@@ -42,8 +42,8 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
             _lastSequenceNumber = connection.LastSequenceNumber.Value;
         }
 
-        _heartbeats = new FeatureStreamHeartbeatRequests(options.HeartbeatTimeout);
-        _liveness = new FeatureStreamLivenessMonitor(options.HeartbeatTimeout);
+        _heartbeats = new FeatureStreamHeartbeatRequests(options.HeartbeatTimeout, options.Clock);
+        _liveness = new FeatureStreamLivenessMonitor(options.HeartbeatTimeout, options.Clock);
         _receiveLoopTask = Task.Run(() => RunReceiveLoopAsync(_cts.Token));
     }
 
@@ -156,9 +156,9 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(_options.HeartbeatTimeout);
-            using var reg = timeoutCts.Token.Register(() => waiter.TrySetCanceled(timeoutCts.Token));
+            using var timeLimit = new CancellationTokenSource(_options.HeartbeatTimeout, _options.Clock);
+            using var limits = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeLimit.Token);
+            using var reg = limits.Token.Register(() => waiter.TrySetCanceled(limits.Token));
             await waiter.Task.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

@@ -36,6 +36,8 @@ public sealed class HonuaFeatureStreamClientOptions : Honua.Sdk.Abstractions.Hon
     /// <summary>Maximum time to wait for a server heartbeat acknowledgment.</summary>
     public TimeSpan HeartbeatTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
+
     internal static void Validate(HonuaFeatureStreamClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);

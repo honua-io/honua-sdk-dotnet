@@ -90,7 +90,9 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         CancellationToken cancellationToken = default)
     {
         var parameters = PrintingRequestHelpers.BuildExportFormParameters(request, responseFormat: "json");
-        var body = await PostFormJsonAsync($"{_taskBasePath}/execute", parameters, cancellationToken).ConfigureAwait(false);
+        using var requestMessage = CreateFormPost($"{_taskBasePath}/execute", parameters);
+        requestMessage.MarkRead();
+        var body = await SendForJsonAsync(requestMessage, cancellationToken).ConfigureAwait(false);
         var wire = GeoServicesHttp.Json.Read(
             body,
             PrintingJsonContext.Default.PrintExecuteWireResponse,
@@ -111,11 +113,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         var maxBytes = ResolveMaxBytes(request.MaxResponseBytes);
         var parameters = PrintingRequestHelpers.BuildExportFormParameters(request, responseFormat: null);
 
-        using var content = new FormUrlEncodedContent(parameters);
-        using var requestMessage = new HttpRequestMessage(HttpMethod.Post, GeoServicesHttp.CreateRequestUri($"{_taskBasePath}/execute"))
-        {
-            Content = content,
-        };
+        using var requestMessage = CreateFormPost($"{_taskBasePath}/execute", parameters);
         requestMessage.MarkRead();
         return await SendForBinaryFileAsync(requestMessage, maxBytes, cancellationToken).ConfigureAwait(false);
     }
@@ -126,7 +124,8 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         CancellationToken cancellationToken = default)
     {
         var parameters = PrintingRequestHelpers.BuildExportFormParameters(request, responseFormat: null);
-        var body = await PostFormJsonAsync($"{_taskBasePath}/submitJob", parameters, cancellationToken).ConfigureAwait(false);
+        using var requestMessage = CreateFormPost($"{_taskBasePath}/submitJob", parameters);
+        var body = await SendForJsonAsync(requestMessage, cancellationToken).ConfigureAwait(false);
         return GeoServicesHttp.WriteJson.Read(
             body,
             PrintingJsonContext.Default.PrintJobSubmission,
@@ -239,24 +238,14 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
     private async Task<string> GetJsonStringAsync(string path, CancellationToken cancellationToken)
     {
         using var requestMessage = new HttpRequestMessage(HttpMethod.Get, GeoServicesHttp.CreateRequestUri(path));
-        using var response = await _http.SendOrFailAsync(requestMessage, cancellationToken).ConfigureAwait(false);
-        var body = await GeoServicesHttp
-            .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
-            .ConfigureAwait(false);
-        GeoServicesHttp.EnsureSuccess(response, body);
-        return body;
+        return await SendForJsonAsync(requestMessage, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string> PostFormJsonAsync(
-        string path,
-        IEnumerable<KeyValuePair<string, string>> parameters,
-        CancellationToken cancellationToken)
+    private static HttpRequestMessage CreateFormPost(string path, IEnumerable<KeyValuePair<string, string>> parameters) =>
+        new(HttpMethod.Post, GeoServicesHttp.CreateRequestUri(path)) { Content = new FormUrlEncodedContent(parameters) };
+
+    private async Task<string> SendForJsonAsync(HttpRequestMessage requestMessage, CancellationToken cancellationToken)
     {
-        using var content = new FormUrlEncodedContent(parameters);
-        using var requestMessage = new HttpRequestMessage(HttpMethod.Post, GeoServicesHttp.CreateRequestUri(path))
-        {
-            Content = content,
-        };
         using var response = await _http.SendOrFailAsync(requestMessage, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp
             .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)

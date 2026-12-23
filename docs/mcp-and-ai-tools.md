@@ -107,7 +107,8 @@ To expose a single selected tool rather than every tool on the server, call
 Each function's `AdditionalProperties` hold the server's `readOnlyHint` and `destructiveHint`, so the
 host can show them before a call. Only a tool with `readOnlyHint: true` counts as a read; a tool without
 hints counts as a write. A write tool runs only when the policy allows it and the approval handler says
-yes. Any other call raises `HonuaAgentSafetyViolation` and sends nothing to the server.
+yes. The handler sees every argument; the value of a credential shows as `[REDACTED]`. Any other call
+raises `HonuaAgentSafetyViolation` and sends nothing to the server.
 
 ```csharp
 using Honua.Sdk.AI.Safety;

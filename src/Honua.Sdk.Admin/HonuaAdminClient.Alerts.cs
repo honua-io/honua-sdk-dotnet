@@ -101,12 +101,10 @@ public sealed partial class HonuaAdminClient
     public async Task<AlertRuleTestResponse> TestAlertRuleAsync(AlertRuleTestRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var data = await PostAsync<AlertRuleTestResponse>(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/alerts/rules/test",
-            request,
-            HonuaAdminJsonContext.Default.AlertRuleTestRequest,
-            HonuaAdminJsonContext.Default.ApiResponseAlertRuleTestResponse,
-            cancellationToken).ConfigureAwait(false);
+            JsonContent.Create(request, HonuaAdminJsonContext.Default.AlertRuleTestRequest));
+        var data = await SendEnvelopeAsync(post, HonuaAdminJsonContext.Default.ApiResponseAlertRuleTestResponse, cancellationToken).ConfigureAwait(false);
         return data ?? throw new HonuaAdminOperationException("Server returned null alert rule test result.", "TestAlertRule");
     }
 

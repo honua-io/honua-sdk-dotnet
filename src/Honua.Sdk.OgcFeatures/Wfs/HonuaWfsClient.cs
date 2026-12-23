@@ -14,6 +14,8 @@ using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Wfs;
 
@@ -51,11 +53,22 @@ public sealed partial class HonuaWfsClient :
     };
 
     private readonly HonuaRestTransport _rest;
+    private readonly long _maxResponseBytes;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaWfsClient"/> class.</summary>
     public HonuaWfsClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaWfsClientOptions()))
     {
+    }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaWfsClient(HttpClient httpClient, IOptions<HonuaWfsClientOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        HonuaWfsClientOptions.ValidateSizeLimits(options.Value);
         _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
+        _maxResponseBytes = options.Value.MaxResponseBytes;
     }
 
     /// <inheritdoc />
@@ -98,7 +111,8 @@ public sealed partial class HonuaWfsClient :
         var url = BuildGetFeatureUrl(request, DefaultGeoJsonHandler.MediaType);
         using var response = await _rest.GetAsync(url, cancellationToken).ConfigureAwait(false);
 
-        using var stream = await EnsureGetFeatureSuccessAndGetStreamAsync(response, DefaultGeoJsonHandler.MediaType, cancellationToken).ConfigureAwait(false);
+        using var page = await EnsureGetFeatureSuccessAndGetStreamAsync(response, DefaultGeoJsonHandler.MediaType, cancellationToken).ConfigureAwait(false);
+        using var stream = await BufferPageAsync(response, page, cancellationToken).ConfigureAwait(false);
         var result = await DefaultGeoJsonHandler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
         result.StartIndex = request.StartIndex ?? 0;
         result.Crs ??= StatedCrs.FromUnnamedGeoJson(request.SrsName);
@@ -120,6 +134,12 @@ public sealed partial class HonuaWfsClient :
         try
         {
             Stream stream = await EnsureGetFeatureSuccessAndGetStreamAsync(response, handler.MediaType, cancellationToken).ConfigureAwait(false);
+
+            if (handler is VectorPayloadFeatureSetHandler or GeoJsonFeatureCollectionHandler)
+            {
+                await using var page = stream.ConfigureAwait(false);
+                stream = await BufferPageAsync(response, stream, cancellationToken).ConfigureAwait(false);
+            }
 
             if (handler.OwnsResponseStream)
             {

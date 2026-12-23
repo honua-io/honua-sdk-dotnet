@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -20,13 +22,24 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
 {
     private const string BasePath = "/ogc/processes";
     private readonly HonuaRestTransport _rest;
+    private readonly long _maxRawResultBytes;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaProcessesClient"/> class.
     /// </summary>
     public HonuaProcessesClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaProcessesClientOptions()))
     {
+    }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaProcessesClient(HttpClient httpClient, IOptions<HonuaProcessesClientOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        HonuaProcessesClientOptions.ValidateSizeLimits(options.Value);
         _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
+        _maxRawResultBytes = options.Value.MaxRawResultBytes;
     }
 
     /// <inheritdoc />

@@ -31,10 +31,6 @@ public sealed class HonuaFeatureServerClientOptions
     /// <summary>The service type segment appended after the service id. Defaults to <see cref="GeoServicesServiceType.FeatureServer"/>.</summary>
     public GeoServicesServiceType ServiceType { get; set; } = GeoServicesServiceType.FeatureServer;
 
-    /// <summary>
-    /// Maximum number of bytes read from a JSON or error response body. A larger body fails with
-    /// <see cref="Exceptions.HonuaFeatureServerResponseTooLargeException"/> without being fully buffered.
-    /// Defaults to <see cref="DefaultMaxResponseBytes"/>.
-    /// </summary>
+    /// <summary>Largest JSON, error or vector feature body, in bytes, that the client reads before it throws <see cref="Exceptions.HonuaFeatureServerResponseTooLargeException"/>. Defaults to 64 MiB.</summary>
     public long MaxResponseBytes { get; set; } = DefaultMaxResponseBytes;
 }

@@ -30,7 +30,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         // ResponseHeadersRead: HttpClient must not buffer the body before the bounded read below.
         using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
     }
@@ -93,7 +93,7 @@ public sealed partial class HonuaFeatureServerClient
     private async Task<string> SendForStringAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
     }

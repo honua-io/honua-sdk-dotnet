@@ -10,6 +10,9 @@ namespace Honua.Sdk.GeoServices.FeatureServer;
 /// </summary>
 public interface IHonuaFeatureServerClient
 {
+    /// <summary>Largest page of vector features that is read into memory, in bytes. The default is 64 MiB.</summary>
+    long MaxResponseBytes => HonuaFeatureServerClientOptions.DefaultMaxResponseBytes;
+
     /// <summary>
     /// Gets service-level metadata for a FeatureServer service.
     /// </summary>

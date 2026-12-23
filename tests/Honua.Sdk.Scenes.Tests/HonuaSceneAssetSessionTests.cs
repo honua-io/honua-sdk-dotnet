@@ -223,6 +223,122 @@ public sealed class HonuaSceneAssetSessionTests
         Assert.DoesNotContain(SecretToken, Assert.Single(ex.FieldErrors).Message ?? string.Empty, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""{"detail":"The session quota is used up.","token":"SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","token" : "SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET/1.","token":"SECRET\/1"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET%2f1.","token":"SECRET/1"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","token":["SECRET"]}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","to\u006ben":"SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up.","token":"other","passphrase":"SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up.","accessToken":"SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up.","token":"other","href":"https://tiles.example.test/a#access_token=SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up. See https://tiles.example.test/a?sig=SECRET for more."}""")]
+    [InlineData("""{"detail":"The session quota is used up for Bearer SECRET."}""")]
+    [InlineData("""{"detail":"The session quota is used up for 'Bearer SECRET'."}""")]
+    [InlineData("""{"detail":"The session quota is used up (Authorization:Bearer SECRET)."}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","token":"Bearer SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","cookie":"sid=SECRET; path=/"}""")]
+    [InlineData("""{"error":{"message":"The session quota is used up for SECRET.","session":{"key":"SECRET"}}}""")]
+    [InlineData("""{"title":"The session quota is used up","errors":[{"message":"No more for SECRET","value":"SECRET"}]}""")]
+    [InlineData("""{"title":"The session quota is used up","detail":{"note":"SECRET"}}""")]
+    public async Task RefusedSession_KeepsOnlyTheServersReason(string refusal)
+    {
+        var failure = await RefusalOfSessionAsync(refusal);
+
+        Assert.StartsWith("The session quota is used up", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("The session quota is used up", failure.ResponseBody, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecretToken, $"{failure}{failure.ResponseBody}", StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"detail":"SECRET was refused.","token":"SECRET""")]
+    [InlineData("""{"accessToken":"SECRET"}""")]
+    [InlineData("""[{"detail":"SECRET was refused."}]""")]
+    [InlineData("""{"detail":"\ud800","token":"SECRET"}""")]
+    [InlineData("SECRET was refused.")]
+    public async Task RefusedSession_WithoutAReadableReason_IsHiddenWhole(string refusal)
+    {
+        var failure = await RefusalOfSessionAsync(refusal);
+
+        Assert.Equal("[redacted]", failure.ResponseBody);
+        Assert.DoesNotContain(SecretToken, failure.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefusedSession_TokenThatStartsWithAnother_IsRemovedWhole()
+    {
+        var failure = await RefusalOfSessionAsync("""{"detail":"No session for abcd-second-part.","token":"abcd","next":{"token":"abcd-second-part"}}""");
+
+        Assert.Equal("No session for [redacted].", failure.Message);
+    }
+
+    [Fact]
+    public async Task RefusedSession_ShortValue_DoesNotDamageTheReason()
+    {
+        var failure = await RefusalOfSessionAsync("""{"detail":"Not allowed.","realm":"a","limit":3}""");
+
+        Assert.Equal("Not allowed.", failure.Message);
+    }
+
+    [Fact]
+    public async Task RefusedSession_NeverReportsACommit()
+    {
+        Func<HttpResponseMessage>[] replies =
+        [
+            () => throw new HttpRequestException(HttpRequestError.ResponseEnded, "The response ended prematurely."),
+            () => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+        ];
+
+        foreach (var reply in replies)
+        {
+            var failure = await RefusalOfSessionAsync(reply);
+
+            Assert.False(failure.FailureReceipt.WriteMayHaveCommitted, failure.Message);
+        }
+    }
+
+    [Fact]
+    public async Task RefusedSession_ManyShortTokens_DoNotMakeTheBodyGrow()
+    {
+        var tokens = string.Join(',', "redacted[]".Select(static token => $$"""{"token":"{{token}}"}"""));
+
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"refused","next":[{{tokens}}]}""");
+
+        Assert.InRange(failure.ResponseBody!.Length, 1, 100);
+    }
+
+    [Fact]
+    public async Task RefusedSession_LongerThanAnyExplanation_IsHiddenWithoutReadingIt()
+    {
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"{{new string('?', 20_000)}}"}""");
+
+        Assert.Equal("[redacted]", failure.ResponseBody);
+    }
+
+    [Theory]
+    [InlineData("no session for a/b")]
+    [InlineData("no session for a%2Fb")]
+    [InlineData("no session for a%2fb")]
+    public void ScrubSecret_RemovesEverySpellingOfTheSecret(string text)
+        => Assert.Equal("no session for [redacted]", HonuaSceneUriSecurity.ScrubSecret(text, "a/b"));
+
+    private static Task<HonuaHttpException> RefusalOfSessionAsync(string refusal) => RefusalOfSessionAsync(() => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+    {
+        Content = new StringContent(refusal.Replace("SECRET", SecretToken, StringComparison.Ordinal), Encoding.UTF8, "application/json"),
+    });
+
+    private static async Task<HonuaHttpException> RefusalOfSessionAsync(Func<HttpResponseMessage> refuse)
+    {
+        var client = CreateClient(new RecordingHandler((request, _) => Task.FromResult(request.Method == HttpMethod.Get
+            ? JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json"))
+            : refuse())));
+        var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+        using var session = client.CreateAssetSession(resolution, resolution.Endpoints[0]);
+
+        return await Assert.ThrowsAsync<HonuaHttpException>(() => session.EnsureAccessAsync());
+    }
+
     private static RecordingHandler CreateTransportFailureRefreshHandler(MutableTimeProvider time, RefreshTestState state) => new((request, _) =>
     {
         if (request.Method == HttpMethod.Get)

@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Net.Http.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
@@ -16,12 +17,10 @@ public sealed partial class HonuaAdminClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var data = await PostRawAsync(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/import/geoservices/discover",
-            request,
-            HonuaAdminJsonContext.Default.GeoservicesDiscoverRequest,
-            HonuaAdminJsonContext.Default.GeoservicesDiscoverResponse,
-            cancellationToken).ConfigureAwait(false);
+            JsonContent.Create(request, HonuaAdminJsonContext.Default.GeoservicesDiscoverRequest));
+        var data = await SendRawJsonAsync(post, HonuaAdminJsonContext.Default.GeoservicesDiscoverResponse, cancellationToken).ConfigureAwait(false);
 
         return data ?? throw new HonuaAdminOperationException("Server returned null discovery response.", "DiscoverGeoservicesService");
     }

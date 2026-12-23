@@ -90,21 +90,35 @@ public sealed class PublishedFormSubmissionClient
 
     private static SavedSubmissionMetadata ReadSavedEnvelope(string requestJson)
     {
-        using var envelope = JsonDocument.Parse(requestJson);
-        var body = envelope.RootElement;
-        if (body.ValueKind != JsonValueKind.Object
-            || !body.TryGetProperty("formVersion", out var version) || version.ValueKind != JsonValueKind.Number
-            || !version.TryGetInt32(out var formVersion) || formVersion <= 0
-            || !body.TryGetProperty("idempotencyKey", out var key) || key.ValueKind != JsonValueKind.String
-            || string.IsNullOrWhiteSpace(key.GetString()))
+        try
         {
-            throw new JsonException("The saved form submission must specify its form version and idempotency key.");
-        }
+            using var envelope = JsonDocument.Parse(requestJson);
+            var body = envelope.RootElement;
+            var formVersion = body.Property("formVersion").Integer() is > 0 and var version
+                ? version
+                : throw InvalidSubmission("formVersion", "must be a positive integer");
+            if (string.IsNullOrWhiteSpace(body.Text("idempotencyKey")))
+            {
+                throw InvalidSubmission("idempotencyKey", "must be a string that is not empty");
+            }
 
-        return new SavedSubmissionMetadata(
-            formVersion,
-            ReadSentRepeatRowIds(body),
-            ReadSentAttachments(body));
+            return new SavedSubmissionMetadata(formVersion, ReadSentRepeatRowIds(body), ReadSentAttachments(body));
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            throw InvalidSubmission(nameof(PublishedFormSubmission.RequestJson), "is not valid JSON", ex);
+        }
+    }
+
+    private static HonuaHttpException InvalidSubmission(string field, string problem, Exception? cause = null)
+    {
+        var message = $"The saved form submission was not sent: {field} {problem}.";
+        var failure = HonuaHttpFailure.FromClient(HonuaFailureKind.Validation, "invalid_form_submission");
+        return new HonuaHttpException(message, failure with
+        {
+            Receipt = failure.Receipt! with { FieldErrors = [new HonuaFieldFailure { FieldId = field, Path = field, Message = message }] },
+            InnerException = cause,
+        });
     }
 
     private static Dictionary<string, string[]>? ReadSentRepeatRowIds(JsonElement body)

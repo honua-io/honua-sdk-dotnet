@@ -116,12 +116,29 @@ public sealed class OgcFeaturesVectorPayloadTests
         Assert.Equal("No collection named 'parks'.", ex.ProblemDetails?.Detail);
     }
 
+    [Fact]
+    public async Task GetItemsVectorAsync_GenericClient_PageOverItsLimit_IsRefused()
+    {
+        const string page = """{"type":"FeatureCollection","features":[]}""";
+        using var client = new FakeOgcFeaturesClient(new HttpResponseMessage
+        {
+            Content = new StringContent(page, System.Text.Encoding.UTF8, "application/geo+json"),
+        })
+        { MaxResponseBytes = page.Length - 1 };
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsVectorAsync("parks"));
+
+        Assert.Equal("response_too_large", failure.FailureReceipt.Code);
+    }
+
     /// <summary>
     /// Minimal non-<see cref="HonuaOgcFeaturesClient"/> implementation that exercises the
     /// extension method's fallback branch. Only <see cref="GetItemsRawAsync"/> is meaningful.
     /// </summary>
     private sealed class FakeOgcFeaturesClient(HttpResponseMessage rawResponse) : IHonuaOgcFeaturesClient, IDisposable
     {
+        public long MaxResponseBytes { get; init; } = 64L * 1024 * 1024;
+
         public void Dispose() => rawResponse.Dispose();
 
         public Task<HttpResponseMessage> GetItemsRawAsync(

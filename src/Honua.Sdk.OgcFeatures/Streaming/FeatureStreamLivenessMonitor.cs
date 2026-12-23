@@ -1,17 +1,15 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Diagnostics;
-
 namespace Honua.Sdk.OgcFeatures.Streaming;
 
 // Asks a quiet server for a sign of life and reports when none arrives within the timeout.
-internal sealed class FeatureStreamLivenessMonitor(TimeSpan timeout)
+internal sealed class FeatureStreamLivenessMonitor(TimeSpan timeout, TimeProvider clock)
 {
-    private long _lastActivity = Stopwatch.GetTimestamp();
+    private long _lastActivity = clock.GetTimestamp();
     private int _delivering;
 
-    public void DataReceived() => Interlocked.Exchange(ref _lastActivity, Stopwatch.GetTimestamp());
+    public void DataReceived() => Interlocked.Exchange(ref _lastActivity, clock.GetTimestamp());
 
     // Delivery can wait for our own reader, which says nothing about the server.
     public async Task PauseWhileAsync(Func<Task> deliver)
@@ -34,8 +32,8 @@ internal sealed class FeatureStreamLivenessMonitor(TimeSpan timeout)
         var pingedAt = 0L;
         while (true)
         {
-            var activity = Volatile.Read(ref _delivering) == 1 ? Stopwatch.GetTimestamp() : Interlocked.Read(ref _lastActivity);
-            var silence = Stopwatch.GetElapsedTime(activity);
+            var activity = Volatile.Read(ref _delivering) == 1 ? clock.GetTimestamp() : Interlocked.Read(ref _lastActivity);
+            var silence = clock.GetElapsedTime(activity);
             if (silence >= timeout)
             {
                 return;
@@ -48,7 +46,7 @@ internal sealed class FeatureStreamLivenessMonitor(TimeSpan timeout)
             }
 
             var nextCheck = (silence < pingAfter ? pingAfter : timeout) - silence;
-            await Task.Delay(nextCheck + TimeSpan.FromMilliseconds(1), cancellationToken).ConfigureAwait(false);
+            await Task.Delay(nextCheck + TimeSpan.FromMilliseconds(1), clock, cancellationToken).ConfigureAwait(false);
         }
     }
 }

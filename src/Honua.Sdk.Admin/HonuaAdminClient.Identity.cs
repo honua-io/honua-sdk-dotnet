@@ -71,10 +71,10 @@ public sealed partial class HonuaAdminClient
     /// <summary>Tests discovery and connectivity for an OIDC identity provider.</summary>
     public async Task<OidcProviderTestResponse> TestOidcProviderAsync(Guid providerId, CancellationToken cancellationToken = default)
     {
-        var data = await PostAsync<OidcProviderTestResponse>(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/oidc/providers/{providerId:D}/test",
-            HonuaAdminJsonContext.Default.ApiResponseOidcProviderTestResponse,
-            cancellationToken).ConfigureAwait(false);
+            EmptyDocument());
+        var data = await SendEnvelopeAsync(post, HonuaAdminJsonContext.Default.ApiResponseOidcProviderTestResponse, cancellationToken).ConfigureAwait(false);
         return data ?? throw new HonuaAdminOperationException("Server returned null provider test result.", "TestOidcProvider");
     }
 

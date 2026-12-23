@@ -6,6 +6,7 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Console.Share;
 using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.Abstractions.Data;
+using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Admin.Geocoding;
@@ -42,6 +43,7 @@ using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Models;
 using Honua.Sdk.OgcFeatures.Styles;
 using Honua.Sdk.OgcFeatures.Temporal;
+using Honua.Sdk.OgcFeatures.Temporal.Models;
 using Honua.Sdk.OgcFeatures.Tiles;
 using Honua.Sdk.OgcFeatures.Wfs;
 using Honua.Sdk.OgcFeatures.Wms;
@@ -135,6 +137,30 @@ internal static class RestClientCalls
         ["Spec"] = host => host.Client<HonuaSpecClient>().CancelAsync("token", cancellationToken: host.Caller),
         ["VersionManagement"] = host => host.Client<HonuaVersionManagementClient>().DeleteVersionAsync("parcels", "7b0c1b52-6f0e-4d6b-8c35-3b5d5a0c8f11", host.Caller),
         ["Wfs"] = host => host.Client<HonuaWfsClient>().SendRawTransactionAsync("<Transaction/>", cancellationToken: host.Caller),
+    };
+
+    /// <summary>Calls that send a POST and change no data.</summary>
+    public static readonly IReadOnlyDictionary<string, Func<RestClientHost, Task>> PostReads = new Dictionary<string, Func<RestClientHost, Task>>
+    {
+        ["AlertRuleTest"] = host => host.Client<HonuaAdminClient>().TestAlertRuleAsync(
+            new AlertRuleTestRequest { Rule = new AlertRuleRequest { ServiceId = "fleet", RuleName = "north", TriggerType = "enter" } }, host.Caller),
+        ["BatchGeocode"] = host => host.Client<HonuaGeocodingClient>().BatchGeocodeAsync(["1 Main Street"], cancellationToken: host.Caller),
+        ["DeployPlan"] = host => host.Client<HonuaAdminClient>().CreateDeployPlanAsync(
+            new CreateDeployPlanRequest { TargetId = "production", DesiredRevision = "2" }, host.Caller),
+        ["DraftConnectionTest"] = host => host.Client<HonuaAdminClient>().TestDraftConnectionAsync(
+            new CreateSecureConnectionRequest { Name = "gis", Host = "db", DatabaseName = "gis", Username = "reader" }, host.Caller),
+        ["EncryptionValidation"] = host => host.Client<HonuaAdminClient>().ValidateEncryptionAsync(host.Caller),
+        ["ImageExport"] = host => host.Client<HonuaImageServerClient>().ExportImageAsync(
+            new ExportImageRequest { ServiceId = "imagery", BoundingBox = new ImageServerExtent(), Width = 1, Height = 1 }, host.Caller),
+        ["MapExport"] = host => host.Client<HonuaPrintingClient>().ExportMapAsync(
+            new PrintMapRequest { RawMapJson = "{}" }, host.Caller),
+        ["MigrationScan"] = host => host.Client<HonuaAdminClient>().ScanMigrationSourceAsync(new MigrationInventoryScanRequest(), cancellationToken: host.Caller),
+        ["MigrationScanSet"] = host => host.Client<HonuaAdminClient>().ScanMigrationSourceAsync(new MigrationInventoryScanRequest(), "all", cancellationToken: host.Caller),
+        ["OidcProviderTest"] = host => host.Client<HonuaAdminClient>().TestOidcProviderAsync(Guid.Empty, host.Caller),
+        ["RollbackPlan"] = host => host.Client<HonuaTemporalClient>().PlanRollbackAsync(
+            "parcels", 0, new TemporalRollbackPlanRequest { Checkpoint = TemporalCheckpoint.ForGeneration(1) }, host.Caller),
+        ["ServiceDiscovery"] = host => host.Client<HonuaAdminClient>().DiscoverGeoservicesServiceAsync(
+            new GeoservicesDiscoverRequest { ServiceUrl = "https://gis.example.test/rest" }, host.Caller),
     };
 
     public static readonly IReadOnlyDictionary<string, Func<RestClientHost, Task>> Reads =

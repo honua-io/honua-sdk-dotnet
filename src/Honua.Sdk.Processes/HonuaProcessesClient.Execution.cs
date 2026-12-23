@@ -175,7 +175,8 @@ public sealed partial class HonuaProcessesClient
             return new HonuaProcessExecutionResponse(document, default, mediaType, job);
         }
 
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var bytes = await BoundedHttpContentReader
+            .ReadSuccessBytesAsync(response, _maxRawResultBytes, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         return new HonuaProcessExecutionResponse(null, bytes, mediaType, job);
     }

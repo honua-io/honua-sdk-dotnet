@@ -52,6 +52,14 @@ options.Timeout = TimeSpan.FromSeconds(30);      // fail after 30 seconds of sil
 options.TotalTimeout = TimeSpan.FromMinutes(10); // and after 10 minutes in any case
 ```
 
+A client that reads a whole answer into memory limits its size. It fails with the
+`InvalidResponse` kind and the code `response_too_large`, in most clients at 64 MiB. Raise the limit of a download with
+`MaxArtifactBytes` and `MaxEventLength` (Spec), `MaxRawResultBytes` (Processes), or
+`MaxTileBytes` (OGC API Tiles, COG), and of a page of features with `MaxResponseBytes`
+(OGC API Features, WFS) or `FeatureServerMaxResponseBytes` (FeatureServer). A GeoParquet page always stops at 64 MiB. Calls that return a stream have no size limit,
+because your code decides how much to read; only an Admin layer export stops, at its
+download limit.
+
 A spec apply stream that ends before its final event throws, because the apply
 may still be running on the server.
 
@@ -70,7 +78,7 @@ Retries are enabled by default and can be configured via `RetryCount` (range `0`
 
 | Client family | Retried failures |
 |---------------|------------------|
-| gRPC | FeatureService `QueryFeatures` / `QueryFeaturesStream` and ProcessService `ValidatePlan`, `DryRunPlan`, `GetJob`, and `GetJobResult` retry on `Unavailable`, `Internal`. `ApplyEdits` and `ApplyServiceEdits` with an idempotency key retry on `Unavailable` and lost connections |
+| gRPC | FeatureService `QueryFeatures` / `QueryFeaturesStream` and ProcessService `ValidatePlan`, `DryRunPlan`, `GetJob`, and `GetJobResult` retry on `Unavailable`, `Internal`, `Unknown`. `ApplyEdits` and `ApplyServiceEdits` with an idempotency key retry on `Unavailable` and lost connections |
 | Admin, Geocoding, Spec, Processes, WFS, OGC API Features, OGC Records, STAC, Scenes | Safe HTTP methods (`GET`, `HEAD`, `OPTIONS`, `TRACE`) retry on `408`, `429`, all `5xx` responses, transport failures, and timeouts |
 | GeoServices | Transient failures retry for `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT`, `DELETE`, the idempotent `POST` `/query` fallback, and `applyEdits` with an idempotency key |
 
@@ -126,8 +134,10 @@ These types derive from `HonuaHttpException` and exist only for the data they ad
 | `Honua.Sdk.Spec` | `HonuaSpecException` | The structured spec problem. |
 | `Honua.Sdk.GeoServices` | `HonuaFeatureServerException`, `HonuaPortalException` | Code and details of a GeoServices error envelope, which may arrive with status 200. |
 
-gRPC clients throw `HonuaGrpcException`, which carries the gRPC status. Both
-derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
+gRPC clients throw `HonuaGrpcException`, which carries the gRPC status. `Internal`
+and `Unknown` mean the same as HTTP `500`: `FailureKind` is `Server` and
+`Retryable` is true. A gRPC call that is answered with a plain HTTP error has the
+kind and code of that HTTP failure, and a read is retried only if `Retryable` is true. Both exceptions derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
 
 `ArgumentNullException`, `ArgumentException`, `InvalidOperationException`, and
 `NotSupportedException` are used for local input/configuration problems before

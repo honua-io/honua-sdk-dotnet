@@ -19,7 +19,7 @@ public sealed partial class HonuaOgcFeaturesClient
         Uri requestUri, CancellationToken cancellationToken)
     {
         using var response = await _http.GetOrFailAsync(requestUri, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken, MaxResponseBytes).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return (body, response.RequestMessage?.RequestUri ?? requestUri, OgcFeaturesVectorFormats.ReadContentCrs(response));
     }

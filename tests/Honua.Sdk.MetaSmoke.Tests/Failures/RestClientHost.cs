@@ -21,6 +21,8 @@ internal sealed record RestClientSettings
     public bool EnableRetry { get; init; }
 
     public bool ApplicationHttpClient { get; init; }
+
+    public Action<IHonuaClientOptions>? Configure { get; init; }
 }
 
 /// <summary>Registers every client the packages offer against one scripted server.</summary>
@@ -55,6 +57,7 @@ internal sealed class RestClientHost : IDisposable
             options.EnableRetry = _settings.EnableRetry;
             options.Timeout = _settings.Timeout ?? options.Timeout;
             options.TotalTimeout = _settings.TotalTimeout;
+            _settings.Configure?.Invoke(options);
         }
     }
 

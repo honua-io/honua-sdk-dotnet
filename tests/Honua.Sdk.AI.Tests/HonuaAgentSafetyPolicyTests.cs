@@ -88,7 +88,7 @@ public sealed class HonuaAgentSafetyPolicyTests
         };
         await delegatePolicy.AuthorizeAsync(gpExecute, ParseArgs("""{"process_id":"geometry.buffer","api_key":"secret-value"}"""));
         Assert.NotNull(observed);
-        Assert.False(observed!.Arguments.ContainsKey("api_key"));
+        Assert.Equal("[REDACTED]", observed!.Arguments["api_key"].GetString());
 
         var tokenPolicy = new HonuaAgentSafetyPolicy
         {
@@ -101,6 +101,35 @@ public sealed class HonuaAgentSafetyPolicyTests
 
         var okArgs = await tokenPolicy.AuthorizeAsync(gpExecute, ParseArgs("""{"confirmation_token":"approve-123","process_id":"geometry.buffer"}"""));
         Assert.False(okArgs.ContainsKey("confirmation_token"));
+    }
+
+    [Fact]
+    public async Task ConfirmationRequest_ShowsEveryArgumentWithSecretValuesMasked()
+    {
+        HonuaConfirmationRequest? observed = null;
+        var policy = new HonuaAgentSafetyPolicy
+        {
+            AllowMutations = true,
+            ConfirmationHandler = (request, _) =>
+            {
+                observed = request;
+                return ValueTask.FromResult(true);
+            },
+        };
+
+        var forwarded = await policy.AuthorizeAsync(_registry.Get("honua_gp_execute"), ParseArgs("""
+            {
+              "process_id": "geometry.buffer",
+              "api_key": "k-1",
+              "credentials": {"user": "u-1"},
+              "inputs": {"webhook": {"authorization": "a-1", "retries": 3}, "targets": [{"password": 42, "layer": 7}]}
+            }
+            """));
+
+        Assert.Equal(
+            """{"process_id":"geometry.buffer","api_key":"[REDACTED]","credentials":"[REDACTED]","inputs":{"webhook":{"authorization":"[REDACTED]","retries":3},"targets":[{"password":"[REDACTED]","layer":7}]}}""",
+            JsonSerializer.Serialize(observed!.Arguments));
+        Assert.Equal("k-1", forwarded["api_key"].GetString());
     }
 
     [Theory]

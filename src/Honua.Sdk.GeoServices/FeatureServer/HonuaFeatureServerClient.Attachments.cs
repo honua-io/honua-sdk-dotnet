@@ -85,7 +85,7 @@ public sealed partial class HonuaFeatureServerClient
         try
         {
             await GeoServicesBinaryResponse
-                .EnsureStoredFileAsync(response, new GeoServicesErrorPolicy { MaxErrorBytes = _maxResponseBytes }, cancellationToken)
+                .EnsureStoredFileAsync(response, new GeoServicesErrorPolicy { MaxErrorBytes = MaxResponseBytes }, cancellationToken)
                 .ConfigureAwait(false);
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             return BuildAttachmentContent(request, response, stream);
@@ -210,7 +210,7 @@ public sealed partial class HonuaFeatureServerClient
 
         using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(spec.Path)) { Content = form };
         using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return GeoServicesHttp.WriteJson.Read(body, FeatureServerJsonContext.Default.FeatureServerAttachmentEditResponse, "attachment edit response");
     }

@@ -53,6 +53,14 @@ public static class HonuaClientOptionsValidation
         }
     }
 
+    internal static void ValidateSizeLimit(long limit, string settingName)
+    {
+        if (limit <= 0)
+        {
+            throw new HonuaConfigurationException($"{settingName} must be greater than zero.");
+        }
+    }
+
     internal static TimeSpan? RequireTotalTimeout(TimeSpan? limit) => limit is null || (limit > TimeSpan.Zero && limit <= LongestTotalTimeout)
         ? limit
         : throw new ArgumentOutOfRangeException(nameof(limit), limit, "TotalTimeout must be positive and at most 49 days, or null for no limit.");

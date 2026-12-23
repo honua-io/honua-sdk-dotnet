@@ -37,6 +37,7 @@ public static class HonuaCogServiceCollectionExtensions
         return services.AddHonuaCog(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaCogClientOptions.MaxTileBytes), value => options.MaxTileBytes = value);
             configure?.Invoke(options);
         });
     }

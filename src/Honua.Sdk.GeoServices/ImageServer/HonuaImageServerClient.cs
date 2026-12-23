@@ -72,10 +72,7 @@ public sealed class HonuaImageServerClient
         };
     }
 
-    /// <summary>
-    /// Exports a raster image (<c>POST .../ImageServer/exportImage</c> with <c>f=image</c>).
-    /// The returned <see cref="ExportImageResult"/> owns the response stream; dispose it when done.
-    /// </summary>
+    /// <summary>Exports a raster image. The result owns the response stream, which arrives as it is read; dispose it when done.</summary>
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
@@ -88,7 +85,7 @@ public sealed class HonuaImageServerClient
         var path = $"{ServicePath(RequireServiceId(request.ServiceId))}/exportImage";
 
         using var content = CreateFormContent(form);
-        var response = await _http.PostOrFailAsync(
+        var response = await _http.PostReadAsync(
             GeoServicesHttp.CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
 
         try

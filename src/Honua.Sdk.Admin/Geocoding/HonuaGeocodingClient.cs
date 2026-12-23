@@ -271,10 +271,11 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         {
             Content = new FormUrlEncodedContent(queryParams)
         };
+        request.MarkRead();
 
         var (body, _) = await _rest.SendForDocumentAsync(request, cancellationToken).ConfigureAwait(false);
 
-        var result = AdminHttpHelper.WriteJson.Read(body, GeocodingJsonContext.Default.GeoServicesBatchGeocodeResponse, "geocoding response");
+        var result = AdminHttpHelper.Json.Read(body, GeocodingJsonContext.Default.GeoServicesBatchGeocodeResponse, "geocoding response");
         return MapBatchResults(addresses, result);
     }
 

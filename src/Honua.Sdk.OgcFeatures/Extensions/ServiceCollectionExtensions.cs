@@ -79,11 +79,13 @@ public static class ServiceCollectionExtensions
             nameof(HonuaOgcTilesClient),
             new HonuaNamedOptionsRegistration<HonuaOgcFeaturesClientOptions>(configure, ValidateOptions));
 
-        var httpBuilder = services.AddHttpClient<HonuaOgcTilesClient>((sp, client) =>
+        var httpBuilder = services.AddHttpClient(nameof(HonuaOgcTilesClient), (sp, client) =>
         {
             var options = sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient));
             client.BaseAddress = options.BaseAddress;
         })
+        .AddTypedClient((client, sp) => new HonuaOgcTilesClient(
+            client, Options.Create(sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient)))))
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcFeaturesClientOptions>(
             sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient)),
             "ogc-features",
@@ -101,5 +103,6 @@ public static class ServiceCollectionExtensions
     {
         HonuaOgcFeaturesClientOptions.ValidateBaseAddress(options.BaseAddress);
         HonuaOgcFeaturesClientOptions.ValidateTimeout(options.Timeout);
+        HonuaOgcFeaturesClientOptions.ValidateSizeLimits(options);
     }
 }

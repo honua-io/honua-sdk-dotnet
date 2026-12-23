@@ -121,7 +121,7 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
     }
 
     /// <summary>Plans a governed rollback to a target checkpoint without modifying layer state.</summary>
-    public Task<TemporalRollbackPlan> PlanRollbackAsync(
+    public async Task<TemporalRollbackPlan> PlanRollbackAsync(
         string serviceId,
         int layerId,
         TemporalRollbackPlanRequest request,
@@ -133,11 +133,13 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         var path = $"{BuildLayerPath(serviceId, layerId)}/rollback/plan";
         var body = new TemporalRollbackPlanRequestBody { Checkpoint = request.Checkpoint.ToRequestBody() };
         var json = JsonSerializer.Serialize(body, TemporalJsonContext.Default.TemporalRollbackPlanRequestBody);
-        return PostJsonAsync(path, json, TemporalJsonContext.Default.TemporalRollbackPlan, cancellationToken);
+        using var post = CreateJsonPost(path, json);
+        post.MarkRead();
+        return await SendAndDeserializeAsync(post, TemporalJsonContext.Default.TemporalRollbackPlan, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Executes an approved rollback as a forward corrective job.</summary>
-    public Task<TemporalRollbackJob> ExecuteRollbackAsync(
+    public async Task<TemporalRollbackJob> ExecuteRollbackAsync(
         string serviceId,
         int layerId,
         TemporalRollbackExecuteRequest request,
@@ -154,7 +156,8 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
             Reason = request.Reason,
         };
         var json = JsonSerializer.Serialize(body, TemporalJsonContext.Default.TemporalRollbackExecuteRequestBody);
-        return PostJsonAsync(path, json, TemporalJsonContext.Default.TemporalRollbackJob, cancellationToken);
+        using var post = CreateJsonPost(path, json);
+        return await SendAndDeserializeAsync(post, TemporalJsonContext.Default.TemporalRollbackJob, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<T> GetJsonAsync<T>(
@@ -167,18 +170,14 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         return await SendAndDeserializeAsync(request, typeInfo, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<T> PostJsonAsync<T>(
-        string path,
-        string payload,
-        JsonTypeInfo<T> typeInfo,
-        CancellationToken cancellationToken)
+    private static HttpRequestMessage CreateJsonPost(string path, string payload)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = new StringContent(payload, Encoding.UTF8, JsonMediaType),
         };
         request.Headers.Accept.ParseAdd(JsonMediaType);
-        return await SendAndDeserializeAsync(request, typeInfo, cancellationToken).ConfigureAwait(false);
+        return request;
     }
 
     private async Task<T> SendAndDeserializeAsync<T>(

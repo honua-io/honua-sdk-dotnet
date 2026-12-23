@@ -163,15 +163,16 @@ public sealed partial class HonuaSceneClient
         var method = new HttpMethod(context.Affordance.Method.ToUpperInvariant());
 
         using var request = new HttpRequestMessage(method, requestUri);
+        request.MarkRead();
         using var response = await _rest.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var raw = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {
-            var sanitizedBody = SanitizeErrorResponseBody(raw);
+            var explanation = SceneRefusal.ReadExplanation(raw);
             throw new HonuaHttpException(
-                HttpProblemResponse.Explain(response, sanitizedBody, "Honua scene access-envelope request failed"),
-                HonuaHttpFailure.FromResponse(response, sanitizedBody));
+                HttpProblemResponse.Explain(response, explanation, "Honua scene access-envelope request failed"),
+                HonuaHttpFailure.FromResponse(response, explanation));
         }
 
         try
@@ -199,17 +200,5 @@ public sealed partial class HonuaSceneClient
         }
 
         return resolved;
-    }
-
-    private static string? SanitizeErrorResponseBody(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return null;
-        }
-
-        return raw.Contains("\"token\"", StringComparison.OrdinalIgnoreCase)
-            ? "[redacted]"
-            : raw;
     }
 }

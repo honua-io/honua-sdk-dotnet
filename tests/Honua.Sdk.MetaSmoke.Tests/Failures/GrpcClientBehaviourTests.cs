@@ -55,12 +55,11 @@ public sealed class GrpcClientBehaviourTests
     [MemberData(nameof(Clients))]
     public async Task ProxyRefusal_GivesItsKind(string client)
     {
-        // gRPC maps both 429 and 503 from a proxy to its Unavailable status.
         foreach (var (status, kind) in new Dictionary<int, HonuaFailureKind>
         {
             [401] = HonuaFailureKind.Authentication,
             [403] = HonuaFailureKind.Authorization,
-            [429] = HonuaFailureKind.Unavailable,
+            [429] = HonuaFailureKind.Throttled,
             [503] = HonuaFailureKind.Unavailable,
         })
         {

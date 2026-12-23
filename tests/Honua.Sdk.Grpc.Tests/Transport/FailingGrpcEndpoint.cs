@@ -2,15 +2,14 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Collections.Concurrent;
-using System.Globalization;
-using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 
 namespace Honua.Sdk.Grpc.Tests.Transport;
 
-public sealed class UnavailableGrpcEndpoint
+public sealed class FailingGrpcEndpoint
 {
-    public const string ScopeHeader = "x-test-unavailable-scope";
+    public const string ScopeHeader = "x-test-failure-scope";
+    public const string StatusHeader = "x-test-failure-status";
 
     private readonly ConcurrentDictionary<(string Scope, string Path), int> _calls = new();
 
@@ -27,7 +26,7 @@ public sealed class UnavailableGrpcEndpoint
 
         _calls.AddOrUpdate((scope, context.Request.Path.Value!), 1, (_, calls) => calls + 1);
         context.Response.ContentType = "application/grpc";
-        context.Response.Headers["grpc-status"] = ((int)StatusCode.Unavailable).ToString(CultureInfo.InvariantCulture);
+        context.Response.Headers["grpc-status"] = context.Request.Headers[StatusHeader];
         await context.Response.StartAsync();
     }
 }

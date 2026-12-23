@@ -11,32 +11,35 @@ internal static partial class HonuaJsonSanitizer
 {
     private const string RedactedPlaceholder = "[REDACTED]";
 
-    internal static JsonElement SanitizeElement(JsonElement value)
+    private enum SensitiveMember
+    {
+        Omit,
+        Mask,
+    }
+
+    internal static JsonElement SanitizeElement(JsonElement value) => Rewrite(value, SensitiveMember.Omit);
+
+    // An approver has to see every argument, so a sensitive one keeps its name and loses only its value.
+    internal static Dictionary<string, JsonElement> MaskArguments(Dictionary<string, JsonElement> source)
+        => source.ToDictionary(
+            static argument => argument.Key,
+            static argument => SensitiveKeyRegex().IsMatch(argument.Key)
+                ? RedactedValue
+                : Rewrite(argument.Value, SensitiveMember.Mask),
+            StringComparer.Ordinal);
+
+    private static JsonElement RedactedValue { get; } = JsonElement.Parse($"\"{RedactedPlaceholder}\"");
+
+    private static JsonElement Rewrite(JsonElement value, SensitiveMember sensitiveMember)
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
         {
-            WriteSanitized(writer, value);
+            WriteSanitized(writer, value, sensitiveMember);
         }
 
         using var doc = JsonDocument.Parse(stream.ToArray());
         return doc.RootElement.Clone();
-    }
-
-    internal static Dictionary<string, JsonElement> SanitizeArguments(Dictionary<string, JsonElement> source)
-    {
-        var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        foreach (var (key, value) in source)
-        {
-            if (SensitiveKeyRegex().IsMatch(key))
-            {
-                continue;
-            }
-
-            result[key] = SanitizeElement(value);
-        }
-
-        return result;
     }
 
     [return: NotNullIfNotNull(nameof(value))]
@@ -93,7 +96,7 @@ internal static partial class HonuaJsonSanitizer
         return checked((int)stream.Length);
     }
 
-    private static void WriteSanitized(Utf8JsonWriter writer, JsonElement element)
+    private static void WriteSanitized(Utf8JsonWriter writer, JsonElement element, SensitiveMember sensitiveMember)
     {
         switch (element.ValueKind)
         {
@@ -101,13 +104,7 @@ internal static partial class HonuaJsonSanitizer
                 writer.WriteStartObject();
                 foreach (var prop in element.EnumerateObject())
                 {
-                    if (SensitiveKeyRegex().IsMatch(prop.Name))
-                    {
-                        continue;
-                    }
-
-                    writer.WritePropertyName(prop.Name);
-                    WriteSanitized(writer, prop.Value);
+                    WriteMember(writer, prop, sensitiveMember);
                 }
 
                 writer.WriteEndObject();
@@ -117,7 +114,7 @@ internal static partial class HonuaJsonSanitizer
                 writer.WriteStartArray();
                 foreach (var item in element.EnumerateArray())
                 {
-                    WriteSanitized(writer, item);
+                    WriteSanitized(writer, item, sensitiveMember);
                 }
 
                 writer.WriteEndArray();
@@ -130,6 +127,19 @@ internal static partial class HonuaJsonSanitizer
             default:
                 element.WriteTo(writer);
                 break;
+        }
+    }
+
+    private static void WriteMember(Utf8JsonWriter writer, JsonProperty member, SensitiveMember sensitiveMember)
+    {
+        if (!SensitiveKeyRegex().IsMatch(member.Name))
+        {
+            writer.WritePropertyName(member.Name);
+            WriteSanitized(writer, member.Value, sensitiveMember);
+        }
+        else if (sensitiveMember == SensitiveMember.Mask)
+        {
+            writer.WriteString(member.Name, RedactedPlaceholder);
         }
     }
 

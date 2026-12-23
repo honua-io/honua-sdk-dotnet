@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
@@ -22,15 +24,27 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     private const string SpecPrefix = "/v1/spec";
     private const string ApplyTokenHeader = "X-Spec-Apply-Token";
     private const string ContentHashHeader = "X-Spec-Content-Hash";
+    private const string DataField = "data:";
 
     private readonly HonuaRestTransport _rest;
+    private readonly HonuaSpecClientOptions _options;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSpecClient"/> class.
     /// </summary>
     public HonuaSpecClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaSpecClientOptions()))
     {
+    }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaSpecClient(HttpClient httpClient, IOptions<HonuaSpecClientOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
         _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
+        _options = options.Value;
+        HonuaSpecClientOptions.ValidateSizeLimits(_options);
     }
 
     /// <inheritdoc />
@@ -89,7 +103,8 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
         using var message = new HttpRequestMessage(
             HttpMethod.Get, new Uri($"{SpecPrefix}/artifact/{HonuaPathSegment.Escape(hash, nameof(hash))}", UriKind.Relative));
         using var response = await _rest.OpenAsync(message, cancellationToken).ConfigureAwait(false);
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var bytes = await BoundedHttpContentReader
+            .ReadSuccessBytesAsync(response, _options.MaxArtifactBytes, cancellationToken).ConfigureAwait(false);
         var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
         var contentHash = TryGetHeader(response, ContentHashHeader) ?? hash;
 
@@ -116,18 +131,20 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     private static HonuaResponseReader Json { get; } =
         new(static (message, failure) => new HonuaSpecException(message, failure));
 
-    private static async IAsyncEnumerable<SpecApplyEvent> ReadApplyEventsAsync(
+    private async IAsyncEnumerable<SpecApplyEvent> ReadApplyEventsAsync(
         HttpResponseMessage response,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         try
         {
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var reader = new BoundedLineReader(stream, () => EventTooLong(response));
+            var fieldLength = DataField.Length + " ".Length;
+            var longestLine = Math.Min(_options.MaxEventLength, long.MaxValue - fieldLength) + fieldLength;
             var data = new StringBuilder();
             var finished = false;
 
-            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+            while (await reader.ReadLineAsync(longestLine, cancellationToken).ConfigureAwait(false) is { } line)
             {
                 if (line.Length == 0)
                 {
@@ -143,14 +160,16 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
                     continue;
                 }
 
-                if (line.StartsWith("data:", StringComparison.Ordinal))
+                if (line.StartsWith(DataField, StringComparison.Ordinal))
                 {
-                    if (data.Length > 0)
+                    var separator = data.Length > 0 ? "\n" : string.Empty;
+                    var payload = line.AsMemory(DataField.Length).TrimStart();
+                    if ((long)data.Length + separator.Length + payload.Length > _options.MaxEventLength)
                     {
-                        data.Append('\n');
+                        throw EventTooLong(response);
                     }
 
-                    data.Append(line.AsSpan("data:".Length).TrimStart());
+                    data.Append(separator).Append(payload);
                 }
             }
 
@@ -172,6 +191,10 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             response.Dispose();
         }
     }
+
+    private HonuaSpecException EventTooLong(HttpResponseMessage response) => new(
+        $"A spec apply event is longer than {_options.MaxEventLength} characters. The client option {nameof(HonuaSpecClientOptions.MaxEventLength)} sets this limit. The apply may still be running on the server.",
+        HonuaHttpFailure.ResponseTooLarge(response));
 
     private static void EnsureSuccess(HttpResponseMessage response, string body)
     {

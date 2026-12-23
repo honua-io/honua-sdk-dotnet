@@ -203,6 +203,19 @@ public sealed class ReplicaPageExtensionsTests
         Assert.Equal(100, terminal.Progress);
     }
 
+    [Theory]
+    [InlineData("another-job", "running")]
+    [InlineData("job-1", "sleeping")]
+    public async Task WaitForTerminalAsync_AnswerThatBreaksTheContract_IsAnInvalidResponse(string jobId, string status)
+    {
+        var client = new StubProcessGrpcClient(_ => new HonuaProcessJobStatus { JobId = jobId, Status = status });
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.WaitForTerminalAsync("job-1", TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureReceipt!.Kind);
+        Assert.False(failure.FailureReceipt.Retryable);
+    }
+
     [Fact]
     public async Task WaitForTerminalAsync_ThrowsHonuaGrpcException_OnFailedOrTimedOutJob()
     {

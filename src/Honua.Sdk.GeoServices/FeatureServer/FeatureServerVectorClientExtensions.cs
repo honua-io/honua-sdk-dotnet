@@ -47,7 +47,7 @@ public static class FeatureServerVectorClientExtensions
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (!response.IsSuccessStatusCode || IsJsonMediaType(mediaType))
         {
-            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, client.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
 
             // Success + JSON with no error envelope: a genuine GeoJSON payload. Parse it from the body.
@@ -58,7 +58,8 @@ public static class FeatureServerVectorClientExtensions
         await GeoServicesBinaryResponse
             .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var stream = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, client.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

@@ -106,7 +106,8 @@ public sealed partial class HonuaOgcFeaturesClient
         using var response = await _http.GetOrFailAsync(CreateItemsUri(collectionId, vectorQuery), cancellationToken).ConfigureAwait(false);
         await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var stream = await BoundedHttpContentReader
+            .ReadSuccessStreamAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(
             stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query), cancellationToken).ConfigureAwait(false);
     }

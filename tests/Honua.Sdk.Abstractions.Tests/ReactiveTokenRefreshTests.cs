@@ -120,6 +120,34 @@ public sealed class ReactiveTokenRefreshTests
     }
 
     [Fact]
+    public async Task OAuthClientCredentialsProvider_FailedTokenRequest_NeverReportsACommit()
+    {
+        Func<Task<HttpResponseMessage>>[] replies =
+        [
+            () => throw new OperationCanceledException("The request timed out."),
+            () => throw new HttpRequestException(HttpRequestError.ResponseEnded, "The response ended prematurely."),
+            () => Task.FromResult(JsonResponse(HttpStatusCode.InternalServerError, "{}")),
+            () => Task.FromResult(JsonResponse(HttpStatusCode.OK, "{")),
+        ];
+
+        foreach (var reply in replies)
+        {
+            using var tokenHttp = new HttpClient(new StubHandler((_, _) => reply()));
+            var provider = new HonuaOAuthClientCredentialsTokenProvider(tokenHttp, new()
+            {
+                TokenEndpoint = new Uri("https://auth.example.test/oauth/token"),
+                ClientId = "client-1",
+                ClientSecret = "secret-1",
+            });
+
+            var failure = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => provider.GetAccessTokenAsync(
+                new() { Transport = HonuaAuthenticationTransport.Http, ServiceName = "geoservices" }).AsTask());
+
+            Assert.False(failure.FailureReceipt.WriteMayHaveCommitted, failure.Message);
+        }
+    }
+
+    [Fact]
     public async Task OAuthClientCredentialsProvider_ForceRefreshEvictsCachedToken()
     {
         var calls = 0;

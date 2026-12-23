@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Collections.Frozen;
+using System.Globalization;
 using Grpc.Core;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
@@ -10,6 +11,8 @@ namespace Honua.Sdk.Grpc;
 
 internal static class HonuaGrpcFailures
 {
+    private const string HttpErrorDetail = "Bad gRPC response. HTTP status code: ";
+
     private static readonly FrozenSet<string> WriteMethods = new[]
     {
         "ApplyEdits", "ApplyServiceEdits",
@@ -81,11 +84,29 @@ internal static class HonuaGrpcFailures
             receipt = AsInvalidResponse(receipt);
         }
 
+        if (HttpStatusOf(exception.Status) is { } httpStatus)
+        {
+            var httpFailure = HonuaFailureReceiptFactory.FromHttpStatus(httpStatus);
+            return receipt with
+            {
+                Kind = httpFailure.Kind,
+                Code = httpFailure.Code,
+                Retryable = httpFailure.Retryable,
+                WriteMayHaveCommitted = WriteMethods.Contains(method) && HttpWriteOutcome.LeavesOutcomeUnknown(httpStatus),
+            };
+        }
+
         return receipt with { WriteMayHaveCommitted = WriteMethods.Contains(method) && OutcomeIsUnknown(exception.StatusCode) };
     }
 
     private static HonuaFailureReceipt AsInvalidResponse(HonuaFailureReceipt receipt)
         => receipt with { Kind = HonuaFailureKind.InvalidResponse, Code = "invalid_response" };
+
+    private static int? HttpStatusOf(Status status) =>
+        status.Detail.StartsWith(HttpErrorDetail, StringComparison.Ordinal)
+        && int.TryParse(status.Detail.AsSpan(HttpErrorDetail.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var code)
+            ? code
+            : null;
 
     // The gRPC library reports a web page sent with a success status as a call it cancelled itself.
     private static bool AnswerWasNotGrpc(Status status) => status.StatusCode == StatusCode.Cancelled

@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
@@ -19,14 +21,25 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
     private const string PngMediaType = "image/png";
 
     private readonly HttpClient _http;
+    private readonly long _maxTileBytes;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOgcTilesClient"/> class.
     /// </summary>
     public HonuaOgcTilesClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaOgcFeaturesClientOptions()))
+    {
+    }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaOgcTilesClient(HttpClient httpClient, IOptions<HonuaOgcFeaturesClientOptions> options)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentNullException.ThrowIfNull(options);
+        HonuaOgcFeaturesClientOptions.ValidateSizeLimits(options.Value);
         _http = httpClient;
+        _maxTileBytes = options.Value.MaxTileBytes;
     }
 
     /// <inheritdoc />
@@ -89,7 +102,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         {
             IsEmpty = false,
             MediaType = response.Content.Headers.ContentType?.MediaType,
-            Content = await BoundedHttpContentReader.ReadSuccessBytesAsync(response, cancellationToken).ConfigureAwait(false),
+            Content = await BoundedHttpContentReader.ReadSuccessBytesAsync(response, _maxTileBytes, cancellationToken).ConfigureAwait(false),
         };
     }
 

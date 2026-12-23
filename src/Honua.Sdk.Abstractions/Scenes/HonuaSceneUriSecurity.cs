@@ -169,7 +169,7 @@ internal static class HonuaSceneUriSecurity
         var escapedSecret = Uri.EscapeDataString(secret);
         return string.Equals(escapedSecret, secret, StringComparison.Ordinal)
             ? scrubbed
-            : scrubbed.Replace(escapedSecret, "[redacted]", StringComparison.Ordinal);
+            : scrubbed.Replace(escapedSecret, "[redacted]", StringComparison.OrdinalIgnoreCase);
     }
 
     public static HonuaFailureReceipt ScrubReceipt(HonuaFailureReceipt receipt, string? secret)
