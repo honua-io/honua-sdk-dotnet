@@ -69,11 +69,16 @@ public sealed class HonuaODataClient : IHonuaODataClient
         string entitySet,
         ODataQueryOptions? query = null,
         CancellationToken cancellationToken = default)
-        => ReadPageAsync(ODataUriBuilder.BuildCollectionUri(ServiceRoot, entitySet, query), query?.TrackChanges == true, cancellationToken);
+    {
+        var uri = ODataUriBuilder.BuildCollectionUri(ServiceRoot, entitySet, query);
+        return query?.TrackChanges == true
+            ? ReadTrackedPageAsync(uri, cancellationToken)
+            : ReadPageAsync(uri, cancellationToken);
+    }
 
     /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI.</summary>
     public Task<ODataEntityPage> QueryNextPageAsync(Uri nextLink, CancellationToken cancellationToken = default)
-        => ReadPageAsync(NextPageUri(nextLink), startsTrackingChanges: false, cancellationToken);
+        => ReadPageAsync(NextPageUri(nextLink), cancellationToken);
 
     /// <summary>Streams the pages of a query by following same-origin <c>@odata.nextLink</c> cursors.</summary>
     public async IAsyncEnumerable<ODataEntityPage> QueryPagesAsync(
@@ -100,8 +105,8 @@ public sealed class HonuaODataClient : IHonuaODataClient
 
         async Task<LinkedPage<ODataEntityPage, Uri>> ReadLinkedPageAsync(Uri uri, CancellationToken token)
         {
-            var startsTrackingChanges = tracksChanges && uri == firstPage;
-            var page = await ReadPageAsync(uri, startsTrackingChanges, token).ConfigureAwait(false);
+            var read = tracksChanges && uri == firstPage ? ReadTrackedPageAsync(uri, token) : ReadPageAsync(uri, token);
+            var page = await read.ConfigureAwait(false);
             return new(page, page.Entities.Count, page.NextLink is { } nextLink ? () => ToAbsolute(NextPageUri(nextLink)) : null)
             {
                 MayBeEmpty = true,
@@ -120,14 +125,21 @@ public sealed class HonuaODataClient : IHonuaODataClient
 
     private Uri NextPageUri(Uri nextLink) => ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, ServiceRoot, nextLink);
 
-    private async Task<ODataEntityPage> ReadPageAsync(Uri uri, bool startsTrackingChanges, CancellationToken cancellationToken)
+    private async Task<ODataEntityPage> ReadPageAsync(Uri uri, CancellationToken cancellationToken)
     {
         using var request = CreateJsonRequest(HttpMethod.Get, uri);
-        if (startsTrackingChanges)
-        {
-            request.Headers.TryAddWithoutValidation("Prefer", TrackChangesPreferValue);
-        }
+        return await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async Task<ODataEntityPage> ReadTrackedPageAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        using var request = CreateJsonRequest(HttpMethod.Get, uri);
+        request.Headers.TryAddWithoutValidation("Prefer", TrackChangesPreferValue);
+        return await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ODataEntityPage> ReadPageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
         var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
         return ODataResponseParser.ParseEntityPage(body);
     }
