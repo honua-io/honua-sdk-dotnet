@@ -22,9 +22,7 @@ public sealed class WfsBoundingBox
     /// <summary>Maximum Y (latitude) coordinate.</summary>
     public required double MaxY { get; init; }
 
-    /// <summary>
-    /// Optional CRS of the box. Coordinates put longitude first, so EPSG:4326 is sent as CRS84 and other latitude-first CRSs are refused.
-    /// </summary>
+    /// <summary>Optional CRS of the box; coordinates put longitude first, so EPSG:4326 is sent as CRS84 and other latitude-first CRSs are refused.</summary>
     public string? Crs { get; init; }
 
     /// <summary>

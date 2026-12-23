@@ -156,6 +156,7 @@ public sealed class OgcFeaturesVectorPayloadTests
     [Theory]
     [InlineData("urn:ogc:def:crs:EPSG::4326", null)]
     [InlineData("http://www.opengis.net/def/crs/EPSG/0/4326", null)]
+    [InlineData("urn:ogc:def:crs:EPSG::4326", " ")]
     [InlineData(null, "<http://www.opengis.net/def/crs/EPSG/0/4326>")]
     public async Task GetItemsVectorAsync_GeoJsonInLatitudeFirstCrs_ReturnsLongitudeLatitude(string? requestedCrs, string? contentCrs)
     {

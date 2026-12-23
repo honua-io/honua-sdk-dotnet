@@ -96,4 +96,18 @@ public sealed class GetFeaturesVectorTests
 
         Assert.Equal(expected, result.HasMoreResults);
     }
+
+    [Fact]
+    public async Task GetFeaturesVectorAsync_GeoJsonInALatitudeFirstCrs_KeepsTheLongitudeFirstOrderOfGeoJson()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateGeoJsonResponse("""
+            { "type": "FeatureCollection", "features": [
+              { "type": "Feature", "id": "1", "properties": {}, "geometry": { "type": "Point", "coordinates": [-157.861, 21.293] } } ] }
+            """)));
+
+        var result = await client.GetFeaturesVectorAsync(
+            new GetFeaturesRequest { TypeNames = "parks", SrsName = "urn:ogc:def:crs:EPSG::4326" });
+
+        Assert.Equal(new Coordinate(-157.861, 21.293), Assert.Single(result.Features).Geometry!.Coordinate);
+    }
 }

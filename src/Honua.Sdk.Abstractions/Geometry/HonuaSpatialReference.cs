@@ -94,9 +94,7 @@ public sealed partial record HonuaSpatialReference
         }
     }
 
-    /// <summary>
-    /// Gets a value indicating whether coordinates in this spatial reference are angles instead of planar distances.
-    /// </summary>
+    /// <summary>Gets a value indicating whether coordinates in this spatial reference are angles instead of planar distances.</summary>
     public bool IsGeographic
         => (EpsgOrEsriCode is int code && GeographicCrsCodes.Contains(code)) ||
            (Wkt is not null && GeographicWktPattern().IsMatch(Wkt));
@@ -218,14 +216,10 @@ public sealed partial record HonuaSpatialReference
         };
     }
 
-    /// <summary>
-    /// Parses an EPSG or WKID code, an authority code, an OGC URN or URI, CRS84 or WKT.
-    /// </summary>
+    /// <summary>Parses an EPSG or WKID code, an authority code, an OGC URN or URI, CRS84 or WKT.</summary>
     public static HonuaSpatialReference Parse(string value) => CrsName.Parse(value).Reference;
 
-    /// <summary>
-    /// Tries to parse an EPSG or WKID code, an authority code, an OGC URN or URI, CRS84 or WKT.
-    /// </summary>
+    /// <summary>Tries to parse an EPSG or WKID code, an authority code, an OGC URN or URI, CRS84 or WKT.</summary>
     public static bool TryParse(
         string? value,
         [NotNullWhen(true)] out HonuaSpatialReference? spatialReference)
@@ -234,9 +228,7 @@ public sealed partial record HonuaSpatialReference
         return spatialReference is not null;
     }
 
-    /// <summary>
-    /// Determines whether another spatial reference names the same CRS, by current or latest code, authority code or WKT.
-    /// </summary>
+    /// <summary>Determines whether another spatial reference has the same horizontal CRS, by current or latest code, authority code or WKT.</summary>
     public bool IsEquivalentTo(HonuaSpatialReference? other)
     {
         if (other is null)
@@ -289,7 +281,7 @@ public sealed partial record HonuaSpatialReference
         => code is (>= 37000 and <= 39999) or (>= 53000 and <= 54999) or (>= 102000 and <= 104999);
 
     [GeneratedRegex(
-        "^(?:(?:GEOGCS|GEOG(?:RAPHIC)?CRS|GEOD(?:ETIC)?CRS(?!.*\\bCS\\s*[\\[(]\\s*Cartesian))\\s*[\\[(]|(?:COMPD_CS|COMPOUNDCRS|BOUNDCRS)(?!.*PROJ(?:ECTED)?C(?:S|RS)\\s*[\\[(]).*GEO(?:G|D))",
+        "^(?:(?:COMPD_CS|COMPOUNDCRS)\\s*[\\[(]\\s*\"[^\"]*\"\\s*,\\s*|BOUNDCRS\\s*[\\[(]\\s*SOURCECRS\\s*[\\[(]\\s*)?(?:GEOGCS|GEOG(?:RAPHIC)?CRS|GEOD(?:ETIC)?CRS(?!.*\\bCS\\s*[\\[(]\\s*Cartesian))\\s*[\\[(]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex GeographicWktPattern();
 }

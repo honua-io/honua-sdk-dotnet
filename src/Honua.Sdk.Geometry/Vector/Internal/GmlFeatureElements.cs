@@ -55,13 +55,11 @@ internal static class GmlFeatureElements
 
     public static Dictionary<string, JsonElement> ReadAttributes(XElement feature, XElement? geometryElement)
     {
-        var properties = feature.Elements()
-            .Where(property => IsApplicationProperty(property) && !HoldsGmlObject(property, geometryElement))
-            .ToList();
-        var attributes = XmlPropertyValues.ReadAll(properties);
-        foreach (var standard in feature.Elements().Where(IsStandardText))
+        var attributes = XmlPropertyValues.ReadAll(feature.Elements()
+            .Where(property => IsApplicationProperty(property) && !property.DescendantsAndSelf().Contains(geometryElement)));
+        foreach (var (name, value) in XmlPropertyValues.ReadAll(feature.Elements().Where(IsStandardText)))
         {
-            attributes.TryAdd(standard.Name.LocalName, XmlPropertyValues.Read(standard));
+            attributes.TryAdd(name, value);
         }
 
         return attributes;
@@ -69,10 +67,6 @@ internal static class GmlFeatureElements
 
     private static bool IsApplicationProperty(XElement element)
         => GmlGeometryElements.IsGeometry(element) || !IsFramework(element);
-
-    private static bool HoldsGmlObject(XElement property, XElement? geometryElement)
-        => (geometryElement is not null && property.DescendantsAndSelf().Contains(geometryElement)) ||
-           property.DescendantsAndSelf().Any(GmlNamespaces.IsGml);
 
     private static bool IsStandardText(XElement element)
         => GmlNamespaces.IsGml(element) && !element.HasElements && element.Name.LocalName is "name" or "description";
@@ -95,13 +89,16 @@ internal static class GmlFeatureElements
 
         return member.Elements()
             .Where(child => child.Name.LocalName != "boundedBy")
-            .SelectMany(child => IsCollection(child) ? FindInCollection(child) : [child]);
+            .SelectMany(child => IsNestedCollection(child) ? FindInCollection(child) : [child]);
     }
 
     private static bool IsCollection(XElement element)
+        => IsNestedCollection(element) || (ReadId(element) is null && element.Elements().Any(IsMember));
+
+    // A feature may have a property that is called member, so only standard names make a nested collection.
+    private static bool IsNestedCollection(XElement element)
         => element.Name.LocalName.EndsWith("FeatureCollection", StringComparison.Ordinal) ||
            (GmlNamespaces.IsWfs(element) && element.Name.LocalName == "Tuple") ||
-           (ReadId(element) is null && element.Elements().Any(IsMember)) ||
            element.Elements().Any(child => IsMember(child) && IsFramework(child));
 
     private static IEnumerable<XElement> OutermostContainers(XElement element)
@@ -111,7 +108,8 @@ internal static class GmlFeatureElements
                 : OutermostContainers(child));
 
     private static bool IsMember(XElement element)
-        => element.Name.LocalName is "member" or "featureMember" or "featureMembers";
+        => element.Name.LocalName is "member" or "featureMember" or "featureMembers" &&
+           (IsFramework(element) || element.HasElements);
 
     private static bool IsCollectionMetadata(XElement element)
         => (IsFramework(element) && !GmlGeometryElements.IsGeometry(element)) || element.Name.Namespace == Atom;

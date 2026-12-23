@@ -18,8 +18,6 @@ internal static partial class XmlPropertyValues
             .GroupBy(ReadName, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => ToJsonElement(ToNode(group)), StringComparer.Ordinal);
 
-    public static JsonElement Read(XElement property) => ToJsonElement(ToNode(property));
-
     // OGC API Features responses name generic properties in an attribute: <property name="zip">.
     private static string ReadName(XElement property)
         => property.Name.LocalName == "property" && property.Attribute("name")?.Value is { Length: > 0 } name

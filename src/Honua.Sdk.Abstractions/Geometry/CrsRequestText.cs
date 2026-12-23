@@ -32,9 +32,15 @@ internal static class CrsRequestText
 
     // WMS 1.3.0 boxes follow the CRS definition, so a short geographic EPSG code there means latitude first.
     public static string? ToWms130Code(string? crs)
-        => ReadOptional(crs) is { OgcLongitudeFirstUri: not null } name && name.Reference.IsEquivalentTo(HonuaSpatialReference.Wgs84)
-            ? "CRS:84"
-            : ToShortCode(crs);
+        => ReadOptional(crs) is not { OgcLongitudeFirstUri: not null } name
+            ? ToShortCode(crs)
+            : name.Reference.EpsgOrEsriCode switch
+            {
+                4326 => "CRS:84",
+                4269 => "CRS:83",
+                4267 => "CRS:27",
+                _ => throw new NotSupportedException($"CRS '{crs}' has no WMS code. Use 'CRS:84' for longitude-first WGS 84."),
+            };
 
     // Keeps the axis order of the caller's spelling, for requests whose coordinates are sent as given.
     public static string? ToOgcUri(string? crs)

@@ -33,6 +33,7 @@ internal static class CrsSpellingTable
         ["EPSG:4326"] = Longitude4326,
         ["epsg:4326"] = Longitude4326,
         [" EPSG:4326 "] = Longitude4326,
+        ["EPSG: 4326"] = Longitude4326,
         ["WKID:4326"] = Longitude4326,
         ["http://www.opengis.net/gml/srs/epsg.xml#4326"] = Longitude4326,
         ["https://epsg.io/4326"] = Longitude4326,

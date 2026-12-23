@@ -190,7 +190,8 @@ public sealed partial class HonuaCatalogClient
     }
 
     private static string? ToCrsLabel(CatalogFeatureServerSpatialReference? spatialReference)
-        => HonuaSpatialReference.LabelFor(spatialReference?.Wkid, spatialReference?.LatestWkid);
+        => HonuaSpatialReference.LabelFor(spatialReference?.Wkid, spatialReference?.LatestWkid)
+            ?? (string.IsNullOrWhiteSpace(spatialReference?.Wkt) ? null : spatialReference.Wkt);
 
     private static string? NormalizeGeometryType(string? geometryType)
     {

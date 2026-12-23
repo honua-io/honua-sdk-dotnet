@@ -137,7 +137,7 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
     private static partial Regex CompoundCodePattern();
 
     [GeneratedRegex(
-        "^(?:(?<authority>[a-z][a-z0-9_-]*):|https?://www\\.opengis\\.net/gml/srs/(?<authority>[a-z]+)\\.xml#|https?://(?:www\\.)?spatialreference\\.org/ref/(?<authority>[a-z0-9-]+)/|https?://(?<authority>epsg)\\.io/)(?<code>[0-9a-z]+)/?$",
+        "^(?:(?<authority>[a-z][a-z0-9_-]*):\\s*|https?://www\\.opengis\\.net/gml/srs/(?<authority>[a-z]+)\\.xml#|https?://(?:www\\.)?spatialreference\\.org/ref/(?<authority>[a-z0-9-]+)/|https?://(?<authority>epsg)\\.io/)(?<code>[0-9a-z]+)/?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ShortFormPattern();
 

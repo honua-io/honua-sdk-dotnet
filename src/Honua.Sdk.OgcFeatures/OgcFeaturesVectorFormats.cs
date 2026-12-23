@@ -49,8 +49,9 @@ public static class OgcFeaturesVectorFormats
         => new()
         {
             StartIndex = query?.Offset,
-            CoordinateCrs = response.Headers.TryGetValues("Content-Crs", out var declared)
-                ? declared.First()
-                : CrsRequestText.ToOgcUri(query?.Crs),
+            CoordinateCrs = response.Headers.TryGetValues("Content-Crs", out var declared) &&
+                declared.FirstOrDefault(crs => !string.IsNullOrWhiteSpace(crs)) is { } contentCrs
+                    ? contentCrs
+                    : CrsRequestText.ToOgcUri(query?.Crs),
         };
 }

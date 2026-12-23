@@ -33,6 +33,16 @@ public sealed class CrsSpellingTableTests
     public Task EverySpelling_IsSentAsTheSameCrsOrRefused(string request, string spelling)
         => CrsSpellingTable.AssertSentAsync(spelling, Requests[request], crs => SendAsync(request, crs));
 
+    [Theory]
+    [InlineData("CRS:83", "CRS:83")]
+    [InlineData("urn:ogc:def:crs:OGC:1.3:CRS27", "CRS:27")]
+    public async Task WmsMap_KeepsTheOtherLongitudeFirstNames(string crs, string expected)
+        => Assert.Equal(expected, await SendAsync("WMS map CRS", crs));
+
+    [Fact]
+    public Task WmsMap_RefusesALongitudeFirstNameWithoutAWmsCode()
+        => Assert.ThrowsAsync<NotSupportedException>(() => SendAsync("WMS map CRS", "CRS84h"));
+
     private static Task<string?> SendAsync(string request, string crs) => request switch
     {
         "OGC API Features query output CRS" => CrsSpellingTable.SentParameterAsync(

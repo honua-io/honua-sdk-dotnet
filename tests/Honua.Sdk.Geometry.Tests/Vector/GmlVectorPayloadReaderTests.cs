@@ -103,6 +103,8 @@ public sealed class GmlVectorPayloadReaderTests
             <wfs:member>
               <app:Park gml:id="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
                 <gml:name>Kapiolani</gml:name>
+                <gml:name>Queen's park</gml:name>
+                <app:opened><gml:TimeInstant><gml:timePosition>1877-06-11</gml:timePosition></gml:TimeInstant></app:opened>
                 <app:closed xsi:nil="true"/>
                 <app:gate>north</app:gate>
                 <app:gate>south</app:gate>
@@ -112,7 +114,8 @@ public sealed class GmlVectorPayloadReaderTests
             """);
 
         var attributes = Assert.Single(result.Features).Attributes;
-        Assert.Equal("Kapiolani", attributes["name"].GetString());
+        Assert.Equal(["Kapiolani", "Queen's park"], attributes["name"].EnumerateArray().Select(name => name.GetString()));
+        Assert.Equal("1877-06-11", attributes["opened"].GetProperty("TimeInstant").GetProperty("timePosition").GetString());
         Assert.Equal(JsonValueKind.Null, attributes["closed"].ValueKind);
         Assert.Equal(["north", "south"], attributes["gate"].EnumerateArray().Select(gate => gate.GetString()));
         Assert.Equal("city", attributes["owner"].GetProperty("kind").GetString());
@@ -125,6 +128,16 @@ public sealed class GmlVectorPayloadReaderTests
     [InlineData("<wfs:member><wfs:Tuple><wfs:member><app:Park gml:id=\"1\"/></wfs:member><wfs:member><app:Park gml:id=\"2\"/></wfs:member></wfs:Tuple></wfs:member>")]
     public async Task EveryMemberForm_IsRead(string members)
         => Assert.Equal(["1", "2"], (await ReadAsync(members)).Features.Select(feature => feature.Id));
+
+    [Fact]
+    public async Task PropertyCalledMember_StaysAnAttribute()
+    {
+        var result = await ReadAsync(
+            "<wfs:member><app:Team><app:name>Alpha</app:name><app:member>Alice</app:member></app:Team></wfs:member>");
+
+        var attributes = Assert.Single(result.Features).Attributes;
+        Assert.Equal(("Alpha", "Alice"), (attributes["name"].GetString(), attributes["member"].GetString()));
+    }
 
     [Fact]
     public async Task SingleFeatureRoot_IsRead()
