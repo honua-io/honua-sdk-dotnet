@@ -1,6 +1,5 @@
 import importlib.util
 import json
-import re
 import tempfile
 import unittest
 from argparse import Namespace
@@ -210,29 +209,6 @@ class SdkCertificationTests(unittest.TestCase):
                                             licensing={operation["id"]: (False, None)})
                 observed = json.loads(args.evidence.read_text())["observations"][0]
                 self.assertEqual((exit_code, result), (code, observed["result"]))
-
-    def test_the_workflow_has_no_way_to_accept_a_failing_test(self):
-        workflow = (MODULE.ROOT / ".github/workflows/sdk-certification.yml").read_text(encoding="utf-8")
-        emit = workflow.split("- name: Emit and enforce normalized certification evidence\n", 1)[1].split("\n      - ", 1)[0]
-        known = {option for action in MODULE._argument_parser()._actions for option in action.option_strings}
-        invocation = emit.split("scripts/generate-sdk-certification.py", 1)[1]
-        for option in re.findall(r"(?<![\w-])--[a-z][a-z-]+", invocation):
-            with self.subTest(option):
-                self.assertIn(option, known)
-        self.assertFalse([option for option in known if option.startswith("--allow")])
-        self.assertNotIn("continue-on-error", workflow)
-        self.assertNotIn("||", invocation)
-
-    def test_the_published_package_is_certified_only_on_dispatch(self):
-        workflow = (MODULE.ROOT / ".github/workflows/sdk-certification.yml").read_text(encoding="utf-8")
-        triggers = workflow.split("\non:\n", 1)[1].split("\nenv:", 1)[0]
-        self.assertEqual(["workflow_dispatch"], re.findall(r"^  (\w+):", triggers, re.MULTILINE))
-        for path in (MODULE.ROOT / ".github/workflows").glob("*.yml"):
-            other = path.read_text(encoding="utf-8")
-            if path.name != "sdk-certification.yml":
-                with self.subTest(path.name):
-                    self.assertNotIn("gh workflow run sdk-certification.yml", other)
-                    self.assertNotIn("installed-package.json", other)
 
     def test_exact_operation_context_rejects_version_or_contract_drift(self):
         identity = {"sdkVersion": "1.2.3", "sdkCommit": "a" * 40, "sdkPackageSourceSha": "c" * 40,

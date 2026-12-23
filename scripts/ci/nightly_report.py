@@ -7,7 +7,7 @@ import json
 import os
 import subprocess
 import sys
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from nightly_health import ISSUE_TITLE, open_issue
@@ -21,9 +21,12 @@ LABELS = ("bug", "area/infrastructure", "test")
 @dataclass(frozen=True)
 class ServerRun:
     name: str
-    passed: bool
-    problem: str = ""
-    outputs: dict[str, str] = field(default_factory=dict)
+    problem: str
+    outputs: dict[str, str]
+
+    @property
+    def passed(self) -> bool:
+        return not self.problem
 
 
 def _failed(outputs: dict[str, str], surfaces: tuple[str, ...]) -> list[str]:
@@ -36,7 +39,7 @@ def server_run(name: str, result: str, evidence: str) -> ServerRun:
     published = outputs.get("fixture-package-published")
     if outputs.get("verdict") == "clean" and result == "success":
         if published in ("true", "not-checked"):
-            return ServerRun(name, True, outputs=outputs)
+            return ServerRun(name, "", outputs)
         problem = f"the Geospatial.Grpc package that matches the fixtures is not confirmed as published ({published})"
     elif not outputs.get("verdict"):
         problem = f"no verdict; the job ended as {result}"
@@ -44,7 +47,7 @@ def server_run(name: str, result: str, evidence: str) -> ServerRun:
         problem = f"the harness failed before the SDK was judged: {', '.join(harness)}"
     else:
         problem = f"failing surfaces: {', '.join(_failed(outputs, CONTRACT_SURFACES)) or result}"
-    return ServerRun(name, False, problem, outputs)
+    return ServerRun(name, problem, outputs)
 
 
 def report(runs: list[ServerRun], run_url: str) -> str:
