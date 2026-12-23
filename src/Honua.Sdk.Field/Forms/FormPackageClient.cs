@@ -137,7 +137,7 @@ public sealed class FormPackageClient
         return response.IsSuccessStatusCode
             ? body
             : throw new FormPackageException(
-                HttpProblemResponse.Explain(body, HttpProblemResponse.ReasonOr(response, "The form request failed.")),
+                HttpProblemResponse.Explain(response, body, "The form request failed."),
                 HonuaHttpFailure.FromResponse(response, body));
     }
 

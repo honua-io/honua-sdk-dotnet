@@ -23,7 +23,7 @@ internal static class OwsFailures
         if (!response.IsSuccessStatusCode)
         {
             throw new HonuaOwsException(
-                HttpProblemResponse.Explain(body, $"{service} request failed with HTTP {(int)response.StatusCode}."),
+                HttpProblemResponse.Explain(response, body, $"{service} request failed"),
                 HonuaHttpFailure.FromResponse(response, body));
         }
     }

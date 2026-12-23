@@ -84,7 +84,7 @@ public sealed class GeoServicesBinaryDownloadTests
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(() => BinaryDownloads[download](http));
 
         Assert.Equal(498, exception.GeoServicesErrorCode);
-        Assert.Equal("Invalid token.", exception.Message);
+        Assert.Equal("Invalid token: Sign in again.", exception.Message);
         Assert.Equal(["Sign in again."], exception.Details);
         Assert.True(body.Disposed);
     }

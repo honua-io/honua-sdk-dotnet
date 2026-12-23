@@ -1410,7 +1410,7 @@ public class HonuaFeatureServerClientTests
         Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
         Assert.Equal(HonuaFailureKind.Validation, ex.FailureKind);
         Assert.Equal(400, ex.GeoServicesErrorCode);
-        Assert.Equal("Invalid WHERE clause", ex.Message);
+        Assert.Equal("Invalid WHERE clause: Syntax error at position 5", ex.Message);
         Assert.NotNull(ex.Details);
         Assert.Single(ex.Details);
         Assert.Contains("Syntax error", ex.Details[0]);

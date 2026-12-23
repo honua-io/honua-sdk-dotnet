@@ -150,7 +150,7 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
         {
             Status = status,
             HttpStatus = (int)response.StatusCode,
-            Message = $"Actor session request failed with HTTP {(int)response.StatusCode}.",
+            Message = $"Actor session request failed with HTTP {(int)response.StatusCode}. {ServerExplanation.In(body)}".TrimEnd(),
             FailureReceipt = receipt,
             ResponseBody = body,
         };

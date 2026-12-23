@@ -31,18 +31,32 @@ internal static class HonuaGrpcFailures
         var receipt = HonuaFailureReceiptFactory.FromGrpc(
             (int)exception.StatusCode, CopyMetadata(headers), CopyMetadata(exception.Trailers));
         return new HonuaGrpcException(
-            exception.StatusCode, exception.Status.Detail, exception, Classify(receipt, exception, call.Method));
+            exception.StatusCode, Describe(exception, call), exception, Classify(receipt, exception, call.Method));
     }
 
     public static HonuaGrpcException Silence(Exception exception, HonuaGrpcCall call) => new(
         StatusCode.DeadlineExceeded,
-        $"The server sent no data for {RequestLimits.Format(call.Options.Timeout)}. " +
+        $"{call.Server} sent no data for {RequestLimits.Format(call.Options.Timeout)}. " +
         $"The client option {nameof(call.Options.Timeout)} sets this limit.",
         exception,
         HonuaFailureReceiptFactory.FromGrpc((int)StatusCode.DeadlineExceeded, null, null) with
         {
             WriteMayHaveCommitted = WriteMethods.Contains(call.Method),
         });
+
+    private static string Describe(RpcException exception, HonuaGrpcCall call)
+    {
+        var detail = exception.Status.Detail;
+        if (exception.StatusCode != StatusCode.DeadlineExceeded)
+        {
+            return string.IsNullOrWhiteSpace(detail) ? $"{call.Server} gave no explanation." : $"{detail} (server {call.Server})";
+        }
+
+        var (setting, limit) = call.Options.TotalTimeout is { } total && (call.IsStream || total < call.Options.Timeout)
+            ? (nameof(call.Options.TotalTimeout), total)
+            : (nameof(call.Options.Timeout), call.Options.Timeout);
+        return $"{call.Server} did not finish within the client option {setting} ({RequestLimits.Format(limit)}). {detail}".TrimEnd();
+    }
 
     private static HonuaFailureReceipt Classify(HonuaFailureReceipt receipt, RpcException exception, string method)
     {

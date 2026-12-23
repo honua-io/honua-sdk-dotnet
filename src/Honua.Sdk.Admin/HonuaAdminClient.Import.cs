@@ -229,9 +229,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
 
     private static void ThrowImportFailure(HttpResponseMessage response, string body, string tableName)
     {
-        var message = AdminHttpHelper.TryExtractErrorMessage(body)
-            ?? response.ReasonPhrase
-            ?? "Dataset import failed";
+        var message = HttpProblemResponse.Explain(response, body, "Dataset import failed");
         var failure = HonuaHttpFailure.FromResponse(response, body);
         throw response.StatusCode == HttpStatusCode.Conflict && IsTargetExistsCode(failure.Receipt?.Code)
             ? new DatasetImportTargetExistsException(message, failure) { TableName = tableName }

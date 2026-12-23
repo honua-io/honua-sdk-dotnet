@@ -220,9 +220,10 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         var bytes = buffered.GetBuffer().AsMemory(0, (int)buffered.Length);
         if (!response.IsSuccessStatusCode)
         {
+            var body = Encoding.UTF8.GetString(bytes.Span);
             throw new ReplicaSyncException(
-                $"Replica sync HTTP request to '{url}' failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).",
-                HonuaHttpFailure.FromResponse(response, Encoding.UTF8.GetString(bytes.Span)));
+                $"Replica sync HTTP request to '{url}' failed with status {(int)response.StatusCode} ({response.ReasonPhrase}). {ServerExplanation.In(body)}".TrimEnd(),
+                HonuaHttpFailure.FromResponse(response, body));
         }
 
         var doc = Answers.AnswerTo(request).Interpret(null, "replica sync response", () => JsonDocument.Parse(bytes));
@@ -332,16 +333,13 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
             return;
         }
 
-        if (!root.TryGetProperty("error", out var error) || error.ValueKind != JsonValueKind.Object)
+        if (!root.TryGetProperty("error", out var error) || !ServerExplanation.IsError(error))
         {
             return;
         }
 
-        var message = error.TryGetProperty("message", out var msg) && msg.ValueKind == JsonValueKind.String
-            ? msg.GetString()
-            : "Unknown server error";
-
-        var code = error.TryGetProperty("code", out var codeElement) && codeElement.ValueKind == JsonValueKind.Number && codeElement.TryGetInt32(out var parsedCode)
+        var message = ServerExplanation.OfError(error) ?? "Unknown server error";
+        var code = error.ValueKind == JsonValueKind.Object && error.TryGetProperty("code", out var codeElement) && codeElement.ValueKind == JsonValueKind.Number && codeElement.TryGetInt32(out var parsedCode)
             ? parsedCode
             : (int?)null;
 

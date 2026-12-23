@@ -347,7 +347,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         throw new HonuaMcpException(
             error switch
             {
-                null => HttpProblemResponse.Explain(body, $"MCP HTTP request failed with status {(int)response.StatusCode}."),
+                null => HttpProblemResponse.Explain(response, body, "MCP request failed"),
                 { Message: { } message } when !string.IsNullOrWhiteSpace(message) => message,
                 _ => $"MCP request failed with JSON-RPC error {error.Code}.",
             },

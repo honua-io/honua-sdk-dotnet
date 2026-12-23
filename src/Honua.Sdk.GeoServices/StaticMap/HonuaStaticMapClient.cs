@@ -119,51 +119,11 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
         {
             GeoServicesHttp.EnsureSuccess(response, body);
             throw GeoServicesHttp.Json.Invalid(
-                ExtractErrorMessage(body) ?? "StaticMap endpoint returned JSON instead of an image payload.", body);
+                ServerExplanation.In(body) ?? "StaticMap endpoint returned JSON instead of an image payload.", body);
         }
 
         throw new HonuaFeatureServerException(
-            ExtractErrorMessage(body) ?? HttpProblemResponse.ReasonOr(response, "StaticMap request failed."),
+            HttpProblemResponse.Explain(response, body, "StaticMap request failed."),
             HonuaHttpFailure.FromResponse(response, body));
     }
-
-    private static string? ExtractErrorMessage(string body)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            if (TryGetString(doc.RootElement, "detail") is { } detail)
-            {
-                return detail;
-            }
-
-            if (TryGetString(doc.RootElement, "title") is { } title)
-            {
-                return title;
-            }
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        return GeoServicesHttp.TryExtractErrorMessage(body);
-    }
-
-    private static string? TryGetString(JsonElement element, string propertyName)
-        => element.TryGetProperty(propertyName, out var prop)
-           && prop.ValueKind == JsonValueKind.String
-           && !string.IsNullOrWhiteSpace(prop.GetString())
-            ? prop.GetString()
-            : null;
 }

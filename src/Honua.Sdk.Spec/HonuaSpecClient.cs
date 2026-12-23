@@ -233,7 +233,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
         }
 
         throw new HonuaSpecException(
-            problem?.Detail ?? problem?.Title ?? HttpProblemResponse.ReasonOr(response, "Spec request failed."),
+            HttpProblemResponse.Explain(response, body, "Spec request failed."),
             HonuaHttpFailure.FromResponse(response, body))
         {
             Problem = problem,

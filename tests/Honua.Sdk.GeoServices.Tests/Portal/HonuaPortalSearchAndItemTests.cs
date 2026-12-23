@@ -148,7 +148,7 @@ public sealed class HonuaPortalSearchAndItemTests
         Assert.Equal(498, ex200.PortalErrorCode);
         Assert.Equal(HttpStatusCode.OK, ex200.StatusCode);
         Assert.Equal(HonuaFailureKind.Authentication, ex200.FailureKind);
-        Assert.Equal("Invalid token.", ex200.Message);
+        Assert.Equal("Invalid token: Token expired.", ex200.Message);
         Assert.Equal(["Token expired."], ex200.Details);
 
         using var notFoundHandler = new MockHttpHandler(_ => Task.FromResult(HonuaPortalClientTests.JsonResponse("""

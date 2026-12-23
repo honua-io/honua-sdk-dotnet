@@ -20,28 +20,27 @@ internal static class AdminHttpHelper
     {
         if (!response.IsSuccessStatusCode)
         {
-            throw CreateException(response, body, TryExtractErrorMessage(body), fallbackMessage);
+            throw CreateException(response, body, fallbackMessage);
         }
     }
 
     public static void EnsureGeoServicesSuccess(HttpResponseMessage response, string body, string fallbackMessage)
     {
-        var error = ReadObject(body, "error");
-        if (error is null && response.IsSuccessStatusCode)
+        JsonElement? error = ReadRoot(body) is { } root && root.TryGetProperty("error", out var reported) ? reported : null;
+        if (response.IsSuccessStatusCode && !(error is { } sent && ServerExplanation.IsError(sent)))
         {
             return;
         }
 
-        var code = error is { } envelope
+        var code = error is { ValueKind: JsonValueKind.Object } envelope
             && envelope.TryGetProperty("code", out var number)
             && number.ValueKind == JsonValueKind.Number
             && number.TryGetInt32(out var parsed)
                 ? parsed
                 : (int?)null;
-        var message = (error is { } reported ? TryGetString(reported, "message") : null)
-            ?? TryExtractErrorMessage(body)
-            ?? (response.IsSuccessStatusCode ? fallbackMessage : HttpProblemResponse.ReasonOr(response, fallbackMessage));
-        throw new HonuaAdminApiException(message, HonuaHttpFailure.FromResponse(response, body, code));
+        throw new HonuaAdminApiException(
+            Explain(response, body, fallbackMessage),
+            HonuaHttpFailure.FromResponse(response, body, code));
     }
 
     public static void EnsureEnvelopeSucceeded(HttpResponseMessage response, string body)
@@ -50,34 +49,16 @@ internal static class AdminHttpHelper
             && root.TryGetProperty("success", out var success)
             && success.ValueKind == JsonValueKind.False)
         {
-            throw CreateException(response, body, TryExtractErrorMessage(body), "API response indicated failure.");
+            throw CreateException(response, body, "API response indicated failure.");
         }
     }
 
-    public static string? TryExtractErrorMessage(string body)
-    {
-        if (ReadRoot(body) is not { } root)
-        {
-            return null;
-        }
+    private static HonuaAdminApiException CreateException(HttpResponseMessage response, string body, string fallbackMessage) =>
+        new(Explain(response, body, fallbackMessage), HonuaHttpFailure.FromResponse(response, body));
 
-        return TryGetString(root, "message")
-            ?? (ReadObject(body, "error") is { } error ? TryGetString(error, "message") : null)
-            ?? (HonuaProblemDetailsParser.TryParse(body, out var problem) ? problem?.Detail ?? problem?.Title : null);
-    }
-
-    private static HonuaAdminApiException CreateException(
-        HttpResponseMessage response, string body, string? reported, string fallbackMessage)
-        => new(
-            reported ?? (response.IsSuccessStatusCode ? fallbackMessage : HttpProblemResponse.ReasonOr(response, fallbackMessage)),
-            HonuaHttpFailure.FromResponse(response, body));
-
-    private static JsonElement? ReadObject(string body, string propertyName)
-        => ReadRoot(body) is { } root
-            && root.TryGetProperty(propertyName, out var value)
-            && value.ValueKind == JsonValueKind.Object
-                ? value
-                : null;
+    private static string Explain(HttpResponseMessage response, string body, string fallbackMessage) => response.IsSuccessStatusCode
+        ? ServerExplanation.In(body) ?? fallbackMessage
+        : HttpProblemResponse.Explain(response, body, fallbackMessage);
 
     private static JsonElement? ReadRoot(string body)
     {
@@ -96,9 +77,4 @@ internal static class AdminHttpHelper
             return null;
         }
     }
-
-    private static string? TryGetString(JsonElement element, string propertyName)
-        => element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String
-            ? property.GetString()
-            : null;
 }

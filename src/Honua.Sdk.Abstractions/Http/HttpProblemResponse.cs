@@ -3,23 +3,25 @@
 
 namespace Honua.Sdk.Abstractions.Http;
 
-/// <summary>Turns an unsuccessful response into the shared HTTP exception.</summary>
 internal static class HttpProblemResponse
 {
-    public static string ReasonOr(HttpResponseMessage response, string fallbackMessage) =>
-        string.IsNullOrWhiteSpace(response.ReasonPhrase) ? fallbackMessage : response.ReasonPhrase;
+    public static string Explain(HttpResponseMessage response, string? body, string whatFailed) =>
+        ServerExplanation.In(body) ?? DescribeStatus(response, whatFailed);
 
-    public static string Explain(string? body, string fallbackMessage) =>
-        HonuaProblemDetailsParser.ResolveMessage(body, fallbackMessage, out _);
+    public static HonuaHttpException CreateException(HttpResponseMessage response, string? body, string whatFailed) =>
+        new(Explain(response, body, whatFailed), HonuaHttpFailure.FromResponse(response, body));
 
-    public static HonuaHttpException CreateException(HttpResponseMessage response, string? body, string fallbackMessage) =>
-        new(Explain(body, ReasonOr(response, fallbackMessage)), HonuaHttpFailure.FromResponse(response, body));
-
-    public static void EnsureSuccess(HttpResponseMessage response, string? body, string fallbackMessage)
+    public static void EnsureSuccess(HttpResponseMessage response, string? body, string whatFailed)
     {
         if (!response.IsSuccessStatusCode)
         {
-            throw CreateException(response, body, fallbackMessage);
+            throw CreateException(response, body, whatFailed);
         }
+    }
+
+    private static string DescribeStatus(HttpResponseMessage response, string whatFailed)
+    {
+        var server = response.RequestMessage is { } request ? HttpTransport.Origin(request) : "The server";
+        return $"{whatFailed.TrimEnd('.')}: {server} answered HTTP {(int)response.StatusCode} {response.ReasonPhrase}".TrimEnd() + ".";
     }
 }

@@ -199,7 +199,7 @@ internal static class GeoServicesHttp
         if (!response.IsSuccessStatusCode)
         {
             throw new HonuaFeatureServerException(
-                TryExtractErrorMessage(body) ?? HttpProblemResponse.ReasonOr(response, "GeoServices request failed"),
+                HttpProblemResponse.Explain(response, body, "GeoServices request failed"),
                 HonuaHttpFailure.FromResponse(response, body));
         }
     }
@@ -216,7 +216,7 @@ internal static class GeoServicesHttp
             using var doc = JsonDocument.Parse(body);
             return doc.RootElement.ValueKind == JsonValueKind.Object
                 && doc.RootElement.TryGetProperty("error", out var error)
-                && error.ValueKind == JsonValueKind.Object
+                && ServerExplanation.IsError(error)
                     ? ReadErrorEnvelope(error)
                     : null;
         }
@@ -228,9 +228,12 @@ internal static class GeoServicesHttp
 
     private static GeoServicesErrorEnvelope ReadErrorEnvelope(JsonElement error)
     {
-        var message = error.TryGetProperty("message", out var text) && text.ValueKind == JsonValueKind.String
-            ? text.GetString()
-            : null;
+        var message = ServerExplanation.OfError(error) ?? "GeoServices returned an error.";
+        if (error.ValueKind == JsonValueKind.String)
+        {
+            return new GeoServicesErrorEnvelope(message, null, null);
+        }
+
         int? code = error.TryGetProperty("code", out var number)
             && number.ValueKind == JsonValueKind.Number
             && number.TryGetInt32(out var parsed)
@@ -239,47 +242,7 @@ internal static class GeoServicesHttp
         var details = error.TryGetProperty("details", out var lines) && lines.ValueKind == JsonValueKind.Array
             ? lines.EnumerateArray().Where(static line => line.ValueKind == JsonValueKind.String).Select(static line => line.GetString()!).ToList()
             : null;
-        return new GeoServicesErrorEnvelope(
-            string.IsNullOrWhiteSpace(message) ? "GeoServices returned an error." : message,
-            code,
-            details);
-    }
-
-    internal static string? TryExtractErrorMessage(string? body)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            if (doc.RootElement.TryGetProperty("error", out var errorElement) &&
-                errorElement.ValueKind == JsonValueKind.Object &&
-                errorElement.TryGetProperty("message", out var msg) &&
-                msg.ValueKind == JsonValueKind.String)
-            {
-                return msg.GetString();
-            }
-
-            if (doc.RootElement.TryGetProperty("message", out var topMsg) &&
-                topMsg.ValueKind == JsonValueKind.String)
-            {
-                return topMsg.GetString();
-            }
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        return null;
+        return new GeoServicesErrorEnvelope(message, code, details);
     }
 }
 

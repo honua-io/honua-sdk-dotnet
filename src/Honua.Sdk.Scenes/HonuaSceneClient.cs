@@ -145,7 +145,7 @@ public sealed partial class HonuaSceneClient : IHonuaSceneClient
         if (!response.IsSuccessStatusCode)
         {
             throw new HonuaHttpException(
-                HttpProblemResponse.Explain(raw, $"Honua scene request failed with status {(int)response.StatusCode} {response.ReasonPhrase}"),
+                HttpProblemResponse.Explain(response, raw, "Honua scene request failed"),
                 HonuaHttpFailure.FromResponse(response, raw));
         }
 

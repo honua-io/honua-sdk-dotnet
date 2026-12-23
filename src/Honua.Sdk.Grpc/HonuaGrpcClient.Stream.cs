@@ -85,7 +85,7 @@ public sealed partial class HonuaGrpcClient
         Proto.CoordinateTransform? streamTransform = null;
         HonuaSpatialReference? streamSpatialReference = null;
 
-        var context = new HonuaGrpcCall("QueryFeaturesStream", _options);
+        var context = Call("QueryFeaturesStream");
         while (await HonuaGrpcStream.ReadNextAsync(call, context, cancellationToken).ConfigureAwait(false) is { } protoPage)
         {
             if (protoPage.Fields.Count > 0)

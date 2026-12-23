@@ -100,7 +100,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("GetTile", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("GetTile"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -116,7 +116,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
             deadline: HonuaGrpcClientSupport.CreateStreamDeadline(_options),
             cancellationToken: cancellationToken);
 
-        var context = new HonuaGrpcCall("StreamTiles", _options);
+        var context = Call("StreamTiles");
         while (await HonuaGrpcStream.ReadNextAsync(call, context, cancellationToken).ConfigureAwait(false) is { } tile)
         {
             yield return SceneGrpcProtoConverter.FromProtoTile(tile);
@@ -171,6 +171,8 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
 
     private Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)
         => HonuaGrpcClientSupport.BuildMetadataAsync(_options, ProviderName, methodName, _metadataOverride, cancellationToken);
+
+    private HonuaGrpcCall Call(string methodName) => new(methodName, _options, null);
 
     private DateTime CreateDeadline()
         => HonuaGrpcClientSupport.CreateDeadline(_options);

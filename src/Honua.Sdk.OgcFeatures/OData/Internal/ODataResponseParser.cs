@@ -95,10 +95,7 @@ internal static class ODataResponseParser
         var (errorCode, message) = TryExtractODataError(body);
         if (string.IsNullOrWhiteSpace(message))
         {
-            message = HonuaProblemDetailsParser.ResolveMessage(
-                body,
-                $"OData request failed with HTTP {(int)response.StatusCode}.",
-                out _);
+            message = HttpProblemResponse.Explain(response, body, "OData request failed");
         }
 
         return new HonuaODataException(message, HonuaHttpFailure.FromResponse(response, body)) { ErrorCode = errorCode };

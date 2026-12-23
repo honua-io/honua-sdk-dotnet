@@ -107,6 +107,11 @@ catch (HonuaHttpException failure) when (failure.FailureKind == HonuaFailureKind
 | `FailureKind` | Why it failed. Besides the kinds that follow the status, `Timeout`, `Transport`, `InvalidResponse` and `Configuration` cover failures that have no status. |
 | `FailureReceipt.WriteMayHaveCommitted` | True when a write failed without an answer that settles it. Check the server before sending it again. |
 
+`Message` carries the server's own explanation, including the first detail line of
+a GeoServices error, for example `Unable to complete operation: 'OWNR' is not a
+field`. When the server sent none, it names the server and the status. A gRPC
+message always names the server.
+
 A successful response that cannot be read, such as malformed JSON, fails with the
 `InvalidResponse` kind.
 

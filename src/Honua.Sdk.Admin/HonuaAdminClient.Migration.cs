@@ -47,9 +47,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminMigrationClient
 
         var message = !string.IsNullOrWhiteSpace(refusal)
             ? refusal
-            : AdminHttpHelper.TryExtractErrorMessage(body)
-                ?? response.ReasonPhrase
-                ?? "Request failed";
+            : HttpProblemResponse.Explain(response, body, "The migration request failed");
 
         return new HonuaAdminApiException(message, HonuaHttpFailure.FromResponse(response, body))
         {

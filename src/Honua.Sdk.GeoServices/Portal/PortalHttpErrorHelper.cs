@@ -79,7 +79,7 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
         if (!response.IsSuccessStatusCode)
         {
             throw new HonuaPortalException(
-                GeoServicesHttp.TryExtractErrorMessage(body) ?? HttpProblemResponse.ReasonOr(response, "Portal request failed."),
+                HttpProblemResponse.Explain(response, body, "Portal request failed."),
                 HonuaHttpFailure.FromResponse(response, body));
         }
     }

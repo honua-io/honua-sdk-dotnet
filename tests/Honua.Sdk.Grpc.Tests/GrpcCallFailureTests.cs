@@ -24,6 +24,7 @@ public sealed class GrpcCallFailureTests
         var edit = await Assert.ThrowsAsync<HonuaGrpcException>(() => EditAsync(client));
 
         Assert.Equal(HonuaFailureKind.Timeout, query.FailureKind);
+        Assert.Contains("https://wrong-host.example.test did not finish within the client option Timeout (100 ms)", query.Message, StringComparison.Ordinal);
         Assert.False(query.FailureReceipt!.WriteMayHaveCommitted);
         Assert.True(edit.FailureReceipt!.WriteMayHaveCommitted);
     }
@@ -36,7 +37,18 @@ public sealed class GrpcCallFailureTests
         var edit = await Assert.ThrowsAsync<HonuaGrpcException>(() => EditAsync(client));
 
         Assert.Equal(HonuaFailureKind.Transport, edit.FailureKind);
+        Assert.Contains("https://wrong-host.example.test", edit.Message, StringComparison.Ordinal);
         Assert.False(edit.FailureReceipt!.WriteMayHaveCommitted);
+    }
+
+    [Fact]
+    public async Task HostThatDoesNotServeGrpc_IsNamedInTheMessage()
+    {
+        using var client = CreateClient((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => QueryAsync(client));
+
+        Assert.Contains("https://wrong-host.example.test", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

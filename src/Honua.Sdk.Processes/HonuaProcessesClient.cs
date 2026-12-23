@@ -161,7 +161,7 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
     }
 
     private static HonuaProcessesException CreateException(HttpResponseMessage response, string body) => new(
-        HttpProblemResponse.Explain(body, HttpProblemResponse.ReasonOr(response, "OGC API Processes request failed.")),
+        HttpProblemResponse.Explain(response, body, "OGC API Processes request failed."),
         HonuaHttpFailure.FromResponse(response, body));
 
     private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);

@@ -39,6 +39,44 @@ public sealed class RestClientFailureTests
 
     [Theory]
     [MemberData(nameof(Reads))]
+    public async Task Refusal_CarriesTheServersExplanation(string client)
+    {
+        var failure = await FailureOf(client, Reply(HttpStatusCode.Forbidden, Problem, "application/problem+json"));
+
+        Assert.Contains("Layer parcels is private.", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(GeoServices))]
+    public async Task ErrorEnvelope_NamesTheFirstDetailThatIsNotACorrelationId(string client)
+    {
+        const string body = """
+            {"error":{"code":400,"message":"Unable to complete operation.","details":["CorrelationId: 0HN","'OWNR' is not a field"]}}
+            """;
+
+        foreach (var status in new[] { HttpStatusCode.OK, HttpStatusCode.BadRequest })
+        {
+            var failure = await FailureOf(client, Reply(status, body, "application/json"));
+
+            Assert.Contains("Unable to complete operation: 'OWNR' is not a field", failure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("0HN", failure.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(GeoServices))]
+    public async Task ErrorSentAsPlainText_IsTheMessage(string client)
+    {
+        foreach (var status in new[] { HttpStatusCode.OK, HttpStatusCode.BadRequest })
+        {
+            var failure = await FailureOf(client, Reply(status, """{"error":"The service is stopped"}""", "application/json"));
+
+            Assert.Contains("The service is stopped", failure.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Reads))]
     public async Task ProxyErrorPage_ReportsTheStatusSent(string client)
     {
         var failure = await FailureOf(client, Reply(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"));

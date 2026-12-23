@@ -170,9 +170,7 @@ public sealed partial class HonuaSceneClient
         {
             var sanitizedBody = SanitizeErrorResponseBody(raw);
             throw new HonuaHttpException(
-                HttpProblemResponse.Explain(
-                    sanitizedBody,
-                    $"Honua scene access-envelope request failed with status {(int)response.StatusCode} {response.ReasonPhrase}"),
+                HttpProblemResponse.Explain(response, sanitizedBody, "Honua scene access-envelope request failed"),
                 HonuaHttpFailure.FromResponse(response, sanitizedBody));
         }
 

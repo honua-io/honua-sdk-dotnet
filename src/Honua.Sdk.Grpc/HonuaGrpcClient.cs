@@ -56,6 +56,7 @@ public sealed partial class HonuaGrpcClient :
     private readonly Proto.FeatureService.FeatureServiceClient _client;
     private readonly GrpcChannel? _ownedChannel;
     private readonly HonuaGrpcClientOptions _options;
+    private readonly string? _channelTarget;
     private readonly Metadata? _metadataOverride;
 
     /// <summary>Creates a new gRPC client using the provided options.</summary>
@@ -88,6 +89,7 @@ public sealed partial class HonuaGrpcClient :
 
         _client = new Proto.FeatureService.FeatureServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
+        _channelTarget = channel.Target;
     }
 
     internal HonuaGrpcClient(HonuaSharedGrpcChannel sharedChannel)
@@ -159,7 +161,7 @@ public sealed partial class HonuaGrpcClient :
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new(spec.MethodName, _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call(spec.MethodName), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -170,6 +172,8 @@ public sealed partial class HonuaGrpcClient :
             methodName,
             _metadataOverride,
             cancellationToken).ConfigureAwait(false);
+
+    private HonuaGrpcCall Call(string methodName) => new(methodName, _options, _channelTarget);
 
     private DateTime CreateDeadline()
         => HonuaGrpcClientSupport.CreateDeadline(_options);

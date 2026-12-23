@@ -20,6 +20,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
     private readonly Proto.ProcessService.ProcessServiceClient _client;
     private readonly GrpcChannel? _ownedChannel;
     private readonly HonuaGrpcClientOptions _options;
+    private readonly string? _channelTarget;
     private readonly Metadata? _metadataOverride;
 
     /// <summary>
@@ -56,6 +57,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
 
         _client = new Proto.ProcessService.ProcessServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
         _options = opts;
+        _channelTarget = channel.Target;
     }
 
     internal HonuaProcessGrpcClient(HonuaSharedGrpcChannel sharedChannel)
@@ -103,7 +105,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("ValidatePlan", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("ValidatePlan"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -131,7 +133,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("DryRunPlan", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("DryRunPlan"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -161,7 +163,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("ExecutePlan", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("ExecutePlan"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -189,12 +191,12 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("ExecutePlanStream", _options), responseHeaders: null, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("ExecutePlanStream"), responseHeaders: null, cancellationToken).ConfigureAwait(false);
         }
 
         using (call)
         {
-            var stream = new HonuaGrpcCall("ExecutePlanStream", _options);
+            var stream = Call("ExecutePlanStream");
             while (await HonuaGrpcStream.ReadNextAsync(call, stream, cancellationToken).ConfigureAwait(false) is { } current)
             {
                 yield return ToExecutionEvent(current);
@@ -233,7 +235,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("SubmitJob", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("SubmitJob"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -256,7 +258,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("GetJob", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("GetJob"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -279,7 +281,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("GetJobResult", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("GetJobResult"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -307,7 +309,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, new("CancelJob", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("CancelJob"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -334,6 +336,8 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
             methodName,
             _metadataOverride,
             cancellationToken);
+
+    private HonuaGrpcCall Call(string methodName) => new(methodName, _options, _channelTarget);
 
     private DateTime CreateDeadline()
         => HonuaGrpcClientSupport.CreateDeadline(_options);

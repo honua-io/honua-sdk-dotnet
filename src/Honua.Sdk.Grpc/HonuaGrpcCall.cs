@@ -3,4 +3,9 @@
 
 namespace Honua.Sdk.Grpc;
 
-internal readonly record struct HonuaGrpcCall(string Method, HonuaGrpcClientOptions Options);
+internal readonly record struct HonuaGrpcCall(string Method, HonuaGrpcClientOptions Options, string? ChannelTarget)
+{
+    public bool IsStream => Method is "QueryFeaturesStream" or "ExecutePlanStream" or "StreamTiles";
+
+    public string Server => ChannelTarget ?? Options.BaseAddress?.GetLeftPart(UriPartial.Authority) ?? "the server";
+}
