@@ -141,7 +141,7 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | GeoServices Portal facade | `SearchPagesAsync` advances `start` using the server's 1-based `nextStart` until `-1`, guarding against non-advancing offsets and enforcing a 100-page safety limit. |
 | OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and throws when a resolved URI repeats. |
 | STAC | `GetItemsPagesAsync` and `SearchPagesAsync` follow same-origin `rel=next` links. Cross-origin next links are rejected. GET search supports numeric `offset` and opaque `next` tokens. |
-| gRPC | `QueryPagesAsync` streams features until `IsLastPage`. Count, extent and ID queries use unary calls. ID pages advance by the number of IDs returned and reject duplicates. |
+| gRPC | `QueryPagesAsync` streams features until `IsLastPage` and throws a retryable `HonuaGrpcException` when the stream closes before it. Count, extent and ID queries use unary calls. ID pages advance by the number of IDs returned and reject duplicates. |
 | OGC API Processes | `ListJobsAsync` accepts an optional server-side `limit`. The client does not auto-page jobs because the current OGC Processes job list contract does not expose a shared continuation token. |
 
 Honua Server ignores paging parameters on native GeoServices `returnIdsOnly` requests.
@@ -150,7 +150,9 @@ geometry and reads the server's object ID field. This transfers all attributes,
 even when callers select fewer fields. The source returns only the IDs.
 
 For gRPC feature streams, omit `Limit` to read all matches. Honua Server rejects
-an explicit limit above its configured maximum record count with `InvalidArgument`.
+a requested limit above its configured maximum record count with `InvalidArgument`.
+To read more rows than that maximum, set `PageSize` as well: a `Limit` larger than
+`PageSize` is counted by the client and not sent to the server.
 
 ## Observability
 

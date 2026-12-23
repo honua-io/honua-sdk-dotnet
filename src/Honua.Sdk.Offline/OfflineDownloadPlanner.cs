@@ -88,6 +88,11 @@ public static class OfflineDownloadPlanner
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.PackageId);
         ArgumentException.ThrowIfNullOrWhiteSpace(source.SourceId);
+        if (source.MaxFeatureCount is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(source), source.MaxFeatureCount, "The maximum feature count of an offline source must be positive.");
+        }
 
         var lastSyncToken = checkpoint?.SyncToken ?? source.LastSyncToken;
 

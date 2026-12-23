@@ -49,7 +49,7 @@ public sealed partial class OfflineSyncEngine
         OfflineSourceDescriptor source,
         CancellationToken cancellationToken)
     {
-        var counts = new PullPageCounts();
+        var progress = new SourcePullProgress(source);
         var state = await BeginStateAsync(manifest.PackageId, source.SourceId, cancellationToken).ConfigureAwait(false);
         try
         {
@@ -59,7 +59,7 @@ public sealed partial class OfflineSyncEngine
             var request = OfflineDownloadPlanner.CreateRequest(manifest, source, checkpoint);
 
             await PullSourcePagesAsync(
-                new SourcePullContext(manifest.PackageId, source, request, counts),
+                new SourcePullContext(manifest.PackageId, source, request, progress),
                 cancellationToken).ConfigureAwait(false);
 
             await _checkpointStore.SaveCheckpointAsync(new OfflineSyncCheckpoint
@@ -68,18 +68,18 @@ public sealed partial class OfflineSyncEngine
                 SourceId = source.SourceId,
                 // Full-refresh pull has no server-advanced sync token; keep SyncToken null.
                 SyncToken = null,
-                PulledFeatureCount = counts.StoredFeatureCount,
+                PulledFeatureCount = progress.StoredFeatureCount,
             }, cancellationToken).ConfigureAwait(false);
 
             await SaveStateAsync(ToCompleted(state), cancellationToken).ConfigureAwait(false);
-            LogPullSourceCompleted(_logger, manifest.PackageId, source.SourceId, counts.StoredFeatureCount);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, null);
+            LogPullSourceCompleted(_logger, manifest.PackageId, source.SourceId, progress.StoredFeatureCount);
+            return new SourcePullOutcome(progress.StoredPageCount, progress.StoredFeatureCount, null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             var failure = CreatePullFailure(manifest.PackageId, source.SourceId, ex);
             await SaveStateAsync(ToFailed(state, failure.Reason), cancellationToken).ConfigureAwait(false);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, failure);
+            return new SourcePullOutcome(progress.StoredPageCount, progress.StoredFeatureCount, failure);
         }
     }
 
@@ -106,13 +106,12 @@ public sealed partial class OfflineSyncEngine
 
     private async Task PullSourcePagesAsync(SourcePullContext context, CancellationToken cancellationToken)
     {
-        var remaining = context.Request.MaxFeatureCount;
-        await foreach (var page in _queryClient.QueryPagesAsync(context.Request.Query, cancellationToken).WithCancellation(cancellationToken).ConfigureAwait(false))
+        var query = context.Request.Query;
+        var pages = _queryClient.QueryPagesAsync(query, cancellationToken).TakeRequestedAsync(query, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var limitedPage = LimitPage(page, remaining);
-            var pageToStore = await RemoveUnsentFeaturesAsync(context, limitedPage, cancellationToken).ConfigureAwait(false);
+            context.Progress.Receive(page);
+            var pageToStore = await RemoveUnsentFeaturesAsync(context, page, cancellationToken).ConfigureAwait(false);
             await _featureStore.SaveFeaturesAsync(new OfflineFeaturePage
             {
                 PackageId = context.PackageId,
@@ -121,19 +120,10 @@ public sealed partial class OfflineSyncEngine
                 Result = pageToStore,
                 SyncToken = context.Request.LastSyncToken,
             }, cancellationToken).ConfigureAwait(false);
-
-            context.Counts.StoredPageCount++;
-            context.Counts.StoredFeatureCount += pageToStore.NumberReturned;
-
-            if (remaining is not null)
-            {
-                remaining -= limitedPage.NumberReturned;
-                if (remaining <= 0)
-                {
-                    break;
-                }
-            }
+            context.Progress.Store(pageToStore);
         }
+
+        context.Progress.EnsureComplete();
     }
 
     private async Task<FeatureQueryResult> RemoveUnsentFeaturesAsync(
@@ -155,29 +145,7 @@ public sealed partial class OfflineSyncEngine
         string PackageId,
         OfflineSourceDescriptor Source,
         OfflineDownloadRequest Request,
-        PullPageCounts Counts);
-
-    private sealed class PullPageCounts
-    {
-        public int StoredPageCount { get; set; }
-        public int StoredFeatureCount { get; set; }
-    }
-
-    private static FeatureQueryResult LimitPage(FeatureQueryResult page, int? remaining)
-    {
-        if (remaining is null || page.Features.Count <= remaining.Value)
-        {
-            return page;
-        }
-
-        var limitedFeatures = page.Features.Take(remaining.Value).ToArray();
-        return page with
-        {
-            Features = limitedFeatures,
-            NumberReturned = limitedFeatures.Length,
-            HasMoreResults = true,
-        };
-    }
+        SourcePullProgress Progress);
 
     private readonly record struct SourcePullOutcome(
         int StoredPageCount,

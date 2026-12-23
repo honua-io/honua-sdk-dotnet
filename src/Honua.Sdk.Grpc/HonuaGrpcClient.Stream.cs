@@ -13,9 +13,12 @@ namespace Honua.Sdk.Grpc;
 public sealed partial class HonuaGrpcClient
 {
     /// <summary>Executes a provider-neutral feature query and streams pages over gRPC.</summary>
-    public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
-        FeatureQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken = default)
+        => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
+        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.ReturnCountOnly is true || request.ReturnExtentOnly is true)
@@ -34,11 +37,15 @@ public sealed partial class HonuaGrpcClient
             yield break;
         }
 
-        await foreach (var page in QueryFeaturesStreamAsync(BuildGrpcQuery(request), cancellationToken).ConfigureAwait(false))
+        await foreach (var page in QueryFeaturesStreamAsync(BuildStreamQuery(request), cancellationToken).ConfigureAwait(false))
         {
             yield return ToFeatureQueryResult(page);
         }
     }
+
+    // The server rejects a stream limit above its record maximum, so a limit larger than one page is counted here.
+    private static Models.QueryFeaturesRequest BuildStreamQuery(FeatureQueryRequest request)
+        => BuildGrpcQuery(request) with { Limit = request.Limit > request.PageSize ? null : request.Limit };
 
     private async IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(
         FeatureQueryRequest request,
@@ -109,6 +116,9 @@ public sealed partial class HonuaGrpcClient
                 yield break;
             }
         }
+
+        throw new HonuaGrpcException(
+            StatusCode.Unavailable, "The feature stream closed before its last page. The result is incomplete.");
     }
 
     private static async Task<Proto.FeaturePage?> MoveNextStreamPageAsync(

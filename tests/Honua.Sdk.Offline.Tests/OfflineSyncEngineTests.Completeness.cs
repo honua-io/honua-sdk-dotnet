@@ -139,6 +139,7 @@ public sealed partial class OfflineSyncEngineTests
     {
         var store = new FakeOfflineStore();
         var query = new FakeQueryClient();
+        query.Pages.Enqueue(ServerPage([1]));
         var engine = CreateEngine(query, new FakeEditClient(), store, new FakeChangeJournal(), stateStore: store);
 
         await engine.SyncAsync(CreateManifest());

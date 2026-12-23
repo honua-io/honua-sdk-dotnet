@@ -55,10 +55,10 @@ public sealed record OfflineSourceDescriptor
     /// <summary>Whether geometry should be included in pulled feature records.</summary>
     public bool ReturnGeometry { get; init; } = true;
 
-    /// <summary>Maximum number of features to pull for this source.</summary>
+    /// <summary>Maximum number of features to pull for this source; a pull reads every feature when omitted.</summary>
     public int? MaxFeatureCount { get; init; }
 
-    /// <summary>Preferred provider page size for download planning.</summary>
+    /// <summary>Number of features to request in one page.</summary>
     public int? PageSize { get; init; }
 
     /// <summary>Provider sync token from the previous successful pull.</summary>
@@ -75,18 +75,9 @@ public sealed record OfflineSourceDescriptor
             FilterLanguage = FilterLanguage,
             Fields = OutFields.Count == 0 ? null : OutFields,
             IncludeGeometry = ReturnGeometry,
-            Limit = CalculateInitialLimit(),
+            Limit = MaxFeatureCount,
+            PageSize = PageSize,
             Bbox = Extent,
         };
-    }
-
-    private int? CalculateInitialLimit()
-    {
-        if (PageSize is null)
-        {
-            return MaxFeatureCount;
-        }
-
-        return MaxFeatureCount is null ? PageSize.Value : Math.Min(PageSize.Value, MaxFeatureCount.Value);
     }
 }
