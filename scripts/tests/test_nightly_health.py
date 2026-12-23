@@ -165,7 +165,9 @@ class NightlyReportTests(unittest.TestCase):
                 self.assertIn(problem, judged.problem)
 
     def test_a_missing_evidence_value_is_a_failure(self) -> None:
-        self.assertFalse(nightly_report.server_run("Pinned", "failure", "").passed)
+        for evidence in ("", "null", "{}"):
+            with self.subTest(evidence):
+                self.assertFalse(nightly_report.server_run("Pinned", "failure", evidence).passed)
 
     def report(self, pinned: str, issue: int | None) -> list[list[str]]:
         outputs = CLEAN if pinned == "success" else {**CLEAN, "verdict": "drift", "live-outcome": "failure"}

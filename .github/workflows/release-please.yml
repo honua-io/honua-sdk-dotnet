@@ -10,25 +10,7 @@ permissions:
   pull-requests: write
 
 jobs:
-  release-gate:
-    name: Release Gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Require a merged release to be publishable before its tag exists
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 scripts/ci/publication_gate.py --untagged-release
-
   release-please:
-    needs: release-gate
     runs-on: ubuntu-latest
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
@@ -360,9 +342,26 @@ jobs:
             gh workflow run "${workflow}" --repo "${GITHUB_REPOSITORY}" --ref "${RELEASE_BRANCH}"
           done
 
+  release-gate:
+    name: Release Gate
+    needs: release-please
+    if: ${{ needs.release-please.outputs.releases_created == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require a green release commit and a fresh, green nightly run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/publication_gate.py --commit "${GITHUB_SHA}"
+
   publish:
     name: Dispatch the .NET SDK publish
-    needs: release-please
+    needs: [release-please, release-gate]
     if: ${{ needs.release-please.outputs.releases_created == 'true' }}
     runs-on: ubuntu-latest
     permissions:

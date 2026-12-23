@@ -1227,12 +1227,12 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
             continue
         outcomes_by_test = {test: results.get(test, []) for test in operation["tests"]}
         outcomes = [outcome for test_outcomes in outcomes_by_test.values() for outcome in test_outcomes]
-        if operation["status"] == "gap":
+        if any(outcome == "Failed" for outcome in outcomes):
+            verdict = "fail"
+        elif operation["status"] == "gap":
             verdict = "gap"
         elif any(not test_outcomes for test_outcomes in outcomes_by_test.values()):
             verdict = "missing"
-        elif any(outcome == "Failed" for outcome in outcomes):
-            verdict = "fail"
         elif all(outcome == "Passed" for outcome in outcomes):
             verdict = "pass"
         elif outcomes:

@@ -2,7 +2,7 @@ name: .NET SDK Protocol Certification
 run-name: ${{ inputs.nightly_dispatch_id && format('.NET SDK Protocol Certification [{0}]', inputs.nightly_dispatch_id) || '.NET SDK Protocol Certification' }}
 
 on:
-  # The published package is certified only on a release dispatch. Pull requests and the
+  # The published package is certified only when the release process dispatches it. Pull requests and the
   # nightly run test the current source.
   workflow_dispatch:
     inputs:

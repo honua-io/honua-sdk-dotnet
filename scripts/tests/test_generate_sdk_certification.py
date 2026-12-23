@@ -200,6 +200,17 @@ class SdkCertificationTests(unittest.TestCase):
                 self.assertEqual(exit_code, self._write_evidence(args, {"operations": [*operations, gap]}))
                 self.assertEqual(4, len(json.loads(args.evidence.read_text())["observations"]))
 
+    def test_a_failing_test_of_a_known_gap_fails_the_run(self):
+        operation = {**self.EDIT_DOCUMENT["operations"][0], "status": "gap",
+                     "ownerIssue": "https://example.test/issues/1"}
+        for outcome, exit_code, result in (("Passed", 0, "skip"), ("Failed", 1, "fail")):
+            with self.subTest(outcome), tempfile.TemporaryDirectory() as directory:
+                args = self._edit_args(Path(directory), outcome)
+                code = self._write_evidence(args, {"operations": [operation]},
+                                            licensing={operation["id"]: (False, None)})
+                observed = json.loads(args.evidence.read_text())["observations"][0]
+                self.assertEqual((exit_code, result), (code, observed["result"]))
+
     def test_the_workflow_has_no_way_to_accept_a_failing_test(self):
         workflow = (MODULE.ROOT / ".github/workflows/sdk-certification.yml").read_text(encoding="utf-8")
         emit = workflow.split("- name: Emit and enforce normalized certification evidence\n", 1)[1].split("\n      - ", 1)[0]

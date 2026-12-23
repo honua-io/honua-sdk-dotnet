@@ -216,7 +216,7 @@ jobs:
               echo "- Pinned fixtures: \`${{ steps.resolve-pins.outputs.pinned-fixture-version }}\`"
               echo "- Pinned server: \`${{ steps.resolve-pins.outputs.pinned-server-image }}\`"
               echo "- Matching Geospatial.Grpc package published: \`${CONFORMANCE_FIXTURE_PACKAGE_PUBLISHED}\`"
-              echo "- Promotion: review the compatibility-canary evidence artifact and update pins in a pull request; pins are never promoted automatically."
+              echo "- Promotion: review the nightly evidence artifact and update pins in a pull request; pins are never promoted automatically."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

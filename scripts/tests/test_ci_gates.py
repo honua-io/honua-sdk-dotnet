@@ -134,7 +134,7 @@ class MergeGateTests(unittest.TestCase):
         self.assertEqual("${{ always() }}", gate["if"])
         steps = {step.get("name"): step for step in gate["steps"]}
         self.assertEqual("${{ toJSON(needs) }}", steps["Require every gating job"]["env"]["NEEDS"])
-        self.assertEqual("${{ !cancelled() }}", steps["Require every gating job"]["if"])
+        self.assertNotIn("if", steps["Require every gating job"])
 
     def test_every_pull_request_workflow_is_gating_or_has_a_reason(self) -> None:
         on_pull_request = {path.name for path in WORKFLOWS.glob("*.yml")

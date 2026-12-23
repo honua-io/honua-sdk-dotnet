@@ -32,7 +32,7 @@ def _failed(outputs: dict[str, str], surfaces: tuple[str, ...]) -> list[str]:
 
 
 def server_run(name: str, result: str, evidence: str) -> ServerRun:
-    outputs = json.loads(evidence or "{}")
+    outputs = json.loads(evidence or "{}") or {}
     published = outputs.get("fixture-package-published")
     if outputs.get("verdict") == "clean" and result == "success":
         if published in ("true", "not-checked"):

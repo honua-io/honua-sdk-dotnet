@@ -511,7 +511,6 @@ jobs:
         run: python3 scripts/ci/merge_gate.py nightly --pull-request "${PULL_REQUEST}"
 
       - name: Require every gating job
-        if: ${{ !cancelled() }}
         env:
           NEEDS: ${{ toJSON(needs) }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}

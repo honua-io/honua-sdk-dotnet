@@ -81,13 +81,16 @@ pinned result has two effects:
 - Packages cannot be published when the last pinned run failed or is older than
   36 hours.
 - After 24 hours of failure, `Merge Gate` fails for every pull request except one
-  that closes that issue. After the fix merges, run the suite again:
+  that closes that issue. If you link the issue after the check ran, rerun
+  `Merge Gate`. After the fix merges, run the suite again:
   `gh workflow run nightly.yml --ref trunk`.
 
 `Publication Gate` in `publish-dotnet-sdk.yml` checks the nightly result and the
 `Merge Gate` of the commit it publishes. It also runs in a dry run. The release
-workflow makes the same check before it creates the tag, so a merged release that
-is not publishable gets no tag.
+workflow makes the same check before it dispatches the publication. When it
+refuses because of the nightly run, rerun it after a passing nightly run. When the
+release commit itself is red, leave that version unpublished and release the fix as
+the next version.
 
 ## Version bumps
 
