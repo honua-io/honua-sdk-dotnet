@@ -50,13 +50,13 @@ internal static class GmlGeometryElements
         return element is null ? null : ReadEnvelope(element, ReadCrs(element));
     }
 
-    // The name nearest to the positions applies. Positions under no name take the one that the feature or
-    // collection declares, directly or on its bounding envelope, then the one of another part.
+    // The name nearest to the positions applies. Positions under no name take the one that the geometry's
+    // bounds, the feature or the collection declares, then the one of another part.
     public static string? ReadSrsName(XElement element)
     {
         var fallback = new Lazy<string?>(() => InheritedName(element) ?? FirstDeclaredName(element));
         var names = element.DescendantsAndSelf()
-            .Where(HoldsPositions)
+            .Where(descendant => HoldsPositions(descendant) && !IsInBounds(descendant, element))
             .Select(positions => NearestName(positions, element) ?? fallback.Value)
             .Distinct(StringComparer.Ordinal)
             .ToList();
@@ -76,9 +76,14 @@ internal static class GmlGeometryElements
         => GmlNamespaces.IsGml(element) && element.Name.LocalName is
             "pos" or "posList" or "coordinates" or "coord" or "lowerCorner" or "upperCorner";
 
+    private static bool IsInBounds(XElement positions, XElement geometry)
+        => WithinGeometry(positions, geometry).Any(ancestor => GmlNamespaces.IsGml(ancestor) && ancestor.Name.LocalName == "boundedBy");
+
+    private static IEnumerable<XElement> WithinGeometry(XElement positions, XElement geometry)
+        => positions.AncestorsAndSelf().TakeWhile(ancestor => ancestor != geometry.Parent);
+
     private static string? NearestName(XElement positions, XElement geometry)
-        => positions.AncestorsAndSelf()
-            .TakeWhile(ancestor => ancestor != geometry.Parent)
+        => WithinGeometry(positions, geometry)
             .Select(SrsNameAttribute)
             .FirstOrDefault(name => name is not null);
 
@@ -86,7 +91,7 @@ internal static class GmlGeometryElements
         => geometry.DescendantsAndSelf().Select(SrsNameAttribute).FirstOrDefault(name => name is not null);
 
     private static string? InheritedName(XElement geometry)
-        => geometry.Ancestors()
+        => geometry.AncestorsAndSelf()
             .Select(ancestor => SrsNameAttribute(ancestor) ?? BoundingEnvelopeSrsName(ancestor))
             .FirstOrDefault(name => name is not null);
 

@@ -127,6 +127,23 @@ public sealed class GmlVectorPayloadReaderTests
         Assert.Contains(otherName, refusal.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("srsName=\"EPSG:4326\"", "-157.8 21.3")]
+    [InlineData("", "21.3 -157.8")]
+    public async Task BoundsOfAGeometry_NameTheSystemOnlyOfPositionsWithoutAName(string ownName, string position)
+    {
+        var result = await ReadAsync($"""
+            <gml:boundedBy><gml:Envelope srsName="EPSG:3857"><gml:lowerCorner>0 0</gml:lowerCorner><gml:upperCorner>1 1</gml:upperCorner></gml:Envelope></gml:boundedBy>
+            <wfs:member><app:Park gml:id="1"><app:shape><gml:Point {ownName}>
+              <gml:boundedBy><gml:Envelope srsName="{LatitudeFirst}"><gml:lowerCorner>21 -158</gml:lowerCorner><gml:upperCorner>22 -157</gml:upperCorner></gml:Envelope></gml:boundedBy>
+              <gml:pos>{position}</gml:pos>
+            </gml:Point></app:shape></app:Park></wfs:member>
+            """);
+
+        var geometry = Assert.Single(result.Features).Geometry!;
+        Assert.Equal((-157.8, 21.3, 4326), (geometry.Coordinate.X, geometry.Coordinate.Y, geometry.SRID));
+    }
+
     [Fact]
     public async Task PartWithoutAName_TakesTheCollectionNameBeforeTheOneOfAnotherPart()
         => await Assert.ThrowsAsync<FormatException>(() => ReadAsync($"""
