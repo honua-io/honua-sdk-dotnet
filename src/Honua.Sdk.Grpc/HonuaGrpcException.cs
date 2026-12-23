@@ -76,4 +76,14 @@ public sealed class HonuaGrpcException : Honua.Sdk.Abstractions.HonuaException
         StatusCode = statusCode;
         FailureReceipt = receipt;
     }
+
+    private HonuaGrpcException(HonuaGrpcException failure, Honua.Sdk.Abstractions.HonuaFailureReceipt receipt)
+        : base(failure.Message, failure)
+    {
+        StatusCode = failure.StatusCode;
+        FailureReceipt = receipt;
+    }
+
+    internal HonuaGrpcException AfterPossibleCommit()
+        => new(this, FailureReceipt! with { WriteMayHaveCommitted = true });
 }

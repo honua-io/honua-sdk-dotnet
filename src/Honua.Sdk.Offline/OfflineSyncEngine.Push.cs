@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -36,12 +38,16 @@ public sealed partial class OfflineSyncEngine
             }
             while (mayHaveMore);
         }
-        finally
+        catch
         {
-            await ReleaseClaimsAsync(run.OpenClaims).ConfigureAwait(false);
+            // The error that ended the push says more than a claim that could not be released afterwards.
+            await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false);
+            throw;
         }
 
+        var releaseFailure = await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
+        releaseFailure?.Throw();
         var remaining = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
         return run.ToResult(packageId, remaining.Count);
     }
@@ -203,17 +209,18 @@ public sealed partial class OfflineSyncEngine
         {
             response = await ApplyProviderEditsAsync(upload, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && !IsUnkeyedAdd(upload))
+        catch (OperationCanceledException ex) when (
+            cancellationToken.IsCancellationRequested && (!IsUnkeyedAdd(upload) || EditDelivery.WasNotApplied(ex)))
         {
             throw;
-        }
-        catch (HonuaException ex) when (IsConflict(ex) && !IsKeyedAdd(upload))
-        {
-            return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
         }
         catch (HonuaException ex) when (IsCommitUnknown(ex))
         {
             return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
+        }
+        catch (HonuaException ex) when (IsConflict(ex) && !IsKeyedAdd(upload))
+        {
+            return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
         }
         catch (Exception ex) when (IsUnkeyedAdd(upload) && IsRetryableSyncException(ex) && !EditDelivery.WasNotApplied(ex))
         {
@@ -230,7 +237,7 @@ public sealed partial class OfflineSyncEngine
         }
         catch (ArgumentException ex)
         {
-            return request.Adds.Count == 0 && ex.ParamName is "request" or "feature"
+            return ex.ParamName is "geometry" || (request.Adds.Count == 0 && ex.ParamName is "request" or "feature")
                 ? UploadEvaluation.Fatal(ex.Message)
                 : IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
@@ -368,12 +375,27 @@ public sealed partial class OfflineSyncEngine
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task ReleaseClaimsAsync(IEnumerable<string> operationIds)
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A journal can fail in any way, and the remaining claims must still be released.")]
+    private async Task<ExceptionDispatchInfo?> TryReleaseClaimsAsync(string packageId, IEnumerable<string> operationIds)
     {
+        ExceptionDispatchInfo? firstFailure = null;
         foreach (var operationId in operationIds)
         {
-            await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogPushClaimNotReleased(_logger, ex, packageId, operationId);
+                firstFailure ??= ExceptionDispatchInfo.Capture(ex);
+            }
         }
+
+        return firstFailure;
     }
 
     private sealed record EditUpload(

@@ -18,11 +18,12 @@ public sealed partial class HonuaGrpcClient
         EnsureHasEdits(request);
         var layerRequest = await ToLayerSpatialReferenceAsync(request, cancellationToken).ConfigureAwait(false);
         var protoRequest = ProtoAdapter.ToProtoApplyEditsRequest(layerRequest);
-        return await ExecuteUnaryAsync(
+        return await ExecuteEditAsync(
             new UnaryRpcSpec<Proto.ApplyEditsResponse, Models.ApplyEditsResponse>(
                 "ApplyEdits",
                 (metadata, deadline, token) => _client.ApplyEditsAsync(protoRequest, metadata, deadline, token),
                 ProtoAdapter.FromProtoApplyEditsResponse),
+            request.IdempotencyKey,
             cancellationToken).ConfigureAwait(false);
     }
 

@@ -31,11 +31,12 @@ public sealed partial class HonuaGrpcClient
         ArgumentNullException.ThrowIfNull(request);
         var layerRequest = await ToLayerSpatialReferenceAsync(request, cancellationToken).ConfigureAwait(false);
         var protoRequest = ProtoAdapter.ToProtoApplyServiceEditsRequest(layerRequest);
-        return await ExecuteUnaryAsync(
+        return await ExecuteEditAsync(
             new UnaryRpcSpec<Proto.ApplyServiceEditsResponse, Models.ApplyServiceEditsResponse>(
                 "ApplyServiceEdits",
                 (metadata, deadline, token) => _client.ApplyServiceEditsAsync(protoRequest, metadata, deadline, token),
                 ProtoAdapter.FromProtoApplyServiceEditsResponse),
+            request.IdempotencyKey,
             cancellationToken).ConfigureAwait(false);
     }
 }

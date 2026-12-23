@@ -134,6 +134,49 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-c"));
     }
 
+    [Theory]
+    [InlineData(true, typeof(OperationCanceledException))]
+    [InlineData(false, typeof(IOException))]
+    public async Task PushAsync_OneClaimCannotBeReleased_ReleasesTheOthersAndReportsWhatEndedThePush(
+        bool callerCancels, Type expectedError)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var journal = new ClaimingChangeJournal([
+            UpdateName("op-a", 42, "first"),
+            UpdateName("op-b", 42, "second"),
+            UpdateName("op-c", 42, "third"),
+        ])
+        {
+            UnreleasableEdit = "op-b",
+            AfterHold = callerCancels ? cancellation.Cancel : null,
+        };
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new HttpRequestException("connection dropped"));
+        var logger = new FakeLogger<OfflineSyncEngine>();
+        var engine = CreateEngine(new FakeQueryClient(), server, new FakeOfflineStore(), journal, logger: logger);
+
+        var error = await Record.ExceptionAsync(() => engine.PushAsync(PackageId, cancellation.Token));
+
+        Assert.IsType(expectedError, error);
+        Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-c"));
+        Assert.Contains("op-b", Assert.Single(logger.Entries, entry => entry.Exception is IOException).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PushAsync_ClaimCannotBeReleasedAfterAnError_ReportsTheFirstError()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 43, "second"), UpdateName("op-c", 44, "third")])
+        {
+            UnreleasableEdit = "op-b",
+        };
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new InvalidOperationException("client defect"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => PushAsync(server, journal));
+
+        Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-c"));
+    }
+
     public static TheoryData<string, FeatureEditFeature, OfflineChangeJournalEntry> EquivalentIdentities()
     {
         var numeric = new FeatureEditFeature { ObjectId = 42 };
@@ -258,6 +301,8 @@ public sealed partial class OfflineSyncEngineTests
 
         public Action? AfterHold { get; set; }
 
+        public string? UnreleasableEdit { get; init; }
+
         public Status StatusOf(string operationId) => _statuses.GetValueOrDefault(operationId);
 
         public void ReleaseHeldEdits()
@@ -307,7 +352,9 @@ public sealed partial class OfflineSyncEngineTests
         }
 
         public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
-            => SetStatus(operationId, Status.Pending);
+            => operationId == UnreleasableEdit
+                ? throw new IOException($"The journal could not release {operationId}.")
+                : SetStatus(operationId, Status.Pending);
 
         public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
         {
