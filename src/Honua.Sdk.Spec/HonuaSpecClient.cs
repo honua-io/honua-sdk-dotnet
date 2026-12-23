@@ -177,16 +177,14 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
 
                 if (line.StartsWith("data:", StringComparison.Ordinal))
                 {
-                    if (data.Length > 0)
-                    {
-                        data.Append('\n');
-                    }
-
-                    data.Append(line.AsSpan("data:".Length).TrimStart());
-                    if (data.Length > _options.MaxEventLength)
+                    var separator = data.Length > 0 ? "\n" : string.Empty;
+                    var payload = line.AsMemory("data:".Length).TrimStart();
+                    if ((long)data.Length + separator.Length + payload.Length > _options.MaxEventLength)
                     {
                         throw EventTooLong(response);
                     }
+
+                    data.Append(separator).Append(payload);
                 }
             }
 

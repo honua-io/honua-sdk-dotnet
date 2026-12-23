@@ -154,12 +154,14 @@ public sealed class ResponseSizeTests
     {
         const string start = """data: {"sequence":1,"kind":"ApplyCompleted","applyToken":"a",""";
         const string end = """data: "timestamp":"2026-04-29T07:00:01Z"}""";
-        var stream = Encoding.UTF8.GetBytes($"{start}\n: {new string('-', 80)}\n{end}\n\n");
-        using var host = new RestClientHost(
-            (_, _) => Task.FromResult(Reply("text/event-stream", [stream])),
-            configure: options => SetLimits(options, start.Length + end.Length));
+        var stream = Encoding.UTF8.GetBytes($"{start}\n: {new string('-', 60)}\n{end}\n\n");
+        ServerReply reply = (_, _) => Task.FromResult(Reply("text/event-stream", [stream]));
+        var data = start.Length + end.Length - (2 * "data: ".Length) + "\n".Length;
+        using var lowered = new RestClientHost(reply, configure: options => SetLimits(options, data - 1));
+        using var raised = new RestClientHost(reply, configure: options => SetLimits(options, data));
 
-        Assert.Single(await ReadEventsAsync(host));
+        AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => ReadEventsAsync(lowered)));
+        Assert.Single(await ReadEventsAsync(raised));
     }
 
     private static void SetLimits(IHonuaClientOptions options, long limit)
