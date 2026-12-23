@@ -84,7 +84,7 @@ internal static class EditScenarios
                 }, cancellationToken).ConfigureAwait(false);
                 attachmentId = added.AttachmentId ?? throw new InvalidOperationException($"The attachment failed: {added.Error}");
                 await SaveAsync(run.Clients, "downloaded").ConfigureAwait(false);
-                var saved = await File.ReadAllBytesAsync(Path.Combine(folder.FullName, "downloaded"), cancellationToken).ConfigureAwait(false);
+                var saved = await File.ReadAllBytesAsync(Path.Join(folder.FullName, "downloaded"), cancellationToken).ConfigureAwait(false);
                 run.Observations["downloadSha256"] = IdHash.OfBytes(saved);
                 run.Observations["downloadSize"] = saved.Length;
             }).ConfigureAwait(false);
@@ -101,7 +101,7 @@ internal static class EditScenarios
                 var request = new FeatureAttachmentDownloadRequest { Source = source, ObjectId = parentId, AttachmentId = attachmentId };
                 var download = await clients.FeatureServer.DownloadAttachmentAsync(request, cancellationToken).ConfigureAwait(false);
                 await using var content = download.Content;
-                await using var file = File.Create(Path.Combine(folder.FullName, fileName));
+                await using var file = File.Create(Path.Join(folder.FullName, fileName));
                 await content.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
             }
         }

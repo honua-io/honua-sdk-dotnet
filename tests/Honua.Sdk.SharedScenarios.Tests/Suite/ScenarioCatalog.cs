@@ -29,7 +29,7 @@ internal sealed class ScenarioCatalog(JsonElement scenarioList, JsonElement sdkL
     public static ScenarioCatalog Load(string scenariosPath)
         => new(
             ConformanceEnvironment.ReadJson(scenariosPath),
-            ConformanceEnvironment.ReadJson(Path.Combine(Path.GetDirectoryName(scenariosPath)!, "sdks.v1.json")));
+            ConformanceEnvironment.ReadJson(Path.Join(Path.GetDirectoryName(scenariosPath)!, "sdks.v1.json")));
 
     public IReadOnlyList<ScenarioCase> CasesFor(string tier)
         => scenarioList.GetProperty("scenarios").EnumerateArray()
@@ -48,16 +48,15 @@ internal sealed class ScenarioCatalog(JsonElement scenarioList, JsonElement sdkL
             }
 
             var supportedPaths = Strings(supported).ToHashSet(StringComparer.Ordinal);
-            foreach (var parameters in Combinations(scenario))
+            var due = Combinations(scenario).Where(parameters =>
+                IsSupported(parameters, supportedPaths) && IsDue(scenario, parameters, (transport, tier)));
+            foreach (var parameters in due)
             {
-                if (IsSupported(parameters, supportedPaths) && IsDue(scenario, parameters, (transport, tier)))
+                yield return new ScenarioCase(scenario.GetProperty("id").GetString()!, transport, parameters)
                 {
-                    yield return new ScenarioCase(scenario.GetProperty("id").GetString()!, transport, parameters)
-                    {
-                        NeedsProxy = Strings(scenario, "requires").Intersect(ProxyRequirements).Any(),
-                        MayChangeData = Strings(scenario, "layers").Intersect(EditableLayers).Any()
-                    };
-                }
+                    NeedsProxy = Strings(scenario, "requires").Intersect(ProxyRequirements).Any(),
+                    MayChangeData = Strings(scenario, "layers").Intersect(EditableLayers).Any()
+                };
             }
         }
     }

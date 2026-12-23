@@ -85,7 +85,7 @@ internal static class ErrorScenarios
                 hasDownload = content is not null;
                 if (content is not null)
                 {
-                    await using var file = File.Create(Path.Combine(folder.FullName, "download"));
+                    await using var file = File.Create(Path.Join(folder.FullName, "download"));
                     await content.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
                 }
             }).ConfigureAwait(false);
