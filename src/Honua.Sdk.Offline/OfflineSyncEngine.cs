@@ -13,9 +13,8 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
 {
     private const string MaxAttemptsReason = "max attempts reached";
 
-    private readonly IHonuaFeatureQueryClient _queryClient;
-    private readonly IHonuaFeatureEditClient _editClient;
-    private readonly IHonuaIdempotentFeatureEditClient? _idempotentEditClient;
+    private readonly FeatureClientSet<IHonuaFeatureQueryClient> _queryClients;
+    private readonly FeatureClientSet<IHonuaFeatureEditClient> _editClients;
     private readonly IOfflineFeatureStore _featureStore;
     private readonly IOfflineChangeJournal _changeJournal;
     private readonly IOfflineSyncCheckpointStore _checkpointStore;
@@ -24,74 +23,26 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
     private readonly OfflineSyncEngineOptions _options;
     private readonly ILogger<OfflineSyncEngine> _logger;
 
-    /// <summary>Initializes a new <see cref="OfflineSyncEngine"/> using a grouped <see cref="OfflineSyncStores"/> bundle.</summary>
+    /// <summary>Initializes an engine that sends each source's requests to the client whose <c>ProviderName</c> is the source's protocol.</summary>
     public OfflineSyncEngine(
-        IHonuaFeatureQueryClient queryClient,
-        IHonuaFeatureEditClient editClient,
+        IEnumerable<IHonuaFeatureQueryClient> queryClients,
+        IEnumerable<IHonuaFeatureEditClient> editClients,
         OfflineSyncStores stores)
-        : this(
-            queryClient,
-            editClient,
-            (stores ?? throw new ArgumentNullException(nameof(stores))).FeatureStore,
-            stores.ChangeJournal,
-            stores.CheckpointStore,
-            stores.Options,
-            stores.StateStore,
-            stores.ConflictStore,
-            stores.Logger)
     {
-    }
+        ArgumentNullException.ThrowIfNull(queryClients);
+        ArgumentNullException.ThrowIfNull(editClients);
+        ArgumentNullException.ThrowIfNull(stores);
 
-    /// <summary>Initializes a new instance of the <see cref="OfflineSyncEngine"/> class.</summary>
-    public OfflineSyncEngine(
-        IHonuaFeatureQueryClient queryClient,
-        IHonuaFeatureEditClient editClient,
-        IOfflineFeatureStore featureStore,
-        IOfflineChangeJournal changeJournal,
-        IOfflineSyncCheckpointStore checkpointStore,
-        OfflineSyncEngineOptions? options = null,
-        IOfflineSyncStateStore? stateStore = null,
-        IOfflineConflictStore? conflictStore = null)
-        : this(
-            queryClient,
-            editClient,
-            featureStore,
-            changeJournal,
-            checkpointStore,
-            options,
-            stateStore,
-            conflictStore,
-            null)
-    {
-    }
-
-    /// <summary>Initializes a new instance of the <see cref="OfflineSyncEngine"/> class with a logger.</summary>
-    public OfflineSyncEngine(
-        IHonuaFeatureQueryClient queryClient,
-        IHonuaFeatureEditClient editClient,
-        IOfflineFeatureStore featureStore,
-        IOfflineChangeJournal changeJournal,
-        IOfflineSyncCheckpointStore checkpointStore,
-        OfflineSyncEngineOptions? options,
-        IOfflineSyncStateStore? stateStore,
-        IOfflineConflictStore? conflictStore,
-        ILogger<OfflineSyncEngine>? logger)
-    {
-        _queryClient = queryClient ?? throw new ArgumentNullException(nameof(queryClient));
-        _editClient = editClient ?? throw new ArgumentNullException(nameof(editClient));
-        _featureStore = featureStore ?? throw new ArgumentNullException(nameof(featureStore));
-        _changeJournal = changeJournal ?? throw new ArgumentNullException(nameof(changeJournal));
-        _checkpointStore = checkpointStore ?? throw new ArgumentNullException(nameof(checkpointStore));
-        _stateStore = stateStore;
-        _conflictStore = conflictStore;
-        _logger = logger ?? NullLogger<OfflineSyncEngine>.Instance;
-        _options = options ?? new OfflineSyncEngineOptions();
+        _queryClients = new(queryClients, static client => client.ProviderName);
+        _editClients = new(editClients, static client => client.ProviderName);
+        _featureStore = stores.FeatureStore;
+        _changeJournal = stores.ChangeJournal;
+        _checkpointStore = stores.CheckpointStore;
+        _stateStore = stores.StateStore;
+        _conflictStore = stores.ConflictStore;
+        _logger = stores.Logger ?? NullLogger<OfflineSyncEngine>.Instance;
+        _options = stores.Options ?? new OfflineSyncEngineOptions();
         _options.Validate();
-        if (_options.RequireIdempotentEdits)
-        {
-            _idempotentEditClient = editClient as IHonuaIdempotentFeatureEditClient
-                ?? throw new ArgumentException("Keyed offline sync requires an idempotent feature edit client.", nameof(editClient));
-        }
     }
 
     /// <inheritdoc />
@@ -105,8 +56,10 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
 
         try
         {
+            ValidateSources(manifest);
             state = await EnterPhaseAsync(state, OfflineSyncPhase.Pushing, cancellationToken).ConfigureAwait(false);
-            var push = await PushAsync(manifest.PackageId, cancellationToken).ConfigureAwait(false);
+            var protocols = manifest.Sources.ToDictionary(source => source.SourceId, source => source.Source.Protocol);
+            var push = await PushAsync(manifest.PackageId, protocols, cancellationToken).ConfigureAwait(false);
 
             state = state with { PendingChangeCount = push.PendingChangeCount };
             state = await EnterPhaseAsync(state, OfflineSyncPhase.Pulling, cancellationToken).ConfigureAwait(false);
@@ -173,7 +126,6 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         return state with
         {
             LastSucceededAtUtc = previous?.LastSucceededAtUtc,
-            LastSyncToken = previous?.LastSyncToken,
             PendingChangeCount = unsent.Count(edit => sourceId is null || edit.SourceId == sourceId),
         };
     }

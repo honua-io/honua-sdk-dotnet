@@ -22,9 +22,12 @@ public sealed partial class HonuaOgcFeaturesClient
     }
 
     /// <summary>Streams provider-neutral query result pages from an OGC API Features collection.</summary>
-    public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
-        FeatureQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken = default)
+        => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
+        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var (collectionId, query) = BuildOgcQuery(request);
         await foreach (var page in GetItemsPagesAsync(collectionId, query, cancellationToken).ConfigureAwait(false))
@@ -46,13 +49,13 @@ public sealed partial class HonuaOgcFeaturesClient
 
         var query = new OgcItemsParams
         {
-            Limit = request.Limit,
+            Limit = request.RowsPerPage(),
             Offset = request.Offset,
             Bbox = request.Bbox is null
                 ? null
                 : [request.Bbox.MinX, request.Bbox.MinY, request.Bbox.MaxX, request.Bbox.MaxY],
-            BboxCrs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.Bbox?.Crs),
-            Crs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.OutputCrs),
+            BboxCrs = CrsRequestText.ToLongitudeFirstOgcUri(request.Bbox?.Crs),
+            Crs = CrsRequestText.ToLongitudeFirstOgcUri(request.OutputCrs),
             Filter = request.Filter,
             FilterLang = !string.IsNullOrWhiteSpace(request.Filter) &&
                 request.FilterLanguage == FeatureFilterLanguage.Cql2Text

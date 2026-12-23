@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Geometry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -97,7 +98,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
             ("f", "json"),
             ("geometry", request.Geometry),
             ("geometryType", request.GeometryType),
-            ("sr", request.Crs),
+            ("sr", CrsRequestText.ToWkidText(request.Crs)),
             ("layers", request.Layers),
             ("layerDefs", request.LayerDefinitions),
             ("tolerance", request.Tolerance.ToString(CultureInfo.InvariantCulture)),
@@ -133,7 +134,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
             ("layers", layers),
             ("searchFields", searchFields),
             ("contains", request.Contains ? "true" : "false"),
-            ("sr", request.OutputCrs),
+            ("sr", CrsRequestText.ToWkidText(request.OutputCrs)),
             ("layerDefs", request.LayerDefinitions),
             ("returnGeometry", request.IncludeGeometry ? "true" : "false"),
         };
@@ -214,8 +215,8 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         };
 
         AddOptional(pairs, "layers", request.Layers);
-        AddOptional(pairs, "bboxSR", request.BoundingBoxCrs);
-        AddOptional(pairs, "imageSR", request.ImageCrs);
+        AddOptional(pairs, "bboxSR", CrsRequestText.ToWkidText(request.BoundingBoxCrs));
+        AddOptional(pairs, "imageSR", CrsRequestText.ToWkidText(request.ImageCrs));
         AddOptional(pairs, "bgColor", request.BackgroundColor);
         return pairs;
     }

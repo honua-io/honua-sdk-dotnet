@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
+
 namespace Honua.Sdk.OgcFeatures.Models;
 
 /// <summary>
@@ -12,10 +14,17 @@ public sealed record OgcItemsParams
     /// <summary>Maximum number of features to return per page.</summary>
     public int? Limit { get; init; }
 
+    /// <summary>Number of pages to read at most when paging automatically. When more remain, the last page keeps its next link.</summary>
+    public int? MaxPages
+    {
+        get;
+        init => field = PagingArguments.RequirePositive(value, nameof(MaxPages));
+    }
+
     /// <summary>Number of features to skip (for offset-based paging).</summary>
     public int? Offset { get; init; }
 
-    /// <summary>Bounding box filter as [minLon, minLat, maxLon, maxLat].</summary>
+    /// <summary>Bounding box filter as [minLon, minLat, maxLon, maxLat], or in authority axis order when BboxCrs is a URN or URI.</summary>
     public IReadOnlyList<double>? Bbox { get; init; }
 
     /// <summary>CRS of the bounding box.</summary>

@@ -94,7 +94,7 @@ public sealed class HonuaCoordinateTransformer
                     $"Spatial reference {spatialReference.Identifier} WKT did not resolve to a coordinate system.");
         }
 
-        if (spatialReference.Wkid is int wkid)
+        if (spatialReference.EpsgOrEsriCode is int wkid)
         {
             var coordinateSystem = coordinateSystemServices?.GetCoordinateSystem(wkid);
             if (coordinateSystem is not null)
@@ -111,11 +111,6 @@ public sealed class HonuaCoordinateTransformer
             if (coordinateSystem is not null)
             {
                 return coordinateSystem;
-            }
-
-            if (spatialReference.Authority.Equals("EPSG", StringComparison.OrdinalIgnoreCase))
-            {
-                return ResolveKnownEpsg(code);
             }
         }
 

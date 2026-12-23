@@ -89,7 +89,7 @@ public sealed class HonuaSource : IHonuaSource
         }
 
         var page = await _queryClient.QueryAsync(request, cancellationToken).ConfigureAwait(false);
-        return TrimPage(page, limit);
+        return page.TrimTo(limit);
     }
 
     /// <inheritdoc />
@@ -105,42 +105,9 @@ public sealed class HonuaSource : IHonuaSource
         }
     }
 
-    private async IAsyncEnumerable<FeatureQueryResult> ReadPagesAsync(
-        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var remaining = request.Limit;
-        if (remaining is <= 0)
-        {
-            yield break;
-        }
-
-        await foreach (var page in _queryClient.QueryPagesAsync(request, cancellationToken).ConfigureAwait(false))
-        {
-            yield return remaining is int budget ? TrimPage(page, budget) : page;
-            remaining -= Math.Max(page.Features.Count, page.ObjectIds.Count);
-            if (remaining is <= 0)
-            {
-                yield break;
-            }
-        }
-    }
-
-    private static FeatureQueryResult TrimPage(FeatureQueryResult page, int limit)
-    {
-        if (page.Features.Count <= limit && page.ObjectIds.Count <= limit)
-        {
-            return page;
-        }
-
-        return page with
-        {
-            Features = page.Features.Take(limit).ToArray(),
-            ObjectIds = page.ObjectIds.Take(limit).ToArray(),
-            NumberReturned = Math.Min(page.Features.Count, limit),
-            HasMoreResults = true
-        };
-    }
+    private IAsyncEnumerable<FeatureQueryResult> ReadPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken)
+        => _queryClient.QueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
 
     /// <summary>Collects pages up to the requested total limit, preserving IDs and service metadata.</summary>
     public async Task<FeatureQueryResult> QueryAllAsync(SourceQuery? query = null, CancellationToken cancellationToken = default)

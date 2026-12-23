@@ -28,9 +28,13 @@ public sealed class HonuaGeoprocessingFluentTests
         Assert.Equal("EPSG:3857", parsed.Code);
 
         var crs84 = HonuaCrsReference.FromCode("OGC:CRS84");
-        Assert.Null(crs84.Srid);
-        Assert.Equal("OGC:CRS84", crs84.Code);
-        Assert.Throws<InvalidOperationException>(() => crs84.ToSridString());
+        Assert.Equal(4326, crs84.Srid);
+        Assert.Equal("EPSG:4326", crs84.Code);
+
+        var lunar = HonuaCrsReference.FromCode("IAU:49900");
+        Assert.Null(lunar.Srid);
+        Assert.Equal("IAU:49900", lunar.Code);
+        Assert.Throws<InvalidOperationException>(() => lunar.ToSridString());
         Assert.Throws<ArgumentOutOfRangeException>(() => HonuaCrsReference.FromEpsg(0));
     }
 

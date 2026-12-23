@@ -7,6 +7,7 @@ using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
 
@@ -153,7 +154,7 @@ public sealed partial class HonuaFeatureServerClient
 
     private static SourceSchema BuildSourceSchema(FeatureServerLayerInfo layer)
     {
-        var spatialReference = FormatSpatialReference(layer.SpatialReference);
+        var spatialReference = HonuaSpatialReference.LabelFor(layer.SpatialReference?.Wkid);
         return new SourceSchema
         {
             Fields = layer.Fields?.Select(ToSourceField).ToList() ?? [],
@@ -283,14 +284,9 @@ public sealed partial class HonuaFeatureServerClient
             MinY = extent.Ymin,
             MaxX = extent.Xmax,
             MaxY = extent.Ymax,
-            Crs = FormatSpatialReference(extent.SpatialReference) ?? fallbackCrs,
+            Crs = HonuaSpatialReference.LabelFor(extent.SpatialReference?.Wkid) ?? fallbackCrs,
         };
     }
-
-    private static string? FormatSpatialReference(FeatureServerSpatialReference? spatialReference)
-        => spatialReference?.Wkid > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"EPSG:{spatialReference.Wkid}")
-            : null;
 
     private static JsonElement? CloneJsonElement(JsonElement? element)
         => element.HasValue ? element.Value.Clone() : null;

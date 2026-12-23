@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.OgcFeatures.Models;
 
@@ -43,4 +44,14 @@ public static class OgcFeaturesVectorFormats
             "Arrow IPC payloads are stream-only in this SDK. Use IHonuaOgcFeaturesClient.GetItemsStreamAsync(..., OgcFeaturesFormat.Arrow) or GetItemsRawAsync and decode with your chosen Arrow reader."),
         _ => throw new NotSupportedException($"OGC API Features format '{format}' is not supported by typed vector queries.")
     };
+
+    internal static VectorPayloadReadOptions ReadOptionsFor(HttpResponseMessage response, OgcItemsParams? query)
+        => new()
+        {
+            StartIndex = query?.Offset,
+            CoordinateCrs = response.Headers.TryGetValues("Content-Crs", out var declared) &&
+                declared.FirstOrDefault(crs => !string.IsNullOrWhiteSpace(crs)) is { } contentCrs
+                    ? contentCrs
+                    : CrsRequestText.ToOgcUri(query?.Crs),
+        };
 }

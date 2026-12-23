@@ -23,8 +23,9 @@ public sealed partial class OfflineSyncEngineTests
         var states = new FakeOfflineStore();
         var query = new FakeQueryClient();
         query.Pages.Enqueue(ServerPage(Enumerable.Range(1, 121)));
-        var engine = new OfflineSyncEngine(
-            query, server, local, journal, states, new OfflineSyncEngineOptions { BatchSize = batchSize }, states);
+        var engine = CreateEngine(
+            query, server, local, journal,
+            options: new OfflineSyncEngineOptions { BatchSize = batchSize }, stateStore: states);
 
         var result = await engine.SyncAsync(CreateManifest());
 
@@ -86,7 +87,7 @@ public sealed partial class OfflineSyncEngineTests
         var local = new LocalNameStore([edit]);
         var query = new FakeQueryClient();
         query.Pages.Enqueue(ServerPage([42]));
-        var engine = new OfflineSyncEngine(query, server, local, journal, new FakeOfflineStore());
+        var engine = CreateEngine(query, server, local, journal);
 
         var result = await engine.SyncAsync(CreateManifest());
 
@@ -104,7 +105,7 @@ public sealed partial class OfflineSyncEngineTests
         query.Pages.Enqueue(ServerPage([1, 2, 3]));
         var manifest = CreateManifest();
         manifest = manifest with { Sources = [manifest.Sources[0] with { MaxFeatureCount = 2 }] };
-        var engine = new OfflineSyncEngine(query, new FakeEditClient(), local, journal, new FakeOfflineStore());
+        var engine = CreateEngine(query, new FakeEditClient(), local, journal);
 
         var result = await engine.PullAsync(manifest);
 
@@ -127,7 +128,7 @@ public sealed partial class OfflineSyncEngineTests
             },
         };
         query.Pages.Enqueue(new FeatureQueryResult { Features = [row], NumberReturned = 1, ObjectIdFieldName = "OBJECTID" });
-        var engine = new OfflineSyncEngine(query, new FakeEditClient(), local, journal, new FakeOfflineStore());
+        var engine = CreateEngine(query, new FakeEditClient(), local, journal);
 
         await engine.PullAsync(CreateManifest());
 
@@ -139,6 +140,7 @@ public sealed partial class OfflineSyncEngineTests
     {
         var store = new FakeOfflineStore();
         var query = new FakeQueryClient();
+        query.Pages.Enqueue(ServerPage([1]));
         var engine = CreateEngine(query, new FakeEditClient(), store, new FakeChangeJournal(), stateStore: store);
 
         await engine.SyncAsync(CreateManifest());
@@ -169,22 +171,43 @@ public sealed partial class OfflineSyncEngineTests
 
     private sealed class LocalNameStore(IEnumerable<OfflineChangeJournalEntry> edits) : IOfflineFeatureStore
     {
+        private readonly Dictionary<string, string> _refreshIds = [];
+
         public Dictionary<string, string> Names { get; } = edits.ToDictionary(
-            edit => $"{edit.Feature!.ObjectId}", edit => edit.Feature!.Attributes["name"].GetString()!);
+            edit => edit.Feature!.Id ?? $"{edit.Feature.ObjectId}", edit => edit.Feature!.Attributes["name"].GetString()!);
+
+        public Action? OnList { get; set; }
 
         public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default)
         {
             foreach (var feature in page.Result.Features)
             {
                 Names[feature.Id!] = feature.Attributes["name"].GetString()!;
+                _refreshIds[feature.Id!] = page.RefreshId;
             }
 
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+            string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+        {
+            var stale = Names.Keys.Where(id => _refreshIds.GetValueOrDefault(id) != refreshId)
+                .Select(id => new OfflineFeatureKey { Id = id }).ToArray();
+            OnList?.Invoke();
+            return Task.FromResult<IReadOnlyList<OfflineFeatureKey>>(stale);
+        }
+
         public Task DeleteFeaturesAsync(
             string packageId, string sourceId, IReadOnlyList<string> featureIds, IReadOnlyList<long> objectIds,
             CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
+        {
+            foreach (var id in featureIds.Concat(objectIds.Select(id => $"{id}")))
+            {
+                Names.Remove(id);
+            }
+
+            return Task.CompletedTask;
+        }
     }
 }

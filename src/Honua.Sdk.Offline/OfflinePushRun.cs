@@ -5,7 +5,7 @@ using Honua.Sdk.Offline.Abstractions;
 
 namespace Honua.Sdk.Offline;
 
-internal sealed class OfflinePushRun(int batchSize)
+internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, string> sourceProtocols)
 {
     private const int ConsecutiveHoldLimit = 50;
 
@@ -14,6 +14,7 @@ internal sealed class OfflinePushRun(int batchSize)
     private readonly HashSet<string> _openClaims = new(StringComparer.Ordinal);
     private readonly List<OfflineSyncFailure> _failures = [];
     private UnsentEditOrder _order = new([]);
+    private AssignedFeatureIds _assignedIds = new();
     private int _repeatedEdits;
     private int _succeeded;
     private int _conflicts;
@@ -28,6 +29,14 @@ internal sealed class OfflinePushRun(int batchSize)
 
     public IReadOnlyCollection<string> OpenClaims => _openClaims;
 
+    public OfflineChangeJournalEntry WithProtocol(OfflineChangeJournalEntry edit)
+        => string.IsNullOrWhiteSpace(edit.Source.Protocol) && sourceProtocols.TryGetValue(edit.SourceId, out var protocol)
+            ? edit with { Source = edit.Source with { Protocol = protocol } }
+            : edit;
+
+    // The journal replaces local identifiers when it records an add, but this batch was claimed before that.
+    public OfflineChangeJournalEntry WithServerIds(OfflineChangeJournalEntry edit) => _assignedIds.ApplyTo(edit);
+
     public void Claim(IReadOnlyList<OfflineChangeJournalEntry> edits)
         => _openClaims.UnionWith(edits.Select(edit => edit.OperationId).Where(id => !_finished.Contains(id)));
 
@@ -36,6 +45,7 @@ internal sealed class OfflinePushRun(int batchSize)
     public void StartBatch(IReadOnlyList<OfflineChangeJournalEntry> unsentEdits)
     {
         _order = new UnsentEditOrder(unsentEdits);
+        _assignedIds = new AssignedFeatureIds();
         _repeatedEdits = 0;
     }
 
@@ -60,6 +70,11 @@ internal sealed class OfflinePushRun(int batchSize)
         _retryableFailures += outcome.RetryableFailures;
         _fatalFailures += outcome.FatalFailures;
         _failures.AddRange(outcome.Failures);
+        if (outcome.AddedFeature is { } added)
+        {
+            _assignedIds.Record(edit, added);
+        }
+
         if (outcome.LeavesJournal)
         {
             _order.Settle(edit);
