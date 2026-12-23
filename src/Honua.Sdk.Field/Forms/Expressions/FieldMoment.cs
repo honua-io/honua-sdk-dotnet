@@ -1,0 +1,88 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Globalization;
+
+namespace Honua.Sdk.Field.Forms.Expressions;
+
+internal enum MomentKind
+{
+    Date,
+    LocalDateTime,
+    Instant,
+}
+
+// Ticks instead of DateTimeOffset: a date at the edge of the calendar has no valid UTC instant in some zones.
+internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset, MomentKind Kind)
+{
+    private static readonly string[] IsoFormats =
+        ["yyyy-MM-dd", "yyyy-MM-dd'T'HH:mmK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"];
+
+    public long UtcTicks => WallClock.Ticks - Offset.Ticks;
+
+    public double UnixMilliseconds
+        => (UtcTicks / TimeSpan.TicksPerMillisecond) - (DateTime.UnixEpoch.Ticks / TimeSpan.TicksPerMillisecond);
+
+    public static bool IsIso(string text)
+        => DateTime.TryParseExact(text, IsoFormats, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _);
+
+    // A value without an offset is on the clock of the supplied zone.
+    public static bool TryParse(string text, TimeZoneInfo timeZone, out FieldMoment moment)
+    {
+        moment = default;
+        if (double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out _)
+            || !DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind | DateTimeStyles.NoCurrentDateDefault, out var parsed))
+        {
+            return false;
+        }
+
+        var isTimeWithoutDate = parsed.Date == DateTime.MinValue && !IsIso(text);
+        if (isTimeWithoutDate)
+        {
+            return false;
+        }
+
+        if (parsed.Kind == DateTimeKind.Unspecified)
+        {
+            moment = InZone(parsed, timeZone, text.Contains(':', StringComparison.Ordinal) ? MomentKind.LocalDateTime : MomentKind.Date);
+            return true;
+        }
+
+        if (!DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant))
+        {
+            return false;
+        }
+
+        moment = new FieldMoment(instant.DateTime, instant.Offset, MomentKind.Instant);
+        return true;
+    }
+
+    public DateTime WallClockIn(TimeZoneInfo timeZone) => Kind == MomentKind.Instant
+        ? TimeZoneInfo.ConvertTime(new DateTimeOffset(WallClock, Offset), timeZone).DateTime
+        : WallClock;
+
+    // Days are counted on the calendar, so a daylight-saving change does not shift the result.
+    public object AddDays(double days, TimeZoneInfo timeZone)
+    {
+        if (Kind == MomentKind.Instant)
+        {
+            return new DateTimeOffset(WallClock, Offset).AddDays(days);
+        }
+
+        var shifted = WallClock.AddDays(days);
+        return Kind == MomentKind.Date && shifted.TimeOfDay == TimeSpan.Zero
+            ? DateOnly.FromDateTime(shifted)
+            : new DateTimeOffset(shifted, timeZone.GetUtcOffset(shifted));
+    }
+
+    public double WholeDaysSince(FieldMoment earlier, TimeZoneInfo timeZone)
+    {
+        var elapsedTicks = Kind == MomentKind.Instant && earlier.Kind == MomentKind.Instant
+            ? UtcTicks - earlier.UtcTicks
+            : WallClockIn(timeZone).Ticks - earlier.WallClockIn(timeZone).Ticks;
+        return Math.Truncate(elapsedTicks / (double)TimeSpan.TicksPerDay);
+    }
+
+    private static FieldMoment InZone(DateTime wallClock, TimeZoneInfo timeZone, MomentKind kind)
+        => new(wallClock, timeZone.GetUtcOffset(wallClock), kind);
+}

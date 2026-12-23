@@ -14,48 +14,47 @@ public static class CalculatedFieldEvaluator
     /// <summary>
     /// Evaluates calculated fields and writes results into the record values
     /// dictionary, including each captured row of a repeatable section (where
-    /// expressions resolve against the row's own values).
+    /// expressions resolve against the row's own values, then the record's).
     /// </summary>
     public static void ApplyCalculatedFields(FormDefinition form, FieldRecord record)
+        => ApplyCalculatedFields(form, record, new ExpressionEvaluationOptions());
+
+    /// <summary>Evaluates calculated fields with the supplied clock and time zone and writes results into the record.</summary>
+    public static void ApplyCalculatedFields(FormDefinition form, FieldRecord record, ExpressionEvaluationOptions options)
     {
         ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(options);
 
-        foreach (var section in form.Sections)
+        foreach (var section in form.Sections.Where(section => !section.Repeatable))
         {
-            if (section.Repeatable)
+            ApplyToScope(section.Fields, (record.Values, record.Values), options);
+        }
+
+        foreach (var section in form.Sections.Where(section => section.Repeatable))
+        {
+            foreach (var row in CapturedAnswers.OfRepeatRows(section, record))
             {
-                if (record.Repeats.TryGetValue(section.SectionId, out var instances) && instances is not null)
-                {
-                    foreach (var instance in instances)
-                    {
-                        ApplyToScope(section.Fields, instance.Values);
-                    }
-                }
-
-                continue;
+                ApplyToScope(section.Fields, (row.Values, row.WithParentAnswers(section, record)), options);
             }
-
-            ApplyToScope(section.Fields, record.Values);
         }
     }
 
-    private static void ApplyToScope(IEnumerable<FormField> fields, Dictionary<string, object?> values)
+    private static void ApplyToScope(
+        IEnumerable<FormField> fields,
+        (Dictionary<string, object?> Captured, Dictionary<string, object?> Readable) answers,
+        ExpressionEvaluationOptions options)
     {
-        foreach (var field in fields)
+        foreach (var field in fields.Where(field => !string.IsNullOrWhiteSpace(field.CalculatedExpression)))
         {
-            if (string.IsNullOrWhiteSpace(field.CalculatedExpression))
-            {
-                continue;
-            }
-
-            var result = ExpressionEvaluator.EvaluateDetailed(field.CalculatedExpression, values);
+            var result = ExpressionEvaluator.EvaluateDetailed(field.CalculatedExpression, answers.Readable, options);
 
             // A malformed or unresolvable expression must not clobber an existing
             // value with null; only write through results that actually evaluated.
             if (result.Succeeded)
             {
-                values[field.FieldId] = result.Value;
+                answers.Captured[field.FieldId] = result.Value;
+                answers.Readable[field.FieldId] = result.Value;
             }
         }
     }
