@@ -93,6 +93,38 @@ if (!validation.IsValid)
 }
 ```
 
+## Record exports
+
+Every export returns the content and a list of warnings. A warning names the
+record and field when the format cannot hold an answer unchanged, for example
+text over 254 bytes in a Shapefile.
+
+```csharp
+using Honua.Sdk.Field.Export;
+
+var export = RecordExporter.ToCsv(form, records);
+File.WriteAllText("records.csv", export.Content);
+foreach (var table in export.ChildTables)
+{
+    File.WriteAllText($"{table.SectionId}.csv", table.Content);
+}
+
+foreach (var warning in export.Warnings)
+{
+    Console.WriteLine($"{warning.RecordId} {warning.FieldId}: {warning.Message}");
+}
+```
+
+| Format | Rows of a repeatable section |
+| --- | --- |
+| CSV and mapped CSV | One child table per section, keyed by `record_id` |
+| Excel | One sheet per section, keyed by `record_id` |
+| Shapefile | One `.dbf` table per section, keyed by `record_id` |
+| GeoJSON | A nested array named after the section |
+| KML | `Data` entries named `section[row].field` |
+
+Shapefile text is UTF-8. The `.cpg` file next to each table states the encoding.
+
 ## XLSForm workbooks
 
 `Honua.Sdk.Field.Forms.Authoring` reads and writes `.xlsx` files and converts
@@ -162,7 +194,7 @@ validate and buffer the workbook before writing to the caller's stream.
 - `Honua.Sdk.Field.Measurement`: `CameraScale`, `ReferenceScale`, and `PixelPoint` for pure-math image-scale calculations.
 - `Honua.Sdk.Field.Migration`: `Survey123LayerImporter`, `FulcrumImporter`, `MigratedForm`, and `MigrationImportException`.
 - `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`.
-- `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf` zip).
+- `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf`/`.cpg` zip).
 
 ## Documentation
 
