@@ -94,6 +94,43 @@ public sealed class CogRasterRequestTests
     }
 
     [Theory]
+    [InlineData("EPSG:4326", -158.0331090919201, 21.700462375026085, 0.00001)]
+    [InlineData("urn:ogc:def:crs:EPSG::4326", -158.0331090919201, 21.700462375026085, 0.00001)]
+    [InlineData("EPSG:3857", -17592165.232590396, 2475599.9310759464, 1)]
+    [InlineData("EPSG:32604", 600015, 2399985, 1)]
+    public async Task ReadWindowAsync_RasterIsInAUtmZone_ReadsThePixelUnderTheExtent(string crs, double x, double y, double halfSize)
+    {
+        var raster = TwoBands(geoKeys: [1, 1, 0, 1, 3072, 0, 1, 32604], origin: (600000, 2400000));
+
+        var samples = await ReadSamplesAsync(
+            DefaultRequest with
+            {
+                Extent = new FeatureBoundingBox { MinX = x - halfSize, MinY = y - halfSize, MaxX = x + halfSize, MaxY = y + halfSize, Crs = crs },
+                Width = 1,
+                Height = 1,
+                BandIndexes = [1],
+            },
+            raster);
+
+        Assert.Equal([FirstBand[5]], samples);
+    }
+
+    [Fact]
+    public async Task ReadWindowAsync_ExtentIsTheWorld_FindsTheUtmRasterOnlyWhereItLies()
+    {
+        using var http = new HttpClient(new RangeCogHttpHandler(TwoBands(geoKeys: [1, 1, 0, 1, 3072, 0, 1, 32604], origin: (600000, 2400000))));
+
+        await using var result = await CreateClient(http).ReadWindowAsync(DefaultRequest with
+        {
+            Extent = new FeatureBoundingBox { MinX = -180, MinY = -90, MaxX = 180, MaxY = 90, Crs = "EPSG:4326" },
+            Width = 720,
+            Height = 360,
+        });
+
+        Assert.DoesNotContain((byte)1, result.ValidityMask!.Value.ToArray());
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(3)]
     public Task ReadWindowAsync_BandDoesNotExist_Throws(int band)
@@ -162,19 +199,20 @@ public sealed class CogRasterRequestTests
 
     private static byte[] SecondBand { get; } = [.. Enumerable.Range(110, 16).Select(value => (byte)value)];
 
-    private static byte[] TwoBands(ushort[]? geoKeys = null) => SyntheticCogBuilder.Build(new SyntheticCogSpec
+    private static byte[] TwoBands(ushort[]? geoKeys = null, (double X, double Y)? origin = null) => SyntheticCogBuilder.Build(new SyntheticCogSpec
     {
         Width = 4,
         Height = 4,
         BandCount = 2,
         GeoKeys = geoKeys,
+        Origin = origin ?? (100, 200),
         NoData = StoredNoData.ToString(CultureInfo.InvariantCulture),
         Tiles = [[.. FirstBand.Zip(SecondBand).SelectMany(pair => new[] { pair.First, pair.Second })]],
     });
 
-    private static async Task<byte[]> ReadSamplesAsync(RasterWindowReadRequest request)
+    private static async Task<byte[]> ReadSamplesAsync(RasterWindowReadRequest request, byte[]? raster = null)
     {
-        using var http = new HttpClient(new RangeCogHttpHandler(TwoBands()));
+        using var http = new HttpClient(new RangeCogHttpHandler(raster ?? TwoBands()));
         await using var result = await CreateClient(http).ReadWindowAsync(request);
         using var content = new MemoryStream();
         await result.Content.CopyToAsync(content);

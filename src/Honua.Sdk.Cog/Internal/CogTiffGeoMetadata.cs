@@ -4,6 +4,7 @@
 using System.Buffers.Binary;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Cog.Internal;
 
@@ -39,6 +40,7 @@ internal static class CogTiffGeoMetadata
     private const int KeyGeographicCrs = 2048;
     private const int KeyProjectedCrs = 3072;
     private const int ProjectedModel = 1;
+    private const int GeocentricModel = 3;
     private const int PixelIsPoint = 2;
     private const int UserDefined = 32767;
     private const int ReducedImageFlag = 1;
@@ -79,13 +81,23 @@ internal static class CogTiffGeoMetadata
     {
         var keys = ReadShortGeoKeys(tags);
         var isProjected = keys.ContainsKey(KeyProjectedCrs) || keys.GetValueOrDefault(KeyModelType) == ProjectedModel;
+        var isGeocentric = !isProjected && keys.GetValueOrDefault(KeyModelType) == GeocentricModel;
         if (!keys.TryGetValue(isProjected ? KeyProjectedCrs : KeyGeographicCrs, out var code))
         {
-            return (null, isProjected);
+            return (null, isProjected || isGeocentric);
         }
 
-        return code is 0 or UserDefined ? (null, true) : (code, false);
+        var srid = isGeocentric ? ToGeocentricCode(code) : code;
+        return srid is 0 or UserDefined or null ? (null, true) : (srid, false);
     }
+
+    // A geocentric file names its CRS either directly or by the geographic CRS on the same datum.
+    private static int? ToGeocentricCode(int code) => code switch
+    {
+        4326 or 4979 => 4978,
+        4258 or 4937 => 4936,
+        _ => HonuaSpatialReference.FromWkid(code).IsGeographic ? null : code,
+    };
 
     internal static CogGeoTransform? ParseGeoTransform(Dictionary<int, TiffTagValue> tags)
     {
