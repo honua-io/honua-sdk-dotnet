@@ -268,9 +268,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        using var response = await _http
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBoundedStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
@@ -292,9 +290,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        using var response = await _http
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBoundedStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {

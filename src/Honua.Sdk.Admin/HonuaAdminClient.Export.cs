@@ -28,9 +28,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         ValidateExportRequest(request);
 
         var url = BuildExportUrl(request);
-        var response = await _http.GetAsync(
+        var response = await _http.GetOrFailAsync(
             CreateRequestUri(url),
-            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.Accepted)
@@ -95,9 +94,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(cap, 0L, nameof(maxDownloadBytes));
         ValidateDownloadUri(downloadUrl);
 
-        var response = await _http.GetAsync(
+        var response = await _http.GetOrFailAsync(
             downloadUrl.IsAbsoluteUri ? downloadUrl : CreateRequestUri(downloadUrl.OriginalString),
-            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
         return await CreateStreamingExportResultAsync(
@@ -168,9 +166,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
 
         ValidateDownloadUri(downloadUri);
         var targetUri = downloadUri.IsAbsoluteUri ? downloadUri : CreateRequestUri(downloadUri.OriginalString);
-        var response = await _http.GetAsync(
+        var response = await _http.GetOrFailAsync(
             targetUri,
-            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
         return await CreateStreamingExportResultAsync(response, context, cancellationToken).ConfigureAwait(false);

@@ -99,7 +99,7 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
 
     [Fact]
     public async Task ConnectionRefusedForTheFirstEdit_Throws()
-        => await Assert.ThrowsAsync<HttpRequestException>(() => EditClient(_ => throw ConnectionRefused).ApplyEditsAsync(
+        => await Assert.ThrowsAsync<HonuaHttpException>(() => EditClient(_ => throw ConnectionRefused).ApplyEditsAsync(
             new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a", "b"] }));
 
     [Fact]

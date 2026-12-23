@@ -66,9 +66,7 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
         var requestUri = BuildUrl(request);
 
         using var message = CreateHttpRequest(requestUri, request.IfNoneMatch);
-        using var response = await _http
-            .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
 
         var eTag = response.Headers.ETag?.ToString();
         if (response.StatusCode == HttpStatusCode.NotModified)

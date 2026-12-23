@@ -61,7 +61,7 @@ public sealed partial class HonuaFeatureServerClient
 
         using var request = CreateRawQueryRequest(serviceId, layerId, parameters);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-        return await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        return await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     private HttpRequestMessage CreateRawQueryRequest(

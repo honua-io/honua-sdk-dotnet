@@ -10,6 +10,7 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
@@ -170,7 +171,9 @@ public sealed partial class HonuaWfsClient :
         var url = BuildWfsUrl("GetFeature", parameters.ToArray());
         var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
-        return ParseHitsNumberMatched(body);
+        var root = OwsFailures.Reader.Interpret(
+            body, "WFS feature count response", () => OgcClassicClientHelpers.ParseXmlRoot(body, "WFS GetFeature"));
+        return ReadNumberMatched(root);
     }
 
     /// <inheritdoc />
@@ -296,12 +299,8 @@ public sealed partial class HonuaWfsClient :
         return BuildWfsUrl("GetFeature", parameters.ToArray());
     }
 
-    private static long? ParseHitsNumberMatched(string xml)
+    private static long? ReadNumberMatched(XElement root)
     {
-        var doc = XDocument.Parse(xml);
-        var root = doc.Root;
-        if (root is null) return null;
-
         var attr = root.Attribute("numberMatched")?.Value;
         if (attr is null || string.Equals(attr, "unknown", StringComparison.OrdinalIgnoreCase))
             return null;

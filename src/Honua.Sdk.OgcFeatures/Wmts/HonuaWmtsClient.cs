@@ -44,7 +44,7 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
             ("VERSION", "1.0.0"),
         ]);
 
-        using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(uri, cancellationToken).ConfigureAwait(false);
         var body = await ReadTextOrThrowAsync(response, _options.MaxCapabilitiesBytes, cancellationToken).ConfigureAwait(false);
         EnsureNotWmtsException(response, body);
         return OwsFailures.Reader.Interpret(body, "WMTS capabilities response", () => WmtsXmlParser.ParseCapabilities(body));
@@ -60,9 +60,7 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
         ValidateTileRequest(request);
         var query = BuildGetTileQuery(request);
 
-        using var response = await _http
-            .GetAsync(BuildQueryUri(serviceId, query), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? request.Format;
         if (!response.IsSuccessStatusCode || IsXmlMediaType(contentType))

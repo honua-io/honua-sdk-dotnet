@@ -88,7 +88,7 @@ public sealed class HonuaImageServerClient
         var path = $"{ServicePath(RequireServiceId(request.ServiceId))}/exportImage";
 
         using var content = CreateFormContent(form);
-        var response = await _http.PostAsync(
+        var response = await _http.PostOrFailAsync(
             GeoServicesHttp.CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
 
         try
@@ -256,7 +256,7 @@ public sealed class HonuaImageServerClient
 
     private async Task<string> GetImageServerStringAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(GeoServicesHttp.CreateRequestUri(url), cancellationToken)
+        using var response = await _http.GetOrFailAsync(GeoServicesHttp.CreateRequestUri(url), cancellationToken)
             .ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureImageServerSuccess(response, body);

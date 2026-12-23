@@ -53,7 +53,7 @@ internal static class ODataUriBuilder
                 return new Uri($"{basePath}/{original}", UriKind.Relative);
             }
 
-            return continuationLink;
+            return baseAddress is not null && original is ['/', ..] ? new Uri(baseAddress, original) : continuationLink;
         }
 
         if (baseAddress is null)

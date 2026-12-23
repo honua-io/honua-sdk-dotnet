@@ -72,12 +72,10 @@ public sealed partial class HonuaOgcFeaturesClient
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptMediaType));
-            return await _http.SendAsync(
-                request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            return await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
-        return await _http.GetAsync(
-            requestUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        return await _http.GetOrFailAsync(requestUri, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Gets collection items and decodes them into a unified vector payload feature set.</summary>
@@ -92,8 +90,7 @@ public sealed partial class HonuaOgcFeaturesClient
         var vectorFormat = format ?? OgcFeaturesVectorFormats.FromOgcFeaturesFormat(query?.Format);
         var protocolFormat = OgcFeaturesVectorFormats.ToOgcFeaturesFormat(vectorFormat);
         var vectorQuery = (query ?? new OgcItemsParams()) with { Format = protocolFormat };
-        using var response = await _http.GetAsync(
-            CreateItemsUri(collectionId, vectorQuery), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateItemsUri(collectionId, vectorQuery), cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
@@ -112,7 +109,7 @@ public sealed partial class HonuaOgcFeaturesClient
         return nextLink is null || string.IsNullOrEmpty(nextLink.Href) ? null : nextLink.Href;
     }
 
-    private Uri CreateItemsUri(string collectionId, OgcItemsParams? query)
+    private static Uri CreateItemsUri(string collectionId, OgcItemsParams? query)
         => CreateRequestUri($"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}");
 
     private async Task<(OgcFeatureCollection Page, Uri EffectiveUri)> FetchItemsPageAsync(

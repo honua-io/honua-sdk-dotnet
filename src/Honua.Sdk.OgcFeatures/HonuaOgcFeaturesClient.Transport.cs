@@ -17,7 +17,7 @@ public sealed partial class HonuaOgcFeaturesClient
 
     private async Task<(string Body, Uri EffectiveUri)> GetPageAsync(Uri requestUri, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(requestUri, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(requestUri, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return (body, response.RequestMessage?.RequestUri ?? requestUri);
@@ -60,12 +60,12 @@ public sealed partial class HonuaOgcFeaturesClient
         return ReadEditedFeature(request, body);
     }
 
-    private HttpRequestMessage CreateMergePatchRequest(string url, JsonElement patch) =>
+    private static HttpRequestMessage CreateMergePatchRequest(string url, JsonElement patch) =>
         new(HttpMethod.Patch, CreateRequestUri(url)) { Content = CreateMergePatchContent(patch) };
 
     private async Task<string> SendForBodyAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
@@ -89,29 +89,7 @@ public sealed partial class HonuaOgcFeaturesClient
     internal static void EnsureSuccess(HttpResponseMessage response, string body)
         => HttpProblemResponse.EnsureSuccess(response, body, "OGC Features request failed");
 
-    private Uri ResolveNextLink(Uri currentUri, string nextUrl)
-    {
-        if (!Uri.TryCreate(currentUri, nextUrl, out var nextUri) ||
-            !NextLinkOriginValidator.IsSameOrigin(nextUri.AbsoluteUri, _http.BaseAddress))
-        {
-            throw HonuaResponseReader.Default.Invalid(NextLinkOriginValidator.CrossOriginMessage(nextUrl));
-        }
+    private Uri ResolveNextLink(Uri currentUri, string nextUrl) => RequestAddress.LinkedFrom(currentUri, nextUrl, _http.BaseAddress);
 
-        return nextUri;
-    }
-
-    private Uri CreateRequestUri(string url)
-    {
-        var uri = new Uri(url, UriKind.RelativeOrAbsolute);
-        if (uri.IsAbsoluteUri || _http.BaseAddress is null || url is ['/', ..])
-        {
-            return uri;
-        }
-
-        var baseAddress = _http.BaseAddress;
-        var baseUri = baseAddress.AbsolutePath is not [.., '/']
-            ? new Uri(baseAddress.GetLeftPart(UriPartial.Path) + "/", UriKind.Absolute)
-            : baseAddress;
-        return new Uri(baseUri, uri);
-    }
+    private static Uri CreateRequestUri(string url) => new(url, UriKind.Relative);
 }

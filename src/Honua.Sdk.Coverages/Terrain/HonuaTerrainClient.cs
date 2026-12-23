@@ -103,7 +103,7 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
     private async Task<string> GetStringAsync(string path, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, CreateRequestUri(path));
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var read = await BoundedHttpContentReader.TryReadStringAsync(response.Content, MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         if (read.Exceeded)
         {
@@ -128,7 +128,7 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
             request.Headers.Accept.Add(MediaTypeWithQualityHeaderValue.Parse(acceptHeader));
         }
 
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             var errRead = await BoundedHttpContentReader.TryReadStringAsync(response.Content, MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
@@ -153,16 +153,7 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
         };
     }
 
-    private Uri CreateRequestUri(string path)
-    {
-        var uri = new Uri(path, UriKind.RelativeOrAbsolute);
-        if (uri.IsAbsoluteUri || _http.BaseAddress is null)
-        {
-            return uri;
-        }
-
-        return new Uri(_http.BaseAddress.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/" + path.TrimStart('/'), UriKind.Absolute);
-    }
+    private static Uri CreateRequestUri(string path) => new(path, UriKind.Relative);
 
     private static void ValidateTileCoords(TerrainTileRequest tile)
     {

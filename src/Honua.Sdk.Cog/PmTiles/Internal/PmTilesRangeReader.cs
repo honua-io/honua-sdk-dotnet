@@ -60,7 +60,7 @@ internal sealed class PmTilesRangeReader(HttpClient httpClient, Uri archiveUrl)
         using var request = new HttpRequestMessage(HttpMethod.Get, archiveUrl);
         request.Headers.Range = new RangeHeaderValue(checked((long)offset), checked((long)(offset + length - 1)));
         return await httpClient
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .SendOrFailAsync(request, cancellationToken)
             .ConfigureAwait(false);
     }
 

@@ -108,6 +108,7 @@ internal static class RestClientCalls
     {
         ["Wcs"] = host => host.Client<HonuaWcsClient>().GetCapabilitiesAsync("dem", cancellationToken: host.Caller),
         ["Wfs"] = host => host.Client<HonuaWfsClient>().GetCapabilitiesAsync(cancellationToken: host.Caller),
+        ["WfsCount"] = host => host.Client<HonuaWfsClient>().GetFeatureCountAsync("parcels", cancellationToken: host.Caller),
         ["Wms"] = host => host.Client<HonuaWmsClient>().GetCapabilitiesAsync("basemap", cancellationToken: host.Caller),
         ["Wmts"] = host => host.Client<HonuaWmtsClient>().GetCapabilitiesAsync("basemap", cancellationToken: host.Caller),
     };

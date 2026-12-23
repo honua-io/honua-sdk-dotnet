@@ -29,8 +29,7 @@ public sealed partial class HonuaFeatureServerClient
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
     {
         // ResponseHeadersRead: HttpClient must not buffer the body before the bounded read below.
-        using var response = await _http.GetAsync(
-            CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
@@ -65,12 +64,10 @@ public sealed partial class HonuaFeatureServerClient
                 parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!)));
             using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(basePath)) { Content = content };
             request.MarkRead();
-            return await _http.SendAsync(
-                request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            return await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
-        return await _http.GetAsync(
-            CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        return await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string> PostFormAsync(
@@ -93,8 +90,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         request.Content = new FormUrlEncodedContent(
             parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!)));
-        using var response = await _http.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
