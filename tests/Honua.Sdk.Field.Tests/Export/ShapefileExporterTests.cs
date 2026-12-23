@@ -62,6 +62,19 @@ public sealed class ShapefileExporterTests
     }
 
     [Fact]
+    public void CoordinateSystemFile_NamesWgs84WithDegreesBesideTheShapesOnly()
+    {
+        var form = Form() with { Sections = [.. Form().Sections, Section("trees", repeatable: true, "species")] };
+
+        var files = Unzip(ShapefileExporter.Export(form, [Record("r1", "Alpha", new FieldGeoPoint(10, 20))], "sites"));
+
+        Assert.Equal(["sites.prj"], files.Keys.Where(name => name.EndsWith(".prj", StringComparison.Ordinal)));
+        Assert.Equal(
+            """GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]""",
+            Encoding.ASCII.GetString(files["sites.prj"]));
+    }
+
+    [Fact]
     public void Shp_header_and_point_record_decode_to_lon_lat()
     {
         var shp = Unzip(ShapefileExporter.Export(Form(), [Record("r1", "Alpha", new FieldGeoPoint(10, 20))]))["records.shp"];
