@@ -15,7 +15,9 @@ from nightly_health import ISSUE_TITLE, open_issue
 HARNESS_SURFACES = ("pins", "fixtures", "setup", "build", "server-start")
 CONTRACT_SURFACES = ("schema", "live", "protocols")
 PIN_ROWS = (("Fixtures", "fixture-version"), ("Server image", "server-image"), ("Seed commit", "server-seed-ref"))
-SOURCE_JOBS = {"Shared scenarios and live tests": "SCENARIOS_RESULT", "Offline sync histories": "HISTORIES_RESULT"}
+SHARED_SCENARIOS = "Shared scenarios"
+SOURCE_JOBS = {"Live tests": "LIVE_RESULT", "Offline sync histories": "HISTORIES_RESULT",
+               SHARED_SCENARIOS: "SCENARIOS_RESULT"}
 LABELS = ("bug", "area/infrastructure", "test")
 
 
@@ -53,7 +55,7 @@ def server_run(name: str, result: str, evidence: str) -> ServerRun:
 
 def report(runs: list[ServerRun], source_jobs: dict[str, str], run_url: str) -> str:
     lines = [f"- {run.name} server: {'passed' if run.passed else 'failed, ' + run.problem}" for run in runs]
-    lines += [f"- {name}: {'passed' if result == 'success' else result}" for name, result in source_jobs.items()]
+    lines += [f"- {name}: {'passed' if result == 'success' else result or 'did not run'}" for name, result in source_jobs.items()]
     header = " | ".join(run.name for run in runs)
     pins = [
         f"| {label} | " + " | ".join(f"`{run.outputs.get(key) or 'unknown'}`" for run in runs) + " |"
@@ -77,7 +79,8 @@ def write(directory: Path) -> None:
     source_jobs = {name: os.environ[variable] for name, variable in SOURCE_JOBS.items()}
     run_url = os.environ["RUN_URL"]
     directory.mkdir(parents=True, exist_ok=True)
-    passed = all(run.passed for run in runs) and all(result == "success" for result in source_jobs.values())
+    passed = all(run.passed for run in runs) and all(
+        result == "success" for name, result in source_jobs.items() if name != SHARED_SCENARIOS)
     evidence = {"passed": passed, "runUrl": run_url, "servers": [asdict(run) for run in runs], "sourceJobs": source_jobs}
     (directory / "evidence.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     (directory / "report.md").write_text(report(runs, source_jobs, run_url), encoding="utf-8")

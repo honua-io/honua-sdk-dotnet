@@ -218,11 +218,15 @@ internal sealed class HistoryRun
         }
 
         var versions = edit.Entry.BaseFeatures.Select(HistoryRow.From).ToArray();
-        var isKnown = edit.Entry.OperationKind == OfflineEditOperationKind.Delete || edit.Entry.Feature!.Attributes.ContainsKey(HistoryRow.StatusField)
-            ? versions.Any(version => version.Status == current.Status)
-            : versions.Any(version => version.Name == current.Name);
+        var overwritesStatus = IsOverwritten(edit.Entry, HistoryRow.StatusField);
+        var overwritesName = IsOverwritten(edit.Entry, HistoryRow.NameField);
+        var isKnown = (!overwritesStatus || versions.Any(version => version.Status == current.Status))
+            && (!overwritesName || versions.Any(version => version.Name == current.Name));
         Assert.True(isKnown, $"Edit '{name}' overwrites a server value that the device has not seen: {current}.");
     }
+
+    private static bool IsOverwritten(OfflineChangeJournalEntry edit, string field)
+        => edit.OperationKind == OfflineEditOperationKind.Delete || edit.Feature!.Attributes.ContainsKey(field);
 
     private async Task FinishAsync()
     {

@@ -65,12 +65,14 @@ public sealed partial class OfflineSyncEngineTests
     {
         using var cancellation = new CancellationTokenSource();
         var journal = new ClaimingChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var conflicts = new FakeConflictStore();
         var engine = CreateEngine(
-            new FakeQueryClient(), new CancelingClient(cancellation), new FakeOfflineStore(), journal);
+            new FakeQueryClient(), new CancelingClient(cancellation), new FakeOfflineStore(), journal, conflictStore: conflicts);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PushAsync(PackageId, cancellation.Token));
 
         Assert.Equal(ClaimingChangeJournal.Status.Conflict, journal.StatusOf("op-1"));
+        Assert.Single(conflicts.Conflicts);
     }
 
     private sealed class CancelingClient(CancellationTokenSource cancellation) : FakeEditClient, IHonuaFeatureEditClient

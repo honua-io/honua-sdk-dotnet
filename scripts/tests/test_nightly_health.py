@@ -175,12 +175,13 @@ class NightlyReportTests(unittest.TestCase):
             with self.subTest(evidence):
                 self.assertFalse(nightly_report.server_run("Pinned", "failure", evidence).passed)
 
-    def report(self, pinned: str, issue: int | None, scenarios: str = "success") -> list[list[str]]:
+    def report(self, pinned: str, issue: int | None, live: str = "success",
+               scenarios: str = "success") -> list[list[str]]:
         outputs = CLEAN if pinned == "success" else {**CLEAN, "verdict": "drift", "live-outcome": "failure"}
         environment = {"GITHUB_REPOSITORY": REPOSITORY, "RUN_URL": "https://example.test/run",
                        "PINNED_RESULT": pinned, "PINNED_EVIDENCE": json.dumps(outputs),
                        "NEWEST_RESULT": "success", "NEWEST_EVIDENCE": json.dumps(CLEAN),
-                       "SCENARIOS_RESULT": scenarios, "HISTORIES_RESULT": "success"}
+                       "LIVE_RESULT": live, "SCENARIOS_RESULT": scenarios, "HISTORIES_RESULT": "success"}
         with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, environment), \
                 mock.patch.object(nightly_report, "open_issue", return_value=issue), \
                 mock.patch.object(nightly_report, "_gh") as gh:
@@ -197,8 +198,10 @@ class NightlyReportTests(unittest.TestCase):
                          self.report("success", ISSUE))
         self.assertEqual([], self.report("success", None))
 
-    def test_a_failed_scenario_keeps_the_issue_open(self) -> None:
-        self.assertEqual([["issue", "comment", str(ISSUE)]], self.report("success", ISSUE, scenarios="failure"))
+    def test_failed_live_tests_keep_the_issue_open_and_failed_scenarios_do_not(self) -> None:
+        self.assertEqual([["issue", "comment", str(ISSUE)]], self.report("success", ISSUE, live="failure"))
+        self.assertEqual([["issue", "comment", str(ISSUE)]], self.report("success", ISSUE, live=""))
+        self.assertEqual([], self.report("success", None, scenarios="failure"))
 
 
 class SourceJobTests(unittest.TestCase):

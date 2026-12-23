@@ -103,7 +103,8 @@ public sealed partial class OfflineSyncEngine
             run.CloseClaim(operation);
             if (result.RecordedConflict is { } conflict && _conflictStore is not null)
             {
-                await _conflictStore.SaveConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
+                // The journal holds this conflict even when the run was canceled, so its copy must follow.
+                await _conflictStore.SaveConflictAsync(conflict, CancellationToken.None).ConfigureAwait(false);
             }
 
             return result;

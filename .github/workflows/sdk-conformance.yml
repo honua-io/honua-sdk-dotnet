@@ -23,6 +23,13 @@ on:
         type: string
         default: ""
   workflow_call:
+    outputs:
+      live:
+        description: Result of the live tests.
+        value: ${{ jobs.live.result }}
+      scenarios:
+        description: Result of the shared scenarios.
+        value: ${{ jobs.scenarios.result }}
     inputs:
       tier:
         description: "Scenario tier: pr, nightly or candidate."
@@ -69,6 +76,7 @@ jobs:
 
       - name: Build the live tests
         env:
+          TIER: ${{ inputs.tier }}
           PACKAGE_VERSION: ${{ inputs.package-version }}
         run: scripts/build-shared-scenarios.sh "${PACKAGE_VERSION}"
 
@@ -107,6 +115,7 @@ jobs:
 
       - name: Build the scenarios
         env:
+          TIER: ${{ inputs.tier }}
           PACKAGE_VERSION: ${{ inputs.package-version }}
         run: scripts/build-shared-scenarios.sh "${PACKAGE_VERSION}"
 

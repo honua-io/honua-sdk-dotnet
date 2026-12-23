@@ -149,6 +149,13 @@ internal static class EditScenarios
     private static async Task<IReadOnlyList<FeatureRecord>> ReadAsync(ScenarioRun run, long id, CancellationToken cancellationToken)
         => (await run.Reader.CollectAsync(Layer, new SourceQuery { Ids = [id] }, cancellationToken).ConfigureAwait(false)).Features;
 
+    private static IHonuaIdempotentFeatureEditClient KeyedClientOf(ScenarioRun run) => run.Case.Transport switch
+    {
+        "grpc" => run.Clients.Grpc,
+        "geoservices-rest" => run.Clients.FeatureServer,
+        var transport => throw new MissingSdkCapabilityException($"The SDK sends no idempotency key over {transport}."),
+    };
+
     private static async Task<string> AddDirectlyAsync(ScenarioRun run, FeatureEditFeature edit, CancellationToken cancellationToken)
     {
         var request = new FeatureEditRequest
@@ -156,11 +163,10 @@ internal static class EditScenarios
             Source = new FeatureSource { ServiceId = ConformanceLayers.Service, LayerId = Layer },
             Adds = [edit]
         };
-        IHonuaIdempotentFeatureEditClient keyedClient = run.Case.Transport == "grpc" ? run.Clients.Grpc : run.Clients.FeatureServer;
         try
         {
             var receipt = run.Case.Text("key") == "supplied"
-                ? await keyedClient.ApplyIdempotentEditsAsync(request, Guid.NewGuid().ToString(), cancellationToken).ConfigureAwait(false)
+                ? await KeyedClientOf(run).ApplyIdempotentEditsAsync(request, Guid.NewGuid().ToString(), cancellationToken).ConfigureAwait(false)
                 : await run.Reader.EditAsync(Layer, request, cancellationToken).ConfigureAwait(false);
             return OutcomeOf(receipt);
         }

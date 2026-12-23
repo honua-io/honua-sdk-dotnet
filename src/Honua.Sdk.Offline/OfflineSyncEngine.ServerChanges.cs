@@ -22,9 +22,13 @@ public sealed partial class OfflineSyncEngine
         }
 
         var knownVersions = GetKnownVersions(edit);
-        if (knownVersions.Count == 0)
+        if (knownVersions.Count == 0 || DeletesUnknownFeature(edit, knownVersions))
         {
             LogPushOperationUnchecked(_logger, edit.PackageId, edit.SourceId, edit.OperationId);
+        }
+
+        if (knownVersions.Count == 0)
+        {
             return null;
         }
 
@@ -46,6 +50,10 @@ public sealed partial class OfflineSyncEngine
             return UploadEvaluation.Fatal(FormatException(ex));
         }
     }
+
+    private static bool DeletesUnknownFeature(OfflineChangeJournalEntry edit, List<FeatureRecord> knownVersions)
+        => edit.OperationKind == OfflineEditOperationKind.Delete
+            && !FeatureIdentity.Of(edit).IsSubsetOf(knownVersions.SelectMany(version => FeatureIdentity.Of(edit, version.Id, objectId: null)));
 
     private static List<FeatureRecord> GetKnownVersions(OfflineChangeJournalEntry edit)
     {

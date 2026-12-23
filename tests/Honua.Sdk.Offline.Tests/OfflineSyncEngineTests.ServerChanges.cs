@@ -59,6 +59,7 @@ public sealed partial class OfflineSyncEngineTests
     [InlineData("""{"x":3,"y":4}""", 1)]
     [InlineData("""{"x":1,"y":2}""", 0)]
     [InlineData("""{"x":5,"y":6,"spatialReference":{"wkid":4326}}""", 0)]
+    [InlineData("""{"x":5,"y":6,"z":7}""", 1)]
     public async Task PushAsync_EditedGeometry_ConflictsOnlyWhenTheServerMovedTheFeature(string current, int conflicts)
     {
         var edit = CreateEditOfBase(OfflineEditOperationKind.Update, "{}");
@@ -71,6 +72,20 @@ public sealed partial class OfflineSyncEngineTests
         var (journal, _) = await PushAgainstAsync(edit, Row(BaseRow) with { Geometry = Json(current) });
 
         Assert.Equal(conflicts, journal.Conflicts.Count);
+    }
+
+    [Fact]
+    public async Task PushAsync_ServerAddedAPropertyToAnEditedObjectValue_RecordsAConflict()
+    {
+        var edit = CreateEditOfBase(OfflineEditOperationKind.Update, """{"details":{"a":2}}""") with
+        {
+            BaseFeatures = [Row("""{"details":{"a":1}}""")],
+        };
+
+        var (journal, edits) = await PushAgainstAsync(edit, Row("""{"details":{"a":2,"b":99}}"""));
+
+        Assert.Single(journal.Conflicts);
+        Assert.Empty(edits.Requests);
     }
 
     [Theory]
@@ -148,6 +163,22 @@ public sealed partial class OfflineSyncEngineTests
 
         Assert.Single(journal.RetryCheckpoints);
         Assert.Empty(edits.Requests);
+    }
+
+    [Theory]
+    [InlineData(new long[] { 42 }, false)]
+    [InlineData(new long[] { 42, 43 }, true)]
+    public async Task PushAsync_DeleteOfAFeatureWithoutBase_IsLogged(long[] deleted, bool isLogged)
+    {
+        var logger = new FakeLogger<OfflineSyncEngine>();
+        var query = new FakeQueryClient();
+        query.Pages.Enqueue(new FeatureQueryResult { Features = [Row(BaseRow)] });
+        var delete = CreateEditOfBase(OfflineEditOperationKind.Delete, "{}") with { DeleteIds = [], DeleteObjectIds = deleted };
+
+        await CreateEngine(query, CreateAcceptingClient(), new FakeOfflineStore(), new FakeChangeJournal([delete]), logger: logger)
+            .PushAsync(PackageId);
+
+        Assert.Equal(isLogged, logger.Entries.Any(entry => entry.Message.Contains("without a check", StringComparison.Ordinal)));
     }
 
     [Fact]

@@ -68,7 +68,8 @@ jobs:
     env:
       PINNED_RESULT: ${{ needs.pinned.result }}
       PINNED_EVIDENCE: ${{ needs.pinned.outputs.evidence }}
-      SCENARIOS_RESULT: ${{ needs.shared-scenarios.result }}
+      LIVE_RESULT: ${{ needs.shared-scenarios.outputs.live }}
+      SCENARIOS_RESULT: ${{ needs.shared-scenarios.outputs.scenarios }}
       HISTORIES_RESULT: ${{ needs.offline-histories.result }}
       NEWEST_RESULT: ${{ needs.newest.result }}
       NEWEST_EVIDENCE: ${{ needs.newest.outputs.evidence }}

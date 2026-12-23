@@ -206,10 +206,12 @@ Before the engine sends the edit, it reads the feature from the server and compa
 it with these versions:
 
 - An update conflicts when an attribute or geometry that it changes has another
-  value on the server than in every version, and not yet the edited value. Changes to other attributes stay, because an update sends
-  only its own attributes.
+  value on the server than in every version, and not yet the edited value. Changes
+  to other attributes stay, because an update sends only its own attributes.
 - A delete conflicts when any attribute, or the geometry, has a value that no
   version has.
+- An attribute that no version contains cannot be compared, and neither can the
+  geometry in a delete when no version has one. Store the complete feature.
 - A feature that is gone from the server does not conflict. The server's answer to
   the edit decides.
 

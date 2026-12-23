@@ -792,6 +792,7 @@ public sealed partial class OfflineSyncEngineTests
 
         public Task SaveConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             OnSave?.Invoke();
             cancellationToken.ThrowIfCancellationRequested();
             Conflicts.Add(conflict);

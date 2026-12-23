@@ -75,6 +75,21 @@ public sealed class HonuaFeatureServerClientIdempotentEditTests
     }
 
     [Fact]
+    public async Task ApplyIdempotentEditsAsync_ConflictThatMustNotBeRetried_IsReportedAtOnce()
+    {
+        var requests = 0;
+        await using var services = ServicesAnswering(_ =>
+        {
+            requests++;
+            return TestHelpers.CreateRawJsonResponse("""{"error":{"code":409,"message":"Conflict","retryable":false}}""");
+        });
+
+        await Assert.ThrowsAnyAsync<Exception>(() => KeyedClient(services).ApplyIdempotentEditsAsync(Add(), "edit-1"));
+
+        Assert.Equal(1, requests);
+    }
+
+    [Fact]
     public async Task ApplyIdempotentEditsAsync_BlankKey_ThrowsBeforeSending()
     {
         await using var services = ServicesAnswering(_ => throw new InvalidOperationException("Unexpected HTTP request."));

@@ -3,6 +3,10 @@
 set -euo pipefail
 
 package_version="${1:-}"
+if [[ "${TIER:-}" == "candidate" && -z "${package_version}" ]]; then
+  echo "::error::the tier candidate runs published packages: give their version" >&2
+  exit 1
+fi
 properties=(/p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true)
 if [[ -n "${package_version}" ]]; then
   properties+=(

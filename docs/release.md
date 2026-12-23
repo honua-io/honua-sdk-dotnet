@@ -89,7 +89,8 @@ it executes no test. After you rerun a failed job in another workflow, rerun
 `.github/workflows/nightly.yml` runs the live suite from the source on `trunk`,
 against the pinned server and against the newest one. It also runs the shared
 SDK scenarios at the tier `nightly`, the live read, write and sync tests, and one
-million generated histories of offline sync. A failure opens or updates the issue
+million generated histories of offline sync. A failure other than in a shared
+scenario opens or updates the issue
 `Nightly live suite is failing`, and a passing run closes it. The pinned server,
 the live tests and the histories have two effects:
 

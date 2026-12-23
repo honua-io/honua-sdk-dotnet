@@ -71,8 +71,8 @@ internal static class GeoServicesRetryPolicy
         }
 
         var envelope = await ReadErrorEnvelopeAsync(response, cancellationToken).ConfigureAwait(false);
-        return envelope is not null &&
-            (IsRetryable(envelope, headerRetryable == true) || (waitsForFirstRequest && envelope.Code == (int)HttpStatusCode.Conflict));
+        return envelope is not null && (envelope.Retryable
+            ?? (headerRetryable == true || envelope.Code is 429 or 503 || (waitsForFirstRequest && envelope.Code == (int)HttpStatusCode.Conflict)));
     }
 
     public static async ValueTask<TimeSpan?> TryGetRetryDelayAsync(
@@ -114,9 +114,6 @@ internal static class GeoServicesRetryPolicy
             ? await HonuaGeoServicesEnvelopeInspector.TryInspectAsync(response, cancellationToken).ConfigureAwait(false)
             : null;
     }
-
-    private static bool IsRetryable(GeoServicesEnvelope envelope, bool headerAllowsRetry)
-        => envelope.Retryable ?? (headerAllowsRetry || envelope.Code is 429 or 503);
 
     private static TimeSpan? TryGetRetryAfterHeader(HttpResponseMessage response)
     {

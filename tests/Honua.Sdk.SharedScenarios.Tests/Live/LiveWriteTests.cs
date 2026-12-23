@@ -204,9 +204,6 @@ public sealed class LiveWriteTests(LiveServer server) : IAsyncLifetime
     [InlineData(GeoServices)]
     public async Task Attachment_IsAddedReadAndDeleted(string protocol)
     {
-        using var timeout = LiveServer.CreateTimeout();
-        var client = (IHonuaFeatureAttachmentClient)server.Clients.ClientFor(protocol);
-        var reader = (IHonuaFeatureAttachmentClient)server.Clients.ClientFor(Other(protocol));
         var add = await EditAsync(protocol, PublishedLayer.Editable, request => request with
         {
             Adds = [NewPoint(protocol, ("name", "with attachment"), ("status", "new"), ("priority", 1), ("amount", 1.5))]
@@ -214,6 +211,21 @@ public sealed class LiveWriteTests(LiveServer server) : IAsyncLifetime
         var addResult = Assert.Single(add.AddResults);
         Assert.True(addResult.Succeeded, addResult.Error?.Message);
         var objectId = addResult.ObjectId!.Value;
+        try
+        {
+            await AddReadAndDeleteAttachmentAsync(protocol, objectId);
+        }
+        finally
+        {
+            await EditAsync(protocol, PublishedLayer.Editable, request => request with { DeleteObjectIds = [objectId] });
+        }
+    }
+
+    private async Task AddReadAndDeleteAttachmentAsync(string protocol, long objectId)
+    {
+        using var timeout = LiveServer.CreateTimeout();
+        var client = (IHonuaFeatureAttachmentClient)server.Clients.ClientFor(protocol);
+        var reader = (IHonuaFeatureAttachmentClient)server.Clients.ClientFor(Other(protocol));
         var payload = Encoding.UTF8.GetBytes("attachment content");
         using var content = new MemoryStream(payload);
 
@@ -240,7 +252,6 @@ public sealed class LiveWriteTests(LiveServer server) : IAsyncLifetime
 
         Assert.True(deleted.Succeeded, deleted.Error?.Message);
         Assert.Empty(await reader.ListAttachmentsAsync(list, timeout.Token));
-        await EditAsync(protocol, PublishedLayer.Editable, request => request with { DeleteObjectIds = [objectId] });
     }
 
     [LiveTheory]
