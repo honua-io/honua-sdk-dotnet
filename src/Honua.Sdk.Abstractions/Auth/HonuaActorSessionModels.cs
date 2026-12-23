@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Net;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
@@ -91,6 +92,8 @@ public sealed record HonuaActorSessionOutcome
     /// <summary>Normalized failure receipt when the server returned an error response.</summary>
     public HonuaFailureReceipt? FailureReceipt { get; init; }
 
+    internal string? ResponseBody { get; init; }
+
     /// <summary>Indicates whether the lookup produced a verified actor session.</summary>
     public bool IsVerified => Status == HonuaActorSessionStatus.Verified && Session is not null;
 }
@@ -100,45 +103,41 @@ public sealed record HonuaActorSessionOutcome
     "Design",
     "CA1032:Implement standard exception constructors",
     Justification = "Actor session failures carry a classified status and optional HTTP receipt.")]
-public sealed class HonuaActorSessionApiException : HonuaException
+public sealed class HonuaActorSessionApiException : HonuaHttpException
 {
     /// <summary>Initializes a new <see cref="HonuaActorSessionApiException"/> from a classified lookup failure.</summary>
     public HonuaActorSessionApiException(HonuaActorSessionOutcome outcome, Exception? innerException = null)
-        : base((outcome ?? throw new ArgumentNullException(nameof(outcome))).Message ?? "Failed to resolve the authenticated actor session.", innerException)
+        : base(
+            (outcome ?? throw new ArgumentNullException(nameof(outcome))).Message ?? "Failed to resolve the authenticated actor session.",
+            CreateFailure(outcome, innerException))
     {
         Status = outcome.Status;
-        HttpStatus = outcome.HttpStatus;
-        FailureReceipt = outcome.FailureReceipt ?? BuildFallbackReceipt(outcome);
     }
 
     /// <summary>Classified failure status for this actor session request.</summary>
     public HonuaActorSessionStatus Status { get; }
 
-    /// <summary>HTTP status code associated with the failure, when available.</summary>
-    public override int? HttpStatus { get; }
-
-    /// <summary>Normalized failure receipt captured from the server response, when available.</summary>
-    public override HonuaFailureReceipt? FailureReceipt { get; }
-
-    private static HonuaFailureReceipt BuildFallbackReceipt(HonuaActorSessionOutcome outcome) => new()
+    private static HonuaHttpFailure CreateFailure(HonuaActorSessionOutcome outcome, Exception? innerException) => new()
     {
-        TransportStatus = outcome.HttpStatus,
-        Kind = outcome.Status switch
-        {
-            HonuaActorSessionStatus.Unauthorized => HonuaFailureKind.Authentication,
-            HonuaActorSessionStatus.Forbidden => HonuaFailureKind.Authorization,
-            HonuaActorSessionStatus.MalformedResponse => HonuaFailureKind.Validation,
-            _ => HonuaFailureKind.Unavailable,
-        },
-        Code = outcome.Status switch
-        {
-            HonuaActorSessionStatus.Unauthorized => "actor_session_unauthorized",
-            HonuaActorSessionStatus.Forbidden => "actor_session_forbidden",
-            HonuaActorSessionStatus.MalformedResponse => "actor_session_malformed",
-            _ => "actor_session_unavailable",
-        },
-        Retryable = outcome.Status == HonuaActorSessionStatus.Unavailable,
+        StatusCode = outcome.Status == HonuaActorSessionStatus.MalformedResponse
+            ? null
+            : (HttpStatusCode?)outcome.HttpStatus,
+        Receipt = outcome.FailureReceipt ?? CreateFallbackReceipt(outcome),
+        ResponseBody = outcome.ResponseBody,
+        InnerException = innerException,
     };
+
+    private static HonuaFailureReceipt CreateFallbackReceipt(HonuaActorSessionOutcome outcome)
+    {
+        var (kind, code) = outcome.Status switch
+        {
+            HonuaActorSessionStatus.Unauthorized => (HonuaFailureKind.Authentication, "actor_session_unauthorized"),
+            HonuaActorSessionStatus.Forbidden => (HonuaFailureKind.Authorization, "actor_session_forbidden"),
+            HonuaActorSessionStatus.MalformedResponse => (HonuaFailureKind.InvalidResponse, "actor_session_malformed"),
+            _ => (HonuaFailureKind.Unavailable, "actor_session_unavailable"),
+        };
+        return HonuaFailureReceiptFactory.FromClientFailure(kind, code, outcome.HttpStatus);
+    }
 }
 
 [JsonSourceGenerationOptions(

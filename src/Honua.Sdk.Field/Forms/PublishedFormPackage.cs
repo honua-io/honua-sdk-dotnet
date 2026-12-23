@@ -72,7 +72,7 @@ public sealed class PublishedFormPackage
     public static PublishedFormPackage Parse(string formId, string json)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(formId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+        ArgumentNullException.ThrowIfNull(json);
 
         try
         {

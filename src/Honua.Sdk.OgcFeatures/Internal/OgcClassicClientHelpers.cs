@@ -89,7 +89,6 @@ internal static class OgcClassicClientHelpers
     internal static async Task<string> ReadTextOrThrowAsync(
         HttpResponseMessage response,
         long maxBytes,
-        Func<HttpStatusCode, string, Exception> createTooLarge,
         CancellationToken cancellationToken)
     {
         var read = await BoundedHttpContentReader
@@ -97,7 +96,7 @@ internal static class OgcClassicClientHelpers
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw createTooLarge(response.StatusCode, $"OGC response exceeded maximum allowed size of {maxBytes} bytes.");
+            throw OwsFailures.TooLarge(response, $"OGC response exceeded maximum allowed size of {maxBytes} bytes.");
         }
 
         return read.Text ?? string.Empty;

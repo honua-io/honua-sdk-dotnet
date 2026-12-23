@@ -1,8 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Styles.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -118,7 +118,7 @@ public class HonuaOgcStylesClientTests
             Task.FromResult(TestHelpers.CreateProblemDetailsResponse(
                 HttpStatusCode.NotAcceptable, "Not Acceptable", "Unsupported stylesheet media type.")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetStylesheetAsync("topographic", OgcStyleEncoding.Sld11));
 
         Assert.Equal(HttpStatusCode.NotAcceptable, ex.StatusCode);
@@ -179,7 +179,7 @@ public class HonuaOgcStylesClientTests
             Task.FromResult(TestHelpers.CreateProblemDetailsResponse(
                 HttpStatusCode.NotFound, "Not Found", "Style 'missing' not found.")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetStyleMetadataAsync("missing"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
@@ -237,7 +237,7 @@ public class HonuaOgcStylesClientTests
             Task.FromResult(TestHelpers.CreateProblemDetailsResponse(
                 HttpStatusCode.BadRequest, "Bad Request", "MapLibre style is invalid.")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.UpdateStyleAsync("topographic", """{ "bad": true }""", strict: true));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);

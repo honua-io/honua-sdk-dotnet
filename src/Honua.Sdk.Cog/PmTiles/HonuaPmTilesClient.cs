@@ -83,9 +83,12 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
             new PmTilesRange(header.JsonMetadataOffset, header.JsonMetadataLength, _options.MaxDirectoryBytes),
             cancellationToken).ConfigureAwait(false);
 
-        var decompressed = PmTilesBinaryCodec.DecompressPayload(raw, header.InternalCompression, _options.MaxDirectoryBytes);
-        using var document = JsonDocument.Parse(decompressed);
-        return document.RootElement.Clone();
+        return PmTilesArchive.Interpret(() =>
+        {
+            var decompressed = PmTilesBinaryCodec.DecompressPayload(raw, header.InternalCompression, _options.MaxDirectoryBytes);
+            using var document = JsonDocument.Parse(decompressed);
+            return document.RootElement.Clone();
+        });
     }
 
     private async Task<PmTilesTileResponse?> ReadTileAsync(
@@ -106,8 +109,9 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
             return null;
         }
 
+        var offset = PmTilesArchive.Interpret(() => checked(header.TileDataOffset + entry.Value.Offset));
         var raw = await archive.ReadTileDataAsync(
-            new PmTilesRange(checked(header.TileDataOffset + entry.Value.Offset), entry.Value.Length, _options.MaxTileBytes),
+            new PmTilesRange(offset, entry.Value.Length, _options.MaxTileBytes),
             cancellationToken).ConfigureAwait(false);
 
         return BuildTileResponse(header, request, raw);
@@ -118,7 +122,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         var shouldDecompress = request.Decompress
             && header.TileCompression is PmTilesCompression.Gzip or PmTilesCompression.Brotli;
         var payload = shouldDecompress
-            ? PmTilesBinaryCodec.DecompressPayload(raw, header.TileCompression, _options.MaxTileBytes)
+            ? PmTilesArchive.Interpret(() => PmTilesBinaryCodec.DecompressPayload(raw, header.TileCompression, _options.MaxTileBytes))
             : raw;
 
         return new PmTilesTileResponse
@@ -149,18 +153,19 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
                 new PmTilesRange(directoryOffset, directoryLength, _options.MaxDirectoryBytes),
                 cancellationToken).ConfigureAwait(false);
 
-            var entries = PmTilesBinaryCodec.DeserializeDirectory(rawDirectory, header.InternalCompression, _options.MaxDirectoryBytes);
+            var entries = PmTilesArchive.Interpret(
+                () => PmTilesBinaryCodec.DeserializeDirectory(rawDirectory, header.InternalCompression, _options.MaxDirectoryBytes));
             var match = PmTilesBinaryCodec.FindEntry(entries, tileId);
             if (match is null || match.Value.RunLength > 0)
             {
                 return match;
             }
 
-            directoryOffset = checked(header.LeafDirectoryOffset + match.Value.Offset);
+            directoryOffset = PmTilesArchive.Interpret(() => checked(header.LeafDirectoryOffset + match.Value.Offset));
             directoryLength = match.Value.Length;
         }
 
-        throw new InvalidDataException($"PMTiles leaf directory traversal exceeded maximum depth of {_options.MaxLeafDirectoryDepth}.");
+        throw PmTilesArchive.Invalid($"PMTiles leaf directory traversal exceeded maximum depth of {_options.MaxLeafDirectoryDepth}.");
     }
 
     private async Task<T> ReadUnchangedArchiveAsync<T>(
@@ -199,7 +204,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
             await archive.ConfirmAsync(cancellationToken).ConfigureAwait(false);
             return result;
         }
-        catch (Exception error) when (error is InvalidDataException or JsonException && !archive.IsConfirmed)
+        catch (HonuaCogException error) when (error.ErrorCode == PmTilesArchive.InvalidErrorCode && !archive.IsConfirmed)
         {
             await archive.ConfirmAsync(cancellationToken).ConfigureAwait(false);
             throw;

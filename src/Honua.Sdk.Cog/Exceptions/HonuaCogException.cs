@@ -18,15 +18,6 @@ public sealed record HonuaCogErrorDetails
     /// <summary>Raw response body, when available.</summary>
     public string? ResponseBody { get; init; }
 
-    /// <summary>RFC 7807 problem type URI, when present.</summary>
-    public string? ProblemType { get; init; }
-
-    /// <summary>RFC 7807 problem title, when present.</summary>
-    public string? ProblemTitle { get; init; }
-
-    /// <summary>RFC 7807 problem detail, when present.</summary>
-    public string? ProblemDetail { get; init; }
-
     /// <summary>Normalized failure receipt captured from the terminal HTTP boundary.</summary>
     public HonuaFailureReceipt? FailureReceipt { get; init; }
 
@@ -39,74 +30,43 @@ public sealed record HonuaCogErrorDetails
     "Design",
     "CA1032:Implement standard exception constructors",
     Justification = "COG failures require a stable machine error code and message.")]
-public class HonuaCogException : HonuaException
+public class HonuaCogException : HonuaHttpException
 {
-    private readonly HonuaFailureReceipt? _failureReceipt;
-
     /// <summary>Initializes a new <see cref="HonuaCogException"/> with a machine code, message, and optional details.</summary>
     public HonuaCogException(string errorCode, string message, HonuaCogErrorDetails? details = null)
-        : base(message, details?.InnerException)
+        : base(message, CreateFailure(errorCode, details))
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
         ErrorCode = errorCode;
-        StatusCode = details?.StatusCode;
-        ResponseBody = details?.ResponseBody;
-        ProblemType = details?.ProblemType;
-        ProblemTitle = details?.ProblemTitle;
-        ProblemDetail = details?.ProblemDetail;
-        _failureReceipt = details?.FailureReceipt ?? BuildLocalReceipt(errorCode, details?.StatusCode);
     }
 
     /// <summary>Stable machine-readable COG error code.</summary>
     public string ErrorCode { get; }
 
-    /// <summary>HTTP status code returned by the server, when available.</summary>
-    public HttpStatusCode? StatusCode { get; }
-
-    /// <summary>Normalized HTTP status code for this failure.</summary>
-    public override int? HttpStatus => StatusCode is { } status ? (int)status : null;
-
-    /// <summary>Raw response body, when available.</summary>
-    public string? ResponseBody { get; }
-
-    /// <summary>RFC 7807 problem type URI, when present.</summary>
-    public string? ProblemType { get; }
-
-    /// <summary>RFC 7807 problem title, when present.</summary>
-    public string? ProblemTitle { get; }
-
-    /// <summary>RFC 7807 problem detail, when present.</summary>
-    public string? ProblemDetail { get; }
-
-    /// <summary>Normalized machine failure receipt.</summary>
-    public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
-
-    /// <summary>RFC 7807 problem details synthesized from this failure.</summary>
-    public override HonuaProblemDetails? ProblemDetails =>
-        StatusCode is { } status
-            ? new HonuaProblemDetails
-            {
-                Type = ProblemType,
-                Title = ProblemTitle,
-                Status = (int)status,
-                Detail = ProblemDetail ?? Message,
-            }
-            : null;
-
-    private static HonuaFailureReceipt BuildLocalReceipt(string errorCode, HttpStatusCode? statusCode) => new()
+    private static HonuaHttpFailure CreateFailure(string errorCode, HonuaCogErrorDetails? details) => new()
     {
-        TransportStatus = statusCode is { } s ? (int)s : null,
-        Kind = statusCode switch
-        {
-            HttpStatusCode.Unauthorized => HonuaFailureKind.Authentication,
-            HttpStatusCode.Forbidden => HonuaFailureKind.Authorization,
-            HttpStatusCode.NotFound => HonuaFailureKind.NotFound,
-            HttpStatusCode.TooManyRequests => HonuaFailureKind.Throttled,
-            HttpStatusCode.ServiceUnavailable => HonuaFailureKind.Unavailable,
-            _ => HonuaFailureKind.Validation,
-        },
-        Code = errorCode,
-        Retryable = statusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable,
+        StatusCode = details?.StatusCode,
+        ResponseBody = details?.ResponseBody,
+        Receipt = details?.FailureReceipt ?? CreateLocalReceipt(errorCode, details?.StatusCode),
+        InnerException = details?.InnerException,
+    };
+
+    private static HonuaFailureReceipt CreateLocalReceipt(string errorCode, HttpStatusCode? statusCode) =>
+        statusCode is { } status && (int)status >= 400
+            ? HonuaFailureReceiptFactory.FromHttpStatus((int)status) with { Code = errorCode }
+            : HonuaFailureReceiptFactory.FromClientFailure(ClassifyLocal(errorCode), errorCode) with
+            {
+                TransportStatus = (int?)statusCode,
+            };
+
+    private static HonuaFailureKind ClassifyLocal(string errorCode) => errorCode switch
+    {
+        "invalid-metadata" or "invalid-range-response" or "whole-file-disallowed" or "redirect-disallowed"
+            or "asset-changed" or "unsupported-format"
+            or "ZARR_DATA_INVALID" or "ZARR_METADATA_TOO_LARGE" or "ZARR_CHUNK_TOO_LARGE"
+            or "PMTILES_ARCHIVE_INVALID" or "PMTILES_RANGE_TOO_LARGE" => HonuaFailureKind.InvalidResponse,
+        "ZARR_METADATA_NOT_FOUND" => HonuaFailureKind.NotFound,
+        _ => HonuaFailureKind.Validation,
     };
 }
 
@@ -189,8 +149,6 @@ public sealed record HonuaCogBudgetDiagnostics
     Justification = "COG budget failures carry structured server budget diagnostics and promotion hints.")]
 public sealed class HonuaCogBudgetException : HonuaRasterBudgetException
 {
-    private readonly HonuaFailureReceipt? _cogFailureReceipt;
-
     /// <summary>Initializes a new <see cref="HonuaCogBudgetException"/> with HTTP status, message, and typed diagnostics.</summary>
     public HonuaCogBudgetException(
         HttpStatusCode statusCode,
@@ -199,16 +157,10 @@ public sealed class HonuaCogBudgetException : HonuaRasterBudgetException
         : base(statusCode, message, BuildBaseDetails(statusCode, diagnostics))
     {
         RetryAfterSeconds = diagnostics?.RetryAfterSeconds;
-        _cogFailureReceipt = diagnostics?.FailureReceipt is { } customReceipt
-            ? ApplyRetryAfter(customReceipt, RetryAfterSeconds)
-            : null;
     }
 
     /// <summary>Retry delay in seconds when rate-limited (HTTP 429).</summary>
     public int? RetryAfterSeconds { get; }
-
-    /// <summary>Normalized machine failure receipt for this budget or concurrency rejection.</summary>
-    public override HonuaFailureReceipt? FailureReceipt => _cogFailureReceipt ?? base.FailureReceipt;
 
     private static HonuaRasterBudgetDetails BuildBaseDetails(
         HttpStatusCode statusCode,
@@ -236,27 +188,7 @@ public sealed class HonuaCogBudgetException : HonuaRasterBudgetException
             Limit = diagnostics?.Limit ?? baseDetails.Limit,
             RetryAfter = diagnostics?.RetryAfterSeconds is { } sec ? TimeSpan.FromSeconds(sec) : baseDetails.RetryAfter,
             Promotion = promotion,
-        };
-    }
-
-    private static HonuaFailureReceipt ApplyRetryAfter(HonuaFailureReceipt receipt, int? retryAfterSeconds)
-    {
-        if (receipt.RetryAfter is not null || retryAfterSeconds is not { } seconds)
-        {
-            return receipt;
-        }
-
-        return new HonuaFailureReceipt
-        {
-            TransportStatus = receipt.TransportStatus,
-            ProtocolCode = receipt.ProtocolCode,
-            Kind = receipt.Kind,
-            Code = receipt.Code,
-            Retryable = receipt.Retryable,
-            RetryAfter = TimeSpan.FromSeconds(seconds),
-            CorrelationId = receipt.CorrelationId,
-            FieldErrors = receipt.FieldErrors,
-            ProtocolMetadata = receipt.ProtocolMetadata,
+            FailureReceipt = diagnostics?.FailureReceipt ?? baseDetails.FailureReceipt,
         };
     }
 }

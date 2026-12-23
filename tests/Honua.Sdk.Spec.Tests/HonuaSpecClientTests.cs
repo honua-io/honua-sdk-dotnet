@@ -1,11 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using Honua.Sdk.Internal.Http;
 using Honua.Sdk.Spec.Extensions;
 using Honua.Sdk.Spec.Models;
 using Honua.Sdk.Spec.Tests.Fixtures;
@@ -156,9 +156,6 @@ public sealed class HonuaSpecClientTests
 
         Assert.Equal("apply-1", stream.ApplyToken);
         Assert.Equal("text/event-stream", captured?.Headers.Accept.Single().MediaType);
-        Assert.True(
-            captured?.Options.TryGetValue(HonuaRestHttpClientRegistration.BypassAttemptResponseTimeoutKey, out var bypass) == true
-            && bypass);
         Assert.Collection(events,
             first => Assert.Equal(SpecApplyEventKind.ApplyStarted, first.Kind),
             second =>
@@ -169,7 +166,7 @@ public sealed class HonuaSpecClientTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ViaDiPipeline_StreamsEventsPastAttemptTimeoutWithoutCancellation()
+    public async Task ApplyAsync_ViaDiPipeline_StreamsEventsThatPauseForLessThanTheTimeout()
     {
         var services = new ServiceCollection();
         services.AddHonuaSpec(options =>
@@ -197,7 +194,7 @@ public sealed class HonuaSpecClientTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ViaDiPipeline_ErrorResponseWithStalledBody_EnforcesAttemptTimeout()
+    public async Task ApplyAsync_ViaDiPipeline_ErrorResponseWithStalledBody_FailsWithTimeoutKind()
     {
         var services = new ServiceCollection();
         services.AddHonuaSpec(options =>
@@ -211,7 +208,8 @@ public sealed class HonuaSpecClientTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaSpecClient>();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ApplyAsync(CreateDocument()));
+        var failure = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => client.ApplyAsync(CreateDocument()));
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
     }
 
     [Fact]

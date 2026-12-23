@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Honua.Sdk.Offline.Abstractions;
@@ -61,7 +62,9 @@ public sealed class ReplicaSyncClientBoundsTests
         };
         var client = new ReplicaSyncClient(http);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ExtractChangesAsync("assets", "rep"));
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ExtractChangesAsync("assets", "rep"));
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Contains("HttpClient.Timeout (100 ms)", failure.Message, StringComparison.Ordinal);
     }
 
     private sealed class DelegateHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

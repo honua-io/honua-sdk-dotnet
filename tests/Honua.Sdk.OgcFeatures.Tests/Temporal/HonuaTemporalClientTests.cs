@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Temporal;
-using Honua.Sdk.OgcFeatures.Temporal.Exceptions;
 using Honua.Sdk.OgcFeatures.Temporal.Extensions;
 using Honua.Sdk.OgcFeatures.Temporal.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -278,7 +277,7 @@ public sealed class HonuaTemporalClientTests
     }
 
     [Fact]
-    public async Task NonSuccessResponse_ThrowsHonuaTemporalExceptionWithProblemDetailsAndReceipt()
+    public async Task NonSuccessResponse_ThrowsHonuaHttpExceptionWithProblemDetailsAndReceipt()
     {
         var client = CreateClient((_, _) => Task.FromResult(JsonResponse(
             """
@@ -292,13 +291,13 @@ public sealed class HonuaTemporalClientTests
             HttpStatusCode.Conflict,
             "application/problem+json")));
 
-        var ex = await Assert.ThrowsAsync<HonuaTemporalException>(() =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             client.GetCapabilitiesAsync("parcels", 0));
 
         Assert.Equal(HttpStatusCode.Conflict, ex.StatusCode);
         Assert.Equal(409, ex.HttpStatus);
-        Assert.Equal("Conflict", ex.ProblemTitle);
-        Assert.Equal("Rollback is blocked by schema incompatibility.", ex.ProblemDetail);
+        Assert.Equal("Conflict", ex.ProblemDetails?.Title);
+        Assert.Equal("Rollback is blocked by schema incompatibility.", ex.ProblemDetails?.Detail);
         Assert.Equal(HonuaFailureKind.Conflict, ex.FailureReceipt?.Kind);
     }
 

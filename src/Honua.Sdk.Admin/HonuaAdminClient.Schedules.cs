@@ -57,7 +57,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminSchedulesClient
             HonuaAdminJsonContext.Default.PublishWorkflowPackageWireRequest,
             HonuaAdminJsonContext.Default.ApiResponseWorkflowPublicationResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null workflow publication.", "PublishScheduledWorkflow");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null workflow publication.", "PublishScheduledWorkflow");
     }
 
     /// <summary>Updates the active or disabled status of a workflow publication.</summary>
@@ -74,7 +74,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminSchedulesClient
             HonuaAdminJsonContext.Default.SetWorkflowPublicationStatusWireRequest,
             HonuaAdminJsonContext.Default.ApiResponseWorkflowPublicationResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null workflow publication.", "SetWorkflowPublicationStatus");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null workflow publication.", "SetWorkflowPublicationStatus");
     }
 
     /// <summary>Pauses a workflow publication by setting its status to <see cref="WorkflowPublicationStatus.Disabled"/>.</summary>
@@ -102,7 +102,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminSchedulesClient
             HonuaAdminJsonContext.Default.RunWorkflowPublicationRequest,
             HonuaAdminJsonContext.Default.ApiResponseWorkflowPublicationRunResult,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null workflow publication run result.", "RunWorkflowPublication");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null workflow publication run result.", "RunWorkflowPublication");
     }
 
     /// <summary>Deletes a workflow publication and returns the removed descriptor.</summary>
@@ -115,10 +115,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminSchedulesClient
             CreateRequestUri($"{ConsolePrefix}/workflow-publications/{escapedId}"),
             cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseWorkflowPublicationResponse);
-        return envelope?.Data ?? throw new HonuaAdminOperationException("Server returned null workflow publication.", "DeleteWorkflowPublication");
+        var envelope = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponseWorkflowPublicationResponse, "Admin API response");
+        return envelope?.Data ?? throw HonuaAdminOperationException.ForWrite("Server returned null workflow publication.", "DeleteWorkflowPublication");
     }
 }

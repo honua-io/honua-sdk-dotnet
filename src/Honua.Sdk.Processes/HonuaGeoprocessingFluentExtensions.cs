@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -349,7 +350,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
     {
         if (string.IsNullOrWhiteSpace(submitted.JobId))
         {
-            throw new HonuaProcessesException(HttpStatusCode.BadGateway, "Process submission returned a job without a jobID.");
+            throw new HonuaProcessesException("Process submission returned a job without a jobID.", HonuaHttpFailure.InvalidResponse());
         }
 
         if (string.Equals(submitted.Status, "successful", StringComparison.Ordinal))
@@ -359,12 +360,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
 
         if (submitted.Status is "failed" or "dismissed")
         {
-            throw new HonuaProcessesException(
-                HttpStatusCode.UnprocessableEntity,
-                $"Process job '{submitted.JobId}' {submitted.Status}: {submitted.Message}")
-            {
-                JobId = submitted.JobId
-            };
+            throw HonuaProcessesClient.CreateJobFailure(submitted);
         }
 
         return await client.WaitForTerminalAsync(

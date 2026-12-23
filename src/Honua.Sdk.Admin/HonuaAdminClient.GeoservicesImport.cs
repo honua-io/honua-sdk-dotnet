@@ -40,7 +40,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.GeoservicesImportJobResponse,
             cancellationToken).ConfigureAwait(false);
 
-        return data ?? throw new HonuaAdminOperationException("Server returned null import job response.", "StartGeoservicesImport");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null import job response.", "StartGeoservicesImport");
     }
 
     /// <summary>Lists active GeoServices import jobs.</summary>
@@ -82,7 +82,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.GeoservicesImportCancelResponse,
             cancellationToken).ConfigureAwait(false);
 
-        return data ?? throw new HonuaAdminOperationException("Server returned null cancel response.", "CancelGeoservicesImportJob");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null cancel response.", "CancelGeoservicesImportJob");
     }
 
     /// <summary>Polls a GeoServices import job until it reaches a terminal status or times out.</summary>
@@ -103,9 +103,9 @@ public sealed partial class HonuaAdminClient
         {
             return await PollGeoservicesImportJobAsync(jobId, interval, linkedCts.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"GeoServices import job '{jobId}' did not reach a terminal status within {bound}.");
+            throw HonuaAdminOperationException.WaitExpired($"GeoServices import job '{jobId}' did not reach a terminal status within {bound}.", ex);
         }
     }
 

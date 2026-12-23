@@ -94,6 +94,7 @@ internal static class HonuaGrpcClientSupport
 
     public static async Task<AsyncServerStreamingCall<TResponse>> OpenStreamAsync<TResponse>(
         Func<AsyncServerStreamingCall<TResponse>> open,
+        HonuaGrpcCall call,
         CancellationToken cancellationToken)
     {
         try
@@ -102,12 +103,15 @@ internal static class HonuaGrpcClientSupport
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcException.TranslateAsync(ex, responseHeaders: null, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, call, responseHeaders: null, cancellationToken).ConfigureAwait(false);
         }
     }
 
     public static DateTime CreateDeadline(HonuaGrpcClientOptions options)
-        => DateTime.UtcNow.Add(options.Timeout);
+        => DateTime.UtcNow.Add(options.TotalTimeout < options.Timeout ? options.TotalTimeout.Value : options.Timeout);
+
+    public static DateTime? CreateStreamDeadline(HonuaGrpcClientOptions options)
+        => options.TotalTimeout is { } total && total < DateTime.MaxValue - DateTime.UtcNow ? DateTime.UtcNow.Add(total) : null;
 
     public static void ValidateAuthenticationTransport(HonuaGrpcClientOptions options, Uri address)
     {

@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Extensions;
 using Honua.Sdk.Cog.PmTiles;
@@ -25,20 +26,20 @@ public sealed class PmTilesClientEdgeCaseTests
 
         using var shortHandler = new CogTestHttpHandler(_ => Task.FromResult(ByteResponse(new byte[32])));
         using var shortHttp = new HttpClient(shortHandler);
-        await Assert.ThrowsAsync<InvalidDataException>(() => new HonuaPmTilesClient(shortHttp).GetHeaderAsync(url));
+        await AssertInvalidResponseAsync(() => new HonuaPmTilesClient(shortHttp).GetHeaderAsync(url));
 
         var badMagic = new byte[PmTilesBinaryCodec.HeaderSize];
         "NOTPMT!"u8.CopyTo(badMagic);
         using var magicHandler = new CogTestHttpHandler(_ => Task.FromResult(ByteResponse(badMagic)));
         using var magicHttp = new HttpClient(magicHandler);
-        await Assert.ThrowsAsync<InvalidDataException>(() => new HonuaPmTilesClient(magicHttp).GetHeaderAsync(url));
+        await AssertInvalidResponseAsync(() => new HonuaPmTilesClient(magicHttp).GetHeaderAsync(url));
 
         var badVersion = new byte[PmTilesBinaryCodec.HeaderSize];
         "PMTiles"u8.CopyTo(badVersion);
         badVersion[7] = 2;
         using var verHandler = new CogTestHttpHandler(_ => Task.FromResult(ByteResponse(badVersion)));
         using var verHttp = new HttpClient(verHandler);
-        await Assert.ThrowsAsync<InvalidDataException>(() => new HonuaPmTilesClient(verHttp).GetHeaderAsync(url));
+        await AssertInvalidResponseAsync(() => new HonuaPmTilesClient(verHttp).GetHeaderAsync(url));
     }
 
     [Fact]
@@ -91,7 +92,7 @@ public sealed class PmTilesClientEdgeCaseTests
         Assert.Equal(rawTile, tile.Data);
 
         var tinyClient = new HonuaPmTilesClient(http, new HonuaPmTilesClientOptions { MaxTileBytes = 4 });
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
+        await AssertInvalidResponseAsync(() =>
             tinyClient.GetTileAsync(url, new PmTilesTileRequest { Z = 0, X = 0, Y = 0 }));
     }
 
@@ -259,5 +260,12 @@ public sealed class PmTilesClientEdgeCaseTests
         }
 
         return ms.ToArray();
+    }
+
+    private static async Task AssertInvalidResponseAsync(Func<Task> call)
+    {
+        var failure = await Assert.ThrowsAsync<HonuaCogException>(call);
+        Assert.Null(failure.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
     }
 }

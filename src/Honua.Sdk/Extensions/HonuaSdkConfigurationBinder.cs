@@ -38,6 +38,7 @@ internal static class HonuaSdkConfigurationBinder
         TryReadBool(section, nameof(HonuaSdkOptions.EnableRetry), value => options.EnableRetry = value);
         TryReadInt(section, nameof(HonuaSdkOptions.MaxRetryAttempts), value => options.MaxRetryAttempts = value);
         TryReadTimeSpan(section, nameof(HonuaSdkOptions.Timeout), value => options.Timeout = value);
+        TryReadTimeSpan(section, nameof(HonuaSdkOptions.TotalTimeout), value => options.TotalTimeout = value);
     }
 
     private static void BindModules(IConfigurationSection section, HonuaSdkOptions options)

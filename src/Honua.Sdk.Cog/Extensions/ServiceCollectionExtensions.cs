@@ -27,7 +27,6 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaCogClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaCogClientOptions>(sp.GetRequiredService<IOptions<HonuaCogClientOptions>>().Value, "cog", HonuaCogClientOptions.ValidateBaseAddress));
 

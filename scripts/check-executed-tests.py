@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a test result file records fewer executed tests than expected."""
+"""Fail when test result files record fewer executed tests than expected."""
 from __future__ import annotations
 
 import argparse
@@ -17,11 +17,11 @@ def executed_tests(results: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("results", type=Path)
+    parser.add_argument("results", type=Path, nargs="+")
     parser.add_argument("--minimum", type=int, required=True)
     args = parser.parse_args(argv)
     try:
-        executed = executed_tests(args.results)
+        executed = sum(executed_tests(results) for results in args.results)
     except (OSError, ValueError, ElementTree.ParseError) as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1

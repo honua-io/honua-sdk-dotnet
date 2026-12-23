@@ -79,10 +79,12 @@ public sealed partial class HonuaFeatureServerClient
         var formFields = parameters
             .Where(pair => pair.Value is not null)
             .Select(pair => new KeyValuePair<string, string>(pair.Key, pair.Value!));
-        return new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(basePath))
+        var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(basePath))
         {
             Content = new FormUrlEncodedContent(formFields)
         };
+        request.MarkRead();
+        return request;
     }
 
     private static async Task EnsureValidColumnarResponseAsync(
@@ -101,8 +103,7 @@ public sealed partial class HonuaFeatureServerClient
                 .ReadDiagnosticSnippetAsync(response, cancellationToken)
                 .ConfigureAwait(false);
             var expected = requested == FeatureServerFormat.Parquet ? "a Parquet" : "an Apache Arrow";
-            throw new HonuaFeatureServerException(
-                response.StatusCode,
+            throw GeoServicesHttp.Json.Invalid(
                 $"Expected {expected} Content-Type for FeatureServer format '{requested}', but received '{mediaType ?? "(none)"}'.",
                 snippet);
         }

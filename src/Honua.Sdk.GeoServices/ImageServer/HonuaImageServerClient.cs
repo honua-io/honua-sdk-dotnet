@@ -50,7 +50,7 @@ public sealed class HonuaImageServerClient
         var body = await GetImageServerStringAsync($"{ServicePath(resolved)}?f=json", cancellationToken)
             .ConfigureAwait(false);
 
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "ImageServer response");
         var root = document.RootElement;
         return new ImageServerMetadata
         {
@@ -120,7 +120,7 @@ public sealed class HonuaImageServerClient
         var path = $"{ServicePath(RequireServiceId(request.ServiceId))}/exportImage";
         var body = await PostImageServerFormAsync(path, form, cancellationToken).ConfigureAwait(false);
 
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "ImageServer response");
         var root = document.RootElement;
         return new ExportImageMetadata
         {
@@ -147,7 +147,7 @@ public sealed class HonuaImageServerClient
         var resolved = RequireServiceId(serviceId);
         var path = $"{ServicePath(resolved)}/computeStatisticsHistograms";
         var body = await PostImageServerFormAsync(path, parameters, cancellationToken).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        return GeoServicesHttp.Json.ReadDocument(body, "ImageServer response");
     }
 
     /// <summary>
@@ -171,7 +171,7 @@ public sealed class HonuaImageServerClient
         var path = $"{ServicePath(RequireServiceId(request.ServiceId))}/identify";
         var body = await PostImageServerFormAsync(path, form, cancellationToken).ConfigureAwait(false);
 
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "ImageServer response");
         var root = document.RootElement;
         return new IdentifyImageResult
         {
@@ -269,7 +269,7 @@ public sealed class HonuaImageServerClient
         CancellationToken cancellationToken)
     {
         using var content = CreateFormContent(parameters);
-        using var response = await _http.PostAsync(GeoServicesHttp.CreateRequestUri(path), content, cancellationToken)
+        using var response = await _http.PostReadAsync(GeoServicesHttp.CreateRequestUri(path), content, cancellationToken)
             .ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureImageServerSuccess(response, body);
@@ -294,8 +294,8 @@ public sealed class HonuaImageServerClient
             return response.StatusCode;
         }
 
-        return !string.IsNullOrWhiteSpace(body) && GeoServicesHttp.TryParseErrorEnvelope(body, response) is { } envelope
-            ? envelope.StatusCode
+        return GeoServicesHttp.TryParseErrorEnvelope(body)?.ErrorCode is >= 100 and <= 599 and var code
+            ? (HttpStatusCode)code
             : response.StatusCode;
     }
 

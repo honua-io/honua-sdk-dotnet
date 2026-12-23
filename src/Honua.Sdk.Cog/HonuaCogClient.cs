@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Cog.Exceptions;
@@ -56,7 +57,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
         ArgumentNullException.ThrowIfNull(request);
         var relativePath = BuildTileRequestUri(cloudRasterId, request, _options.CloudRastersApiPath);
         using var message = new HttpRequestMessage(HttpMethod.Get, relativePath);
-        using var response = await SendAsync(message, cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw await CogErrorParser.CreateHttpExceptionAsync(response, cancellationToken).ConfigureAwait(false);
@@ -200,18 +201,6 @@ public sealed class HonuaCogClient : IHonuaCogClient
                     Guidance = "Promote this raster to an asynchronous GDAL geoprocessing job to warp into WebMercatorQuad.",
                 },
             });
-
-    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await _httpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new HonuaTransportException("COG tile request failed.", ex, (int?)ex.StatusCode);
-        }
-    }
 
     private HonuaCogSession OpenRangeSessionForAdapter(Uri cogUri)
         => HonuaCogSession.Open(cogUri, new HonuaCogSessionOptions

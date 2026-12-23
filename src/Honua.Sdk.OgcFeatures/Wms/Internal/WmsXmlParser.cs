@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Xml.Linq;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Internal.Ogc;
 using Honua.Sdk.OgcFeatures.Internal;
 using static Honua.Sdk.OgcFeatures.Internal.OgcClassicClientHelpers;
@@ -11,11 +12,11 @@ namespace Honua.Sdk.OgcFeatures.Wms.Internal;
 
 internal static class WmsXmlParser
 {
-    internal static (string Code, string Message)? TryParseServiceException(string? body)
+    internal static OwsReport? TryParseServiceException(string? body)
     {
         if (OwsExceptionReportParser.TryParse(body) is { } ows)
         {
-            return (ows.ExceptionCode, ows.ExceptionText ?? ows.ExceptionCode);
+            return new OwsReport(ows.ExceptionCode, ows.ExceptionText ?? ows.ExceptionCode, ows.Locator);
         }
 
         if (string.IsNullOrWhiteSpace(body) || !body.Contains("ServiceExceptionReport", StringComparison.Ordinal))
@@ -37,7 +38,7 @@ internal static class WmsXmlParser
 
         var code = ex.Attribute("code")?.Value ?? "ServiceException";
         var message = string.IsNullOrWhiteSpace(ex.Value) ? code : ex.Value.Trim();
-        return (code, message);
+        return new OwsReport(code, message, ex.Attribute("locator")?.Value);
     }
 
     internal static WmsCapabilities ParseCapabilities(string xml)

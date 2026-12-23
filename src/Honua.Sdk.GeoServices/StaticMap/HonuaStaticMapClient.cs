@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Headers;
@@ -114,65 +115,15 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
 
     private static void ThrowError(HttpResponseMessage response, string body)
     {
-        if (response.IsSuccessStatusCode && GeoServicesHttp.TryExtractGeoServicesError(body, response) is { } geoError)
+        if (response.IsSuccessStatusCode)
         {
-            throw geoError;
+            GeoServicesHttp.EnsureSuccess(response, body);
+            throw GeoServicesHttp.Json.Invalid(
+                ServerExplanation.In(body) ?? "StaticMap endpoint returned JSON instead of an image payload.", body);
         }
-
-        var message = ExtractErrorMessage(body)
-            ?? (response.IsSuccessStatusCode
-                ? "StaticMap endpoint returned JSON instead of an image payload."
-                : response.ReasonPhrase ?? "StaticMap request failed.");
 
         throw new HonuaFeatureServerException(
-            response.StatusCode,
-            message,
-            body,
-            null,
-            null,
-            HonuaFailureReceiptFactory.FromHttpResponse(response, body))
-        {
-            RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
-        };
+            HttpProblemResponse.Explain(response, body, "StaticMap request failed."),
+            HonuaHttpFailure.FromResponse(response, body));
     }
-
-    private static string? ExtractErrorMessage(string body)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            if (TryGetString(doc.RootElement, "detail") is { } detail)
-            {
-                return detail;
-            }
-
-            if (TryGetString(doc.RootElement, "title") is { } title)
-            {
-                return title;
-            }
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        return GeoServicesHttp.TryExtractErrorMessage(body);
-    }
-
-    private static string? TryGetString(JsonElement element, string propertyName)
-        => element.TryGetProperty(propertyName, out var prop)
-           && prop.ValueKind == JsonValueKind.String
-           && !string.IsNullOrWhiteSpace(prop.GetString())
-            ? prop.GetString()
-            : null;
 }

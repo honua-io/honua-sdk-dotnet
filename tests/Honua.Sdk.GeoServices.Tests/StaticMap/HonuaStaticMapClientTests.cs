@@ -214,7 +214,7 @@ public sealed class HonuaStaticMapClientTests
 
         Assert.Equal(32, ex.MaxResponseBytes);
         Assert.Equal(64, ex.DeclaredContentLength);
-        Assert.Equal(HonuaFailureKind.Validation, ex.FailureReceipt?.Kind);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
     }
 
     [Fact]

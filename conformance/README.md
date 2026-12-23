@@ -129,17 +129,17 @@ Without `SDK_CONFORMANCE_ENVIRONMENT` the test is skipped.
 
 ## Moving compatibility canary
 
-Pull requests and trunk pushes always use the committed pins above. A weekly
-scheduled lane additionally resolves the newest `geospatial-grpc` release that
+Pull requests and trunk pushes always use the committed pins above.
+`.github/workflows/nightly.yml` tests those pins too, and additionally resolves the newest `geospatial-grpc` release that
 contains conformance fixture assets and the current official
 `honua-server:nightly` digest/revision. It runs the same schema and live suites
 without changing committed pins. The workflow supplies the resolved candidate
 through `HONUA_CONFORMANCE_EXPECTED_FIXTURE_VERSION`; local runs omit that
 override and continue to require the committed pin.
 
-The lane uploads a 90-day `compatibility-canary-evidence-*` artifact containing
+The lane uploads a 90-day `nightly-evidence-*` artifact containing
 the committed and candidate pins plus per-surface outcomes. Test drift creates
-or updates one GitHub issue with the failing schema/live surface. Fixture and
+or updates one GitHub issue with the failing schema, live or protocol surface. Fixture and
 package publication are checked independently: for example, alpha.3 fixtures
 may exist before a matching `Geospatial.Grpc` package is published. That is
 reported as distribution drift even if the older SDK can parse the fixtures,

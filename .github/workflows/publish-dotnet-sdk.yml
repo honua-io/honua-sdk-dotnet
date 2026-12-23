@@ -27,6 +27,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  publication-gate:
+    # Runs for a dry run too, so a dry run shows whether publishing would be refused.
+    name: Publication Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require a green commit and a fresh, green nightly run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/publication_gate.py --commit "${GITHUB_SHA}"
+
   release-smoke:
     name: Release Smoke
     runs-on: ubuntu-latest
@@ -213,7 +230,7 @@ jobs:
           )
 
           for project in "${projects[@]}"; do
-            dotnet test "${project}" --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+            scripts/run-tests.sh "${project}" --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
           done
 
       - name: Build canonical sample
@@ -232,10 +249,10 @@ jobs:
         run: dotnet build examples/FieldDataCollection/FieldDataCollection.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Test canonical sample workflow
-        run: dotnet test tests/AdminBootstrapConsole.Tests/AdminBootstrapConsole.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+        run: scripts/run-tests.sh tests/AdminBootstrapConsole.Tests/AdminBootstrapConsole.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Test deterministic demo suite
-        run: dotnet test tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+        run: scripts/run-tests.sh tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Validate package API compatibility
         run: scripts/validate-api-compat.sh HEAD~1
@@ -672,12 +689,14 @@ jobs:
   publish-dotnet-packages:
     name: Publish Packages
     needs:
+      - publication-gate
       - release-smoke
       - release-staging-integration
     if: >-
       ${{
         always() &&
         startsWith(github.ref, 'refs/tags/dotnet-sdk-v') &&
+        needs.publication-gate.result == 'success' &&
         needs.release-smoke.result == 'success' &&
         needs.release-staging-integration.result == 'success' &&
         !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true')

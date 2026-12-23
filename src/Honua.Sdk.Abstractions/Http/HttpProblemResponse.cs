@@ -1,38 +1,27 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
-
 namespace Honua.Sdk.Abstractions.Http;
-
-internal readonly record struct HttpProblemFailure
-{
-    public required HttpStatusCode StatusCode { get; init; }
-
-    public required string Message { get; init; }
-
-    public required string Body { get; init; }
-
-    public HonuaProblemDetails? Problem { get; init; }
-
-    public required HonuaFailureReceipt Receipt { get; init; }
-}
 
 internal static class HttpProblemResponse
 {
-    public static string ReasonOr(HttpResponseMessage response, string fallbackMessage) =>
-        string.IsNullOrWhiteSpace(response.ReasonPhrase) ? fallbackMessage : response.ReasonPhrase;
+    public static string Explain(HttpResponseMessage response, string? body, string whatFailed) =>
+        ServerExplanation.In(body) ?? DescribeStatus(response, whatFailed);
 
-    public static HttpProblemFailure Describe(HttpResponseMessage response, string body, string fallbackMessage)
+    public static HonuaHttpException CreateException(HttpResponseMessage response, string? body, string whatFailed) =>
+        new(Explain(response, body, whatFailed), HonuaHttpFailure.FromResponse(response, body));
+
+    public static void EnsureSuccess(HttpResponseMessage response, string? body, string whatFailed)
     {
-        var message = HonuaProblemDetailsParser.ResolveMessage(body, fallbackMessage, out var problem);
-        return new HttpProblemFailure
+        if (!response.IsSuccessStatusCode)
         {
-            StatusCode = response.StatusCode,
-            Message = message,
-            Body = body,
-            Problem = problem,
-            Receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body),
-        };
+            throw CreateException(response, body, whatFailed);
+        }
+    }
+
+    private static string DescribeStatus(HttpResponseMessage response, string whatFailed)
+    {
+        var server = response.RequestMessage is { } request ? HttpTransport.Origin(request) : "The server";
+        return $"{whatFailed.TrimEnd('.')}: {server} answered HTTP {(int)response.StatusCode} {response.ReasonPhrase}".TrimEnd() + ".";
     }
 }

@@ -130,11 +130,11 @@ if (detail.Item.Visibility != HonuaShareVisibility.Public)
 
 ## Errors
 
-Non-success HTTP statuses throw `HonuaConsoleShareApiException` (preserving
-`StatusCode`, problem `Title`/`Detail`, and the raw `ResponseBody`) — including
+Non-success HTTP statuses throw `HonuaHttpException` (preserving
+`StatusCode`, `ProblemDetails`, and the raw `ResponseBody`) — including
 anonymous/forbidden states surfaced as `401`/`403` problem documents. Successful
 responses whose body does not satisfy the share contract throw
-`HonuaConsoleShareContractException`.
+it with the `InvalidResponse` kind.
 
 ## Scope
 

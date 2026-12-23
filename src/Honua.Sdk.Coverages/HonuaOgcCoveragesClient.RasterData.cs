@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
@@ -109,7 +110,7 @@ public sealed partial class HonuaOgcCoveragesClient
         {
             return await GetSchemaAsync(collectionId, cancellationToken).ConfigureAwait(false);
         }
-        catch (HonuaCoveragesException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NotImplemented)
+        catch (HonuaHttpException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NotImplemented)
         {
             return null;
         }

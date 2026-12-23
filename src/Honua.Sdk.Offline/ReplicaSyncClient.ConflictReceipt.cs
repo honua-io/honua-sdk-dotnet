@@ -42,7 +42,7 @@ public sealed partial class ReplicaSyncClient
             ReadNumber(root, "layerId") is not long layerId || layerId < 0 || layerId > int.MaxValue ||
             ReadNumber(root, "objectId") is not long objectId || objectId < 0)
         {
-            throw new ReplicaSyncException("Replica conflict receipt did not confirm the requested conflict identity.");
+            throw Answers.Invalid("Replica conflict receipt did not confirm the requested conflict identity.");
         }
 
         var status = ReadConflictStatus(root);
@@ -69,7 +69,7 @@ public sealed partial class ReplicaSyncClient
             !root.TryGetProperty("resolved", out var resolvedElement) ||
             resolvedElement.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
         {
-            throw new ReplicaSyncException("Replica conflict receipt did not confirm a valid resolution status.");
+            throw Answers.Invalid("Replica conflict receipt did not confirm a valid resolution status.");
         }
 
         var status = statusElement.GetString() switch
@@ -77,13 +77,13 @@ public sealed partial class ReplicaSyncClient
             "pending" => ReplicaConflictReceiptStatus.Pending,
             "resolved" => ReplicaConflictReceiptStatus.Resolved,
             "deferred" => ReplicaConflictReceiptStatus.Deferred,
-            _ => throw new ReplicaSyncException("Replica conflict receipt reported an unrecognized status."),
+            _ => throw Answers.Invalid("Replica conflict receipt reported an unrecognized status."),
         };
 
         var expectedResolved = status == ReplicaConflictReceiptStatus.Resolved;
         if (resolvedElement.GetBoolean() != expectedResolved)
         {
-            throw new ReplicaSyncException("Replica conflict receipt status and resolved flag disagreed.");
+            throw Answers.Invalid("Replica conflict receipt status and resolved flag disagreed.");
         }
 
         return status;
@@ -94,7 +94,7 @@ public sealed partial class ReplicaSyncClient
         var epochMs = ReadNumber(root, propertyName);
         if (epochMs is null || epochMs.Value < MinUnixTimeMilliseconds || epochMs.Value > MaxUnixTimeMilliseconds)
         {
-            throw new ReplicaSyncException($"Replica conflict receipt did not include a valid '{propertyName}' timestamp.");
+            throw Answers.Invalid($"Replica conflict receipt did not include a valid '{propertyName}' timestamp.");
         }
 
         return DateTimeOffset.FromUnixTimeMilliseconds(epochMs.Value);
@@ -109,7 +109,7 @@ public sealed partial class ReplicaSyncClient
 
         if (status != ReplicaConflictReceiptStatus.Resolved)
         {
-            throw new ReplicaSyncException("An unresolved conflict receipt must not report a resolvedAt timestamp.");
+            throw Answers.Invalid("An unresolved conflict receipt must not report a resolvedAt timestamp.");
         }
 
         return ReadRequiredTimestamp(root, "resolvedAt");
@@ -127,7 +127,7 @@ public sealed partial class ReplicaSyncClient
             !element.TryGetInt64(out var generation) ||
             generation < 0)
         {
-            throw new ReplicaSyncException("Replica conflict receipt reported an invalid resolvedServerGeneration.");
+            throw Answers.Invalid("Replica conflict receipt reported an invalid resolvedServerGeneration.");
         }
 
         return generation;

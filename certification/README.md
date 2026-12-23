@@ -2,7 +2,9 @@
 
 `.NET SDK Protocol Certification` (`.github/workflows/sdk-certification.yml`)
 installs the published `Honua.Sdk` package and runs the protocol suites against
-an attested honua-server image. Both are pinned in one file,
+an attested honua-server image. It runs only when dispatched, and it fails
+when a test fails or a mapped test does not run. An operation that is recorded as
+a gap does not fail it. The package and the image are pinned in one file,
 [`candidate-pins.json`](candidate-pins.json):
 
 | Field | Meaning | Source of truth |
@@ -77,9 +79,9 @@ package and verifies the following:
   The honua-release protocol gate compares the evidence cut with that value.
 
 Each drift is reported on its own `::error::` line naming the field, the pinned
-value and the published value. Scheduled and dispatched runs execute `--check`
-before restoring. Pull requests execute it only when they change the pin file,
-so external drift does not fail unrelated PRs.
+value and the published value. A certification run executes `--check` before
+restoring. The `Certification Pins` job in `ci.yml` executes it for pull requests
+that change the pin file, so external drift does not fail unrelated PRs.
 
 ## Advancing a pin
 
@@ -98,8 +100,8 @@ so external drift does not fail unrelated PRs.
    server moved, update the table in `conformance/PINS.md` too.
 3. Run `--check` until it exits 0, and run
    `python3 -m unittest discover -s scripts/tests -p 'test_*.py'`.
-4. Open a pull request. Changing the pin file runs `certify`, including `--check`.
-   For full coverage, dispatch the workflow with `tier=nightly` on the branch:
+4. Open a pull request. `Certification Pins` runs `--check`. To certify the
+   package, dispatch the workflow with `tier=nightly` on the branch:
    `gh workflow run sdk-certification.yml --ref <branch> -f tier=nightly`.
 
 Do not advance the package past what honua-release has adopted in
@@ -124,10 +126,8 @@ resolver. A diverged server pin is refused and is not rewritten.
 An unpublished `publicationState`, or a version that nuget.org does not serve,
 fails the run and does not open a pull request. The workflow opens or updates
 one pull request, branch `chore/certification-pin-follow` into `trunk`. It
-does not merge. Opening the pull request with the app token starts
-`sdk-certification.yml` through its `pull_request` event. A later push uses the
-repository `GITHUB_TOKEN`, which does not start `pull_request` workflows, so
-the job then dispatches `sdk-certification.yml` with `tier=pr` on that commit. Commits on the branch
+does not merge. It does not certify the package either: that needs a
+dispatch. Commits on the branch
 use the repository owner identity. Repository settings do not let
 `GITHUB_TOKEN` create pull requests, so the job opens or edits the pull request
 with the release automation app token (`BOT_APP_ID`), scoped to pull requests.

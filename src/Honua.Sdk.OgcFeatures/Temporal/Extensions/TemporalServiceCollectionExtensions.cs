@@ -27,7 +27,6 @@ public static class TemporalServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaTemporalClientOptions>(sp.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value, "temporal", HonuaTemporalClientOptions.ValidateBaseAddress));
 

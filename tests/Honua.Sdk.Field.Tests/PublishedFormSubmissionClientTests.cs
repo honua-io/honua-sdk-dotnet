@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Field.Forms;
 
 namespace Honua.Sdk.Field.Tests;
@@ -135,14 +136,27 @@ public sealed class PublishedFormSubmissionClientTests
     public async Task SubmitAsync_UnconfirmedReceiptFails(string body)
     {
         using var http = CreateHttp((_, _) => Task.FromResult(Response(HttpStatusCode.OK, body)));
-        await Assert.ThrowsAsync<JsonException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(new() { FormId = "bridge", RequestJson = Frozen }));
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(new() { FormId = "bridge", RequestJson = Frozen }));
+        Assert.Equal(HonuaFailureKind.InvalidResponse, error.FailureKind);
+        Assert.True(error.WriteMayHaveCommitted);
+    }
+
+    [Fact]
+    public async Task SubmitAsync_RefusalWithoutAReceiptIsNotCommitted()
+    {
+        using var http = CreateHttp((_, _) => Task.FromResult(Response(HttpStatusCode.BadRequest, "Bad Request")));
+
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(new() { FormId = "bridge", RequestJson = Frozen }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, error.StatusCode);
+        Assert.False(error.WriteMayHaveCommitted);
     }
 
     [Fact]
     public async Task SubmitAsync_HttpFailurePreservesStatus()
     {
         using var http = CreateHttp((_, _) => Task.FromResult(Response(HttpStatusCode.Conflict, "{}")));
-        var error = await Assert.ThrowsAsync<HttpRequestException>(
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(
             () => new PublishedFormSubmissionClient(http).SubmitAsync(new() { FormId = "bridge", RequestJson = Frozen }));
         Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
     }

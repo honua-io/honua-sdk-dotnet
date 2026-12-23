@@ -36,7 +36,9 @@ public sealed class HonuaMcpClientEdgeCaseTests
             Content = new StringContent("{not-json", Encoding.UTF8, "application/json"),
         }));
         using var badJsonHttp = new HttpClient(badJsonHandler) { BaseAddress = new Uri("https://honua.test") };
-        await Assert.ThrowsAnyAsync<JsonException>(() => new HonuaMcpClient(badJsonHttp).ListToolsAsync());
+        var unreadable = await Assert.ThrowsAsync<HonuaMcpException>(() => new HonuaMcpClient(badJsonHttp).ListToolsAsync());
+        Assert.Equal(HonuaFailureKind.InvalidResponse, unreadable.FailureKind);
+        Assert.IsAssignableFrom<JsonException>(unreadable.InnerException);
 
         const string notificationsOnlySse =
             "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{}}\n\n";

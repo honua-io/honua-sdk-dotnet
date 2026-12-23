@@ -36,7 +36,6 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcFeaturesClientOptions>(sp.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value, "ogc-features", HonuaOgcFeaturesClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaOgcFeaturesClient>(sp => sp.GetRequiredService<HonuaOgcFeaturesClient>());
@@ -58,7 +57,6 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcFeaturesClientOptions>(sp.GetRequiredService<IOptions<HonuaOgcFeaturesClientOptions>>().Value, "ogc-features", HonuaOgcFeaturesClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaOgcStylesClient>(sp => sp.GetRequiredService<HonuaOgcStylesClient>());
@@ -85,7 +83,6 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient));
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcFeaturesClientOptions>(
             sp.GetRequiredService<IOptionsMonitor<HonuaOgcFeaturesClientOptions>>().Get(nameof(HonuaOgcTilesClient)),

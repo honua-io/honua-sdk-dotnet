@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net;
 using System.Xml;
@@ -238,28 +239,7 @@ internal static class WcsXmlParser
     }
 
     private static XDocument ParseDocument(string xml, string operationName)
-    {
-        try
-        {
-            var doc = XDocument.Parse(xml);
-            if (doc.Root is null)
-            {
-                throw new HonuaWcsException(
-                    HttpStatusCode.OK,
-                    $"{operationName} returned an empty XML document.",
-                    new HonuaWcsErrorDetails { ResponseBody = xml });
-            }
-
-            return doc;
-        }
-        catch (XmlException ex)
-        {
-            throw new HonuaWcsException(
-                HttpStatusCode.OK,
-                $"{operationName} returned invalid XML.",
-                new HonuaWcsErrorDetails { ResponseBody = xml, InnerException = ex });
-        }
-    }
+        => OwsFailures.Reader.Interpret(xml, $"{operationName} response", () => XDocument.Parse(xml));
 
     private static XElement? FindChild(XElement? parent, string localName)
         => parent?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);

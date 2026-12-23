@@ -3,7 +3,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -66,11 +65,9 @@ public sealed partial class HonuaOgcFeaturesClient
         {
             var snippet = await ColumnarStreamValidation.ReadDiagnosticSnippetAsync(response, cancellationToken).ConfigureAwait(false);
             var expectedLabel = requested == OgcFeaturesFormat.Parquet ? "a Parquet" : "an Apache Arrow";
-            throw new HonuaOgcFeaturesException(
-                response.StatusCode,
+            throw HonuaResponseReader.Default.Invalid(
                 $"Expected {expectedLabel} Content-Type for OGC Features format '{requested}', but received '{mediaType ?? "(none)"}'.",
-                snippet)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, snippet));
+                snippet);
         }
     }
 

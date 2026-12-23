@@ -26,7 +26,6 @@ public static class WmsServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaWmsClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaWmsClientOptions>(
             sp.GetRequiredService<IOptions<HonuaWmsClientOptions>>().Value,

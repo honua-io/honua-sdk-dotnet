@@ -3,7 +3,6 @@
 
 using System.Net;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -67,7 +66,7 @@ public sealed partial class HonuaSceneAssetSession
                 return fallback;
             }
 
-            throw CreateScrubbedAcquisitionException(ex, previousEnvelope?.Token);
+            throw SceneFailures.Scrub(ex, previousEnvelope?.Token, "Scene access envelope acquisition failed");
         }
     }
 
@@ -114,15 +113,15 @@ public sealed partial class HonuaSceneAssetSession
 
     private static AcquisitionFailureKind ClassifyAcquisitionFailure(Exception ex, RefreshMode mode)
     {
-        var statusCode = ex is HonuaSceneException sceneEx ? (HttpStatusCode?)sceneEx.StatusCode : null;
-        if (statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        var failed = ex as HonuaHttpException;
+        if (failed is { IsAuthFailure: true })
         {
             return AcquisitionFailureKind.AuthDenied;
         }
 
-        var isTransient = ex is HttpRequestException or HonuaTransportException or TimeoutException ||
-            statusCode == HttpStatusCode.TooManyRequests ||
-            (statusCode.HasValue && (int)statusCode.Value >= ServerErrorStatusThreshold);
+        var isTransient = ex is HttpRequestException or TimeoutException ||
+            failed is { FailureKind: HonuaFailureKind.Transport or HonuaFailureKind.Timeout or HonuaFailureKind.Throttled } ||
+            failed?.HttpStatus >= ServerErrorStatusThreshold;
 
         return isTransient && mode == RefreshMode.Proactive
             ? AcquisitionFailureKind.TransientProactive
@@ -154,26 +153,6 @@ public sealed partial class HonuaSceneAssetSession
             ? HonuaSceneAssetSessionStatus.Active
             : HonuaSceneAssetSessionStatus.Expired;
         return null;
-    }
-
-    private static HonuaSceneException CreateScrubbedAcquisitionException(Exception ex, string? secretToken)
-    {
-        if (ex is HonuaSceneException sceneEx)
-        {
-            var message = HonuaSceneUriSecurity.ScrubSecret(sceneEx.Message, secretToken)
-                ?? "Scene access envelope acquisition failed.";
-            var body = HonuaSceneUriSecurity.ScrubSecret(sceneEx.ResponseBody, secretToken);
-            var scrubbedException = new HonuaSceneException(sceneEx.StatusCode, message, body);
-            return sceneEx.FailureReceipt is { } receipt
-                ? scrubbedException.WithFailureReceipt(HonuaSceneUriSecurity.ScrubReceipt(receipt, secretToken))
-                : scrubbedException;
-        }
-
-        var scrubbed = HonuaSceneUriSecurity.ScrubSecret(ex.Message, secretToken);
-        var wrapped = new HonuaSceneException($"Scene access envelope acquisition failed: {scrubbed}");
-        return ex is HonuaException { FailureReceipt: { } innerReceipt }
-            ? wrapped.WithFailureReceipt(HonuaSceneUriSecurity.ScrubReceipt(innerReceipt, secretToken))
-            : wrapped;
     }
 
     private SceneAccessEnvelopeState? TryGetFreshEnvelope(DateTimeOffset now)
@@ -221,7 +200,7 @@ public sealed partial class HonuaSceneAssetSession
         }
         catch (ObjectDisposedException)
         {
-            throw new HonuaSceneException($"Protected scene asset session for '{SceneId}' has been disposed.");
+            throw SceneFailures.Rejected($"Protected scene asset session for '{SceneId}' has been disposed.");
         }
     }
 
@@ -248,7 +227,7 @@ public sealed partial class HonuaSceneAssetSession
     {
         if (requestUri is null)
         {
-            throw new HonuaSceneException("Scene asset request must specify a RequestUri.");
+            throw SceneFailures.Rejected("Scene asset request must specify a RequestUri.");
         }
 
         if (requestUri.IsAbsoluteUri)
@@ -258,7 +237,7 @@ public sealed partial class HonuaSceneAssetSession
 
         return Uri.TryCreate(EndpointUrl, requestUri, out var resolved)
             ? resolved
-            : throw new HonuaSceneException($"Unable to resolve relative scene asset URI '{requestUri}'.");
+            : throw SceneFailures.Rejected($"Unable to resolve relative scene asset URI '{requestUri}'.");
     }
 
     private static void ValidateBinding(SceneAccessEnvelopeRequest binding)
@@ -267,7 +246,7 @@ public sealed partial class HonuaSceneAssetSession
 
         if (!string.Equals(binding.Affordance.Method, HttpMethod.Post.Method, StringComparison.OrdinalIgnoreCase))
         {
-            throw new HonuaSceneException(
+            throw SceneFailures.Invalid(
                 $"Scene access-session affordance must declare HTTP method POST (received '{binding.Affordance.Method}').");
         }
 
@@ -275,14 +254,14 @@ public sealed partial class HonuaSceneAssetSession
             (!HonuaSceneUriSecurity.IsHttpScheme(binding.Affordance.Href.Scheme) ||
              HonuaSceneUriSecurity.HasUserInfo(binding.Affordance.Href)))
         {
-            throw new HonuaSceneException("Scene access-session affordance href must be an HTTP(S) URI without user-info.");
+            throw SceneFailures.Invalid("Scene access-session affordance href must be an HTTP(S) URI without user-info.");
         }
 
         if (!binding.EndpointUrl.IsAbsoluteUri ||
             !HonuaSceneUriSecurity.IsHttpScheme(binding.EndpointUrl.Scheme) ||
             HonuaSceneUriSecurity.HasUserInfo(binding.EndpointUrl))
         {
-            throw new HonuaSceneException("Protected scene endpoint URL must be an absolute HTTP(S) URI without user-info.");
+            throw SceneFailures.Invalid("Protected scene endpoint URL must be an absolute HTTP(S) URI without user-info.");
         }
     }
 
@@ -327,7 +306,7 @@ public sealed partial class HonuaSceneAssetSession
     {
         if (_disposed)
         {
-            throw new HonuaSceneException($"Protected scene asset session for '{SceneId}' has been disposed.");
+            throw SceneFailures.Rejected($"Protected scene asset session for '{SceneId}' has been disposed.");
         }
     }
 

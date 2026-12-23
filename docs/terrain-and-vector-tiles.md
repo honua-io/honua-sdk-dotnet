@@ -83,7 +83,7 @@ var isNoData = TerrainElevationDecoder.IsTerrainRgbNoData(0, 0, 0); // true (-10
 var header = TerrainElevationDecoder.ReadQuantizedMeshHeader(qmTile.Bytes.Span);
 ```
 
-HTTP failures throw `HonuaCoveragesException` with HTTP status and Problem Details text.
+HTTP failures throw `HonuaHttpException` with HTTP status and Problem Details text.
 
 ## VectorTileServer (`IHonuaVectorTileServerClient`)
 

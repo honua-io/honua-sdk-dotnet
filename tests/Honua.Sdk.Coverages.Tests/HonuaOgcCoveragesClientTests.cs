@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Honua.Sdk.Coverages.Exceptions;
@@ -281,15 +282,15 @@ public sealed class HonuaOgcCoveragesClientTests
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, ex.StatusCode);
         Assert.Equal(413, ex.HttpStatus);
         Assert.Contains("exceeds synchronous cap", ex.Message, StringComparison.Ordinal);
-        Assert.Equal("https://honua.io/problems/raster-budget-exceeded", ex.ProblemType);
-        Assert.Equal("Coverage request exceeds synchronous budget", ex.ProblemTitle);
+        Assert.Equal("https://honua.io/problems/raster-budget-exceeded", ex.ProblemDetails?.Type);
+        Assert.Equal("Coverage request exceeds synchronous budget", ex.ProblemDetails?.Title);
         Assert.True(ex.Details.HasValue);
         Assert.Equal(67108864, ex.Details!.Value.GetProperty("maxPixels").GetInt64());
         Assert.Equal(413, ex.ProblemDetails!.Status);
     }
 
     [Fact]
-    public async Task ErrorHandling_MapsProblemDetailsAndInvalidJsonToHonuaCoveragesException()
+    public async Task ErrorHandling_MapsProblemDetailsAndInvalidJsonToHonuaHttpException()
     {
         var (notFoundClient, _) = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.NotFound)
         {
@@ -299,16 +300,16 @@ public sealed class HonuaOgcCoveragesClientTests
                 "application/problem+json"),
         });
 
-        var notFound = await Assert.ThrowsAsync<HonuaCoveragesException>(() => notFoundClient.GetCollectionAsync("missing"));
+        var notFound = await Assert.ThrowsAsync<HonuaHttpException>(() => notFoundClient.GetCollectionAsync("missing"));
         Assert.Equal(HttpStatusCode.NotFound, notFound.StatusCode);
         Assert.Equal(404, notFound.HttpStatus);
         Assert.Equal("Coverage 'missing' was not found.", notFound.Message);
 
         var (badJsonClient, _) = CreateClient(_ => RecordingHttpMessageHandler.JsonResponse("{not-json"));
-        await Assert.ThrowsAsync<HonuaCoveragesException>(() => badJsonClient.GetLandingPageAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => badJsonClient.GetLandingPageAsync());
 
         var (nullJsonClient, _) = CreateClient(_ => RecordingHttpMessageHandler.JsonResponse("null"));
-        await Assert.ThrowsAsync<HonuaCoveragesException>(() => nullJsonClient.GetLandingPageAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => nullJsonClient.GetLandingPageAsync());
     }
 
     [Fact]

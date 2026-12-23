@@ -9,6 +9,34 @@ namespace Honua.Sdk.Abstractions.Tests;
 public sealed class AuthenticationTests
 {
     [Fact]
+    public async Task ClientCredentialsProvider_TokenServerThatDoesNotAnswer_FailsWithTheTimeoutSetting()
+    {
+        using var http = new HttpClient(new RecordingHandler(async (_, token) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }))
+        {
+            Timeout = TimeSpan.FromMilliseconds(100),
+        };
+        var provider = new HonuaOAuthClientCredentialsTokenProvider(
+            http,
+            new HonuaOAuthClientCredentialsTokenProviderOptions
+            {
+                TokenEndpoint = new Uri("https://login.example.test/oauth/token"),
+                ClientId = "client-1",
+                ClientSecret = "secret-1",
+            });
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => provider.GetAccessTokenAsync(
+            new HonuaAuthenticationRequest { Transport = HonuaAuthenticationTransport.Http, ServiceName = "admin" }).AsTask());
+
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Contains("https://login.example.test", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("HttpClient.Timeout (100 ms)", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ClientCredentialsProvider_RequestsMergedScopesAndCachesToken()
     {
         var calls = 0;
@@ -413,6 +441,7 @@ public sealed class AuthenticationTests
         public Uri? BaseAddress { get; set; }
 
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+        public TimeSpan? TotalTimeout { get; set; }
 
         public bool EnableRetry { get; set; }
 

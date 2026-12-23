@@ -5,45 +5,33 @@ using Honua.Sdk.Abstractions;
 
 namespace Honua.Sdk.Field.Forms;
 
-/// <summary>Thrown when a downloaded or cached form package is missing, malformed, or rejected by the server.</summary>
-public sealed class FormPackageException : HonuaException
+/// <summary>A form package that is missing, malformed, or rejected by the server.</summary>
+public sealed class FormPackageException : HonuaHttpException
 {
-    /// <summary>Creates an exception with no message.</summary>
+    /// <summary>Creates an exception with a default message.</summary>
     public FormPackageException()
+        : this("The form package could not be read.")
     {
-        FailureReceipt = DefaultReceipt();
     }
 
-    /// <summary>Creates an exception with a failure message.</summary>
+    /// <summary>Creates an exception with a message.</summary>
     public FormPackageException(string message)
-        : base(message)
+        : base(message, HonuaHttpFailure.InvalidResponse())
     {
-        FailureReceipt = DefaultReceipt();
     }
 
-    /// <summary>Creates an exception for a server-returned error code and message.</summary>
-    public FormPackageException(string message, int? errorCode)
-        : base(message)
-    {
-        ErrorCode = errorCode;
-        FailureReceipt = errorCode is > 0
-            ? HonuaFailureReceiptFactory.FromHttpStatus(errorCode.Value, protocolCode: "form_package_error")
-            : DefaultReceipt();
-    }
-
-    /// <summary>Creates an exception with a failure message and inner cause.</summary>
+    /// <summary>Creates an exception with a message and its cause.</summary>
     public FormPackageException(string message, Exception innerException)
-        : base(message, innerException)
+        : base(message, HonuaHttpFailure.InvalidResponse(innerException: innerException))
     {
-        FailureReceipt = DefaultReceipt();
+    }
+
+    /// <summary>Creates an exception with a message and everything known about the failed request.</summary>
+    public FormPackageException(string message, HonuaHttpFailure failure)
+        : base(message, failure)
+    {
     }
 
     /// <summary>Server error code when the failure came from a JSON error envelope.</summary>
-    public int? ErrorCode { get; }
-
-    /// <summary>Normalized failure receipt classifying this form package error.</summary>
-    public override HonuaFailureReceipt? FailureReceipt { get; }
-
-    private static HonuaFailureReceipt DefaultReceipt()
-        => HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Validation, "invalid_form_package");
+    public int? ErrorCode { get; init; }
 }

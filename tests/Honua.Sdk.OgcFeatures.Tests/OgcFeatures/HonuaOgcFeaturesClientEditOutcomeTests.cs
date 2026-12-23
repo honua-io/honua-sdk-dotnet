@@ -19,7 +19,7 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
     public static TheoryData<Exception> LostReplies => new()
     {
         new HttpRequestException(HttpRequestError.ResponseEnded, "reset", new IOException("reset", new SocketException())),
-        new HonuaTransportException("reset", new HttpRequestException(HttpRequestError.ResponseEnded, "reset")),
+        ConnectionFailed(mayHaveCommitted: true),
         new IOException("reset"),
         new TimeoutRejectedException("timed out"),
         new TaskCanceledException("timed out", new TimeoutException()),
@@ -68,11 +68,14 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
         Assert.Equal(FeatureEditOutcome.NotSent, Assert.Single(response.DeleteResults).Outcome);
     }
 
-    [Fact]
-    public async Task ConnectionRefusedPartWay_ReportsThatEditAsNotSent()
+    public static TheoryData<Exception> UnsentRequests => [ConnectionRefused, ConnectionFailed(mayHaveCommitted: false)];
+
+    [Theory]
+    [MemberData(nameof(UnsentRequests))]
+    public async Task ConnectionRefusedPartWay_ReportsThatEditAsNotSent(Exception refused)
     {
         var requests = 0;
-        var client = EditClient(_ => ++requests == 2 ? throw ConnectionRefused : TestHelpers.CreateNoContentResponse());
+        var client = EditClient(_ => ++requests == 2 ? throw refused : TestHelpers.CreateNoContentResponse());
 
         var response = await client.ApplyEditsAsync(new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a", "b"] });
 
@@ -195,6 +198,11 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
     private static FeatureEditRequest AddDraft => new() { Source = Source, Adds = [new FeatureEditFeature { Id = "draft" }] };
 
     private static HttpRequestException ConnectionRefused => new(HttpRequestError.ConnectionError, "refused");
+
+    private static HonuaHttpException ConnectionFailed(bool mayHaveCommitted) => new("The connection failed.", new HonuaHttpFailure
+    {
+        Receipt = HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Transport) with { WriteMayHaveCommitted = mayHaveCommitted },
+    });
 
     private static FeatureEditFeature Update(long objectId) => new()
     {

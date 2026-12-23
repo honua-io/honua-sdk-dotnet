@@ -170,10 +170,7 @@ internal static class EditScenarios
         }
         catch (HonuaException error)
         {
-            // An error without a server response says that the caller cannot know whether the edit was applied.
-            return error.HttpStatus is null && error.FailureKind is HonuaFailureKind.Unavailable or HonuaFailureKind.Unknown
-                ? "unknown"
-                : "failed";
+            return error.FailureReceipt?.WriteMayHaveCommitted == true ? "unknown" : "failed";
         }
     }
 

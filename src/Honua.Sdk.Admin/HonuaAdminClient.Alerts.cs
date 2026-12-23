@@ -43,7 +43,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.AlertZoneRequest,
             HonuaAdminJsonContext.Default.ApiResponseAlertZoneResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null alert zone.", "CreateAlertZone");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null alert zone.", "CreateAlertZone");
     }
 
     /// <summary>Updates an existing alert zone.</summary>
@@ -55,7 +55,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.AlertZoneRequest,
             HonuaAdminJsonContext.Default.ApiResponseAlertZoneResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null alert zone.", "UpdateAlertZone");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null alert zone.", "UpdateAlertZone");
     }
 
     /// <summary>Deletes an alert zone.</summary>
@@ -94,7 +94,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.AlertRuleRequest,
             HonuaAdminJsonContext.Default.ApiResponseAlertRuleResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null alert rule.", "CreateAlertRule");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null alert rule.", "CreateAlertRule");
     }
 
     /// <summary>Validates and tests an alert rule draft against delivery channels.</summary>
@@ -119,7 +119,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.AlertRuleRequest,
             HonuaAdminJsonContext.Default.ApiResponseAlertRuleResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null alert rule.", "UpdateAlertRule");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null alert rule.", "UpdateAlertRule");
     }
 
     /// <summary>Enables or disables an existing alert rule.</summary>
@@ -132,7 +132,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.AlertRuleEnabledRequest,
             HonuaAdminJsonContext.Default.ApiResponseAlertRuleResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null alert rule.", "SetAlertRuleEnabled");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null alert rule.", "SetAlertRuleEnabled");
     }
 
     /// <summary>Gets operational delivery and trigger health for an alert rule.</summary>
@@ -248,7 +248,7 @@ public sealed partial class HonuaAdminClient
             message,
             HonuaAdminJsonContext.Default.ObservabilityAlertEventResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null observability alert event.", spec.Operation);
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null observability alert event.", spec.Operation);
     }
 
     private readonly record struct ObservabilityLifecyclePost<TRequest>(

@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -303,6 +303,6 @@ internal static partial class HonuaSceneJsonParser
         };
     }
 
-    private static HonuaSceneException Malformed(Exception ex)
-        => new("Honua scene response was malformed.", ex);
+    private static HonuaHttpException Malformed(Exception ex)
+        => SceneFailures.Invalid("Honua scene response was malformed.", ex);
 }

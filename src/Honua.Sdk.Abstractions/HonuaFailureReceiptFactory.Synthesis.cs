@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Abstractions;
 
@@ -53,7 +54,8 @@ public static partial class HonuaFailureReceiptFactory
             TransportStatus = transportStatus is > 0 ? transportStatus : null,
             Kind = kind,
             Code = resolvedCode,
-            Retryable = kind is HonuaFailureKind.Throttled or HonuaFailureKind.Unavailable,
+            Retryable = kind is HonuaFailureKind.Throttled or HonuaFailureKind.Unavailable
+                or HonuaFailureKind.Timeout or HonuaFailureKind.Transport,
             ProtocolMetadata = HonuaProtocolMetadata.Empty
         };
     }
@@ -66,13 +68,7 @@ public static partial class HonuaFailureReceiptFactory
             return FromHttpStatus(httpStatus.Value);
         }
 
-        return new HonuaFailureReceipt
-        {
-            Kind = HonuaFailureKind.Unavailable,
-            Code = "transport_failure",
-            Retryable = true,
-            ProtocolMetadata = HonuaProtocolMetadata.Empty
-        };
+        return FromClientFailure(HonuaFailureKind.Transport);
     }
 
     private static HonuaFailureReceipt BuildHttpReceipt(HttpReceiptInput input)
@@ -80,7 +76,7 @@ public static partial class HonuaFailureReceiptFactory
         JsonElement? root = TryParseObject(input.Body);
         JsonElement? source = UnwrapErrorObject(root);
         int? numericProtocol = TryParseProtocolStatus(input.ProtocolCode);
-        int classificationStatus = numericProtocol ?? input.TransportStatus;
+        int classificationStatus = numericProtocol is >= 100 and < 600 ? numericProtocol.Value : input.TransportStatus;
         HonuaFailureKind kind = ParseKind(GetString(source, "kind"))
             ?? ClassifyHttp(classificationStatus, input.TransportStatus);
         string? normalizedProtocol = NormalizeNonEmpty(input.ProtocolCode);
@@ -91,10 +87,9 @@ public static partial class HonuaFailureReceiptFactory
         bool? headerRetryable = input.Response is { } resp
             ? ParseBoolean(FirstHeader(resp.Headers, "Honua-Retryable", "Honua-Error-Retryable"))
             : null;
-        bool retryable = headerRetryable != false
-            && (GetBoolean(source, "retryable")
-                ?? headerRetryable
-                ?? (IsHttpRetryable(classificationStatus) || IsHttpRetryable(input.TransportStatus)));
+        bool? declaredRetryable = headerRetryable == false ? false : GetBoolean(source, "retryable") ?? headerRetryable;
+        bool retryable = declaredRetryable
+            ?? (IsHttpRetryable(classificationStatus) || IsHttpRetryable(input.TransportStatus));
 
         return new HonuaFailureReceipt
         {
@@ -103,6 +98,8 @@ public static partial class HonuaFailureReceiptFactory
             Kind = kind,
             Code = code,
             Retryable = retryable,
+            WriteMayHaveCommitted = declaredRetryable != true
+                && HttpWriteOutcome.MayHaveCommitted(input.Response?.RequestMessage, classificationStatus),
             RetryAfter = ResolveHttpRetryAfter(source, input.Response),
             CorrelationId = ResolveHttpCorrelationId(source, root, input.Response),
             FieldErrors = ParseFieldErrors(source, root),
@@ -141,17 +138,13 @@ public static partial class HonuaFailureReceiptFactory
             ? normalized
             : baseReceipt.Code ?? normalized;
 
-        return new HonuaFailureReceipt
+        bool refused = kind is not (HonuaFailureKind.Unknown or HonuaFailureKind.Server) && baseReceipt.TransportStatus is < 300;
+        return baseReceipt with
         {
-            TransportStatus = baseReceipt.TransportStatus,
             ProtocolCode = normalized,
             Kind = kind,
             Code = code,
-            Retryable = baseReceipt.Retryable,
-            RetryAfter = baseReceipt.RetryAfter,
-            CorrelationId = baseReceipt.CorrelationId,
-            FieldErrors = baseReceipt.FieldErrors,
-            ProtocolMetadata = baseReceipt.ProtocolMetadata
+            WriteMayHaveCommitted = baseReceipt.WriteMayHaveCommitted && !refused,
         };
     }
 
@@ -171,6 +164,12 @@ public static partial class HonuaFailureReceiptFactory
             || exceptionCode.Equals("NotFound", StringComparison.OrdinalIgnoreCase))
         {
             return HonuaFailureKind.NotFound;
+        }
+
+        if (exceptionCode.Equals("NoApplicableCode", StringComparison.OrdinalIgnoreCase)
+            || exceptionCode.Equals("OperationProcessingFailed", StringComparison.OrdinalIgnoreCase))
+        {
+            return HonuaFailureKind.Server;
         }
 
         if (exceptionCode.Equals("Unauthorized", StringComparison.OrdinalIgnoreCase))

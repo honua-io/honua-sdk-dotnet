@@ -99,6 +99,7 @@ internal static class HonuaOptionsRegistration
 
         TryReadUri(section, nameof(HonuaClientOptionsBase.BaseAddress), uri => target.BaseAddress = uri);
         TryReadTimeSpan(section, nameof(HonuaClientOptionsBase.Timeout), value => target.Timeout = value);
+        TryReadTimeSpan(section, nameof(HonuaClientOptionsBase.TotalTimeout), value => target.TotalTimeout = value);
         TryReadBool(section, nameof(HonuaClientOptionsBase.EnableRetry), value => target.EnableRetry = value);
         TryReadInt(section, nameof(HonuaClientOptionsBase.MaxRetryAttempts), value => target.MaxRetryAttempts = value);
         TryReadInt(section, nameof(HonuaClientOptionsBase.RetryCount), value => target.RetryCount = value);

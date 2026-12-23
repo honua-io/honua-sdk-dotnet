@@ -45,8 +45,8 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
         => _answered > 0 || (LostAfterSending(exception) && !NeverSent(exception));
 
     private static bool LostAfterSending(Exception exception)
-        => exception is HttpRequestException or HonuaTransportException or IOException or TimeoutException or TimeoutRejectedException
-            or OperationCanceledException;
+        => exception is HttpRequestException or IOException or TimeoutException or TimeoutRejectedException or OperationCanceledException
+            or HonuaHttpException { FailureKind: HonuaFailureKind.Transport or HonuaFailureKind.Timeout };
 
     private static bool NeverSent(Exception exception)
         => exception switch
@@ -56,7 +56,7 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
                 or HttpRequestError.ConnectionError
                 or HttpRequestError.SecureConnectionError
                 or HttpRequestError.ProxyTunnelError,
-            HonuaTransportException { InnerException: { } cause } => NeverSent(cause),
+            HonuaHttpException failed => !failed.WriteMayHaveCommitted,
             _ => false,
         };
 

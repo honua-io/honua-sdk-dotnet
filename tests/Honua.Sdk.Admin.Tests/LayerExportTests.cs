@@ -4,6 +4,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
@@ -143,6 +144,26 @@ public sealed class LayerExportTests
         Assert.Null(result.Content);
         Assert.Equal("exp-q", result.AcceptedJob!.OperationId);
         Assert.Equal(60_000L, result.AcceptedJob.TotalFeatures);
+    }
+
+    [Theory]
+    [InlineData("{\"operationId\":")]
+    [InlineData("null")]
+    public async Task ExportLayerAsync_UnreadableAcceptance_MayHaveQueuedTheExport(string body)
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+        }));
+
+        var error = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => client.ExportLayerAsync(new LayerExportRequest
+        {
+            ServiceName = "parcels",
+            LayerId = 0,
+            Format = LayerExportFormats.Shapefile,
+        }));
+
+        Assert.True(error.WriteMayHaveCommitted);
     }
 
     [Fact]

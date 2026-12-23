@@ -21,6 +21,7 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
     private const string QuantizedMeshMediaType = "application/vnd.quantized-mesh";
     private const string QuantizedMeshNormalsAccept = "application/vnd.quantized-mesh; extensions=octvertexnormals";
 
+    private const string TerrainFailureMessage = "Terrain request failed";
     private readonly HttpClient _http;
     private readonly long _maxTileBytes;
 
@@ -95,7 +96,8 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
         CancellationToken cancellationToken = default)
     {
         var response = await GetQuantizedMeshTileAsync(datasetId, tile, cancellationToken).ConfigureAwait(false);
-        return TerrainElevationDecoder.ReadQuantizedMeshHeader(response.Bytes.Span);
+        return HonuaResponseReader.Default.Interpret(
+            string.Empty, "Quantized-Mesh tile", () => TerrainElevationDecoder.ReadQuantizedMeshHeader(response.Bytes.Span));
     }
 
     private async Task<string> GetStringAsync(string path, CancellationToken cancellationToken)
@@ -105,13 +107,13 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
         var read = await BoundedHttpContentReader.TryReadStringAsync(response.Content, MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaCoveragesException(
-                response.StatusCode,
-                $"Terrain metadata response exceeded the {MaxMetadataBytes} byte limit.");
+            throw new HonuaHttpException(
+                $"Terrain metadata response exceeded the {MaxMetadataBytes} byte limit.",
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         var body = read.Text ?? string.Empty;
-        CoverageErrorHelper.EnsureSuccess(response, body, TerrainFailureMessage(response));
+        HttpProblemResponse.EnsureSuccess(response, body, TerrainFailureMessage);
         return body;
     }
 
@@ -130,15 +132,15 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
         if (!response.IsSuccessStatusCode)
         {
             var errRead = await BoundedHttpContentReader.TryReadStringAsync(response.Content, MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
-            CoverageErrorHelper.EnsureSuccess(response, errRead.Text ?? string.Empty, TerrainFailureMessage(response));
+            HttpProblemResponse.EnsureSuccess(response, errRead.Text ?? string.Empty, TerrainFailureMessage);
         }
 
         var read = await BoundedHttpContentReader.TryReadBytesAsync(response.Content, _maxTileBytes, cancellationToken).ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaCoveragesException(
-                response.StatusCode,
-                $"Terrain tile response exceeded the {_maxTileBytes} byte limit.");
+            throw new HonuaHttpException(
+                $"Terrain tile response exceeded the {_maxTileBytes} byte limit.",
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         using var buffer = read.Buffer!;
@@ -170,29 +172,5 @@ public sealed class HonuaTerrainClient : IHonuaTerrainClient
     }
 
     private static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
-    {
-        try
-        {
-            var parsed = JsonSerializer.Deserialize(body, typeInfo);
-            if (parsed is not null)
-            {
-                return parsed;
-            }
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaCoveragesException(
-                HttpStatusCode.InternalServerError,
-                $"Terrain endpoint returned invalid JSON for {label}.",
-                new HonuaCoveragesErrorDetails { ResponseBody = body, InnerException = ex });
-        }
-
-        throw new HonuaCoveragesException(
-            HttpStatusCode.InternalServerError,
-            $"Terrain endpoint returned an empty JSON payload for {label}.",
-            new HonuaCoveragesErrorDetails { ResponseBody = body });
-    }
-
-    private static string TerrainFailureMessage(HttpResponseMessage response) =>
-        $"Terrain request failed with HTTP {(int)response.StatusCode}.";
+        => HonuaResponseReader.Default.Read(body, typeInfo, $"terrain {label}");
 }

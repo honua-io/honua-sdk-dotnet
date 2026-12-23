@@ -301,8 +301,9 @@ public sealed class HonuaCogSessionTests
                 Timeout = TimeSpan.FromMilliseconds(100),
             });
 
-        var ex = await Assert.ThrowsAsync<HonuaTransportException>(() => session.InspectAsync());
-        Assert.Contains("timed out", ex.Message, StringComparison.OrdinalIgnoreCase);
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.InspectAsync());
+        Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
+        Assert.Contains("Timeout (100 ms)", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

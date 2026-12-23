@@ -27,7 +27,6 @@ public static class MapServerServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaMapServerClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaMapServerClientOptions>(
             sp.GetRequiredService<IOptions<HonuaMapServerClientOptions>>().Value,

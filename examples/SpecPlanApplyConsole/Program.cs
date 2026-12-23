@@ -41,7 +41,7 @@ try
 }
 catch (HonuaSpecException ex)
 {
-    Console.Error.WriteLine($"Spec request failed: {(int)ex.StatusCode} {ex.Message}");
+    Console.Error.WriteLine($"Spec request failed: {ex.FailureKind} {ex.Message}");
     return 3;
 }
 

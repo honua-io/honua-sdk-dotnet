@@ -66,33 +66,19 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
     {
         var endpoint = ResolveAndValidateEndpoint(request);
         using var message = BuildRequest(endpoint, request);
-        using var timeoutCts = BoundedHttpContentReader.CreateReadTimeoutSource(_httpClient.Timeout, cancellationToken);
-        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
         try
         {
-            using var response = await _httpClient
-                .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
-                .ConfigureAwait(false);
-            return await ProcessResponseAsync(response, effectiveToken).ConfigureAwait(false);
+            using var response = await _httpClient.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
+            return await ProcessResponseAsync(response, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (HonuaHttpException failure)
         {
-            throw;
-        }
-        catch (Exception ex) when (ex is HonuaTransportException or HttpRequestException or IOException or OperationCanceledException)
-        {
-            var httpStatus = ex switch
-            {
-                HonuaTransportException transportEx => transportEx.HttpStatus,
-                HttpRequestException httpEx => (int?)httpEx.StatusCode,
-                _ => null,
-            };
             return new HonuaActorSessionOutcome
             {
                 Status = HonuaActorSessionStatus.Unavailable,
-                HttpStatus = httpStatus,
-                Message = "The authenticated actor session endpoint could not be reached.",
-                FailureReceipt = ex is HonuaTransportException transport ? transport.FailureReceipt : null,
+                HttpStatus = failure.HttpStatus,
+                Message = $"The authenticated actor session endpoint could not be reached: {failure.Message}",
+                FailureReceipt = failure.FailureReceipt,
             };
         }
     }
@@ -164,8 +150,9 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
         {
             Status = status,
             HttpStatus = (int)response.StatusCode,
-            Message = $"Actor session request failed with HTTP {(int)response.StatusCode}.",
+            Message = $"Actor session request failed with HTTP {(int)response.StatusCode}. {ServerExplanation.In(body)}".TrimEnd(),
             FailureReceipt = receipt,
+            ResponseBody = body,
         };
     }
 

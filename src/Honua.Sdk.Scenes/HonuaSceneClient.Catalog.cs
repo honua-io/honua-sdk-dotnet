@@ -4,7 +4,6 @@
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Scenes;
@@ -77,7 +76,7 @@ public sealed partial class HonuaSceneClient
 
         if (!endpoint.RequiresAuthentication || endpoint.AccessSession is null)
         {
-            throw new HonuaSceneException(
+            throw SceneFailures.Rejected(
                 $"Resolved endpoint '{endpoint.EndpointFormat}' for scene '{resolvedSceneId}' does not advertise a protected access-session affordance.");
         }
 
@@ -170,11 +169,9 @@ public sealed partial class HonuaSceneClient
         if (!response.IsSuccessStatusCode)
         {
             var sanitizedBody = SanitizeErrorResponseBody(raw);
-            throw new HonuaSceneException(
-                response.StatusCode,
-                $"Honua scene access-envelope request failed with status {(int)response.StatusCode} {response.ReasonPhrase}",
-                sanitizedBody)
-                .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, sanitizedBody));
+            throw new HonuaHttpException(
+                HttpProblemResponse.Explain(response, sanitizedBody, "Honua scene access-envelope request failed"),
+                HonuaHttpFailure.FromResponse(response, sanitizedBody));
         }
 
         try
@@ -184,7 +181,7 @@ public sealed partial class HonuaSceneClient
         }
         catch (JsonException ex)
         {
-            throw new HonuaSceneException("Honua scene access-envelope request returned invalid JSON.", ex);
+            throw SceneFailures.Invalid("Honua scene access-envelope request returned invalid JSON.", ex);
         }
     }
 
@@ -198,7 +195,7 @@ public sealed partial class HonuaSceneClient
         var baseAddress = _http.BaseAddress ?? _options.BaseAddress;
         if (baseAddress is null || !baseAddress.IsAbsoluteUri || !Uri.TryCreate(baseAddress, candidate, out var resolved))
         {
-            throw new HonuaSceneException($"Relative scene {label} requires an absolute HttpClient or options BaseAddress.");
+            throw SceneFailures.Misconfigured($"Relative scene {label} requires an absolute HttpClient or options BaseAddress.");
         }
 
         return resolved;

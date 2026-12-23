@@ -3,6 +3,7 @@
 
 using System.Net;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Internal.Http;
 using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.Extensions;
@@ -16,21 +17,22 @@ public sealed partial class HonuaPortalClient
 {
     private static readonly Lazy<HttpMessageInvoker> SharedFeatureServerInvoker = new(CreateSharedInvoker);
 
+    private static HonuaPortalException RejectedServiceUrl(string message)
+        => new(message, HonuaHttpFailure.FromClient(HonuaFailureKind.Validation, "invalid_service_url"));
+
     /// <summary>Parses a Feature Service entry URL into its normalized GeoServices FeatureServer target.</summary>
     public PortalFeatureServiceResolution ResolveFeatureService(PortalSharingItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (string.IsNullOrWhiteSpace(item.Url))
         {
-            throw new HonuaPortalException(
-                HttpStatusCode.BadRequest,
+            throw RejectedServiceUrl(
                 $"Sharing entry '{item.Id}' does not advertise a service URL.");
         }
 
         if (!PortalFeatureServiceResolution.TryParseString(item.Url, Address.RootAddress, out var resolution))
         {
-            throw new HonuaPortalException(
-                HttpStatusCode.BadRequest,
+            throw RejectedServiceUrl(
                 $"Sharing entry '{item.Id}' URL does not target a GeoServices FeatureServer endpoint.");
         }
 
@@ -93,8 +95,7 @@ public sealed partial class HonuaPortalClient
 
         if (!NextLinkOriginValidator.IsSameOrigin(resolution.ServiceUrl.AbsoluteUri, Address.RootAddress))
         {
-            throw new HonuaPortalException(
-                HttpStatusCode.BadRequest,
+            throw RejectedServiceUrl(
                 $"Refusing to open cross-origin FeatureServer URL '{resolution.ServiceUrl.Authority}' from Portal '{Address.RootAddress.Authority}'.");
         }
 
@@ -123,12 +124,17 @@ public sealed partial class HonuaPortalClient
 #pragma warning restore CA2000
 
             var usesDiResilience = options?.PrimaryHttpMessageHandlerFactory is null && _handlerFactory is not null;
+#pragma warning disable CA2000
+            if (!usesDiResilience)
+            {
+                pipelineHandler = new HonuaRequestGuardHandler(_options) { InnerHandler = pipelineHandler };
+            }
+#pragma warning restore CA2000
+
             var client = new HttpClient(pipelineHandler, disposeHandler: true)
             {
                 BaseAddress = resolution.ServiceRoot.RootAddress,
-                Timeout = usesDiResilience
-                    ? HonuaResilienceTimeouts.HttpClientTimeout(_options.Timeout, _options.EnableRetry)
-                    : _options.Timeout,
+                Timeout = Timeout.InfiniteTimeSpan,
             };
             pipelineHandler = null;
             return client;

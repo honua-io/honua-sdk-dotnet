@@ -14,15 +14,6 @@ public sealed record HonuaRasterBudgetDetails
     /// <summary>Raw response body, if available.</summary>
     public string? ResponseBody { get; init; }
 
-    /// <summary>RFC 7807 problem type URI, if present.</summary>
-    public string? ProblemType { get; init; }
-
-    /// <summary>RFC 7807 problem title, if present.</summary>
-    public string? ProblemTitle { get; init; }
-
-    /// <summary>RFC 7807 problem detail, if present.</summary>
-    public string? ProblemDetail { get; init; }
-
     /// <summary>Parsed JSON payload preserving server budget diagnostics or promotion metadata.</summary>
     public JsonElement? Payload { get; init; }
 
@@ -60,25 +51,23 @@ public sealed record HonuaRasterBudgetDetails
 }
 
 /// <summary>Exception thrown when a raster coverage request exceeds synchronous output budgets (HTTP 413) or concurrency limits (HTTP 429).</summary>
-public class HonuaRasterBudgetException : HonuaException
+public class HonuaRasterBudgetException : HonuaHttpException
 {
-    private readonly HonuaFailureReceipt _failureReceipt;
-
     /// <summary>Initializes a new instance of <see cref="HonuaRasterBudgetException"/>.</summary>
     public HonuaRasterBudgetException()
-        : this(HttpStatusCode.RequestEntityTooLarge, "Raster coverage request exceeded the synchronous response budget.")
+        : base("Raster coverage request exceeded the synchronous response budget.")
     {
     }
 
     /// <summary>Initializes a new instance of <see cref="HonuaRasterBudgetException"/> with a message.</summary>
     public HonuaRasterBudgetException(string message)
-        : this(HttpStatusCode.RequestEntityTooLarge, message)
+        : base(message)
     {
     }
 
     /// <summary>Initializes a new instance of <see cref="HonuaRasterBudgetException"/> with a message and inner exception.</summary>
     public HonuaRasterBudgetException(string message, Exception innerException)
-        : this(HttpStatusCode.RequestEntityTooLarge, message, new HonuaRasterBudgetDetails { InnerException = innerException })
+        : base(message, innerException)
     {
     }
 
@@ -87,14 +76,13 @@ public class HonuaRasterBudgetException : HonuaException
         HttpStatusCode statusCode,
         string message,
         HonuaRasterBudgetDetails? details = null)
-        : base(message, details?.InnerException)
+        : this(message, statusCode, HonuaRasterBudgetParser.ResolveBudgetDetails(statusCode, details))
     {
-        HonuaRasterBudgetDetails resolved = HonuaRasterBudgetParser.ResolveBudgetDetails(statusCode, details);
-        StatusCode = statusCode;
-        ResponseBody = resolved.ResponseBody;
-        ProblemType = resolved.ProblemType;
-        ProblemTitle = resolved.ProblemTitle;
-        ProblemDetail = resolved.ProblemDetail;
+    }
+
+    private HonuaRasterBudgetException(string message, HttpStatusCode statusCode, HonuaRasterBudgetDetails resolved)
+        : base(message, CreateFailure(statusCode, resolved))
+    {
         Details = resolved.Payload;
         Dimension = resolved.Dimension;
         Requested = resolved.Requested;
@@ -104,41 +92,7 @@ public class HonuaRasterBudgetException : HonuaException
         Code = resolved.Code;
         ExceptionCode = resolved.ExceptionCode;
         Promotion = resolved.Promotion;
-        _failureReceipt = ApplyRetryAfter(
-            resolved.FailureReceipt ?? BuildFallbackReceipt(statusCode, resolved),
-            resolved.RetryAfter);
     }
-
-    /// <summary>HTTP status code returned by the server (normally 413 or 429).</summary>
-    public HttpStatusCode StatusCode { get; }
-
-    /// <summary>Normalized HTTP status code for this failure.</summary>
-    public override int? HttpStatus => (int)StatusCode;
-
-    /// <summary>RFC 7807 problem details synthesized from this failure.</summary>
-    public override HonuaProblemDetails? ProblemDetails =>
-        new HonuaProblemDetails
-        {
-            Type = ProblemType,
-            Title = ProblemTitle,
-            Status = (int)StatusCode,
-            Detail = ProblemDetail ?? Message,
-        };
-
-    /// <summary>Normalized machine failure receipt captured from the budget rejection response.</summary>
-    public override HonuaFailureReceipt? FailureReceipt => _failureReceipt;
-
-    /// <summary>Raw response body, if available.</summary>
-    public string? ResponseBody { get; }
-
-    /// <summary>RFC 7807 problem type URI, if present.</summary>
-    public string? ProblemType { get; }
-
-    /// <summary>RFC 7807 problem title, if present.</summary>
-    public string? ProblemTitle { get; }
-
-    /// <summary>RFC 7807 problem detail, if present.</summary>
-    public string? ProblemDetail { get; }
 
     /// <summary>Parsed JSON payload returned with the rejection response, when available.</summary>
     public JsonElement? Details { get; }
@@ -167,33 +121,22 @@ public class HonuaRasterBudgetException : HonuaException
     /// <summary>Structured async geoprocessing promotion target suggested by the server.</summary>
     public HonuaRasterPromotionHint? Promotion { get; }
 
+    private static HonuaHttpFailure CreateFailure(HttpStatusCode statusCode, HonuaRasterBudgetDetails resolved)
+    {
+        HonuaFailureReceipt receipt = resolved.FailureReceipt ?? BuildFallbackReceipt(statusCode, resolved);
+        return new HonuaHttpFailure
+        {
+            StatusCode = statusCode,
+            ResponseBody = resolved.ResponseBody,
+            Receipt = receipt with { RetryAfter = receipt.RetryAfter ?? resolved.RetryAfter },
+            InnerException = resolved.InnerException,
+        };
+    }
+
     private static HonuaFailureReceipt BuildFallbackReceipt(
         HttpStatusCode statusCode,
         HonuaRasterBudgetDetails resolved) =>
         resolved.ExceptionCode is not null
             ? HonuaFailureReceiptFactory.FromOwsStatus((int)statusCode, resolved.ResponseBody, resolved.ExceptionCode)
             : HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, resolved.ResponseBody, resolved.Code);
-
-    private static HonuaFailureReceipt ApplyRetryAfter(
-        HonuaFailureReceipt receipt,
-        TimeSpan? retryAfter)
-    {
-        if (retryAfter is null || receipt.RetryAfter is not null)
-        {
-            return receipt;
-        }
-
-        return new HonuaFailureReceipt
-        {
-            TransportStatus = receipt.TransportStatus,
-            ProtocolCode = receipt.ProtocolCode,
-            Kind = receipt.Kind,
-            Code = receipt.Code,
-            Retryable = receipt.Retryable,
-            RetryAfter = retryAfter,
-            CorrelationId = receipt.CorrelationId,
-            FieldErrors = receipt.FieldErrors,
-            ProtocolMetadata = receipt.ProtocolMetadata,
-        };
-    }
 }
