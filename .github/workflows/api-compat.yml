@@ -1,0 +1,53 @@
+name: API Compatibility
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [trunk]
+  pull_request:
+    branches: [trunk]
+    # The title declares breaking changes, so editing it runs the check again.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
+jobs:
+  api-compat:
+    name: API Compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "11.0.100"
+
+      - name: Pin and verify SDK workload tuple
+        run: python3 scripts/ci/prepare-dotnet-toolchain.py
+
+      - name: Configure GitHub Packages
+        run: dotnet nuget update source github-honua --username "${{ github.actor }}" --password "${{ secrets.GITHUB_TOKEN }}" --store-password-in-clear-text
+
+      - name: Validate package API compatibility
+        env:
+          HONUA_API_COMPAT_DECLARATION: ${{ github.event.pull_request.title }}
+        # The first parent is trunk, both for a pull request's merge commit and for a push.
+        run: scripts/validate-api-compat.sh HEAD~1
+
+      - name: Attach the API differences
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-differences
+          path: artifacts/api-compat/differences.md
+          if-no-files-found: ignore

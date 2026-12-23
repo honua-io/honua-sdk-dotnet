@@ -4,7 +4,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -283,46 +282,16 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
             .SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
 
-        var contentType = response.Content.Headers.ContentType?.MediaType;
-        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(contentType))
-        {
-            await ThrowForNonBinaryResponseAsync(response, cancellationToken).ConfigureAwait(false);
-        }
-
-        var read = await BoundedHttpContentReader
-            .TryReadBytesAsync(response.Content, maxBytes, cancellationToken)
+        await GeoServicesBinaryResponse
+            .EnsureNotJsonAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaFeatureServerResponseTooLargeException(
-                response.StatusCode,
-                GeoServicesHttp.RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
-                maxBytes,
-                read.DeclaredContentLength);
-        }
-
-        return new PrintOutputFile(read.Buffer!, contentType, PrintingRequestHelpers.ExtractFileName(response));
-    }
-
-    [DoesNotReturn]
-    private static async Task ThrowForNonBinaryResponseAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
-    {
-        var body = await GeoServicesHttp
-            .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
+        var artifact = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, maxBytes, cancellationToken)
             .ConfigureAwait(false);
-        GeoServicesHttp.EnsureSuccess(response, body);
-        throw new HonuaFeatureServerException(
-            response.StatusCode,
-            "PrintingTools endpoint returned JSON instead of a binary artifact.",
-            body,
-            null,
-            null,
-            HonuaFailureReceiptFactory.FromHttpResponse(response, body))
-        {
-            RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
-        };
+        return new PrintOutputFile(
+            artifact,
+            response.Content.Headers.ContentType?.MediaType,
+            PrintingRequestHelpers.ExtractFileName(response));
     }
 
     private long ResolveMaxBytes(long? overrideBytes)

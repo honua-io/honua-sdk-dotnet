@@ -29,6 +29,7 @@ public static class ServiceCollectionExtensions
 
         var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaWfsClientOptions.ValidateBaseAddress(o.BaseAddress);
         HonuaWfsClientOptions.ValidateTimeout(o.Timeout); });
+        HonuaOptionsRegistration.RegisterOrigin<HonuaWfsClientOptions>(services, nameof(IHonuaWfsClient));
         var httpBuilder = services.AddHttpClient<HonuaWfsClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaWfsClientOptions>>().Value;

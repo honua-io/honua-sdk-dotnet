@@ -223,7 +223,7 @@ class ReleaseLockManifestTests(unittest.TestCase):
                                 text=True, capture_output=True)
         self.assertEqual(0, result.returncode, result.stderr)
         calls = [json.loads(line) for line in log.read_text().splitlines()]
-        self.assertEqual(["ci.yml", "browser-trim.yml", "docs.yml", "codeql.yml"],
+        self.assertEqual(["ci.yml", "api-compat.yml", "browser-trim.yml", "docs.yml", "codeql.yml"],
                          [call[2] for call in calls])
         self.assertTrue(all(call[-2:] == ["--ref", BRANCH] for call in calls))
         log.unlink()

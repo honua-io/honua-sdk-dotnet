@@ -7,6 +7,9 @@
       "component": "dotnet-sdk",
       "tag-separator": "-",
       "include-component-in-tag": true,
+      "versioning": "prerelease",
+      "prerelease": true,
+      "prerelease-type": "preview.1",
       "extra-files": [
         {
           "type": "generic",

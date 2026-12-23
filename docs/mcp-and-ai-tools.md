@@ -16,8 +16,9 @@ capabilities with `Microsoft.Extensions.AI` and the Model Context Protocol (MCP)
   (`Mcp-Session-Id`), interleaved Server-Sent Events (SSE) notifications, tool calls, and resource
   reads.
 - `HonuaMcpAIFunctionExtensions.AsAIFunctionsAsync` / `ToAIFunction`: adapts remote MCP tools into
-  `Microsoft.Extensions.AI.AIFunction` instances without reflection so any `IChatClient` can invoke
-  them directly.
+  `Microsoft.Extensions.AI.AIFunction` instances without reflection, guarded by the same
+  `HonuaAgentSafetyPolicy` as the SDK's own tools.
+- `WithSafetyPolicy`: applies that policy to any `AIFunction`, whichever client supplied it.
 - `HonuaAgentToolkit` + `HonuaAgentSafetyPolicy`: exposes local SDK clients as read-only-by-default
   `AIFunction` tools with explicit write allowlists and bounded query limits.
 
@@ -77,13 +78,14 @@ message.
 ## Bridge MCP Tools into `Microsoft.Extensions.AI` (`AsAIFunctionsAsync`)
 
 Call `AsAIFunctionsAsync` to page through every remote MCP tool and wrap each tool in an AOT-safe
-`AIFunction` whose `JsonSchema`, `Name`, and `Description` match the server's tool definition:
+`AIFunction` whose `JsonSchema`, `Name`, and `Description` match the server's tool definition. The
+functions are read-only by default:
 
 ```csharp
 using Microsoft.Extensions.AI;
 using Honua.Sdk.AI.Mcp;
 
-var aiFunctions = await mcpClient.AsAIFunctionsAsync(cancellationToken);
+var aiFunctions = await mcpClient.AsAIFunctionsAsync(cancellationToken: cancellationToken);
 
 // Pass directly into ChatOptions.Tools for any IChatClient implementation:
 var chatOptions = new ChatOptions
@@ -100,6 +102,31 @@ var output = await aiFunctions[0].InvokeAsync(
 To expose a single selected tool rather than every tool on the server, call
 `mcpClient.ToAIFunction(toolDefinition)`.
 
+### Read-only and write tools
+
+Each function's `AdditionalProperties` hold the server's `readOnlyHint` and `destructiveHint`, so the
+host can show them before a call. Only a tool with `readOnlyHint: true` counts as a read; a tool without
+hints counts as a write. A write tool runs only when the policy allows it and the approval handler says
+yes. Any other call raises `HonuaAgentSafetyViolation` and sends nothing to the server.
+
+```csharp
+using Honua.Sdk.AI.Safety;
+
+var policy = new HonuaAgentSafetyPolicy
+{
+    AllowMutations = true,
+    ConfirmationHandler = (request, ct) => approvals.AskAsync(request.ToolName, request.Arguments, ct),
+};
+var aiFunctions = await mcpClient.AsAIFunctionsAsync(policy, cancellationToken);
+```
+
+The hints come from the server. For a server you do not control, list the tools you accept in
+`AllowedTools`. To guard functions from another MCP client or your own code, wrap each one:
+
+```csharp
+AIFunction guarded = anyFunction.WithSafetyPolicy(policy);
+```
+
 ## Local SDK Tools with Safety Guardrails (`AddHonuaAI`)
 
 When your .NET process already hosts local Honua SDK clients, register `AddHonuaAI` to expose them
@@ -107,12 +134,39 @@ through `HonuaAgentToolkit` with read-only defaults:
 
 ```csharp
 using Honua.Sdk.AI.Extensions;
+using Honua.Sdk.AI.Safety;
 
-builder.Services.AddHonuaAI(policy =>
+builder.Services.AddHonuaAI(options =>
 {
-    policy.AllowWrites = false;
-    policy.MaxQueryLimit = 100;
+    options.Policy = new HonuaAgentSafetyPolicy { MaxFeatures = 100 };
 });
+```
+
+Before a tool runs, the policy validates the origin of the client that serves it. Each client registered
+with an `AddHonua*` method carries its own origin, so separate HTTP and gRPC addresses need no extra
+settings. For a local server, permit private addresses:
+
+```csharp
+builder.Services.AddHonuaAI(options =>
+{
+    options.Policy = new HonuaAgentSafetyPolicy { AllowPrivateNetworks = true };
+});
+```
+
+`TargetOrigin` is only for clients you build by hand; it never replaces the origin of a registered client.
+
+The policy checks the addresses a host name resolves to before the call. To check them again on every
+new connection, use the policy's handler for the clients the agent shares. It connects directly, without
+a proxy:
+
+```csharp
+var policy = new HonuaAgentSafetyPolicy { MaxFeatures = 100 };
+builder.Services.AddHonua(options =>
+{
+    options.BaseAddress = new Uri("https://honua.example.com");
+    options.PrimaryHttpMessageHandlerFactory = policy.CreateHttpHandler;
+});
+builder.Services.AddHonuaAI(options => options.Policy = policy);
 ```
 
 ## Runnable Sample

@@ -1,8 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
 using System.Text.Json;
+using Honua.Sdk.AI.Internal;
+using Honua.Sdk.AI.Safety;
 using Microsoft.Extensions.AI;
 
 namespace Honua.Sdk.AI.Mcp;
@@ -12,9 +13,10 @@ public static class HonuaMcpAIFunctionExtensions
 {
     private const int MaxToolListPages = 50;
 
-    /// <summary>Lists all tools from an MCP server and adapts each tool into an AOT-safe <see cref="AIFunction"/>.</summary>
+    /// <summary>Lists every MCP server tool as an <see cref="AIFunction"/> guarded by a safety policy that is read-only by default.</summary>
     public static async Task<IReadOnlyList<AIFunction>> AsAIFunctionsAsync(
         this IHonuaMcpClient client,
+        HonuaAgentSafetyPolicy? policy = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -26,7 +28,7 @@ public static class HonuaMcpAIFunctionExtensions
             var listed = await client.ListToolsAsync(cursor, cancellationToken).ConfigureAwait(false);
             foreach (var tool in listed.Tools)
             {
-                functions.Add(client.ToAIFunction(tool));
+                functions.Add(client.ToAIFunction(tool, policy));
             }
 
             if (string.IsNullOrWhiteSpace(listed.NextCursor))
@@ -40,12 +42,15 @@ public static class HonuaMcpAIFunctionExtensions
         return functions;
     }
 
-    /// <summary>Adapts a single <see cref="McpToolDefinition"/> into an AOT-safe <see cref="AIFunction"/> invoking <see cref="IHonuaMcpClient.CallToolAsync"/>.</summary>
-    public static AIFunction ToAIFunction(this IHonuaMcpClient client, McpToolDefinition tool)
+    /// <summary>Adapts one MCP server tool into an <see cref="AIFunction"/> guarded by a safety policy that is read-only by default.</summary>
+    public static AIFunction ToAIFunction(
+        this IHonuaMcpClient client,
+        McpToolDefinition tool,
+        HonuaAgentSafetyPolicy? policy = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(tool);
-        return new HonuaMcpAIFunction(client, tool);
+        return new HonuaMcpAIFunction(client, tool).WithSafetyPolicy(policy);
     }
 
     private sealed class HonuaMcpAIFunction : AIFunction
@@ -59,6 +64,7 @@ public static class HonuaMcpAIFunctionExtensions
             _client = client;
             _tool = tool;
             _schema = tool.InputSchema ?? CreateDefaultSchema();
+            AdditionalProperties = HonuaToolHints.FromMcpTool(tool).ToAdditionalProperties();
         }
 
         public override string Name => _tool.Name;
@@ -67,73 +73,15 @@ public static class HonuaMcpAIFunctionExtensions
 
         public override JsonElement JsonSchema => _schema;
 
+        public override IReadOnlyDictionary<string, object?> AdditionalProperties { get; }
+
         protected override async ValueTask<object?> InvokeCoreAsync(
             AIFunctionArguments arguments,
             CancellationToken cancellationToken)
         {
-            var argElement = SerializeArguments(arguments);
+            var argElement = HonuaAIFunctionArgumentWriter.ToJsonObject(arguments);
             var result = await _client.CallToolAsync(_tool.Name, argElement, cancellationToken).ConfigureAwait(false);
             return JsonSerializer.SerializeToElement(result, McpJsonContext.Default.McpCallToolResult);
-        }
-
-        private static JsonElement SerializeArguments(AIFunctionArguments? arguments)
-        {
-            using var stream = new MemoryStream();
-            using (var writer = new Utf8JsonWriter(stream))
-            {
-                writer.WriteStartObject();
-                if (arguments is not null)
-                {
-                    foreach (var (key, value) in arguments)
-                    {
-                        writer.WritePropertyName(key);
-                        WriteValue(writer, value);
-                    }
-                }
-
-                writer.WriteEndObject();
-            }
-
-            using var doc = JsonDocument.Parse(stream.GetBuffer().AsMemory(0, (int)stream.Length));
-            return doc.RootElement.Clone();
-        }
-
-        private static void WriteValue(Utf8JsonWriter writer, object? value)
-        {
-            switch (value)
-            {
-                case null: writer.WriteNullValue(); break;
-                case JsonElement el: el.WriteTo(writer); break;
-                case string s: writer.WriteStringValue(s); break;
-                case bool b: writer.WriteBooleanValue(b); break;
-                case int i: writer.WriteNumberValue(i); break;
-                case long l: writer.WriteNumberValue(l); break;
-                case double d: writer.WriteNumberValue(d); break;
-                case float f: writer.WriteNumberValue(f); break;
-                case decimal m: writer.WriteNumberValue(m); break;
-                case IEnumerable<KeyValuePair<string, object?>> map:
-                    writer.WriteStartObject();
-                    foreach (var (k, v) in map)
-                    {
-                        writer.WritePropertyName(k);
-                        WriteValue(writer, v);
-                    }
-
-                    writer.WriteEndObject();
-                    break;
-                case System.Collections.IEnumerable seq:
-                    writer.WriteStartArray();
-                    foreach (var item in seq)
-                    {
-                        WriteValue(writer, item);
-                    }
-
-                    writer.WriteEndArray();
-                    break;
-                default:
-                    writer.WriteStringValue(Convert.ToString(value, CultureInfo.InvariantCulture));
-                    break;
-            }
         }
 
         private static JsonElement CreateDefaultSchema()

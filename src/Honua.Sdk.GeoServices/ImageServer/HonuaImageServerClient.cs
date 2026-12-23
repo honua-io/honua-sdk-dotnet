@@ -18,6 +18,7 @@ namespace Honua.Sdk.GeoServices.ImageServer;
 /// </summary>
 public sealed class HonuaImageServerClient
 {
+    private static readonly GeoServicesErrorPolicy RasterErrorPolicy = new() { EnsureSuccess = EnsureImageServerSuccess };
     private readonly HttpClient _http;
 
     /// <summary>
@@ -90,14 +91,12 @@ public sealed class HonuaImageServerClient
         var response = await _http.PostAsync(
             GeoServicesHttp.CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
 
-        var contentType = response.Content.Headers.ContentType?.MediaType;
-        if (!response.IsSuccessStatusCode || IsJsonContent(contentType))
-        {
-            await ThrowForNonRasterExportAsync(response, cancellationToken).ConfigureAwait(false);
-        }
-
         try
         {
+            await GeoServicesBinaryResponse
+                .EnsureNotJsonAsync(response, RasterErrorPolicy, cancellationToken)
+                .ConfigureAwait(false);
+            var contentType = response.Content.Headers.ContentType?.MediaType;
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             var length = response.Content.Headers.ContentLength;
             return new ExportImageResult(new ResponseOwningStream(stream, response), contentType, length);
@@ -106,30 +105,6 @@ public sealed class HonuaImageServerClient
         {
             response.Dispose();
             throw;
-        }
-    }
-
-    private static async Task ThrowForNonRasterExportAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
-    {
-        using (response)
-        {
-            // Either an HTTP error, or a GeoServices error envelope returned with 200 + JSON.
-            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            EnsureImageServerSuccess(response, body);
-
-            // No error envelope but JSON content: treat as a contract violation for f=image.
-            throw new FeatureServer.Exceptions.HonuaFeatureServerException(
-                response.StatusCode,
-                "ImageServer exportImage returned JSON instead of a raster image stream.",
-                body,
-                null,
-                null,
-                failureReceipt: Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body))
-            {
-                RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
-            };
         }
     }
 
@@ -323,9 +298,6 @@ public sealed class HonuaImageServerClient
             ? envelope.StatusCode
             : response.StatusCode;
     }
-
-    private static bool IsJsonContent(string? contentType)
-        => contentType is not null && contentType.Contains("json", StringComparison.OrdinalIgnoreCase);
 
     private static string Num(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 

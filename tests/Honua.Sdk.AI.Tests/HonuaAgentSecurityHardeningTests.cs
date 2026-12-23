@@ -37,59 +37,45 @@ public sealed class HonuaAgentSecurityHardeningTests
     }
 
     [Fact]
-    public void AddHonuaAI_InfersTargetOriginFromSingleOriginDiClients()
+    public async Task AddHonuaAI_UsesTheOriginEachDiClientIsRegisteredWith()
     {
         var services = new ServiceCollection();
         services.AddHonuaFeatureServer(o => o.BaseAddress = new Uri("https://gis.example.com/honua"));
         services.AddHonuaProcesses(o => o.BaseAddress = new Uri("https://gis.example.com:443/ogc"));
-        services.AddHonuaAI();
 
-        using var provider = services.BuildServiceProvider();
-        var toolkit = provider.GetRequiredService<HonuaAgentToolkit>();
-
-        Assert.Equal(new Uri("https://gis.example.com/honua"), toolkit.TargetOrigin);
+        Assert.Equal("https://gis.example.com", await CheckedOrigin.OfToolAsync(services, "honua_describe_layer"));
+        Assert.Equal("https://gis.example.com", await CheckedOrigin.OfToolAsync(services, "honua_gp_list_processes"));
     }
 
     [Fact]
-    public void AddHonuaAI_LeavesTargetOriginNullWhenDiClientsHaveConflictingOrigins()
+    public async Task AddHonuaAI_KeepsTheOriginsOfDiClientsApart()
     {
         var services = new ServiceCollection();
         services.AddHonuaFeatureServer(o => o.BaseAddress = new Uri("https://gis.example.com"));
         services.AddHonuaAdmin(o => o.BaseAddress = new Uri("https://admin.example.com"));
-        services.AddHonuaAI();
 
-        using var provider = services.BuildServiceProvider();
-        var toolkit = provider.GetRequiredService<HonuaAgentToolkit>();
-
-        Assert.Null(toolkit.TargetOrigin);
+        Assert.Equal("https://gis.example.com", await CheckedOrigin.OfToolAsync(services, "honua_describe_layer"));
+        Assert.Equal("https://admin.example.com", await CheckedOrigin.OfToolAsync(services, "honua_admin_diagnostics"));
     }
 
     [Fact]
-    public void AddHonuaAI_InfersFeatureServerOriginEvenWhenRoutingRegisteredFirst()
+    public async Task AddHonuaAI_UsesFeatureServerOriginEvenWhenRoutingRegisteredFirst()
     {
         var services = new ServiceCollection();
         services.AddHonuaRouting(o => o.BaseAddress = new Uri("https://routing.example.com"));
         services.AddHonuaFeatureServer(o => o.BaseAddress = new Uri("https://features.example.com"));
-        services.AddHonuaAI();
 
-        using var provider = services.BuildServiceProvider();
-        var toolkit = provider.GetRequiredService<HonuaAgentToolkit>();
-
-        Assert.Equal(new Uri("https://features.example.com"), toolkit.TargetOrigin);
+        Assert.Equal("https://features.example.com", await CheckedOrigin.OfToolAsync(services, "honua_describe_layer"));
     }
 
     [Fact]
-    public void AddHonuaAI_InfersSceneClientOriginFromNamedHttpClient()
+    public async Task AddHonuaAI_ReadsSceneClientOriginFromNamedHttpClient()
     {
         var services = new ServiceCollection();
         services.AddHttpClient("HonuaSceneClient", client => client.BaseAddress = new Uri("https://scenes.example.com"));
         services.AddSingleton(new Mock<IHonuaSceneClient>().Object);
-        services.AddHonuaAI();
 
-        using var provider = services.BuildServiceProvider();
-        var toolkit = provider.GetRequiredService<HonuaAgentToolkit>();
-
-        Assert.Equal(new Uri("https://scenes.example.com"), toolkit.TargetOrigin);
+        Assert.Equal("https://scenes.example.com", await CheckedOrigin.OfToolAsync(services, "honua_list_scenes"));
     }
 
     [Theory]
@@ -195,9 +181,9 @@ public sealed class HonuaAgentSecurityHardeningTests
     }
 
     [Fact]
-    public void CreateNoRedirectHttpHandler_DisablesAutoRedirects()
+    public void CreateHttpHandler_DisablesAutoRedirects()
     {
-        using var handler = HonuaAgentSafetyPolicy.CreateNoRedirectHttpHandler();
+        using var handler = new HonuaAgentSafetyPolicy().CreateHttpHandler();
         var sockets = Assert.IsType<SocketsHttpHandler>(handler);
         Assert.False(sockets.AllowAutoRedirect);
     }

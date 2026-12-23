@@ -147,7 +147,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         CancellationToken cancellationToken)
     {
         var (bytes, contentType, eTag) = await GetAssetBinaryAsync(path, cancellationToken).ConfigureAwait(false);
-        if (bytes.Length > 0 && GeoServicesHttp.IsJsonMediaType(contentType))
+        if (bytes.Length > 0 && HonuaGeoServicesEnvelopeInspector.IsJsonMediaType(contentType))
         {
             throw new HonuaFeatureServerException(
                 HttpStatusCode.OK,
@@ -173,31 +173,13 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
             return ([], contentType, eTag);
         }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorBody = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
-            GeoServicesHttp.EnsureSuccess(response, errorBody);
-        }
-
-        var read = await BoundedHttpContentReader.TryReadBytesAsync(response.Content, _maxPayloadBytes, cancellationToken).ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaFeatureServerResponseTooLargeException(
-                response.StatusCode,
-                GeoServicesHttp.RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
-                _maxPayloadBytes,
-                read.DeclaredContentLength);
-        }
-
-        using var buffer = read.Buffer!;
-        var bytes = buffer.ToArray();
-        if (GeoServicesHttp.IsJsonMediaType(contentType))
-        {
-            var jsonBody = Encoding.UTF8.GetString(bytes);
-            GeoServicesHttp.EnsureSuccess(response, jsonBody);
-        }
-
-        return (bytes, contentType, eTag);
+        await GeoServicesBinaryResponse
+            .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
+        using var buffer = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, _maxPayloadBytes, cancellationToken)
+            .ConfigureAwait(false);
+        return (buffer.ToArray(), contentType, eTag);
     }
 
     private static string BuildBasePath(string serviceId)
