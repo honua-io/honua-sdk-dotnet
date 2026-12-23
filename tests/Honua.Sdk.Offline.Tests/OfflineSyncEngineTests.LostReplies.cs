@@ -6,6 +6,8 @@ using System.Net.Sockets;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 
 namespace Honua.Sdk.Offline.Tests;
 
@@ -19,6 +21,9 @@ public sealed partial class OfflineSyncEngineTests
         new HonuaHttpException("The reply was lost.", new HttpRequestException("The connection was reset.")),
         HttpFailure(HttpStatusCode.BadGateway),
         HttpFailure(HttpStatusCode.GatewayTimeout),
+        new InvalidOperationException("The upload failed.", HttpFailure(HttpStatusCode.BadGateway)),
+        new TimeoutRejectedException("The reply took too long."),
+        new IOException("The connection was reset."),
         ClientFailure(HonuaFailureKind.Transport, "circuit_open", HttpStatusCode.BadGateway),
     ];
 
@@ -48,6 +53,8 @@ public sealed partial class OfflineSyncEngineTests
         HttpFailure(HttpStatusCode.NotImplemented),
         ClientFailure(HonuaFailureKind.Transport, "circuit_open"),
         ClientFailure(HonuaFailureKind.Authentication, "token_unavailable"),
+        new InvalidOperationException("The upload failed.", ClientFailure(HonuaFailureKind.Transport, "circuit_open")),
+        new BrokenCircuitException("Requests are paused."),
     ];
 
     private static HonuaHttpException ClientFailure(HonuaFailureKind kind, string code, HttpStatusCode? status = null)
@@ -86,13 +93,36 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Single(conflicts.Conflicts);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PushAsync_CanceledUnkeyedAdd_IsReviewedOnlyWhenItWasSent(bool notSent)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var journal = new ClaimingChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var error = new FeatureEditError { NotSent = notSent, CommitUnknown = !notSent };
+        var client = new CancelingClient(cancellation)
+        {
+            Results = new FeatureEditResponse { AddResults = [new FeatureEditResult { Error = error }] },
+        };
+        var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PushAsync(PackageId, cancellation.Token));
+
+        Assert.Equal(notSent ? ClaimingChangeJournal.Status.Pending : ClaimingChangeJournal.Status.Conflict, journal.StatusOf("op-1"));
+    }
+
     private sealed class CancelingClient(CancellationTokenSource cancellation) : FakeEditClient, IHonuaFeatureEditClient
     {
+        public FeatureEditResponse? Results { get; init; }
+
         Task<FeatureEditResponse> IHonuaFeatureEditClient.ApplyEditsAsync(
             FeatureEditRequest request, CancellationToken cancellationToken)
         {
             cancellation.Cancel();
-            throw new OperationCanceledException(cancellationToken);
+            throw Results is null
+                ? new OperationCanceledException(cancellationToken)
+                : new FeatureEditCanceledException(Results, cancellationToken);
         }
     }
 

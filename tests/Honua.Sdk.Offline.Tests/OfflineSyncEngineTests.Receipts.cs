@@ -106,12 +106,13 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Theory]
-    [InlineData("request")]
-    [InlineData("feature")]
-    [InlineData("geometry")]
-    public async Task PushAsync_UpdateThatTheClientRefusesToSend_IsNotRetried(string parameterName)
+    [InlineData("request", OfflineEditOperationKind.Update)]
+    [InlineData("feature", OfflineEditOperationKind.Update)]
+    [InlineData("geometry", OfflineEditOperationKind.Update)]
+    [InlineData("geometry", OfflineEditOperationKind.Add)]
+    public async Task PushAsync_EditThatTheClientRefusesToSend_IsNotRetried(string parameterName, OfflineEditOperationKind kind)
     {
-        var journal = new RecordingUploadJournal(CreateOperation(OfflineEditOperationKind.Update));
+        var journal = new RecordingUploadJournal(CreateOperation(kind));
         var client = new FakeEditClient { ApplyError = new ArgumentException("The value is not valid.", parameterName) };
         var engine = CreateEngine(new FakeQueryClient(), client, new FakeOfflineStore(), journal);
 
@@ -119,6 +120,7 @@ public sealed partial class OfflineSyncEngineTests
 
         Assert.Equal(1, result.FatalFailures);
         Assert.Empty(journal.RetryCheckpoints);
+        Assert.Empty(journal.Conflicts);
     }
 
     [Fact]

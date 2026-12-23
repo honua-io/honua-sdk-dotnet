@@ -209,7 +209,8 @@ public sealed partial class OfflineSyncEngine
         {
             response = await ApplyProviderEditsAsync(upload, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && !IsUnkeyedAdd(upload))
+        catch (OperationCanceledException ex) when (
+            cancellationToken.IsCancellationRequested && (!IsUnkeyedAdd(upload) || EditDelivery.WasNotApplied(ex)))
         {
             throw;
         }
@@ -236,7 +237,7 @@ public sealed partial class OfflineSyncEngine
         }
         catch (ArgumentException ex)
         {
-            return request.Adds.Count == 0 && ex.ParamName is "request" or "feature" or "geometry"
+            return ex.ParamName is "geometry" || (request.Adds.Count == 0 && ex.ParamName is "request" or "feature")
                 ? UploadEvaluation.Fatal(ex.Message)
                 : IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }

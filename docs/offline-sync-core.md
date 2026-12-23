@@ -283,7 +283,8 @@ HTTP 409 exceptions follow the same conflict strategy as item errors.
 The engine marks invalid update and delete requests as failed
 when the provider identifies the invalid argument. It treats an argument
 error during an add as an incomplete receipt because the provider may
-have already sent the insert.
+have already sent the insert. An invalid geometry is never sent, so it fails
+an add too.
 If a provider rejects a forced write under `ClientWins` with
 `NotSupportedException`, the engine records the original conflict and
 continues with the remaining changes.
