@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
+
 namespace Honua.Sdk.Abstractions.Features;
 
 /// <summary>Shared query criteria for provider-neutral feature queries.</summary>
@@ -24,8 +26,22 @@ public abstract record FeatureQueryBase
     /// <summary>Zero-based offset of the first returned record.</summary>
     public int? Offset { get; init; }
 
-    /// <summary>Maximum number of records to return.</summary>
+    /// <summary>Maximum number of records to return in total, across all pages.</summary>
     public int? Limit { get; init; }
+
+    /// <summary>Maximum number of records to request in one page.</summary>
+    public int? PageSize
+    {
+        get;
+        init => field = PagingArguments.RequirePositive(value, nameof(PageSize));
+    }
+
+    /// <summary>Number of pages to read at most. When more remain, the last page reports <see cref="FeatureQueryResult.HasMoreResults"/>.</summary>
+    public int? MaxPages
+    {
+        get;
+        init => field = PagingArguments.RequirePositive(value, nameof(MaxPages));
+    }
 
     /// <summary>Provider-native order-by expression.</summary>
     public string? OrderBy { get; init; }

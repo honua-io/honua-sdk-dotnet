@@ -62,7 +62,7 @@ public sealed partial class HonuaGrpcClient
             IncludeGeometry = request.IncludeGeometry ?? true,
             OutputCrs = ToWireSpatialReference(request.OutputCrs),
             Offset = request.Offset ?? 0,
-            Limit = request.Limit,
+            Limit = request.RowsPerPage(),
             OrderBy = request.OrderBy,
             ReturnDistinct = request.ReturnDistinct ?? false,
             ReturnCountOnly = request.ReturnCountOnly ?? false,

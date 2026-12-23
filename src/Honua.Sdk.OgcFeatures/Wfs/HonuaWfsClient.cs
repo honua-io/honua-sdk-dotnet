@@ -49,8 +49,6 @@ public sealed partial class HonuaWfsClient :
         UnsupportedReason = "WFS 2.0 GetFeature does not expose time-filter, statistics, group-by, or having facets.",
     };
 
-    private const int MaxAutoPages = 100;
-
     private readonly HttpClient _httpClient;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaWfsClient"/> class.</summary>
@@ -107,7 +105,7 @@ public sealed partial class HonuaWfsClient :
 
         using var stream = await EnsureGetFeatureSuccessAndGetStreamAsync(response, DefaultGeoJsonHandler.MediaType, cancellationToken).ConfigureAwait(false);
         var result = await DefaultGeoJsonHandler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
-
+        result.StartIndex = request.StartIndex ?? 0;
         return result;
     }
 
@@ -185,59 +183,75 @@ public sealed partial class HonuaWfsClient :
     }
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<WfsFeature> GetFeaturesAsyncEnumerable(
-        GetFeaturesRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<WfsFeature> GetFeaturesAsyncEnumerable(
+        GetFeaturesRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-
-        var startIndex = request.StartIndex ?? 0;
-        var pageCount = 0;
-
-        while (pageCount < MaxAutoPages)
+        if (request.MaxPages.HasValue)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            throw new ArgumentException(
+                "A stream of features cannot report that it stopped early. Use GetFeaturePagesAsync with MaxPages.",
+                nameof(request));
+        }
 
-            var pageRequest = new GetFeaturesRequest
-            {
-                TypeNames = request.TypeNames,
-                Count = request.Count,
-                StartIndex = startIndex,
-                SortBy = request.SortBy,
-                Filter = request.Filter,
-                Bbox = request.Bbox,
-                ResourceId = request.ResourceId,
-                PropertyName = request.PropertyName,
-                SrsName = request.SrsName,
-            };
+        return ReadFeaturesAsync(request, cancellationToken);
+    }
 
-            var page = await GetFeaturesAsync(pageRequest, cancellationToken).ConfigureAwait(false);
-
+    private async IAsyncEnumerable<WfsFeature> ReadFeaturesAsync(
+        GetFeaturesRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var page in GetFeaturePagesAsync(request, cancellationToken).ConfigureAwait(false))
+        {
             foreach (var feature in page.Features)
             {
                 yield return feature;
             }
+        }
+    }
 
-            // Advance by the actual features returned rather than server-reported numberReturned.
-            var returnedCount = page.Features.Count;
-            if (returnedCount == 0)
-            {
-                yield break;
-            }
+    /// <summary>Reads every page of matching features, up to <see cref="GetFeaturesRequest.MaxPages"/>.</summary>
+    public IAsyncEnumerable<WfsFeatureCollection> GetFeaturePagesAsync(
+        GetFeaturesRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return ReadFeaturePagesAsync(request, cancellationToken);
+    }
 
-            startIndex += returnedCount;
-
-            if (page.NumberMatched.HasValue && startIndex >= page.NumberMatched.Value)
-            {
-                yield break;
-            }
-
-            pageCount++;
+    private async IAsyncEnumerable<WfsFeatureCollection> ReadFeaturePagesAsync(
+        GetFeaturesRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        HashSet<string> returnedIds = new(StringComparer.Ordinal);
+        var pages = LinkPager.ReadPagesAsync<WfsFeatureCollection, GetFeaturesRequest>(
+            request with { StartIndex = request.StartIndex ?? 0 }, ReadPageAsync, request.MaxPages, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            yield return page;
         }
 
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use manual paging with GetFeaturesAsync for larger result sets.");
+        async Task<LinkedPage<WfsFeatureCollection, GetFeaturesRequest>> ReadPageAsync(
+            GetFeaturesRequest pageRequest, CancellationToken token)
+        {
+            var page = await GetFeaturesAsync(pageRequest, token).ConfigureAwait(false);
+            EnsureServerAdvanced(page, returnedIds);
+            return new(page, page.Features.Count, NextPageRequest(pageRequest, page));
+        }
+    }
+
+    private static Func<GetFeaturesRequest>? NextPageRequest(GetFeaturesRequest request, WfsFeatureCollection page)
+    {
+        var nextIndex = checked((request.StartIndex ?? 0) + page.Features.Count);
+        var isLast = page.NumberMatched is { } matched ? nextIndex >= matched : page.Features.Count == 0;
+        return isLast ? null : () => request with { StartIndex = nextIndex };
+    }
+
+    private static void EnsureServerAdvanced(WfsFeatureCollection page, HashSet<string> returnedIds)
+    {
+        var newFeatureCount = page.Features.Count(feature => string.IsNullOrWhiteSpace(feature.Id) || returnedIds.Add(feature.Id));
+        if (page.Features.Count > 0 && newFeatureCount == 0)
+        {
+            throw new InvalidOperationException(
+                "The server returned a page that contains only features it already returned, so it ignores STARTINDEX. The result is incomplete.");
+        }
     }
 
     private static string BuildWfsUrl(string requestType, params (string Key, string Value)[] extra)

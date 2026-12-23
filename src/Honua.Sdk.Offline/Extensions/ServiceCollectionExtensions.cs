@@ -41,13 +41,17 @@ public static class HonuaOfflineServiceCollectionExtensions
             Logger = sp.GetService<ILogger<OfflineSyncEngine>>(),
         });
         services.TryAddTransient<OfflineSyncEngine>(sp => new OfflineSyncEngine(
-            sp.GetRequiredService<IHonuaFeatureQueryClient>(),
-            sp.GetRequiredService<IHonuaFeatureEditClient>(),
+            GetClients<IHonuaFeatureQueryClient>(sp),
+            GetClients<IHonuaFeatureEditClient>(sp),
             sp.GetRequiredService<OfflineSyncStores>()));
         services.TryAddTransient<IOfflineSyncRunner>(sp => sp.GetRequiredService<OfflineSyncEngine>());
 
         return services;
     }
+
+    private static IEnumerable<TClient> GetClients<TClient>(IServiceProvider services)
+        where TClient : class
+        => services.GetServices<TClient>().Concat(services.GetKeyedServices<TClient>(KeyedService.AnyKey));
 
     /// <summary>Registers <see cref="ReplicaSyncClient"/>, <see cref="IReplicaSyncClient"/>, and <see cref="IReplicaUpdateClient"/> with Honua auth, telemetry, and resilience handlers.</summary>
     public static IServiceCollection AddHonuaReplicaSync(

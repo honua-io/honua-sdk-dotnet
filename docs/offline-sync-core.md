@@ -20,7 +20,7 @@ The SDK owns:
 - Local feature store, change journal, checkpoint store, conflict store, and
   sync runner interfaces.
 - Bounded pull planning by source, extent, where clause, output fields, page
-  size, maximum feature count, and last sync token.
+  size and maximum feature count.
 - Push, pull, replay, checkpoint, conflict reporting, cancellation, and
   retryable failure handling over `IHonuaFeatureQueryClient` and
   `IHonuaFeatureEditClient`.
@@ -60,7 +60,6 @@ var manifest = new OfflinePackageManifest
             OutFields = ["name", "status"],
             PageSize = 500,
             MaxFeatureCount = 10_000,
-            LastSyncToken = "server-token",
         },
     ],
 };
@@ -72,26 +71,46 @@ Use `Honua.Sdk.Offline` when a process can run the orchestration engine:
 using Honua.Sdk.Offline;
 
 var engine = new OfflineSyncEngine(
-    queryClient,
-    editClient,
-    featureStore,
-    changeJournal,
-    checkpointStore,
-    new OfflineSyncEngineOptions
+    [grpcClient, wfsClient],
+    [grpcClient, wfsClient],
+    new OfflineSyncStores(featureStore, changeJournal, checkpointStore)
     {
-        BatchSize = 50,
-        MaxAttempts = 8,
-        ConflictStrategy = OfflineConflictStrategy.ManualReview,
-    },
-    stateStore,
-    conflictStore);
+        StateStore = stateStore,
+        ConflictStore = conflictStore,
+        Options = new OfflineSyncEngineOptions
+        {
+            BatchSize = 50,
+            MaxAttempts = 8,
+            ConflictStrategy = OfflineConflictStrategy.ManualReview,
+        },
+    });
 
 var result = await engine.SyncAsync(manifest, cancellationToken);
 ```
 
 `SyncAsync` pushes pending local edits first, then pulls remote feature pages.
 Hosts that need finer control can call `PushAsync(packageId)` and
-`PullAsync(manifest)` separately.
+`PullAsync(manifest)` separately. `services.AddHonuaOffline()` builds the engine from
+every feature client registered in the container.
+
+### One package, several protocols
+
+The engine sends each query and edit to the client whose `ProviderName` is the
+protocol of the source, whatever the registration order. A pull takes the protocol
+from `SourceDescriptor.Protocol`. An edit takes it from
+`OfflineChangeJournalEntry.Source.Protocol`; `SourceDescriptor.ToFeatureSource()`
+sets it. When an edit names no protocol, `SyncAsync` uses the protocol of its source
+in the manifest, and `PushAsync` infers it from the identifiers: `CollectionId` means
+OGC API Features, `TypeName` means WFS, and `ServiceId` means gRPC or GeoServices
+REST. When both of those are registered, `PushAsync` cannot choose.
+
+The engine throws `HonuaConfigurationException` before it sends a request when a
+source of the manifest or an unsent edit has no matching client, or more than one.
+Every source in a manifest needs its own `SourceId`.
+
+Edits carry an idempotency key whenever the edit client implements
+`IHonuaIdempotentFeatureEditClient`, as the gRPC client does. Set
+`RequireIdempotentEdits` to refuse clients that do not.
 
 ### Complete push, safe pull
 
@@ -99,9 +118,32 @@ Hosts that need finer control can call `PushAsync(packageId)` and
 once. After 50 transient failures in a row it treats the server as unavailable,
 returns the remaining edits to pending without counting an attempt, and stops.
 
+`PullAsync` reads every feature of a source, or `MaxFeatureCount` features when it
+is set. `PageSize` only sets the size of one request. The engine counts the
+features it receives and reports the source as failed when the server has more,
+returns only features it already returned, or removes features while it is read.
+Run the pull again after such a failure.
+
 `PullAsync` leaves out every row whose feature has an unsent edit, so the local
 value stays until the edit is uploaded, rejected or resolved. Those rows count
 toward `MaxFeatureCount` but not toward `StoredFeatureCount`.
+
+After the last page, `PullAsync` removes every stored feature of the source that
+this pull did not return, because the server deleted it or because it is outside
+the extent, the filter or the first `MaxFeatureCount` features. A feature with an unsent edit stays, and so does a
+feature added locally until its add is uploaded or rejected. A pull that fails
+removes nothing. When an unsent edit of the source has no feature identifier, the
+engine cannot tell which feature to keep, so it removes nothing until that edit
+is sent. Give every local add an `Id` or `ObjectId`.
+
+`IOfflineFeatureStore` carries this, so an implementation must:
+
+- Record `OfflineFeaturePage.RefreshId` on every feature it adds or replaces in
+  `SaveFeaturesAsync`.
+- Return from `ListFeaturesOutsideRefreshAsync` every feature of the source whose
+  recorded refresh identifier is different or missing, including local adds.
+- Delete in `DeleteFeaturesAsync` every feature that matches one of the feature or
+  object identifiers.
 
 `OfflinePushResult.PendingChangeCount` is the number of edits still unsent after
 the push. `OfflineSyncRunResult.Succeeded` is true only when nothing failed and
@@ -124,6 +166,10 @@ wait ends when the earlier edit is uploaded, rejected or resolved.
 - List every edit that has not been uploaded or rejected in `GetUnsentAsync`,
   including claimed edits, edits held for retry and unresolved conflicts. This
   call does not claim anything.
+- Replace the local identifier of an added feature with the one in the edit
+  response, in the feature store and in every later edit, in `MarkUploadedAsync`.
+  The engine does the same for the later edits it has already claimed. It does not
+  change attributes, so keep local identifiers out of `Attributes`.
 - Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
   unchanged in `MarkPendingAsync`.
 - Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host
@@ -142,7 +188,7 @@ never by message text:
 | Conflict (409, 412, or feature edit code 1004) | Follows `ConflictStrategy` | Reported as not retryable |
 | Any other rejection, such as 400, 403 or 404 | Marked failed | Reported as not retryable |
 
-When a success response cannot be read, an add without idempotent edits goes to
+When a success response cannot be read, an add without an idempotency key goes to
 review because the server may already have stored it.
 
 One rejected edit or failed source does not stop the others. When the caller
@@ -203,7 +249,7 @@ The mobile app should map its native store onto the SDK interfaces:
 
 - GeoPackage or SQLite feature cache: `IOfflineFeatureStore`
 - Local edit queue: `IOfflineChangeJournal`
-- Replica/server generation cursors: `IOfflineSyncCheckpointStore`
+- Time and feature count of the last complete pull: `IOfflineSyncCheckpointStore`
 - Sync progress UI or diagnostics: `IOfflineSyncStateStore`
 - Manual review queue: `IOfflineConflictStore`
 

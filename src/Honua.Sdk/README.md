@@ -79,7 +79,10 @@ Enable `UseGeoprocessingProfile` to register the unified `IHonuaFeatureGateway`
 (plus the GeoServices FeatureServer client it needs). The gateway routes each
 operation to a capable provider: attachments resolve over GeoServices even when
 features stream over gRPC, and temporal / `having` queries transparently fall
-back from gRPC to a time/having-capable provider. Every feature query client also
+back from gRPC to a time/having-capable provider. Only clients that match the
+source's identifiers are used. When `FeatureSource.Protocol` is set, every request for
+that source goes to that protocol: a missing client throws `HonuaConfigurationException`
+and a missing capability throws `NotSupportedException`. Every feature query client also
 exposes `QueryCapabilities` (`SupportsTimeFilter`, `SupportsHaving`,
 `SupportsStatistics`, `SupportsGroupBy`) so a tool can pick a provider up front
 instead of relying on routing.

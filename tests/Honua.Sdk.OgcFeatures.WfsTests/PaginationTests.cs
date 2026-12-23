@@ -1,7 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.OgcFeatures.Wfs;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.WfsTests.Fixtures;
 
@@ -236,19 +239,7 @@ public sealed class PaginationTests
     [Fact]
     public async Task AutoPage_Cancellation_StopsIteration()
     {
-        var pageJson = """
-            {
-                "type": "FeatureCollection",
-                "numberMatched": 1000,
-                "numberReturned": 1,
-                "features": [
-                    { "type": "Feature", "id": "1", "geometry": null, "properties": {} }
-                ]
-            }
-            """;
-
-        var client = TestHelpers.CreateClient(_ =>
-            Task.FromResult(TestHelpers.CreateGeoJsonResponse(pageJson)));
+        var client = CreatePagingClient(total: 1000);
 
         using var cts = new CancellationTokenSource();
         var count = 0;
@@ -256,7 +247,7 @@ public sealed class PaginationTests
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
         {
             await foreach (var feature in client.GetFeaturesAsyncEnumerable(
-                new GetFeaturesRequest { TypeNames = "parcels", StartIndex = 0 }, cts.Token))
+                new GetFeaturesRequest { TypeNames = "parcels", StartIndex = 0, Count = 1 }, cts.Token))
             {
                 count++;
                 if (count >= 2)
@@ -270,33 +261,178 @@ public sealed class PaginationTests
     }
 
     [Fact]
-    public async Task AutoPage_MaxPagesExceeded_ThrowsInvalidOperationException()
+    public async Task GetFeaturesAsyncEnumerable_ReadsEveryPageOfALongResult()
     {
-        var pageJson = """
-            {
-                "type": "FeatureCollection",
-                "numberMatched": 10000,
-                "numberReturned": 1,
-                "features": [
-                    { "type": "Feature", "id": "1", "geometry": null, "properties": {} }
-                ]
-            }
-            """;
+        const int total = 150;
+        var requests = 0;
+        var client = CreatePagingClient(total, () => requests++);
 
+        var ids = new List<string?>();
+        await foreach (var feature in client.GetFeaturesAsyncEnumerable(new GetFeaturesRequest { TypeNames = "parcels", Count = 1 }))
+        {
+            ids.Add(feature.Id);
+        }
+
+        Assert.Equal(Enumerable.Range(0, total).Select(index => $"{index}"), ids);
+        Assert.Equal(total, requests);
+    }
+
+    [Fact]
+    public async Task QueryPagesAsync_ReadsEveryPageAndReportsMoreUntilTheLast()
+    {
+        const int total = 150;
+        var client = CreatePagingClient(total);
+
+        var pages = await ReadPagesAsync(client.QueryPagesAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            PageSize = 1,
+        }));
+
+        Assert.Equal(total, pages.Sum(page => page.Features.Count));
+        Assert.All(pages.SkipLast(1), page => Assert.True(page.HasMoreResults));
+        Assert.False(pages[^1].HasMoreResults);
+    }
+
+    [Fact]
+    public async Task QueryPagesAsync_LimitIsTheTotalAcrossPages()
+    {
+        var client = CreatePagingClient(total: 20);
+
+        var pages = await ReadPagesAsync(client.QueryPagesAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            PageSize = 3,
+            Limit = 7,
+        }));
+
+        Assert.Equal([3, 3, 1], pages.Select(page => page.Features.Count));
+        Assert.True(pages[^1].HasMoreResults);
+    }
+
+    [Fact]
+    public async Task GetFeaturePagesAsync_StopsAtMaxPagesAndReportsMore()
+    {
+        var requests = 0;
+        var client = CreatePagingClient(total: 5, () => requests++);
+
+        var pages = await ReadPagesAsync(client.GetFeaturePagesAsync(
+            new GetFeaturesRequest { TypeNames = "parcels", Count = 2, MaxPages = 2 }));
+
+        Assert.Equal(4, pages.Sum(page => page.Features.Count));
+        Assert.True(pages[^1].HasMoreResults);
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public async Task GetFeaturePagesAsync_CompletesWhenMaxPagesIsExactlyEnough()
+    {
+        var client = CreatePagingClient(total: 4);
+
+        var pages = await ReadPagesAsync(client.GetFeaturePagesAsync(
+            new GetFeaturesRequest { TypeNames = "parcels", Count = 2, MaxPages = 2 }));
+
+        Assert.Equal(4, pages.Sum(page => page.Features.Count));
+        Assert.False(pages[^1].HasMoreResults);
+    }
+
+    [Fact]
+    public void GetFeaturesAsyncEnumerable_WithMaxPages_IsRejected()
+    {
+        var client = CreatePagingClient(total: 1);
+
+        Assert.Throws<ArgumentException>(() => client.GetFeaturesAsyncEnumerable(
+            new GetFeaturesRequest { TypeNames = "parcels", MaxPages = 1 }));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"id\": \"\",")]
+    public async Task GetFeaturesAsyncEnumerable_KeepsTwoIdenticalPagesInARow(string idProperty)
+    {
+        var requests = 0;
         var client = TestHelpers.CreateClient(_ =>
-            Task.FromResult(TestHelpers.CreateGeoJsonResponse(pageJson)));
+        {
+            requests++;
+            return Task.FromResult(TestHelpers.CreateGeoJsonResponse($$"""
+                {
+                    "type": "FeatureCollection", "numberMatched": 2, "numberReturned": 1,
+                    "features": [{ "type": "Feature", {{idProperty}} "geometry": null, "properties": { "name": "same" } }]
+                }
+                """));
+        });
 
         var count = 0;
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await foreach (var _ in client.GetFeaturesAsyncEnumerable(new GetFeaturesRequest { TypeNames = "parcels" }))
         {
-            await foreach (var feature in client.GetFeaturesAsyncEnumerable(
-                new GetFeaturesRequest { TypeNames = "parcels", StartIndex = 0 }))
+            count++;
+        }
+
+        Assert.Equal(2, count);
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public async Task GetFeaturesAsyncEnumerable_EmptyPageBeforeTheReportedTotal_Throws()
+    {
+        var requests = 0;
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateGeoJsonResponse(requests++ == 0
+            ? """{ "type": "FeatureCollection", "numberMatched": 3, "features": [{ "type": "Feature", "id": "1", "properties": {} }] }"""
+            : """{ "type": "FeatureCollection", "numberMatched": 3, "features": [] }""")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await foreach (var _ in client.GetFeaturesAsyncEnumerable(new GetFeaturesRequest { TypeNames = "parcels" }))
             {
-                count++;
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(1, "\"unknown\"")]
+    [InlineData(2, "\"unknown\"")]
+    [InlineData(1, "2")]
+    public async Task GetFeaturesAsyncEnumerable_IgnoredStartIndex_Throws(int distinctPageCount, string numberMatched)
+    {
+        var requests = 0;
+        var client = TestHelpers.CreateClient(_ =>
+        {
+            var id = requests++ % distinctPageCount;
+            return Task.FromResult(TestHelpers.CreateGeoJsonResponse(
+                $$"""{ "type": "FeatureCollection", "numberMatched": {{numberMatched}}, "features": [{ "type": "Feature", "id": "{{id}}", "properties": {} }] }"""));
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await foreach (var _ in client.GetFeaturesAsyncEnumerable(new GetFeaturesRequest { TypeNames = "parcels" }))
+            {
             }
         });
 
-        Assert.Equal(100, count);
-        Assert.Contains("safety limit", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(distinctPageCount + 1, requests);
+    }
+
+    private static HonuaWfsClient CreatePagingClient(int total, Action? onRequest = null)
+        => TestHelpers.CreateClient(request =>
+        {
+            onRequest?.Invoke();
+            var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            var start = int.Parse(query["STARTINDEX"] ?? "0", CultureInfo.InvariantCulture);
+            var count = Math.Min(int.Parse(query["COUNT"]!, CultureInfo.InvariantCulture), total - start);
+            var features = string.Join(",", Enumerable.Range(start, count)
+                .Select(index => $$"""{ "type": "Feature", "id": "{{index}}", "geometry": null, "properties": {} }"""));
+            return Task.FromResult(TestHelpers.CreateGeoJsonResponse(
+                $$"""{ "type": "FeatureCollection", "numberMatched": {{total}}, "numberReturned": {{count}}, "features": [{{features}}] }"""));
+        });
+
+    private static async Task<List<TPage>> ReadPagesAsync<TPage>(IAsyncEnumerable<TPage> source)
+    {
+        var pages = new List<TPage>();
+        await foreach (var page in source)
+        {
+            pages.Add(page);
+        }
+
+        return pages;
     }
 }

@@ -103,9 +103,9 @@ public sealed partial class OfflineSyncEngineTests
     {
         var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
         var client = new CountingTimeoutClient();
-        var engine = new OfflineSyncEngine(
-            new FakeQueryClient(), client, new FakeOfflineStore(), journal, new FakeOfflineStore(),
-            new OfflineSyncEngineOptions { MaxAttempts = 3 });
+        var engine = CreateEngine(
+            new FakeQueryClient(), client, new FakeOfflineStore(), journal,
+            options: new OfflineSyncEngineOptions { MaxAttempts = 3 });
 
         for (var run = 0; run < 5; run++)
         {
@@ -141,9 +141,9 @@ public sealed partial class OfflineSyncEngineTests
         var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
         var server = new RecordingFeatureServer();
         server.Reject("op-a", new FeatureEditError { Code = 1006, Message = "Schedule conflicts with the closing date" });
-        var engine = new OfflineSyncEngine(
-            new FakeQueryClient(), server, new FakeOfflineStore(), journal, new FakeOfflineStore(),
-            new OfflineSyncEngineOptions { ConflictStrategy = OfflineConflictStrategy.ServerWins });
+        var engine = CreateEngine(
+            new FakeQueryClient(), server, new FakeOfflineStore(), journal,
+            options: new OfflineSyncEngineOptions { ConflictStrategy = OfflineConflictStrategy.ServerWins });
 
         var result = await engine.PushAsync(PackageId);
 
@@ -160,9 +160,8 @@ public sealed partial class OfflineSyncEngineTests
         var store = new FakeOfflineStore();
         var manifest = CreateManifest();
         manifest = manifest with { Sources = [ForCollection(manifest, "closed"), ForCollection(manifest, "open")] };
-        var engine = new OfflineSyncEngine(
-            new OneFailingCollectionClient("closed", HttpFailure(status)),
-            new FakeEditClient(), store, new FakeChangeJournal(), store);
+        var engine = CreateEngine(
+            new OneFailingCollectionClient("closed", HttpFailure(status)), new FakeEditClient(), store, new FakeChangeJournal());
 
         var result = await engine.PullAsync(manifest);
 
@@ -178,9 +177,8 @@ public sealed partial class OfflineSyncEngineTests
         var store = new FakeOfflineStore();
         var manifest = CreateManifest();
         manifest = manifest with { Sources = [ForCollection(manifest, "slow"), ForCollection(manifest, "open")] };
-        var engine = new OfflineSyncEngine(
-            new OneFailingCollectionClient("slow", new TaskCanceledException("The request timed out.")),
-            new FakeEditClient(), store, new FakeChangeJournal(), store);
+        var engine = CreateEngine(
+            new OneFailingCollectionClient("slow", new TaskCanceledException("The request timed out.")), new FakeEditClient(), store, new FakeChangeJournal());
 
         var result = await engine.PullAsync(manifest);
 
@@ -193,9 +191,8 @@ public sealed partial class OfflineSyncEngineTests
     {
         using var cancellation = new CancellationTokenSource();
         var store = new FakeOfflineStore();
-        var engine = new OfflineSyncEngine(
-            new OneFailingCollectionClient("parks", new OperationCanceledException(), cancellation.Cancel),
-            new FakeEditClient(), store, new FakeChangeJournal(), store);
+        var engine = CreateEngine(
+            new OneFailingCollectionClient("parks", new OperationCanceledException(), cancellation.Cancel), new FakeEditClient(), store, new FakeChangeJournal());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PullAsync(CreateManifest(), cancellation.Token));
     }
@@ -226,7 +223,7 @@ public sealed partial class OfflineSyncEngineTests
     {
         public int Attempts { get; private set; }
 
-        public string ProviderName => "timeout";
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
         public FeatureEditCapabilities EditCapabilities { get; } = new() { SupportsUpdates = true };
 
@@ -240,7 +237,7 @@ public sealed partial class OfflineSyncEngineTests
     private sealed class OneFailingCollectionClient(string collectionId, Exception error, Action? beforeFailure = null)
         : IHonuaFeatureQueryClient
     {
-        public string ProviderName => "one-failing";
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
         public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();

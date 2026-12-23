@@ -26,11 +26,12 @@ public sealed class OfflineTransportPipelineTests
         });
 
         using var provider = services.BuildServiceProvider();
-        var queryClient = provider.GetRequiredService<IHonuaFeatureQueryClient>();
-        var editClient = provider.GetRequiredService<IHonuaFeatureEditClient>();
         var store = new InMemoryOfflineStore();
         var journal = new InMemoryChangeJournal([CreatePendingAddOperation()]);
-        var engine = new OfflineSyncEngine(queryClient, editClient, store, journal, store, stateStore: store);
+        var engine = new OfflineSyncEngine(
+            provider.GetServices<IHonuaFeatureQueryClient>(),
+            provider.GetServices<IHonuaFeatureEditClient>(),
+            new OfflineSyncStores(store, journal, store) { StateStore = store });
 
         var result = await engine.SyncAsync(CreateManifest());
 
@@ -98,6 +99,10 @@ public sealed class OfflineTransportPipelineTests
     {
         public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
+
+        public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+            string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>([]);
 
         public Task DeleteFeaturesAsync(
             string packageId,
