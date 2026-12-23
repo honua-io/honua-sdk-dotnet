@@ -67,12 +67,13 @@ internal sealed record CogSampleType(int Size, CogSampleReader Read, CogSampleWr
 
     private static bool TryParseNumber(string? text, out double value)
     {
-        value = text?.ToUpperInvariant() switch
+        double? infinity = text?.ToUpperInvariant() switch
         {
             "INF" or "+INF" => double.PositiveInfinity,
             "-INF" => double.NegativeInfinity,
-            _ => 0,
+            _ => null,
         };
-        return value != 0 || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        value = infinity ?? 0;
+        return infinity.HasValue || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     }
 }
