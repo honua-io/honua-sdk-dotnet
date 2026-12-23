@@ -23,6 +23,7 @@ internal static class OfflineScenarios
                 new { kind = "respond", status = 503, match = new { method = "POST", path = "(?i)/applyEdits$" } },
                 cancellationToken).ConfigureAwait(false);
             await offline.DrainUntilEmptyAsync(cancellationToken).ConfigureAwait(false);
+            run.Observations["refusedEditCount"] = await run.Traffic.CountFaultsAsync("respond", cancellationToken).ConfigureAwait(false);
             run.Observations["pendingCount"] = offline.Queue.UnsentCount;
             run.Observations["finalStatus"] = await run.Environment.Truth
                 .StatusAsync(Editable, id, cancellationToken).ConfigureAwait(false);
@@ -102,6 +103,7 @@ internal static class OfflineScenarios
             await EditLocallyAsync(offline, ids, edited, cancellationToken).ConfigureAwait(false);
             await run.Traffic.ArmAsync(new { kind = "refuse", times = "until-cleared" }, cancellationToken).ConfigureAwait(false);
             await offline.SynchronizeAsync(cancellationToken).ConfigureAwait(false);
+            run.Observations["refusedConnectionCount"] = await run.Traffic.CountFaultsAsync("refuse", cancellationToken).ConfigureAwait(false);
             await run.Traffic.ClearFaultsAsync(cancellationToken).ConfigureAwait(false);
             await run.Traffic.ArmAsync(new { kind = "respond", status = 401 }, cancellationToken).ConfigureAwait(false);
             var serverRows = await run.Environment.Truth
@@ -110,6 +112,7 @@ internal static class OfflineScenarios
             run.Observations["appliedEditCount"] = serverRows;
             run.Observations["unreportedFailureCount"] = ids.Length - offline.Queue.UnsentCount - serverRows - offline.Queue.Rejected.Count;
             run.Observations["backgroundRunCount"] = 0;
+            run.Observations["unauthorizedReplyCount"] = await run.Traffic.CountFaultsAsync("respond", cancellationToken).ConfigureAwait(false);
             throw new MissingSdkCapabilityException(
                 "The SDK does not synchronize on its own, so nothing is sent until the application calls it.");
         });
