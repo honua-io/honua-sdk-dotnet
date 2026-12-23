@@ -22,9 +22,12 @@ public sealed partial class OfflineSyncEngine
         var run = new OfflinePushRun(_options.BatchSize);
         try
         {
-            while (await PushBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false))
+            bool mayHaveMore;
+            do
             {
+                mayHaveMore = await PushBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
             }
+            while (mayHaveMore);
         }
         finally
         {

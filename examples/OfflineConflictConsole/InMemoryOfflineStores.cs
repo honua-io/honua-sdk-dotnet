@@ -77,6 +77,7 @@ public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncChe
 public sealed class InMemoryChangeJournal : IOfflineChangeJournal
 {
     private readonly List<OfflineChangeJournalEntry> _unsent;
+    private readonly HashSet<string> _claimed = [];
     private readonly HashSet<string> _inConflict = [];
     private readonly Dictionary<string, DateTimeOffset> _heldUntil = [];
 
@@ -114,13 +115,15 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
         string packageId,
         int maxCount,
         CancellationToken cancellationToken = default)
-        => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
-            _unsent
-                .Where(entry => entry.PackageId == packageId && IsReady(entry.OperationId))
-                .Take(maxCount)
-                .ToArray());
+    {
+        var ready = _unsent
+            .Where(entry => entry.PackageId == packageId && IsReady(entry.OperationId))
+            .Take(maxCount)
+            .ToArray();
+        _claimed.UnionWith(ready.Select(entry => entry.OperationId));
+        return Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(ready);
+    }
 
-    /// <inheritdoc />
     public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
         string packageId,
         CancellationToken cancellationToken = default)
@@ -139,6 +142,7 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
     {
         PendingMarks.Add(operationId);
+        _claimed.Remove(operationId);
         _inConflict.Remove(operationId);
         return Task.CompletedTask;
     }
@@ -147,6 +151,7 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
     {
         RetryCheckpoints.Add(checkpoint);
+        _claimed.Remove(checkpoint.OperationId);
         var position = _unsent.FindIndex(entry => entry.OperationId == checkpoint.OperationId);
         _unsent[position] = _unsent[position] with { AttemptCount = checkpoint.AttemptCount };
         if (checkpoint.RetryAfterUtc is { } retryAfter)
@@ -174,7 +179,8 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     }
 
     private bool IsReady(string operationId)
-        => !_inConflict.Contains(operationId) &&
+        => !_claimed.Contains(operationId) &&
+           !_inConflict.Contains(operationId) &&
            (!_heldUntil.TryGetValue(operationId, out var heldUntil) || heldUntil <= DateTimeOffset.UtcNow);
 }
 

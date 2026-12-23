@@ -102,9 +102,13 @@ public sealed partial class OfflineSyncEngine
             || (exception is HonuaException { FailureKind: HonuaFailureKind.Unknown } unclassified && !IsRejection(unclassified));
 
     private static bool IsRejection(HonuaException exception)
-        => exception.HttpStatus is { } status
-            ? status is >= 400 and < 500 and not HttpLocked
-            : exception.FailureReceipt?.ProtocolCode is GrpcFailedPrecondition or GrpcOutOfRange or GrpcUnimplemented;
+        => exception.HttpStatus switch
+        {
+            null => exception.FailureReceipt?.ProtocolCode is GrpcFailedPrecondition or GrpcOutOfRange or GrpcUnimplemented,
+            >= 200 and < 300 => GetEditErrorCode(exception) is not (null or FeatureLockedCode),
+            >= 400 and < 500 and not HttpLocked => true,
+            _ => false,
+        };
 
     private static string FormatException(Exception exception)
         => exception.ToString();

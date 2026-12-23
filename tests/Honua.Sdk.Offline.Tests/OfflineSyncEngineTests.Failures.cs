@@ -49,6 +49,7 @@ public sealed partial class OfflineSyncEngineTests
     [Theory]
     [InlineData(1004, ClaimingChangeJournal.Status.Conflict)]
     [InlineData(1005, ClaimingChangeJournal.Status.Held)]
+    [InlineData(1006, ClaimingChangeJournal.Status.Failed)]
     [InlineData(1009, ClaimingChangeJournal.Status.Held)]
     public async Task PushAsync_ErrorCodeInASuccessStatus_IsClassifiedByCode(int code, object expected)
     {

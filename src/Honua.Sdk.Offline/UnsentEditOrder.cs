@@ -42,18 +42,15 @@ internal sealed class UnsentEditOrder
         }
 
         // The journal can replace a local identifier once the provider has assigned the real one.
-        foreach (var feature in FeatureIdentity.Of(edit))
+        foreach (var feature in FeatureIdentity.Of(edit).Where(tracked.Features.Add))
         {
-            if (tracked.Features.Add(feature))
+            if (!_positionsByFeature.TryGetValue(feature, out var positions))
             {
-                if (!_positionsByFeature.TryGetValue(feature, out var positions))
-                {
-                    positions = [];
-                    _positionsByFeature.Add(feature, positions);
-                }
-
-                positions.Add(tracked.Position);
+                positions = [];
+                _positionsByFeature.Add(feature, positions);
             }
+
+            positions.Add(tracked.Position);
         }
 
         return tracked;
