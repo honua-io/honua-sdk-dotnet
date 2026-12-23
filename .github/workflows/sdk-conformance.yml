@@ -26,10 +26,10 @@ on:
     outputs:
       live:
         description: Result of the live tests.
-        value: ${{ jobs.live.result }}
+        value: ${{ jobs.live.outputs.result }}
       scenarios:
         description: Result of the shared scenarios.
-        value: ${{ jobs.scenarios.result }}
+        value: ${{ jobs.scenarios.outputs.result }}
     inputs:
       tier:
         description: "Scenario tier: pr, nightly or candidate."
@@ -62,6 +62,8 @@ jobs:
     name: Live Reads, Writes and Offline Sync
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      result: ${{ steps.live-tests.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,6 +90,7 @@ jobs:
           server-image: ${{ inputs.server-image }}
 
       - name: Run the live tests
+        id: live-tests
         env:
           SDK_CONFORMANCE_ENVIRONMENT: ${{ steps.environment.outputs.environment-path }}
           SDK_CONFORMANCE_REQUIRED: "true"
@@ -101,6 +104,8 @@ jobs:
     timeout-minutes: 75
     env:
       SDK_CONFORMANCE_RESULTS: ${{ github.workspace }}/artifacts/sdk-conformance/results.json
+    outputs:
+      result: ${{ steps.verification.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,6 +139,7 @@ jobs:
             --configuration Release --no-build --filter "Category!=Live" --logger "console;verbosity=detailed"
 
       - name: Verify the results
+        id: verification
         if: ${{ always() }}
         uses: honua-io/honua-server/.github/actions/sdk-conformance/verify@3db5a41aba1e67a76e60e493b26b2095a81db730
         with:

@@ -14,8 +14,9 @@ internal static class EditDelivery
     public static bool WasNotApplied(Exception exception)
         => exception switch
         {
+            HonuaException { HttpStatus: { } status } answered
+                => IsRefusal(status) || (status < 300 && answered.FailureKind == HonuaFailureKind.Authentication),
             HonuaException { FailureKind: HonuaFailureKind.Authentication } or HonuaException { MachineCode: RequestsArePaused } => true,
-            HonuaException { HttpStatus: { } status } => IsRefusal(status),
             _ => FailedToConnect(exception),
         };
 

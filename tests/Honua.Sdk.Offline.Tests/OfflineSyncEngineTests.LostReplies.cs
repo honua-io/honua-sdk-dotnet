@@ -19,6 +19,7 @@ public sealed partial class OfflineSyncEngineTests
         new HonuaHttpException("The reply was lost.", new HttpRequestException("The connection was reset.")),
         HttpFailure(HttpStatusCode.BadGateway),
         HttpFailure(HttpStatusCode.GatewayTimeout),
+        ClientFailure(HonuaFailureKind.Transport, "circuit_open", HttpStatusCode.BadGateway),
     ];
 
     [Theory]
@@ -49,9 +50,10 @@ public sealed partial class OfflineSyncEngineTests
         ClientFailure(HonuaFailureKind.Authentication, "token_unavailable"),
     ];
 
-    private static HonuaHttpException ClientFailure(HonuaFailureKind kind, string code)
-        => new("The request was not sent.", new HonuaHttpFailure
+    private static HonuaHttpException ClientFailure(HonuaFailureKind kind, string code, HttpStatusCode? status = null)
+        => new("The request failed.", new HonuaHttpFailure
         {
+            StatusCode = status,
             Receipt = new HonuaFailureReceipt { Kind = kind, Code = code, Retryable = true },
         });
 
