@@ -185,7 +185,7 @@ Current typed endpoint coverage is:
 | `Honua.Sdk.Spec` | Spec validation, plan compilation, apply SSE event streaming, apply cancellation, and cached artifact retrieval over `/v1/spec/*`. |
 | `Honua.Sdk.Grpc` | Feature query, streaming feature query, feature edits, and native ProcessService validate/dry-run/submit/get/result/cancel job lifecycle calls. `ExecutePlanAsync` and `ExecutePlanStreamAsync` are proto wrappers that may return `Unimplemented` on current server deployments. |
 | `Honua.Sdk.Processes` | OGC API Processes landing page, conformance, process list/detail, async execution submission, job list/status, dismissal, and document-mode results. |
-| `Honua.Sdk.OgcFeatures` | Landing page, conformance, collections, collection details, queryables, items, item by ID, raw item responses, next-link pagination, create/update/patch/delete edits, OGC API Tiles, OGC API Styles, OGC API Maps (`IHonuaOgcMapsClient`), OData v4 read/CRUD/delta (`IHonuaODataClient`), WMS 1.3.0, WMTS 1.0.0, temporal history, and real-time feature streams. |
+| `Honua.Sdk.OgcFeatures` | Landing page, conformance, collections, collection details, queryables, items, item by ID, raw item responses, next-link pagination, create/replace/patch/delete edits, OGC API Tiles, OGC API Styles, OGC API Maps (`IHonuaOgcMapsClient`), OData v4 read/CRUD/delta (`IHonuaODataClient`), WMS 1.3.0, WMTS 1.0.0, temporal history, and real-time feature streams. |
 | `Honua.Sdk.OgcFeatures.Wfs` | `GetCapabilities`, `DescribeFeatureType`, `GetFeature`, feature count via hits, custom output handlers, auto-pagination, and WFS-T 2.0 transactions (`IHonuaWfsTransactionClient` + `IHonuaFeatureEditClient`). |
 | `Honua.Sdk.GeoServices` | FeatureServer service/layer metadata, query, feature by object ID, count, IDs, extent, statistics, SQL validation, raw query, auto-pagination, layer edit capabilities, and applyEdits/add/update/delete feature edits; plus `/sharing/rest` Portal facade (`info`, `portals/self`, `generateToken`, paged `search`, item/data lookup, and authenticated FeatureServer handle resolution). |
 | `Honua.Sdk.Scenes` | Scene list, scene metadata detail, render endpoint resolution, access envelopes, attribution metadata, and offline scene package manifest parsing/validation. |
@@ -199,9 +199,11 @@ WFS, GeoServices FeatureServer, and OGC API Features. Shared feature edit
 capabilities are available through `IHonuaFeatureEditClient`; gRPC,
 GeoServices FeatureServer, OGC API Features, and WFS (via WFS-T 2.0
 transactions) advertise write support.
-OGC API Features additionally supports shared RFC 7396 JSON Merge Patch edit
-payloads through `FeatureEditRequest.Patches` and native
-`IHonuaOgcFeaturesPatchClient.PatchItemAsync()`.
+A shared update changes only the attributes and geometry it contains, on every
+protocol. OGC API Features receives it as an RFC 7396 JSON Merge Patch; use
+native `IHonuaOgcFeaturesPatchClient.PatchItemAsync()` to send your own patch
+and `IHonuaOgcFeaturesEditClient.ReplaceItemAsync()` to replace a whole feature.
+See [feature edits](feature-edits.md#updates-change-only-what-you-send).
 
 Data-plane geocoding is available through `IHonuaGeocodingClient` and can be
 registered independently of admin options via `services.AddHonuaGeocodingClient(...)`
@@ -215,8 +217,11 @@ connect, reconnect, heartbeat, subscribe, unsubscribe, insert, update, and
 delete envelopes with source IDs, feature IDs, timestamps, geometry, attributes,
 sequence numbers, and sequence tokens. `FeatureStreamEventProcessor` rejects
 duplicate and stale sequence events, and `FeatureStreamEventBuffer` provides
-bounded backpressure behavior. Concrete server transport wiring remains tied to
-`honua-server#339` and `honua-server#692`.
+bounded backpressure behavior. `HonuaFeatureStreamClient` in
+`Honua.Sdk.OgcFeatures` implements the contract over WebSocket. It keeps events
+from the moment a subscription starts, reports events it had to drop, and fails
+the connection when the server goes silent. See
+[change-event streams](printing-static-temporal-h3-streaming.md).
 
 `Honua.Sdk.Abstractions` also exposes the source-oriented facade used for
 cross-provider application code: `SourceDescriptor`, `SourceLocator`,

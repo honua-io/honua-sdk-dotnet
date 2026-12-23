@@ -100,13 +100,13 @@ public enum FeatureStreamBackpressureMode
     /// <summary>Wait for buffer capacity before accepting another event.</summary>
     Wait = 0,
 
-    /// <summary>Reject the incoming event when the buffer is full.</summary>
+    /// <summary>Refuse the incoming event when the buffer is full. A live subscription then fails with the code buffer-overflow.</summary>
     Reject = 1,
 
-    /// <summary>Drop the oldest buffered event and enqueue the incoming event.</summary>
+    /// <summary>Drop the oldest buffered event and enqueue the incoming event. A live subscription reports the count in DroppedEventCount.</summary>
     DropOldest = 2,
 
-    /// <summary>Drop the incoming event when the buffer is full.</summary>
+    /// <summary>Drop the incoming event when the buffer is full. A live subscription reports the count in DroppedEventCount.</summary>
     DropNewest = 3
 }
 
@@ -136,7 +136,7 @@ public sealed record FeatureStreamConnectRequest
     /// <summary>Initial subscriptions to attach when the provider supports subscribe-on-connect.</summary>
     public IReadOnlyList<FeatureStreamSubscribeRequest> Subscriptions { get; init; } = [];
 
-    /// <summary>Requested heartbeat interval.</summary>
+    /// <summary>How long the connection may be quiet before a heartbeat is requested.</summary>
     public TimeSpan? HeartbeatInterval { get; init; }
 
     /// <summary>Requested bounded-buffer behavior.</summary>
@@ -315,6 +315,9 @@ public sealed record FeatureStreamEvent
 
     /// <summary>Provider resume token for reconnect workflows.</summary>
     public string? ResumeToken { get; init; }
+
+    /// <summary>Number of events dropped from a full buffer since the previous event was delivered.</summary>
+    public long DroppedEventCount { get; init; }
 
     /// <summary>Feature attributes/properties as JSON values.</summary>
     public IReadOnlyDictionary<string, JsonElement> Attributes { get; init; } =

@@ -220,27 +220,39 @@ await using var streamClient = new HonuaFeatureStreamClient(new HonuaFeatureStre
     ApiKey = apiKey,
 });
 
-var connection = await streamClient.ConnectAsync(
-    new FeatureStreamConnectRequest
-    {
-        ClientId = "ops-worker-1",
-        Subscriptions =
-        [
-            new FeatureStreamSubscribeRequest
-            {
-                SubscriptionId = "open-parcels",
-                Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
-                Filter = "status = 'open'",
-            },
-        ],
-    },
+var openParcels = new FeatureStreamSubscribeRequest
+{
+    SubscriptionId = "open-parcels",
+    Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
+    Filter = "status = 'open'",
+};
+
+await streamClient.ConnectAsync(
+    new FeatureStreamConnectRequest { ClientId = "ops-worker-1", Subscriptions = [openParcels] },
     cancellationToken);
 
-await foreach (var featureEvent in streamClient.ReadEventsAsync(cancellationToken))
+await foreach (var featureEvent in streamClient.SubscribeAsync(openParcels, cancellationToken))
 {
     Console.WriteLine($"#{featureEvent.SequenceNumber} {featureEvent.Kind} {featureEvent.FeatureId}");
 }
 ```
+
+A subscription passed to `ConnectAsync` or `ReconnectAsync` starts at once. Its events are kept until `SubscribeAsync`
+is called with the same `SubscriptionId`, so read every subscription you pass: with the default `Wait` mode, one that
+nobody reads holds up the others once its buffer is full.
+
+`FeatureStreamBackpressureOptions.Mode` decides what happens when events arrive faster than you read them:
+
+| Mode | When the buffer is full |
+| --- | --- |
+| `Wait` (default) | The connection stops reading until there is room. |
+| `Reject` | The subscription fails with the error code `buffer-overflow` after its buffered events. Resume from the last `ResumeToken`. |
+| `DropOldest`, `DropNewest` | An event is dropped, and the next one you read has the count in `DroppedEventCount`. |
+
+The client asks a quiet server for a heartbeat after half of `HeartbeatTimeout`, or after
+`FeatureStreamConnectRequest.HeartbeatInterval` when that is shorter. A server that sends nothing for
+`HeartbeatTimeout` fails the connection with the error code `heartbeat-timeout`, and subscriptions then reconnect and
+resume as after any lost connection.
 
 Pair `HonuaFeatureStreamClient` with `FeatureStreamEventBuffer` (in `Honua.Sdk.Abstractions`) to
 reject duplicate or stale sequences and persist the latest resume token for `ReconnectAsync`.

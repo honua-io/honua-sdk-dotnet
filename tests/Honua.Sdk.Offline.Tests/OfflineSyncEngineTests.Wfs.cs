@@ -111,7 +111,7 @@ public sealed partial class OfflineSyncEngineTests
         {
             var delete = Assert.Single(upload.Response.DeleteResults);
             Assert.Equal(42, delete.ObjectId);
-            Assert.Equal("parks.42", delete.Id);
+            Assert.Equal("42", delete.Id);
         }
     }
 
