@@ -23,9 +23,9 @@ internal static class LinkPager
             cancellationToken.ThrowIfCancellationRequested();
             var page = await readPage(request, cancellationToken).ConfigureAwait(false);
             rowsRead += page.RowCount;
-            if (page.ServedBy is { } servedBy)
+            if (page.ServedBy is { } servedBy && !servedBy.Equals(request) && !requested.Add(servedBy))
             {
-                requested.Add(servedBy);
+                throw AlreadyRead($"Page {pageNumber} was redirected");
             }
 
             yield return page.Page;
@@ -43,14 +43,18 @@ internal static class LinkPager
                     yield break;
                 }
 
-                throw new InvalidOperationException(page.RowCount == 0
-                    ? $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete."
-                    : $"Page {pageNumber} points to a page that was already read. The result is incomplete.");
+                throw page.RowCount == 0
+                    ? new InvalidOperationException(
+                        $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete.")
+                    : AlreadyRead($"Page {pageNumber} points");
             }
 
             request = next;
         }
     }
+
+    private static InvalidOperationException AlreadyRead(string linkedFrom)
+        => new($"{linkedFrom} to a page that was already read. The result is incomplete.");
 }
 
 internal sealed record LinkedPage<TPage, TRequest>(TPage Page, int RowCount, Func<TRequest>? CreateNextRequest)

@@ -257,7 +257,8 @@ public sealed class GetFeaturesTests
         var client = TestHelpers.CreateClient(req =>
         {
             capturedQuery = req.RequestUri!.Query;
-            return Task.FromResult(TestHelpers.CreateGeoJsonResponse(TwoFeatureResponse));
+            return Task.FromResult(TestHelpers.CreateGeoJsonResponse(
+                TwoFeatureResponse.Replace("\"numberMatched\": 42", "\"numberMatched\": 2", StringComparison.Ordinal)));
         });
         var source = new HonuaSource(
             new SourceDescriptor

@@ -239,19 +239,7 @@ public sealed class PaginationTests
     [Fact]
     public async Task AutoPage_Cancellation_StopsIteration()
     {
-        var pageJson = """
-            {
-                "type": "FeatureCollection",
-                "numberMatched": 1000,
-                "numberReturned": 1,
-                "features": [
-                    { "type": "Feature", "id": "1", "geometry": null, "properties": {} }
-                ]
-            }
-            """;
-
-        var client = TestHelpers.CreateClient(_ =>
-            Task.FromResult(TestHelpers.CreateGeoJsonResponse(pageJson)));
+        var client = CreatePagingClient(total: 1000);
 
         using var cts = new CancellationTokenSource();
         var count = 0;
@@ -259,7 +247,7 @@ public sealed class PaginationTests
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
         {
             await foreach (var feature in client.GetFeaturesAsyncEnumerable(
-                new GetFeaturesRequest { TypeNames = "parcels", StartIndex = 0 }, cts.Token))
+                new GetFeaturesRequest { TypeNames = "parcels", StartIndex = 0, Count = 1 }, cts.Token))
             {
                 count++;
                 if (count >= 2)
@@ -357,17 +345,19 @@ public sealed class PaginationTests
             new GetFeaturesRequest { TypeNames = "parcels", MaxPages = 1 }));
     }
 
-    [Fact]
-    public async Task GetFeaturesAsyncEnumerable_KeepsTwoIdenticalPagesInARow()
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"id\": \"\",")]
+    public async Task GetFeaturesAsyncEnumerable_KeepsTwoIdenticalPagesInARow(string idProperty)
     {
         var requests = 0;
         var client = TestHelpers.CreateClient(_ =>
         {
             requests++;
-            return Task.FromResult(TestHelpers.CreateGeoJsonResponse("""
+            return Task.FromResult(TestHelpers.CreateGeoJsonResponse($$"""
                 {
                     "type": "FeatureCollection", "numberMatched": 2, "numberReturned": 1,
-                    "features": [{ "type": "Feature", "geometry": null, "properties": { "name": "same" } }]
+                    "features": [{ "type": "Feature", {{idProperty}} "geometry": null, "properties": { "name": "same" } }]
                 }
                 """));
         });

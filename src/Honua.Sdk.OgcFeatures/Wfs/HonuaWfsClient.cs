@@ -245,7 +245,7 @@ public sealed partial class HonuaWfsClient :
 
     private static void EnsureServerAdvanced(WfsFeatureCollection page, HashSet<string> returnedIds)
     {
-        var newFeatureCount = page.Features.Count(feature => feature.Id is null || returnedIds.Add(feature.Id));
+        var newFeatureCount = page.Features.Count(feature => string.IsNullOrWhiteSpace(feature.Id) || returnedIds.Add(feature.Id));
         if (page.Features.Count > 0 && newFeatureCount == 0)
         {
             throw new InvalidOperationException(
