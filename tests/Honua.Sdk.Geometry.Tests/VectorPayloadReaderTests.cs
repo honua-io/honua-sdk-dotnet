@@ -193,15 +193,14 @@ public sealed class VectorPayloadReaderTests
     }
 
     [Fact]
-    public Task GmlReader_AuthorityCrsUri_ReadsLatitudeBeforeLongitude()
-        => ExpectedFailure.WaitingOnAsync("#775", "Actual:   21.26699", async () =>
-        {
-            var result = await VectorPayloadReaders.ReadAsync(ToStream(AuthorityOrderedParkGml), VectorPayloadFormat.Gml);
+    public void GmlReader_AuthorityCrsUri_ReadsLatitudeBeforeLongitude()
+    {
+        var result = await VectorPayloadReaders.ReadAsync(ToStream(AuthorityOrderedParkGml), VectorPayloadFormat.Gml);
 
-            var point = Assert.IsType<Point>(Assert.Single(result.Features).Geometry);
-            Assert.Equal(-157.819, point.X, 3);
-            Assert.Equal(21.267, point.Y, 3);
-        });
+        var point = Assert.IsType<Point>(Assert.Single(result.Features).Geometry);
+        Assert.Equal(-157.819, point.X, 3);
+        Assert.Equal(21.267, point.Y, 3);
+    }
 
     [Fact]
     public async Task GmlReader_LeadingZeroAndPlusNumericAttributes_PreservedAsStringsWithoutCrashing()

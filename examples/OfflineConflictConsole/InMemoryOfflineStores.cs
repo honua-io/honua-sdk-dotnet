@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -13,6 +14,8 @@ namespace OfflineConflictConsole;
 /// </summary>
 public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncCheckpointStore, IOfflineSyncStateStore
 {
+    private readonly Dictionary<(string PackageId, string SourceId, string FeatureId), string> _refreshIds = [];
+
     /// <summary>Feature pages stored locally.</summary>
     public List<OfflineFeaturePage> Pages { get; } = [];
 
@@ -26,8 +29,24 @@ public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncChe
     public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default)
     {
         Pages.Add(page);
+        foreach (var feature in page.Result.Features)
+        {
+            _refreshIds[(page.PackageId, page.SourceId, feature.Id!)] = page.RefreshId;
+        }
+
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+        string packageId,
+        string sourceId,
+        string refreshId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>(
+            _refreshIds
+                .Where(entry => entry.Key.PackageId == packageId && entry.Key.SourceId == sourceId && entry.Value != refreshId)
+                .Select(entry => new OfflineFeatureKey { Id = entry.Key.FeatureId })
+                .ToArray());
 
     /// <inheritdoc />
     public Task DeleteFeaturesAsync(
@@ -36,7 +55,14 @@ public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncChe
         IReadOnlyList<string> featureIds,
         IReadOnlyList<long> objectIds,
         CancellationToken cancellationToken = default)
-        => Task.CompletedTask;
+    {
+        foreach (var featureId in featureIds.Concat(objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture))))
+        {
+            _refreshIds.Remove((packageId, sourceId, featureId));
+        }
+
+        return Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public Task<OfflineSyncCheckpoint?> GetCheckpointAsync(
@@ -225,7 +251,7 @@ public sealed class ScriptedQueryClient : IHonuaFeatureQueryClient
     public Queue<FeatureQueryResult> Pages { get; } = new();
 
     /// <inheritdoc />
-    public string ProviderName => "scripted-offline";
+    public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
     /// <inheritdoc />
     public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
@@ -266,7 +292,7 @@ public sealed class ScriptedEditClient : IHonuaFeatureEditClient
     public List<FeatureEditRequest> Requests { get; } = [];
 
     /// <inheritdoc />
-    public string ProviderName => "scripted-offline";
+    public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
     /// <inheritdoc />
     public FeatureEditCapabilities EditCapabilities { get; } = new()

@@ -49,7 +49,7 @@ Statistics and group-by queries are not available over gRPC: `QueryCapabilities.
 and `SupportsGroupBy` report `false`, and the shared `QueryAsync` fails with
 `NotSupportedException` before calling the server. Enable the GeoServices FeatureServer client
 (`UseGeoServices`) for aggregates, or route queries through `IHonuaFeatureGateway`, which sends
-them to a provider that supports them.
+them to a provider that supports them when `FeatureSource.Protocol` is not set.
 
 `Honua.Sdk.Grpc` is **not supported in browser/WASM**; preserve the
 [browser support matrix](browser-wasm-support.md). Browser applications use the

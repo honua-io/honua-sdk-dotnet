@@ -19,7 +19,7 @@ public sealed class OfflineSyncDiTests
             Options = new OfflineSyncEngineOptions { BatchSize = 50 },
         };
 
-        var engine = new OfflineSyncEngine(new StubFeatureClient(), new StubFeatureClient(), stores);
+        var engine = new OfflineSyncEngine([new StubFeatureClient()], [new StubFeatureClient()], stores);
         Assert.NotNull(engine);
     }
 
@@ -65,6 +65,10 @@ public sealed class OfflineSyncDiTests
     private sealed class StubStore : IOfflineFeatureStore, IOfflineChangeJournal, IOfflineSyncCheckpointStore
     {
         public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+            string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>([]);
 
         public Task DeleteFeaturesAsync(string packageId, string sourceId, IReadOnlyList<string> featureIds, IReadOnlyList<long> objectIds, CancellationToken cancellationToken = default) => Task.CompletedTask;
 

@@ -19,18 +19,11 @@ public sealed class WfsFeatureCollection
     /// <summary>Number of features returned in this response page.</summary>
     public int NumberReturned { get; init; }
 
-    /// <summary>
-    /// Indicates whether this single page suggests more results may exist.
-    /// </summary>
-    /// <remarks>
-    /// This is a per-page heuristic: <c>true</c> when features were returned and either
-    /// <see cref="NumberMatched"/> is unknown or exceeds this page's <see cref="NumberReturned"/>.
-    /// It does not track cumulative offset across pages, so manual paging loops should compare
-    /// the running total of fetched features against <see cref="NumberMatched"/> instead of
-    /// relying solely on this property.
-    /// For automatic paging, use <see cref="IHonuaWfsClient.GetFeaturesAsyncEnumerable"/> which
-    /// handles cumulative offset tracking internally.
-    /// </remarks>
-    public bool HasMoreResults => NumberReturned > 0 &&
-        (!NumberMatched.HasValue || NumberMatched.Value > NumberReturned);
+    internal int StartIndex { get; set; }
+
+    /// <summary>Whether features remain after this page. True after a non-empty page when the total is unknown.</summary>
+    public bool HasMoreResults => RowCount > 0 &&
+        (!NumberMatched.HasValue || NumberMatched.Value > (long)StartIndex + RowCount);
+
+    private int RowCount => Features.Count > 0 ? Features.Count : NumberReturned;
 }

@@ -17,11 +17,8 @@ public sealed class FormatCorpusVectorTests
 
     private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
     {
-        ["gml3-ogc-url.gml"] = ("#775", "Actual:   21.26699"),
-        ["gml3-application-members.gml"] = ("#776", "2 features were read as 0."),
         ["gml3-curve.gml"] = ("backlog item NET-056", "returned no geometry"),
         ["gml3-curved-surface.gml"] = ("backlog item NET-056", "The curve runs 29.3 m away from the arc."),
-        ["gml3-nil.gml"] = ("backlog item NET-056", "Null 'name' was read as String"),
         ["curves.fgb"] = ("backlog item NET-056", "returned no geometry"),
         ["custom-crs.parquet"] = ("backlog item NET-054", "CRS custom was read as EPSG:4326"),
         ["undefined-crs.parquet"] = ("backlog item NET-054", "CRS undefined was read as EPSG:4326"),

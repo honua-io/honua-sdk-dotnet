@@ -10,6 +10,9 @@ namespace Honua.Sdk.Abstractions.Features;
 /// </summary>
 public sealed record FeatureSource
 {
+    /// <summary>Protocol that serves this source, from <see cref="FeatureProtocolIds"/>; when <c>null</c>, it is inferred from the other identifiers.</summary>
+    public string? Protocol { get; init; }
+
     /// <summary>Honua service identifier for gRPC and GeoServices FeatureServer providers.</summary>
     public string? ServiceId { get; init; }
 

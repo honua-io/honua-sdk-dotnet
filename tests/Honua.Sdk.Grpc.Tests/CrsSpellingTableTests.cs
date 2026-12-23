@@ -9,40 +9,28 @@ using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Grpc.Tests;
 
-public sealed class CrsSpellingTests
+public sealed class CrsSpellingTableTests
 {
-    private static readonly CrsMisread[] MisreadByFeatureQuery =
-    [
-        new("the text 'EPSG:abc'", "EPSG:abc"),
-        new("the text ''", "EPSG:0"),
-        new("the text '-4326'", "EPSG:-4326"),
-        new("the text 'not-a-crs'", "not-a-crs"),
-        new("the text 'http://www.opengis.net/def/crs/EPSG/0/unknown'", "http://www.opengis.net/def/crs/EPSG/0/unknown"),
-    ];
-
-    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
+    private static readonly Dictionary<string, CrsWireForm> Requests = new()
     {
-        ["gRPC query output CRS"] = MisreadByFeatureQuery,
-        ["gRPC query box CRS"] = MisreadByFeatureQuery,
+        ["gRPC query output CRS"] = CrsWireForm.NumericCode,
+        ["gRPC query box CRS"] = CrsWireForm.NumericCode,
     };
 
-    public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
-        "gRPC query output CRS",
-        "gRPC query box CRS");
+    public static TheoryData<string, string> RequestsAndSpellings() => CrsSpellingTable.ForEach(Requests.Keys);
 
     [Theory]
-    [MemberData(nameof(MethodsAndSpellings))]
-    public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
-        => CrsSpellings.AssertResolvesAsync(
-            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+    [MemberData(nameof(RequestsAndSpellings))]
+    public Task EverySpelling_IsSentAsTheSameCrsOrRefused(string request, string spelling)
+        => CrsSpellingTable.AssertSentAsync(spelling, Requests[request], crs => SendAsync(request, crs));
 
-    private static Task<string?> SendAsync(string method, string crs) => method switch
+    private static Task<string?> SendAsync(string request, string crs) => request switch
     {
         "gRPC query output CRS" => SentCrsAsync(
             new FeatureQueryRequest { Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 }, OutputCrs = crs }, sent => sent.OutSr),
         "gRPC query box CRS" => SentCrsAsync(
             new FeatureQueryRequest { Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 }, Bbox = BoxIn(crs) }, sent => sent.SpatialFilter.SpatialReference),
-        _ => throw new InvalidOperationException($"No request is defined for {method}."),
+        _ => throw new InvalidOperationException($"No request is defined for {request}."),
     };
 
     private static FeatureBoundingBox BoxIn(string crs) => new FeatureBoundingBox { MinX = 1, MinY = 2, MaxX = 3, MaxY = 4, Crs = crs };
@@ -58,13 +46,16 @@ public sealed class CrsSpellingTests
             .Callback<Proto.QueryFeaturesRequest, Metadata, DateTime?, CancellationToken>((message, _, _, _) => sent = message)
             .Throws(new RpcException(new Status(StatusCode.Unavailable, "captured")));
 
-        var failure = await Record.ExceptionAsync(() => new HonuaGrpcClient(service.Object).QueryAsync(request));
-        if (sent is null)
+        try
         {
-            throw failure ?? new InvalidOperationException("No query was sent.");
+            await new HonuaGrpcClient(service.Object).QueryAsync(request);
+        }
+        catch (Exception) when (sent is not null)
+        {
+            // The stub server refuses every request; the test reads only what was sent.
         }
 
-        var reference = select(sent);
+        var reference = select(sent!);
         return reference switch
         {
             null => null,

@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.GeoServices.ImageServer;
@@ -151,8 +152,8 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         {
             ServiceId = serviceId,
             BoundingBox = ToImageServerExtent(request.Extent),
-            BoundingBoxSpatialReference = ParseWkid(request.Extent.Crs),
-            ImageSpatialReference = ParseWkid(request.OutputSpatialReference),
+            BoundingBoxSpatialReference = CrsRequestText.ToWkid(request.Extent.Crs),
+            ImageSpatialReference = CrsRequestText.ToWkid(request.OutputSpatialReference),
             Width = request.Width,
             Height = request.Height,
             Format = MapFormat(request.Format),
@@ -294,12 +295,12 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             YMin = extent.MinY,
             XMax = extent.MaxX,
             YMax = extent.MaxY,
-            SpatialReferenceWkid = ParseWkid(extent.Crs),
+            SpatialReferenceWkid = CrsRequestText.ToWkid(extent.Crs),
         };
 
     private static string BuildEnvelopeGeometry(FeatureBoundingBox extent)
     {
-        var wkid = ParseWkid(extent.Crs);
+        var wkid = CrsRequestText.ToWkid(extent.Crs);
         var sr = wkid is { } w
             ? $",\"spatialReference\":{{\"wkid\":{w.ToString(CultureInfo.InvariantCulture)}}}"
             : string.Empty;
@@ -337,20 +338,6 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         "C128" => RasterPixelType.ComplexDoublePrecision,
         _ => RasterPixelType.Unknown,
     };
-
-    private static int? ParseWkid(string? crs)
-    {
-        if (string.IsNullOrWhiteSpace(crs))
-        {
-            return null;
-        }
-
-        // Accept a bare wkid ("4326") or an EPSG-prefixed form ("EPSG:4326").
-        var token = crs.Contains(':', StringComparison.Ordinal)
-            ? crs[(crs.AsSpan().LastIndexOf(':') + 1)..]
-            : crs;
-        return int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var wkid) ? wkid : null;
-    }
 
     private static string? SelectorToString(JsonElement? selector)
         => selector is { } element && element.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined

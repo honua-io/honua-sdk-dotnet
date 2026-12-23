@@ -37,6 +37,26 @@ All types live in `Honua.Sdk.Geometry`. See the
 | `GrpcGeometryConverter` | Deprecated in `Honua.Sdk.Geometry` (scheduled for removal in 6.0.0); use `Honua.Sdk.Grpc.GrpcGeometryConverter` for NTS / gRPC `Geometry` conversion. |
 | `GeographicBoundingBox` | Validated `(west, south, east, north)` envelope for catalog payloads. |
 
+## CRS names and axis order
+
+Every client reads CRS names through `HonuaSpatialReference.Parse`, which accepts
+`4326`, `EPSG:4326`, `urn:ogc:def:crs:EPSG::4326`,
+`http://www.opengis.net/def/crs/EPSG/0/4326`, `CRS84`, and WKT. Web Mercator
+aliases such as `102100` mean EPSG:3857. A name it cannot read throws an
+exception that repeats the name, and no request is sent.
+
+The form of the name decides the axis order:
+
+- A URN or `/def/crs/` URI follows the authority. For EPSG:4326 and most other
+  geographic CRSs, latitude comes first.
+- A short code, `CRS84`, or WKT puts longitude first. WMS 1.3.0 is the exception:
+  `EPSG:4326` there means latitude first, and `CRS:84` means longitude first.
+
+Geometries that the SDK returns always hold longitude in X and latitude in Y.
+Shared queries (`FeatureQueryRequest`) and raster windows also take longitude
+first, so EPSG:4326 is sent as CRS84 to OGC services. Another latitude-first CRS
+throws `NotSupportedException` there.
+
 ## Planar analysis
 
 `HonuaPlanarGeometryAnalyzer` is the entry point for every planar
@@ -46,10 +66,11 @@ analysis SR to project into before computing, and the transformer to use.
 
 Measurements (`MeasureDistance`, `MeasureLength`, `MeasureArea`, `Buffer`,
 `Simplify`, `FindNearestPoints`, `FindNearestVertex`) require a planar
-coordinate space. If the geometry is in EPSG:4326 and neither
+coordinate space. If the geometry is in a geographic CRS such as EPSG:4326,
+EPSG:4269, or CRS84 (`HonuaSpatialReference.IsGeographic`) and neither
 `AnalysisSpatialReference` nor `AllowGeographicMeasurements` is supplied,
 the analyzer throws `InvalidOperationException`:
-`"Planar measurements on EPSG:4326 coordinates are disabled by default; supply AnalysisSpatialReference for projection or set AllowGeographicMeasurements."`
+`"Planar distances on EPSG:4326 coordinates would be in degrees. Set AnalysisSpatialReference to a projected CRS in metres, such as the UTM zone of the data (for example EPSG:26904), or set AllowGeographicMeasurements to measure in degrees."`
 
 Predicates (`Contains`, `Covers`, `Intersects`, `Overlaps`) and
 non-measurement operations (`GetCentroid`, `GetEnvelope`,
@@ -164,11 +185,11 @@ Geometry projected = transformer.Transform(
   or a server-side analysis endpoint. Use the planar analyzer only when
   the coordinate space is appropriate for the operation.
 - Calling `MeasureDistance`/`MeasureLength`/`MeasureArea`/`Buffer` on a
-  geometry whose SRID resolves to EPSG:4326 without supplying
+  geometry whose SRID resolves to a geographic CRS without supplying
   `AnalysisSpatialReference` throws by design. The error string is quoted
-  above; the fix is either to project (`AnalysisSpatialReference =
-  HonuaSpatialReference.WebMercator` for global work, or a local
-  projection for accuracy) or to set `AllowGeographicMeasurements = true`
+  above; the fix is either to project (a UTM zone or another local
+  projection for accurate distances; `HonuaSpatialReference.WebMercator`
+  stretches them away from the equator) or to set `AllowGeographicMeasurements = true`
   when you actually want degree-based math.
 - `FindNearestPoints` and `FindNearestVertex` throw `ArgumentException`
   (`"Geometry must not be empty."`) on an empty `Geometry`. Filter empties

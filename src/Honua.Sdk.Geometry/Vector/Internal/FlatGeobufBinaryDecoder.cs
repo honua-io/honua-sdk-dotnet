@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using NetTopologySuite.Geometries;
 using NtsGeometry = NetTopologySuite.Geometries.Geometry;
 
@@ -128,18 +129,12 @@ internal static class FlatGeobufBinaryDecoder
 
         if (code > 0)
         {
-            var authority = string.IsNullOrWhiteSpace(org) ? "EPSG" : org;
-            var srid = string.Equals(authority, "EPSG", StringComparison.OrdinalIgnoreCase) ? code : (int?)null;
-            return ($"{authority}:{code}", srid);
+            return AuthorityCrs.Resolve(org, code.ToString(CultureInfo.InvariantCulture));
         }
 
         if (!string.IsNullOrWhiteSpace(org) && !string.IsNullOrWhiteSpace(codeString))
         {
-            var srid = string.Equals(org, "OGC", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(codeString, "CRS84", StringComparison.OrdinalIgnoreCase)
-                    ? 4326
-                    : (int?)null;
-            return ($"{org}:{codeString}", srid);
+            return AuthorityCrs.Resolve(org, codeString);
         }
 
         return (crsTable.ReadString(2), null);

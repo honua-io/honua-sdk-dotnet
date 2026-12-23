@@ -10,7 +10,7 @@ namespace Honua.Sdk.Offline;
 /// </summary>
 public sealed record OfflineSyncEngineOptions
 {
-    /// <summary>Requires stable package and operation identities and a key from the first dispatch of each pending edit.</summary>
+    /// <summary>Fails the push when an edit client does not support idempotency keys, instead of sending its edits without one.</summary>
     public bool RequireIdempotentEdits { get; init; }
 
     /// <summary>Number of local edit operations to claim from the journal at a time; a push run claims batches until none is left to send.</summary>

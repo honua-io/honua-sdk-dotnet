@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
+
 namespace Honua.Sdk.GeoServices.FeatureServer.Models;
 
 /// <summary>
@@ -51,6 +53,13 @@ public sealed record FeatureServerQueryParams
 
     /// <summary>Maximum number of records to return per page.</summary>
     public int? ResultRecordCount { get; init; }
+
+    /// <summary>Number of pages to read at most when paging automatically. When more remain, the last page reports that the transfer limit was exceeded.</summary>
+    public int? MaxPages
+    {
+        get;
+        init => field = PagingArguments.RequirePositive(value, nameof(MaxPages));
+    }
 
     /// <summary>Spatial filter for the query.</summary>
     public FeatureServerSpatialFilter? SpatialFilter { get; init; }

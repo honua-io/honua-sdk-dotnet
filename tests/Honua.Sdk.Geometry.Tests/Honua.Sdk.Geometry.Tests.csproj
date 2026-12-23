@@ -20,10 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\CrsSpellings.cs" Link="Fixtures\CrsSpellings.cs" />
     <Compile Include="..\Shared\ExpectedFailure.cs" Link="Fixtures\ExpectedFailure.cs" />
     <Compile Include="..\Shared\FormatCorpus\CorpusFile.cs" Link="Fixtures\CorpusFile.cs" />
     <None Include="..\Shared\FormatCorpus\files\**" LinkBase="FormatCorpus" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Shared\CrsSpellingTable.cs" Link="Fixtures\CrsSpellingTable.cs" />
+    <Using Include="Honua.Sdk.Testing" />
   </ItemGroup>
 
 </Project>

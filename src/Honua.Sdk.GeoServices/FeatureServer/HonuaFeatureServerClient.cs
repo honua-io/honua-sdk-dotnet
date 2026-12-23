@@ -29,7 +29,6 @@ public sealed partial class HonuaFeatureServerClient :
     IHonuaFeatureAttachmentClient
 {
     private const int PostFallbackThreshold = 2000;
-    private const int MaxAutoPages = 100;
 
     private static readonly FeatureEditCapabilities ProviderEditCapabilities = new()
     {

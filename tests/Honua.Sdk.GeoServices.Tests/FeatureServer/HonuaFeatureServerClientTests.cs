@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -11,7 +12,6 @@ using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
-using Honua.Sdk.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.GeoServices.Tests.FeatureServer;
@@ -1260,6 +1260,7 @@ public class HonuaFeatureServerClientTests
             callCount++;
             var json = """
             {
+                "objectIdFieldName": "ID",
                 "features": [{ "attributes": { "ID": 1 } }, { "attributes": { "ID": 2 } }],
                 "exceededTransferLimit": true
             }
@@ -1281,45 +1282,96 @@ public class HonuaFeatureServerClientTests
     }
 
     [Fact]
-    public Task QueryPagesAsync_OneHundredAndFiftyPages_ReturnsEveryPage()
-        => ExpectedFailure.WaitingOnAsync("#741", "safety limit reached (100 pages)", async () =>
+    public async Task QueryPagesAsync_ReadsEveryPageOfALongResult()
+    {
+        const int total = 150;
+        var client = CreatePagingClient(total);
+
+        var pages = await ReadPagesAsync(client.QueryPagesAsync(new FeatureQueryRequest
         {
-            const int pageCount = 150;
-            var client = TestHelpers.CreateFeatureServerClient(request =>
-            {
-                var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
-                var offset = int.Parse(query["resultOffset"] ?? "0");
-                return Task.FromResult(TestHelpers.CreateRawJsonResponse($$"""
-                    {
-                        "objectIdFieldName": "ID",
-                        "features": [{ "attributes": { "ID": {{offset}} } }],
-                        "exceededTransferLimit": {{(offset < pageCount - 1 ? "true" : "false")}}
-                    }
-                    """));
-            });
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+            PageSize = 1,
+        }));
 
-            var ids = new List<int>();
-            await foreach (var page in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
-            {
-                ids.AddRange(page.Features!.Select(feature => feature.Attributes!["ID"].GetInt32()));
-            }
-
-            Assert.Equal(Enumerable.Range(0, pageCount), ids);
-        });
+        Assert.Equal(Enumerable.Range(0, total).Select(id => $"{id}"), pages.SelectMany(page => page.Features).Select(feature => feature.Id));
+        Assert.False(pages[^1].HasMoreResults);
+    }
 
     [Fact]
-    public Task QueryPagesAsync_EmptyPageWhileMoreRecordsAreReported_Throws()
-        => ExpectedFailure.WaitingOnAsync("#741", "No exception was thrown", async () =>
-        {
-            var calls = 0;
-            var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(
-                ++calls == 1
-                    ? """{ "features": [{ "attributes": { "ID": 1 } }], "exceededTransferLimit": true }"""
-                    : """{ "features": [], "exceededTransferLimit": true }""")));
+    public async Task QueryPagesAsync_LimitIsTheTotalAcrossPages()
+    {
+        var client = CreatePagingClient(total: 20);
 
-            await Assert.ThrowsAnyAsync<Exception>(async () =>
-                await client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }).Take(10).CountAsync());
+        var pages = await ReadPagesAsync(client.QueryPagesAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+            PageSize = 3,
+            Limit = 7,
+        }));
+
+        Assert.Equal([3, 3, 1], pages.Select(page => page.Features.Count));
+        Assert.True(pages[^1].HasMoreResults);
+    }
+
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(4, false)]
+    public async Task QueryPagesAsync_MaxPages_ReportsMoreOnlyWhenRowsRemain(int total, bool hasMore)
+    {
+        var client = CreatePagingClient(total);
+
+        var pages = await ReadPagesAsync(client.QueryPagesAsync(
+            "svc", 0, new FeatureServerQueryParams { ResultRecordCount = 2, MaxPages = 2 }));
+
+        Assert.Equal(2, pages.Count);
+        Assert.Equal(hasMore, pages[^1].ExceededTransferLimit);
+    }
+
+    [Fact]
+    public async Task QueryPagesAsync_PagesCanBeReadAgain()
+    {
+        var pages = CreatePagingClient(total: 3).QueryPagesAsync("svc", 0, new FeatureServerQueryParams { ResultRecordCount = 2 });
+
+        Assert.Equal(2, (await ReadPagesAsync(pages)).Count);
+        Assert.Equal(2, (await ReadPagesAsync(pages)).Count);
+    }
+
+    [Fact]
+    public async Task QueryPagesAsync_EmptyPageWithExceededLimit_Throws()
+    {
+        var callCount = 0;
+        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(++callCount == 1
+            ? """{ "features": [{ "attributes": { "ID": 1 } }], "exceededTransferLimit": true }"""
+            : """{ "features": [], "exceededTransferLimit": true }""")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ReadPagesAsync(client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" })));
+
+        Assert.Equal(2, callCount);
+    }
+
+    private static HonuaFeatureServerClient CreatePagingClient(int total)
+        => TestHelpers.CreateFeatureServerClient(request =>
+        {
+            var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            var offset = int.Parse(query["resultOffset"] ?? "0", CultureInfo.InvariantCulture);
+            var count = Math.Min(int.Parse(query["resultRecordCount"]!, CultureInfo.InvariantCulture), total - offset);
+            var features = string.Join(",", Enumerable.Range(offset, count).Select(id => $$"""{ "attributes": { "ID": {{id}} } }"""));
+            var exceeded = offset + count < total ? "true" : "false";
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(
+                $$"""{ "objectIdFieldName": "ID", "features": [{{features}}], "exceededTransferLimit": {{exceeded}} }"""));
         });
+
+    private static async Task<List<TPage>> ReadPagesAsync<TPage>(IAsyncEnumerable<TPage> source)
+    {
+        var pages = new List<TPage>();
+        await foreach (var page in source)
+        {
+            pages.Add(page);
+        }
+
+        return pages;
+    }
 
     // ── QueryStatisticsAsync ────────────────────────────────────────
 

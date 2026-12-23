@@ -11,32 +11,26 @@ using Xunit;
 
 namespace Honua.Sdk.AI.Tests;
 
-public sealed class CrsSpellingTests
+public sealed class CrsSpellingTableTests
 {
-    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
+    private static readonly Dictionary<string, CrsWireForm> Requests = new()
     {
-        ["Agent query over GeoServices REST"] =
-        [
-            new("refused", "urn:x-ogc:def:crs:EPSG:4326", "http://www.opengis.net/gml/srs/epsg.xml#4326"),
-        ],
-        ["Agent query over the native source"] = CrsSpellings.UnknownNamesSentAsText,
+        ["Agent query over GeoServices REST"] = CrsWireForm.NumericCode,
+        ["Agent query over the native source"] = CrsWireForm.ShortCode,
     };
 
-    public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
-        "Agent query over GeoServices REST",
-        "Agent query over the native source");
+    public static TheoryData<string, string> RequestsAndSpellings() => CrsSpellingTable.ForEach(Requests.Keys);
 
     [Theory]
-    [MemberData(nameof(MethodsAndSpellings))]
-    public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
-        => CrsSpellings.AssertResolvesAsync(
-            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+    [MemberData(nameof(RequestsAndSpellings))]
+    public Task EverySpelling_IsSentAsTheSameCrsOrRefused(string request, string spelling)
+        => CrsSpellingTable.AssertSentAsync(spelling, Requests[request], crs => SendAsync(request, crs));
 
-    private static Task<string?> SendAsync(string method, string crs) => method switch
+    private static Task<string?> SendAsync(string request, string crs) => request switch
     {
         "Agent query over GeoServices REST" => SentToFeatureServerAsync(crs),
         "Agent query over the native source" => SentToSourceAsync(crs),
-        _ => throw new InvalidOperationException($"No request is defined for {method}."),
+        _ => throw new InvalidOperationException($"No request is defined for {request}."),
     };
 
     private static async Task<string?> SentToFeatureServerAsync(string crs)

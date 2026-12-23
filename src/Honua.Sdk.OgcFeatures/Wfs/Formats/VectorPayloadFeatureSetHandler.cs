@@ -25,7 +25,10 @@ public sealed class VectorPayloadFeatureSetHandler : IWfsOutputFormatHandler<Vec
     /// <inheritdoc />
     public string MediaType { get; }
 
+    internal int? StartIndex { get; init; }
+
     /// <inheritdoc />
     public Task<VectorPayloadFeatureSet> ReadAsync(Stream responseStream, CancellationToken cancellationToken = default)
-        => VectorPayloadReaders.ReadAsync(responseStream, Format, cancellationToken: cancellationToken);
+        => VectorPayloadReaders.ReadAsync(
+            responseStream, Format, new VectorPayloadReadOptions { StartIndex = StartIndex }, cancellationToken);
 }

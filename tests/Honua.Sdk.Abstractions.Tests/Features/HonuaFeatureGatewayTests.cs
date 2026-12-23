@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 
 namespace Honua.Sdk.Abstractions.Tests.Features;
@@ -26,7 +27,7 @@ public class HonuaFeatureGatewayTests
         // gRPC is the primary feature transport but exposes no attachment RPCs.
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
         var geoServices = new FakeFeatureClient(
-            "geoservices",
+            "geoservices-featureserver",
             FakeFeatureClient.FullQueryCapabilities,
             attachmentSupported: true);
 
@@ -41,7 +42,7 @@ public class HonuaFeatureGatewayTests
         });
 
         Assert.Single(result);
-        Assert.Equal("geoservices", geoServices.LastAttachmentProvider);
+        Assert.Equal("geoservices-featureserver", geoServices.LastAttachmentProvider);
         Assert.Null(grpc.LastAttachmentProvider);
     }
 
@@ -53,7 +54,7 @@ public class HonuaFeatureGatewayTests
     public async Task AttachmentWrites_WithGrpcPrimary_RouteToCapableProvider(string operation)
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
-        var geoServices = new FakeFeatureClient("geoservices", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var geoServices = new FakeFeatureClient("geoservices-featureserver", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
 
         IHonuaFeatureGateway gateway = new HonuaFeatureGateway(
             new IHonuaFeatureQueryClient[] { grpc },
@@ -91,7 +92,7 @@ public class HonuaFeatureGatewayTests
                 break;
         }
 
-        Assert.Equal("geoservices", geoServices.LastAttachmentProvider);
+        Assert.Equal("geoservices-featureserver", geoServices.LastAttachmentProvider);
         Assert.Null(grpc.LastAttachmentProvider);
     }
 
@@ -117,7 +118,7 @@ public class HonuaFeatureGatewayTests
     public void AttachmentCapabilities_AggregateAcrossProviders()
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
-        var geoServices = new FakeFeatureClient("geoservices", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var geoServices = new FakeFeatureClient("geoservices-featureserver", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
         var gateway = new HonuaFeatureGateway(
             new IHonuaFeatureQueryClient[] { grpc },
             new IHonuaFeatureAttachmentClient[] { grpc, geoServices });
@@ -136,7 +137,7 @@ public class HonuaFeatureGatewayTests
     public async Task Query_PlainRequest_StaysOnPrimaryProvider()
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
-        var geoServices = new FakeFeatureClient("geoservices", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var geoServices = new FakeFeatureClient("geoservices-featureserver", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
         var gateway = new HonuaFeatureGateway(
             new IHonuaFeatureQueryClient[] { grpc, geoServices },
             new IHonuaFeatureAttachmentClient[] { geoServices });
@@ -154,7 +155,7 @@ public class HonuaFeatureGatewayTests
     public async Task Query_WithTimeFilter_RoutesAwayFromGrpcToTimeCapableProvider()
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
-        var geoServices = new FakeFeatureClient("geoservices", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var geoServices = new FakeFeatureClient("geoservices-featureserver", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
         var gateway = new HonuaFeatureGateway(
             new IHonuaFeatureQueryClient[] { grpc, geoServices },
             new IHonuaFeatureAttachmentClient[] { geoServices });
@@ -168,7 +169,7 @@ public class HonuaFeatureGatewayTests
             },
         });
 
-        Assert.Equal("geoservices", geoServices.LastQueryProvider);
+        Assert.Equal("geoservices-featureserver", geoServices.LastQueryProvider);
         Assert.Null(grpc.LastQueryProvider);
     }
 
@@ -176,7 +177,7 @@ public class HonuaFeatureGatewayTests
     public async Task Query_WithHaving_RoutesAwayFromGrpcToHavingCapableProvider()
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
-        var geoServices = new FakeFeatureClient("geoservices", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var geoServices = new FakeFeatureClient("geoservices-featureserver", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
         var gateway = new HonuaFeatureGateway(
             new IHonuaFeatureQueryClient[] { grpc, geoServices },
             new IHonuaFeatureAttachmentClient[] { geoServices });
@@ -188,7 +189,7 @@ public class HonuaFeatureGatewayTests
             Having = "COUNT(*) > 5",
         });
 
-        Assert.Equal("geoservices", geoServices.LastQueryProvider);
+        Assert.Equal("geoservices-featureserver", geoServices.LastQueryProvider);
         Assert.Null(grpc.LastQueryProvider);
     }
 
@@ -196,7 +197,7 @@ public class HonuaFeatureGatewayTests
     public async Task Query_WithStatistics_RoutesAwayFromGrpcToStatisticsCapableProvider()
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
-        var geoServices = new FakeFeatureClient("geoservices", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var geoServices = new FakeFeatureClient("geoservices-featureserver", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
         var gateway = new HonuaFeatureGateway(
             new IHonuaFeatureQueryClient[] { grpc, geoServices },
             new IHonuaFeatureAttachmentClient[] { geoServices });
@@ -207,7 +208,7 @@ public class HonuaFeatureGatewayTests
             OutStatistics = [new FeatureQueryStatistic { OnField = "area", StatisticType = FeatureStatisticType.Sum, OutField = "total" }],
         });
 
-        Assert.Equal("geoservices", geoServices.LastQueryProvider);
+        Assert.Equal("geoservices-featureserver", geoServices.LastQueryProvider);
         Assert.Null(grpc.LastQueryProvider);
     }
 
@@ -257,7 +258,7 @@ public class HonuaFeatureGatewayTests
     public void QueryCapabilities_AggregateAcrossProviders()
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
-        var geoServices = new FakeFeatureClient("geoservices", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var geoServices = new FakeFeatureClient("geoservices-featureserver", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
         var gateway = new HonuaFeatureGateway(
             new IHonuaFeatureQueryClient[] { grpc, geoServices },
             new IHonuaFeatureAttachmentClient[] { geoServices });
@@ -282,6 +283,63 @@ public class HonuaFeatureGatewayTests
         Assert.False(bare.QueryCapabilities.SupportsStatistics);
         Assert.False(bare.QueryCapabilities.SupportsGroupBy);
         Assert.NotNull(bare.QueryCapabilities.UnsupportedReason);
+    }
+
+    [Theory]
+    [InlineData("grpc", null, "wfs")]
+    [InlineData("wfs", null, "wfs")]
+    [InlineData("grpc", "wfs-2.0", "wfs")]
+    [InlineData("wfs", "grpc", "grpc")]
+    public async Task Request_IsSentToTheProtocolOfItsSource(string registeredFirst, string? protocol, string expected)
+    {
+        var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var wfs = new FakeFeatureClient("wfs", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        FakeFeatureClient[] clients = registeredFirst == "grpc" ? [grpc, wfs] : [wfs, grpc];
+        var gateway = new HonuaFeatureGateway(clients, clients);
+        var source = new FeatureSource { Protocol = protocol, TypeName = "city:parks" };
+
+        await gateway.QueryAsync(new FeatureQueryRequest { Source = source });
+        await gateway.ListAttachmentsAsync(new FeatureAttachmentListRequest { Source = source, ObjectId = 1 });
+
+        var (used, unused) = expected == "grpc" ? (grpc, wfs) : (wfs, grpc);
+        Assert.Equal((expected, expected), (used.LastQueryProvider, used.LastAttachmentProvider));
+        Assert.Equal((null, null), (unused.LastQueryProvider, unused.LastAttachmentProvider));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task Request_NoClientForTheProtocolOfItsSource_ThrowsBeforeSending(int attachmentClientCount)
+    {
+        var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var attachmentClients = Enumerable.Repeat(grpc, attachmentClientCount);
+        var gateway = new HonuaFeatureGateway([grpc], attachmentClients);
+        var source = new FeatureSource { Protocol = FeatureProtocolIds.Wfs, TypeName = "city:parks" };
+
+        await Assert.ThrowsAsync<HonuaConfigurationException>(
+            () => gateway.QueryAsync(new FeatureQueryRequest { Source = source }));
+        await Assert.ThrowsAsync<HonuaConfigurationException>(
+            () => gateway.ListAttachmentsAsync(new FeatureAttachmentListRequest { Source = source, ObjectId = 1 }));
+
+        Assert.Null(grpc.LastQueryProvider);
+        Assert.Null(grpc.LastAttachmentProvider);
+    }
+
+    [Fact]
+    public async Task Query_NamedProtocolLacksTheFacet_IsNotSentToAnotherProtocol()
+    {
+        var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
+        var geoServices = new FakeFeatureClient(
+            "geoservices-featureserver", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var gateway = new HonuaFeatureGateway([grpc, geoServices], [geoServices]);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => gateway.QueryAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { Protocol = FeatureProtocolIds.Grpc, ServiceId = "svc", LayerId = 0 },
+            GroupBy = ["zone"],
+        }));
+
+        Assert.Null(geoServices.LastQueryProvider);
     }
 
     private sealed class BareQueryClient : IHonuaFeatureQueryClient
