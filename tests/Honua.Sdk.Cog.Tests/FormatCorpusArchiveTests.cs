@@ -62,7 +62,7 @@ public sealed class FormatCorpusArchiveTests
     [InlineData("v2-blosc.zarr", "[70451458, 64, 64, 80, ")]
     public Task Zarr_StoreWithAnUnknownCodec_IsRefused(string name, string compressedBytesReadAsValues)
         => ExpectedFailure.WaitingOnAsync(
-            "backlog item NET-055", compressedBytesReadAsValues, () => AssertReadsRecordedChunkAsync(CorpusFile.Get(name)));
+            "#808", compressedBytesReadAsValues, () => AssertReadsRecordedChunkAsync(CorpusFile.Get(name)));
 
     private static async Task AssertReadsRecordedChunkAsync(CorpusFile store)
     {
