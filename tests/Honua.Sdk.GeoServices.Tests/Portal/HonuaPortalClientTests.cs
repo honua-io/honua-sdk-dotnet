@@ -88,7 +88,8 @@ public sealed class HonuaPortalClientTests
             client.GenerateTokenAsync(new PortalGenerateTokenRequest { Username = "alice", Password = "secret" }));
 
         Assert.Null(failure.ResponseBody);
-        Assert.DoesNotContain("tok-123", failure.ToString(), StringComparison.Ordinal);
+        Assert.Null(failure.InnerException);
+        Assert.Equal("The Portal generateToken response is not readable.", failure.Message);
     }
 
     [Fact]

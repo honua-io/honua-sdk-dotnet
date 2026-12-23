@@ -45,11 +45,8 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
 
     internal static PortalTokenCredential ParseTokenCredential(string body)
     {
-        var wire = Json.Interpret(
-            body: null, // The body may hold the token.
-            "Portal generateToken response",
-            () => JsonSerializer.Deserialize(body, PortalJsonContext.Default.GenerateTokenWireResponse));
-        if (string.IsNullOrEmpty(wire.Token))
+        var wire = ReadTokenResponse(body);
+        if (string.IsNullOrEmpty(wire?.Token))
         {
             throw Json.Invalid("Portal generateToken response did not include a non-empty token.");
         }
@@ -65,6 +62,19 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
             Expires = wire.Expires.Value,
             Ssl = wire.Ssl ?? true,
         };
+    }
+
+    // The body and the parser's message can repeat a token, so neither leaves this method.
+    private static GenerateTokenWireResponse? ReadTokenResponse(string body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(body, PortalJsonContext.Default.GenerateTokenWireResponse);
+        }
+        catch (JsonException)
+        {
+            throw Json.Invalid("The Portal generateToken response is not readable.");
+        }
     }
 
     private static void EnsurePortalSuccess(HttpResponseMessage response, string body)

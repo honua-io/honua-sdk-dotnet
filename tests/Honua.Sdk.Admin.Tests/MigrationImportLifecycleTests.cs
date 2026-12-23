@@ -266,6 +266,7 @@ public sealed class MigrationImportLifecycleTests
             timeout: TimeSpan.FromMilliseconds(50)));
 
         Assert.Equal(HonuaFailureKind.Timeout, error.FailureKind);
+        Assert.True(error.WriteMayHaveCommitted);
     }
 
     [Fact]

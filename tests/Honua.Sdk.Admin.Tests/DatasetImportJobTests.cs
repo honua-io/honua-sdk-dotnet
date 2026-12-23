@@ -225,6 +225,7 @@ public sealed class DatasetImportJobTests
             new DatasetJobPollOptions { PollInterval = TimeSpan.FromMilliseconds(5), Timeout = TimeSpan.FromMilliseconds(40) }));
 
         Assert.Equal(HonuaFailureKind.Timeout, error.FailureKind);
+        Assert.True(error.WriteMayHaveCommitted);
     }
 
     private static Task<HttpResponseMessage> RouteImportJobRequest(HttpRequestMessage request)
