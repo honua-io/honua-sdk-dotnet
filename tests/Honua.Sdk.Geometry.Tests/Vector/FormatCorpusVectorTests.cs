@@ -18,7 +18,7 @@ public sealed class FormatCorpusVectorTests
     private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
     {
         ["gml3-ogc-url.gml"] = ("#775", "Actual:   21.26699"),
-        ["gml3-application-members.gml"] = ("#776", "Actual:   0"),
+        ["gml3-application-members.gml"] = ("#776", "2 features were read as 0."),
         ["gml3-curve.gml"] = ("backlog item NET-056", "returned no geometry"),
         ["gml3-curved-surface.gml"] = ("backlog item NET-056", "The curve runs 29.3 m away from the arc."),
         ["gml3-nil.gml"] = ("backlog item NET-056", "Null 'name' was read as String"),
@@ -51,7 +51,7 @@ public sealed class FormatCorpusVectorTests
         }
 
         var expected = file.Expected.GetProperty("features").EnumerateArray().ToList();
-        Assert.Equal(expected.Count, actual.Features.Count);
+        Assert.True(expected.Count == actual.Features.Count, $"{expected.Count} features were read as {actual.Features.Count}.");
         foreach (var (feature, recorded) in actual.Features.Zip(expected))
         {
             AssertGeometry(recorded.GetProperty("wkt").GetString()!, feature.Geometry);

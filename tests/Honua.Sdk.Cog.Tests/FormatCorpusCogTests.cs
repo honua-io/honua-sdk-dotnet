@@ -22,7 +22,7 @@ public sealed class FormatCorpusCogTests
     private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
     {
         ["custom-crs.tif"] = ("#778", "CRS custom was read as EPSG:4269"),
-        ["mask.tif"] = ("#778", "Actual:   2"),
+        ["mask.tif"] = ("#778", "1 resolution levels were read as 2."),
         ["pixel-is-point.tif"] = ("#778", "[600005, 2397435, 602565, 2399995]"),
     };
 
@@ -65,7 +65,7 @@ public sealed class FormatCorpusCogTests
 
     [Fact]
     public Task RasterClient_ExtentInAnotherCrs_IsConvertedOrRefused()
-        => ExpectedFailure.WaitingOnAsync("#779", "Sample 0 was read as 0", async () =>
+        => ExpectedFailure.WaitingOnAsync("#779", "Sample 0 was read as 0 instead of 66.", async () =>
         {
             var file = CorpusFile.Get("deflate.tif");
             var recorded = file.Expected.GetProperty("windowInDegrees");
@@ -99,7 +99,8 @@ public sealed class FormatCorpusCogTests
 
         AssertCrs(file.Crs, metadata.Srid);
         AssertBounds(file, metadata.Bounds!);
-        Assert.Equal(1 + file.Expected.GetProperty("overviews").GetInt32(), metadata.Overviews.Count);
+        var levels = 1 + file.Expected.GetProperty("overviews").GetInt32();
+        Assert.True(levels == metadata.Overviews.Count, $"{levels} resolution levels were read as {metadata.Overviews.Count}.");
 
         CogWindowData window;
         try

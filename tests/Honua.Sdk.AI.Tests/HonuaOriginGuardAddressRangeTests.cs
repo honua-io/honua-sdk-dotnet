@@ -29,6 +29,8 @@ public sealed class HonuaOriginGuardAddressRangeTests
     [InlineData("::/128")]
     [InlineData("::1/128")]
     [InlineData("::ffff:0:0/96")]
+    [InlineData("::/96")]
+    [InlineData("::ffff:0:0:0/96")]
     [InlineData("64:ff9b::/96")]
     [InlineData("64:ff9b:1::/48")]
     [InlineData("100::/64")]
