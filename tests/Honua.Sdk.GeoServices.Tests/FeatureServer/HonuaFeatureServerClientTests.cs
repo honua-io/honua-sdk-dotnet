@@ -1282,7 +1282,7 @@ public class HonuaFeatureServerClientTests
 
     [Fact]
     public Task QueryPagesAsync_OneHundredAndFiftyPages_ReturnsEveryPage()
-        => ExpectedFailure.WaitingOnAsync("#741", "safety limit", async () =>
+        => ExpectedFailure.WaitingOnAsync("#741", "safety limit reached (100 pages)", async () =>
         {
             const int pageCount = 150;
             var client = TestHelpers.CreateFeatureServerClient(request =>
@@ -1319,7 +1319,7 @@ public class HonuaFeatureServerClientTests
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
             {
-                await foreach (var _ in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
+                await foreach (var _ in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }).Take(10))
                 {
                 }
             });

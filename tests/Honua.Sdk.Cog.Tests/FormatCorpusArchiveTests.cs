@@ -14,7 +14,9 @@ public sealed class FormatCorpusArchiveTests
 {
     private static readonly Uri ArchiveUri = new("https://assets.example.com/places.pmtiles");
 
-    public static TheoryData<string> ReadableZarrStores() => ["v3-gzip.zarr", "v2-zlib.zarr"];
+    private static readonly string[] ReadableZarrStores = ["v3-gzip.zarr", "v2-zlib.zarr"];
+
+    public static TheoryData<string> ReadableStores() => [.. ReadableZarrStores];
 
     [Theory]
     [InlineData("original.pmtiles")]
@@ -52,7 +54,7 @@ public sealed class FormatCorpusArchiveTests
         });
 
     [Theory]
-    [MemberData(nameof(ReadableZarrStores))]
+    [MemberData(nameof(ReadableStores))]
     public Task Zarr_StoreWrittenByAnotherTool_ReturnsTheRecordedChunk(string name)
         => AssertReadsRecordedChunkAsync(CorpusFile.Get(name));
 
@@ -75,7 +77,7 @@ public sealed class FormatCorpusArchiveTests
         {
             actual = await client.ReadChunkAsync(arrayUri, new ZarrChunkRequest { ChunkCoordinates = chunk });
         }
-        catch (NotSupportedException)
+        catch (NotSupportedException) when (!ReadableZarrStores.Contains(store.Name))
         {
             return;
         }

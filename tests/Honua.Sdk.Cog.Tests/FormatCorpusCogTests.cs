@@ -112,11 +112,12 @@ public sealed class FormatCorpusCogTests
             return;
         }
 
-        var valid = file.Expected.GetProperty("window").GetProperty("valid").EnumerateArray().Select(item => item.GetBoolean());
+        var valid = file.Expected.GetProperty("window").GetProperty("valid").EnumerateArray().Select(item => item.GetBoolean()).ToArray();
         var bandCount = file.Expected.GetProperty("window").GetProperty("bands").GetArrayLength();
         var expected = Enumerable.Range(0, bandCount).SelectMany(band => ValidOnly(RecordedBand(file, band)));
         var samples = MemoryMarshal.Cast<byte, short>(window.RawSamples.Span).ToArray();
-        Assert.Equal(expected, samples.Chunk(samples.Length / bandCount).SelectMany(ValidOnly));
+        Assert.Equal(bandCount * valid.Length, samples.Length);
+        Assert.Equal(expected, samples.Chunk(valid.Length).SelectMany(ValidOnly));
 
         IEnumerable<short> ValidOnly(short[] band) => band.Zip(valid).Where(pair => pair.Second).Select(pair => pair.First);
     }

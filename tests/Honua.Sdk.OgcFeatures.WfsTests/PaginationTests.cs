@@ -272,7 +272,7 @@ public sealed class PaginationTests
 
     [Fact]
     public Task AutoPage_OneHundredAndFiftyPages_YieldsEveryFeature()
-        => ExpectedFailure.WaitingOnAsync("#741", "safety limit", async () =>
+        => ExpectedFailure.WaitingOnAsync("#741", "safety limit reached (100 pages)", async () =>
         {
             const int pageCount = 150;
             var nextId = 0;
