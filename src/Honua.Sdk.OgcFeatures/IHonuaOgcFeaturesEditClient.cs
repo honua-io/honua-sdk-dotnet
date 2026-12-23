@@ -6,7 +6,7 @@ using Honua.Sdk.OgcFeatures.Models;
 namespace Honua.Sdk.OgcFeatures;
 
 /// <summary>
-/// Client interface for OGC API Features create, update, and delete operations.
+/// Client interface for OGC API Features create, replace, and delete operations.
 /// </summary>
 public interface IHonuaOgcFeaturesEditClient
 {
@@ -16,9 +16,9 @@ public interface IHonuaOgcFeaturesEditClient
     Task<OgcFeature> CreateItemAsync(string collectionId, OgcFeature feature, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Updates or replaces a feature in a collection with the OGC API Features item endpoint.
+    /// Replaces a whole feature in a collection. Properties and geometry that the new feature leaves out are erased.
     /// </summary>
-    Task<OgcFeature> UpdateItemAsync(string collectionId, string featureId, OgcFeature feature, CancellationToken cancellationToken = default);
+    Task<OgcFeature> ReplaceItemAsync(string collectionId, string featureId, OgcFeature feature, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Deletes a feature from a collection with the OGC API Features item endpoint.

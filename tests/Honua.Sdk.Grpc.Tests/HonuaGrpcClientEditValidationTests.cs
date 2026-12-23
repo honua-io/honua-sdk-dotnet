@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Moq;
 using Proto = Geospatial.V1;
@@ -9,6 +10,18 @@ namespace Honua.Sdk.Grpc.Tests;
 
 public sealed class HonuaGrpcClientEditValidationTests
 {
+    [Fact]
+    public async Task ApplyEditsAsync_UpdateClearingTheGeometry_ThrowsInsteadOfKeepingIt()
+    {
+        var client = new HonuaGrpcClient(new Mock<Proto.FeatureService.FeatureServiceClient>().Object);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { ServiceId = "parks", LayerId = 0 },
+            Updates = [new FeatureEditFeature { ObjectId = 1, Geometry = JsonElement.Parse("null") }],
+        }));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("replay-key")]

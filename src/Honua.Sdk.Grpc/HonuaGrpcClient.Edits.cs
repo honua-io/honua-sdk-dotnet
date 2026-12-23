@@ -48,11 +48,6 @@ public sealed partial class HonuaGrpcClient
         ArgumentNullException.ThrowIfNull(request);
         request.ThrowIfValidateOnly("gRPC shared edits");
 
-        if (request.Patches.Count > 0)
-        {
-            throw new NotSupportedException("gRPC shared edits do not support JSON Merge Patch operations.");
-        }
-
         if (string.IsNullOrWhiteSpace(request.Source.ServiceId))
         {
             throw new ArgumentException("A service ID is required for gRPC feature edits.", nameof(request));
@@ -84,6 +79,11 @@ public sealed partial class HonuaGrpcClient
     private static Models.Feature ToGrpcUpdateFeature(FeatureEditFeature feature)
     {
         ArgumentNullException.ThrowIfNull(feature);
+        if (feature.Geometry is { ValueKind: JsonValueKind.Null })
+        {
+            throw new NotSupportedException("gRPC feature updates cannot clear a geometry.");
+        }
+
         return ToGrpcEditFeature(feature, RequireObjectId(feature));
     }
 
@@ -140,7 +140,7 @@ public sealed partial class HonuaGrpcClient
 
     private static IReadOnlyDictionary<string, object?>? ToGrpcGeometry(JsonElement? geometry)
     {
-        if (!geometry.HasValue)
+        if (geometry is null or { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined })
         {
             return null;
         }

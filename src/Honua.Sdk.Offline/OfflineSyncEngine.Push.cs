@@ -156,12 +156,6 @@ public sealed partial class OfflineSyncEngine
             return UploadEvaluation.Fatal(requestResult.FailureReason);
         }
 
-        var isPatch = operation.OperationKind == OfflineEditOperationKind.Patch;
-        if (isPatch && !_editClient.EditCapabilities.SupportsPatches)
-        {
-            return UploadEvaluation.Fatal("provider does not support merge patches");
-        }
-
         return await SendEditAsync(operation, requestResult.Request, cancellationToken).ConfigureAwait(false);
     }
 
@@ -198,7 +192,7 @@ public sealed partial class OfflineSyncEngine
         }
         catch (ArgumentException ex)
         {
-            return request.Adds.Count == 0 && ex.ParamName is "request" or "feature" or "patch"
+            return request.Adds.Count == 0 && ex.ParamName is "request" or "feature"
                 ? UploadEvaluation.Fatal(ex.Message)
                 : IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
@@ -260,13 +254,12 @@ public sealed partial class OfflineSyncEngine
 
     private static bool HasUnknownCommit(FeatureEditResponse response)
         => IsCommitUnknown(response.Error) ||
-           response.AddResults.Concat(response.UpdateResults).Concat(response.DeleteResults).Concat(response.PatchResults)
+           response.AddResults.Concat(response.UpdateResults).Concat(response.DeleteResults)
                .Any(result => IsCommitUnknown(result.Error));
 
     private static bool ReceiptsMatch(FeatureEditRequest request, FeatureEditResponse response)
         => response.AddResults.Count == request.Adds.Count &&
            response.UpdateResults.Count == request.Updates.Count &&
-           response.PatchResults.Count == request.Patches.Count &&
            DeleteReceiptsMatch(request, response.DeleteResults);
 
     private static bool DeleteReceiptsMatch(FeatureEditRequest request, IReadOnlyList<FeatureEditResult> deletes)
@@ -310,15 +303,10 @@ public sealed partial class OfflineSyncEngine
                 new EditRequestBuildResult(request with { Adds = [operation.Feature] }),
             OfflineEditOperationKind.Update when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Updates = [operation.Feature] }),
-            OfflineEditOperationKind.Patch when operation.Patch is { } patch &&
-                (!string.IsNullOrWhiteSpace(patch.Id) || patch.ObjectId.HasValue) &&
-                patch.Patch.ValueKind != JsonValueKind.Undefined =>
-                new EditRequestBuildResult(request with { Patches = [patch] }),
             OfflineEditOperationKind.Delete when operation.DeleteIds.Count > 0 || operation.DeleteObjectIds.Count > 0 =>
                 new EditRequestBuildResult(request with { DeleteIds = operation.DeleteIds, DeleteObjectIds = operation.DeleteObjectIds }),
             OfflineEditOperationKind.Add => new EditRequestBuildResult("add operation requires a feature payload"),
             OfflineEditOperationKind.Update => new EditRequestBuildResult("update operation requires a feature payload"),
-            OfflineEditOperationKind.Patch => new EditRequestBuildResult("patch operation requires a feature identifier and merge document"),
             OfflineEditOperationKind.Delete => new EditRequestBuildResult("delete operation requires feature identifiers"),
             _ => new EditRequestBuildResult("unsupported offline operation kind"),
         };

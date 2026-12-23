@@ -149,6 +149,7 @@ public sealed partial class OfflineSyncEngineTests
         {
             { "object ID", numeric, laterDelete with { DeleteObjectIds = [7, 42] } },
             { "numeric string", numeric, laterDelete with { DeleteIds = ["42"] } },
+            { "WFS resource ID with a namespace prefix", numeric, laterDelete with { DeleteIds = ["city.parks.42"] } },
             { "WFS resource ID", numeric, laterDelete with { DeleteIds = ["parks.42"] } },
             { "string ID", new FeatureEditFeature { Id = "park-a" }, laterDelete with { DeleteIds = ["park-a"] } },
         };

@@ -541,7 +541,7 @@ public class HonuaOgcFeaturesClientTests
     }
 
     [Fact]
-    public async Task UpdateItemAsync_PutsGeoJsonFeature()
+    public async Task ReplaceItemAsync_PutsGeoJsonFeature()
     {
         string? capturedBody = null;
         var client = TestHelpers.CreateOgcFeaturesClient(async req =>
@@ -559,7 +559,7 @@ public class HonuaOgcFeaturesClientTests
             """);
         });
 
-        var result = await client.UpdateItemAsync(
+        var result = await client.ReplaceItemAsync(
             "buildings",
             "building-7",
             new OgcFeature
@@ -628,22 +628,19 @@ public class HonuaOgcFeaturesClientTests
     public async Task ApplyEditsAsync_SharedAbstraction_AppliesSequentialEdits()
     {
         var call = 0;
-        string? capturedPatchBody = null;
-        string? capturedPatchMediaType = null;
-        var client = TestHelpers.CreateOgcFeaturesClient(async req =>
+        var client = TestHelpers.CreateOgcFeaturesClient(_ =>
         {
             call++;
-            return call switch
+            return Task.FromResult(call switch
             {
                 1 => TestHelpers.CreateRawJsonResponse(
                     """{ "type": "Feature", "id": "created-1", "properties": {} }""",
                     HttpStatusCode.Created),
                 2 => TestHelpers.CreateRawJsonResponse(
                     """{ "type": "Feature", "id": "updated-1", "properties": {} }"""),
-                3 => await CapturePatchAsync(req),
-                4 => new HttpResponseMessage(HttpStatusCode.NoContent),
+                3 => new HttpResponseMessage(HttpStatusCode.NoContent),
                 _ => throw new InvalidOperationException("Unexpected edit request.")
-            };
+            });
         });
 
         var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
@@ -670,20 +667,6 @@ public class HonuaOgcFeaturesClientTests
                     }
                 }
             ],
-            Patches =
-            [
-                new FeatureEditPatch
-                {
-                    Id = "patched-1",
-                    Patch = JsonSerializer.SerializeToElement(new
-                    {
-                        properties = new
-                        {
-                            status = "open"
-                        }
-                    })
-                }
-            ],
             DeleteIds = ["deleted-1"],
             RollbackOnFailure = false
         });
@@ -692,19 +675,7 @@ public class HonuaOgcFeaturesClientTests
         Assert.True(response.Succeeded);
         Assert.Equal("created-1", Assert.Single(response.AddResults).Id);
         Assert.Equal("updated-1", Assert.Single(response.UpdateResults).Id);
-        Assert.Equal("patched-1", Assert.Single(response.PatchResults).Id);
-        Assert.Equal("application/merge-patch+json", capturedPatchMediaType);
-        Assert.Contains("\"status\"", capturedPatchBody);
         Assert.Equal("deleted-1", Assert.Single(response.DeleteResults).Id);
-
-        async Task<HttpResponseMessage> CapturePatchAsync(HttpRequestMessage req)
-        {
-            Assert.Equal(HttpMethod.Patch, req.Method);
-            capturedPatchMediaType = req.Content?.Headers.ContentType?.MediaType;
-            capturedPatchBody = await req.Content!.ReadAsStringAsync();
-            return TestHelpers.CreateRawJsonResponse(
-                """{ "type": "Feature", "id": "patched-1", "properties": {} }""");
-        }
     }
 
     [Fact]
@@ -744,7 +715,7 @@ public class HonuaOgcFeaturesClientTests
     }
 
     [Fact]
-    public async Task ApplyEditsAsync_SharedAbstraction_MapsMalformedPatchResponseToEditResults()
+    public async Task ApplyEditsAsync_SharedAbstraction_MapsMalformedUpdateResponseToEditResults()
     {
         var client = TestHelpers.CreateOgcFeaturesClient(req =>
         {
@@ -756,20 +727,20 @@ public class HonuaOgcFeaturesClientTests
         var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
         {
             Source = new FeatureSource { CollectionId = "buildings" },
-            Patches =
+            Updates =
             [
-                new FeatureEditPatch
+                new FeatureEditFeature
                 {
-                    Id = "patched-1",
-                    Patch = JsonSerializer.SerializeToElement(new { properties = new { name = "Patched" } })
+                    Id = "updated-1",
+                    Attributes = new Dictionary<string, JsonElement> { ["name"] = JsonSerializer.SerializeToElement("Updated") }
                 }
             ]
         });
 
-        var result = Assert.Single(response.PatchResults);
+        var result = Assert.Single(response.UpdateResults);
         Assert.False(response.Succeeded);
         Assert.False(result.Succeeded);
-        Assert.Equal("patched-1", result.Id);
+        Assert.Equal("updated-1", result.Id);
         Assert.Equal((int)HttpStatusCode.OK, result.Error?.Code);
         Assert.Contains("deserialize patched", result.Error?.Message);
     }

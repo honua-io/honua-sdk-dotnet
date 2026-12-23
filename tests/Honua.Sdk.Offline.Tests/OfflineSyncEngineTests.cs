@@ -84,7 +84,7 @@ public sealed partial class OfflineSyncEngineTests
 
     [Theory]
     [InlineData(OfflineEditOperationKind.Add)]
-    [InlineData(OfflineEditOperationKind.Patch)]
+    [InlineData(OfflineEditOperationKind.Update)]
     public async Task PushAsync_ReusesKeyAfterRestartAndRequiresAnEditReceipt(OfflineEditOperationKind kind)
     {
         var journal = new FakeChangeJournal([CreateOperation(kind)]);
@@ -505,11 +505,6 @@ public sealed partial class OfflineSyncEngineTests
             Source = new FeatureSource { CollectionId = "parks" },
             OperationKind = kind,
             Feature = kind is OfflineEditOperationKind.Add or OfflineEditOperationKind.Update ? CreateEditFeature() : null,
-            Patch = kind == OfflineEditOperationKind.Patch ? new FeatureEditPatch
-            {
-                Id = "park-42",
-                Patch = JsonSerializer.SerializeToElement(new { properties = new { name = (string?)null } }),
-            } : null,
             DeleteObjectIds = kind == OfflineEditOperationKind.Delete ? [42] : [],
         };
 
@@ -588,7 +583,6 @@ public sealed partial class OfflineSyncEngineTests
             SupportsAdds = true,
             SupportsUpdates = true,
             SupportsDeletes = true,
-            SupportsPatches = true,
             SupportsRollbackOnFailure = true,
         };
 
@@ -631,9 +625,9 @@ public sealed partial class OfflineSyncEngineTests
             {
                 1 => throw new TimeoutException("Reply lost"),
                 2 => Task.FromResult(new FeatureEditResponse()),
-                _ when request.Patches.Count == 1 => Task.FromResult(new FeatureEditResponse
+                _ when request.Updates.Count == 1 => Task.FromResult(new FeatureEditResponse
                 {
-                    PatchResults = [new FeatureEditResult { Succeeded = true, Id = request.Patches[0].Id }],
+                    UpdateResults = [new FeatureEditResult { Succeeded = true, ObjectId = request.Updates[0].ObjectId }],
                 }),
                 _ => Task.FromResult(new FeatureEditResponse
                 {

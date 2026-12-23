@@ -16,7 +16,6 @@ public sealed partial class HonuaFeatureServerClient
     {
         ArgumentNullException.ThrowIfNull(request);
         request.ThrowIfValidateOnly("GeoServices FeatureServer edits");
-        EnsureNoPatchEdits(request);
         var (serviceId, layerId) = GetEditSource(request);
         var objectIdField = await ResolveObjectIdFieldAsync(serviceId, layerId, request, cancellationToken).ConfigureAwait(false);
         var response = await ApplyEditsAsync(
@@ -69,14 +68,6 @@ public sealed partial class HonuaFeatureServerClient
 
         _objectIdFieldCache.TryAdd(key, layer.ObjectIdField);
         return layer.ObjectIdField;
-    }
-
-    private static void EnsureNoPatchEdits(FeatureEditRequest request)
-    {
-        if (request.Patches.Count > 0)
-        {
-            throw new NotSupportedException("GeoServices FeatureServer shared edits do not support JSON Merge Patch operations.");
-        }
     }
 
     private static FeatureServerEditRequest BuildFeatureServerEditRequest(

@@ -15,8 +15,6 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
         [
             edit.Feature?.Id,
             FormatObjectId(edit.Feature?.ObjectId),
-            edit.Patch?.Id,
-            FormatObjectId(edit.Patch?.ObjectId),
             .. edit.DeleteIds,
             .. edit.DeleteObjectIds.Select(id => FormatObjectId(id)),
         ];
@@ -42,7 +40,7 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
             .Select(id => new FeatureIdentity(sourceId, NormalizeObjectId(RemoveTypePrefix(id!, typeName))))
             .ToHashSet();
 
-    // WFS resource identifiers are "<local type name>.<object ID>".
+    // WFS resource identifiers are "<namespace prefix>.<type>.<object ID>", or "<type>.<object ID>" on some servers.
     private static string RemoveTypePrefix(string id, string? typeName)
     {
         if (string.IsNullOrEmpty(typeName))
@@ -50,8 +48,9 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
             return id;
         }
 
-        var prefix = typeName.Split(':')[^1] + ".";
-        return id.StartsWith(prefix, StringComparison.Ordinal) ? id[prefix.Length..] : id;
+        string[] prefixes = [$"{typeName.Replace(':', '.')}.", $"{typeName.Split(':')[^1]}."];
+        var prefix = prefixes.FirstOrDefault(candidate => id.StartsWith(candidate, StringComparison.Ordinal));
+        return prefix is null ? id : id[prefix.Length..];
     }
 
     private static string? FormatObjectId(long? objectId) => objectId?.ToString(CultureInfo.InvariantCulture);

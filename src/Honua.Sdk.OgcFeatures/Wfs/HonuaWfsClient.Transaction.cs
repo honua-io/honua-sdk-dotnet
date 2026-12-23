@@ -172,11 +172,6 @@ public sealed partial class HonuaWfsClient
     private static void ValidateSharedEditRequest(FeatureEditRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Patches.Count > 0)
-        {
-            throw new NotSupportedException("WFS-T transactions do not support partial JSON Merge Patch operations.");
-        }
-
         request.ThrowIfValidateOnly("WFS-T transactions");
 
         if (string.IsNullOrWhiteSpace(request.Source.TypeName))
@@ -263,8 +258,11 @@ public sealed partial class HonuaWfsClient
 
         if (objectId.HasValue)
         {
-            var (_, localType) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
-            return string.Format(CultureInfo.InvariantCulture, "{0}.{1}", localType, objectId.Value);
+            // The server names a feature "<namespace prefix>.<type>.<object ID>" and also accepts the bare object ID.
+            var (prefix, localType) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
+            return prefix is null
+                ? objectId.Value.ToString(CultureInfo.InvariantCulture)
+                : string.Create(CultureInfo.InvariantCulture, $"{prefix}.{localType}.{objectId.Value}");
         }
 
         throw new ArgumentException("WFS-T updates and deletes require a feature Id or ObjectId.");

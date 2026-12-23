@@ -55,6 +55,21 @@ duplicate operation handles and explicit unknown commit states set
 `FeatureEditError.CommitUnknown`. Check server state before resending an
 insert that may have committed.
 
+## Updates Change Only What You Send
+
+An entry in `FeatureEditRequest.Updates` changes the attributes it lists, and the geometry when it has one. Everything
+else on the feature stays as it is. The rule is the same over gRPC, GeoServices REST, OGC API Features and WFS.
+
+- An attribute that is not in `Attributes` keeps its value. An attribute set to JSON null is cleared.
+- `Geometry` left unset keeps the geometry. `Geometry` set to JSON null clears it. gRPC has no way to clear a geometry,
+  so that update raises `NotSupportedException` before the call.
+- OGC API Features receives an RFC 7396 JSON Merge Patch. When an attribute value is itself a JSON object, the server
+  merges it into the stored object: members you leave out stay, and members set to null are removed. The other
+  protocols store the object exactly as sent. Arrays are always stored as sent.
+
+The shared types have no operation that replaces a whole feature. To replace one, and erase whatever the new version
+leaves out, call `IHonuaOgcFeaturesEditClient.ReplaceItemAsync()` on the native OGC API Features client.
+
 ## Current Provider Support
 
 | Provider | Shared edit support | Native edit support |
@@ -62,7 +77,7 @@ insert that may have committed.
 | gRPC | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaGrpcClient.ApplyEditsAsync()` |
 | GeoServices FeatureServer | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaFeatureServerEditClient.ApplyEditsAsync()` plus add/update/delete convenience methods |
 | WFS | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaWfsTransactionClient.TransactionAsync()` |
-| OGC API Features | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaOgcFeaturesEditClient.CreateItemAsync()`/`UpdateItemAsync()`/`DeleteItemAsync()` and `IHonuaOgcFeaturesPatchClient.PatchItemAsync()` |
+| OGC API Features | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaOgcFeaturesEditClient.CreateItemAsync()`/`ReplaceItemAsync()`/`DeleteItemAsync()` and `IHonuaOgcFeaturesPatchClient.PatchItemAsync()` |
 | Admin | Not applicable | Admin has control-plane mutations, not data-plane feature edits |
 
 Select from `IEnumerable<IHonuaFeatureEditClient>` and inspect
@@ -175,11 +190,9 @@ The OGC API Features shared adapter maps:
 - `FeatureEditRequest.Source.CollectionId` to
   `/ogc/features/collections/{collectionId}/items`.
 - `Adds` to `POST` GeoJSON feature payloads.
-- `Updates` to `PUT` GeoJSON feature payloads at
-  `/items/{featureId}` using `FeatureEditFeature.Id` or `ObjectId`.
-- `Patches` to `PATCH /items/{featureId}` with
-  `application/merge-patch+json` RFC 7396 JSON Merge Patch payloads using
-  `FeatureEditPatch.Id` or `ObjectId`.
+- `Updates` to `PATCH /items/{featureId}` with
+  `application/merge-patch+json` RFC 7396 JSON Merge Patch payloads, using
+  `FeatureEditFeature.Id` or `ObjectId`.
 - `DeleteIds` and numeric `DeleteObjectIds` to `DELETE /items/{featureId}`.
 - OGC problem details and HTTP errors to shared `FeatureEditResult.Error`
   values.

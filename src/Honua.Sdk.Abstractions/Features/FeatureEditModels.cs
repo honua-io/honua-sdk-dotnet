@@ -16,9 +16,6 @@ public sealed record FeatureEditCapabilities
     /// <summary>Whether the provider supports updating features.</summary>
     public bool SupportsUpdates { get; init; }
 
-    /// <summary>Whether the provider supports partial feature patch operations.</summary>
-    public bool SupportsPatches { get; init; }
-
     /// <summary>Whether the provider supports deleting features.</summary>
     public bool SupportsDeletes { get; init; }
 
@@ -48,7 +45,7 @@ public sealed record FeatureEditCapabilities
 }
 
 /// <summary>
-/// Provider-neutral edit request for add, update, patch, and delete operations.
+/// Provider-neutral edit request for add, update, and delete operations.
 /// </summary>
 public sealed record FeatureEditRequest
 {
@@ -58,11 +55,8 @@ public sealed record FeatureEditRequest
     /// <summary>Features to add.</summary>
     public IReadOnlyList<FeatureEditFeature> Adds { get; init; } = [];
 
-    /// <summary>Features to update. Providers that use object IDs require each update to include an ID.</summary>
+    /// <summary>Features to update, each with an ID. An update changes only the attributes it lists, and the geometry only when it has one.</summary>
     public IReadOnlyList<FeatureEditFeature> Updates { get; init; } = [];
-
-    /// <summary>Features to patch with provider-native partial update payloads.</summary>
-    public IReadOnlyList<FeatureEditPatch> Patches { get; init; } = [];
 
     /// <summary>String feature identifiers to delete.</summary>
     public IReadOnlyList<string> DeleteIds { get; init; } = [];
@@ -102,27 +96,12 @@ public sealed record FeatureEditFeature
     /// <summary>Provider object identifier, when available.</summary>
     public long? ObjectId { get; init; }
 
-    /// <summary>Feature attributes/properties as JSON values.</summary>
+    /// <summary>Feature attributes/properties as JSON values. In an update, a JSON null clears the attribute and an attribute left out keeps its value.</summary>
     public IReadOnlyDictionary<string, JsonElement> Attributes { get; init; } =
         new Dictionary<string, JsonElement>();
 
-    /// <summary>Feature geometry as a provider-native JSON object, when supplied.</summary>
+    /// <summary>Feature geometry as a provider-native JSON object. In an update, a JSON null clears the geometry and a missing value keeps it.</summary>
     public JsonElement? Geometry { get; init; }
-}
-
-/// <summary>
-/// Provider-neutral partial feature edit payload.
-/// </summary>
-public sealed record FeatureEditPatch
-{
-    /// <summary>Provider feature identifier, when available.</summary>
-    public string? Id { get; init; }
-
-    /// <summary>Provider object identifier, when available.</summary>
-    public long? ObjectId { get; init; }
-
-    /// <summary>Provider-native partial edit payload. OGC API Features uses RFC 7396 JSON Merge Patch.</summary>
-    public required JsonElement Patch { get; init; }
 }
 
 /// <summary>
@@ -139,9 +118,6 @@ public sealed record FeatureEditResponse
     /// <summary>Results for update operations.</summary>
     public IReadOnlyList<FeatureEditResult> UpdateResults { get; init; } = [];
 
-    /// <summary>Results for patch operations.</summary>
-    public IReadOnlyList<FeatureEditResult> PatchResults { get; init; } = [];
-
     /// <summary>Results for delete operations.</summary>
     public IReadOnlyList<FeatureEditResult> DeleteResults { get; init; } = [];
 
@@ -157,7 +133,6 @@ public sealed record FeatureEditResponse
         ValidationResults.All(result => !result.BlocksApply) &&
         AddResults.All(result => result.Succeeded) &&
         UpdateResults.All(result => result.Succeeded) &&
-        PatchResults.All(result => result.Succeeded) &&
         DeleteResults.All(result => result.Succeeded);
 }
 

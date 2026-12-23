@@ -182,9 +182,11 @@ WFS, GeoServices FeatureServer, and OGC API Features. Shared feature edit
 capabilities are available through `IHonuaFeatureEditClient`; gRPC,
 GeoServices FeatureServer, OGC API Features, and WFS (via WFS-T 2.0
 transactions) advertise write support.
-OGC API Features additionally supports shared RFC 7396 JSON Merge Patch edit
-payloads through `FeatureEditRequest.Patches` and native
-`IHonuaOgcFeaturesPatchClient.PatchItemAsync()`.
+A shared update changes only the attributes and geometry it contains, on every
+protocol. OGC API Features receives it as an RFC 7396 JSON Merge Patch; use
+native `IHonuaOgcFeaturesPatchClient.PatchItemAsync()` to send your own patch
+and `IHonuaOgcFeaturesEditClient.ReplaceItemAsync()` to replace a whole feature.
+See [feature edits](feature-edits.md#updates-change-only-what-you-send).
 
 Data-plane geocoding is available through `IHonuaGeocodingClient` and can be
 registered independently of admin options via `services.AddHonuaGeocodingClient(...)`
