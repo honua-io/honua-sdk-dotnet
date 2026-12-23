@@ -1,6 +1,7 @@
 using System.Numerics;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
+using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
 using Honua.Sdk.SharedScenarios.Tests.Suite;
@@ -11,6 +12,8 @@ namespace Honua.Sdk.SharedScenarios.Tests.Scenarios;
 /// <summary>Values and shapes: large numbers, nulls, multipart polygons, coordinate systems and file sources.</summary>
 internal static class ValueScenarios
 {
+    private const string CombinedOrder = "amount ASC, objectid DESC";
+
     public static async Task KeepLargeNumbersAsync(ScenarioRun run, CancellationToken cancellationToken)
     {
         var maximum = run.Environment.Expected("layers.edge.maxInt64").GetString()!;
@@ -24,11 +27,10 @@ internal static class ValueScenarios
         }).ConfigureAwait(false);
         await run.StepAsync("select", async () =>
         {
-            // The SDK's file reader takes no filter, so the caller selects from the rows it returned.
-            var matches = IsFile(run)
-                ? rows.Where(row => BigValue(row) == BigInteger.Parse(maximum, CultureInfo.InvariantCulture)).ToArray()
-                : await ReadEdgeAsync(
-                    run, run.Reader.Equal("big_value", long.Parse(maximum, CultureInfo.InvariantCulture)), cancellationToken).ConfigureAwait(false);
+            var condition = IsFile(run)
+                ? $"big_value = {maximum}"
+                : run.Reader.Equal("big_value", long.Parse(maximum, CultureInfo.InvariantCulture));
+            var matches = await ReadEdgeAsync(run, condition, cancellationToken).ConfigureAwait(false);
             run.Observations["matchCount"] = matches.Count;
             run.Observations["matchedId"] = Rows.IdOf(matches[0]).ToString(CultureInfo.InvariantCulture);
             run.Observations["matchedValue"] = BigValue(matches[0]).ToString(CultureInfo.InvariantCulture);
@@ -73,31 +75,45 @@ internal static class ValueScenarios
     public static Task HonourCombinedQueryAsync(ScenarioRun run, CancellationToken cancellationToken)
         => run.StepAsync("read", async () =>
         {
-            if (IsFile(run))
-            {
-                var rows = await ReadFileAsync(run, ConformanceLayers.Points900, cancellationToken).ConfigureAwait(false);
-                throw new MissingSdkCapabilityException(
-                    $"The SDK read all {rows.Count} rows of the file, but its file readers take no filter, bounds, time range or order.");
-            }
-
-            JsonElement Expected(string name) => run.Environment.Expected($"queries.combined.{name}");
-            var query = new SourceQuery
-            {
-                Where = Expected("where").GetString(),
-                Bbox = QueryScenarios.Box(Expected("bbox")),
-                TimeFilter = new FeatureTimeFilter
-                {
-                    Start = Expected("timeFrom").GetDateTimeOffset(),
-                    End = Expected("timeTo").GetDateTimeOffset()
-                },
-                OrderBy = "amount ASC, objectid DESC"
-            };
-            var ids = Rows.Of(await run.Reader
-                .CollectAsync(ConformanceLayers.Points50K, query, cancellationToken)
-                .ConfigureAwait(false)).Ids;
+            var ids = Rows.Of(IsFile(run)
+                ? new FeatureQueryResult { Features = await ReadCombinedFileAsync(run, cancellationToken).ConfigureAwait(false) }
+                : await ReadCombinedLayerAsync(run, cancellationToken).ConfigureAwait(false)).Ids;
             run.Observations["rowCount"] = ids.Count;
             run.Observations["orderedIdsSha256"] = IdHash.OfText(ids.Select(id => id.ToString(CultureInfo.InvariantCulture)));
         });
+
+    private static Task<FeatureQueryResult> ReadCombinedLayerAsync(ScenarioRun run, CancellationToken cancellationToken)
+    {
+        JsonElement Expected(string name) => run.Environment.Expected($"queries.combined.{name}");
+        var query = new SourceQuery
+        {
+            Where = Expected("where").GetString(),
+            Bbox = QueryScenarios.Box(Expected("bbox")),
+            TimeFilter = new FeatureTimeFilter
+            {
+                Start = Expected("timeFrom").GetDateTimeOffset(),
+                End = Expected("timeTo").GetDateTimeOffset()
+            },
+            OrderBy = CombinedOrder
+        };
+        return run.Reader.CollectAsync(ConformanceLayers.Points50K, query, cancellationToken);
+    }
+
+    private static Task<IReadOnlyList<FeatureRecord>> ReadCombinedFileAsync(ScenarioRun run, CancellationToken cancellationToken)
+    {
+        JsonElement Expected(string name) => run.Environment.Expected($"queries.combinedInFile.{name}");
+        var box = QueryScenarios.Box(Expected("bbox"));
+        var query = new VectorPayloadQuery
+        {
+            Where = Expected("where").GetString(),
+            Bounds = new Envelope(box.MinX, box.MaxX, box.MinY, box.MaxY),
+            TimeField = "observed_at",
+            TimeFrom = Expected("timeFrom").GetDateTimeOffset(),
+            TimeTo = Expected("timeTo").GetDateTimeOffset(),
+            OrderBy = CombinedOrder
+        };
+        return ReadFileAsync(run, ConformanceLayers.Points900, query, cancellationToken);
+    }
 
     private static async Task<IReadOnlyList<FeatureRecord>> ReadEdgeAsync(
         ScenarioRun run, string? where, CancellationToken cancellationToken)
@@ -108,15 +124,23 @@ internal static class ValueScenarios
             return (await run.Reader.CollectAsync(ConformanceLayers.Edge, query, cancellationToken).ConfigureAwait(false)).Features;
         }
 
-        return await ReadFileAsync(run, ConformanceLayers.Edge, cancellationToken).ConfigureAwait(false);
+        return await ReadFileAsync(run, ConformanceLayers.Edge, new VectorPayloadQuery { Where = where }, cancellationToken)
+            .ConfigureAwait(false);
     }
 
-    private static async Task<IReadOnlyList<FeatureRecord>> ReadFileAsync(ScenarioRun run, int layer, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<FeatureRecord>> ReadFileAsync(
+        ScenarioRun run, int layer, VectorPayloadQuery query, CancellationToken cancellationToken)
     {
-        var format = run.Case.Transport == "flatgeobuf" ? VectorPayloadFormat.FlatGeobuf : VectorPayloadFormat.GeoParquet;
-        var export = await run.Clients.FeatureServer
-            .QueryVectorAsync(
-                ConformanceLayers.Service, layer, new FeatureServerQueryParams { OutFields = "*" }, format, cancellationToken)
+        var (format, exportFormat) = run.Case.Transport == "flatgeobuf"
+            ? (VectorPayloadFormat.FlatGeobuf, FeatureServerFormat.FlatGeobuf)
+            : (VectorPayloadFormat.GeoParquet, FeatureServerFormat.Parquet);
+        var file = await run.Clients.FeatureServer
+            .QueryStreamAsync(
+                ConformanceLayers.Service, layer, new FeatureServerQueryParams { OutFields = "*", Format = exportFormat }, cancellationToken)
+            .ConfigureAwait(false);
+        await using var _ = file.ConfigureAwait(false);
+        var export = await VectorPayloadReaders
+            .ReadAsync(file, format, new VectorPayloadReadOptions { Query = query }, cancellationToken)
             .ConfigureAwait(false);
         return export.Features.Select(feature => new FeatureRecord
         {

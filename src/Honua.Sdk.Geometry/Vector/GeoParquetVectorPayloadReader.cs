@@ -67,7 +67,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
             NumberReturned = features.Count,
             Extent = primaryColumnMeta?.BoundingBox,
             Crs = primaryColumnMeta?.Crs,
-        };
+        }.ApplyQuery(options?.Query, new FileColumns(schemaByName.Keys.Where(name => name != primaryColumnName)));
     }
 
     private static void DecodeRowGroup(

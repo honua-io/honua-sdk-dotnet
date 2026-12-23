@@ -21,7 +21,12 @@ internal static partial class ParquetThriftFooterParser
     internal const int PageTypeDataPageV2 = 3;
     internal const int EncodingPlain = 0;
     internal const int EncodingPlainDictionary = 2;
+    internal const int EncodingRle = 3;
+    internal const int EncodingDeltaBinaryPacked = 5;
+    internal const int EncodingDeltaLengthByteArray = 6;
+    internal const int EncodingDeltaByteArray = 7;
     internal const int EncodingRleDictionary = 8;
+    internal const int EncodingByteStreamSplit = 9;
 
     private static ReadOnlySpan<byte> ParquetMagic => "PAR1"u8;
 

@@ -131,22 +131,56 @@ internal static class ParquetPageDecoder
             return [];
         }
 
-        if (input.Header.Encoding == ParquetThriftFooterParser.EncodingPlain)
+        return input.Header.Encoding switch
         {
-            return ReadPlainValues(data, input.Context, count);
+            ParquetThriftFooterParser.EncodingPlain => ReadPlainValues(data, input.Context, count),
+            ParquetThriftFooterParser.EncodingRleDictionary or ParquetThriftFooterParser.EncodingPlainDictionary =>
+                ReadDictionaryIndices(
+                    data,
+                    count,
+                    input.Dictionary ?? throw new InvalidDataException(
+                        "Parquet dictionary-encoded page encountered without a dictionary page.")),
+            ParquetThriftFooterParser.EncodingRle when input.Context.Chunk.PhysicalType == ParquetThriftFooterParser.TypeBoolean =>
+                ReadRunLengthBooleans(data, count),
+            _ => ReadPlainValues(ToPlainPage(data, input, count), input.Context, count),
+        };
+    }
+
+    private static byte[] ToPlainPage(ReadOnlySpan<byte> data, PageDecodeInput input, int count)
+    {
+        var maxBytes = input.Context.MaxBytes;
+        var width = input.Context.Chunk.PhysicalType switch
+        {
+            ParquetThriftFooterParser.TypeInt32 or ParquetThriftFooterParser.TypeFloat => 4,
+            ParquetThriftFooterParser.TypeInt64 or ParquetThriftFooterParser.TypeDouble => 8,
+            _ => 0,
+        };
+        if ((long)count * Math.Max(width, sizeof(int)) > maxBytes)
+        {
+            throw new InvalidDataException($"A Parquet page of column '{input.Context.Chunk.ColumnName}' holds more than {maxBytes} bytes.");
         }
 
-        if (input.Header.Encoding is ParquetThriftFooterParser.EncodingRleDictionary or ParquetThriftFooterParser.EncodingPlainDictionary)
+        return (input.Header.Encoding, width) switch
         {
-            if (input.Dictionary is null)
-            {
-                throw new InvalidDataException("Parquet dictionary-encoded page encountered without a dictionary page.");
-            }
+            (ParquetThriftFooterParser.EncodingDeltaBinaryPacked, > 0) => ParquetPlainValues.FromDeltaIntegers(data, count, width),
+            (ParquetThriftFooterParser.EncodingByteStreamSplit, > 0) => ParquetPlainValues.FromByteStreamSplit(data, count, width),
+            (ParquetThriftFooterParser.EncodingDeltaLengthByteArray, 0) =>
+                ParquetPlainValues.FromDeltaLengthByteArrays(data, count, maxBytes),
+            (ParquetThriftFooterParser.EncodingDeltaByteArray, 0) => ParquetPlainValues.FromDeltaByteArrays(data, count, maxBytes),
+            _ => throw new NotSupportedException(
+                $"Parquet page encoding '{input.Header.Encoding}' of column '{input.Context.Chunk.ColumnName}' is not supported by the built-in GeoParquet reader."),
+        };
+    }
 
-            return ReadDictionaryIndices(data, count, input.Dictionary);
+    private static object?[] ReadRunLengthBooleans(ReadOnlySpan<byte> data, int count)
+    {
+        if (data.Length < sizeof(int))
+        {
+            throw new InvalidDataException("Truncated Parquet run-length booleans.");
         }
 
-        throw new NotSupportedException($"Parquet page encoding '{input.Header.Encoding}' is not supported by the built-in GeoParquet reader.");
+        var flags = DecodeDefinitionLevelsBitWidth1(data[sizeof(int)..], count, out _);
+        return Array.ConvertAll<byte, object?>(flags, static flag => flag != 0);
     }
 
     private static object?[] ReadPlainValues(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count) => ctx.Chunk.PhysicalType switch

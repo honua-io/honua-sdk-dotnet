@@ -160,6 +160,39 @@ If a GeoParquet file uses a compression codec that requires an external native d
 Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable
 `NotSupportedException` naming the codec.
 
+Pages in every standard encoding are read: plain, dictionary, run-length, delta and
+byte-stream-split.
+
+## Select rows from a file
+
+Every vector reader applies `VectorPayloadReadOptions.Query` while it reads:
+
+```csharp
+await using var parks = File.OpenRead("parks.parquet");
+var largeParks = await VectorPayloadReaders.ReadAsync(
+    parks,
+    VectorPayloadFormat.GeoParquet,
+    new VectorPayloadReadOptions
+    {
+        Query = new VectorPayloadQuery
+        {
+            Where = "category = 'park' AND area > 5",
+            Bounds = new Envelope(-158.3, -157.6, 21.2, 21.8),
+            TimeField = "opened_at",
+            TimeFrom = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            OrderBy = "area DESC, name",
+            Limit = 100,
+        },
+    },
+    cancellationToken);
+```
+
+`Where` takes the comparisons, `IN`, `BETWEEN`, `LIKE`, `IS NULL`, `AND`, `OR` and `NOT` of SQL, on
+columns and literal values. Large integers and decimals are compared exactly. A condition that cannot be
+applied, such as one that names an unknown column or calls a function, throws `ArgumentException`.
+`Bounds` uses the coordinate system of the file, and both times are inclusive.
+`FlatGeobufVectorPayloadReader.ReadStreamingAsync` applies the same query except `OrderBy`.
+
 ## Runnable Sample
 
 See all four cloud-native readers running end-to-end with synthetic in-memory fixtures in
