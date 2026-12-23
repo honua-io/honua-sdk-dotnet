@@ -213,7 +213,7 @@ class ReleaseLockManifestTests(unittest.TestCase):
         fake_gh.chmod(0o755)
         source = WORKFLOW.read_text()
         start = source.index("      - name: Verify the refreshed release PR head\n")
-        end = source.index("\n  publish:\n", start)
+        end = source.index("\n  release-gate:\n", start)
         script = textwrap.dedent(source[start:end].split("        run: |\n", 1)[1])
         log = self.root / "dispatch.jsonl"
         environment = {**self.environment, "GITHUB_REPOSITORY": "honua-io/honua-sdk-dotnet",
