@@ -8,56 +8,72 @@ using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 
 namespace Honua.Sdk.OgcFeatures.Streaming;
 
-/// Holds the events of one subscription until its reader takes them, and accounts for every event it cannot hold.
+// Holds the events of one subscription until its reader takes them, and accounts for every event it cannot hold.
 internal sealed class FeatureStreamSubscriptionBuffer
 {
     private readonly string _subscriptionId;
     private readonly FeatureStreamBackpressureMode _mode;
     private readonly int _capacity;
     private readonly Channel<FeatureStreamEvent> _channel;
+    private readonly Lock _gate = new();
     private long _dropped;
+    private bool _completed;
 
     public FeatureStreamSubscriptionBuffer(string subscriptionId, FeatureStreamBackpressureOptions backpressure)
     {
         _subscriptionId = subscriptionId;
         _mode = backpressure.Mode;
         _capacity = backpressure.Capacity > 0 ? backpressure.Capacity : FeatureStreamBackpressureOptions.DefaultCapacity;
-        var options = new BoundedChannelOptions(_capacity)
-        {
-            FullMode = _mode switch
-            {
-                FeatureStreamBackpressureMode.DropOldest => BoundedChannelFullMode.DropOldest,
-                FeatureStreamBackpressureMode.DropNewest => BoundedChannelFullMode.DropWrite,
-                _ => BoundedChannelFullMode.Wait,
-            },
-            SingleReader = true,
-            SingleWriter = false,
-        };
-        _channel = Channel.CreateBounded<FeatureStreamEvent>(options, _ => Interlocked.Increment(ref _dropped));
+        _channel = Channel.CreateBounded<FeatureStreamEvent>(_capacity);
     }
 
-    public void Complete(Exception? error) => _channel.Writer.TryComplete(error);
+    public void Complete(Exception? error)
+    {
+        lock (_gate)
+        {
+            _completed = true;
+            _channel.Writer.TryComplete(error);
+        }
+    }
 
     public ValueTask WriteAsync(FeatureStreamEvent item, CancellationToken cancellationToken)
     {
-        var isExpendable = item.Kind == FeatureStreamEventKind.Heartbeat && _mode != FeatureStreamBackpressureMode.Wait;
-        if ((isExpendable && _channel.Reader.Count >= _capacity) || _channel.Writer.TryWrite(item))
+        if (_mode == FeatureStreamBackpressureMode.Wait)
         {
-            return ValueTask.CompletedTask;
+            return _channel.Writer.TryWrite(item) ? ValueTask.CompletedTask : WaitForRoomAsync(item, cancellationToken);
         }
 
-        if (_mode == FeatureStreamBackpressureMode.Reject)
+        lock (_gate)
         {
-            Complete(new HonuaFeatureStreamException(
-                $"The reader of subscription '{_subscriptionId}' fell behind and its buffer of {_capacity} events is full.",
-                "buffer-overflow")
+            if (!_completed && !_channel.Writer.TryWrite(item) && item.Kind != FeatureStreamEventKind.Heartbeat)
             {
-                SubscriptionId = _subscriptionId,
-            });
-            return ValueTask.CompletedTask;
+                HandleOverflow(item);
+            }
         }
 
-        return WaitForRoomAsync(item, cancellationToken);
+        return ValueTask.CompletedTask;
+    }
+
+    private void HandleOverflow(FeatureStreamEvent item)
+    {
+        switch (_mode)
+        {
+            case FeatureStreamBackpressureMode.DropOldest when _channel.Reader.TryRead(out var oldest):
+                _dropped += oldest.Kind == FeatureStreamEventKind.Heartbeat ? 0 : 1;
+                _channel.Writer.TryWrite(item);
+                break;
+            case FeatureStreamBackpressureMode.Reject:
+                Complete(new HonuaFeatureStreamException(
+                    $"The reader of subscription '{_subscriptionId}' fell behind and its buffer of {_capacity} events is full.",
+                    "buffer-overflow")
+                {
+                    SubscriptionId = _subscriptionId,
+                });
+                break;
+            default:
+                _dropped++;
+                break;
+        }
     }
 
     public async IAsyncEnumerable<SubscriptionDrainStep> DrainAsync([EnumeratorCancellation] CancellationToken cancellationToken)
@@ -84,9 +100,9 @@ internal sealed class FeatureStreamSubscriptionBuffer
         {
             while (await _channel.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                if (_channel.Reader.TryRead(out var item))
+                if (TakeNext() is { } item)
                 {
-                    return new SubscriptionDrainStep(item with { DroppedEventCount = Interlocked.Exchange(ref _dropped, 0) }, null);
+                    return new SubscriptionDrainStep(item, null);
                 }
             }
 
@@ -95,6 +111,21 @@ internal sealed class FeatureStreamSubscriptionBuffer
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return new SubscriptionDrainStep(null, ex);
+        }
+    }
+
+    private FeatureStreamEvent? TakeNext()
+    {
+        lock (_gate)
+        {
+            if (!_channel.Reader.TryRead(out var item))
+            {
+                return null;
+            }
+
+            var dropped = _dropped;
+            _dropped = 0;
+            return dropped == 0 ? item : item with { DroppedEventCount = dropped };
         }
     }
 

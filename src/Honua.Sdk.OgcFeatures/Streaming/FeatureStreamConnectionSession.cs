@@ -96,7 +96,10 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         };
 
     public void StartHeartbeats(TimeSpan? interval)
-        => _silenceWatchTask = Task.Run(() => FailWhenServerIsSilentAsync(interval, _cts.Token));
+    {
+        var cancellationToken = _cts.Token;
+        _silenceWatchTask = Task.Run(() => FailWhenServerIsSilentAsync(interval, cancellationToken), cancellationToken);
+    }
 
     public FeatureStreamSubscriptionBuffer RegisterSubscription(
         string subscriptionId,
@@ -267,7 +270,10 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         FailSession(new HonuaFeatureStreamException(
             $"The feature stream server sent nothing for {_options.HeartbeatTimeout.TotalSeconds:0.###} seconds.",
             "heartbeat-timeout"));
-        _socket.Abort();
+        if (Volatile.Read(ref _disposed) == 0)
+        {
+            _socket.Abort();
+        }
     }
 
     private async Task TrySendPingAsync(CancellationToken cancellationToken)

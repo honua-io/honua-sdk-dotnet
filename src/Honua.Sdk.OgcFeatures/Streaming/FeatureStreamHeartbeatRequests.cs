@@ -7,7 +7,7 @@ using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 
 namespace Honua.Sdk.OgcFeatures.Streaming;
 
-/// Matches heartbeat replies, which carry no request ID, to the callers waiting for one.
+// Matches heartbeat replies, which carry no request ID, to the callers waiting for one.
 internal sealed class FeatureStreamHeartbeatRequests(TimeSpan timeout)
 {
     private readonly ConcurrentQueue<TaskCompletionSource<FeatureStreamHeartbeat>> _waiters = new();

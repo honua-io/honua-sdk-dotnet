@@ -5,7 +5,7 @@ using System.Diagnostics;
 
 namespace Honua.Sdk.OgcFeatures.Streaming;
 
-/// Asks a quiet server for a sign of life and reports when none arrives within the timeout.
+// Asks a quiet server for a sign of life and reports when none arrives within the timeout.
 internal sealed class FeatureStreamLivenessMonitor(TimeSpan timeout)
 {
     private long _lastActivity = Stopwatch.GetTimestamp();

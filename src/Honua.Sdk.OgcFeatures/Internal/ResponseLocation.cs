@@ -24,7 +24,6 @@ internal static class ResponseLocation
         }
 
         var path = location.OriginalString.Split('?', '#')[0].TrimEnd('/');
-        var lastSegment = path.Split('/')[^1];
-        return lastSegment is "" or "items" ? null : Uri.UnescapeDataString(lastSegment);
+        return path.Split('/') is [.., "items", var id] ? Uri.UnescapeDataString(id) : null;
     }
 }

@@ -159,6 +159,66 @@ public sealed class HonuaFeatureStreamDeliveryTests
     }
 
     [Fact]
+    public async Task DroppingABufferedHeartbeat_IsNotCountedAsADroppedEvent()
+    {
+        var socket = ConnectedSocket((message, self) =>
+        {
+            if (IsSubscribe(message))
+            {
+                self.EnqueueText(Heartbeat);
+                EnqueueChanges(self, 1, 2);
+            }
+        });
+        await using var client = CreateClient(() => socket);
+        await OpenAsync(client, Buffer(FeatureStreamBackpressureMode.DropOldest));
+        await DrainedAsync(socket);
+
+        var received = await TakeAsync(client, 2);
+
+        Assert.Equal([(1, 0), (2, 0)], received.Select(change => (change.SequenceNumber!.Value, change.DroppedEventCount)));
+    }
+
+    [Fact]
+    public async Task Reconnect_ResumesItsSubscriptionsFromTheGivenToken()
+    {
+        var socket = ConnectedSocket((_, _) => { });
+        await using var client = CreateClient(() => socket);
+
+        await client.ReconnectAsync(new FeatureStreamReconnectRequest
+        {
+            ConnectionId = "previous",
+            ResumeToken = "features:50",
+            Subscriptions = [Subscription],
+        });
+
+        Assert.Contains("features:50", Assert.Single(socket.SentMessages, IsSubscribe), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SubscriptionThatCouldNotBeSentOnConnect_IsSentWhenTheCallerSubscribes()
+    {
+        var refusals = 1;
+        var socket = ConnectedSocket((message, self) =>
+        {
+            if (!IsSubscribe(message))
+            {
+                return;
+            }
+
+            if (refusals-- > 0)
+            {
+                throw new IOException("not sent");
+            }
+
+            EnqueueChanges(self, 1, 1);
+        });
+        await using var client = CreateClient(() => socket);
+        await Assert.ThrowsAsync<IOException>(() => OpenAsync(client, reconnect: false));
+
+        Assert.Equal(1, Assert.Single(await TakeAsync(client, 1)).SequenceNumber);
+    }
+
+    [Fact]
     public async Task SilentServer_FailsTheSessionWithinTheHeartbeatTimeout()
     {
         var socket = ConnectedSocket((_, _) => { });

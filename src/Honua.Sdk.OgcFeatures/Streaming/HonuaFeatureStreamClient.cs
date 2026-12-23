@@ -332,11 +332,20 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         _attached.Clear();
         foreach (var start in subscriptions)
         {
-            var frame = FeatureStreamWireTranslator.ToSubscribeControlFrame(start.Request, resumeCursorOverride: null);
+            var frame = FeatureStreamWireTranslator.ToSubscribeControlFrame(start.Request, start.Cursor);
             var subscriptionId = start.Request.SubscriptionId.Trim();
-            _attached[subscriptionId] = new AttachedSubscription(
-                start, session, session.RegisterSubscription(subscriptionId, _backpressure));
-            await session.SendControlFrameAsync(frame, cancellationToken).ConfigureAwait(false);
+            var buffer = session.RegisterSubscription(subscriptionId, _backpressure);
+            try
+            {
+                await session.SendControlFrameAsync(frame, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                session.UnregisterLocalSubscription(subscriptionId, buffer);
+                throw;
+            }
+
+            _attached[subscriptionId] = new AttachedSubscription(start, session, buffer);
         }
     }
 

@@ -8,6 +8,7 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
+using Polly.Timeout;
 
 namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
 
@@ -20,6 +21,7 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
         new HttpRequestException(HttpRequestError.ResponseEnded, "reset", new IOException("reset", new SocketException())),
         new HonuaTransportException("reset", new HttpRequestException(HttpRequestError.ResponseEnded, "reset")),
         new IOException("reset"),
+        new TimeoutRejectedException("timed out"),
         new TaskCanceledException("timed out", new TimeoutException()),
     };
 
@@ -55,7 +57,7 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
         {
             Source = Source,
             RollbackOnFailure = false,
-            Adds = [new FeatureEditFeature()],
+            Adds = [new FeatureEditFeature { Id = "draft" }],
             Updates = [Update(2)],
             DeleteIds = ["c"],
         });
@@ -133,6 +135,8 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
     [Theory]
     [InlineData(null)]
     [InlineData("/ogc/features/collections/buildings/items")]
+    [InlineData("/ogc/features/collections/buildings")]
+    [InlineData("https://honua.test/")]
     public async Task CreateAnsweredWithoutAnId_IsUnknownInsteadOfEchoingTheCallersId(string? location)
     {
         var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(CreatedAt(location)));

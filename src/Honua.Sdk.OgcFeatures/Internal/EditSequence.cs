@@ -1,14 +1,14 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net.Sockets;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Polly;
+using Polly.Timeout;
 
 namespace Honua.Sdk.OgcFeatures.Internal;
 
-/// Sends edits one at a time and, once the connection is lost, reports the rest as not sent.
+// Sends edits one at a time and, once the connection is lost, reports the rest as not sent.
 internal sealed class EditSequence(CancellationToken cancellationToken)
 {
     private int _answered;
@@ -45,12 +45,13 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
         => _answered > 0 || (LostAfterSending(exception) && !NeverSent(exception));
 
     private static bool LostAfterSending(Exception exception)
-        => exception is HttpRequestException or HonuaTransportException or IOException or TimeoutException or OperationCanceledException;
+        => exception is HttpRequestException or HonuaTransportException or IOException or TimeoutException or TimeoutRejectedException
+            or OperationCanceledException;
 
     private static bool NeverSent(Exception exception)
         => exception switch
         {
-            ExecutionRejectedException and not Polly.Timeout.TimeoutRejectedException => true,
+            ExecutionRejectedException and not TimeoutRejectedException => true,
             HttpRequestException request => request.HttpRequestError is HttpRequestError.NameResolutionError
                 or HttpRequestError.ConnectionError
                 or HttpRequestError.SecureConnectionError
