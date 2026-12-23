@@ -24,6 +24,8 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
 
     public IReadOnlyList<string> SentMessages => _sentMessages.ToArray();
 
+    public int PendingFrames => _incoming.Reader.Count;
+
     public override WebSocketCloseStatus? CloseStatus => _closeStatus;
 
     public override string? CloseStatusDescription => _closeStatusDescription;
