@@ -427,6 +427,41 @@
       }
     ]
   },
+  "dates.parquet": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "inspected": "2024-02-29"
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "inspected": "1969-12-31"
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "inspected": null
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "inspected": "0001-01-01"
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "inspected": "9999-12-31"
+        }
+      }
+    ]
+  },
   "deflate.tif": {
     "crs": "EPSG:32604",
     "bounds": [

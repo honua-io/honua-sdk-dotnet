@@ -154,6 +154,8 @@ foreach (var feature in featureSet.Features)
 }
 ```
 
+Date columns are returned as ISO 8601 text such as `2024-02-29`.
+
 If a GeoParquet file uses a compression codec that requires an external native decompressor (such as
 Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable
 `NotSupportedException` naming the codec.
