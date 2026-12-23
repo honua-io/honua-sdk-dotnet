@@ -266,7 +266,8 @@ public static class RequestConverters
             return FeatureServerFormat.Pbf;
         }
 
-        if (trimmed.Equals("flatgeobuf", StringComparison.OrdinalIgnoreCase))
+        if (trimmed.Equals("fgb", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("flatgeobuf", StringComparison.OrdinalIgnoreCase))
         {
             return FeatureServerFormat.FlatGeobuf;
         }
