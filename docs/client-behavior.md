@@ -126,8 +126,9 @@ are page sizes, as the protocols define them.
 
 OGC API Features, WFS and GeoServices REST paging either returns every row or
 throws. It throws `InvalidOperationException` when a page repeats an earlier page
-request, or is empty while the server reports more rows. Two pages with equal
-content are both kept. Set `MaxPages` for a source that returns neither object
+request, or is empty while the server reports more rows. WFS and GeoServices REST
+paging also throws when the server returns features again, which it recognizes by
+their identifiers. Equal pages of features without identifiers are all kept. Set `MaxPages` for a source that returns neither object
 IDs nor a total and may ignore the requested offset.
 
 Native clients expose provider-specific pagination helpers, and read clients
