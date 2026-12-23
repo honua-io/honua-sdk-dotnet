@@ -44,6 +44,7 @@ public sealed partial class HonuaWfsClient
         var query = BuildWfsQuery(request);
         if (request.SelectsNoRows())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return NoRows();
         }
 

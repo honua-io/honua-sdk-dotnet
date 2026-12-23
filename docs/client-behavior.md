@@ -187,7 +187,7 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | WFS | `GetFeaturesAsyncEnumerable` advances `STARTINDEX`; shared queries advance `FeatureQueryRequest.Offset`. Paging stops when `numberMatched` is reached or, when the total is unknown, at the first empty page. |
 | GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` while the server reports `exceededTransferLimit`, and throws when a source repeats object IDs. |
 | GeoServices Portal facade | `SearchPagesAsync` advances `start` using the server's 1-based `nextStart` until `-1`, guarding against non-advancing offsets and enforcing a 100-page safety limit. |
-| GeoServices FeatureServer, Arrow | `QueryArrowBatchesAsync` advances `resultOffset` until a page is empty, because an Arrow page does not report whether more rows match. It throws when a page with every field repeats. |
+| GeoServices FeatureServer, Arrow | `QueryArrowBatchesAsync` advances `resultOffset` until a page is empty, because an Arrow page does not report whether more rows match. It throws when a page with every field, or a page of distinct rows, repeats. |
 | OData | `QueryPagesAsync` follows same-origin `@odata.nextLink` links and throws when a link repeats. When `Top` or `MaxAutoPages` ends the read while rows remain, the last page reports `HasMoreResults`. |
 | OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and throws when a resolved URI repeats. |
 | STAC | `GetItemsPagesAsync` and `SearchPagesAsync` follow same-origin `rel=next` links. Cross-origin next links are rejected. GET search supports numeric `offset` and opaque `next` tokens. |

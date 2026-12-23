@@ -30,5 +30,7 @@ public sealed class EmptyIdSelectionTests
         {
             Assert.Empty(page.Features);
         }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.QueryAsync(request, new CancellationToken(canceled: true)));
     }
 }

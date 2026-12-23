@@ -73,9 +73,9 @@ public partial class HonuaGrpcClientTests
     public async Task QueryAsync_LimitAboveTheServerMaximum_CollectsTheStream(int limit, int expectedRows, bool hasMore)
     {
         var requests = new List<Proto.QueryFeaturesRequest>();
-        var client = CreateStreamingClient(
-            [CreatePage(Enumerable.Range(1, 2000), isLastPage: false), CreatePage(Enumerable.Range(2001, 4000), isLastPage: true)],
-            requests);
+        var lastPage = CreatePage(Enumerable.Range(2001, 4000), isLastPage: true);
+        lastPage.ObjectIdFieldName = string.Empty;
+        var client = CreateStreamingClient([CreatePage(Enumerable.Range(1, 2000), isLastPage: false), lastPage], requests);
 
         var result = await client.QueryAsync(FirstRows(limit) with { Offset = 10, OrderBy = "OBJECTID" });
 

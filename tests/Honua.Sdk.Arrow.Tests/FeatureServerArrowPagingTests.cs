@@ -52,6 +52,7 @@ public sealed partial class FeatureServerArrowPagingTests
     [InlineData(null, null)]
     [InlineData("*", null)]
     [InlineData("*", true)]
+    [InlineData("category", true)]
     public async Task QueryArrowBatchesAsync_SourceIgnoresTheOffset_Throws(string? outFields, bool? distinct)
     {
         using var layer = new ArrowLayer(rowCount: 10, pageSize: 4) { IgnoresOffset = true };

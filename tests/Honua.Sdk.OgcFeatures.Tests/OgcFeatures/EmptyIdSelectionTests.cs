@@ -11,9 +11,14 @@ public sealed class EmptyIdSelectionTests
     private static readonly OgcItemsParams NoIds = new() { Ids = [] };
 
     [Fact]
-    public Task NativeItemPages_EmptyIdListAndCanceledToken_Throws()
-        => WithoutRequestAsync(client => Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => client.GetItemsPagesAsync("parks", NoIds, new CancellationToken(canceled: true)).CountAsync().AsTask()));
+    public Task NativeItems_EmptyIdListAndCanceledToken_Throws()
+        => WithoutRequestAsync(async client =>
+        {
+            var canceled = new CancellationToken(canceled: true);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetItemsAsync("parks", NoIds, canceled));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => client.GetItemsPagesAsync("parks", NoIds, canceled).CountAsync().AsTask());
+        });
 
     [Theory]
     [InlineData(true, false)]

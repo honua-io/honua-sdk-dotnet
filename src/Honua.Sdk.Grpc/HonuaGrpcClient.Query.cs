@@ -50,15 +50,19 @@ public sealed partial class HonuaGrpcClient
         }
 
         var features = new List<FeatureRecord>();
-        var result = new FeatureQueryResult { ProviderName = ProviderName };
+        FeatureQueryResult? firstPage = null;
+        var hasMoreResults = false;
         var rows = request with { Limit = rowCount, PageSize = null, MaxPages = null };
         await foreach (var page in QueryPagesAsync(rows, cancellationToken).ConfigureAwait(false))
         {
             features.AddRange(page.Features);
-            result = page;
+            firstPage ??= page;
+            hasMoreResults = page.HasMoreResults;
         }
 
-        return result with { Features = features, NumberReturned = features.Count };
+        // Only the first page of a stream describes the layer.
+        var description = firstPage ?? new FeatureQueryResult { ProviderName = ProviderName };
+        return description with { Features = features, NumberReturned = features.Count, HasMoreResults = hasMoreResults };
     }
 
     private async Task<FeatureQueryResult> QueryPageAsync(FeatureQueryRequest request, CancellationToken cancellationToken)
