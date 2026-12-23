@@ -65,7 +65,7 @@ public sealed partial class HonuaOgcFeaturesClient :
         MaxResponseBytes = options.Value.MaxResponseBytes;
     }
 
-    /// <inheritdoc />
+    /// <summary>Largest answer to a read, such as a page of features, that the client keeps in memory, in bytes.</summary>
     public long MaxResponseBytes { get; }
 
     /// <summary>Gets the provider identifier for this OGC API Features client.</summary>

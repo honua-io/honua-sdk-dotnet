@@ -92,7 +92,7 @@ public sealed partial class HonuaFeatureServerClient :
         MaxResponseBytes = options.MaxResponseBytes;
     }
 
-    /// <inheritdoc />
+    /// <summary>Largest answer that the client keeps in memory, in bytes.</summary>
     public long MaxResponseBytes { get; }
 
     /// <summary>Gets the provider identifier for this FeatureServer client.</summary>
@@ -204,8 +204,7 @@ public sealed partial class HonuaFeatureServerClient :
 
         // JSON query formats, and any JSON content type, are buffered so a GeoServices
         // HTTP 200 {"error":...} envelope is not parsed as an empty feature set. A body
-        // with no error object (including {"features":[]}) still succeeds. Binary
-        // payloads stay streamed.
+        // with no error object (including {"features":[]}) still succeeds.
         using var response = await SendQueryAsync(
             serviceId,
             layerId,
