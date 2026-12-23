@@ -242,6 +242,33 @@ public sealed class WfsTransactionTests
         Assert.Contains($"rid=\"{expected}\"", transaction, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""<honua:OperationResults xmlns:honua="https://honua.io/wfs-t"><honua:OperationResult sequence="0" action="Update" committed="true" handle="update-0"/></honua:OperationResults>""")]
+    [InlineData("<TransactionSummary><totalUpdated>5</totalUpdated></TransactionSummary>")]
+    [InlineData("")]
+    public async Task ApplyEditsAsync_Updates_ReturnTheObjectIdOfEachFeature(string evidence)
+    {
+        var client = TestHelpers.CreateClient(request => Task.FromResult(TestHelpers.CreateXmlResponse(
+            request.Content is null ? ForeignSchemaXml : $"<TransactionResponse>{evidence}</TransactionResponse>")));
+        var attributes = new Dictionary<string, JsonElement> { ["name"] = JsonElement.Parse("\"North\"") };
+
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "topp:parcels" },
+            RollbackOnFailure = false,
+            Updates =
+            [
+                new FeatureEditFeature { ObjectId = 12, Attributes = attributes },
+                new FeatureEditFeature { Id = "topp.parcels.13", Attributes = attributes },
+                new FeatureEditFeature { Id = "parcels.14", Attributes = attributes },
+                new FeatureEditFeature { Id = "15", Attributes = attributes },
+                new FeatureEditFeature { Id = "parcels.north-16", Attributes = attributes },
+            ],
+        });
+
+        Assert.Equal([12, 13, 14, 15, null], response.UpdateResults.Select(result => result.ObjectId));
+    }
+
     [Fact]
     public async Task ApplyEditsAsync_CommitCountBelowRequestCount_ConfirmsNoneOfTheOperations()
     {

@@ -62,7 +62,8 @@ The WFS adapter confirms edits from matching operation receipts, matching
 inserted feature IDs or an exact transaction summary count. Missing evidence,
 duplicate operation handles and explicit unknown commit states set
 `FeatureEditError.CommitUnknown`. Check server state before resending an
-insert that may have committed.
+insert that may have committed. Each update result has the `ObjectId` of the edit, or the one read from its
+resource identifier when that ends in a number, such as `topp.parcels.12`.
 
 ## Updates Change Only What You Send
 

@@ -13,7 +13,7 @@ public sealed partial class HonuaWfsClient
         List<string> TargetIds,
         int? CommittedCount)
     {
-        public IReadOnlyList<long> ObjectIds { get; init; } = [];
+        public required long?[] ObjectIds { get; init; }
     }
 
     private FeatureEditResponse MapTransactionToFeatureEditResponse(
@@ -24,10 +24,15 @@ public sealed partial class HonuaWfsClient
         var receipts = response.OperationResults
             .Where(static receipt => !string.IsNullOrEmpty(receipt.Handle))
             .ToLookup(static receipt => receipt.Handle!, StringComparer.Ordinal);
-        var updates = new TargetedEditGroup("Update", plan.UpdateIds, response.ReportedUpdatedOrReplaced);
+        var updates = new TargetedEditGroup("Update", plan.UpdateIds, response.ReportedUpdatedOrReplaced)
+        {
+            ObjectIds = request.Updates.Zip(
+                plan.UpdateIds, (update, id) => update.ObjectId ?? WfsResourceId.ReadObjectId(id, request.Source.TypeName)).ToArray(),
+        };
         var deletes = new TargetedEditGroup("Delete", plan.DeleteIds, response.ReportedDeleted)
         {
-            ObjectIds = request.DeleteObjectIds,
+            // The request serializes string IDs first, then numeric IDs as type-qualified resource IDs.
+            ObjectIds = [.. request.DeleteIds.Select(_ => (long?)null), .. request.DeleteObjectIds],
         };
 
         return new FeatureEditResponse
@@ -94,7 +99,6 @@ public sealed partial class HonuaWfsClient
     {
         var results = new List<FeatureEditResult>(group.TargetIds.Count);
         var prefix = group.Action == "Update" ? "update-" : "delete-";
-        var firstNumeric = group.TargetIds.Count - group.ObjectIds.Count;
         for (var i = 0; i < group.TargetIds.Count; i++)
         {
             var id = group.TargetIds[i];
@@ -102,8 +106,7 @@ public sealed partial class HonuaWfsClient
             var result = receipt ?? (group.CommittedCount == group.TargetIds.Count
                 ? new FeatureEditResult { Id = id, Succeeded = true }
                 : UnknownCommit(id, $"WFS-T did not confirm the requested {group.Action} operations."));
-            // The request serializes string IDs first, then numeric IDs as type-qualified resource IDs.
-            results.Add(i < firstNumeric ? result : result with { ObjectId = group.ObjectIds[i - firstNumeric] });
+            results.Add(result with { ObjectId = group.ObjectIds[i] });
         }
 
         return results;
