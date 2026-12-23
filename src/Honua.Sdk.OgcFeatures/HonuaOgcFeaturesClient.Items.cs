@@ -4,7 +4,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Geometry;
@@ -38,50 +37,29 @@ public sealed partial class HonuaOgcFeaturesClient
             ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize feature.", body);
     }
 
-    /// <summary>Streams feature collection pages automatically by following rel=next links.</summary>
-    public async IAsyncEnumerable<OgcFeatureCollection> GetItemsPagesAsync(
-        string collectionId, OgcItemsParams? query = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    /// <summary>Streams every feature collection page by following rel=next links, up to <see cref="OgcItemsParams.MaxPages"/>.</summary>
+    public IAsyncEnumerable<OgcFeatureCollection> GetItemsPagesAsync(
+        string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collectionId);
 
-        var requestUri = CreateItemsUri(collectionId, query);
-        var (page, currentUri) = await FetchItemsPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
-        yield return page;
+        return LinkPager.ReadPagesAsync(
+            CreateItemsUri(collectionId, query),
+            (requestUri, token) => ReadLinkedItemsPageAsync(requestUri, query?.Offset ?? 0, token),
+            query?.MaxPages,
+            cancellationToken);
+    }
 
-        var visited = new HashSet<Uri> { requestUri, currentUri };
-        var pageCount = 0;
-        while (pageCount < MaxAutoPages)
+    private async Task<LinkedPage<OgcFeatureCollection, Uri>> ReadLinkedItemsPageAsync(
+        Uri requestUri, int firstRow, CancellationToken cancellationToken)
+    {
+        var (page, effectiveUri) = await FetchItemsPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
+        Func<Uri>? createNext = TryGetNextLinkHref(page) is { } nextHref ? () => ResolveNextLink(effectiveUri, nextHref) : null;
+        return new(page, page.Features?.Count ?? 0, createNext)
         {
-            var nextHref = TryGetNextLinkHref(page);
-            if (nextHref is null)
-            {
-                yield break;
-            }
-
-            var nextUri = ResolveNextLink(currentUri, nextHref);
-            if (!visited.Add(nextUri))
-            {
-                yield break;
-            }
-
-            (page, currentUri) = await FetchItemsPageAsync(nextUri, cancellationToken).ConfigureAwait(false);
-            if (currentUri != nextUri && !visited.Add(currentUri))
-            {
-                yield break;
-            }
-
-            pageCount++;
-
-            if (page.Features is not (null or { Count: 0 }))
-            {
-                yield return page;
-            }
-        }
-
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use manual paging with GetItemsAsync for larger result sets.");
+            ExpectedRows = page.NumberMatched - firstRow,
+            ServedBy = effectiveUri,
+        };
     }
 
     /// <summary>Gets collection items as an unbuffered raw HTTP response for caller-managed streaming.</summary>
