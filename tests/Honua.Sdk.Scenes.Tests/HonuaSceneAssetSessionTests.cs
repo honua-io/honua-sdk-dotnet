@@ -235,6 +235,8 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("""{"detail":"The session quota is used up.","token":"other","href":"https://tiles.example.test/a#access_token=SECRET"}""")]
     [InlineData("""{"detail":"The session quota is used up. See https://tiles.example.test/a?sig=SECRET for more."}""")]
     [InlineData("""{"detail":"The session quota is used up for Bearer SECRET."}""")]
+    [InlineData("""{"detail":"The session quota is used up for 'Bearer SECRET'."}""")]
+    [InlineData("""{"detail":"The session quota is used up (Authorization:Bearer SECRET)."}""")]
     [InlineData("""{"detail":"The session quota is used up for SECRET.","token":"Bearer SECRET"}""")]
     [InlineData("""{"detail":"The session quota is used up for SECRET.","cookie":"sid=SECRET; path=/"}""")]
     [InlineData("""{"error":{"message":"The session quota is used up for SECRET.","session":{"key":"SECRET"}}}""")]

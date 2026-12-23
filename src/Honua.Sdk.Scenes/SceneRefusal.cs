@@ -141,6 +141,6 @@ internal static partial class SceneRefusal
     private static string HideCredential(Match word) =>
         word.Groups["bearer"].Success || word.Value.Contains('=', StringComparison.Ordinal) ? Redacted : word.Value;
 
-    [GeneratedRegex(@"(?<bearer>\bBearer\s+)?\S+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<bearer>\S*\bBearer\s+\S+)|\S+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WordWithCredential();
 }
