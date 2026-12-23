@@ -19,7 +19,7 @@ internal sealed class RestClientHost : IDisposable
     private readonly ServiceProvider _provider;
     private readonly ServiceCollection _services = new();
 
-    public RestClientHost(ServerReply reply, TimeSpan? timeout = null, bool enableRetry = false, TimeSpan? totalTimeout = null)
+    public RestClientHost(ServerReply reply, TimeSpan? timeout = null, bool enableRetry = false, TimeSpan? totalTimeout = null, Action<IHonuaClientOptions>? configure = null)
     {
         foreach (var registration in Registrations)
         {
@@ -41,6 +41,7 @@ internal sealed class RestClientHost : IDisposable
             options.EnableRetry = enableRetry;
             options.Timeout = timeout ?? options.Timeout;
             options.TotalTimeout = totalTimeout;
+            configure?.Invoke(options);
         }
     }
 

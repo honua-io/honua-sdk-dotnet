@@ -73,6 +73,7 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         return services.AddHonuaOgcTiles(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaOgcFeaturesClientOptions.MaxTileBytes), value => options.MaxTileBytes = value);
             configure?.Invoke(options);
         });
     }

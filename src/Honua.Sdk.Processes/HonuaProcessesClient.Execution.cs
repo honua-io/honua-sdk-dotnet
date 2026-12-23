@@ -66,7 +66,7 @@ public sealed partial class HonuaProcessesClient
             ApplyIdempotencyKey(message, request.IdempotencyKey);
 
             submitting = true;
-            using var response = await _http.SendAsync(message, deadline.Token).ConfigureAwait(false);
+            using var response = await _http.SendOrFailAsync(message, deadline.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.OK)
             {
                 return await ReadExecutionResultAsync(response, request.Response, null, deadline.Token).ConfigureAwait(false);
@@ -91,8 +91,9 @@ public sealed partial class HonuaProcessesClient
 
             jobId = submitted.JobId;
             var terminal = await WaitForTerminalCoreAsync(jobId, submitted, interval, deadline.Token).ConfigureAwait(false);
-            using var resultsResponse = await _http.GetAsync(
-                CreateRequestUri($"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}/results"), deadline.Token).ConfigureAwait(false);
+            using var resultsRequest = new HttpRequestMessage(
+                HttpMethod.Get, CreateRequestUri($"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}/results"));
+            using var resultsResponse = await _http.SendOrFailAsync(resultsRequest, deadline.Token).ConfigureAwait(false);
             return await ReadExecutionResultAsync(resultsResponse, request.Response, terminal, deadline.Token).ConfigureAwait(false);
         }
         catch (HonuaProcessesException ex)
@@ -162,7 +163,7 @@ public sealed partial class HonuaProcessesClient
         }
     }
 
-    private static async Task<HonuaProcessExecutionResponse> ReadExecutionResultAsync(HttpResponseMessage response,
+    private async Task<HonuaProcessExecutionResponse> ReadExecutionResultAsync(HttpResponseMessage response,
         string mode, HonuaProcessJobStatus? job, CancellationToken cancellationToken)
     {
         if (!response.IsSuccessStatusCode)
@@ -185,7 +186,8 @@ public sealed partial class HonuaProcessesClient
             return new HonuaProcessExecutionResponse(document, default, mediaType, job);
         }
 
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var bytes = await BoundedHttpContentReader
+            .ReadSuccessBytesAsync(response, _maxRawResultBytes, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         return new HonuaProcessExecutionResponse(null, bytes, mediaType, job);
     }

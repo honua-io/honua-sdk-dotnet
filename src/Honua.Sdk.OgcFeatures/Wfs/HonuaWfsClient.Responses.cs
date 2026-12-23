@@ -93,11 +93,11 @@ public sealed partial class HonuaWfsClient
         ReadOnlyMemory<byte> prefix,
         CancellationToken cancellationToken)
     {
-        using var fullBuffer = new MemoryStream(prefix.Length * 2);
-        await fullBuffer.WriteAsync(prefix, cancellationToken).ConfigureAwait(false);
-        await stream.CopyToAsync(fullBuffer, cancellationToken).ConfigureAwait(false);
-        await stream.DisposeAsync().ConfigureAwait(false);
-
+        var whole = new PrefixedStream(prefix.ToArray(), prefix.Length, stream);
+        await using var _ = whole.ConfigureAwait(false);
+        using var fullBuffer = await BoundedHttpContentReader
+            .TryCopyToMemoryAsync(whole, BoundedHttpContentReader.DefaultMaxResponseBytes, cancellationToken).ConfigureAwait(false)
+            ?? throw BoundedHttpContentReader.TooLarge(response, response.Content.Headers.ContentLength, BoundedHttpContentReader.DefaultMaxResponseBytes);
         var body = DecodeText(fullBuffer.GetBuffer().AsSpan(0, (int)fullBuffer.Length), response.Content.Headers.ContentType?.CharSet);
         ThrowIfExceptionReport(response, body);
 

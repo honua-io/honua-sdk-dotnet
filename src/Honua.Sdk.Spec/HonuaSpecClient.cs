@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
@@ -24,13 +26,24 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     private const string ContentHashHeader = "X-Spec-Content-Hash";
 
     private readonly HttpClient _http;
+    private readonly HonuaSpecClientOptions _options;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaSpecClient"/> class.
     /// </summary>
     public HonuaSpecClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaSpecClientOptions()))
     {
+    }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaSpecClient(HttpClient httpClient, IOptions<HonuaSpecClientOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
         _http = httpClient;
+        _options = options.Value;
+        HonuaSpecClientOptions.ValidateSizeLimits(_options);
     }
 
     /// <inheritdoc />
@@ -61,7 +74,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
         using var message = CreateJsonRequest($"{SpecPrefix}/apply", request, SpecJsonContext.Default.SpecDocumentRequest);
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
-        var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
         var disposeResponse = true;
         try
         {
@@ -100,19 +113,12 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             throw new ArgumentException("Content hash is required.", nameof(hash));
         }
 
-        using var response = await _http.GetAsync(
-            CreateRequestUri($"{SpecPrefix}/artifact/{HonuaPathSegment.Escape(hash, nameof(hash))}"),
-            cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            // Error bodies are problem-details JSON; only read them as a string
-            // on failure so the success path streams binary bytes directly.
-            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            EnsureSuccess(response, errorBody);
-        }
-
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        using var message = new HttpRequestMessage(
+            HttpMethod.Get, CreateRequestUri($"{SpecPrefix}/artifact/{HonuaPathSegment.Escape(hash, nameof(hash))}"));
+        using var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+        var bytes = await BoundedHttpContentReader
+            .ReadSuccessBytesAsync(response, _options.MaxArtifactBytes, cancellationToken).ConfigureAwait(false);
         var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
         var contentHash = TryGetHeader(response, ContentHashHeader) ?? hash;
 
@@ -141,18 +147,19 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     private static HonuaResponseReader Json { get; } =
         new(static (message, failure) => new HonuaSpecException(message, failure));
 
-    private static async IAsyncEnumerable<SpecApplyEvent> ReadApplyEventsAsync(
+    private async IAsyncEnumerable<SpecApplyEvent> ReadApplyEventsAsync(
         HttpResponseMessage response,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         try
         {
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using var reader = new StreamReader(stream, Encoding.UTF8);
+            using var text = new StreamReader(stream, Encoding.UTF8);
+            var reader = new BoundedLineReader(text, () => EventTooLong(response));
             var data = new StringBuilder();
             var finished = false;
 
-            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+            while (await reader.ReadLineAsync(_options.MaxEventLength - data.Length, cancellationToken).ConfigureAwait(false) is { } line)
             {
                 if (line.Length == 0)
                 {
@@ -197,6 +204,10 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
             response.Dispose();
         }
     }
+
+    private HonuaSpecException EventTooLong(HttpResponseMessage response) => new(
+        $"A spec apply event is longer than {_options.MaxEventLength} characters. The client option {nameof(HonuaSpecClientOptions.MaxEventLength)} sets this limit. The apply may still be running on the server.",
+        HonuaHttpFailure.ResponseTooLarge(response));
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {

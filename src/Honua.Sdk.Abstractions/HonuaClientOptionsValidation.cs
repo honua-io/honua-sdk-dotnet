@@ -49,4 +49,12 @@ public static class HonuaClientOptionsValidation
             throw new HonuaConfigurationException($"{productLabel} timeout must be greater than 10 milliseconds and less than 24 hours.");
         }
     }
+
+    internal static void ValidateSizeLimit(long limit, string settingName)
+    {
+        if (limit <= 0)
+        {
+            throw new HonuaConfigurationException($"{settingName} must be greater than zero.");
+        }
+    }
 }

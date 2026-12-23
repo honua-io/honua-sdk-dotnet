@@ -74,7 +74,7 @@ public sealed class HonuaImageServerClient
 
     /// <summary>
     /// Exports a raster image (<c>POST .../ImageServer/exportImage</c> with <c>f=image</c>).
-    /// The returned <see cref="ExportImageResult"/> owns the response stream; dispose it when done.
+    /// The returned <see cref="ExportImageResult"/> owns the response stream, which arrives as it is read; dispose it when done.
     /// </summary>
     [SuppressMessage(
         "Reliability",
@@ -88,8 +88,9 @@ public sealed class HonuaImageServerClient
         var path = $"{ServicePath(RequireServiceId(request.ServiceId))}/exportImage";
 
         using var content = CreateFormContent(form);
-        var response = await _http.PostReadAsync(
-            GeoServicesHttp.CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
+        using var message = new HttpRequestMessage(HttpMethod.Post, GeoServicesHttp.CreateRequestUri(path)) { Content = content };
+        message.MarkRead();
+        var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
 
         try
         {
