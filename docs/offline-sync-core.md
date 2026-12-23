@@ -93,6 +93,64 @@ var result = await engine.SyncAsync(manifest, cancellationToken);
 Hosts that need finer control can call `PushAsync(packageId)` and
 `PullAsync(manifest)` separately.
 
+### Complete push, safe pull
+
+`PushAsync` claims batches of `BatchSize` edits until every edit has been tried
+once. After 50 transient failures in a row it treats the server as unavailable,
+returns the remaining edits to pending without counting an attempt, and stops.
+
+`PullAsync` leaves out every row whose feature has an unsent edit, so the local
+value stays until the edit is uploaded, rejected or resolved. Those rows count
+toward `MaxFeatureCount` but not toward `StoredFeatureCount`.
+
+`OfflinePushResult.PendingChangeCount` is the number of edits still unsent after
+the push. `OfflineSyncRunResult.Succeeded` is true only when nothing failed and
+that count is zero. In the sync state, `LastStartedAtUtc` is the start of the run
+and `LastSucceededAtUtc` keeps the last successful run when a later run fails.
+
+### Edit order
+
+The engine sends edits to one feature strictly in the order they were enqueued.
+While an earlier edit is held for retry, claimed by another run or in an
+unresolved conflict, every later edit to that feature returns to pending and
+waits, across batches and across runs. Edits to other features continue. The
+wait ends when the earlier edit is uploaded, rejected or resolved.
+
+`IOfflineChangeJournal` carries the order, so an implementation must:
+
+- Return edits from `GetPendingAsync` and `GetUnsentAsync` in the order they were
+  enqueued. An edit keeps its position after `MarkPendingAsync` and
+  `MarkRetryAsync`.
+- List every edit that has not been uploaded or rejected in `GetUnsentAsync`,
+  including claimed edits, edits held for retry and unresolved conflicts. This
+  call does not claim anything.
+- Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
+  unchanged in `MarkPendingAsync`.
+- Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host
+  resolves it: `MarkPendingAsync` sends the edit again, `MarkSucceededAsync` or
+  `MarkFailedAsync` drops it. Clearing the copy in `IOfflineConflictStore` does not
+  release the edits that wait behind it.
+
+### Failures
+
+The engine classifies failures by exception type, failure kind and error code,
+never by message text:
+
+| Failure | Edit | Pull source |
+|---|---|---|
+| Transport error, timeout, throttling, unavailable server, locked feature, expired sign-in or an unclassified failure that is not a client error | Held for retry, up to `MaxAttempts` | Reported as retryable |
+| Conflict (409, 412, or feature edit code 1004) | Follows `ConflictStrategy` | Reported as not retryable |
+| Any other rejection, such as 400, 403 or 404 | Marked failed | Reported as not retryable |
+
+When a success response cannot be read, an add without idempotent edits goes to
+review because the server may already have stored it.
+
+One rejected edit or failed source does not stop the others. When the caller
+cancels, the engine returns claimed edits to pending and throws
+`OperationCanceledException`, also over gRPC.
+
+### Edit receipts
+
 The engine records an upload only when the provider returns one successful
 result per add, update, patch and delete without item or batch errors.
 When a provider returns delete IDs, they must match the requested IDs,

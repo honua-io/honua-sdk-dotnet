@@ -76,6 +76,8 @@ public sealed class OfflineSyncDiTests
 
         public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetPendingAsync(string packageId, int maxCount, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>([]);
 
+        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(string packageId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>([]);
+
         public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default) => Task.CompletedTask;

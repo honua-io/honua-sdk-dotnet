@@ -13,55 +13,61 @@ namespace Honua.Sdk.Offline;
 
 public sealed partial class OfflineSyncEngine
 {
-    /// <summary>Pushes pending local edits to the provider using at-least-once delivery unless idempotent edits are enabled.</summary>
+    /// <summary>Sends every pending local edit to the provider, with at-least-once delivery unless idempotent edits are enabled, until none is left to send or the server stops accepting edits.</summary>
     public async Task<OfflinePushResult> PushAsync(string packageId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
 
-        var pending = await _changeJournal.GetPendingAsync(packageId, _options.BatchSize, cancellationToken).ConfigureAwait(false);
-        var failures = new List<OfflineSyncFailure>();
-        var succeeded = 0;
-        var conflicts = 0;
-        var retryableFailures = 0;
-        var fatalFailures = 0;
-
-        LogPushStarted(_logger, packageId, pending.Count);
-
-        for (var index = 0; index < pending.Count; index++)
+        LogPushStarted(_logger, packageId);
+        var run = new OfflinePushRun(_options.BatchSize);
+        try
         {
-            var outcome = await ProcessPendingOperationAsync(pending, index, cancellationToken).ConfigureAwait(false);
-            succeeded += outcome.Succeeded;
-            conflicts += outcome.Conflicts;
-            retryableFailures += outcome.RetryableFailures;
-            fatalFailures += outcome.FatalFailures;
-            failures.AddRange(outcome.Failures);
+            bool mayHaveMore;
+            do
+            {
+                mayHaveMore = await PushBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
+            }
+            while (mayHaveMore);
+        }
+        finally
+        {
+            await ReleaseClaimsAsync(run.OpenClaims).ConfigureAwait(false);
         }
 
-        return new OfflinePushResult
+        cancellationToken.ThrowIfCancellationRequested();
+        var remaining = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
+        return run.ToResult(packageId, remaining.Count);
+    }
+
+    private async Task<bool> PushBatchAsync(OfflinePushRun run, string packageId, CancellationToken cancellationToken)
+    {
+        var claimSize = run.ClaimSize;
+        var claimed = await _changeJournal.GetPendingAsync(packageId, claimSize, cancellationToken).ConfigureAwait(false);
+        run.Claim(claimed);
+        // Reading after the claim shows earlier edits that another run has claimed in the meantime.
+        run.StartBatch(await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false));
+        foreach (var edit in claimed)
         {
-            PackageId = packageId,
-            Loaded = pending.Count,
-            Succeeded = succeeded,
-            Conflicts = conflicts,
-            RetryableFailures = retryableFailures,
-            FatalFailures = fatalFailures,
-            Failures = failures,
-        };
+            if (run.TryStart(edit))
+            {
+                run.Record(edit, await ProcessPendingOperationAsync(run, edit, cancellationToken).ConfigureAwait(false));
+            }
+        }
+
+        return run.MayHaveMore(claimed, claimSize);
     }
 
     private async Task<UploadApplicationResult> ProcessPendingOperationAsync(
-        IReadOnlyList<OfflineChangeJournalEntry> pending,
-        int index,
+        OfflinePushRun run,
+        OfflineChangeJournalEntry operation,
         CancellationToken cancellationToken)
     {
-        var operation = pending[index];
-        var firstPending = index;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             var result = await ApplyPendingOperationAsync(operation, cancellationToken).ConfigureAwait(false);
             // The journal has finalized this claim, even if the optional copy fails.
-            firstPending++;
+            run.CloseClaim(operation);
             if (result.RecordedConflict is { } conflict && _conflictStore is not null)
             {
                 await _conflictStore.SaveConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
@@ -72,12 +78,12 @@ public sealed partial class OfflineSyncEngine
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             LogPushCanceled(_logger, operation.PackageId, operation.OperationId);
-            await ReleasePendingOperationsAsync(pending, firstPending).ConfigureAwait(false);
             throw;
         }
         catch
         {
-            await ReleasePendingOperationsAsync(pending, index + 1).ConfigureAwait(false);
+            // The provider may have committed this edit, so it must not be sent again right away.
+            run.CloseClaim(operation);
             throw;
         }
     }
@@ -169,20 +175,26 @@ public sealed partial class OfflineSyncEngine
         {
             response = await ApplyProviderEditsAsync(operation, request, cancellationToken).ConfigureAwait(false);
         }
-        catch (HonuaException ex) when (ex.HttpStatus == 409 || ex.FailureKind == HonuaFailureKind.Conflict)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (HonuaException ex) when (IsConflict(ex))
         {
             return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
+        }
+        catch (HonuaException ex) when (IsCommitUnknown(ex))
+        {
+            return IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
         catch (Exception ex) when (IsRetryableSyncException(ex))
         {
             LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
             return UploadEvaluation.Retryable(FormatException(ex), null);
         }
-        catch (HonuaException ex) when (_idempotentEditClient is not null)
+        catch (HonuaException ex)
         {
-            return ex.FailureKind == HonuaFailureKind.Unknown
-                ? UploadEvaluation.Retryable(FormatException(ex), null)
-                : UploadEvaluation.Fatal(FormatException(ex));
+            return UploadEvaluation.Fatal(FormatException(ex));
         }
         catch (ArgumentException ex)
         {
@@ -190,7 +202,7 @@ public sealed partial class OfflineSyncEngine
                 ? UploadEvaluation.Fatal(ex.Message)
                 : IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
-        catch (NotSupportedException ex) when (request.Patches.Count > 0 || request.ForceWrite)
+        catch (NotSupportedException ex)
         {
             return request.ForceWrite ? UploadEvaluation.Conflict(ex.Message, null) : UploadEvaluation.Fatal(ex.Message);
         }
@@ -247,9 +259,9 @@ public sealed partial class OfflineSyncEngine
     }
 
     private static bool HasUnknownCommit(FeatureEditResponse response)
-        => response.Error?.CommitUnknown == true ||
+        => IsCommitUnknown(response.Error) ||
            response.AddResults.Concat(response.UpdateResults).Concat(response.DeleteResults).Concat(response.PatchResults)
-               .Any(result => result.Error?.CommitUnknown == true);
+               .Any(result => IsCommitUnknown(result.Error));
 
     private static bool ReceiptsMatch(FeatureEditRequest request, FeatureEditResponse response)
         => response.AddResults.Count == request.Adds.Count &&
@@ -270,17 +282,12 @@ public sealed partial class OfflineSyncEngine
         }
 
         var stringIds = deletes.All(result => result.ObjectId.HasValue)
-            ? request.DeleteIds.Select(NormalizeObjectId)
+            ? request.DeleteIds.Select(FeatureIdentity.NormalizeObjectId)
             : request.DeleteIds;
         var expected = stringIds.Concat(request.DeleteObjectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
         var actual = deletes.Select(result => result.ObjectId?.ToString(CultureInfo.InvariantCulture) ?? result.Id);
         return expected.Order(StringComparer.Ordinal).SequenceEqual(actual.Order(StringComparer.Ordinal));
     }
-
-    private static string NormalizeObjectId(string id)
-        => long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var objectId)
-            ? objectId.ToString(CultureInfo.InvariantCulture)
-            : id;
 
     private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, string writeKind)
     {
@@ -330,11 +337,11 @@ public sealed partial class OfflineSyncEngine
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task ReleasePendingOperationsAsync(IReadOnlyList<OfflineChangeJournalEntry> pending, int startIndex)
+    private async Task ReleaseClaimsAsync(IEnumerable<string> operationIds)
     {
-        for (var i = startIndex; i < pending.Count; i++)
+        foreach (var operationId in operationIds)
         {
-            await _changeJournal.MarkPendingAsync(pending[i].OperationId, CancellationToken.None).ConfigureAwait(false);
+            await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
         }
     }
 }
