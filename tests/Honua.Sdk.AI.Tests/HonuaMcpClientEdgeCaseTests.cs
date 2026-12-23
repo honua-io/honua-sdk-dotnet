@@ -125,7 +125,7 @@ public sealed class HonuaMcpClientEdgeCaseTests
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        $$$"""{"jsonrpc":"2.0","id":{{{id}}},"result":{"tools":[{"name":"search","description":"Search features"}]}}""",
+                        $$$"""{"jsonrpc":"2.0","id":{{{id}}},"result":{"tools":[{"name":"search","description":"Search features","annotations":{"readOnlyHint":true}}]}}""",
                         Encoding.UTF8,
                         "application/json"),
                 };

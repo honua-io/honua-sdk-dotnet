@@ -39,6 +39,7 @@ var mcpTools = toolkit.ToMcpTools();
 
 - Read-only by default (`AllowMutations = false`).
 - Bounded feature/item caps (`MaxFeatures = 1000`) and response size caps (`MaxResponseBytes = 1 MiB`).
+- MCP tools bridged with `AsAIFunctionsAsync` or `ToAIFunction`, and any `AIFunction` wrapped with `WithSafetyPolicy`, follow the same policy; a tool without a read-only hint counts as a write.
 - Confirmation delegate or constant-time confirmation token required when mutations are enabled.
 - Fail-closed origin validation: `TargetOrigin` is required (inferred automatically in `AddHonuaAI` when registered Honua DI clients share a single `BaseAddress`).
 - SSRF and origin guards block private, loopback, metadata, RFC 6890 reserved IPv4/IPv6 ranges, embedded credentials, and cleartext HTTP by default, with an optional `HostAddressResolver` hook for DNS-resolved IP verification.

@@ -25,7 +25,7 @@ internal static class McpBridgeSection
         var resources = await client.ListResourcesAsync(cancellationToken: cancellationToken);
         var resource = await client.ReadResourceAsync(resources.Resources[0].Uri, cancellationToken);
 
-        var aiFunctions = await client.AsAIFunctionsAsync(cancellationToken);
+        var aiFunctions = await client.AsAIFunctionsAsync(cancellationToken: cancellationToken);
         var aiResult = await aiFunctions[0].InvokeAsync(
             new AIFunctionArguments { ["collection"] = "parcels" },
             cancellationToken);
@@ -67,7 +67,7 @@ internal static class McpBridgeSection
         return method switch
         {
             "notifications/initialized" => new HttpResponseMessage(HttpStatusCode.Accepted),
-            "tools/list" => JsonResponse("""{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"query_features","description":"Query spatial features","inputSchema":{"type":"object","properties":{"collection":{"type":"string"}}}}]}}"""),
+            "tools/list" => JsonResponse("""{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"query_features","description":"Query spatial features","annotations":{"readOnlyHint":true},"inputSchema":{"type":"object","properties":{"collection":{"type":"string"}}}}]}}"""),
             "tools/call" => JsonResponse("""{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"5 features"}],"structuredContent":{"count":5},"isError":false}}"""),
             "resources/list" => JsonResponse("""{"jsonrpc":"2.0","id":4,"result":{"resources":[{"uri":"honua://layers/parcels","name":"Parcels","mimeType":"application/json"}]}}"""),
             _ => JsonResponse("""{"jsonrpc":"2.0","id":5,"result":{"contents":[{"uri":"honua://layers/parcels","mimeType":"application/json","text":"{\"layer\":\"parcels\"}"}]}}"""),
