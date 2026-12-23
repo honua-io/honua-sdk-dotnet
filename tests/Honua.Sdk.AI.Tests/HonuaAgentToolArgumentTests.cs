@@ -366,18 +366,31 @@ public sealed class HonuaAgentToolArgumentTests
         Assert.Equal(accepted, failure is null);
     }
 
-    [Fact]
-    public async Task NumberBeyondEveryDouble_IsRefused()
+    [Theory]
+    [InlineData("1e309")]
+    [InlineData("-1e309")]
+    public async Task NumberBeyondEveryDouble_IsRefusedBeforeApprovalIsAskedFor(string number)
     {
-        var policy = new HonuaAgentSafetyPolicy { AllowMutations = true, ConfirmationHandler = (_, _) => ValueTask.FromResult(true) };
+        var approvals = 0;
+        var policy = new HonuaAgentSafetyPolicy
+        {
+            AllowMutations = true,
+            ConfirmationHandler = (_, _) =>
+            {
+                approvals++;
+                return ValueTask.FromResult(true);
+            },
+        };
 
         var error = await RefusedAsync(
             new() { ProcessesClient = new Mock<IHonuaProcessesClient>(MockBehavior.Strict).Object },
             "honua_gp_execute",
-            """{"process_id":"geometry.buffer","inputs":{},"timeout_seconds":1e309}""",
+            "{\"process_id\":\"geometry.buffer\",\"inputs\":{},\"timeout_seconds\":" + number + "}",
             policy);
 
         Assert.Contains("'timeout_seconds'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("process_id (required)", error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, approvals);
     }
 
     [Fact]

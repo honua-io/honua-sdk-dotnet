@@ -78,6 +78,12 @@ internal static class HonuaToolArgumentValidator
 
     private static IEnumerable<string> FindRangeProblems(string path, JsonElement schema, double value)
     {
+        if (!double.IsFinite(value))
+        {
+            yield return $"Argument '{path}' is too large.";
+            yield break;
+        }
+
         if (TryGetNumber(schema, "minimum", out var minimum) && value < minimum)
         {
             yield return string.Create(CultureInfo.InvariantCulture, $"Argument '{path}' must be at least {minimum}.");
