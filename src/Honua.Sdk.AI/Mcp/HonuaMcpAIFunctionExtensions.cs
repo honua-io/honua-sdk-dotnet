@@ -24,7 +24,7 @@ public static class HonuaMcpAIFunctionExtensions
 
         var functions = new List<AIFunction>();
         await foreach (var page in LinkPager.ReadPagesAsync<McpListToolsResult, PageToken>(
-            new PageToken(Value: null), ReadPageAsync, maxPages: null, IncompleteToolList, cancellationToken).ConfigureAwait(false))
+            new PageToken(Value: null), ReadPageAsync, maxPages: null, cancellationToken).ConfigureAwait(false))
         {
             functions.AddRange(page.Tools.Select(tool => client.ToAIFunction(tool, policy)));
         }
@@ -34,7 +34,7 @@ public static class HonuaMcpAIFunctionExtensions
         async Task<LinkedPage<McpListToolsResult, PageToken>> ReadPageAsync(PageToken cursor, CancellationToken token)
         {
             var page = await client.ListToolsAsync(cursor.Value, token).ConfigureAwait(false);
-            return new(page, page.Tools.Count, PageToken.Following(page.NextCursor));
+            return new(page, page.Tools.Count, PageToken.Following(page.NextCursor)) { CreateIncompleteFailure = IncompleteToolList };
         }
 
         static HonuaMcpException IncompleteToolList(string message) => new(

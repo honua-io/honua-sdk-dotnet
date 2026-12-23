@@ -155,7 +155,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
         return query?.Ids is { Count: 0 }
             ? new[] { NoItems() }.ToAsyncEnumerable()
-            : ReadPagesAsync(ItemsPage(collectionId, query), new StacSearchRequest(), cancellationToken);
+            : ReadPagesAsync(ItemsPage(collectionId, query), new StacSearchRequest(), query?.Offset, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -164,7 +164,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         CancellationToken cancellationToken = default)
         => query?.Ids is { Count: 0 }
             ? new[] { NoItems() }.ToAsyncEnumerable()
-            : ReadPagesAsync(SearchPage(query), query is null ? new StacSearchRequest() : ToSearchRequest(query), cancellationToken);
+            : ReadPagesAsync(SearchPage(query), query is null ? new StacSearchRequest() : ToSearchRequest(query), query?.Offset, cancellationToken);
 
     /// <inheritdoc />
     public IAsyncEnumerable<StacItemCollection> PostSearchPagesAsync(
@@ -172,13 +172,14 @@ public sealed class HonuaStacClient : IHonuaStacClient
         CancellationToken cancellationToken = default)
         => request?.Ids is { Count: 0 }
             ? new[] { NoItems() }.ToAsyncEnumerable()
-            : ReadPagesAsync(SearchPage(request), request ?? new StacSearchRequest(), cancellationToken);
+            : ReadPagesAsync(SearchPage(request), request ?? new StacSearchRequest(), request?.Offset, cancellationToken);
 
     private static StacItemCollection NoItems() => new() { Features = [], NumberMatched = 0, NumberReturned = 0 };
 
     private async IAsyncEnumerable<StacItemCollection> ReadPagesAsync(
         StacPageRequest firstPage,
         StacSearchRequest search,
+        int? offset,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var searchBody = JsonSerializer.SerializeToElement(search, StacJsonContext.Default.StacSearchRequest);
@@ -202,7 +203,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
             return new(page, page.Features?.Count ?? 0, nextLink is null ? null : () => NextPage(address, nextLink, searchBody))
             {
                 MayBeEmpty = true,
-                ExpectedRows = page.NumberMatched,
+                ExpectedRows = page.NumberMatched - (offset ?? 0),
                 ServedBy = request.At(address),
             };
         }

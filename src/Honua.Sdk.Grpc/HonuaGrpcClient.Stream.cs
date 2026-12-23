@@ -67,7 +67,7 @@ public sealed partial class HonuaGrpcClient
     private IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(FeatureQueryRequest request, CancellationToken cancellationToken)
     {
         var seenIds = new HashSet<long>();
-        return LinkPager.ReadPagesAsync<FeatureQueryResult, FeatureQueryRequest>(request, ReadPageAsync, maxPages: null, HonuaGrpcFailures.IncompletePages, cancellationToken);
+        return LinkPager.ReadPagesAsync<FeatureQueryResult, FeatureQueryRequest>(request, ReadPageAsync, maxPages: null, cancellationToken);
 
         async Task<LinkedPage<FeatureQueryResult, FeatureQueryRequest>> ReadPageAsync(FeatureQueryRequest pageRequest, CancellationToken token)
         {
@@ -77,7 +77,10 @@ public sealed partial class HonuaGrpcClient
                 throw HonuaGrpcFailures.IncompletePages("The server returned an object ID twice. The result is incomplete.");
             }
 
-            return new(page, page.ObjectIds.Count, page.HasMoreResults ? NextPage : null);
+            return new(page, page.ObjectIds.Count, page.HasMoreResults ? NextPage : null)
+            {
+                CreateIncompleteFailure = HonuaGrpcFailures.IncompletePages,
+            };
 
             FeatureQueryRequest NextPage() => pageRequest with { Offset = checked((pageRequest.Offset ?? 0) + page.ObjectIds.Count) };
         }

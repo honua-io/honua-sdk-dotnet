@@ -7,20 +7,10 @@ namespace Honua.Sdk.Abstractions.Http;
 
 internal static class LinkPager
 {
-    public static IAsyncEnumerable<TPage> ReadPagesAsync<TPage, TRequest>(
-        TRequest firstRequest,
-        Func<TRequest, CancellationToken, Task<LinkedPage<TPage, TRequest>>> readPage,
-        int? maxPages,
-        CancellationToken cancellationToken = default)
-        where TRequest : class
-        => ReadPagesAsync(
-            firstRequest, readPage, maxPages, static message => HonuaResponseReader.Default.Invalid(message), cancellationToken);
-
     public static async IAsyncEnumerable<TPage> ReadPagesAsync<TPage, TRequest>(
         TRequest firstRequest,
         Func<TRequest, CancellationToken, Task<LinkedPage<TPage, TRequest>>> readPage,
         int? maxPages,
-        Func<string, HonuaException> createIncompleteFailure,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
         where TRequest : class
     {
@@ -35,7 +25,7 @@ internal static class LinkPager
             rowsRead += page.RowCount;
             if (page.ServedBy is { } servedBy && !servedBy.Equals(request) && !requested.Add(servedBy))
             {
-                throw createIncompleteFailure(AlreadyRead($"Page {pageNumber} was redirected"));
+                throw page.CreateIncompleteFailure(AlreadyRead($"Page {pageNumber} was redirected"));
             }
 
             yield return page.Page;
@@ -54,7 +44,7 @@ internal static class LinkPager
                     yield break;
                 }
 
-                throw createIncompleteFailure(isUnexpectedlyEmpty
+                throw page.CreateIncompleteFailure(isUnexpectedlyEmpty
                     ? $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete."
                     : AlreadyRead($"Page {pageNumber} points"));
             }
@@ -75,4 +65,6 @@ internal sealed record LinkedPage<TPage, TRequest>(TPage Page, int RowCount, Fun
     public TRequest? ServedBy { get; init; }
 
     public bool MayBeEmpty { get; init; }
+
+    public Func<string, HonuaException> CreateIncompleteFailure { get; init; } = static message => HonuaResponseReader.Default.Invalid(message);
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Runtime.CompilerServices;
 using Grpc.Core;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions;
@@ -35,10 +36,22 @@ public static class ReplicaPageExtensions
         ArgumentNullException.ThrowIfNull(request);
         var maxPages = request.MaxPages ?? DefaultMaxPages;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxPages, 0, nameof(request));
+        return ReadPagesAsync(client, request, maxPages, cancellationToken);
+    }
 
+    private static async IAsyncEnumerable<DownloadReplicaPageResponse> ReadPagesAsync(
+        IFeatureReplicaPageClient client,
+        DownloadReplicaPageRequest request,
+        int maxPages,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
         var pagesRead = 0;
-        return LinkPager.ReadPagesAsync<DownloadReplicaPageResponse, PageToken>(
-            new PageToken(request.PageToken), ReadPageAsync, maxPages: null, HonuaGrpcFailures.IncompletePages, cancellationToken);
+        var pages = LinkPager.ReadPagesAsync<DownloadReplicaPageResponse, PageToken>(
+            new PageToken(request.PageToken), ReadPageAsync, maxPages: null, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            yield return page;
+        }
 
         async Task<LinkedPage<DownloadReplicaPageResponse, PageToken>> ReadPageAsync(PageToken pageToken, CancellationToken token)
         {
@@ -50,7 +63,11 @@ public static class ReplicaPageExtensions
             var pageRequest = pagesRead == 0 ? request : CreateNextPageRequest(request, pageToken.Value!);
             var page = await client.DownloadReplicaPageAsync(pageRequest, token).ConfigureAwait(false);
             pagesRead++;
-            return new(page, page.Upserts.Count, PageToken.Following(page.NextPageToken)) { MayBeEmpty = true };
+            return new(page, page.Upserts.Count, PageToken.Following(page.NextPageToken))
+            {
+                MayBeEmpty = true,
+                CreateIncompleteFailure = HonuaGrpcFailures.IncompletePages,
+            };
         }
     }
 

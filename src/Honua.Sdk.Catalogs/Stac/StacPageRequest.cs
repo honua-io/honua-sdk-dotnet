@@ -22,6 +22,12 @@ internal sealed class StacPageRequest(Uri address, JsonElement? body = null, IRe
 
     private readonly string? _json = body is { } json ? JsonSerializer.Serialize(json, StacJsonContext.Default.JsonElement) : null;
 
+    private readonly KeyValuePair<string, string>[] _sentHeaders = body is null || linkHeaders is null
+        ? []
+        : [.. linkHeaders
+            .Where(static header => !string.IsNullOrWhiteSpace(header.Key) && !RestrictedHeaders.Contains(header.Key.Trim()))
+            .OrderBy(static header => header.Key, StringComparer.Ordinal)];
+
     public Uri Address { get; } = address;
 
     public StacPageRequest At(Uri servedBy) => new(servedBy, body, linkHeaders);
@@ -38,9 +44,7 @@ internal sealed class StacPageRequest(Uri address, JsonElement? body = null, IRe
             Content = new StringContent(_json, new MediaTypeHeaderValue("application/json")),
         };
         request.MarkRead();
-        var allowedHeaders = linkHeaders?.Where(
-            static header => !string.IsNullOrWhiteSpace(header.Key) && !RestrictedHeaders.Contains(header.Key.Trim()));
-        foreach (var (name, value) in allowedHeaders ?? [])
+        foreach (var (name, value) in _sentHeaders)
         {
             request.Headers.TryAddWithoutValidation(name, value);
         }
@@ -48,9 +52,10 @@ internal sealed class StacPageRequest(Uri address, JsonElement? body = null, IRe
         return request;
     }
 
-    public bool Equals(StacPageRequest? other) => other is not null && Address == other.Address && _json == other._json;
+    public bool Equals(StacPageRequest? other)
+        => other is not null && Address == other.Address && _json == other._json && _sentHeaders.SequenceEqual(other._sentHeaders);
 
     public override bool Equals(object? obj) => Equals(obj as StacPageRequest);
 
-    public override int GetHashCode() => HashCode.Combine(Address, _json);
+    public override int GetHashCode() => HashCode.Combine(Address, _json, _sentHeaders.Length);
 }

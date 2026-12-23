@@ -107,7 +107,7 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
         return SelectsNoRecords(query)
             ? new[] { NoRecords() }.ToAsyncEnumerable()
-            : ReadPagesAsync(new Uri(RecordsPath(collectionId, query), UriKind.Relative), cancellationToken);
+            : ReadPagesAsync(new Uri(RecordsPath(collectionId, query), UriKind.Relative), query?.Offset, cancellationToken);
     }
 
     private static bool SelectsNoRecords(OgcRecordsQuery? query) => query?.Ids is { Count: 0 } || query?.ExternalIds is { Count: 0 };
@@ -115,7 +115,7 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
     private static OgcRecordCollection NoRecords() => new() { Records = [], NumberMatched = 0, NumberReturned = 0 };
 
     private async IAsyncEnumerable<OgcRecordCollection> ReadPagesAsync(
-        Uri firstPage, [EnumeratorCancellation] CancellationToken cancellationToken)
+        Uri firstPage, int? offset, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var pages = LinkPager.ReadPagesAsync<OgcRecordCollection, Uri>(
             firstPage, ReadLinkedPageAsync, maxPages: null, cancellationToken);
@@ -137,7 +137,7 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
             return new(page, page.Records?.Count ?? 0, string.IsNullOrWhiteSpace(nextLink) ? null : () => _rest.FollowLink(address, nextLink))
             {
                 MayBeEmpty = true,
-                ExpectedRows = page.NumberMatched,
+                ExpectedRows = page.NumberMatched - (offset ?? 0),
                 ServedBy = address,
             };
         }

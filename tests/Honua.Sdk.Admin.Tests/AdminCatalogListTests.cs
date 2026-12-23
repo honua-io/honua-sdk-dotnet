@@ -163,6 +163,18 @@ public sealed class AdminCatalogListTests
         Assert.Equal(100, services.Count);
     }
 
+    [Fact]
+    public async Task ListServicesAsync_CompletePageWithoutAPageNumber_ReturnsEveryRow()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateJsonResponse(new
+        {
+            items = new[] { new { serviceName = "roads", layerCount = 1, enabledProtocols = Array.Empty<string>() } },
+            total = 1,
+        })));
+
+        Assert.Single(await client.ListServicesAsync());
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -171,7 +183,7 @@ public sealed class AdminCatalogListTests
         var calls = 0;
         var client = TestHelpers.CreateClient(_ => Task.FromResult(ServicePage(++calls == 1 ? returned : 0, total: 50)));
 
-        await Assert.ThrowsAnyAsync<Exception>(() => client.ListServicesAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListServicesAsync());
     }
 
     private static HttpResponseMessage ServicePage(int count, int total)

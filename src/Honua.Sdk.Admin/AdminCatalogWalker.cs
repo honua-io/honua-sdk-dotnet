@@ -27,13 +27,14 @@ internal static class AdminCatalogWalker
         async Task<LinkedPage<Slice<T>, PageNumber>> ReadLinkedPageAsync(PageNumber request, CancellationToken token)
         {
             var page = await readPage(request.Value, token).ConfigureAwait(false);
-            if (page.Items.Count > 0 && page.Page < request.Value)
+            var isLast = collected.Count + page.Items.Count >= page.Total;
+            var isOnlyPage = isLast && collected.Count == 0;
+            if (page.Items.Count > 0 && page.Page < request.Value && !isOnlyPage)
             {
                 throw HonuaResponseReader.Default.Invalid(
                     $"Admin catalog pagination did not advance (requested page {request.Value}, server reported page {page.Page}).");
             }
 
-            var isLast = collected.Count + page.Items.Count >= page.Total;
             return new(page, page.Items.Count, isLast ? null : () => new PageNumber(page.Page + 1));
         }
     }

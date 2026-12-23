@@ -520,6 +520,29 @@ public class GrpcV1RpcsTests
     }
 
     [Fact]
+    public async Task SharedAttachmentClient_HundredAndFiftyPages_ReturnsEveryAttachment()
+    {
+        var calls = 0;
+        var transport = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        transport.Setup(c => c.ListAttachmentsAsync(It.IsAny<Proto.ListAttachmentsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                calls++;
+                return CreateUnary(new Proto.ListAttachmentsResponse
+                {
+                    Attachments = { new Proto.AttachmentDescriptor { AttachmentId = calls } },
+                    NextPageToken = calls < 150 ? $"{calls}" : string.Empty,
+                });
+            });
+        IHonuaFeatureAttachmentClient client = new HonuaGrpcClient(transport.Object);
+
+        var attachments = await client.ListAttachmentsAsync(
+            new FeatureAttachmentListRequest { Source = new FeatureSource { ServiceId = "parks", LayerId = 0 }, ObjectId = 10 });
+
+        Assert.Equal(150, attachments.Count);
+    }
+
+    [Fact]
     public async Task SharedAttachmentClient_PageTokenRepeats_Throws()
     {
         const int mostCalls = 10;
