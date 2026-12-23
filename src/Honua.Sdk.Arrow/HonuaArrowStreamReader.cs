@@ -62,12 +62,16 @@ public static class HonuaArrowStreamReader
         }
         catch
         {
-            foreach (var batch in batches)
-            {
-                batch.Dispose();
-            }
-
+            DisposeAll(batches);
             throw;
+        }
+    }
+
+    internal static void DisposeAll(IEnumerable<RecordBatch> batches)
+    {
+        foreach (var batch in batches)
+        {
+            batch.Dispose();
         }
     }
 

@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Geometry;
 using Proto = Geospatial.V1;
 
@@ -24,7 +25,7 @@ internal static partial class ProtoAdapter
         {
             ServiceId = request.ServiceId,
             LayerId = request.LayerId,
-            Where = request.Where ?? "1=1",
+            Where = EmptySelection.IsEmpty(request.Ids, request.GlobalIds) ? EmptySelection.SqlWhere : request.Where ?? "1=1",
             ReturnGeometry = request.IncludeGeometry,
             ResultOffsetLong = request.Offset,
             ResultRecordCountLong = request.Limit ?? 0,
