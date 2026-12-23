@@ -164,7 +164,7 @@ public sealed class LiveWriteTests(LiveServer server) : IAsyncLifetime
         Assert.Equal(["closed", "open", "new"], (await ReadElsewhereAsync(Wfs)).Select(row => Text(row, "status")));
     }
 
-    // The server fails the whole gRPC call: https://github.com/honua-io/honua-server/issues/11963.
+    // The server fails the whole gRPC call when one edit is invalid.
     [LiveFact]
     public async Task GrpcBatchWithOneBadEdit_IsRefusedAndChangesNothing()
     {

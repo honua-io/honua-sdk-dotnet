@@ -13,7 +13,7 @@ public sealed partial class OfflineSyncEngine
         => edit.OperationKind != OfflineEditOperationKind.Add
             && _options.ConflictStrategy != OfflineConflictStrategy.ClientWins;
 
-    /// <returns>Why the edit must not be sent now, or null when it can be sent.</returns>
+    // Returns why the edit must not be sent now, or null when it can be sent.
     private async Task<UploadEvaluation?> CheckServerAsync(OfflineChangeJournalEntry edit, CancellationToken cancellationToken)
     {
         if (!MustCheckServer(edit))
