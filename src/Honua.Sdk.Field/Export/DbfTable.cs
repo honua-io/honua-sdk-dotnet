@@ -8,7 +8,7 @@ using Honua.Sdk.Field.Forms;
 
 namespace Honua.Sdk.Field.Export;
 
-// Writes the dBASE table of a Shapefile.
+// Writes the dBASE table of a Shapefile with UTF-8 text, reporting what its limits cut.
 internal sealed class DbfTable
 {
     private const int MaxTextBytes = 254;
@@ -16,19 +16,22 @@ internal sealed class DbfTable
     private const int MaxNameLength = 10;
     private const int MinimumTextBytes = 80;
 
+    private readonly List<ExportWarning> _warnings;
+    private readonly string _columnPathPrefix;
     private readonly List<Column> _columns;
     private readonly List<ExportRow> _rows;
 
     private DbfTable(ExportTable table, List<ExportWarning> warnings)
     {
-        var columnPathPrefix = table.SectionId is null ? string.Empty : $"{table.SectionId}.";
+        _warnings = warnings;
+        _columnPathPrefix = table.SectionId is null ? string.Empty : $"{table.SectionId}.";
         _rows = table.Rows.ToList();
 
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         _columns = table.Columns.Take(MaxColumns).Select(column => CreateColumn(column, used)).ToList();
         warnings.AddRange(table.Columns.Skip(MaxColumns).Select(column => new ExportWarning(
             null,
-            columnPathPrefix + column.Name,
+            _columnPathPrefix + column.Name,
             $"A Shapefile table holds {MaxColumns} fields, so this field was not exported.")));
     }
 
@@ -37,14 +40,31 @@ internal sealed class DbfTable
     private Column CreateColumn(TableColumn source, HashSet<string> used)
     {
         var name = UniqueName(source.Name, used);
+        if (!string.Equals(name, source.Name, StringComparison.Ordinal))
+        {
+            _warnings.Add(new ExportWarning(
+                null,
+                _columnPathPrefix + source.Name,
+                $"A Shapefile field name holds {MaxNameLength} letters, digits or underscores, so this field is named '{name}'."));
+        }
+
         var values = _rows.Select(row => FitText(row, source)).ToList();
         return new Column(name, values.Select(value => value.Length).Append(MinimumTextBytes).Max(), values);
     }
 
-    private static byte[] FitText(ExportRow row, TableColumn source)
+    private byte[] FitText(ExportRow row, TableColumn source)
     {
         var text = FieldValue.Text(source.Value(row));
-        return Encoding.ASCII.GetBytes(text[..Math.Min(text.Length, MaxTextBytes)]);
+        var fitted = ExportValue.CutToFit(text, MaxTextBytes, rune => rune.Utf8SequenceLength);
+        if (fitted.Length < text.Length)
+        {
+            _warnings.Add(new ExportWarning(
+                row.Record.RecordId,
+                row.Answers.PathPrefix + source.Name,
+                $"Text of {Encoding.UTF8.GetByteCount(text)} bytes was cut to {Encoding.UTF8.GetByteCount(fitted)}; a Shapefile field holds {MaxTextBytes}."));
+        }
+
+        return Encoding.UTF8.GetBytes(fitted);
     }
 
     private static string UniqueName(string fieldId, HashSet<string> used)

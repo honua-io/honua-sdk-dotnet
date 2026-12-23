@@ -106,6 +106,72 @@ public sealed class ShapefileExporterTests
     }
 
     [Fact]
+    public void HawaiianText_ReadsBackUnchanged()
+    {
+        var form = Form() with { Sections = [.. Form().Sections, Section("trees", repeatable: true, "species")] };
+        var record = Record("Kīlauea-1", "Kīlauea, Hawaiʻi: Puʻu ʻŌʻō", null);
+        record.Repeats["trees"] = [new FieldRepeatInstance { Values = { ["species"] = "ʻōhiʻa" } }];
+
+        var export = ShapefileExporter.Export(form, [record]);
+
+        var files = Unzip(export);
+        var row = Assert.Single(ExportReaders.Dbf(files["records.dbf"]));
+        Assert.Equal(("Kīlauea-1", "Kīlauea, Hawaiʻi: Puʻu ʻŌʻō"), (row["record_id"], row["site_name"]));
+        Assert.Equal("ʻōhiʻa", Assert.Single(ExportReaders.Dbf(files["records_trees.dbf"]))["species"]);
+        Assert.Equal("UTF-8", Encoding.ASCII.GetString(files["records.cpg"]));
+        Assert.Equal("UTF-8", Encoding.ASCII.GetString(files["records_trees.cpg"]));
+        Assert.Empty(export.Warnings);
+    }
+
+    [Theory]
+    [InlineData(254, 254, false)]
+    [InlineData(255, 254, true)]
+    public void LongText_IsKeptUpToTheFormatLimitAndReportedBeyondIt(int length, int kept, bool isReported)
+    {
+        var export = ShapefileExporter.Export(Form(), [Record("r1", "short", null), Record("r2", new string('a', length), null)]);
+
+        Assert.Equal(new string('a', kept), ExportReaders.Dbf(Unzip(export)["records.dbf"])[1]["site_name"]);
+        (string?, string?)[] expected = isReported ? [("r2", "site_name")] : [];
+        Assert.Equal(expected, export.Warnings.Select(warning => (warning.RecordId, warning.FieldId)));
+    }
+
+    [Fact]
+    public void LongAccentedText_IsCutBetweenCharacters()
+    {
+        var export = ShapefileExporter.Export(Form(), [Record("r1", "a" + new string('ā', 200), null)]);
+
+        Assert.Equal("a" + new string('ā', 126), ExportReaders.Dbf(Unzip(export)["records.dbf"])[0]["site_name"]);
+        Assert.Single(export.Warnings);
+    }
+
+    [Fact]
+    public void LongText_InARepeatRow_IsReportedWithTheRowPath()
+    {
+        var form = Form() with { Sections = [Section("trees", repeatable: true, "notes")] };
+        var record = new FieldRecord { RecordId = "r1", FormId = "field-site" };
+        record.Repeats["trees"] = [new FieldRepeatInstance(), new FieldRepeatInstance { Values = { ["notes"] = new string('a', 300) } }];
+
+        var warning = Assert.Single(ShapefileExporter.Export(form, [record]).Warnings);
+
+        Assert.Equal(("r1", "trees[1].notes"), (warning.RecordId, warning.FieldId));
+    }
+
+    [Fact]
+    public void FieldNamesTheFormatCannotHold_StayUniqueAndAreReported()
+    {
+        var form = Form() with { Sections = [Section("main", repeatable: false, "inspection_date", "inspection_note", "ʻāina", "ok")] };
+        var record = new FieldRecord { RecordId = "r1", FormId = "field-site", Values = { ["inspection_date"] = "d", ["inspection_note"] = "n", ["ʻāina"] = "a", ["ok"] = "o" } };
+
+        var export = ShapefileExporter.Export(form, [record]);
+
+        var row = ExportReaders.Dbf(Unzip(export)["records.dbf"])[0];
+        Assert.Equal(["record_id", "status", "inspection", "inspectio1", "ina", "ok"], row.Keys);
+        Assert.Equal(("d", "n", "a"), (row["inspection"], row["inspectio1"], row["ina"]));
+        Assert.Equal(["inspection_date", "inspection_note", "ʻāina"], export.Warnings.Select(warning => warning.FieldId));
+        Assert.Contains("'inspectio1'", export.Warnings[1].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MoreFieldsThanTheFormatHolds_AreReported()
     {
         var fieldIds = Enumerable.Range(0, 260).Select(index => $"f{index}").ToArray();

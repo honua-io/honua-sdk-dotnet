@@ -8,9 +8,10 @@ using Honua.Sdk.Field.Records;
 
 namespace Honua.Sdk.Field.Export;
 
-/// <summary>Exports captured field records to a zipped Shapefile (.shp, .shx, and .dbf).</summary>
+/// <summary>Exports captured field records to a zipped Shapefile (.shp, .shx, .dbf, and .cpg).</summary>
 public static class ShapefileExporter
 {
+    private static readonly byte[] CodePage = "UTF-8"u8.ToArray();
     private const int FileCode = 9994;
     private const int Version = 1000;
     private const int PointShapeType = 1;
@@ -45,6 +46,7 @@ public static class ShapefileExporter
     private static void WriteTable(ZipArchive zip, string name, byte[] table)
     {
         WriteEntry(zip, $"{name}.dbf", table);
+        WriteEntry(zip, $"{name}.cpg", CodePage);
     }
 
     private static string UniqueTableName(string requested, HashSet<string> used)
