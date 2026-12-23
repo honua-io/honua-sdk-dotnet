@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -172,6 +173,91 @@ class MergeGateTests(unittest.TestCase):
                     if "dotnet test " in step.get("run", ""):
                         with self.subTest(f"{path.name}: {step['name']}"):
                             self.assertIn("scripts/check-executed-tests.py", step["run"])
+
+
+class BrowserSmokeTests(unittest.TestCase):
+    PROJECT = "tests/Honua.Sdk.BrowserSmoke.Tests"
+
+    def test_the_browser_smoke_test_cannot_skip_itself(self) -> None:
+        for source in (ROOT / self.PROJECT).rglob("*.cs"):
+            with self.subTest(source.name):
+                self.assertNotRegex(source.read_text(encoding="utf-8"), r"\bSkip(Unless|When)?\b")
+
+    def test_only_the_browser_lanes_run_it(self) -> None:
+        runs = {(path.name, step["name"]): step["run"] for path in WORKFLOWS.glob("*.yml")
+                for job in load(path.name)["jobs"].values() for step in job.get("steps", [])
+                if "dotnet test Honua.Sdk.sln" in step.get("run", "") or "run-tests.sh " + self.PROJECT in step.get("run", "")}
+        whole_solution = {name for name, run in runs.items() if '--filter "Category!=BrowserRuntime"' in run}
+        self.assertEqual({("ci.yml", "Run unit tests with coverage")}, whole_solution)
+        smoke_test = (ROOT / self.PROJECT / "BrowserRuntimeValidationTests.cs").read_text(encoding="utf-8")
+        self.assertIn('[Trait("Category", "BrowserRuntime")]', smoke_test)
+        self.assertEqual(
+            {("ci.yml", "Run browser runtime validation"), ("browser-trim.yml", "Validate trimmed browser runtime")},
+            set(runs) - whole_solution)
+
+
+class PinFollowTests(unittest.TestCase):
+    JOB = load("certification-pin-follow.yml")["jobs"]["follow"]
+    APP_TOKEN = "${{ steps.app-token.outputs.token }}"
+
+    def test_the_pin_branch_is_pushed_with_a_token_that_starts_checks(self) -> None:
+        # GitHub starts no workflow for a push made with GITHUB_TOKEN.
+        mint, checkout = (next(step for step in self.JOB["steps"] if step.get("uses", "").startswith(action))
+                          for action in ("actions/create-github-app-token@", "actions/checkout@"))
+        self.assertEqual("app-token", mint["id"])
+        self.assertEqual("write", mint["with"]["permission-contents"])
+        self.assertLess(self.JOB["steps"].index(mint), self.JOB["steps"].index(checkout))
+        self.assertEqual(self.APP_TOKEN, checkout["with"].get("token"))
+
+    def test_the_default_token_cannot_push(self) -> None:
+        self.assertEqual({"contents": "read"}, self.JOB["permissions"])
+
+
+class CloseExternalPullRequestsTests(unittest.TestCase):
+    WORKFLOW = load("close-external-prs.yml")
+
+    def test_it_uses_events_that_can_start_it(self) -> None:
+        # GitHub refuses to start pull_request_target workflows of a public repository.
+        self.assertEqual({"schedule", "workflow_dispatch"}, set(self.WORKFLOW["on"]))
+
+    def test_it_closes_only_pull_requests_from_outside(self) -> None:
+        def pull(number: int, association: str, head: str | None, user: str = "User") -> dict:
+            return {"number": number, "author_association": association, "user": {"type": user},
+                    "head": {"repo": head and {"full_name": head}}}
+
+        self.assertEqual([2, 3, 4], self.closed([
+            pull(1, "MEMBER", "honua-io/sdk"),
+            pull(2, "NONE", "outsider/sdk"),
+            pull(3, "CONTRIBUTOR", "outsider/sdk"),
+            pull(4, "NONE", None),
+            pull(5, "CONTRIBUTOR", "honua-io/sdk"),
+            pull(6, "COLLABORATOR", "collaborator/sdk"),
+            pull(7, "CONTRIBUTOR", "automation/sdk", user="Bot"),
+        ]))
+        self.assertEqual([], self.closed([]))
+
+    def test_one_failure_does_not_keep_the_others_open(self) -> None:
+        outside = [{"number": number, "author_association": "NONE", "user": {"type": "User"}, "head": {"repo": None}}
+                   for number in (2, 3)]
+        self.assertEqual([2, 3], self.closed(outside, refused=2))
+
+    def closed(self, pulls: list[dict], refused: int | None = None) -> list[int]:
+        step = self.WORKFLOW["jobs"]["close"]["steps"][0]
+        with tempfile.TemporaryDirectory() as directory:
+            calls, gh = Path(directory) / "calls", Path(directory) / "gh"
+            gh.write_text(
+                "#!/usr/bin/env bash\n"
+                "if [[ \"$1\" == api ]]; then printf '%s' \"$PULLS\"; else echo \"$2 $3\" >> \"$CALLS\"; [[ \"$3\" != \"$REFUSED\" ]]; fi\n",
+                encoding="utf-8")
+            gh.chmod(0o755)
+            calls.touch()
+            run = subprocess.run(
+                ["bash", "-eo", "pipefail", "-c", step["run"]], check=False, capture_output=True, text=True,
+                env={"PATH": f"{directory}{os.pathsep}{os.environ['PATH']}", "REFUSED": str(refused), "REPO": "honua-io/sdk",
+                     "PULLS": json.dumps(pulls), "CALLS": str(calls)})
+            lines = calls.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(refused is not None, run.returncode != 0, run.stderr)
+        return [int(line.removeprefix("close ")) for line in lines]
 
 
 class RunTestsScriptTests(unittest.TestCase):
