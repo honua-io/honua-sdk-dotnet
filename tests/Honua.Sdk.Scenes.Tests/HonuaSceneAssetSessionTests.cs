@@ -226,24 +226,34 @@ public sealed class HonuaSceneAssetSessionTests
     [Theory]
     [InlineData("""{"detail":"The session quota is used up.","token":"SECRET"}""")]
     [InlineData("""{"detail":"The session quota is used up for SECRET.","token" : "SECRET"}""")]
-    public async Task RefusedSession_KeepsTheServersReasonWithoutTheToken(string refusal)
+    [InlineData("""{"detail":"The session quota is used up for SECRET/1.","token":"SECRET\/1"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET%2f1.","token":"SECRET/1"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","token":["SECRET"]}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","to\u006ben":"SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up.","token":"other","passphrase":"SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up.","accessToken":"SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up.","token":"other","href":"https://tiles.example.test/a#access_token=SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up. See https://tiles.example.test/a?sig=SECRET for more."}""")]
+    [InlineData("""{"detail":"The session quota is used up for Bearer SECRET."}""")]
+    [InlineData("""{"error":{"message":"The session quota is used up for SECRET.","session":{"key":"SECRET"}}}""")]
+    [InlineData("""{"title":"The session quota is used up","errors":[{"message":"No more for SECRET","value":"SECRET"}]}""")]
+    [InlineData("""{"title":"The session quota is used up","detail":{"note":"SECRET"}}""")]
+    public async Task RefusedSession_KeepsOnlyTheServersReason(string refusal)
     {
         var failure = await RefusalOfSessionAsync(refusal);
 
+        Assert.StartsWith("The session quota is used up", failure.Message, StringComparison.Ordinal);
         Assert.Contains("The session quota is used up", failure.ResponseBody, StringComparison.Ordinal);
         Assert.DoesNotContain(SecretToken, failure.ToString() + failure.ResponseBody, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("""{"detail":"SECRET/1 was refused.","token":"SECRET""")]
-    [InlineData("""{"detail":"SECRET/1 was refused.","token":"SECRET\/1"}""")]
-    [InlineData("""{"detail":"SECRET\/1 was refused.","token":"SECRET/1"}""")]
-    [InlineData("""{"detail":"SECRET/1 was refused.","token":["SECRET/1"]}""")]
-    [InlineData("""{"token":"other","accessToken":"SECRET"}""")]
-    [InlineData("""{"token":null,"client_secret":"SECRET"}""")]
-    [InlineData("""{"token":"other","cookie":"sid=SECRET"}""")]
-    [InlineData("""{"token":"other","href":"https://tiles.example.test/a?sig=SECRET"}""")]
-    public async Task RefusedSession_TokenThatCannotBeReadExactly_HidesTheWholeBody(string refusal)
+    [InlineData("""{"detail":"SECRET was refused.","token":"SECRET""")]
+    [InlineData("""{"accessToken":"SECRET"}""")]
+    [InlineData("""[{"detail":"SECRET was refused."}]""")]
+    [InlineData("""{"detail":"\ud800","token":"SECRET"}""")]
+    [InlineData("SECRET was refused.")]
+    public async Task RefusedSession_WithoutAReadableReason_IsHiddenWhole(string refusal)
     {
         var failure = await RefusalOfSessionAsync(refusal);
 
@@ -254,10 +264,35 @@ public sealed class HonuaSceneAssetSessionTests
     [Fact]
     public async Task RefusedSession_TokenThatStartsWithAnother_IsRemovedWhole()
     {
-        var failure = await RefusalOfSessionAsync("""{"token":"ab","next":{"token":"ab-second-part"}}""");
+        var failure = await RefusalOfSessionAsync("""{"detail":"No session for ab-second-part.","token":"ab","next":{"token":"ab-second-part"}}""");
 
-        Assert.DoesNotContain("second-part", failure.ResponseBody, StringComparison.Ordinal);
+        Assert.Equal("No session for [redacted].", failure.Message);
     }
+
+    [Fact]
+    public async Task RefusedSession_ManyShortTokens_DoNotMakeTheBodyGrow()
+    {
+        var tokens = string.Join(',', "redacted[]".Select(static token => $$"""{"token":"{{token}}"}"""));
+
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"refused","next":[{{tokens}}]}""");
+
+        Assert.InRange(failure.ResponseBody!.Length, 1, 100);
+    }
+
+    [Fact]
+    public async Task RefusedSession_LongerThanAnyExplanation_IsHiddenWithoutReadingIt()
+    {
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"{{new string('?', 20_000)}}"}""");
+
+        Assert.Equal("[redacted]", failure.ResponseBody);
+    }
+
+    [Theory]
+    [InlineData("no session for a/b")]
+    [InlineData("no session for a%2Fb")]
+    [InlineData("no session for a%2fb")]
+    public void ScrubSecret_RemovesEverySpellingOfTheSecret(string text)
+        => Assert.Equal("no session for [redacted]", HonuaSceneUriSecurity.ScrubSecret(text, "a/b"));
 
     private static async Task<HonuaHttpException> RefusalOfSessionAsync(string refusal)
     {

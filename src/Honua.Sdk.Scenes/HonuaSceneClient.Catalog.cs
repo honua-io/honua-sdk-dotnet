@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Abstractions.Http;
@@ -169,10 +168,10 @@ public sealed partial class HonuaSceneClient
 
         if (!response.IsSuccessStatusCode)
         {
-            var sanitizedBody = SanitizeErrorResponseBody(raw);
+            var explanation = SceneRefusal.ReadExplanation(raw);
             throw new HonuaHttpException(
-                HttpProblemResponse.Explain(response, sanitizedBody, "Honua scene access-envelope request failed"),
-                HonuaHttpFailure.FromResponse(response, sanitizedBody));
+                HttpProblemResponse.Explain(response, explanation, "Honua scene access-envelope request failed"),
+                HonuaHttpFailure.FromResponse(response, explanation));
         }
 
         try
@@ -201,34 +200,4 @@ public sealed partial class HonuaSceneClient
 
         return resolved;
     }
-
-    private static string? SanitizeErrorResponseBody(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return null;
-        }
-
-        if (OtherSecretMember().IsMatch(raw))
-        {
-            return "[redacted]";
-        }
-
-        var tokens = TokenMember().Matches(raw);
-        if (tokens.Count == 0)
-        {
-            return raw;
-        }
-
-        // An escaped, cut off or nested token can also stand elsewhere in the body in another spelling.
-        return raw.Contains('\\', StringComparison.Ordinal) || tokens.Any(static token => !token.Groups["value"].Success && !token.Groups["none"].Success)
-            ? "[redacted]"
-            : tokens.OrderByDescending(static token => token.Groups["value"].Length).Aggregate(raw, static (text, token) => HonuaSceneUriSecurity.ScrubSecret(text, token.Groups["value"].Value)!);
-    }
-
-    [GeneratedRegex("""\"token"(?:\s*:\s*(?:"(?<value>[^"]*)"|(?<none>null)))?""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex TokenMember();
-
-    [GeneratedRegex("""\"(?!token")[^"]*(?:token|secret|password|credential|cookie|bearer|jwt|sig|api[_-]?key|authorization)[^"]*"\s*:|\?[^"\s]*=""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex OtherSecretMember();
 }
