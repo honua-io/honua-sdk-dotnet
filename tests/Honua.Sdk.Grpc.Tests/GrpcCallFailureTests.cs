@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Net.Http.Headers;
 using Grpc.Core;
 using Honua.Sdk.Abstractions;
 using Microsoft.Extensions.Options;
@@ -49,6 +50,21 @@ public sealed class GrpcCallFailureTests
         var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => QueryAsync(client));
 
         Assert.Contains("https://wrong-host.example.test", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Stream_AnsweredWithAnErrorInJson_KeepsTheServersExplanation()
+    {
+        const string body = """{"error":{"code":500,"message":"The layer is being rebuilt."}}""";
+        using var client = CreateClient((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Version = HttpVersion.Version20,
+            Content = new StringContent(body, new MediaTypeHeaderValue("application/json")),
+        }));
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => CountPagesAsync(client));
+
+        Assert.Contains("The layer is being rebuilt.", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]
