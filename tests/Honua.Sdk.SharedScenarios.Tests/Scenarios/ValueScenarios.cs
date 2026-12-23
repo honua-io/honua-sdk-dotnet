@@ -64,9 +64,10 @@ internal static class ValueScenarios
             .ConfigureAwait(false);
         await run.StepAsync("unknown code", async () =>
         {
-            var query = new SourceQuery { Ids = SampleIds(run), OutputCrs = "EPSG:999999" };
+            var zones = ZonesOf(run);
+            var query = new SourceQuery { Ids = SampleIds(run, zones.Name), OutputCrs = "EPSG:999999" };
             var error = await Record
-                .ExceptionAsync(() => run.Reader.CollectAsync(ConformanceLayers.Zones, query, cancellationToken))
+                .ExceptionAsync(() => run.Reader.CollectAsync(zones.Layer, query, cancellationToken))
                 .ConfigureAwait(false);
             run.Observations["unknownCrsTypedError"] = error is HonuaException;
         }).ConfigureAwait(false);
@@ -152,9 +153,10 @@ internal static class ValueScenarios
 
     private static async Task ReadSamplesAsync(ScenarioRun run, string coordinateSystem, CancellationToken cancellationToken)
     {
-        var ids = SampleIds(run);
+        var zones = ZonesOf(run);
+        var ids = SampleIds(run, zones.Name);
         var result = await run.Reader
-            .CollectAsync(ConformanceLayers.Zones, new SourceQuery { Ids = ids, OutputCrs = coordinateSystem }, cancellationToken)
+            .CollectAsync(zones.Layer, new SourceQuery { Ids = ids, OutputCrs = coordinateSystem }, cancellationToken)
             .ConfigureAwait(false);
         for (var sample = 0; sample < ids.Length; sample++)
         {
@@ -172,8 +174,13 @@ internal static class ValueScenarios
     private static int? StatedSrid(FeatureQueryResult result)
         => HonuaSpatialReference.TryParse(result.Crs, out var stated) ? stated.LatestWkid : null;
 
-    private static long[] SampleIds(ScenarioRun run)
-        => run.Environment.Expected("layers.zones_utm.samples").EnumerateArray()
+    private static (int Layer, string Name) ZonesOf(ScenarioRun run)
+        => run.Case.Text("srid") == "3851"
+            ? (ConformanceLayers.ZonesNorthFirst, "zones_north_first")
+            : (ConformanceLayers.Zones, "zones_utm");
+
+    private static long[] SampleIds(ScenarioRun run, string layerName)
+        => run.Environment.Expected($"layers.{layerName}.samples").EnumerateArray()
             .Select(sample => sample.GetProperty("id").GetInt64()).ToArray();
 
     private static bool IsFile(ScenarioRun run) => run.Case.Text("source") != "live";
