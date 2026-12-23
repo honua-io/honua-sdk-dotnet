@@ -53,15 +53,14 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
-    public void PullAsync_LimitCapsTheWholeStream_StoresEveryFeature()
+    public async Task PullAsync_LimitCapsTheWholeStream_StoresEveryFeature()
     {
         const int layerFeatureCount = 250;
         var manifest = CreateManifest();
         manifest = manifest with { Sources = [manifest.Sources[0] with { MaxFeatureCount = null }] };
         var store = new FakeOfflineStore();
-        var engine = new OfflineSyncEngine(
-            new TotalLimitQueryClient(layerFeatureCount), new FakeEditClient(), store, new FakeChangeJournal(), store,
-            new OfflineSyncEngineOptions());
+        var engine = CreateEngine(
+            new TotalLimitQueryClient(layerFeatureCount), new FakeEditClient(), store, new FakeChangeJournal());
 
         var result = await engine.PullAsync(manifest);
 
@@ -201,7 +200,7 @@ public sealed partial class OfflineSyncEngineTests
     {
         private const int StreamPageSize = 50;
 
-        public string ProviderName => "total-limit";
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
         public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();

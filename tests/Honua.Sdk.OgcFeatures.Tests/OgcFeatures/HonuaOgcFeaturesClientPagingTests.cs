@@ -5,7 +5,6 @@ using System.Globalization;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
-using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
 
@@ -18,19 +17,20 @@ public sealed class HonuaOgcFeaturesClientPagingTests
         var client = TestHelpers.CreateOgcFeaturesClient(request =>
         {
             paths.Add(request.RequestUri!.PathAndQuery);
-            var links = paths.Count switch
+            var next = paths.Count switch
             {
-                1 => """[{ "href": "?offset=10", "rel": "next" }]""",
-                2 => """[{ "href": "cursor/items", "rel": "next" }]""",
-                3 => """[{ "href": "?offset=10", "rel": "next" }]""",
-                _ => "[]",
+                1 => "?offset=10",
+                2 => "cursor/items",
+                3 => "?offset=10",
+                4 => "http://localhost:5000/ogc/features/collections/roads/items?f=json",
+                _ => throw new InvalidOperationException("The initial page was requested twice."),
             };
 
             return Task.FromResult(TestHelpers.CreateRawJsonResponse($$"""
                 {
                     "type": "FeatureCollection",
                     "features": [{ "type": "Feature", "id": "{{paths.Count}}", "properties": {} }],
-                    "links": {{links}}
+                    "links": [{ "href": "{{next}}", "rel": "next" }]
                 }
                 """));
         });
@@ -69,7 +69,7 @@ public sealed class HonuaOgcFeaturesClientPagingTests
             }
 
             return Task.FromResult(TestHelpers.CreateRawJsonResponse("""
-                {"type":"FeatureCollection","features":[],"links":[{"href":"?offset=10","rel":"next"}]}
+                {"type":"FeatureCollection","features":[{"type":"Feature","id":"1","properties":{}}],"links":[{"href":"?offset=10","rel":"next"}]}
                 """));
         })) { BaseAddress = new Uri("http://localhost:5000") };
         var client = new HonuaOgcFeaturesClient(http);
