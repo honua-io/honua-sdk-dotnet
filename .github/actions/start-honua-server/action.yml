@@ -1,0 +1,54 @@
+name: Start honua-server
+description: >-
+  Start the database and the pinned honua-server image, wait until the server is ready, then seed it.
+  Later steps receive the server's address, credentials and fixture identifiers as HONUA_PROTOCOL_* variables.
+
+inputs:
+  server-image:
+    description: Server image to start. The image pinned in certification/candidate-pins.json when empty.
+    required: false
+    default: ""
+  seed-ref:
+    description: honua-server commit that holds the seed. The commit recorded in the image when empty.
+    required: false
+    default: ""
+  fixture-revision:
+    description: Expected sha256 of the seed for a named image. The pinned image always checks its pinned seed.
+    required: false
+    default: ""
+  licensing-mode:
+    description: Server licensing mode.
+    required: false
+    default: Disabled
+
+outputs:
+  server-image:
+    description: Digest reference of the running image.
+    value: ${{ steps.start.outputs.server-image }}
+  seed-ref:
+    description: honua-server commit the seed came from.
+    value: ${{ steps.start.outputs.seed-ref }}
+  fixture-revision:
+    description: sha256 of the applied seed.
+    value: ${{ steps.start.outputs.fixture-revision }}
+
+runs:
+  using: composite
+  steps:
+    - name: Start, wait and seed
+      id: start
+      shell: bash
+      env:
+        SERVER_IMAGE: ${{ inputs.server-image }}
+        SEED_REF: ${{ inputs.seed-ref }}
+        FIXTURE_REVISION: ${{ inputs.fixture-revision }}
+        LICENSING_MODE: ${{ inputs.licensing-mode }}
+      run: |
+        python3 scripts/honua_test_server.py start \
+          --image "${SERVER_IMAGE}" \
+          --seed-ref "${SEED_REF}" \
+          --fixture-revision "${FIXTURE_REVISION}" \
+          --licensing-mode "${LICENSING_MODE}" \
+          --work-dir "${RUNNER_TEMP}/honua-test-server" \
+          --env-file "${GITHUB_ENV}" \
+          --output-file "${GITHUB_OUTPUT}"

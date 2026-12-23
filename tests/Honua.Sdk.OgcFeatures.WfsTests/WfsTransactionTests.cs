@@ -215,6 +215,33 @@ public sealed class WfsTransactionTests
         Assert.Equal("parcels.50", response.AddResults[1].Id);
     }
 
+    [Theory]
+    [InlineData("parcels", "12")]
+    [InlineData("honua:parcels", "12")]
+    [InlineData("topp:parcels", "topp.parcels.12")]
+    public async Task ApplyEditsAsync_NamesAFeatureTheWayItsNamespaceDoes(string typeName, string expected)
+    {
+        string? transaction = null;
+        var client = TestHelpers.CreateClient(async request =>
+        {
+            if (request.Content is null)
+            {
+                return TestHelpers.CreateXmlResponse(ForeignSchemaXml);
+            }
+
+            transaction = await request.Content.ReadAsStringAsync();
+            return TestHelpers.CreateXmlResponse(SuccessResponseXml);
+        });
+
+        await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = typeName },
+            DeleteObjectIds = [12],
+        });
+
+        Assert.Contains($"rid=\"{expected}\"", transaction, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ApplyEditsAsync_CommitCountBelowRequestCount_ConfirmsNoneOfTheOperations()
     {
@@ -239,7 +266,7 @@ public sealed class WfsTransactionTests
         });
 
         Assert.False(response.Succeeded);
-        Assert.Equal(["parcels.1", "parcels.2"], response.UpdateResults.Select(result => result.Id));
+        Assert.Equal(["1", "2"], response.UpdateResults.Select(result => result.Id));
         Assert.Equal([3L, 4L, 5L], response.DeleteResults.Select(result => result.ObjectId));
         Assert.All(response.UpdateResults.Concat(response.DeleteResults), result =>
         {

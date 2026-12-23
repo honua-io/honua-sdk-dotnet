@@ -12,6 +12,8 @@ namespace Honua.Sdk.OgcFeatures.Wfs.Parsing;
 
 internal static class WfsTransactionXmlBuilder
 {
+    internal const string DefaultNamespacePrefix = "honua";
+
     private const string WfsNs = "http://www.opengis.net/wfs/2.0";
     private const string FesNs = "http://www.opengis.net/fes/2.0";
     private const string XsiNs = "http://www.w3.org/2001/XMLSchema-instance";
@@ -27,7 +29,7 @@ internal static class WfsTransactionXmlBuilder
         }
 
         var context = new WfsNamespaceContext(
-            string.IsNullOrWhiteSpace(request.FeatureNamespacePrefix) ? "honua" : request.FeatureNamespacePrefix.Trim(),
+            string.IsNullOrWhiteSpace(request.FeatureNamespacePrefix) ? DefaultNamespacePrefix : request.FeatureNamespacePrefix.Trim(),
             string.IsNullOrWhiteSpace(request.FeatureNamespaceUri) ? "http://honua.io/wfs" : request.FeatureNamespaceUri.Trim(),
             request.SrsName);
 
