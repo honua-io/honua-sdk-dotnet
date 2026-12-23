@@ -82,6 +82,45 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal("second", server.Names["42"]);
     }
 
+    [Fact]
+    public async Task PushAsync_AnotherRunClaimsAnEarlierEditMidway_DoesNotOvertakeIt()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-other", 1, "unrelated")]);
+        var server = new RecordingFeatureServer();
+        journal.AfterFirstUpload = async () =>
+        {
+            await journal.EnqueueAsync(UpdateName("op-a", 42, "first"));
+            await journal.GetPendingAsync(PackageId, 1);
+            await journal.EnqueueAsync(UpdateName("op-b", 42, "second"));
+        };
+
+        var result = await PushAsync(server, journal, batchSize: 1);
+
+        Assert.DoesNotContain("42", server.Names.Keys);
+        Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-b"));
+        Assert.Equal(2, result.PendingChangeCount);
+    }
+
+    [Fact]
+    public async Task PushAsync_CallerCancelsWhileEditsWait_ThrowsAndReleasesEveryClaim()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var journal = new ClaimingChangeJournal([
+            UpdateName("op-a", 42, "first"),
+            UpdateName("op-b", 42, "second"),
+            UpdateName("op-c", 42, "third"),
+        ]);
+        journal.AfterHold = cancellation.Cancel;
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new HttpRequestException("connection dropped"));
+        var engine = new OfflineSyncEngine(new FakeQueryClient(), server, new FakeOfflineStore(), journal, new FakeOfflineStore());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PushAsync(PackageId, cancellation.Token));
+
+        Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-b"));
+        Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-c"));
+    }
+
     public static TheoryData<string, FeatureEditFeature, OfflineChangeJournalEntry> EquivalentIdentities()
     {
         var numeric = new FeatureEditFeature { ObjectId = 42 };
@@ -201,6 +240,10 @@ public sealed partial class OfflineSyncEngineTests
             Failed,
         }
 
+        public Func<Task>? AfterFirstUpload { get; set; }
+
+        public Action? AfterHold { get; set; }
+
         public Status StatusOf(string operationId) => _statuses.GetValueOrDefault(operationId);
 
         public void ReleaseHeldEdits()
@@ -239,8 +282,15 @@ public sealed partial class OfflineSyncEngineTests
                     StatusOf(edit.OperationId) is not (Status.Uploaded or Status.Failed))
                 .ToArray());
 
-        public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
-            => SetStatus(operationId, Status.Uploaded);
+        public async Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
+        {
+            await SetStatus(operationId, Status.Uploaded);
+            if (AfterFirstUpload is { } callback)
+            {
+                AfterFirstUpload = null;
+                await callback();
+            }
+        }
 
         public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
             => SetStatus(operationId, Status.Pending);
@@ -249,6 +299,7 @@ public sealed partial class OfflineSyncEngineTests
         {
             var position = _edits.FindIndex(edit => edit.OperationId == checkpoint.OperationId);
             _edits[position] = _edits[position] with { AttemptCount = checkpoint.AttemptCount };
+            AfterHold?.Invoke();
             return SetStatus(checkpoint.OperationId, Status.Held);
         }
 

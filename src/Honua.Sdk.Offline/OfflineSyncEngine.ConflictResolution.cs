@@ -14,6 +14,11 @@ public sealed partial class OfflineSyncEngine
     private const int FeatureLockedCode = 1005;
     private const int CommitOutcomeUnknownCode = 1009;
 
+    private const int HttpLocked = 423;
+    private const string GrpcFailedPrecondition = "9";
+    private const string GrpcOutOfRange = "11";
+    private const string GrpcUnimplemented = "12";
+
     private async Task<UploadApplicationResult> HandleConflictAsync(
         OfflineChangeJournalEntry operation,
         UploadEvaluation upload,
@@ -69,17 +74,25 @@ public sealed partial class OfflineSyncEngine
         => error?.Code is 409 or 412 or UpdateConflictCode;
 
     private static bool IsRetryable(FeatureEditError? error)
-        => error?.Code is 408 or 423 or 429 or 500 or 502 or 503 or 504 or FeatureLockedCode;
+        => error?.Code is 408 or HttpLocked or 429 or 500 or 502 or 503 or 504 or FeatureLockedCode;
 
     private static bool IsCommitUnknown(FeatureEditError? error)
         => error is { CommitUnknown: true } or { Code: CommitOutcomeUnknownCode };
+
+    private static bool IsUnreadableSuccess(HonuaException exception)
+        => exception is { FailureKind: HonuaFailureKind.Unknown, HttpStatus: >= 200 and < 300 };
 
     // An unclassified failure or an expired sign-in says nothing about the edit, so it stays queued.
     private static bool IsRetryableSyncException(Exception exception)
         => exception is HttpRequestException or TimeoutException or OperationCanceledException or HonuaTransportException
             || exception is HonuaException { Retryable: true }
             || exception is HonuaException { FailureKind: HonuaFailureKind.Authentication }
-            || exception is HonuaException { FailureKind: HonuaFailureKind.Unknown, HttpStatus: null or < 400 or >= 500 };
+            || (exception is HonuaException { FailureKind: HonuaFailureKind.Unknown } unclassified && !IsRejection(unclassified));
+
+    private static bool IsRejection(HonuaException exception)
+        => exception.HttpStatus is { } status
+            ? status is >= 400 and < 500 and not HttpLocked
+            : exception.FailureReceipt?.ProtocolCode is GrpcFailedPrecondition or GrpcOutOfRange or GrpcUnimplemented;
 
     private static string FormatException(Exception exception)
         => exception.ToString();

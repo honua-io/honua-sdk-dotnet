@@ -92,8 +92,8 @@ public sealed partial class OfflineSyncEngine
     [LoggerMessage(
         EventId = 1020,
         Level = LogLevel.Information,
-        Message = "Starting offline push for package {PackageId} with {PendingOperationCount} pending operations.")]
-    private static partial void LogPushStarted(ILogger logger, string packageId, int pendingOperationCount);
+        Message = "Starting offline push for package {PackageId}.")]
+    private static partial void LogPushStarted(ILogger logger, string packageId);
 
     [LoggerMessage(
         EventId = 1021,

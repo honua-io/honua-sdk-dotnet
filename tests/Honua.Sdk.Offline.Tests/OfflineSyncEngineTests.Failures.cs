@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Runtime.CompilerServices;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 using Honua.Sdk.OgcFeatures.Exceptions;
@@ -30,12 +31,41 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal("second", server.Names["43"]);
     }
 
+    [Theory]
+    [InlineData(9)]
+    [InlineData(11)]
+    [InlineData(12)]
+    public async Task PushAsync_GrpcServerRejectsTheEdit_MarksItRejected(int protocolCode)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new UnclassifiedGrpcException(protocolCode));
+
+        await PushAsync(server, journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+    }
+
+    [Fact]
+    public async Task PushAsync_AddSucceedsWithAnUnreadableResponse_RequiresReviewInsteadOfAddingAgain()
+    {
+        var add = CreateOperation(OfflineEditOperationKind.Add);
+        var journal = new ClaimingChangeJournal([add]);
+        var server = new FakeEditClient { ApplyError = HttpFailure(HttpStatusCode.OK) };
+
+        await PushAsync(server, journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Conflict, journal.StatusOf(add.OperationId));
+    }
+
     public static TheoryData<Exception> FailuresThatSayNothingAboutTheEdit() =>
     [
         new TaskCanceledException("The request timed out.", new TimeoutException()),
         HttpFailure(HttpStatusCode.Unauthorized),
         HttpFailure(HttpStatusCode.ServiceUnavailable),
         HttpFailure(HttpStatusCode.MovedPermanently),
+        HttpFailure(HttpStatusCode.Locked),
+        new UnclassifiedGrpcException(protocolCode: 2),
     ];
 
     [Theory]
@@ -165,6 +195,13 @@ public sealed partial class OfflineSyncEngineTests
             SourceId = collectionId,
             Source = template.Source with { Locator = new SourceLocator { CollectionId = collectionId } },
         };
+    }
+
+#pragma warning disable CA1032 // Only the protocol code matters to these tests.
+    private sealed class UnclassifiedGrpcException(int protocolCode) : HonuaException("request failed")
+#pragma warning restore CA1032
+    {
+        public override HonuaFailureReceipt FailureReceipt { get; } = HonuaFailureReceiptFactory.FromGrpc(protocolCode, null, null);
     }
 
     private sealed class CountingTimeoutClient : IHonuaFeatureEditClient

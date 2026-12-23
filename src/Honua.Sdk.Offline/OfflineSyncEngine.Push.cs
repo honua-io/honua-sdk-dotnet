@@ -18,45 +18,57 @@ public sealed partial class OfflineSyncEngine
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
 
-        var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
-        LogPushStarted(_logger, packageId, unsent.Count);
-
-        var run = new OfflinePushRun(unsent);
-        var foundUnseenEdits = true;
-        while (foundUnseenEdits && !run.ServerIsUnavailable)
+        LogPushStarted(_logger, packageId);
+        var run = new OfflinePushRun(_options.BatchSize);
+        try
         {
-            var claimed = await _changeJournal
-                .GetPendingAsync(packageId, run.GetClaimSize(_options.BatchSize), cancellationToken)
-                .ConfigureAwait(false);
-            foundUnseenEdits = await PushBatchAsync(run, claimed, cancellationToken).ConfigureAwait(false);
+            while (await PushBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false))
+            {
+            }
+        }
+        finally
+        {
+            await ReleaseClaimsAsync(run.ClaimsToRelease).ConfigureAwait(false);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var remaining = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
         return run.ToResult(packageId, remaining.Count);
     }
 
-    private async Task<bool> PushBatchAsync(
-        OfflinePushRun run,
-        IReadOnlyList<OfflineChangeJournalEntry> claimed,
-        CancellationToken cancellationToken)
+    private async Task<bool> PushBatchAsync(OfflinePushRun run, string packageId, CancellationToken cancellationToken)
     {
-        var foundUnseenEdits = false;
+        var claimSize = run.ClaimSize;
+        var claimed = await _changeJournal.GetPendingAsync(packageId, claimSize, cancellationToken).ConfigureAwait(false);
+        run.StartBatch(await GetUnsentAfterClaimAsync(packageId, claimed, cancellationToken).ConfigureAwait(false));
         for (var index = 0; index < claimed.Count; index++)
         {
-            var edit = claimed[index];
-            var isUnseen = run.TrySee(edit);
-            foundUnseenEdits |= isUnseen;
-            if (isUnseen && !run.TryDefer(edit))
+            if (run.TryStart(claimed[index]))
             {
-                run.Record(edit, await ProcessPendingOperationAsync(claimed, index, cancellationToken).ConfigureAwait(false));
-            }
-            else if (run.IsDeferred(edit))
-            {
-                await _changeJournal.MarkPendingAsync(edit.OperationId, CancellationToken.None).ConfigureAwait(false);
+                run.Record(
+                    claimed[index],
+                    await ProcessPendingOperationAsync(claimed, index, cancellationToken).ConfigureAwait(false));
             }
         }
 
-        return foundUnseenEdits;
+        return run.MayHaveMore(claimed, claimSize);
+    }
+
+    // Reading after the claim shows earlier edits that another run has claimed in the meantime.
+    private async Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAfterClaimAsync(
+        string packageId,
+        IReadOnlyList<OfflineChangeJournalEntry> claimed,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await ReleaseClaimsAsync(claimed.Select(edit => edit.OperationId)).ConfigureAwait(false);
+            throw;
+        }
     }
 
     private async Task<UploadApplicationResult> ProcessPendingOperationAsync(
@@ -82,12 +94,12 @@ public sealed partial class OfflineSyncEngine
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             LogPushCanceled(_logger, operation.PackageId, operation.OperationId);
-            await ReleasePendingOperationsAsync(pending, firstPending).ConfigureAwait(false);
+            await ReleaseClaimsAsync(pending.Skip(firstPending).Select(edit => edit.OperationId)).ConfigureAwait(false);
             throw;
         }
         catch
         {
-            await ReleasePendingOperationsAsync(pending, index + 1).ConfigureAwait(false);
+            await ReleaseClaimsAsync(pending.Skip(index + 1).Select(edit => edit.OperationId)).ConfigureAwait(false);
             throw;
         }
     }
@@ -183,9 +195,13 @@ public sealed partial class OfflineSyncEngine
         {
             throw;
         }
-        catch (HonuaException ex) when (ex.HttpStatus == 409 || ex.FailureKind == HonuaFailureKind.Conflict)
+        catch (HonuaException ex) when (ex.HttpStatus is 409 or 412 || ex.FailureKind == HonuaFailureKind.Conflict)
         {
             return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
+        }
+        catch (HonuaException ex) when (IsUnreadableSuccess(ex))
+        {
+            return IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
         catch (Exception ex) when (IsRetryableSyncException(ex))
         {
@@ -337,11 +353,11 @@ public sealed partial class OfflineSyncEngine
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task ReleasePendingOperationsAsync(IReadOnlyList<OfflineChangeJournalEntry> pending, int startIndex)
+    private async Task ReleaseClaimsAsync(IEnumerable<string> operationIds)
     {
-        for (var i = startIndex; i < pending.Count; i++)
+        foreach (var operationId in operationIds)
         {
-            await _changeJournal.MarkPendingAsync(pending[i].OperationId, CancellationToken.None).ConfigureAwait(false);
+            await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
         }
     }
 }

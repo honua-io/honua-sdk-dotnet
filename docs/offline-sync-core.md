@@ -138,9 +138,12 @@ never by message text:
 
 | Failure | Edit | Pull source |
 |---|---|---|
-| Transport error, timeout, throttling, unavailable server, locked feature, expired sign-in or an unclassified failure outside HTTP 4xx | Held for retry, up to `MaxAttempts` | Reported as retryable |
+| Transport error, timeout, throttling, unavailable server, locked feature, expired sign-in or an unclassified failure that is not a client error | Held for retry, up to `MaxAttempts` | Reported as retryable |
 | Conflict (409, 412, or feature edit code 1004) | Follows `ConflictStrategy` | Reported as not retryable |
 | Any other rejection, such as 400, 403 or 404 | Marked failed | Reported as not retryable |
+
+When a success response cannot be read, an add without idempotent edits goes to
+review because the server may already have stored it.
 
 One rejected edit or failed source does not stop the others. When the caller
 cancels, the engine returns claimed edits to pending and throws
