@@ -624,4 +624,11 @@
     <Right>lib/net11.0/Honua.Sdk.Abstractions.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0006</DiagnosticId>
+    <Target>M:Honua.Sdk.Offline.Abstractions.IOfflineChangeJournal.GetUnsentAsync(System.String,System.Threading.CancellationToken)</Target>
+    <Left>lib/net11.0/Honua.Sdk.Abstractions.dll</Left>
+    <Right>lib/net11.0/Honua.Sdk.Abstractions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

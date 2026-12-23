@@ -245,9 +245,10 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Collection(
             store.States,
             state => Assert.Equal(OfflineSyncPhase.Pushing, state.Phase),
-            state => Assert.Equal(OfflineSyncPhase.Pulling, state.Phase),
-            state => Assert.Equal(OfflineSyncPhase.Pulling, state.Phase),
-            state => Assert.Equal(OfflineSyncPhase.Completed, state.Phase));
+            state => Assert.Equal((null, OfflineSyncPhase.Pulling), (state.SourceId, state.Phase)),
+            state => Assert.Equal(("parks", OfflineSyncPhase.Pulling), (state.SourceId, state.Phase)),
+            state => Assert.Equal(("parks", OfflineSyncPhase.Completed), (state.SourceId, state.Phase)),
+            state => Assert.Equal((null, OfflineSyncPhase.Completed), (state.SourceId, state.Phase)));
     }
 
     [Fact]

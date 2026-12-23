@@ -33,12 +33,13 @@ public sealed partial class OfflineSyncEngine
     [LoggerMessage(
         EventId = 1004,
         Level = LogLevel.Warning,
-        Message = "Offline sync completed with failures for package {PackageId}; push failures: {PushFailureCount}; pull failures: {PullFailureCount}.")]
+        Message = "Offline sync completed with failures for package {PackageId}; push failures: {PushFailureCount}; pull failures: {PullFailureCount}; unsent edits: {PendingChangeCount}.")]
     private static partial void LogSyncCompletedWithFailures(
         ILogger logger,
         string packageId,
         int pushFailureCount,
-        int pullFailureCount);
+        int pullFailureCount,
+        int pendingChangeCount);
 
     [LoggerMessage(
         EventId = 1005,

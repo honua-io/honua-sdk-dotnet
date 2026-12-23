@@ -157,27 +157,4 @@ public sealed partial class OfflineSyncEngine
         RetryableFailure,
         FatalFailure,
     }
-
-    private sealed record UploadApplicationResult(
-        int Succeeded,
-        int Conflicts,
-        int RetryableFailures,
-        int FatalFailures,
-        IReadOnlyList<OfflineSyncFailure> Failures)
-    {
-        public static readonly UploadApplicationResult Success = new(1, 0, 0, 0, []);
-
-        public OfflineConflictEnvelope? RecordedConflict { get; init; }
-
-        public bool LeavesJournal => Conflicts == 0 && RetryableFailures == 0;
-
-        public static UploadApplicationResult Conflict(OfflineSyncFailure failure, OfflineConflictEnvelope conflict) =>
-            new(0, 1, 0, 0, [failure]) { RecordedConflict = conflict };
-
-        public static UploadApplicationResult RetryableFailure(OfflineSyncFailure failure) =>
-            new(0, 0, 1, 0, [failure]);
-
-        public static UploadApplicationResult FatalFailure(OfflineSyncFailure failure) =>
-            new(0, 0, 0, 1, [failure]);
-    }
 }

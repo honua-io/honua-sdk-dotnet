@@ -93,6 +93,21 @@ var result = await engine.SyncAsync(manifest, cancellationToken);
 Hosts that need finer control can call `PushAsync(packageId)` and
 `PullAsync(manifest)` separately.
 
+### Complete push, safe pull
+
+`PushAsync` claims batches of `BatchSize` edits until every edit has been tried
+once. After 50 transient failures in a row it treats the server as unavailable,
+returns the remaining edits to pending without counting an attempt, and stops.
+
+`PullAsync` leaves out every row whose feature has an unsent edit, so the local
+value stays until the edit is uploaded, rejected or resolved. Those rows count
+toward `MaxFeatureCount` but not toward `StoredFeatureCount`.
+
+`OfflinePushResult.PendingChangeCount` is the number of edits still unsent after
+the push. `OfflineSyncRunResult.Succeeded` is true only when nothing failed and
+that count is zero. In the sync state, `LastStartedAtUtc` is the start of the run
+and `LastSucceededAtUtc` keeps the last successful run when a later run fails.
+
 ### Edit order
 
 The engine sends edits to one feature strictly in the order they were enqueued.

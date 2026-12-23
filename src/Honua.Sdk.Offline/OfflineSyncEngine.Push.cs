@@ -13,52 +13,50 @@ namespace Honua.Sdk.Offline;
 
 public sealed partial class OfflineSyncEngine
 {
-    /// <summary>Pushes pending local edits to the provider using at-least-once delivery unless idempotent edits are enabled.</summary>
+    /// <summary>Sends every pending local edit to the provider, with at-least-once delivery unless idempotent edits are enabled, until none is left to send or the server stops accepting edits.</summary>
     public async Task<OfflinePushResult> PushAsync(string packageId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
 
-        var order = new UnsentEditOrder(await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false));
-        var pending = await _changeJournal.GetPendingAsync(packageId, _options.BatchSize, cancellationToken).ConfigureAwait(false);
-        var failures = new List<OfflineSyncFailure>();
-        var succeeded = 0;
-        var conflicts = 0;
-        var retryableFailures = 0;
-        var fatalFailures = 0;
+        var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
+        LogPushStarted(_logger, packageId, unsent.Count);
 
-        LogPushStarted(_logger, packageId, pending.Count);
-
-        for (var index = 0; index < pending.Count; index++)
+        var run = new OfflinePushRun(unsent);
+        var foundUnseenEdits = true;
+        while (foundUnseenEdits && !run.ServerIsUnavailable)
         {
-            if (order.MustWait(pending[index]))
-            {
-                await _changeJournal.MarkPendingAsync(pending[index].OperationId, CancellationToken.None).ConfigureAwait(false);
-                continue;
-            }
-
-            var outcome = await ProcessPendingOperationAsync(pending, index, cancellationToken).ConfigureAwait(false);
-            if (outcome.LeavesJournal)
-            {
-                order.Settle(pending[index]);
-            }
-
-            succeeded += outcome.Succeeded;
-            conflicts += outcome.Conflicts;
-            retryableFailures += outcome.RetryableFailures;
-            fatalFailures += outcome.FatalFailures;
-            failures.AddRange(outcome.Failures);
+            var claimed = await _changeJournal
+                .GetPendingAsync(packageId, run.GetClaimSize(_options.BatchSize), cancellationToken)
+                .ConfigureAwait(false);
+            foundUnseenEdits = await PushBatchAsync(run, claimed, cancellationToken).ConfigureAwait(false);
         }
 
-        return new OfflinePushResult
+        var remaining = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
+        return run.ToResult(packageId, remaining.Count);
+    }
+
+    private async Task<bool> PushBatchAsync(
+        OfflinePushRun run,
+        IReadOnlyList<OfflineChangeJournalEntry> claimed,
+        CancellationToken cancellationToken)
+    {
+        var foundUnseenEdits = false;
+        for (var index = 0; index < claimed.Count; index++)
         {
-            PackageId = packageId,
-            Loaded = pending.Count,
-            Succeeded = succeeded,
-            Conflicts = conflicts,
-            RetryableFailures = retryableFailures,
-            FatalFailures = fatalFailures,
-            Failures = failures,
-        };
+            var edit = claimed[index];
+            var isUnseen = run.TrySee(edit);
+            foundUnseenEdits |= isUnseen;
+            if (isUnseen && !run.TryDefer(edit))
+            {
+                run.Record(edit, await ProcessPendingOperationAsync(claimed, index, cancellationToken).ConfigureAwait(false));
+            }
+            else if (run.IsDeferred(edit))
+            {
+                await _changeJournal.MarkPendingAsync(edit.OperationId, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+
+        return foundUnseenEdits;
     }
 
     private async Task<UploadApplicationResult> ProcessPendingOperationAsync(
