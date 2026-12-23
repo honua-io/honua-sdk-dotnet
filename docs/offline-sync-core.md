@@ -122,14 +122,15 @@ returns the remaining edits to pending without counting an attempt, and stops.
 is set. `PageSize` only sets the size of one request. The engine counts the
 features it receives and reports the source as failed when the server has more,
 returns only features it already returned, or removes features while it is read.
-Run the pull again after such a failure; it is retryable.
+Run the pull again after such a failure.
 
 `PullAsync` leaves out every row whose feature has an unsent edit, so the local
 value stays until the edit is uploaded, rejected or resolved. Those rows count
 toward `MaxFeatureCount` but not toward `StoredFeatureCount`.
 
 After the last page, `PullAsync` removes every stored feature of the source that
-the server no longer returns. A feature with an unsent edit stays, and so does a
+this pull did not return, because the server deleted it or because it is outside
+the extent, the filter or the first `MaxFeatureCount` features. A feature with an unsent edit stays, and so does a
 feature added locally until its add is uploaded or rejected. A pull that fails
 removes nothing. When an unsent edit of the source has no feature identifier, the
 engine cannot tell which feature to keep, so it removes nothing until that edit

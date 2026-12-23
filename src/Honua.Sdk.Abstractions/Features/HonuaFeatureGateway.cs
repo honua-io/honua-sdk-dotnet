@@ -181,8 +181,7 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         FeatureSource source,
         Func<FeatureAttachmentCapabilities, bool> supports,
         string operation)
-        => (_attachmentClients.All.Count == 0 ? [] : _attachmentClients.GetCandidates(source))
-            .FirstOrDefault(client => supports(client.AttachmentCapabilities))
+        => _attachmentClients.GetCandidates(source).FirstOrDefault(client => supports(client.AttachmentCapabilities))
             ?? throw new NotSupportedException(
                 $"No registered feature provider for this source supports attachment {operation}. " +
                 "Enable the GeoServices FeatureServer client (UseGeoServices) or another attachment-capable provider.");

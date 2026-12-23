@@ -9,11 +9,11 @@ namespace Honua.Sdk.Offline;
 
 internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
 {
+    private readonly HashSet<string> _receivedIds = new(StringComparer.Ordinal);
     private readonly HashSet<FeatureIdentity> _receivedFeatures = [];
     private readonly HashSet<FeatureIdentity> _protectedFeatures = [];
     private bool _hasUnidentifiedEdit;
     private FeatureQueryResult? _lastPage;
-    private long _receivedRows;
     private long _distinctRows;
 
     public string RefreshId { get; } = Guid.NewGuid().ToString("N");
@@ -36,7 +36,6 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
         }
 
         _lastPage = page;
-        _receivedRows += page.Features.Count;
         _distinctRows += newRows;
     }
 
@@ -75,7 +74,7 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
             throw Incomplete("the source returned no page");
         }
 
-        if (_receivedRows >= source.MaxFeatureCount)
+        if (_distinctRows >= source.MaxFeatureCount)
         {
             return;
         }
@@ -89,9 +88,9 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
     private bool IsNew(FeatureRecord feature, string? objectIdField)
     {
         var identities = FeatureIdentity.Of(source, feature, objectIdField);
-        var isNew = !_receivedFeatures.Overlaps(identities);
         _receivedFeatures.UnionWith(identities);
-        return isNew;
+        var id = feature.Id ?? identities.Select(identity => identity.Value).FirstOrDefault();
+        return id is null || _receivedIds.Add(id);
     }
 
     private HonuaTransportException Incomplete(string reason)

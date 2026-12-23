@@ -219,7 +219,7 @@ public sealed partial class HonuaWfsClient :
     private async IAsyncEnumerable<WfsFeatureCollection> ReadFeaturePagesAsync(
         GetFeaturesRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        string?[] previousIds = [];
+        HashSet<string> returnedIds = new(StringComparer.Ordinal);
         var pages = LinkPager.ReadPagesAsync<WfsFeatureCollection, GetFeaturesRequest>(
             request with { StartIndex = request.StartIndex ?? 0 }, ReadPageAsync, request.MaxPages, cancellationToken);
         await foreach (var page in pages.ConfigureAwait(false))
@@ -231,9 +231,7 @@ public sealed partial class HonuaWfsClient :
             GetFeaturesRequest pageRequest, CancellationToken token)
         {
             var page = await GetFeaturesAsync(pageRequest, token).ConfigureAwait(false);
-            var ids = page.Features.Select(feature => feature.Id).ToArray();
-            EnsureServerAdvanced(page, ids, previousIds);
-            previousIds = ids;
+            EnsureServerAdvanced(page, returnedIds);
             return new(page, page.Features.Count, NextPageRequest(pageRequest, page));
         }
     }
@@ -245,10 +243,10 @@ public sealed partial class HonuaWfsClient :
         return isLast ? null : () => request with { StartIndex = nextIndex };
     }
 
-    private static void EnsureServerAdvanced(
-        WfsFeatureCollection page, string?[] ids, string?[] previousIds)
+    private static void EnsureServerAdvanced(WfsFeatureCollection page, HashSet<string> returnedIds)
     {
-        if (page.NumberMatched is null && ids.Length > 0 && ids.All(id => id is not null) && ids.SequenceEqual(previousIds))
+        var newFeatureCount = page.Features.Count(feature => feature.Id is null || returnedIds.Add(feature.Id));
+        if (page.NumberMatched is null && page.Features.Count > 0 && newFeatureCount == 0)
         {
             throw new InvalidOperationException(
                 "The server returned the same features again and does not report a total, so it ignores STARTINDEX. The result is incomplete.");

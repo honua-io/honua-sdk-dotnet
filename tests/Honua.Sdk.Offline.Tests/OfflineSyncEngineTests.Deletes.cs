@@ -32,6 +32,21 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PullAsync_FeatureLimit_KeepsExactlyThePulledFeatures()
+    {
+        var local = new LocalNameStore([]);
+        await PullNamesAsync(local, [], ServerPage([1, 2, 3]));
+        var query = new FakeQueryClient();
+        query.Pages.Enqueue(ServerPage([0, 1, 2]) with { NumberMatched = 4, HasMoreResults = true });
+        var engine = CreateEngine(query, new FakeEditClient(), local, new ListJournal([]));
+
+        var result = await engine.PullAsync(WithMaxFeatureCount(3));
+
+        Assert.Empty(result.Failures);
+        Assert.Equal(["0", "1", "2"], local.Names.Keys.Order());
+    }
+
+    [Fact]
     public async Task PullAsync_UnsentEdits_KeepTheirFeatures()
     {
         var local = new LocalNameStore([AddName("op-add", "local-1")]);

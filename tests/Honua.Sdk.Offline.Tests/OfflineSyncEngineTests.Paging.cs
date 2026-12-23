@@ -51,6 +51,28 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PullAsync_IdsThatDifferOnlyByLeadingZeros_AreSeparateFeatures()
+    {
+        var page = ServerPage([42]);
+
+        var result = await PullPagesAsync(
+            new FakeOfflineStore(), CreateManifest(),
+            [page with { Features = [.. page.Features, CreateFeature("0042")], NumberMatched = 2 }]);
+
+        Assert.Empty(result.Failures);
+        Assert.Equal(2, result.StoredFeatureCount);
+    }
+
+    [Fact]
+    public async Task PullAsync_RepeatedFeatureUsesUpTheLimit_FailsTheSource()
+    {
+        var result = await PullPagesAsync(
+            new FakeOfflineStore(), WithMaxFeatureCount(3), [ServerPage([1, 2, 2]) with { NumberMatched = 9 }]);
+
+        Assert.True(Assert.Single(result.Failures).Retryable);
+    }
+
+    [Fact]
     public async Task PullAsync_MaxFeatureCountReached_IsComplete()
     {
         var manifest = WithMaxFeatureCount(3);

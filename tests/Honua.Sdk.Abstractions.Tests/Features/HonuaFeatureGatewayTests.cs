@@ -306,11 +306,14 @@ public class HonuaFeatureGatewayTests
         Assert.Equal((null, null), (unused.LastQueryProvider, unused.LastAttachmentProvider));
     }
 
-    [Fact]
-    public async Task Request_NoClientForTheProtocolOfItsSource_ThrowsBeforeSending()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task Request_NoClientForTheProtocolOfItsSource_ThrowsBeforeSending(int attachmentClientCount)
     {
         var grpc = new FakeFeatureClient("grpc", FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
-        var gateway = new HonuaFeatureGateway([grpc], [grpc]);
+        var attachmentClients = Enumerable.Repeat(grpc, attachmentClientCount);
+        var gateway = new HonuaFeatureGateway([grpc], attachmentClients);
         var source = new FeatureSource { Protocol = FeatureProtocolIds.Wfs, TypeName = "city:parks" };
 
         await Assert.ThrowsAsync<HonuaConfigurationException>(

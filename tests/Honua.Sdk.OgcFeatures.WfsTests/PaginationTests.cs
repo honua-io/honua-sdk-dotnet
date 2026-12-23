@@ -398,15 +398,17 @@ public sealed class PaginationTests
         });
     }
 
-    [Fact]
-    public async Task GetFeaturesAsyncEnumerable_UnknownTotalAndIgnoredStartIndex_Throws()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task GetFeaturesAsyncEnumerable_UnknownTotalAndIgnoredStartIndex_Throws(int distinctPageCount)
     {
         var requests = 0;
         var client = TestHelpers.CreateClient(_ =>
         {
-            requests++;
+            var id = requests++ % distinctPageCount;
             return Task.FromResult(TestHelpers.CreateGeoJsonResponse(
-                """{ "type": "FeatureCollection", "numberMatched": "unknown", "features": [{ "type": "Feature", "id": "1", "properties": {} }] }"""));
+                $$"""{ "type": "FeatureCollection", "numberMatched": "unknown", "features": [{ "type": "Feature", "id": "{{id}}", "properties": {} }] }"""));
         });
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
@@ -416,7 +418,7 @@ public sealed class PaginationTests
             }
         });
 
-        Assert.Equal(2, requests);
+        Assert.Equal(distinctPageCount + 1, requests);
     }
 
     private static HonuaWfsClient CreatePagingClient(int total, Action? onRequest = null)
