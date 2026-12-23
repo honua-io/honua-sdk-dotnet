@@ -449,3 +449,29 @@ jobs:
 
       - name: Test deterministic demo suite
         run: dotnet test tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+
+  certification-pins:
+    name: Certification Pins
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      attestations: read
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Verify a changed pin against nuget.org and honua-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The first parent is trunk, both for a pull request's merge commit and for a push.
+          if git diff --quiet HEAD~1 HEAD -- certification/candidate-pins.json; then
+            echo "certification/candidate-pins.json is unchanged."
+            exit 0
+          fi
+          python3 scripts/prepare-installed-package-certification.py --pins certification/candidate-pins.json --check

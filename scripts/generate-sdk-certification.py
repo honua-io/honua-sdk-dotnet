@@ -1159,8 +1159,7 @@ def _operation_scope_complete(
 ) -> bool:
     """True only when every governed row for the tier executed and passed.
 
-    A gap, a skip, a fail, or a row with no test is not complete. Publishing the
-    fragment with --allow-nonpass does not turn those rows into a pass.
+    A gap, a skip, a fail, or a row with no test is not complete.
     """
     governed = [
         operation
@@ -1222,8 +1221,7 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
     ).encode("utf-8")).decode("ascii")
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     observations: list[dict[str, Any]] = []
-    has_nonpass = False
-    has_incomplete_execution = False
+    has_unproven_operation = False
     for operation in document["operations"]:
         if args.tier not in operation["requiredTiers"]:
             continue
@@ -1241,11 +1239,7 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
             verdict = "skip"
         else:
             verdict = "missing"
-        has_incomplete_execution |= (
-            operation["status"] != "gap"
-            and (verdict == "missing" or any(outcome == "NotExecuted" for outcome in outcomes))
-        )
-        has_nonpass |= verdict != "pass"
+        has_unproven_operation |= verdict not in {"pass", "gap"}
         result = verdict if verdict in {"pass", "fail"} else "skip"
         skip_reason = None if result != "skip" else (
             operation.get("ownerIssue") or operation.get("disposition") or verdict
@@ -1280,7 +1274,7 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
                            + RC_FIXTURE_GAP_ISSUE)
             exercised_capabilities = []
             receipt_facets = {facet: "skip" for facet in scenario_facets}
-            has_nonpass = has_incomplete_execution = True
+            has_unproven_operation = True
         try:
             request_url = _certification_request_url(operation, identity)
         except ValueError:
@@ -1397,9 +1391,7 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
     }
     args.evidence.parent.mkdir(parents=True, exist_ok=True)
     args.evidence.write_text(_render(evidence), encoding="utf-8")
-    if has_incomplete_execution:
-        return 1
-    return 1 if has_nonpass and not getattr(args, "allow_nonpass", False) else 0
+    return 1 if has_unproven_operation else 0
 
 
 def _argument_parser() -> argparse.ArgumentParser:
@@ -1439,11 +1431,6 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--entitlement-observation", type=Path,
         help="Retained signed release entitlement observation; without it licensed passes stay skipped.",
-    )
-    parser.add_argument(
-        "--allow-nonpass",
-        action="store_true",
-        help="Publish valid fail/skip observations without failing the producer job.",
     )
     return parser
 

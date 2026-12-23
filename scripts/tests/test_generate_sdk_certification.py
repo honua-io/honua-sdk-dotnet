@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from argparse import Namespace
@@ -93,7 +94,7 @@ class SdkCertificationTests(unittest.TestCase):
                              sdk_commit="a" * 40, sdk_version="1.2.3", server_source_sha="b" * 40,
                              image_source_revision="b" * 40, server_image="ghcr.io/honua/server@sha256:" + "c" * 64,
                              release_cut=None, candidate_cut="2026-01-01T00:00:00Z", fixture_revision="sha256:" + "d" * 64,
-                             seed_revision="b" * 40, evidence_uri="https://example.test/run/1", allow_nonpass=True,
+                             seed_revision="b" * 40, evidence_uri="https://example.test/run/1",
                              **self._request_context())
             self.assertEqual(1, self._write_evidence(args, document))
             observed = json.loads(args.evidence.read_text())["observations"][0]
@@ -109,7 +110,7 @@ class SdkCertificationTests(unittest.TestCase):
                          sdk_commit="a" * 40, sdk_version="1.2.3", server_source_sha="b" * 40,
                          image_source_revision="b" * 40, server_image="ghcr.io/honua/server@sha256:" + "c" * 64,
                          release_cut=None, candidate_cut="2026-01-01T00:00:00Z", fixture_revision="sha256:" + "d" * 64,
-                         seed_revision="b" * 40, evidence_uri="https://example.test/run/1", allow_nonpass=True,
+                         seed_revision="b" * 40, evidence_uri="https://example.test/run/1",
                          **self._request_context())
 
     EDIT_DOCUMENT = {"operations": [{
@@ -170,7 +171,7 @@ class SdkCertificationTests(unittest.TestCase):
                              sdk_commit="a" * 40, sdk_version="1.2.3", server_source_sha="b" * 40,
                              image_source_revision="b" * 40, server_image="ghcr.io/honua/server@sha256:" + "c" * 64,
                              release_cut=None, candidate_cut="2026-01-01T00:00:00Z", fixture_revision="sha256:" + "d" * 64,
-                             seed_revision="b" * 40, evidence_uri="https://example.test/run/1", allow_nonpass=False,
+                             seed_revision="b" * 40, evidence_uri="https://example.test/run/1",
                              **self._request_context())
             self.assertEqual(1, self._write_evidence(args, document))
             observed = json.loads(args.evidence.read_text())["observations"][0]
@@ -178,6 +179,49 @@ class SdkCertificationTests(unittest.TestCase):
             self.assertIsNone(observed["skip_reason"])
             self.assertEqual("fail", observed["evidence_receipt"]["result"])
             self.assertEqual({"mutation": "fail"}, observed["evidence_receipt"]["facets"])
+
+    def test_one_failing_live_test_fails_the_run_and_a_known_gap_does_not(self):
+        operations = [{
+            "id": f"Fixture.{name}Async", "surface": "geoservices", "operation": f"{name}Async",
+            "client": "Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient",
+            "status": "exercised", "requiredTiers": ["nightly"], "scenarioFacets": ["read-only"],
+            "tests": [f"Fixture.{name}"],
+        } for name in ("Query", "Count", "Extent")]
+        gap = {**operations[0], "id": "Fixture.TraceAsync", "operation": "TraceAsync", "status": "gap", "tests": [],
+               "ownerIssue": "https://example.test/issues/1"}
+        for extent, exit_code in (("Passed", 0), ("Failed", 1), ("NotExecuted", 1)):
+            with self.subTest(extent=extent), tempfile.TemporaryDirectory() as directory:
+                args = self._edit_args(Path(directory))
+                args.tier = "nightly"
+                outcomes = {"Query": "Passed", "Count": "Passed", "Extent": extent}
+                args.trx[0].write_text("<TestRun><Results>" + "".join(
+                    f'<UnitTestResult testName="Fixture.{name}" outcome="{outcome}" />'
+                    for name, outcome in outcomes.items()) + "</Results></TestRun>")
+                self.assertEqual(exit_code, self._write_evidence(args, {"operations": [*operations, gap]}))
+                self.assertEqual(4, len(json.loads(args.evidence.read_text())["observations"]))
+
+    def test_the_workflow_has_no_way_to_accept_a_failing_test(self):
+        workflow = (MODULE.ROOT / ".github/workflows/sdk-certification.yml").read_text(encoding="utf-8")
+        emit = workflow.split("- name: Emit and enforce normalized certification evidence\n", 1)[1].split("\n      - ", 1)[0]
+        known = {option for action in MODULE._argument_parser()._actions for option in action.option_strings}
+        invocation = emit.split("scripts/generate-sdk-certification.py", 1)[1]
+        for option in re.findall(r"(?<![\w-])--[a-z][a-z-]+", invocation):
+            with self.subTest(option):
+                self.assertIn(option, known)
+        self.assertFalse([option for option in known if option.startswith("--allow")])
+        self.assertNotIn("continue-on-error", workflow)
+        self.assertNotIn("||", invocation)
+
+    def test_the_published_package_is_certified_only_on_dispatch(self):
+        workflow = (MODULE.ROOT / ".github/workflows/sdk-certification.yml").read_text(encoding="utf-8")
+        triggers = workflow.split("\non:\n", 1)[1].split("\nenv:", 1)[0]
+        self.assertEqual(["workflow_dispatch"], re.findall(r"^  (\w+):", triggers, re.MULTILINE))
+        for path in (MODULE.ROOT / ".github/workflows").glob("*.yml"):
+            other = path.read_text(encoding="utf-8")
+            if path.name != "sdk-certification.yml":
+                with self.subTest(path.name):
+                    self.assertNotIn("gh workflow run sdk-certification.yml", other)
+                    self.assertNotIn("installed-package.json", other)
 
     def test_exact_operation_context_rejects_version_or_contract_drift(self):
         identity = {"sdkVersion": "1.2.3", "sdkCommit": "a" * 40, "sdkPackageSourceSha": "c" * 40,
@@ -249,7 +293,7 @@ class SdkCertificationTests(unittest.TestCase):
                 sdk_package_source_sha="a" * 40,
                 release_cut=None, candidate_cut="2026-01-01T00:00:00Z",
                 fixture_revision="sha256:" + "d" * 64, seed_revision="b" * 40,
-                evidence_uri="https://example.test/run/1", allow_nonpass=True,
+                evidence_uri="https://example.test/run/1",
                 **self._request_context(),
             )
             self.assertEqual(0, self._write_evidence(args, gap_document))
@@ -435,7 +479,7 @@ class SdkCertificationTests(unittest.TestCase):
                     sdk_package_source_sha="a" * 40,
                     release_cut="2026-01-01T00:00:00Z", candidate_cut="2026-01-01T00:00:00Z",
                     fixture_revision="sha256:" + "d" * 64, seed_revision="b" * 40,
-                    evidence_uri="https://example.test/run/1", allow_nonpass=True,
+                    evidence_uri="https://example.test/run/1",
                     **self._request_context(),
                 )
                 self.assertEqual(1, self._write_evidence(args, document))
@@ -468,7 +512,7 @@ class SdkCertificationTests(unittest.TestCase):
                     server_image="ghcr.io/honua-io/honua-server@sha256:" + "c" * 64,
                     release_cut=None, candidate_cut="2026-01-01T00:00:00Z",
                     fixture_revision="sha256:" + "d" * 64, seed_revision="b" * 40,
-                    evidence_uri="https://example.test/run/1", allow_nonpass=True, **context,
+                    evidence_uri="https://example.test/run/1", **context,
                 )
                 if expected is None:
                     # An executed row still has to name the live fixture it ran against.
@@ -644,7 +688,6 @@ class SdkCertificationTests(unittest.TestCase):
                 release_cut=None, candidate_cut="2026-01-01T00:00:00Z",
                 fixture_revision="fixture", seed_revision="b" * 40,
                 evidence_uri="https://example.test/run/1",
-                allow_nonpass=True,
                 **self._request_context(),
             ), document)
             self.assertEqual(1, result)
@@ -706,7 +749,7 @@ class SdkCertificationTests(unittest.TestCase):
                 server_image="ghcr.io/honua/server@sha256:" + "c" * 64,
                 release_cut=None, candidate_cut="2026-01-01T00:00:00Z",
                 fixture_revision="sha256:" + "d" * 64, seed_revision="b" * 40,
-                evidence_uri="https://example.test/run/1", allow_nonpass=False,
+                evidence_uri="https://example.test/run/1",
                 **self._request_context(),
             ), document)
 
@@ -733,7 +776,7 @@ class SdkCertificationTests(unittest.TestCase):
                 server_image="ghcr.io/honua/server@sha256:" + "c" * 64,
                 release_cut=None, candidate_cut="2026-01-01T00:00:00Z",
                 fixture_revision="sha256:" + "d" * 64, seed_revision="b" * 40,
-                evidence_uri="https://example.test/run/1", allow_nonpass=True,
+                evidence_uri="https://example.test/run/1",
                 **self._request_context(),
             ), document)
 

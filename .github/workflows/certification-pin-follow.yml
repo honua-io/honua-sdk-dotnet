@@ -18,12 +18,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       # contents: write pushes the pin branch. pull-requests: read finds the
-      # open pin pull request; the app token opens or edits it. actions: write dispatches
-      # sdk-certification.yml after a push to an open pin pull request: a
-      # GITHUB_TOKEN push does not start pull_request workflows; workflow_dispatch is the documented
-      # exception, same as the publish job in release-please.yml. Job-level
+      # open pin pull request; the app token opens or edits it. Job-level
       # write is the least privilege that still lets this job publish the pin.
-      actions: write
       contents: write
       pull-requests: read
     steps:
@@ -52,29 +48,6 @@ jobs:
           set -euo pipefail
           branch="chore/certification-pin-follow"
 
-          # workflow_dispatch is the exception that still runs when the caller
-          # is GITHUB_TOKEN. Run it on the pin branch, whose tip is the commit
-          # the pull request will review (the dispatch API takes a branch or
-          # tag, not a commit), on the pr tier the pull_request lane would use.
-          # Skip when that commit already has a certification run so a later
-          # schedule does not start a second one. A missing run is retried:
-          # once the pin commit is on the branch, the next schedule sees a
-          # clean tree and would otherwise never dispatch.
-          dispatch_certification() {
-            local sha="$1"
-            local count
-            count="$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow sdk-certification.yml --commit "${sha}" --json databaseId --jq 'length')"
-            if [[ "${count}" != "0" ]]; then
-              echo "sdk-certification.yml already has ${count} run(s) on ${sha}."
-              return 0
-            fi
-            gh workflow run sdk-certification.yml \
-              --repo "${GITHUB_REPOSITORY}" \
-              --ref "${branch}" \
-              -f tier=pr
-            echo "Dispatched sdk-certification.yml tier=pr on ${sha}."
-          }
-
           git config user.name "Mike McDougall"
           git config user.email "mike@honua.io"
           git fetch origin trunk
@@ -90,15 +63,9 @@ jobs:
             --follow-manifest
           if git diff --quiet -- certification/candidate-pins.json; then
             echo "Pin file already matches the published honua-release manifest."
-            # HEAD may be a local merge of trunk that this run does not push.
-            # Retry dispatch only for the commit already on the remote branch.
-            if git rev-parse --verify --quiet "origin/${branch}" >/dev/null \
-              && ! git diff --quiet origin/trunk "origin/${branch}" -- certification/candidate-pins.json; then
-              dispatch_certification "$(git rev-parse "origin/${branch}")"
-            fi
             exit 0
           fi
-          # Same verifier the certification workflow runs. A failure here does not open a PR.
+          # Same verifier the pull request runs. A failure here does not open a PR.
           python3 scripts/prepare-installed-package-certification.py \
             --pins certification/candidate-pins.json \
             --check
@@ -114,7 +81,7 @@ jobs:
 
           This pull request does not merge itself.
 
-          Certification runs on this commit with tier pr: the pull_request event starts it when this pull request opens, and a later update dispatches it because a repository-token push does not start pull_request workflows.
+          The published package itself is certified on a release dispatch.
           EOF
           )"
           existing="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${branch}" --base trunk --state open --json number --jq '.[0].number')"
@@ -125,10 +92,8 @@ jobs:
               --head "${branch}" \
               --title "chore(certification): follow the published Honua.Sdk pin" \
               --body "${body}"
-            # An app-token pull request starts pull_request workflows itself.
-            echo "Opened the pin pull request; its pull_request event runs certification."
+            echo "Opened the pin pull request."
           else
             GH_TOKEN="${PR_TOKEN}" gh pr edit "${existing}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
             echo "Updated pull request #${existing}"
-            dispatch_certification "$(git rev-parse HEAD)"
           fi
