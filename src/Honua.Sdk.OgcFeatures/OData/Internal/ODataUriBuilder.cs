@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Net;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.OData.Models;
 
@@ -37,8 +38,7 @@ internal static class ODataUriBuilder
         var original = continuationLink.OriginalString.Trim();
         if (IsAmbiguousOrBackslashPath(original))
         {
-            throw ODataResponseParser.Reader.Invalid(
-                $"Rejected cross-origin OData continuation link '{original}'.");
+            throw ODataResponseParser.Reader.Invalid("Rejected an OData continuation link that names another server or uses a backslash.");
         }
 
         if (continuationLink.IsAbsoluteUri && continuationLink.IsFile && original.Length > 0 && original[0] == '/')
@@ -67,7 +67,7 @@ internal static class ODataUriBuilder
         if (!sameOrigin)
         {
             throw ODataResponseParser.Reader.Invalid(
-                $"Rejected cross-origin OData continuation link '{continuationLink.GetLeftPart(UriPartial.Authority)}'.");
+                $"Rejected cross-origin OData continuation link '{HttpTransport.WithoutCredentials(continuationLink, UriComponents.SchemeAndServer)}'.");
         }
 
         return continuationLink;

@@ -45,7 +45,7 @@ public sealed class PagedLinkTests
     [MemberData(nameof(Clients))]
     public async Task NextLinkToAnotherServer_IsAnInvalidResponseThatIsNeverRequested(string client)
     {
-        foreach (var link in new[] { "https://other.example.test/items", "//other.example.test/items", "https://gis.example.test:444/items" })
+        foreach (var link in new[] { "https://reader:secret@other.example.test/items", "//reader:secret@other.example.test/items", "https://gis.example.test:444/items" })
         {
             List<Uri> requested = [];
             using var host = new RestClientHost(Pages(link, requested));
@@ -54,6 +54,7 @@ public sealed class PagedLinkTests
 
             Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
             Assert.Single(requested);
+            Assert.DoesNotContain("secret", failure.ToString(), StringComparison.Ordinal);
         }
     }
 

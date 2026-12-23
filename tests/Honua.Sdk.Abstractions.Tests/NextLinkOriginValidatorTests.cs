@@ -61,4 +61,16 @@ public sealed class NextLinkOriginValidatorTests
         Assert.Contains("evil.example:9000", message, StringComparison.Ordinal);
         Assert.Contains("open-redirect", message, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("https://reader:secret@other.example/items", "other.example")]
+    [InlineData("//reader:secret@other.example/items", "other.example")]
+    [InlineData("https://reader:secret/part@other.example/items", "unreadable")]
+    public void CrossOriginMessage_LeavesOutUserInformation(string link, string server)
+    {
+        var message = NextLinkOriginValidator.CrossOriginMessage(link);
+
+        Assert.Contains($"({server})", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", message, StringComparison.Ordinal);
+    }
 }

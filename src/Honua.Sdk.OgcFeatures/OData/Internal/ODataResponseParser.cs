@@ -231,7 +231,7 @@ internal static class ODataResponseParser
 
         if (ODataUriBuilder.ParseRelativeOrHttpUri(rawLink) is not { } linkUri)
         {
-            throw Reader.Invalid($"Invalid or disallowed OData continuation link '{rawLink}'.");
+            throw Reader.Invalid("The server sent an OData continuation link that is not a relative or HTTP(S) address.");
         }
 
         if (linkUri.IsAbsoluteUri)

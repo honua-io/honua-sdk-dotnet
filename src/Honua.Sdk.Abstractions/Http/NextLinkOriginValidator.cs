@@ -12,6 +12,8 @@ namespace Honua.Sdk.Abstractions.Http;
 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 public static class NextLinkOriginValidator
 {
+    private static readonly Uri AnyServer = new("https://server.invalid");
+
     /// <summary>
     /// Determines whether a <c>next</c> link is safe to follow: path-relative links (which resolve
     /// against the same authority) are always safe, and any link that resolves to a different
@@ -71,8 +73,9 @@ public static class NextLinkOriginValidator
     /// </summary>
     public static string CrossOriginMessage(string nextLink)
     {
-        var authority = Uri.TryCreate(nextLink, UriKind.Absolute, out var nextUri) ? nextUri.Authority : nextLink;
-        return $"Server returned a next-page link to a different origin ({authority}), " +
+        // Only a parsed link shows which part names the server and which part is user information.
+        var server = Uri.TryCreate(AnyServer, nextLink, out var target) && target.Authority.Length > 0 ? target.Authority : "unreadable";
+        return $"Server returned a next-page link to a different origin ({server}), " +
             "which may indicate an open-redirect attack. Paging stopped.";
     }
 }
