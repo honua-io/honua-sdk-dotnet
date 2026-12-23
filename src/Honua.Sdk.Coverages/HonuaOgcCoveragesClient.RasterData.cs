@@ -9,6 +9,7 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.Coverages.Internal;
 using Honua.Sdk.Coverages.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Coverages;
 
@@ -80,8 +81,8 @@ public sealed partial class HonuaOgcCoveragesClient
         {
             Format = MapFormat(request.Format),
             Bbox = [request.Extent.MinX, request.Extent.MinY, request.Extent.MaxX, request.Extent.MaxY],
-            BboxCrs = request.Extent.Crs,
-            Crs = request.OutputSpatialReference,
+            BboxCrs = CrsRequestText.ToRasterOgcUri(request.Extent.Crs),
+            Crs = CrsRequestText.ToRasterOgcUri(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,
             Properties = request.BandIndexes is { Count: > 0 }

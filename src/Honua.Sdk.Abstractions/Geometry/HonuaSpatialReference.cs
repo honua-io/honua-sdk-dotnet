@@ -3,14 +3,19 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Honua.Sdk.Geometry;
 
 /// <summary>
 /// Represents a spatial reference by WKID, authority/code, or WKT.
 /// </summary>
-public sealed record HonuaSpatialReference
+public sealed partial record HonuaSpatialReference
 {
+    private const string EpsgAuthority = "EPSG";
+    private const string EsriAuthority = "ESRI";
+    private const int WebMercatorCode = 3857;
+
     private HonuaSpatialReference(
         string? authority,
         int? code,
@@ -33,7 +38,7 @@ public sealed record HonuaSpatialReference
     /// <summary>
     /// Gets the Web Mercator spatial reference.
     /// </summary>
-    public static HonuaSpatialReference WebMercator { get; } = FromWkid(3857);
+    public static HonuaSpatialReference WebMercator { get; } = FromWkid(WebMercatorCode);
 
     /// <summary>
     /// Gets the spatial reference authority, such as EPSG.
@@ -75,9 +80,9 @@ public sealed record HonuaSpatialReference
         {
             if (!string.IsNullOrWhiteSpace(Authority) && Code is int code)
             {
-                return string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{Authority}:{code}");
+                return VcsWkid is int vertical
+                    ? string.Create(CultureInfo.InvariantCulture, $"{Authority}:{code}+{vertical}")
+                    : string.Create(CultureInfo.InvariantCulture, $"{Authority}:{code}");
             }
 
             if (Wkid is int wkid)
@@ -88,6 +93,17 @@ public sealed record HonuaSpatialReference
             return string.IsNullOrWhiteSpace(Wkt) ? "UNKNOWN" : "WKT";
         }
     }
+
+    /// <summary>
+    /// Gets a value indicating whether coordinates in this spatial reference are angles instead of planar distances.
+    /// </summary>
+    public bool IsGeographic
+        => (EpsgOrEsriCode is int code && GeographicCrsCodes.Contains(code)) ||
+           (Wkt is not null && GeographicWktPattern().IsMatch(Wkt));
+
+    internal int? EpsgOrEsriCode => LatestWkid ?? Wkid;
+
+    internal string? CrsText => Code is null ? Wkt : Identifier;
 
     /// <summary>
     /// Creates a spatial reference from a well-known ID.
@@ -107,8 +123,21 @@ public sealed record HonuaSpatialReference
                 "Latest WKID must be greater than zero.");
         }
 
-        return new HonuaSpatialReference("EPSG", wkid, wkid, latestWkid ?? wkid, null);
+        var latest = latestWkid ?? ResolveWebMercatorAlias(wkid);
+        return new HonuaSpatialReference(IsEsriCode(latest) ? EsriAuthority : EpsgAuthority, latest, wkid, latest, null);
     }
+
+    internal static string? LabelFor(int? wkid, int? latestWkid = null)
+        => latestWkid > 0 ? FromWkid(latestWkid.Value).Identifier
+            : wkid > 0 ? FromWkid(wkid.Value).Identifier
+            : null;
+
+    internal static HonuaSpatialReference FromCrsCode(int code) => FromWkid(ResolveWebMercatorAlias(code));
+
+    internal static HonuaSpatialReference FromNamedAuthority(string authority, int code)
+        => authority.ToUpperInvariant() is EpsgAuthority or EsriAuthority or "WKID"
+            ? FromCrsCode(code)
+            : FromAuthorityCode(authority, code);
 
     /// <summary>
     /// Creates a spatial reference from an authority/code pair.
@@ -122,10 +151,9 @@ public sealed record HonuaSpatialReference
         }
 
         var normalizedAuthority = authority.Trim();
-        var wkid = normalizedAuthority.Equals("EPSG", StringComparison.OrdinalIgnoreCase)
-            ? code
-            : (int?)null;
-        return new HonuaSpatialReference(normalizedAuthority, code, wkid, wkid, null);
+        return HasWellKnownIds(normalizedAuthority)
+            ? FromWkid(code)
+            : new HonuaSpatialReference(normalizedAuthority, code, null, null, null);
     }
 
     /// <summary>
@@ -162,11 +190,9 @@ public sealed record HonuaSpatialReference
         }
 
         var normalizedAuthority = authority?.Trim();
-        var wkid = normalizedAuthority is not null &&
-            normalizedAuthority.Equals("EPSG", StringComparison.OrdinalIgnoreCase)
-            ? code
-            : null;
-        return new HonuaSpatialReference(normalizedAuthority, code, wkid, latestWkid ?? wkid, wkt.Trim());
+        var wkid = normalizedAuthority is not null && HasWellKnownIds(normalizedAuthority) ? code : null;
+        var latest = latestWkid ?? (wkid is int known ? ResolveWebMercatorAlias(known) : null);
+        return new HonuaSpatialReference(normalizedAuthority, code, wkid, latest, wkt.Trim());
     }
 
     /// <summary>Returns a copy of this spatial reference with the specified vertical coordinate system WKID.</summary>
@@ -193,54 +219,42 @@ public sealed record HonuaSpatialReference
     }
 
     /// <summary>
-    /// Parses a common CRS identifier such as EPSG:4326, WKID:3857, or an OGC CRS URI.
+    /// Parses an EPSG or WKID code, an authority code, an OGC URN or URI, CRS84 or WKT.
     /// </summary>
-    public static HonuaSpatialReference Parse(string value)
-    {
-        if (TryParse(value, out var spatialReference))
-        {
-            return spatialReference;
-        }
-
-        throw new FormatException($"Spatial reference '{value}' is not a supported CRS identifier.");
-    }
+    public static HonuaSpatialReference Parse(string value) => CrsName.Parse(value).Reference;
 
     /// <summary>
-    /// Tries to parse a common CRS identifier.
+    /// Tries to parse an EPSG or WKID code, an authority code, an OGC URN or URI, CRS84 or WKT.
     /// </summary>
     public static bool TryParse(
         string? value,
         [NotNullWhen(true)] out HonuaSpatialReference? spatialReference)
     {
-        spatialReference = null;
-        if (string.IsNullOrWhiteSpace(value))
+        spatialReference = CrsName.TryParse(value, out var name) ? name.Reference : null;
+        return spatialReference is not null;
+    }
+
+    /// <summary>
+    /// Determines whether another spatial reference names the same CRS, by current or latest code, authority code or WKT.
+    /// </summary>
+    public bool IsEquivalentTo(HonuaSpatialReference? other)
+    {
+        if (other is null)
         {
             return false;
         }
 
-        var trimmed = value.Trim();
-        if (int.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out var wkid))
+        if (EpsgOrEsriCode is not null && other.EpsgOrEsriCode is not null)
         {
-            if (wkid <= 0)
-            {
-                return false;
-            }
-
-            spatialReference = FromWkid(wkid);
-            return true;
+            return SharesCode(other.Wkid) || SharesCode(other.LatestWkid);
         }
 
-        if (TryParseAuthorityCode(trimmed, out spatialReference))
+        if (Code is int code && other.Code is int otherCode)
         {
-            return true;
+            return code == otherCode && string.Equals(Authority, other.Authority, StringComparison.OrdinalIgnoreCase);
         }
 
-        if (TryParseOgcIdentifier(trimmed, out spatialReference))
-        {
-            return true;
-        }
-
-        return false;
+        return Wkt is not null && string.Equals(Wkt, other.Wkt, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -261,61 +275,21 @@ public sealed record HonuaSpatialReference
         return Identifier;
     }
 
-    private static bool TryParseAuthorityCode(
-        string value,
-        [NotNullWhen(true)] out HonuaSpatialReference? spatialReference)
-    {
-        spatialReference = null;
-        var parts = value.Split(':', StringSplitOptions.TrimEntries);
-        if (parts.Length == 2 &&
-            !string.IsNullOrWhiteSpace(parts[0]) &&
-            int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var code))
-        {
-            if (code <= 0)
-            {
-                return false;
-            }
+    private bool SharesCode(int? code) => code is not null && (code == Wkid || code == LatestWkid);
 
-            spatialReference = parts[0].Equals("WKID", StringComparison.OrdinalIgnoreCase)
-                ? FromWkid(code)
-                : FromAuthorityCode(parts[0], code);
-            return true;
-        }
+    private static bool HasWellKnownIds(string authority)
+        => authority.Equals(EpsgAuthority, StringComparison.OrdinalIgnoreCase) ||
+           authority.Equals(EsriAuthority, StringComparison.OrdinalIgnoreCase);
 
-        return false;
-    }
+    private static int ResolveWebMercatorAlias(int code)
+        => code is 102100 or 102113 or 900913 or 3785 ? WebMercatorCode : code;
 
-    private static bool TryParseOgcIdentifier(
-        string value,
-        [NotNullWhen(true)] out HonuaSpatialReference? spatialReference)
-    {
-        spatialReference = null;
-        if (value.StartsWith("urn:ogc:def:crs:", StringComparison.OrdinalIgnoreCase))
-        {
-            var parts = value.Split(':', StringSplitOptions.TrimEntries);
-            if (parts.Length >= 7 &&
-                int.TryParse(parts[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var urnCode) &&
-                urnCode > 0)
-            {
-                spatialReference = FromAuthorityCode(parts[4], urnCode);
-                return true;
-            }
-        }
+    // EPSG assigns no codes in these ranges.
+    private static bool IsEsriCode(int code)
+        => code is (>= 37000 and <= 39999) or (>= 53000 and <= 54999) or (>= 102000 and <= 104999);
 
-        if (value.Contains("/def/crs/", StringComparison.OrdinalIgnoreCase))
-        {
-            var parts = value.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var crsIndex = Array.FindIndex(parts, part => part.Equals("crs", StringComparison.OrdinalIgnoreCase));
-            if (crsIndex >= 0 &&
-                parts.Length > crsIndex + 3 &&
-                int.TryParse(parts[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var uriCode) &&
-                uriCode > 0)
-            {
-                spatialReference = FromAuthorityCode(parts[crsIndex + 1], uriCode);
-                return true;
-            }
-        }
-
-        return false;
-    }
+    [GeneratedRegex(
+        "^(?:(?:GEOGCS|GEOG(?:RAPHIC)?CRS|GEOD(?:ETIC)?CRS(?!.*\\bCS\\s*[\\[(]\\s*Cartesian))\\s*[\\[(]|(?:COMPD_CS|COMPOUNDCRS|BOUNDCRS)(?!.*PROJ(?:ECTED)?C(?:S|RS)\\s*[\\[(]).*GEO(?:G|D))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex GeographicWktPattern();
 }

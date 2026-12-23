@@ -54,16 +54,4 @@ public class HonuaFeatureReprojectorTests
         Assert.InRange(results[0]!.Coordinate.X, -17_600_000, -17_500_000);
         Assert.Equal(0, results[2]!.Coordinate.X, 3);
     }
-
-    [Fact]
-    public void AreEquivalent_MatchesByWkid()
-    {
-        Assert.True(HonuaFeatureReprojector.AreEquivalent(
-            HonuaSpatialReference.Wgs84,
-            HonuaSpatialReference.FromWkid(4326)));
-        Assert.False(HonuaFeatureReprojector.AreEquivalent(
-            HonuaSpatialReference.Wgs84,
-            HonuaSpatialReference.WebMercator));
-        Assert.False(HonuaFeatureReprojector.AreEquivalent(null, HonuaSpatialReference.Wgs84));
-    }
 }

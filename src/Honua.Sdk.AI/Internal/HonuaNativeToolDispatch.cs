@@ -107,7 +107,7 @@ internal static class HonuaNativeToolDispatch
             IncludeGeometry = HonuaToolArgParser.OptionalBool(input.Arguments, "include_geometry", "return_geometry") ?? false,
             Limit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(input.Arguments, "limit", input.MaxFeatures), input.MaxFeatures),
             Offset = HonuaToolArgParser.OptionalNonNegativeInt(input.Arguments, "offset"),
-            OutputCrs = outputCrs.Crs,
+            OutputCrs = outputCrs?.CrsText,
         };
     }
 

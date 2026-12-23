@@ -7,6 +7,7 @@ using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Coverages.Internal;
 using Honua.Sdk.Coverages.Wcs.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Coverages.Wcs;
 
@@ -84,8 +85,8 @@ public sealed partial class HonuaWcsClient
             CoverageId = coverageId,
             Format = MapFormat(request.Format),
             Bbox = [request.Extent.MinX, request.Extent.MinY, request.Extent.MaxX, request.Extent.MaxY],
-            BboxCrs = request.Extent.Crs,
-            OutputCrs = request.OutputSpatialReference,
+            BboxCrs = CrsRequestText.ToRasterOgcUri(request.Extent.Crs),
+            OutputCrs = CrsRequestText.ToRasterOgcUri(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,
             RangeSubset = request.BandIndexes is { Count: > 0 }

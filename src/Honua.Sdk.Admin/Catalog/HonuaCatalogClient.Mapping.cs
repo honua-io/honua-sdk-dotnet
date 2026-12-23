@@ -69,7 +69,7 @@ public sealed partial class HonuaCatalogClient
             {
                 GeometryType = ToFeatureGeometryType(geometryType),
                 Extent = ToBoundingBox(layer.Extent),
-                SpatialReference = ToSpatialReference(layer.SpatialReference ?? layer.Extent?.SpatialReference),
+                SpatialReference = ToCrsLabel(layer.SpatialReference ?? layer.Extent?.SpatialReference),
                 ObjectIdField = layer.ObjectIdField,
                 GlobalIdField = layer.GlobalIdField
             }

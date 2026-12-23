@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Admin.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Admin.Catalog;
 
@@ -184,23 +185,12 @@ public sealed partial class HonuaCatalogClient
             MinY = extent.YMin,
             MaxX = extent.XMax,
             MaxY = extent.YMax,
-            Crs = ToSpatialReference(extent.SpatialReference)
+            Crs = ToCrsLabel(extent.SpatialReference)
         };
     }
 
-    private static string? ToSpatialReference(CatalogFeatureServerSpatialReference? spatialReference)
-    {
-        if (spatialReference is null)
-        {
-            return null;
-        }
-
-        return spatialReference.LatestWkid > 0
-            ? $"EPSG:{spatialReference.LatestWkid.ToString(CultureInfo.InvariantCulture)}"
-            : spatialReference.Wkid > 0
-                ? $"EPSG:{spatialReference.Wkid.ToString(CultureInfo.InvariantCulture)}"
-                : spatialReference.Wkt;
-    }
+    private static string? ToCrsLabel(CatalogFeatureServerSpatialReference? spatialReference)
+        => HonuaSpatialReference.LabelFor(spatialReference?.Wkid, spatialReference?.LatestWkid);
 
     private static string? NormalizeGeometryType(string? geometryType)
     {

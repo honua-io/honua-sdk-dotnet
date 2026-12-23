@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Grpc.Conversion;
 using Proto = Geospatial.V1;
 
@@ -59,7 +60,7 @@ public sealed partial class HonuaGrpcClient
             Ids = ResolveObjectIds(request),
             Fields = request.Fields,
             IncludeGeometry = request.IncludeGeometry ?? true,
-            OutputCrs = ParseSpatialReference(request.OutputCrs),
+            OutputCrs = ToWireSpatialReference(request.OutputCrs),
             Offset = request.Offset ?? 0,
             Limit = request.Limit,
             OrderBy = request.OrderBy,
@@ -144,7 +145,7 @@ public sealed partial class HonuaGrpcClient
             {
                 Geometry = BuildSpatialGeometry(spatialFilter),
                 SpatialRelationship = ToGrpcSpatialRelationship(spatialFilter.Relationship),
-                SpatialReference = ParseSpatialReference(spatialFilter.Crs),
+                SpatialReference = ToWireSpatialReference(spatialFilter.Crs),
             };
         }
 
@@ -163,7 +164,7 @@ public sealed partial class HonuaGrpcClient
                 ["ymax"] = bbox.MaxY,
             },
             SpatialRelationship = Models.SpatialRelationship.Intersects,
-            SpatialReference = ParseSpatialReference(bbox.Crs),
+            SpatialReference = ToWireSpatialReference(bbox.Crs),
         };
     }
 
@@ -263,42 +264,19 @@ public sealed partial class HonuaGrpcClient
                 "Feature spatial relationship is not supported by gRPC shared queries."),
         };
 
-    private static Models.SpatialReference? ParseSpatialReference(string? crs)
-    {
-        if (string.IsNullOrWhiteSpace(crs))
+    private static Models.SpatialReference? ToWireSpatialReference(string? crs)
+        => CrsRequestText.Read(crs) switch
         {
-            return null;
-        }
-
-        var trimmed = crs.Trim();
-        if (IsCrs84(trimmed))
-        {
-            return new Models.SpatialReference { Wkid = 4326 };
-        }
-
-        if (int.TryParse(trimmed, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var bareWkid))
-        {
-            return new Models.SpatialReference { Wkid = bareWkid };
-        }
-
-        var separatorIndex = Math.Max(trimmed.AsSpan().LastIndexOf(':'), trimmed.AsSpan().LastIndexOf('/'));
-        if (separatorIndex >= 0 &&
-            int.TryParse(
-                trimmed[(separatorIndex + 1)..],
-                System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture,
-                out var wkid))
-        {
-            return new Models.SpatialReference { Wkid = wkid };
-        }
-
-        return new Models.SpatialReference { Wkt = trimmed };
-    }
-
-    private static bool IsCrs84(string crs) =>
-        string.Equals(crs, "CRS84", StringComparison.OrdinalIgnoreCase) ||
-        crs.EndsWith("/CRS84", StringComparison.OrdinalIgnoreCase) ||
-        crs.EndsWith(":CRS84", StringComparison.OrdinalIgnoreCase);
+            null => null,
+            { EpsgOrEsriCode: { } code } reference => new Models.SpatialReference
+            {
+                Wkid = code,
+                VcsWkid = reference.VcsWkid ?? 0,
+            },
+            { Wkt: { } wkt } => new Models.SpatialReference { Wkt = wkt },
+            _ => throw new NotSupportedException(
+                $"CRS '{crs}' has no EPSG code and no WKT, so a gRPC query cannot carry it."),
+        };
 
     private FeatureQueryResult ToCountFeatureQueryResult(Models.QueryFeaturesResponse response)
         => BuildFeatureQueryResult(response, numberMatched: response.Count);
@@ -343,11 +321,7 @@ public sealed partial class HonuaGrpcClient
             MinY = extent.Ymin,
             MaxX = extent.Xmax,
             MaxY = extent.Ymax,
-            Crs = extent.SpatialReference?.Wkid > 0
-                ? string.Create(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"EPSG:{extent.SpatialReference.Wkid}")
-                : null,
+            Crs = HonuaSpatialReference.LabelFor(extent.SpatialReference?.Wkid),
         };
     }
 

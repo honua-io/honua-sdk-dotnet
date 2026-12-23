@@ -8,6 +8,7 @@ using System.Text;
 using System.Xml.Linq;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
@@ -284,8 +285,8 @@ public sealed partial class HonuaWfsClient :
         if (!string.IsNullOrEmpty(request.PropertyName))
             parameters.Add(("PROPERTYNAME", request.PropertyName));
 
-        if (!string.IsNullOrEmpty(request.SrsName))
-            parameters.Add(("SRSNAME", request.SrsName));
+        if (CrsRequestText.ToOgcUri(request.SrsName) is { } srsName)
+            parameters.Add(("SRSNAME", srsName));
 
         return BuildWfsUrl("GetFeature", parameters.ToArray());
     }
