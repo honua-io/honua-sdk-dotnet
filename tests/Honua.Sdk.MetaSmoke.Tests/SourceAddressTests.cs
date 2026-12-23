@@ -45,6 +45,7 @@ public sealed class SourceAddressTests
     [InlineData(FeatureProtocolIds.OgcFeatures, "https://honua.test/gis/" + Collection)]
     [InlineData(FeatureProtocolIds.OgcFeatures, "//honua.test/gis/" + Collection)]
     [InlineData(FeatureProtocolIds.Wfs, "https://honua.test/gis/wfs?SERVICE=WFS")]
+    [InlineData(FeatureProtocolIds.Grpc, "https://honua.test/gis/" + Layer)]
     [InlineData(FeatureProtocolIds.Grpc, "https://honua.test/gis")]
     public void FromDescriptor_AddressOfTheConfiguredServer_Opens(string protocol, string? address)
     {
