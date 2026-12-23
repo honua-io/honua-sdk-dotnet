@@ -20,7 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\CrsSpellings.cs" Link="Fixtures\CrsSpellings.cs" />
     <Compile Include="..\Shared\ExpectedFailure.cs" Link="Fixtures\ExpectedFailure.cs" />
+    <Compile Include="..\Shared\FormatCorpus\CorpusFile.cs" Link="Fixtures\CorpusFile.cs" />
+    <None Include="..\Shared\FormatCorpus\files\**" LinkBase="FormatCorpus" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
