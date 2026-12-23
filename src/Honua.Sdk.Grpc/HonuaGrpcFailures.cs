@@ -84,10 +84,10 @@ internal static class HonuaGrpcFailures
             receipt = AsInvalidResponse(receipt);
         }
 
-        if (HttpStatusOf(exception.Status) is { } httpStatus)
+        if (HttpStatusOf(exception.Status) is { } httpStatus
+            && HonuaFailureReceiptFactory.FromHttpStatus(httpStatus) is { Retryable: false } refusal)
         {
-            var refusal = HonuaFailureReceiptFactory.FromHttpStatus(httpStatus);
-            receipt = receipt with { Kind = refusal.Kind, Code = refusal.Code, Retryable = refusal.Retryable };
+            receipt = receipt with { Kind = refusal.Kind, Code = refusal.Code, Retryable = false };
         }
 
         return receipt with { WriteMayHaveCommitted = WriteMethods.Contains(method) && OutcomeIsUnknown(exception.StatusCode) };

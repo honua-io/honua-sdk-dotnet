@@ -136,8 +136,8 @@ These types derive from `HonuaHttpException` and exist only for the data they ad
 
 gRPC clients throw `HonuaGrpcException`, which carries the gRPC status. `Internal`
 and `Unknown` mean the same as HTTP `500`: `FailureKind` is `Server` and
-`Retryable` is true. A gRPC call that is answered with a plain HTTP error, such as a redirect,
-is classed and retried like the same HTTP failure. Both exceptions derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
+`Retryable` is true. A gRPC call that is answered with a plain HTTP redirect or refusal is
+classed like the same HTTP failure and is not retried. Both exceptions derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
 
 `ArgumentNullException`, `ArgumentException`, `InvalidOperationException`, and
 `NotSupportedException` are used for local input/configuration problems before
