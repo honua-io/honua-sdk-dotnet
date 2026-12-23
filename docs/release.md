@@ -57,11 +57,37 @@ is validated before any registry mutation. The workflow never prints the
 credential. Account/package scope is finally proven by the first push.
 
 The tag version must match the MSBuild `PackageVersion` resolved from the SDK
-projects, the tag commit must be contained in `origin/trunk`, and required
-staging integration must pass. The workflow fails before publishing if any of
+projects, the tag commit must be contained in `origin/trunk`, the publication
+gate must pass, and required staging integration must pass. The workflow fails before publishing if any of
 those bindings fail. Library packages contain only `net11.0` assets. CI runs the test
 projects, CLI, and browser sample on .NET 11. Release build and publish jobs use the exact .NET SDK
 `11.0.100` so a rerun cannot silently select a newer feature-band SDK.
+
+## Merge and publication gates
+
+`Merge Gate`, the last job of `.github/workflows/ci.yml`, is the one check to
+require for merge. It fails when a gating job failed, was skipped or never ran.
+It needs every other job in that workflow, then waits for the jobs of the other
+workflows that `.github/merge-gate.v1.json` lists. That file also gives the
+reason for each pull request workflow that does not gate. A test job fails when
+it executes no test. After you rerun a failed job in another workflow, rerun
+`Merge Gate` too.
+
+`.github/workflows/nightly.yml` runs the live suite from the source on `trunk`,
+against the pinned server and against the newest one. A failure opens or updates
+the issue `Nightly live suite is failing`, and a passing run closes it. The
+pinned result has two effects:
+
+- Packages cannot be published when the last pinned run failed or is older than
+  36 hours.
+- After 24 hours of failure, `Merge Gate` fails for every pull request except one
+  that closes that issue. After the fix merges, run the suite again:
+  `gh workflow run nightly.yml --ref trunk`.
+
+`Publication Gate` in `publish-dotnet-sdk.yml` checks the nightly result and the
+`Merge Gate` of the commit it publishes. It also runs in a dry run. The release
+workflow makes the same check before it creates the tag, so a merged release that
+is not publishable gets no tag.
 
 ## Version bumps
 

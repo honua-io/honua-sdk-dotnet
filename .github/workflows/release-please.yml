@@ -10,7 +10,25 @@ permissions:
   pull-requests: write
 
 jobs:
+  release-gate:
+    name: Release Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Require a merged release to be publishable before its tag exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/publication_gate.py --untagged-release
+
   release-please:
+    needs: release-gate
     runs-on: ubuntu-latest
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
@@ -333,7 +351,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for workflow in ci.yml api-compat.yml browser-trim.yml docs.yml codeql.yml; do
+          for workflow in ci.yml api-compat.yml browser-trim.yml codeql.yml conformance.yml docs.yml native-aot.yml; do
             remote_head="$(git ls-remote origin "refs/heads/${RELEASE_BRANCH}" | cut -f1)"
             if [[ "${remote_head}" != "$(git rev-parse HEAD)" ]]; then
               echo '::error::Release PR moved before verification dispatch.' >&2
