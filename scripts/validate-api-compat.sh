@@ -1,137 +1,210 @@
 #!/usr/bin/env bash
+# Compares the public API of every shipped library package with the last stable release and
+# fails on breaking changes that this change introduces without declaring them.
+#
+# usage: validate-api-compat.sh [BASE_REF]
+#   BASE_REF  commit whose breaking changes are already accepted (default: origin/trunk)
+#
+# HONUA_API_COMPAT_DECLARATION is the pull request title. Without it, the messages of the
+# commits since BASE_REF declare the change.
 set -euo pipefail
+shopt -s inherit_errexit
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIGURATION="${CONFIGURATION:-Release}"
-BASE_REF="${1:-${HONUA_API_COMPAT_BASE_REF:-}}"
-DEFAULT_BASE_REF="${HONUA_API_COMPAT_DEFAULT_BASE_REF:-origin/trunk}"
+PACKAGE_MANIFEST="eng/shipped-packages.txt"
+REPORT_DIR="${ROOT}/artifacts/api-compat"
+BREAKING_MARK='^([a-z]+(\([^)]*\))?!: |BREAKING[ -]CHANGE: )'
 
-if [[ -z "${BASE_REF}" ]]; then
-  if git -C "${ROOT}" rev-parse --verify --quiet "${DEFAULT_BASE_REF}^{commit}" >/dev/null; then
-    BASE_REF="${DEFAULT_BASE_REF}"
-  else
-    BASE_REF="HEAD~1"
+fail() {
+  echo "::error::$1" >&2
+  exit "${2:-1}"
+}
+
+require_commit() {
+  git -C "${ROOT}" rev-parse --verify --quiet "$1^{commit}" \
+    || fail "API compatibility ref '$1' was not found. Fetch the full history and its tags."
+}
+
+shipped_project() {
+  awk -F'|' -v id="$2" '!/^[[:space:]]*(#|$)/ && $2 == id { print $1 }' "$1/${PACKAGE_MANIFEST}"
+}
+
+shipped_package_ids() {
+  awk -F'|' '!/^[[:space:]]*(#|$)/ { print $2 }' "$1/${PACKAGE_MANIFEST}"
+}
+
+is_tool() {
+  grep -Fq '<PackAsTool>true</PackAsTool>' "$1"
+}
+
+# Baselines are immutable: an advisory published later cannot be patched there, so audit is off.
+# They are packed for net11.0; one that targeted an older framework keeps the package references
+# that net11.0 would prune.
+baseline_pack_args() {
+  printf '%s\n' /p:NuGetAudit=false /p:TargetFramework=net11.0 /p:TargetFrameworks=net11.0
+  if ! grep -Eq '<TargetFrameworks?>net11\.0</TargetFrameworks?>' "$1"; then
+    echo /p:RestoreEnablePackagePruning=false
   fi
+}
+
+# Prints the path of the package built from CHECKOUT.
+pack() {
+  local checkout="$1" project="$2" output="$3"
+  local pack_args=(/p:TreatWarningsAsErrors=true /p:ContinuousIntegrationBuild=true)
+  if [[ "${checkout}" != "${ROOT}" ]]; then
+    mapfile -t -O "${#pack_args[@]}" pack_args < <(baseline_pack_args "${checkout}/${project}")
+  fi
+
+  mkdir -p "${output}"
+  dotnet pack "${checkout}/${project}" --configuration "${CONFIGURATION}" -o "${output}" "${pack_args[@]}" >&2
+  local package
+  package="$(find "${output}" -maxdepth 1 -type f -name '*.nupkg' ! -name '*.symbols.nupkg')"
+  [[ -f "${package}" ]] || fail "Expected one package from ${project}."
+  echo "${package}"
+}
+
+# Prints the sorted breaking changes between two packages.
+compare() {
+  local baseline_package="$1" package="$2"
+  local log="${TEMP_DIR}/comparison.log" status=0
+  (cd "${ROOT}" && dotnet tool run apicompat -- package "${package}" \
+    --baseline-package "${baseline_package}" \
+    --run-api-compat \
+    --enable-rule-cannot-change-parameter-name) >"${log}" 2>&1 || status=$?
+  if grep -qE '(CP|PKV)[0-9]+: ' "${log}"; then
+    grep -oE '(CP|PKV)[0-9]+: .*' "${log}" | sort -u
+  elif [[ ${status} -ne 0 ]]; then
+    cat "${log}" >&2
+    fail "The API comparison tool failed without reporting a difference." "${status}"
+  fi
+}
+
+major_version() {
+  sed -nE 's:.*<HonuaSdkVersion>([0-9]+)\..*:\1:p' "$1/Directory.Build.props"
+}
+
+is_release_commit() {
+  [[ -n "$(git -C "${ROOT}" tag --points-at HEAD --list 'dotnet-sdk-v*')" ]]
+}
+
+is_declared() {
+  if is_release_commit; then
+    (( $(major_version "${ROOT}") > $(major_version "${RELEASE_WORKTREE}") ))
+  elif [[ -n "${HONUA_API_COMPAT_DECLARATION:-}" ]]; then
+    grep -Eq "${BREAKING_MARK}" <<<"${HONUA_API_COMPAT_DECLARATION}"
+  else
+    git -C "${ROOT}" log --format=%B "${BASE_COMMIT}..HEAD" | grep -E "${BREAKING_MARK}" >/dev/null
+  fi
+}
+
+if [[ -e "${ROOT}/eng/api-compat" ]]; then
+  fail "eng/api-compat holds API suppressions. Remove it and declare the breaking change instead."
 fi
 
-if ! git -C "${ROOT}" rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then
-  if [[ "${HONUA_API_COMPAT_ALLOW_MISSING_BASELINE:-false}" == "true" ]]; then
-    echo "::warning::Skipping API compatibility validation because baseline ref '${BASE_REF}' was not found and HONUA_API_COMPAT_ALLOW_MISSING_BASELINE=true."
-    exit 0
-  fi
-
-  echo "::error::API compatibility baseline ref '${BASE_REF}' was not found. Fetch the baseline or set HONUA_API_COMPAT_ALLOW_MISSING_BASELINE=true for intentional first-run bootstraps."
-  exit 1
+RELEASE_REF="$(git -C "${ROOT}" describe --tags --abbrev=0 \
+  --match 'dotnet-sdk-v*' --exclude 'dotnet-sdk-v*-*' 'HEAD^')" \
+  || fail "No stable dotnet-sdk-v* release tag was found. Fetch the full history and its tags."
+RELEASE_COMMIT="$(require_commit "${RELEASE_REF}")"
+if is_release_commit; then
+  BASE_COMMIT="${RELEASE_COMMIT}"
+else
+  BASE_COMMIT="$(require_commit "${1:-${HONUA_API_COMPAT_BASE_REF:-origin/trunk}}")"
 fi
 
 TEMP_DIR="$(mktemp -d)"
-BASE_WORKTREE="${TEMP_DIR}/baseline"
-BASE_PACKAGES="${TEMP_DIR}/baseline-packages"
-CURRENT_PACKAGES="${TEMP_DIR}/current-packages"
-
+RELEASE_WORKTREE="${TEMP_DIR}/release"
+BASE_WORKTREE="${TEMP_DIR}/base"
 cleanup() {
-  git -C "${ROOT}" worktree remove --force "${BASE_WORKTREE}" >/dev/null 2>&1 || true
+  for worktree in "${RELEASE_WORKTREE}" "${BASE_WORKTREE}"; do
+    git -C "${ROOT}" worktree remove --force "${worktree}" >/dev/null 2>&1 || true
+  done
   rm -rf "${TEMP_DIR}"
 }
 trap cleanup EXIT
 
-mkdir -p "${BASE_PACKAGES}" "${CURRENT_PACKAGES}"
-
-git -C "${ROOT}" worktree add --detach "${BASE_WORKTREE}" "${BASE_REF}" >/dev/null
-# Historical workload pins may be unavailable under the candidate SDK.
+git -C "${ROOT}" worktree add --detach "${RELEASE_WORKTREE}" "${RELEASE_COMMIT}" >/dev/null
+git -C "${ROOT}" worktree add --detach "${BASE_WORKTREE}" "${BASE_COMMIT}" >/dev/null
+# The candidate SDK may not have the workloads that an older checkout pins.
+cp "${ROOT}/global.json" "${RELEASE_WORKTREE}/global.json"
 cp "${ROOT}/global.json" "${BASE_WORKTREE}/global.json"
 dotnet tool restore --tool-manifest "${ROOT}/.config/dotnet-tools.json" >/dev/null
 
-PACKAGE_MANIFEST="${ROOT}/eng/shipped-packages.txt"
-if [[ ! -f "${PACKAGE_MANIFEST}" ]]; then
-  echo "::error::Shipped package manifest not found at ${PACKAGE_MANIFEST}."
-  exit 1
-fi
+rm -rf "${REPORT_DIR}"
+mkdir -p "${REPORT_DIR}"
+REPORT="${REPORT_DIR}/differences.md"
+echo "# Breaking API changes since ${RELEASE_REF}" >"${REPORT}"
+introduces_breaks=false
 
-mapfile -t projects < <(grep -Ev '^[[:space:]]*(#|$)' "${PACKAGE_MANIFEST}")
-if [[ ${#projects[@]} -eq 0 ]]; then
-  echo "::error::Shipped package manifest is empty: ${PACKAGE_MANIFEST}."
-  exit 1
-fi
+report_section() {
+  local title="$1" differences="$2"
+  [[ -s "${differences}" ]] || return 0
+  printf '\n### %s\n\n' "${title}" >>"${REPORT}"
+  sed 's/^/- /' "${differences}" >>"${REPORT}"
+}
 
-for entry in "${projects[@]}"; do
-  IFS="|" read -r project package_id <<< "${entry}"
-  baseline_output="${BASE_PACKAGES}/${package_id}"
-  current_output="${CURRENT_PACKAGES}/${package_id}"
+report_package() {
+  local package_id="$1" differences="$2" accepted="$3"
+  local introduced="${TEMP_DIR}/introduced" retained="${TEMP_DIR}/retained"
+  comm -23 "${differences}" "${accepted}" >"${introduced}"
+  comm -12 "${differences}" "${accepted}" >"${retained}"
+  printf '\n## %s\n' "${package_id}" >>"${REPORT}"
+  report_section "Introduced by this change" "${introduced}"
+  report_section "Accepted earlier" "${retained}"
+  if [[ -s "${introduced}" ]]; then
+    echo "${package_id} has breaking changes that this change introduces:"
+    cat "${introduced}"
+    introduces_breaks=true
+  fi
+}
 
-  if [[ ! -f "${ROOT}/${project}" ]]; then
-    echo "::warning::Skipping ${package_id}; current project '${project}' was not found."
+# Prints the breaking changes in CHECKOUT's package since the released one.
+find_differences() {
+  local checkout="$1" package_id="$2" released_package="$3"
+  local project package
+  project="$(shipped_project "${checkout}" "${package_id}")"
+  if [[ -z "${project}" ]]; then
+    echo "Package ${package_id} is no longer shipped."
+    return
+  fi
+
+  package="$(pack "${checkout}" "${project}" "${TEMP_DIR}/packages/$(basename "${checkout}")/${package_id}")"
+  compare "${released_package}" "${package}"
+}
+
+mapfile -t package_ids < <(shipped_package_ids "${RELEASE_WORKTREE}")
+[[ ${#package_ids[@]} -gt 0 ]] || fail "${RELEASE_REF} declares no packages in ${PACKAGE_MANIFEST}."
+[[ -n "$(shipped_package_ids "${ROOT}")" ]] || fail "${PACKAGE_MANIFEST} declares no packages."
+
+for package_id in "${package_ids[@]}"; do
+  released_project="$(shipped_project "${RELEASE_WORKTREE}" "${package_id}")"
+  if is_tool "${RELEASE_WORKTREE}/${released_project}"; then
+    echo "::notice::Skipping ${package_id}: a tool package has no library API."
     continue
   fi
 
-  if [[ ! -f "${BASE_WORKTREE}/${project}" ]]; then
-    echo "::notice::Skipping ${package_id} API compatibility; package does not exist at baseline ref '${BASE_REF}'."
-    continue
+  echo "Comparing ${package_id} with ${RELEASE_REF}..."
+  released_package="$(pack "${RELEASE_WORKTREE}" "${released_project}" "${TEMP_DIR}/packages/release/${package_id}")"
+  differences="${TEMP_DIR}/differences"
+  accepted="${TEMP_DIR}/accepted"
+  find_differences "${ROOT}" "${package_id}" "${released_package}" >"${differences}"
+  [[ -s "${differences}" ]] || continue
+
+  : >"${accepted}"
+  if [[ "${BASE_COMMIT}" != "${RELEASE_COMMIT}" ]]; then
+    find_differences "${BASE_WORKTREE}" "${package_id}" "${released_package}" >"${accepted}"
   fi
-
-  if grep -Fq '<PackAsTool>true</PackAsTool>' "${ROOT}/${project}"; then
-    echo "::notice::Skipping ${package_id} API compatibility; tool packages ship an executable, not a referenceable library API."
-    continue
-  fi
-
-  mkdir -p "${baseline_output}" "${current_output}"
-
-  # The baseline is historical, immutable source: it can carry a since-flagged
-  # transitive dependency (e.g. a NuGetAudit advisory published after that
-  # commit landed) that we cannot go back and patch. Disable NuGetAudit for
-  # this restore only so a new advisory against old code can't block the
-  # compatibility check (older baselines predate the NU1901-NU1904 warning
-  # exemption); the candidate pack below still reports advisories as warnings.
-  # The .NET 11 major release retires older framework assets. Compare the
-  # historical public API on the supported framework without waiving API errors.
-  # Retargeted historical dependencies need preservation; native net11 baselines
-  # retain framework pruning so retired package dependencies are not restored.
-  baseline_restore_args=()
-  if ! grep -Eq '<TargetFrameworks?>net11\.0</TargetFrameworks?>' "${BASE_WORKTREE}/${project}"; then
-    baseline_restore_args+=(/p:RestoreEnablePackagePruning=false)
-  fi
-  echo "Packing ${package_id} baseline from ${BASE_REF}..."
-  dotnet pack "${BASE_WORKTREE}/${project}" \
-    --configuration "${CONFIGURATION}" \
-    -o "${baseline_output}" \
-    /p:TreatWarningsAsErrors=true \
-    /p:ContinuousIntegrationBuild=true \
-    /p:NuGetAudit=false \
-    "${baseline_restore_args[@]}" \
-    /p:TargetFramework=net11.0 \
-    /p:TargetFrameworks=net11.0
-
-  echo "Packing ${package_id} from current checkout..."
-  dotnet pack "${ROOT}/${project}" \
-    --configuration "${CONFIGURATION}" \
-    -o "${current_output}" \
-    /p:TreatWarningsAsErrors=true \
-    /p:ContinuousIntegrationBuild=true
-
-  baseline_package="$(find "${baseline_output}" -maxdepth 1 -type f -name "${package_id}.*.nupkg" ! -name "*.symbols.nupkg" | sort | head -n 1)"
-  current_package="$(find "${current_output}" -maxdepth 1 -type f -name "${package_id}.*.nupkg" ! -name "*.symbols.nupkg" | sort | head -n 1)"
-
-  if [[ -z "${baseline_package}" || -z "${current_package}" ]]; then
-    echo "::error::Could not locate generated NuGet packages for ${package_id}."
-    exit 1
-  fi
-
-  echo "Validating ${package_id} API compatibility..."
-  api_compat_args=(
-    "package" "${current_package}"
-    "--baseline-package" "${baseline_package}"
-    "--run-api-compat"
-    "--enable-rule-cannot-change-parameter-name"
-  )
-
-  suppression_file="${ROOT}/eng/api-compat/${package_id}.xml"
-  if [[ -f "${suppression_file}" ]]; then
-    api_compat_args+=("--suppression-file" "${suppression_file}")
-  fi
-
-  (
-    cd "${ROOT}"
-    bash "${ROOT}/scripts/run-api-compat-check.sh" "${package_id}" -- \
-      dotnet tool run apicompat -- "${api_compat_args[@]}"
-  )
+  report_package "${package_id}" "${differences}" "${accepted}"
 done
+
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  cat "${REPORT}" >>"${GITHUB_STEP_SUMMARY}"
+fi
+
+if [[ "${introduces_breaks}" == false ]]; then
+  echo "No new breaking API changes since ${RELEASE_REF}."
+elif is_declared; then
+  echo "::notice::The breaking API changes are declared. See artifacts/api-compat/differences.md."
+else
+  fail "Undeclared breaking API changes. Undo them, or mark the pull request title and commit as breaking (for example 'fix!: ...')."
+fi

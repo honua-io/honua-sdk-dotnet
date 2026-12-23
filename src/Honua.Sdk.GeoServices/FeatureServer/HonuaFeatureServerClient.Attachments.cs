@@ -91,10 +91,19 @@ public sealed partial class HonuaFeatureServerClient
         var path = $"{ServicePath(serviceId)}/{layerId}/{request.ObjectId}/attachments/{request.AttachmentId}";
         var response = await _http.GetAsync(
             CreateRequestUri(path), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        await EnsureAttachmentSuccessOrDisposeAsync(response, cancellationToken).ConfigureAwait(false);
-
-        var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        return BuildAttachmentContent(request, response, stream);
+        try
+        {
+            await GeoServicesBinaryResponse
+                .EnsureStoredFileAsync(response, new GeoServicesErrorPolicy { MaxErrorBytes = _maxResponseBytes }, cancellationToken)
+                .ConfigureAwait(false);
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            return BuildAttachmentContent(request, response, stream);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Uploads and attaches a new file to a feature in a FeatureServer layer.</summary>
@@ -163,24 +172,6 @@ public sealed partial class HonuaFeatureServerClient
         var result = response.DeleteAttachmentResults is { Count: > 0 } results ? results[0] : null;
         return ToFeatureAttachmentResult(result)
             ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "FeatureServer did not return deleteAttachmentResults.");
-    }
-
-    private async Task EnsureAttachmentSuccessOrDisposeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        if (response.IsSuccessStatusCode)
-        {
-            return;
-        }
-
-        try
-        {
-            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
-            GeoServicesHttp.EnsureSuccess(response, body);
-        }
-        finally
-        {
-            response.Dispose();
-        }
     }
 
     [SuppressMessage(

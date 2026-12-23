@@ -87,14 +87,11 @@ public sealed class HonuaAgentNativeClientTests
     }
 
     [Fact]
-    public void AddHonuaAI_InfersOriginFromRegisteredClientOriginsAndRootOverload()
+    public async Task AddHonuaAI_UsesRegisteredClientOriginAndRootOverload()
     {
         var services = new ServiceCollection();
         services.AddHonuaAdmin(o => o.BaseAddress = new Uri("https://admin.example.com"));
-        services.AddHonuaAI();
-
-        using var provider = services.BuildServiceProvider();
-        Assert.Equal(new Uri("https://admin.example.com"), provider.GetRequiredService<HonuaAgentToolkit>().TargetOrigin);
+        Assert.Equal("https://admin.example.com", await CheckedOrigin.OfToolAsync(services, "honua_admin_diagnostics"));
 
         var explicitServices = new ServiceCollection();
         explicitServices.AddHonuaAI(TargetUri);

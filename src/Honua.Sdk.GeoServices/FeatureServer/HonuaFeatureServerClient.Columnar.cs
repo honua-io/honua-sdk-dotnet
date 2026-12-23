@@ -90,19 +90,16 @@ public sealed partial class HonuaFeatureServerClient
         FeatureServerFormat? format,
         CancellationToken cancellationToken)
     {
-        string? body = null;
-        var mediaType = response.Content.Headers.ContentType?.MediaType;
-        if (!response.IsSuccessStatusCode || (IsColumnarFormat(format) && IsJsonMediaType(mediaType)))
-        {
-            body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            GeoServicesHttp.EnsureSuccess(response, body);
-        }
+        await GeoServicesBinaryResponse
+            .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
 
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (format is FeatureServerFormat requested && !MatchesColumnarMediaType(requested, mediaType))
         {
-            var snippet = body is not null
-                ? ColumnarStreamValidation.TruncateDiagnosticSnippet(body)
-                : await ColumnarStreamValidation.ReadDiagnosticSnippetAsync(response, cancellationToken).ConfigureAwait(false);
+            var snippet = await ColumnarStreamValidation
+                .ReadDiagnosticSnippetAsync(response, cancellationToken)
+                .ConfigureAwait(false);
             var expected = requested == FeatureServerFormat.Parquet ? "a Parquet" : "an Apache Arrow";
             throw new HonuaFeatureServerException(
                 response.StatusCode,
@@ -117,9 +114,6 @@ public sealed partial class HonuaFeatureServerClient
         FeatureServerFormat.Arrow => ColumnarStreamValidation.ArrowAcceptMediaType,
         _ => null
     };
-
-    private static bool IsColumnarFormat(FeatureServerFormat? format)
-        => format is FeatureServerFormat.Parquet or FeatureServerFormat.Arrow;
 
     private static bool MatchesColumnarMediaType(FeatureServerFormat format, string? mediaType) => format switch
     {

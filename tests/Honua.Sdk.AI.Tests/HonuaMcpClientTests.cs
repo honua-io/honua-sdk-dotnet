@@ -137,7 +137,7 @@ public sealed class HonuaMcpClientTests
             JsonResponse("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","serverInfo":{"name":"honua-mcp","version":"1.0.0"},"capabilities":{"tools":{},"resources":{}}}}"""),
             "sess-42"),
         "notifications/initialized" => new HttpResponseMessage(HttpStatusCode.Accepted),
-        "tools/list" => SseResponse("""{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"query_features","description":"Query spatial features","inputSchema":{"type":"object","properties":{"collection":{"type":"string"}}}}]}}"""),
+        "tools/list" => SseResponse("""{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"query_features","description":"Query spatial features","annotations":{"readOnlyHint":true},"inputSchema":{"type":"object","properties":{"collection":{"type":"string"}}}}]}}"""),
         "tools/call" => JsonResponse("""{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"count\":5}"}],"structuredContent":{"count":5},"isError":false}}"""),
         "resources/list" => JsonResponse("""{"jsonrpc":"2.0","id":4,"result":{"resources":[{"uri":"honua://layers/parcels","name":"parcels","mimeType":"application/json"}]}}"""),
         "resources/read" => JsonResponse("""{"jsonrpc":"2.0","id":5,"result":{"contents":[{"uri":"honua://layers/parcels","mimeType":"application/json","text":"{\"id\":1}"}]}}"""),
