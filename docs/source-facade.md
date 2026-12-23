@@ -73,6 +73,14 @@ The OData client is not a source, but `ODataEntityPage.Crs` states the same. ODa
 cannot convert geometry, so a read with `ODataQueryOptions.OutputCrs` throws
 `HonuaODataException` when the server returns another system.
 
+A long `Ids` or `FeatureIds` list needs no special handling. GeoServices REST sends
+a long filter in the request body. The gRPC, OGC API Features and WFS clients read
+a long list in several requests and return the rows as one result, with
+`NumberMatched` left null. Such a list cannot be combined with `OrderBy` or
+`ReturnDistinct`, which need one answer. OGC API Features, WFS and OData have no
+request body for any other long filter: the server refuses it with HTTP 414, and the
+exception says so.
+
 `GetDescriptorAsync()` asks a backing provider for source schema and capability
 metadata when the client implements descriptor discovery. GeoServices maps layer
 metadata directly; OGC API Features combines collection metadata with

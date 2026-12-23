@@ -15,13 +15,22 @@ public sealed partial class HonuaGrpcClient
     /// <summary>Executes a provider-neutral feature query and streams pages over gRPC.</summary>
     public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
-        => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+        => ReadRequestedPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    private IAsyncEnumerable<FeatureQueryResult> ReadRequestedPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var parts = SplitLongIdList(request);
+        return parts.Length > 1 && ReadsRows(request)
+            ? LongIdList.ReadPartsAsync(request, parts, ReadQueryPagesAsync, cancellationToken)
+            : ReadQueryPagesAsync(parts is [var whole] ? whole : request, cancellationToken);
+    }
 
     private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
         FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        if (request.ReturnCountOnly is true || request.ReturnExtentOnly is true)
+        if (!ReadsRows(request))
         {
             yield return await QueryAsync(request, cancellationToken).ConfigureAwait(false);
             yield break;

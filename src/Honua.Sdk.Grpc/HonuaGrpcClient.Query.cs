@@ -32,38 +32,39 @@ public sealed partial class HonuaGrpcClient
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return request.RowsPerPage() is { } rowCount && rowCount > ServerMaximumRecordCount && ReadsRows(request)
-            ? CollectRowsAsync(request, rowCount, cancellationToken)
-            : QueryPageAsync(request, cancellationToken);
+        var parts = SplitLongIdList(request);
+        if (parts.Length > 1)
+        {
+            return ReadsRows(request)
+                ? CollectRowsAsync(request, request.RowsPerPage(), cancellationToken)
+                : SummarizeAsync(parts, cancellationToken);
+        }
+
+        var rowCount = request.RowsPerPage();
+        return rowCount > ServerMaximumRecordCount && ReadsRows(request)
+            ? CollectManyRowsAsync(parts[0], rowCount.Value, cancellationToken)
+            : QueryPageAsync(parts[0], cancellationToken);
     }
 
     private static bool ReadsRows(FeatureQueryRequest request)
         => request is { ReturnCountOnly: not true, ReturnExtentOnly: not true };
 
-    private async Task<FeatureQueryResult> CollectRowsAsync(
+    private async Task<FeatureQueryResult> CollectManyRowsAsync(
         FeatureQueryRequest request, int rowCount, CancellationToken cancellationToken)
     {
-        if (request.ReturnIdsOnly is true)
+        if (request.ReturnIdsOnly is not true)
         {
-            var ids = await QueryPageAsync(request with { Limit = null, PageSize = null }, cancellationToken).ConfigureAwait(false);
-            return ids.TrimTo(rowCount);
+            return await CollectRowsAsync(request, rowCount, cancellationToken).ConfigureAwait(false);
         }
 
-        var features = new List<FeatureRecord>();
-        FeatureQueryResult? firstPage = null;
-        var hasMoreResults = false;
-        var rows = request with { Limit = rowCount, PageSize = null, MaxPages = null };
-        await foreach (var page in QueryPagesAsync(rows, cancellationToken).ConfigureAwait(false))
-        {
-            features.AddRange(page.Features);
-            firstPage ??= page;
-            hasMoreResults = page.HasMoreResults;
-        }
-
-        // Only the first page of a stream describes the layer.
-        var description = firstPage ?? new FeatureQueryResult { ProviderName = ProviderName };
-        return description with { Features = features, NumberReturned = features.Count, HasMoreResults = hasMoreResults };
+        var ids = await QueryPageAsync(request with { Limit = null, PageSize = null }, cancellationToken).ConfigureAwait(false);
+        return ids.TrimTo(rowCount);
     }
+
+    private Task<FeatureQueryResult> CollectRowsAsync(
+        FeatureQueryRequest request, int? rowCount, CancellationToken cancellationToken)
+        => QueryPagesAsync(request with { Limit = rowCount, PageSize = null, MaxPages = null }, cancellationToken)
+            .CollectRowsAsync(ProviderName, cancellationToken);
 
     private async Task<FeatureQueryResult> QueryPageAsync(FeatureQueryRequest request, CancellationToken cancellationToken)
     {
