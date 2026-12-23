@@ -72,12 +72,19 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
     {
         if (!Endpoints.TryGetValue(descriptor.CanonicalProtocol, out var endpoint)
             || ConfiguredAddress(endpoint.ClientKey) is not { } configuredAddress
-            || AbsoluteUrl(descriptor.Locator.Url, configuredAddress.Scheme) is not { } sourceUrl)
+            || IsPathOrMissing(descriptor.Locator.Url))
         {
             return;
         }
 
         var root = configuredAddress.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        if (AbsoluteUrl(descriptor.Locator.Url, configuredAddress.Scheme) is not { } sourceUrl)
+        {
+            throw new HonuaConfigurationException(
+                $"The address of source '{descriptor.Id}' does not say which server it is on. " +
+                $"Write a complete http or https URL below '{root}', or a path that starts with one slash.");
+        }
+
         if (!IsServedBy($"{root}/{endpoint.Path}", sourceUrl))
         {
             throw new HonuaConfigurationException(
@@ -85,6 +92,9 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
                 $"is configured for '{root}'. Configure a client with the base address of that server to open the source.");
         }
     }
+
+    private static bool IsPathOrMissing(string? url)
+        => url.AsSpan().Trim() is [] or ['/'] or ['/', not ('/' or '\\'), ..];
 
     private static Uri? AbsoluteUrl(string? url, string defaultScheme)
     {
