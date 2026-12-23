@@ -301,11 +301,8 @@ public sealed class ExpressionEvaluatorTests
     }
 
     [Fact]
-    public void Function_Today_ReturnsMidnightUtc()
-    {
-        var result = Assert.IsType<DateTimeOffset>(ExpressionEvaluator.Evaluate("today()", null));
-        Assert.Equal(TimeSpan.Zero, result.TimeOfDay);
-    }
+    public void Function_Today_ReturnsCalendarDate()
+        => Assert.IsType<DateOnly>(ExpressionEvaluator.Evaluate("today()", null));
 
     // ---- null / robustness ----
 
