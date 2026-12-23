@@ -17,7 +17,7 @@ public sealed class FieldRepeatInstance
     public string? RepeatRowId { get; set; }
 
     /// <summary>Captured field values for this row, keyed by form field identifier.</summary>
-    public Dictionary<string, object?> Values { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, object?> Values { get; init => field = FieldKeys.IgnoreCase(value); } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Portable media metadata captured against this row.</summary>
     public Collection<FieldMediaAttachment> Media { get; init; } = [];

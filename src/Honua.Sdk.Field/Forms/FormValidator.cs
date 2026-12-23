@@ -1,10 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Collections;
 using System.Globalization;
-using System.Text.Json;
 using System.Text.RegularExpressions;
+using Honua.Sdk.Field.Forms.Expressions;
 using Honua.Sdk.Field.Records;
 
 namespace Honua.Sdk.Field.Forms;
@@ -21,142 +20,163 @@ public static class FormValidator
     /// repeatable section.
     /// </summary>
     public static FormValidationResult Validate(FormDefinition form, FieldRecord record)
+        => Validate(form, record, new ExpressionEvaluationOptions());
+
+    /// <summary>Validates every visible field in a form, evaluating rules with the supplied clock and time zone.</summary>
+    public static FormValidationResult Validate(FormDefinition form, FieldRecord record, ExpressionEvaluationOptions options)
     {
         ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(options);
 
         var errors = new List<FormValidationError>();
+        var recordAnswers = CapturedAnswers.OfRecord(record);
 
         foreach (var section in form.Sections)
         {
-            if (section.Repeatable)
+            if (!section.Repeatable)
             {
-                ValidateRepeatSection(errors, section, record);
+                ValidateSection(errors, section, recordAnswers, new RuleScope(record.Values, options));
                 continue;
             }
 
-            foreach (var field in section.Fields)
+            foreach (var row in CapturedAnswers.OfRepeatRows(section, record))
             {
-                ValidateField(errors, field, record.Values, record.Media, prefix: null);
+                ValidateSection(errors, section, row, new RuleScope(row.WithParentAnswers(section, record), options));
             }
         }
 
         return new FormValidationResult(errors);
     }
 
-    private static void ValidateRepeatSection(List<FormValidationError> errors, FormSection section, FieldRecord record)
+    private static void ValidateSection(
+        List<FormValidationError> errors,
+        FormSection section,
+        CapturedAnswers answers,
+        RuleScope rules)
     {
-        if (!record.Repeats.TryGetValue(section.SectionId, out var instances) || instances is null)
+        foreach (var field in section.Fields)
         {
-            return;
-        }
-
-        for (var index = 0; index < instances.Count; index++)
-        {
-            var instance = instances[index];
-            var prefix = $"{section.SectionId}[{index}].";
-            foreach (var field in section.Fields)
-            {
-                ValidateField(errors, field, instance.Values, instance.Media, prefix);
-            }
+            var fieldErrors = new List<FormValidationError>();
+            ValidateField(fieldErrors, field, answers, rules);
+            errors.AddRange(fieldErrors.Select(error => error with { FieldId = answers.PathPrefix + error.FieldId }));
         }
     }
 
     private static void ValidateField(
         List<FormValidationError> errors,
         FormField field,
-        Dictionary<string, object?> values,
-        IEnumerable<FieldMediaAttachment> media,
-        string? prefix)
+        CapturedAnswers answers,
+        RuleScope rules)
     {
-        var local = new List<FormValidationError>();
-
-        var isVisible = IsVisible(field, values);
-        values.TryGetValue(field.FieldId, out var rawValue);
-        var mediaCount = CountMedia(media, field);
-
-        if (field.Required && isVisible && IsMissing(rawValue) && mediaCount == 0)
+        if (!IsVisible(errors, field, rules))
         {
-            local.Add(new FormValidationError(field.FieldId, $"{field.Label} is required."));
-        }
-        else if (isVisible && (!IsMissing(rawValue) || mediaCount > 0))
-        {
-            if (!IsMissing(rawValue))
-            {
-                ValidateType(local, field, rawValue);
-                ValidateRules(local, field, rawValue);
-                ValidateConstraintExpression(local, field, rawValue, values);
-            }
-
-            ValidateMediaRules(local, field, mediaCount);
+            return;
         }
 
-        foreach (var error in local)
+        answers.Values.TryGetValue(field.FieldId, out var rawValue);
+        var mediaCount = CountMedia(answers.Media, field);
+        var isAnswered = !FieldValue.IsMissing(rawValue);
+
+        if (isAnswered)
         {
-            errors.Add(prefix is null ? error : new FormValidationError(prefix + error.FieldId, error.Message));
+            ValidateType(errors, field, rawValue);
+            ValidateRules(errors, field, rawValue);
+        }
+
+        ReportUnusableCalculation(errors, field, rules);
+        ValidateConstraintExpression(errors, field, rawValue, rules);
+
+        if (isAnswered || mediaCount > 0)
+        {
+            ValidateMediaRules(errors, field, mediaCount);
+        }
+        else if (field.Required)
+        {
+            errors.Add(new FormValidationError(field.FieldId, $"{field.Label} is required."));
         }
     }
 
-    private static bool IsVisible(FormField field, Dictionary<string, object?> values)
+    // A relevance rule that cannot be evaluated leaves the field visible, so its other checks still apply.
+    private static bool IsVisible(List<FormValidationError> errors, FormField field, RuleScope rules)
     {
         // A boolean relevance expression, when present, supersedes the single-comparison rule.
-        if (!string.IsNullOrWhiteSpace(field.RelevanceExpression))
+        if (string.IsNullOrWhiteSpace(field.RelevanceExpression))
         {
-            return Expressions.ExpressionEvaluator.EvaluateBoolean(field.RelevanceExpression, values);
+            return field.VisibilityRule is null || Matches(field.VisibilityRule, rules.Values);
         }
 
-        if (field.VisibilityRule is null)
+        var relevance = rules.Evaluate(field.RelevanceExpression);
+        if (!relevance.Succeeded)
         {
+            errors.Add(UnusableRule(field, "relevance rule", relevance));
             return true;
         }
 
-        if (!values.TryGetValue(field.VisibilityRule.DependsOnFieldId, out var actual))
+        return EvaluationScope.ToBoolean(relevance.Value);
+    }
+
+    private static bool Matches(FieldVisibilityRule rule, IReadOnlyDictionary<string, object?> values)
+    {
+        if (!values.TryGetValue(rule.DependsOnFieldId, out var actual))
         {
             return false;
         }
 
-        var expected = field.VisibilityRule.MatchValue;
+        var expected = rule.MatchValue;
 
-        return field.VisibilityRule.Operator switch
+        return rule.Operator switch
         {
             ComparisonOperator.Equals => AreEqual(actual, expected),
             ComparisonOperator.NotEquals => !AreEqual(actual, expected),
-            ComparisonOperator.GreaterThan => TryAsDouble(actual, out var a) && TryAsDouble(expected, out var b) && a > b,
-            ComparisonOperator.LessThan => TryAsDouble(actual, out var c) && TryAsDouble(expected, out var d) && c < d,
-            ComparisonOperator.Contains => ConvertToString(actual).Contains(ConvertToString(expected), StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.GreaterThan => FieldValue.TryToNumber(actual, out var a) && FieldValue.TryToNumber(expected, out var b) && a > b,
+            ComparisonOperator.LessThan => FieldValue.TryToNumber(actual, out var c) && FieldValue.TryToNumber(expected, out var d) && c < d,
+            ComparisonOperator.Contains => FieldValue.Text(actual).Contains(FieldValue.Text(expected), StringComparison.OrdinalIgnoreCase),
             _ => true,
         };
     }
+
+    private static void ReportUnusableCalculation(List<FormValidationError> errors, FormField field, RuleScope rules)
+    {
+        if (!string.IsNullOrWhiteSpace(field.CalculatedExpression)
+            && rules.Evaluate(field.CalculatedExpression) is { Succeeded: false } calculation)
+        {
+            errors.Add(UnusableRule(field, "calculation", calculation));
+        }
+    }
+
+    private static FormValidationError UnusableRule(FormField field, string rule, ExpressionResult result)
+        => new(field.FieldId, $"{field.Label} has a {rule} that cannot be evaluated: {result.Diagnostic}");
 
     private static void ValidateType(List<FormValidationError> errors, FormField field, object? rawValue)
     {
         switch (field.Type)
         {
-            case FormFieldType.Numeric when !TryAsDouble(rawValue, out _):
+            case FormFieldType.Numeric when !FieldValue.TryToNumber(rawValue, out _):
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must be numeric."));
                 break;
-            case FormFieldType.YesNo when !TryAsBoolean(rawValue):
+            case FormFieldType.YesNo when !IsBoolean(rawValue):
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must be true/false."));
                 break;
             case FormFieldType.SingleChoice when field.Choices.Count > 0 && !ContainsChoice(field, rawValue):
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must match an allowed choice."));
                 break;
-            case FormFieldType.MultipleChoice when !TryGetStringValues(rawValue, out _):
+            case FormFieldType.MultipleChoice when FieldValue.Canonical(rawValue) is not IReadOnlyList<object?>:
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must provide a list of choices."));
                 break;
-            case FormFieldType.MultipleChoice when field.Choices.Count > 0 && !AllChoicesAllowed(field, rawValue):
+            case FormFieldType.MultipleChoice when field.Choices.Count > 0 && FieldValue.Canonical(rawValue) is IReadOnlyList<object?> selected && !AllChoicesAllowed(field, selected):
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} contains a value outside the allowed choices."));
                 break;
-            case FormFieldType.Hyperlink when !Uri.TryCreate(ConvertToString(rawValue), UriKind.Absolute, out _):
+            case FormFieldType.Hyperlink when !Uri.TryCreate(FieldValue.Text(rawValue), UriKind.Absolute, out _):
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must be a valid URL."));
                 break;
-            case FormFieldType.Date when !DateOnly.TryParse(ConvertToString(rawValue), CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
+            case FormFieldType.Date when !DateOnly.TryParse(FieldValue.Text(rawValue), CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must be a date."));
                 break;
-            case FormFieldType.Time when !TimeOnly.TryParse(ConvertToString(rawValue), CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
+            case FormFieldType.Time when !TimeOnly.TryParse(FieldValue.Text(rawValue), CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must be a time."));
                 break;
-            case FormFieldType.DateTime when !DateTimeOffset.TryParse(ConvertToString(rawValue), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _):
+            case FormFieldType.DateTime when !DateTimeOffset.TryParse(FieldValue.Text(rawValue), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _):
                 errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must be a date/time."));
                 break;
         }
@@ -164,7 +184,7 @@ public static class FormValidator
 
     private static void ValidateRules(List<FormValidationError> errors, FormField field, object? rawValue)
     {
-        var text = ConvertToString(rawValue);
+        var text = FieldValue.Text(rawValue);
 
         if (!string.IsNullOrWhiteSpace(field.Validation.RegexPattern) &&
             !IsRegexMatch(text, field.Validation.RegexPattern!, out var regexErrorMessage))
@@ -182,7 +202,7 @@ public static class FormValidator
             errors.Add(new FormValidationError(field.FieldId, $"{field.Label} must be at most {maxLength} character(s)."));
         }
 
-        if (TryAsDouble(rawValue, out var numericValue))
+        if (FieldValue.TryToNumber(rawValue, out var numericValue))
         {
             if (field.Validation.MinNumericValue is { } min && numericValue < min)
             {
@@ -200,21 +220,19 @@ public static class FormValidator
         List<FormValidationError> errors,
         FormField field,
         object? rawValue,
-        Dictionary<string, object?> values)
+        RuleScope rules)
     {
         if (string.IsNullOrWhiteSpace(field.Validation.ConstraintExpression))
         {
             return;
         }
 
-        // Overlay a "." self-reference (and keep $thisFieldId resolving via the field id)
-        // without mutating the caller's record values.
-        var context = new Dictionary<string, object?>(values, StringComparer.OrdinalIgnoreCase)
+        var constraint = rules.WithSelf(rawValue).Evaluate(field.Validation.ConstraintExpression);
+        if (!constraint.Succeeded)
         {
-            ["."] = rawValue,
-        };
-
-        if (!Expressions.ExpressionEvaluator.EvaluateBoolean(field.Validation.ConstraintExpression, context))
+            errors.Add(UnusableRule(field, "constraint", constraint));
+        }
+        else if (!FieldValue.IsMissing(rawValue) && !EvaluationScope.ToBoolean(constraint.Value))
         {
             errors.Add(new FormValidationError(
                 field.FieldId,
@@ -252,116 +270,20 @@ public static class FormValidator
 
     private static bool ContainsChoice(FormField field, object? rawValue)
     {
-        var value = ConvertToString(rawValue);
+        var value = FieldValue.Text(rawValue);
         return field.Choices.Any(choice => string.Equals(choice.Value, value, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool AllChoicesAllowed(FormField field, object? rawValue)
-        => TryGetStringValues(rawValue, out var values) &&
-           values.All(value => field.Choices.Any(choice => string.Equals(choice.Value, value, StringComparison.OrdinalIgnoreCase)));
+    private static bool AllChoicesAllowed(FormField field, IReadOnlyList<object?> selected)
+        => selected.All(value => field.Choices.Any(choice => string.Equals(choice.Value, FieldValue.Text(value), StringComparison.OrdinalIgnoreCase)));
 
-    private static bool IsMissing(object? value)
-    {
-        return value switch
-        {
-            null => true,
-            string text => string.IsNullOrWhiteSpace(text),
-            JsonElement { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined } => true,
-            JsonElement { ValueKind: JsonValueKind.String } element => string.IsNullOrWhiteSpace(element.GetString()),
-            JsonElement { ValueKind: JsonValueKind.Array } element => !element.EnumerateArray().Any(),
-            IEnumerable collection when value is not string => !collection.Cast<object?>().Any(),
-            _ => false,
-        };
-    }
-
-    private static bool TryAsDouble(object? value, out double parsed)
-    {
-        switch (value)
-        {
-            case null:
-                parsed = default;
-                return false;
-            case double d:
-                parsed = d;
-                return true;
-            case float f:
-                parsed = f;
-                return true;
-            case decimal m:
-                parsed = (double)m;
-                return true;
-            case int i:
-                parsed = i;
-                return true;
-            case long l:
-                parsed = l;
-                return true;
-            case JsonElement { ValueKind: JsonValueKind.Number } element:
-                return element.TryGetDouble(out parsed);
-            case JsonElement { ValueKind: JsonValueKind.String } element:
-                return double.TryParse(element.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out parsed);
-            default:
-                return double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out parsed);
-        }
-    }
-
-    private static bool TryAsBoolean(object? value)
-        => value is bool ||
-           value is JsonElement { ValueKind: JsonValueKind.True or JsonValueKind.False } ||
-           bool.TryParse(ConvertToString(value), out _);
-
-    private static bool TryGetStringValues(object? value, out IReadOnlyList<string> values)
-    {
-        switch (value)
-        {
-            case IEnumerable<string> strings:
-                values = strings.ToArray();
-                return true;
-            case JsonElement { ValueKind: JsonValueKind.Array } element:
-                values = element.EnumerateArray().Select(ConvertJsonElementToString).ToArray();
-                return true;
-            default:
-                values = [];
-                return false;
-        }
-    }
+    private static bool IsBoolean(object? value)
+        => FieldValue.Canonical(value) is bool || bool.TryParse(FieldValue.Text(value), out _);
 
     private static bool AreEqual(object? left, object? right)
-    {
-        if (left is null && right is null)
-        {
-            return true;
-        }
-
-        if (TryAsDouble(left, out var l) && TryAsDouble(right, out var r))
-        {
-            return Math.Abs(l - r) < 0.000001;
-        }
-
-        return string.Equals(ConvertToString(left), ConvertToString(right), StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string ConvertToString(object? value)
-    {
-        return value switch
-        {
-            null => string.Empty,
-            JsonElement element => ConvertJsonElementToString(element),
-            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-            _ => value.ToString() ?? string.Empty,
-        };
-    }
-
-    private static string ConvertJsonElementToString(JsonElement element)
-    {
-        return element.ValueKind switch
-        {
-            JsonValueKind.String => element.GetString() ?? string.Empty,
-            JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => element.GetRawText(),
-            JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
-            _ => element.GetRawText(),
-        };
-    }
+        => FieldValue.TryToNumber(left, out var leftNumber) && FieldValue.TryToNumber(right, out var rightNumber)
+            ? Math.Abs(leftNumber - rightNumber) < 0.000001
+            : string.Equals(FieldValue.Text(left), FieldValue.Text(right), StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRegexMatch(string input, string pattern, out string? errorMessage)
     {
@@ -381,6 +303,21 @@ public static class FormValidator
             errorMessage = "Validation pattern timed out.";
             return false;
         }
+    }
+
+    private readonly record struct RuleScope(IReadOnlyDictionary<string, object?> Values, ExpressionEvaluationOptions Options)
+    {
+        public ExpressionResult Evaluate(string expression)
+            => ExpressionEvaluator.EvaluateDetailed(expression, Values, Options);
+
+        public RuleScope WithSelf(object? value)
+            => this with
+            {
+                Values = new Dictionary<string, object?>(Values, StringComparer.OrdinalIgnoreCase)
+                {
+                    [Tokenizer.SelfReferenceKey] = value,
+                },
+            };
     }
 }
 
