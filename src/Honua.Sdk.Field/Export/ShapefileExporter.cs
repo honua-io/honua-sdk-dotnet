@@ -8,10 +8,12 @@ using Honua.Sdk.Field.Records;
 
 namespace Honua.Sdk.Field.Export;
 
-/// <summary>Exports captured field records to a zipped Shapefile (.shp, .shx, .dbf, and .cpg).</summary>
+/// <summary>Exports captured field records to a zipped Shapefile (.shp, .shx, .dbf, .prj, and .cpg).</summary>
 public static class ShapefileExporter
 {
     private static readonly byte[] CodePage = "UTF-8"u8.ToArray();
+    private static readonly byte[] Wgs84 =
+        """GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]"""u8.ToArray();
     private const string UnsafeFileNameCharacters = "<>:\"/\\|?*";
     private const int FileCode = 9994;
     private const int Version = 1000;
@@ -32,6 +34,7 @@ public static class ShapefileExporter
         {
             WriteEntry(zip, $"{layerName}.shp", BuildShp(recordList));
             WriteEntry(zip, $"{layerName}.shx", BuildShx(recordList));
+            WriteEntry(zip, $"{layerName}.prj", Wgs84);
             WriteTable(zip, layerName, DbfTable.Write(source.RecordTable(TableColumn.RecordId, TableColumn.Status), warnings));
 
             var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { layerName };

@@ -77,6 +77,62 @@ public sealed class FormRuleClockTests
     public void Comparison_UsesTheMomentNotTheText(string expression, bool expected)
         => Assert.Equal(expected, Evaluate(expression, LateEveningInHawaii));
 
+    public static TheoryData<object, ComparisonOperator, object, bool> DateRules => new()
+    {
+        { new DateOnly(2026, 3, 10), ComparisonOperator.GreaterThan, "2026-03-09", true },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.GreaterThan, "2026-03-10", false },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.LessThan, new DateOnly(2026, 3, 11), true },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.LessThan, "2026-03-09", false },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.Equals, "2026-03-10T00:00:00", true },
+        { new DateOnly(2026, 3, 10), ComparisonOperator.NotEquals, "2026-03-10T00:00:00", false },
+        { new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.Zero), ComparisonOperator.LessThan, "2026-03-10T00:00:00", true },
+        { new DateTimeOffset(2026, 3, 10, 11, 0, 0, TimeSpan.Zero), ComparisonOperator.GreaterThan, "2026-03-10T00:00:00", true },
+        { new TimeOnly(9, 0), ComparisonOperator.LessThan, "17:00", true },
+        { "12/31/2025", ComparisonOperator.LessThan, "1/2/2026", true },
+        { 12.5, ComparisonOperator.GreaterThan, 3, true },
+        { "9.5", ComparisonOperator.LessThan, "10", true },
+        { "koa", ComparisonOperator.GreaterThan, "2026-03-10", false },
+        { "1/2", ComparisonOperator.LessThan, "2026-03-10", false },
+        { "May 1", ComparisonOperator.LessThan, "9999-03-10", false },
+        { "1-2 9:00", ComparisonOperator.LessThan, "9999-03-10", false },
+        { "1/May 9:00:00.5000", ComparisonOperator.LessThan, "9999-03-10", false },
+        { "1/2Z", ComparisonOperator.LessThan, "9999-03-10", false },
+        { "1/2 09:00-1000", ComparisonOperator.LessThan, "9999-03-10", false },
+        { "03-10-2026", ComparisonOperator.LessThan, "9999-03-10", true },
+        { "1/2/26", ComparisonOperator.LessThan, "9999-03-10", true },
+        { "Tue, 10 Mar 2026 09:00:00 GMT", ComparisonOperator.LessThan, "2026-03-11", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(DateRules))]
+    public void VisibilityRule_ComparesDates(object answer, ComparisonOperator comparison, object matchValue, bool isVisible)
+    {
+        var form = FormOf(new FormField
+        {
+            FieldId = "follow_up",
+            Label = "Follow up",
+            Required = true,
+            VisibilityRule = new FieldVisibilityRule { DependsOnFieldId = "answer", Operator = comparison, MatchValue = matchValue },
+        });
+        var record = Record(("answer", answer));
+
+        Assert.Equal(isVisible, !FormValidator.Validate(form, record, LateEveningInHawaii).IsValid);
+        Assert.Equal(isVisible, !FormValidator.Validate(form, Reload(record), LateEveningInHawaii).IsValid);
+    }
+
+    [Theory]
+    [InlineData("'12/31/2025' < '1/2/2026'", true)]
+    [InlineData("'1/2/2026' = '01/02/2026'", true)]
+    [InlineData("'31 Dec 2025' < '2 Jan 2026'", true)]
+    [InlineData("'December 31, 2025' < 'April 2, 2026'", true)]
+    [InlineData("'2025/12/31' < '1/2/2026'", true)]
+    [InlineData("'1/2/2026 9:00' < '1/2/2026 10:00 AM'", true)]
+    [InlineData("'1/2' = '01/02'", false)]
+    [InlineData("'May' = 'may'", false)]
+    [InlineData("'1-2' = '01-02'", false)]
+    public void Comparison_OfTwoWrittenDates_UsesTheMomentAndLeavesOtherTextAlone(string expression, bool expected)
+        => Assert.Equal(expected, Evaluate(expression, LateEveningInHawaii));
+
     [Fact]
     public void WholeDays_AreNotShiftedByDaylightSaving()
     {

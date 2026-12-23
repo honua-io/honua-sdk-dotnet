@@ -49,7 +49,7 @@ public sealed class DuplicateDetector
                 .Where(fieldId =>
                     record.Values.TryGetValue(fieldId, out var existingValue) &&
                     candidate.Values.TryGetValue(fieldId, out var candidateValue) &&
-                    string.Equals(existingValue?.ToString(), candidateValue?.ToString(), StringComparison.OrdinalIgnoreCase))
+                    AnswerEquality.AreSame(existingValue, candidateValue))
                 .ToArray();
 
             if (resolvedOptions.MatchFieldIds.Count > 0 && matchedFields.Length == 0)
