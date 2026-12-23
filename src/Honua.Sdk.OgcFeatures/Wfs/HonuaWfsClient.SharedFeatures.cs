@@ -41,7 +41,14 @@ public sealed partial class HonuaWfsClient
     public async Task<FeatureQueryResult> QueryAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
     {
-        var response = await GetFeaturesAsync(BuildWfsQuery(request), cancellationToken).ConfigureAwait(false);
+        var query = BuildWfsQuery(request);
+        if (request.SelectsNoRows())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return NoRows();
+        }
+
+        var response = await GetFeaturesAsync(query, cancellationToken).ConfigureAwait(false);
         return ToFeatureQueryResult(response);
     }
 
@@ -50,10 +57,19 @@ public sealed partial class HonuaWfsClient
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
         => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
 
+    private FeatureQueryResult NoRows() => new() { ProviderName = ProviderName, NumberMatched = 0, NumberReturned = 0 };
+
     private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
         FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var page in GetFeaturePagesAsync(BuildWfsQuery(request), cancellationToken).ConfigureAwait(false))
+        var query = BuildWfsQuery(request);
+        if (request.SelectsNoRows())
+        {
+            yield return NoRows();
+            yield break;
+        }
+
+        await foreach (var page in GetFeaturePagesAsync(query, cancellationToken).ConfigureAwait(false))
         {
             yield return ToFeatureQueryResult(page);
         }

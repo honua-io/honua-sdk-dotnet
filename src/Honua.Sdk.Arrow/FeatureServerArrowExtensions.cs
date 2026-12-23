@@ -3,6 +3,7 @@
 
 using System.Runtime.CompilerServices;
 using Apache.Arrow;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 
@@ -17,14 +18,14 @@ public sealed record FeatureServerArrowQuery
     /// <summary>Layer identifier within the FeatureServer service.</summary>
     public required int LayerId { get; init; }
 
-    /// <summary>Optional FeatureServer query parameters; output format is forced to Arrow.</summary>
+    /// <summary>Optional query parameters; the format is Arrow, <c>ResultRecordCount</c> is the page size and <c>MaxPages</c> ends the read early.</summary>
     public FeatureServerQueryParams? Query { get; init; }
 }
 
 /// <summary>Apache Arrow columnar streaming extensions for <see cref="IHonuaFeatureServerClient"/>.</summary>
 public static class FeatureServerArrowExtensions
 {
-    /// <summary>Queries a FeatureServer layer as Apache Arrow record batches; callers own disposing each batch.</summary>
+    /// <summary>Reads every matching row of a FeatureServer layer as Apache Arrow record batches; callers own disposing each batch.</summary>
     public static IAsyncEnumerable<RecordBatch> QueryArrowBatchesAsync(
         this IHonuaFeatureServerClient client,
         string serviceId,
@@ -34,7 +35,7 @@ public static class FeatureServerArrowExtensions
             new FeatureServerArrowQuery { ServiceId = serviceId, LayerId = layerId },
             cancellationToken);
 
-    /// <summary>Queries a FeatureServer layer as Apache Arrow record batches; callers own disposing each batch.</summary>
+    /// <summary>Reads every matching row of a FeatureServer layer as Apache Arrow record batches; callers own disposing each batch.</summary>
     public static async IAsyncEnumerable<RecordBatch> QueryArrowBatchesAsync(
         this IHonuaFeatureServerClient client,
         FeatureServerArrowQuery request,
@@ -44,17 +45,24 @@ public static class FeatureServerArrowExtensions
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.ServiceId);
 
-        var arrowQuery = (request.Query ?? new FeatureServerQueryParams()) with { Format = FeatureServerFormat.Arrow };
-        var stream = await client.QueryStreamAsync(
-            request.ServiceId,
-            request.LayerId,
-            arrowQuery,
-            cancellationToken).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
+        var query = request.Query ?? new FeatureServerQueryParams();
+        var firstPage = query with { Format = FeatureServerFormat.Arrow, ResultOffset = query.ResultOffset ?? 0 };
+        var reader = new ArrowPageReader(client, request.ServiceId, request.LayerId);
+        var pages = LinkPager.ReadPagesAsync<IReadOnlyList<RecordBatch>, FeatureServerQueryParams>(
+            firstPage, reader.ReadAsync, query.MaxPages, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            await foreach (var batch in HonuaArrowStreamReader.ReadArrowBatchesAsync(stream, cancellationToken).ConfigureAwait(false))
+            var yielded = 0;
+            try
             {
-                yield return batch;
+                while (yielded < page.Count)
+                {
+                    yield return page[yielded++];
+                }
+            }
+            finally
+            {
+                HonuaArrowStreamReader.DisposeAll(page.Skip(yielded));
             }
         }
     }

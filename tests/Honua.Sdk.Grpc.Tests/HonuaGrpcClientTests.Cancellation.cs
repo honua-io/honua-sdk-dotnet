@@ -16,7 +16,7 @@ public partial class HonuaGrpcClientTests
         var client = new HonuaGrpcClient(CreateClientThatEndsInCancelledStatus(cancellation.Cancel).Object);
 
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => client.ApplyEditsAsync(new Models.ApplyEditsRequest { ServiceId = "svc", LayerId = 0 }, cancellation.Token));
+            () => client.ApplyEditsAsync(new Models.ApplyEditsRequest { ServiceId = "svc", LayerId = 0, Deletes = [1] }, cancellation.Token));
 
         Assert.Equal(cancellation.Token, error.CancellationToken);
     }
@@ -27,7 +27,7 @@ public partial class HonuaGrpcClientTests
         var client = new HonuaGrpcClient(CreateClientThatEndsInCancelledStatus(beforeFailure: () => { }).Object);
 
         var error = await Assert.ThrowsAsync<HonuaGrpcException>(
-            () => client.ApplyEditsAsync(new Models.ApplyEditsRequest { ServiceId = "svc", LayerId = 0 }));
+            () => client.ApplyEditsAsync(new Models.ApplyEditsRequest { ServiceId = "svc", LayerId = 0, Deletes = [1] }));
 
         Assert.Equal(StatusCode.Cancelled, error.StatusCode);
     }

@@ -1,9 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
@@ -49,6 +49,37 @@ public sealed class GetFeaturesTests
             ]
         }
         """;
+
+    [Theory]
+    [InlineData("https://honua.test", "/wfs")]
+    [InlineData("https://honua.test/gis", "/gis/wfs")]
+    [InlineData("https://honua.test/gis/", "/gis/wfs")]
+    [InlineData("https://honua.test//other.test/gis", "/other.test/gis/wfs")]
+    public async Task EveryRequest_KeepsTheBasePathOfTheAddress(string address, string expectedPath)
+    {
+        var paths = new List<string>();
+        using var handler = new MockHttpHandler(request =>
+        {
+            paths.Add(request.RequestUri!.AbsolutePath);
+            throw new HttpRequestException("The recorder has no server.");
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri(address) };
+        var client = new HonuaWfsClient(http);
+        var delete = new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "honua:parks" },
+            DeleteIds = ["parks.1"],
+        };
+
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetCapabilitiesAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.DescribeFeatureTypeAsync("honua:parks"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "honua:parks" }));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetFeatureCountAsync("honua:parks"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.ApplyEditsAsync(delete));
+
+        Assert.Equal(5, paths.Count);
+        Assert.All(paths, path => Assert.Equal(expectedPath, path));
+    }
 
     [Fact]
     public async Task GetFeatures_Success_ReturnsFeatureCollection()

@@ -81,6 +81,24 @@ public sealed class GrpcClientBehaviourTests
 
     [Theory]
     [MemberData(nameof(Clients))]
+    public async Task CallBelowAPathPrefix_KeepsThePrefix(string client)
+    {
+        List<string> requested = [];
+        using var host = new RestClientHost(
+            (request, _) =>
+            {
+                requested.Add(request.RequestUri!.AbsolutePath);
+                return Task.FromResult(GrpcReply(5, "None."));
+            },
+            new() { Address = new("https://gis.example.test/city/gis") });
+
+        await Assert.ThrowsAnyAsync<HonuaException>(() => GrpcClientCalls.Reads[client](host));
+
+        Assert.Matches("^/city/gis/[a-zA-Z0-9.]+/[a-zA-Z]+$", Assert.Single(requested));
+    }
+
+    [Theory]
+    [MemberData(nameof(Clients))]
     public async Task ServerThatDoesNotAnswer_IsATimeout(string client)
     {
         Assert.Equal(HonuaFailureKind.Timeout, (await FailureOf(client, NoAnswer)).FailureKind);

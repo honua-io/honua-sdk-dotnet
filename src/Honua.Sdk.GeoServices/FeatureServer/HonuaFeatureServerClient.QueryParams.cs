@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
@@ -12,7 +13,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         var parameters = new List<(string Key, string? Value)>
         {
-            ("where", query.Where ?? "1=1"),
+            ("where", query.ObjectIds is { Count: 0 } ? EmptySelection.SqlWhere : query.Where ?? "1=1"),
             ("f", FormatToString(query.Format)),
         };
 

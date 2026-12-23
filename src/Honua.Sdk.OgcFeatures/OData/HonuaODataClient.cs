@@ -63,60 +63,83 @@ public sealed class HonuaODataClient : IHonuaODataClient
     }
 
     /// <summary>Queries a single page of entities from an OData entity set.</summary>
-    public async Task<ODataEntityPage> QueryEntitiesAsync(
+    public Task<ODataEntityPage> QueryEntitiesAsync(
         string entitySet,
         ODataQueryOptions? query = null,
         CancellationToken cancellationToken = default)
     {
         var uri = ODataUriBuilder.BuildCollectionUri(_basePath, entitySet, query);
-        using var request = CreateJsonRequest(HttpMethod.Get, uri);
-        if (query?.TrackChanges == true)
-        {
-            request.Headers.TryAddWithoutValidation("Prefer", TrackChangesPreferValue);
-        }
-
-        var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        return ODataResponseParser.ParseEntityPage(body);
+        return query?.TrackChanges == true
+            ? ReadTrackedPageAsync(uri, cancellationToken)
+            : ReadPageAsync(uri, cancellationToken);
     }
 
     /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI.</summary>
-    public async Task<ODataEntityPage> QueryNextPageAsync(Uri nextLink, CancellationToken cancellationToken = default)
-    {
-        var resolved = ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, _basePath, nextLink);
-        using var request = CreateJsonRequest(HttpMethod.Get, resolved);
-        var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        return ODataResponseParser.ParseEntityPage(body);
-    }
+    public Task<ODataEntityPage> QueryNextPageAsync(Uri nextLink, CancellationToken cancellationToken = default)
+        => ReadPageAsync(NextPageUri(nextLink), cancellationToken);
 
-    /// <summary>Streams all entity pages for a query by following same-origin <c>@odata.nextLink</c> cursors.</summary>
+    /// <summary>Streams the pages of a query by following same-origin <c>@odata.nextLink</c> cursors.</summary>
     public async IAsyncEnumerable<ODataEntityPage> QueryPagesAsync(
         string entitySet,
         ODataQueryOptions? query = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var page = await QueryEntitiesAsync(entitySet, query, cancellationToken).ConfigureAwait(false);
-        yield return page;
-
-        var seenLinks = new HashSet<string>(StringComparer.Ordinal);
-        var pageCount = 1;
-        while (page.NextLink is { } nextLink)
+        var tracksChanges = query?.TrackChanges == true;
+        var rowsLeft = tracksChanges ? null : query?.Top;
+        var firstQuery = rowsLeft is >= 0 and < int.MaxValue ? query! with { Top = rowsLeft + 1 } : query;
+        var firstPage = ToAbsolute(ODataUriBuilder.BuildCollectionUri(_basePath, entitySet, firstQuery));
+        var pages = LinkPager.ReadPagesAsync<ODataEntityPage, Uri>(firstPage, ReadLinkedPageAsync, _options.MaxAutoPages, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!seenLinks.Add(nextLink.OriginalString))
+            if (page.Entities.Count >= rowsLeft)
             {
+                yield return EndAt(page, rowsLeft.Value);
                 yield break;
             }
 
-            if (pageCount >= _options.MaxAutoPages)
-            {
-                throw new InvalidOperationException(
-                    $"OData auto-pagination safety limit reached ({_options.MaxAutoPages} pages). Use QueryNextPageAsync for manual paging.");
-            }
-
-            page = await QueryNextPageAsync(nextLink, cancellationToken).ConfigureAwait(false);
             yield return page;
-            pageCount++;
+            rowsLeft -= page.Entities.Count;
         }
+
+        async Task<LinkedPage<ODataEntityPage, Uri>> ReadLinkedPageAsync(Uri uri, CancellationToken token)
+        {
+            var read = tracksChanges && uri == firstPage ? ReadTrackedPageAsync(uri, token) : ReadPageAsync(uri, token);
+            var page = await read.ConfigureAwait(false);
+            return new(page, page.Entities.Count, page.NextLink is { } nextLink ? () => ToAbsolute(NextPageUri(nextLink)) : null)
+            {
+                MayBeEmpty = true,
+            };
+        }
+    }
+
+    private static ODataEntityPage EndAt(ODataEntityPage page, int rowCount) => page with
+    {
+        Entities = page.Entities.Take(rowCount).ToArray(),
+        HasMoreResults = page.HasMoreResults || page.Entities.Count > rowCount,
+        NextLink = null,
+    };
+
+    private Uri ToAbsolute(Uri uri) => RequestAddress.Below(_http.BaseAddress, uri);
+
+    private Uri NextPageUri(Uri nextLink) => ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, _basePath, nextLink);
+
+    private async Task<ODataEntityPage> ReadPageAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        using var request = CreateJsonRequest(HttpMethod.Get, uri);
+        return await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ODataEntityPage> ReadTrackedPageAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        using var request = CreateJsonRequest(HttpMethod.Get, uri);
+        request.Headers.TryAddWithoutValidation("Prefer", TrackChangesPreferValue);
+        return await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ODataEntityPage> ReadPageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
+        return ODataResponseParser.ParseEntityPage(body);
     }
 
     /// <summary>Retrieves the raw matching entity count from <c>/$count</c>.</summary>

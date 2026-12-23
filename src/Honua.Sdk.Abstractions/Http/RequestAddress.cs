@@ -9,9 +9,14 @@ internal static class RequestAddress
     public static Uri Below(Uri? configuredAddress, Uri endpoint)
     {
         var path = endpoint.OriginalString;
-        return configuredAddress is null || (endpoint.IsAbsoluteUri && path is not ['/', ..])
-            ? endpoint
-            : new Uri($"{configuredAddress.GetLeftPart(UriPartial.Path).TrimEnd('/')}/{path.TrimStart('/')}", UriKind.Absolute);
+        if (configuredAddress is null || (endpoint.IsAbsoluteUri && path is not ['/', ..]))
+        {
+            return endpoint;
+        }
+
+        // A path that starts with two slashes names another host.
+        var fullPath = $"{configuredAddress.AbsolutePath.TrimEnd('/')}/{path.TrimStart('/')}";
+        return new Uri(configuredAddress, $"/{fullPath.TrimStart('/')}");
     }
 
     // A server writes a link relative to the page that carries it.

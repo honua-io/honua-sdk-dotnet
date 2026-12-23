@@ -161,6 +161,9 @@ public sealed record ODataEntityPage
     /// <summary>Continuation link from <c>@odata.nextLink</c>, when more pages exist.</summary>
     public Uri? NextLink { get; init; }
 
+    /// <summary>Whether matching rows remain after this page, including when <see cref="ODataQueryOptions.Top"/> ended the read.</summary>
+    public bool HasMoreResults { get; init; }
+
     /// <summary>Delta tracking link from <c>@odata.deltaLink</c>, when change tracking is active.</summary>
     public Uri? DeltaLink { get; init; }
 

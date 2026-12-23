@@ -181,6 +181,7 @@ jobs:
           dotnet test Honua.Sdk.sln \
             --configuration Release \
             --no-build \
+            --filter "Category!=BrowserRuntime" \
             --collect:"XPlat Code Coverage" \
             --settings ./coverlet.runsettings \
             --results-directory ./coverage \
@@ -403,8 +404,6 @@ jobs:
         run: pwsh tests/Honua.Sdk.BrowserSmoke.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: Run browser runtime validation
-        env:
-          HONUA_BROWSER_RUNTIME_SMOKE: "true"
         run: scripts/run-tests.sh tests/Honua.Sdk.BrowserSmoke.Tests/Honua.Sdk.BrowserSmoke.Tests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"
 
   dotnet-admin-bootstrap-sample:

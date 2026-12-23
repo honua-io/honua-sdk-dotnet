@@ -35,11 +35,13 @@ internal static class ODataResponseParser
 
         var context = TryGetAnnotationString(root, "context");
         var entities = ExtractEntityArray(root, body);
+        var nextLink = TryResolveContextUri(context, TryGetAnnotationString(root, "nextLink"));
         return new ODataEntityPage
         {
             Context = context,
             Count = TryGetAnnotationInt64(root, "count"),
-            NextLink = TryResolveContextUri(context, TryGetAnnotationString(root, "nextLink")),
+            NextLink = nextLink,
+            HasMoreResults = nextLink is not null,
             DeltaLink = TryResolveContextUri(context, TryGetAnnotationString(root, "deltaLink")),
             Entities = entities,
         };
