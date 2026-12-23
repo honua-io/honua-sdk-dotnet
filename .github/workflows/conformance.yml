@@ -1,19 +1,19 @@
 name: Conformance Gate
 
-# Runs the shared geospatial-grpc conformance fixtures against a pinned
-# honua-server:nightly image and fails on contract drift. Fixtures are
-# consumed from geospatial-grpc through conformance/fetch-fixtures.sh, never
-# copied into this repo. Pins live in conformance/PINS.md.
+# Runs the shared geospatial-grpc conformance fixtures and every protocol
+# integration test, built from this commit, against one pinned honua-server.
+# Fixtures are consumed from geospatial-grpc through conformance/fetch-fixtures.sh,
+# never copied into this repo. The server pin is certification/candidate-pins.json.
 
 on:
   workflow_dispatch:
     inputs:
       server_image:
-        description: "honua-server image to certify against (repo:tag or repo@sha256:digest). Blank = pinned nightly digest. Used by the release-bundle train to certify the RC image."
+        description: "honua-server image to certify against (repo:tag or repo@sha256:digest). Blank = pinned digest. Used by the release-bundle train to certify the RC image."
         required: false
         default: ""
       server_seed_ref:
-        description: "honua-server git ref for the seed SQL (should match the server_image commit). Blank = pinned seed ref."
+        description: "honua-server git ref for the seed SQL (should match the server_image commit). Blank = the commit recorded in server_image."
         required: false
         default: ""
   schedule:
@@ -30,20 +30,7 @@ env:
   DOTNET_VERSION: "11.0.100"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   DOTNET_NOLOGO: true
-  # Pinned honua-server image by digest (see conformance/PINS.md): the honua-release
-  # manifest server pin nightly-8cb074f. The tag is not what is pulled; the digest is.
-  PINNED_HONUA_SERVER_IMAGE: "ghcr.io/honua-io/honua-server@sha256:2d7877c4d1cb3b30647fb225893d41b13728f0448997997cdf4bf40fe99be07d"
-  # honua-server commit that produced the pinned image (for the seed SQL).
-  PINNED_HONUA_SERVER_SEED_REF: "8cb074f77d01c0a00617ebe426460aa24c7d890b"
-  # The historical image sha256:d7a45c87 inserts honua.services.max_record_count,
-  # which its migrations do not create, so that seed has to land before startup.
-  # Every later image, including the pinned 199bce77 candidate, migrates first.
-  # Pre-seeding those trips the schema floor and /healthz/ready stays 503.
-  LEGACY_SEED_BEFORE_START_IMAGE: "ghcr.io/honua-io/honua-server@sha256:d7a45c871bf318b4882ec8e1c32004803e6d0210246be30120751f05dee1a14d"
-  # Seed identifiers (match tests/seed/base-schema.sql in honua-server).
-  HONUA_PROTOCOL_SERVICE_NAME: "test_service"
-  HONUA_PROTOCOL_LAYER_ID: "0"
-  HONUA_PROTOCOL_OGC_COLLECTION_ID: "0"
+  MINIMUM_PROTOCOL_TESTS: "43"
 
 permissions:
   contents: read
@@ -72,18 +59,16 @@ jobs:
       server-image: ${{ steps.resolve-pins.outputs.server-image }}
       pinned-server-seed-ref: ${{ steps.resolve-pins.outputs.pinned-server-seed-ref }}
       server-seed-ref: ${{ steps.resolve-pins.outputs.server-seed-ref }}
-      # Contract surfaces: these are the only two that can express real drift.
+      # Contract surfaces: only these can express real drift.
       schema-outcome: ${{ steps.schema.outcome }}
       live-outcome: ${{ steps.live.outcome }}
+      protocols-outcome: ${{ steps.protocols.outcome }}
       # Harness surfaces: when one of these fails the contract surfaces never
       # run, so the canary has no drift verdict to report.
       pins-outcome: ${{ steps.resolve-pins.outcome }}
       fixtures-outcome: ${{ steps.fetch-fixtures.outcome }}
       setup-outcome: ${{ steps.setup.outcome }}
       build-outcome: ${{ steps.build.outcome }}
-      seed-fetch-outcome: ${{ steps.fetch-seed.outcome }}
-      legacy-seed-outcome: ${{ steps.legacy-seed.outcome }}
-      seed-apply-outcome: ${{ steps.apply-seed.outcome }}
       server-start-outcome: ${{ steps.start-server.outcome }}
       # The canary verdict, computed by the "Enforce conformance outcomes"
       # step. On a scheduled (moving) run the job itself always concludes
@@ -93,21 +78,6 @@ jobs:
       # still fires.
       verdict: ${{ steps.enforce.outputs.verdict }}
       failed-surfaces: ${{ steps.enforce.outputs.failed-surfaces }}
-    services:
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_USER: honua
-          POSTGRES_PASSWORD: honua
-          POSTGRES_DB: honua_test
-          POSTGIS_GDAL_ENABLED_DRIVERS: ENABLE_ALL
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -127,17 +97,20 @@ jobs:
         run: |
           set -euo pipefail
 
+          python3 scripts/prepare-installed-package-certification.py \
+            --pins certification/candidate-pins.json --emit-env > "${RUNNER_TEMP}/pins.env"
+          source "${RUNNER_TEMP}/pins.env"
           pinned_fixture_version="$(tr -d '[:space:]' < conformance/FIXTURE_VERSION)"
           fixture_version="${pinned_fixture_version}"
-          server_image="${REQUESTED_SERVER_IMAGE:-${PINNED_HONUA_SERVER_IMAGE}}"
-          server_seed_ref="${REQUESTED_SERVER_SEED_REF:-${PINNED_HONUA_SERVER_SEED_REF}}"
+          server_image="${REQUESTED_SERVER_IMAGE}"
+          server_seed_ref="${REQUESTED_SERVER_SEED_REF}"
           fixture_package_published=not-checked
           mode=pinned
 
           {
             echo "pinned-fixture-version=${pinned_fixture_version}"
-            echo "pinned-server-image=${PINNED_HONUA_SERVER_IMAGE}"
-            echo "pinned-server-seed-ref=${PINNED_HONUA_SERVER_SEED_REF}"
+            echo "pinned-server-image=${PINNED_SERVER_IMAGE}"
+            echo "pinned-server-seed-ref=${PINNED_SERVER_SOURCE_SHA}"
           } >> "${GITHUB_OUTPUT}"
 
           if [[ "${WORKFLOW_EVENT}" == "schedule" ]]; then
@@ -193,9 +166,6 @@ jobs:
             fi
           fi
 
-          # A dispatch may name the legacy image by tag. Compare digests.
-          server_image="$(python3 scripts/conformance_seed_order.py --canonicalize "${server_image}")"
-
           {
             echo "mode=${mode}"
             echo "fixture-version=${fixture_version}"
@@ -208,8 +178,6 @@ jobs:
             echo "CONFORMANCE_FIXTURE_VERSION=${fixture_version}"
             echo "HONUA_CONFORMANCE_EXPECTED_FIXTURE_VERSION=${fixture_version}"
             echo "CONFORMANCE_FIXTURE_PACKAGE_PUBLISHED=${fixture_package_published}"
-            echo "HONUA_SERVER_IMAGE=${server_image}"
-            echo "HONUA_SERVER_SEED_REF=${server_seed_ref}"
           } >> "${GITHUB_ENV}"
 
       # 1. Enforce the deterministic fixture/schema pin equality. The moving
@@ -238,11 +206,9 @@ jobs:
             echo "## Conformance ${CONFORMANCE_MODE} pins"
             echo
             echo "- Fixtures: \`${CONFORMANCE_FIXTURE_VERSION}\` (geospatial-grpc v${CONFORMANCE_FIXTURE_VERSION})"
-            echo "- Server image: \`${HONUA_SERVER_IMAGE}\`"
-            echo "- Seed ref: \`${HONUA_SERVER_SEED_REF}\` (honua-server tests/seed/base-schema.sql)"
             if [[ "${CONFORMANCE_MODE}" == "moving" ]]; then
               echo "- Pinned fixtures: \`${{ steps.resolve-pins.outputs.pinned-fixture-version }}\`"
-              echo "- Pinned server: \`${PINNED_HONUA_SERVER_IMAGE}\`"
+              echo "- Pinned server: \`${{ steps.resolve-pins.outputs.pinned-server-image }}\`"
               echo "- Matching Geospatial.Grpc package published: \`${CONFORMANCE_FIXTURE_PACKAGE_PUBLISHED}\`"
               echo "- Promotion: review the compatibility-canary evidence artifact and update pins in a pull request; pins are never promoted automatically."
             fi
@@ -257,12 +223,14 @@ jobs:
           github-actor: ${{ github.actor }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build conformance suite
+      - name: Build live suites from source
         id: build
         continue-on-error: ${{ github.event_name == 'schedule' }}
         run: |
-          dotnet build tests/Honua.Sdk.Conformance.Tests/Honua.Sdk.Conformance.Tests.csproj \
-            --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+          for suite in Conformance ProtocolIntegration; do
+            dotnet build "tests/Honua.Sdk.${suite}.Tests/Honua.Sdk.${suite}.Tests.csproj" \
+              --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+          done
 
       # 3. Schema conformance: round-trip every canonical FeatureService fixture
       #    through the SDK's pinned generated gRPC client + converter. No server
@@ -277,105 +245,55 @@ jobs:
             --filter "FullyQualifiedName~SchemaConformanceTests" \
             --logger "console;verbosity=normal"
 
-      # 4. Extensions, then boot. The historical d7a45c87 pin is seeded first
-      #    because its fixture inserts max_record_count. Every other image,
-      #    including the pinned 8cb074f candidate, migrates before
-      #    tests/seed/base-schema.sql. Pre-seeding those leaves migration-owned
-      #    tables without a schema_versions journal, so /healthz/ready stays 503.
-      - name: Fetch pinned server seed schema
-        id: fetch-seed
-        continue-on-error: ${{ github.event_name == 'schedule' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PGPASSWORD: honua
-        run: |
-          mkdir -p .conformance
-          gh api \
-            "repos/honua-io/honua-server/contents/tests/seed/base-schema.sql?ref=${HONUA_SERVER_SEED_REF}" \
-            -H "Accept: application/vnd.github.raw" > .conformance/base-schema.sql
-          test -s .conformance/base-schema.sql
-          psql -h localhost -U honua -d honua_test -v ON_ERROR_STOP=1 \
-            -c "CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS postgis_raster;"
-
-      - name: Apply legacy pinned seed before startup
-        id: legacy-seed
-        continue-on-error: ${{ github.event_name == 'schedule' }}
-        env:
-          PGPASSWORD: honua
-        run: |
-          order="$(python3 scripts/conformance_seed_order.py --image "${HONUA_SERVER_IMAGE}" --legacy "${LEGACY_SEED_BEFORE_START_IMAGE}")"
-          if [[ "${order}" != "before" ]]; then
-            echo "modern image; seed waits until the server is ready"
-            exit 0
-          fi
-          psql -h localhost -U honua -d honua_test -v ON_ERROR_STOP=1 -f .conformance/base-schema.sql
-
+      # 4. Start the server once. Both live suites below share it.
       - name: Start honua-server
         id: start-server
         continue-on-error: ${{ github.event_name == 'schedule' }}
-        run: |
-          key="$(head -c 32 /dev/urandom | base64)"
-          salt="$(head -c 16 /dev/urandom | base64)"
-          docker run -d --name honua-server --network host \
-            -e ASPNETCORE_ENVIRONMENT=Development \
-            -e ConnectionStrings__DefaultConnection="Host=localhost;Database=honua_test;Username=honua;Password=honua" \
-            -e Security__ConnectionEncryption__MasterKey="${key}" \
-            -e Security__ConnectionEncryption__Salt="${salt}" \
-            -e HONUA_ADMIN_PASSWORD="ci-admin-password" \
-            -e Kestrel__Endpoints__Http__Url="http://+:8080" \
-            -e Kestrel__Endpoints__Http__Protocols="Http1" \
-            -e Kestrel__Endpoints__Grpc__Url="http://+:8081" \
-            -e Kestrel__Endpoints__Grpc__Protocols="Http2" \
-            "${HONUA_SERVER_IMAGE}"
+        uses: ./.github/actions/start-honua-server
+        with:
+          server-image: ${{ steps.resolve-pins.outputs.server-image }}
+          seed-ref: ${{ steps.resolve-pins.outputs.server-seed-ref }}
 
-          echo "Waiting for honua-server readiness ..."
-          for i in $(seq 1 60); do
-            code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/healthz/ready || true)"
-            if [ "$code" = "200" ]; then
-              echo "honua-server ready after $((i*3))s"
-              break
-            fi
-            sleep 3
-          done
-          if [ "${code:-}" != "200" ]; then
-            echo "::error::honua-server did not become ready"
-            docker logs honua-server || true
-            exit 1
-          fi
-
-      - name: Apply seed to PostGIS
-        id: apply-seed
-        continue-on-error: ${{ github.event_name == 'schedule' }}
-        env:
-          PGPASSWORD: honua
+      - name: Record server in run summary
         run: |
-          order="$(python3 scripts/conformance_seed_order.py --image "${HONUA_SERVER_IMAGE}" --legacy "${LEGACY_SEED_BEFORE_START_IMAGE}")"
-          if [[ "${order}" == "before" ]]; then
-            echo "legacy pinned image was seeded before startup"
-            exit 0
-          fi
-          psql -h localhost -U honua -d honua_test -v ON_ERROR_STOP=1 -f .conformance/base-schema.sql
+          {
+            echo "- Server image: \`${{ steps.start-server.outputs.server-image }}\`"
+            echo "- Seed ref: \`${{ steps.start-server.outputs.seed-ref }}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       # 5. Live conformance: drive the canonical fixture workflows through the
-      #    real SDK protocol clients against the pinned server. Known nightly
-      #    gaps are marked known-expected-failing in the suite (skipped with
-      #    explicit issue references); any new/untracked drift fails here.
+      #    real SDK protocol clients. Known server gaps are skipped with explicit
+      #    issue references; any new/untracked drift fails here.
       - name: Run live conformance
         id: live
         continue-on-error: true
         env:
           HONUA_PROTOCOL_INTEGRATION: "true"
-          # gRPC client talks h2c on 8081; HTTP protocol clients on 8080. The
-          # suite's gRPC facts use the gRPC endpoint; FeatureServer/WFS/OGC facts
-          # use HTTP. Point the base at HTTP and let the gRPC client target 8081
-          # via the same host.
-          HONUA_PROTOCOL_EXTERNAL_BASE_URL: "http://localhost:8080"
-          HONUA_PROTOCOL_GRPC_BASE_URL: "http://localhost:8081"
         run: |
           dotnet test tests/Honua.Sdk.Conformance.Tests/Honua.Sdk.Conformance.Tests.csproj \
             --configuration Release --no-build \
             --filter "FullyQualifiedName~LiveConformanceTests" \
-            --logger "console;verbosity=normal"
+            --logger "console;verbosity=normal" \
+            --logger "trx;LogFileName=live-conformance.trx" \
+            --results-directory artifacts/live-results
+
+      # 6. Every protocol integration test, including the mutating ones: the
+      #    server exists only for this job.
+      - name: Run protocol integration
+        id: protocols
+        continue-on-error: true
+        env:
+          HONUA_PROTOCOL_INTEGRATION: "true"
+          HONUA_PROTOCOL_DESTRUCTIVE: "true"
+        run: |
+          dotnet test tests/Honua.Sdk.ProtocolIntegration.Tests/Honua.Sdk.ProtocolIntegration.Tests.csproj \
+            --configuration Release --no-build \
+            --filter "Category=ProtocolIntegration" \
+            --logger "console;verbosity=normal" \
+            --logger "trx;LogFileName=protocol-integration.trx" \
+            --results-directory artifacts/live-results
+          python3 scripts/check-executed-tests.py \
+            --minimum "${MINIMUM_PROTOCOL_TESTS}" artifacts/live-results/protocol-integration.trx
 
       # Records the verdict for every surface. On a pull request or a trunk
       # push this step FAILS the job on any non-success surface, exactly as
@@ -398,11 +316,9 @@ jobs:
           SETUP_OUTCOME: ${{ steps.setup.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           SCHEMA_OUTCOME: ${{ steps.schema.outcome }}
-          FETCH_SEED_OUTCOME: ${{ steps.fetch-seed.outcome }}
-          LEGACY_SEED_OUTCOME: ${{ steps.legacy-seed.outcome }}
-          APPLY_SEED_OUTCOME: ${{ steps.apply-seed.outcome }}
           START_SERVER_OUTCOME: ${{ steps.start-server.outcome }}
           LIVE_OUTCOME: ${{ steps.live.outcome }}
+          PROTOCOLS_OUTCOME: ${{ steps.protocols.outcome }}
         shell: bash
         run: |
           set -uo pipefail
@@ -414,11 +330,9 @@ jobs:
             "setup:${SETUP_OUTCOME}" \
             "build:${BUILD_OUTCOME}" \
             "schema:${SCHEMA_OUTCOME}" \
-            "seed-fetch:${FETCH_SEED_OUTCOME}" \
-            "legacy-seed:${LEGACY_SEED_OUTCOME}" \
             "server-start:${START_SERVER_OUTCOME}" \
-            "seed-apply:${APPLY_SEED_OUTCOME}" \
-            "live:${LIVE_OUTCOME}"; do
+            "live:${LIVE_OUTCOME}" \
+            "protocols:${PROTOCOLS_OUTCOME}"; do
             surface="${result%%:*}"
             outcome="${result#*:}"
             if [[ "${outcome}" != "success" ]]; then
@@ -465,11 +379,20 @@ jobs:
           done
           exit "${status}"
 
-      - name: Dump server logs on failure
-        # `failure()` alone is never true on the scheduled canary now that its
-        # steps are non-fatal, so also dump whenever a surface went red.
-        if: ${{ always() && (failure() || steps.enforce.outputs.verdict != 'clean') }}
-        run: docker logs honua-server || true
+      - name: Upload live results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/live-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop honua-server
+        if: ${{ always() && steps.start-server.outcome != 'skipped' }}
+        uses: ./.github/actions/stop-honua-server
+        with:
+          artifact-name: honua-server-logs-${{ github.run_id }}-${{ github.run_attempt }}
 
   compatibility-canary-report:
     name: Moving Canary Evidence and Alert
@@ -497,13 +420,11 @@ jobs:
       SERVER_SEED_REF: ${{ needs.conformance.outputs.server-seed-ref }}
       SCHEMA_OUTCOME: ${{ needs.conformance.outputs.schema-outcome }}
       LIVE_OUTCOME: ${{ needs.conformance.outputs.live-outcome }}
+      PROTOCOLS_OUTCOME: ${{ needs.conformance.outputs.protocols-outcome }}
       PINS_OUTCOME: ${{ needs.conformance.outputs.pins-outcome }}
       FIXTURES_OUTCOME: ${{ needs.conformance.outputs.fixtures-outcome }}
       SETUP_OUTCOME: ${{ needs.conformance.outputs.setup-outcome }}
       BUILD_OUTCOME: ${{ needs.conformance.outputs.build-outcome }}
-      SEED_FETCH_OUTCOME: ${{ needs.conformance.outputs.seed-fetch-outcome }}
-      LEGACY_SEED_OUTCOME: ${{ needs.conformance.outputs.legacy-seed-outcome }}
-      SEED_APPLY_OUTCOME: ${{ needs.conformance.outputs.seed-apply-outcome }}
       SERVER_START_OUTCOME: ${{ needs.conformance.outputs.server-start-outcome }}
       RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
@@ -539,15 +460,13 @@ jobs:
               "surfaces": {
                   "schema": os.environ.get("SCHEMA_OUTCOME") or "not-run",
                   "live": os.environ.get("LIVE_OUTCOME") or "not-run",
+                  "protocols": os.environ.get("PROTOCOLS_OUTCOME") or "not-run",
               },
               "harness": {
                   "pins": os.environ.get("PINS_OUTCOME") or "not-run",
                   "fixtures": os.environ.get("FIXTURES_OUTCOME") or "not-run",
                   "setup": os.environ.get("SETUP_OUTCOME") or "not-run",
                   "build": os.environ.get("BUILD_OUTCOME") or "not-run",
-                  "seedFetch": os.environ.get("SEED_FETCH_OUTCOME") or "not-run",
-                  "legacySeed": os.environ.get("LEGACY_SEED_OUTCOME") or "not-run",
-                  "seedApply": os.environ.get("SEED_APPLY_OUTCOME") or "not-run",
                   "serverStart": os.environ.get("SERVER_START_OUTCOME") or "not-run",
               },
           }
@@ -587,9 +506,10 @@ jobs:
 
           schema = outcome("SCHEMA_OUTCOME")
           live = outcome("LIVE_OUTCOME")
+          protocols = outcome("PROTOCOLS_OUTCOME")
 
           # Harness surfaces run before the contract surfaces. If one of them
-          # fails, `schema`/`live` are skipped and the canary has no drift
+          # fails, the contract surfaces are skipped and the canary has no drift
           # verdict at all — report that as a harness failure instead of
           # dressing it up as contract drift.
           harness = [
@@ -597,10 +517,7 @@ jobs:
               ("fixture download", outcome("FIXTURES_OUTCOME")),
               (".NET/NuGet setup", outcome("SETUP_OUTCOME")),
               ("conformance build", outcome("BUILD_OUTCOME")),
-              ("server seed fetch", outcome("SEED_FETCH_OUTCOME")),
-              ("legacy seed", outcome("LEGACY_SEED_OUTCOME")),
-              ("server start", outcome("SERVER_START_OUTCOME")),
-              ("server seed apply", outcome("SEED_APPLY_OUTCOME")),
+              ("server start and seed", outcome("SERVER_START_OUTCOME")),
           ]
           harness_failed = [
               f"{name} ({state})"
@@ -613,6 +530,8 @@ jobs:
               failed.append(f"schema fixtures ({schema})")
           if live != "success":
               failed.append(f"live protocols ({live})")
+          if protocols != "success":
+              failed.append(f"protocol integration ({protocols})")
           package_published = os.environ.get("FIXTURE_PACKAGE_PUBLISHED") or "unknown"
           if package_published != "true":
               failed.append(
