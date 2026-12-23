@@ -22,11 +22,12 @@ internal sealed class BoundedLineReader(Stream stream, Func<Exception> lineTooLo
     public async ValueTask<string?> ReadLineAsync(long maxLength, CancellationToken cancellationToken)
     {
         var line = new StringBuilder();
+        var isComment = false;
         while (await HasMoreAsync(cancellationToken).ConfigureAwait(false))
         {
             var end = _unread.Span.IndexOfAny('\r', '\n');
             var part = end < 0 ? _unread : _unread[..end];
-            var isComment = line.Length > 0 ? line[0] == CommentMark : part.Span.StartsWith(CommentMark);
+            isComment = line.Length == 0 ? part.Span.StartsWith(CommentMark) : isComment;
             if (!isComment && (long)line.Length + part.Length > maxLength)
             {
                 throw lineTooLong();
