@@ -15,11 +15,12 @@ public sealed class GrpcCallFailureTests
 {
     private static readonly HttpRequestException Refused = new(HttpRequestError.ConnectionError, "Connection refused");
     private static readonly HttpRequestException CutOff = new(HttpRequestError.ResponseEnded, "The response ended prematurely.");
+    private static readonly TimeSpan ShortTimeout = TimeSpan.FromMilliseconds(100);
 
     [Fact]
     public async Task ServerThatDoesNotAnswer_FailsWithTimeoutKind()
     {
-        using var client = CreateClient(NoAnswerAsync);
+        using var client = CreateClient(NoAnswerAsync, ShortTimeout);
 
         var query = await Assert.ThrowsAsync<HonuaGrpcException>(() => QueryAsync(client));
         var edit = await Assert.ThrowsAsync<HonuaGrpcException>(() => EditAsync(client));
@@ -33,7 +34,11 @@ public sealed class GrpcCallFailureTests
     [Fact]
     public async Task UnreachableServer_FailsWithTransportKindAndNothingWritten()
     {
-        using var client = CreateClient((_, _) => throw Refused);
+        using var client = CreateClient(async (_, token) =>
+        {
+            await Task.Delay(3 * ShortTimeout, token);
+            throw Refused;
+        });
 
         var edit = await Assert.ThrowsAsync<HonuaGrpcException>(() => EditAsync(client));
 
@@ -105,7 +110,7 @@ public sealed class GrpcCallFailureTests
     [Fact]
     public async Task CanceledCaller_GetsOperationCanceled()
     {
-        using var client = CreateClient(NoAnswerAsync, TimeSpan.FromSeconds(30));
+        using var client = CreateClient(NoAnswerAsync);
         using var caller = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => QueryAsync(client, caller.Token));
@@ -188,7 +193,7 @@ public sealed class GrpcCallFailureTests
         new(Options.Create(new HonuaGrpcClientOptions
         {
             BaseAddress = new Uri(address),
-            Timeout = timeout ?? TimeSpan.FromMilliseconds(100),
+            Timeout = timeout ?? TimeSpan.FromSeconds(30),
             EnableRetry = false,
             PrimaryHttpMessageHandlerFactory = () => new ScriptedHandler(reply),
         }));
