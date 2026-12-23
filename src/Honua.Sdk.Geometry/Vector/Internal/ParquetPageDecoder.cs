@@ -16,6 +16,7 @@ internal readonly record struct ParquetColumnDecodeContext(
     internal bool IsOptional => Schema is { IsOptional: true };
     internal bool IsUtf8 => Schema is not null && string.Equals(Schema.ConvertedType, "UTF8", StringComparison.OrdinalIgnoreCase);
     internal bool IsDate => Schema is not null && string.Equals(Schema.ConvertedType, "DATE", StringComparison.OrdinalIgnoreCase);
+    internal ParquetTimestamp? Timestamp => ParquetTimestamp.FromTypeName(Schema?.ConvertedType);
     internal bool IsUnsignedInt32 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_32", StringComparison.OrdinalIgnoreCase);
     internal bool IsUnsignedInt64 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_64", StringComparison.OrdinalIgnoreCase);
 }
@@ -156,6 +157,8 @@ internal static class ParquetPageDecoder
         ParquetThriftFooterParser.TypeInt32 => ctx.IsUnsignedInt32
             ? ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadUInt32LittleEndian(s))
             : ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadInt32LittleEndian(s)),
+        ParquetThriftFooterParser.TypeInt64 when ctx.Timestamp is { } timestamp
+            => ReadPlainTimestamps(data, (timestamp, ctx.Chunk.ColumnName), count),
         ParquetThriftFooterParser.TypeInt64 => ctx.IsUnsignedInt64
             ? ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadUInt64LittleEndian(s))
             : ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadInt64LittleEndian(s)),
@@ -171,6 +174,9 @@ internal static class ParquetPageDecoder
         var columnName = ctx.Chunk.ColumnName;
         return ReadFixedWidth(data, count, 4, s => FormatDate(BinaryPrimitives.ReadInt32LittleEndian(s), columnName));
     }
+
+    private static object?[] ReadPlainTimestamps(ReadOnlySpan<byte> data, (ParquetTimestamp Timestamp, string Name) column, int count)
+        => ReadFixedWidth(data, count, 8, s => column.Timestamp.Format(BinaryPrimitives.ReadInt64LittleEndian(s), column.Name));
 
     private static string FormatDate(int daysSinceUnixEpoch, string columnName)
     {

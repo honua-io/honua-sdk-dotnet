@@ -148,15 +148,21 @@ public sealed partial class HonuaGrpcClient :
         Func<Metadata, DateTime, CancellationToken, AsyncUnaryCall<TProtoResponse>> Invoke,
         Func<TProtoResponse, TResult> Convert);
 
+    private Task<TResult> ExecuteUnaryAsync<TProtoResponse, TResult>(
+        UnaryRpcSpec<TProtoResponse, TResult> spec,
+        CancellationToken cancellationToken)
+        => ExecuteUnaryAsync(spec, CreateDeadline(), cancellationToken);
+
     private async Task<TResult> ExecuteUnaryAsync<TProtoResponse, TResult>(
         UnaryRpcSpec<TProtoResponse, TResult> spec,
+        DateTime deadline,
         CancellationToken cancellationToken)
     {
         AsyncUnaryCall<TProtoResponse>? call = null;
         try
         {
             var metadata = await BuildMetadataAsync(spec.MethodName, cancellationToken).ConfigureAwait(false);
-            call = spec.Invoke(metadata, CreateDeadline(), cancellationToken);
+            call = spec.Invoke(metadata, deadline, cancellationToken);
             var protoResponse = await call.ResponseAsync.ConfigureAwait(false);
             return spec.Convert(protoResponse);
         }

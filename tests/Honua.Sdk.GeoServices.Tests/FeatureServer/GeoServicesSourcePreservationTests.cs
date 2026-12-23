@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
 
@@ -269,7 +270,7 @@ public sealed class GeoServicesSourcePreservationTests
         });
 
         var yielded = new List<long>();
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(async () =>
         {
             await foreach (var page in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { ResultRecordCount = 2 }))
             {
@@ -294,7 +295,7 @@ public sealed class GeoServicesSourcePreservationTests
         });
 
         var pages = 0;
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaFeatureServerException>(async () =>
         {
             await foreach (var _ in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { ResultRecordCount = 2 }))
             {

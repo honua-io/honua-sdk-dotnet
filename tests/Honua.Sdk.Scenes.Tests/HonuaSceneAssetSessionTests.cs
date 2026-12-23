@@ -241,6 +241,8 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("""{"detail":"SECRET/1 was refused.","token":["SECRET/1"]}""")]
     [InlineData("""{"token":"other","accessToken":"SECRET"}""")]
     [InlineData("""{"token":null,"client_secret":"SECRET"}""")]
+    [InlineData("""{"token":"other","cookie":"sid=SECRET"}""")]
+    [InlineData("""{"token":"other","href":"https://tiles.example.test/a?sig=SECRET"}""")]
     public async Task RefusedSession_TokenThatCannotBeReadExactly_HidesTheWholeBody(string refusal)
     {
         var failure = await RefusalOfSessionAsync(refusal);

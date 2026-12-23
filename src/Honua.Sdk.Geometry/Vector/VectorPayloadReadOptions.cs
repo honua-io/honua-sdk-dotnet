@@ -16,6 +16,6 @@ public sealed record VectorPayloadReadOptions
     /// <summary>Position of the first returned feature in the whole result, used to detect further pages.</summary>
     public long? StartIndex { get; init; }
 
-    /// <summary>CRS that the server used for GeoJSON coordinates; a URN or URI of a latitude-first CRS means latitude comes first.</summary>
+    /// <summary>CRS that the server used for GeoJSON coordinates; a URN or URI keeps the axis order of its authority, so latitude or northing can come first.</summary>
     public string? CoordinateCrs { get; init; }
 }

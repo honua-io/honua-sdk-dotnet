@@ -9,6 +9,7 @@ using Honua.Sdk.Cog;
 using Honua.Sdk.Cog.Extensions;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.ImageServer;
 using Honua.Sdk.OgcFeatures;
@@ -71,7 +72,10 @@ public sealed class ResponseSizeTests
         var mediaType = page == "FeatureServer" ? "application/octet-stream" : "application/geo+json";
         using var host = new RestClientHost((_, _) => Task.FromResult(Filled(mediaType, " ", padding: ' ')));
 
-        AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => FeaturePages[page](host)));
+        var failure = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => FeaturePages[page](host));
+
+        AssertTooLarge(failure);
+        Assert.Equal(page == "FeatureServer", failure is HonuaFeatureServerResponseTooLargeException);
     }
 
     [Fact]

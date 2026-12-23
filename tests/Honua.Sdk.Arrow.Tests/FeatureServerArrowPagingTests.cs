@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using Apache.Arrow;
 using Apache.Arrow.Ipc;
 using Apache.Arrow.Types;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Xunit;
@@ -57,7 +58,7 @@ public sealed partial class FeatureServerArrowPagingTests
     {
         using var layer = new ArrowLayer(rowCount: 10, pageSize: 4) { IgnoresOffset = true };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<HonuaHttpException>(
             () => ReadIdsAsync(layer, new FeatureServerQueryParams { OutFields = outFields, ReturnDistinctValues = distinct, MaxPages = 5 }));
         Assert.Equal(2, layer.Offsets.Count);
     }

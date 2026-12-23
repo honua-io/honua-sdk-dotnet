@@ -10,6 +10,13 @@ namespace Honua.Sdk.Grpc;
 
 internal static class HonuaGrpcClientSupport
 {
+    private const double BackoffMultiplier = 2;
+    private static readonly TimeSpan InitialBackoff = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(5);
+
+    public static TimeSpan RetryDelay(int attempt)
+        => TimeSpan.FromTicks(Math.Min(MaxBackoff.Ticks, (long)(InitialBackoff.Ticks * Math.Pow(BackoffMultiplier, attempt - 1))));
+
     public static ServiceConfig BuildServiceConfig(
         HonuaGrpcClientOptions options,
         string serviceName,
@@ -24,9 +31,9 @@ internal static class HonuaGrpcClientSupport
                 RetryPolicy = new RetryPolicy
                 {
                     MaxAttempts = options.MaxRetryAttempts,
-                    InitialBackoff = TimeSpan.FromMilliseconds(500),
-                    MaxBackoff = TimeSpan.FromSeconds(5),
-                    BackoffMultiplier = 2,
+                    InitialBackoff = InitialBackoff,
+                    MaxBackoff = MaxBackoff,
+                    BackoffMultiplier = BackoffMultiplier,
                     RetryableStatusCodes =
                     {
                         StatusCode.Unavailable,

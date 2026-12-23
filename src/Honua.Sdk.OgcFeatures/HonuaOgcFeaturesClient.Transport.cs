@@ -43,17 +43,21 @@ public sealed partial class HonuaOgcFeaturesClient
         Links = feature.Links,
     };
 
-    private async Task<OgcFeature> SendMergePatchAsync(
-        string url, string featureId, JsonElement patch, CancellationToken cancellationToken)
+    private async Task<OgcFeature> SendMergePatchAsync(ItemPatch patch, CancellationToken cancellationToken)
     {
-        using var request = CreateMergePatchRequest(url, patch);
+        using var request = CreateMergePatchRequest(ItemPath(patch.CollectionId, patch.FeatureId) + "?f=json", patch.Patch);
+        if (patch.IfMatch is { } version)
+        {
+            request.Headers.IfMatch.Add(version);
+        }
+
         var body = await SendForBodyAsync(request, cancellationToken).ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(body))
         {
             return new OgcFeature
             {
-                Id = JsonSerializer.SerializeToElement(featureId, OgcFeaturesJsonContext.Default.String)
+                Id = JsonSerializer.SerializeToElement(patch.FeatureId, OgcFeaturesJsonContext.Default.String)
             };
         }
 

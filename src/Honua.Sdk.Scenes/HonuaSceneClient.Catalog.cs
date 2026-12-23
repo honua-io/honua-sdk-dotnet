@@ -229,6 +229,6 @@ public sealed partial class HonuaSceneClient
     [GeneratedRegex("""\"token"(?:\s*:\s*(?:"(?<value>[^"]*)"|(?<none>null)))?""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TokenMember();
 
-    [GeneratedRegex("""\"(?!token")[^"]*(?:token|secret|password|credential|signature|api[_-]?key|authorization)[^"]*"\s*:""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""\"(?!token")[^"]*(?:token|secret|password|credential|cookie|bearer|jwt|sig|api[_-]?key|authorization)[^"]*"\s*:|\?[^"\s]*=""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OtherSecretMember();
 }

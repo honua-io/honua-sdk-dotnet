@@ -1269,7 +1269,7 @@ public class HonuaFeatureServerClientTests
         });
 
         var pages = new List<FeatureServerQueryResponse>();
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaFeatureServerException>(async () =>
         {
             await foreach (var page in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
             {
@@ -1344,7 +1344,7 @@ public class HonuaFeatureServerClientTests
             ? """{ "features": [{ "attributes": { "ID": 1 } }], "exceededTransferLimit": true }"""
             : """{ "features": [], "exceededTransferLimit": true }""")));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<HonuaHttpException>(
             () => ReadPagesAsync(client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" })));
 
         Assert.Equal(2, callCount);

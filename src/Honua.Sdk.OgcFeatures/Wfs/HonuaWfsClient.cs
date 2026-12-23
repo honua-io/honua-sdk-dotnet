@@ -250,7 +250,7 @@ public sealed partial class HonuaWfsClient :
         var newFeatureCount = page.Features.Count(feature => string.IsNullOrWhiteSpace(feature.Id) || returnedIds.Add(feature.Id));
         if (page.Features.Count > 0 && newFeatureCount == 0)
         {
-            throw new InvalidOperationException(
+            throw OwsFailures.Reader.Invalid(
                 "The server returned a page that contains only features it already returned, so it ignores STARTINDEX. The result is incomplete.");
         }
     }

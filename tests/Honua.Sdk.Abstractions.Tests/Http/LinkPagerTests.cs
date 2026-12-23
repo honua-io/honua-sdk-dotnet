@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Abstractions.Tests.Http;
@@ -17,8 +18,7 @@ public sealed class LinkPagerTests
 
     [Fact]
     public async Task ReadPagesAsync_EmptyPageWithNext_Throws()
-        => await Assert.ThrowsAsync<InvalidOperationException>(
-            () => ReadAsync(page => new(page, page == 0 ? 1 : 0, $"{page + 1}")));
+        => await AssertInvalidResponseAsync(page => new(page, page == 0 ? 1 : 0, $"{page + 1}"));
 
     [Fact]
     public async Task ReadPagesAsync_EmptyPageThatMayBeEmpty_Continues()
@@ -28,8 +28,7 @@ public sealed class LinkPagerTests
     [InlineData("0")]
     [InlineData("1")]
     public async Task ReadPagesAsync_RepeatedNext_Throws(string repeated)
-        => await Assert.ThrowsAsync<InvalidOperationException>(
-            () => ReadAsync(page => new(page, 1, page == 0 ? "1" : repeated)));
+        => await AssertInvalidResponseAsync(page => new(page, 1, page == 0 ? "1" : repeated));
 
     [Theory]
     [InlineData(1)]
@@ -74,6 +73,12 @@ public sealed class LinkPagerTests
                 await cancellation.CancelAsync();
             }
         });
+    }
+
+    private static async Task AssertInvalidResponseAsync(Func<int, TestPage> read)
+    {
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => ReadAsync(read));
+        Assert.Equal(HonuaFailureKind.InvalidResponse, error.FailureKind);
     }
 
     private static async Task<List<int>> ReadAsync(Func<int, TestPage> read, int? maxPages = null)

@@ -53,11 +53,11 @@ options.TotalTimeout = TimeSpan.FromMinutes(10); // and after 10 minutes in any 
 ```
 
 A client that reads a whole answer into memory limits its size. It fails with the
-`InvalidResponse` kind and the code `response_too_large` at 64 MiB, unless the
-client documents another limit. Raise the limit of a download with
+`InvalidResponse` kind and the code `response_too_large`, in most clients at 64 MiB. Raise the limit of a download with
 `MaxArtifactBytes` and `MaxEventLength` (Spec), `MaxRawResultBytes` (Processes), or
 `MaxTileBytes` (OGC API Tiles, COG). Calls that return a stream have no size limit,
-because your code decides how much to read. For a page of features over the limit,
+because your code decides how much to read; only an Admin layer export stops, at its
+download limit. For a page of features over the limit,
 use one of them, such as `GetItemsRawAsync`, or ask for smaller pages.
 
 A spec apply stream that ends before its final event throws, because the apply
@@ -78,11 +78,11 @@ Retries are enabled by default and can be configured via `RetryCount` (range `0`
 
 | Client family | Retried failures |
 |---------------|------------------|
-| gRPC | FeatureService `QueryFeatures` / `QueryFeaturesStream` and ProcessService `ValidatePlan`, `DryRunPlan`, `GetJob`, and `GetJobResult` retry on `Unavailable`, `Internal`, `Unknown` |
+| gRPC | FeatureService `QueryFeatures` / `QueryFeaturesStream` and ProcessService `ValidatePlan`, `DryRunPlan`, `GetJob`, and `GetJobResult` retry on `Unavailable`, `Internal`, `Unknown`. `ApplyEdits` and `ApplyServiceEdits` with an idempotency key retry on `Unavailable` and lost connections |
 | Admin, Geocoding, Spec, Processes, WFS, OGC API Features, OGC Records, STAC, Scenes | Safe HTTP methods (`GET`, `HEAD`, `OPTIONS`, `TRACE`) retry on `408`, `429`, all `5xx` responses, transport failures, and timeouts |
 | GeoServices | Transient failures retry for `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT`, `DELETE`, the idempotent `POST` `/query` fallback, and `applyEdits` with an idempotency key |
 
-Write operations such as Admin mutations, FeatureServer `applyEdits` without an idempotency key, and OGC
+Write operations such as Admin mutations, FeatureServer `applyEdits` and gRPC edits without an idempotency key, and OGC
 API Features create/update/delete calls are not retried by the default policy.
 GeoServices `PUT`/`DELETE` requests are the exception because that client’s
 shipped policy treats them as retryable. `MaxRetryAttempts` counts total sends,
@@ -182,11 +182,12 @@ also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameter
 are page sizes, as the protocols define them.
 
 OGC API Features, WFS and GeoServices REST paging either returns every row or
-throws. It throws `InvalidOperationException` when a page repeats an earlier page
+throws. It throws `HonuaHttpException` with `FailureKind` `InvalidResponse` when a page repeats an earlier page
 request, or is empty while the server reports more rows. GeoServices
 REST paging also throws when an object ID repeats, and WFS paging when a page has
 only features whose identifiers were already returned. Other equal pages are kept. Set `MaxPages` for a source that returns neither object
-IDs nor a total and may ignore the requested offset.
+IDs nor a total and may ignore the requested offset. An offline pull detects such a
+source by itself.
 
 Native clients expose provider-specific pagination helpers, and read clients
 also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from

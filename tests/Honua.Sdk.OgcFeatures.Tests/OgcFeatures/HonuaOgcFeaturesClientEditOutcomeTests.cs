@@ -103,17 +103,108 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
             new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a", "b"] }));
 
     [Fact]
-    public async Task CallerCancellationPartWay_Throws()
+    public async Task CallerCancelsWhileTheThirdOfFiveEditsIsSent_ThrowsWithTheOutcomeOfEachEdit()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var requests = 0;
+        var client = EditClient(_ =>
+        {
+            if (++requests == 3)
+            {
+                cancellation.Cancel();
+                throw new TaskCanceledException("canceled", null, cancellation.Token);
+            }
+
+            return TestHelpers.CreateNoContentResponse();
+        });
+
+        var canceled = await Assert.ThrowsAsync<FeatureEditCanceledException>(() => client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, RollbackOnFailure = false, Updates = [Update(1), Update(2)], DeleteObjectIds = [3, 4, 5] },
+            cancellation.Token));
+
+        Assert.Equal(3, requests);
+        Assert.Equal(cancellation.Token, canceled.CancellationToken);
+        Assert.Equal(
+            [FeatureEditOutcome.Succeeded, FeatureEditOutcome.Succeeded],
+            canceled.Response.UpdateResults.Select(result => result.Outcome));
+        Assert.Equal(
+            [("3", FeatureEditOutcome.Unknown), ("4", FeatureEditOutcome.NotSent), ("5", FeatureEditOutcome.NotSent)],
+            canceled.Response.DeleteResults.Select(result => (result.Id, result.Outcome)));
+    }
+
+    [Fact]
+    public async Task CallerCancelsBetweenEdits_TheAnsweredEditKeepsItsResult()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var client = EditClient(_ => new CancelsOnceReadResponse(cancellation));
+
+        var canceled = await Assert.ThrowsAsync<FeatureEditCanceledException>(() => client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a", "b"] }, cancellation.Token));
+
+        Assert.Equal(
+            [FeatureEditOutcome.Succeeded, FeatureEditOutcome.NotSent],
+            canceled.Response.DeleteResults.Select(result => result.Outcome));
+    }
+
+    [Fact]
+    public async Task CallerCancelsAfterTheLastEditWasAnswered_ReturnsTheResults()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var client = EditClient(_ => new CancelsOnceReadResponse(cancellation));
+
+        var response = await client.ApplyEditsAsync(new FeatureEditRequest { Source = Source, DeleteIds = ["a"] }, cancellation.Token);
+
+        Assert.True(response.Succeeded);
+    }
+
+    [Fact]
+    public async Task ErrorThatIsNoCancellation_IsNotHiddenByOne()
     {
         using var cancellation = new CancellationTokenSource();
         var client = EditClient(_ =>
         {
             cancellation.Cancel();
-            throw new OperationCanceledException(cancellation.Token);
+            throw new InvalidOperationException("The handler is broken.");
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ApplyEditsAsync(
-            new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a"] }, cancellation.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, DeleteIds = ["a"] }, cancellation.Token));
+    }
+
+    [Fact]
+    public async Task ErrorThatIsNoCancellation_AfterAnAnsweredEdit_IsReportedInTheResults()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var requests = 0;
+        var client = EditClient(_ =>
+        {
+            if (++requests == 1)
+            {
+                return TestHelpers.CreateNoContentResponse();
+            }
+
+            cancellation.Cancel();
+            throw new InvalidOperationException("The handler is broken.");
+        });
+
+        var response = await client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a", "b", "c"] }, cancellation.Token);
+
+        Assert.Equal(
+            [FeatureEditOutcome.Succeeded, FeatureEditOutcome.Unknown, FeatureEditOutcome.NotSent],
+            response.DeleteResults.Select(result => result.Outcome));
+        Assert.Contains("The handler is broken.", response.DeleteResults[1].Error?.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CallerCancelsBeforeTheFirstEdit_NothingIsSent()
+    {
+        var client = EditClient(_ => throw new InvalidOperationException("Unexpected request."));
+
+        var canceled = await Assert.ThrowsAsync<FeatureEditCanceledException>(() => client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, DeleteIds = ["a"] }, new CancellationToken(canceled: true)));
+
+        Assert.Equal(FeatureEditOutcome.NotSent, Assert.Single(canceled.Response.DeleteResults).Outcome);
     }
 
     [Theory]
@@ -223,4 +314,13 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
 
     private static IHonuaFeatureEditClient EditClient(Func<HttpRequestMessage, HttpResponseMessage> respond)
         => TestHelpers.CreateOgcFeaturesClient(request => Task.FromResult(respond(request)));
+
+    private sealed class CancelsOnceReadResponse(CancellationTokenSource cancellation) : HttpResponseMessage(HttpStatusCode.NoContent)
+    {
+        protected override void Dispose(bool disposing)
+        {
+            cancellation.Cancel();
+            base.Dispose(disposing);
+        }
+    }
 }

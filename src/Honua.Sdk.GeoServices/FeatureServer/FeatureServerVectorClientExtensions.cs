@@ -58,8 +58,8 @@ public static class FeatureServerVectorClientExtensions
         await GeoServicesBinaryResponse
             .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
-        using var stream = await BoundedHttpContentReader
-            .ReadSuccessStreamAsync(response, BoundedHttpContentReader.DefaultMaxResponseBytes, cancellationToken).ConfigureAwait(false);
+        using var stream = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, BoundedHttpContentReader.DefaultMaxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

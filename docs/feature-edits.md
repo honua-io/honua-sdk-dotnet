@@ -62,14 +62,16 @@ The WFS adapter confirms edits from matching operation receipts, matching
 inserted feature IDs or an exact transaction summary count. Missing evidence,
 duplicate operation handles and explicit unknown commit states set
 `FeatureEditError.CommitUnknown`. Check server state before resending an
-insert that may have committed.
+insert that may have committed. Each update result has the `ObjectId` of the edit, or the one read from its
+resource identifier when that is the type name and a number, such as `topp.parcels.12`.
 
 ## Sending an Edit Again Safely
 
 The gRPC and GeoServices REST clients implement `IHonuaIdempotentFeatureEditClient`. Pass a new key for each edit to
 `ApplyIdempotentEditsAsync()` and reuse that key when you send the same edit again: the server applies it once and
-returns the first receipt. The GeoServices REST client also sends a keyed edit again by itself after a transient
-failure, for example a lost reply. `ApplyEditsAsync()` sends no key and never sends an edit twice.
+returns the first receipt. Both clients also send a keyed edit again by themselves after a transient failure, for
+example a lost reply. When no attempt gets an answer, the exception has `FailureReceipt.WriteMayHaveCommitted` set, also
+when the server refuses a later attempt. `ApplyEditsAsync()` sends no key and never sends an edit twice.
 
 ## Updates Change Only What You Send
 
@@ -80,9 +82,13 @@ else on the feature stays as it is. The rule is the same over gRPC, GeoServices 
 - `Geometry` left unset keeps the geometry. `Geometry` set to JSON null clears it over OGC API Features and WFS.
   gRPC and GeoServices REST have no way to clear a geometry, so that update raises `NotSupportedException` before the
   call.
-- OGC API Features receives an RFC 7396 JSON Merge Patch. When an attribute value is itself a JSON object, the server
-  merges it into the stored object: members you leave out stay, and members set to null are removed. The other
-  protocols store the object exactly as sent. Arrays are always stored as sent.
+- An attribute value that is itself a JSON object replaces the stored value. Members you leave out are gone.
+  OGC API Features merges objects, so for such an update the client first reads the stored feature and then removes the
+  members you left out. It sends the version it read as `If-Match` when the server gives one, and starts again when
+  another write came first. After three attempts the result is `Rejected` with code 412. A null inside the object cannot
+  be stored this way, so that update raises `NotSupportedException` before the call. A null inside an array can.
+- `PatchItemAsync()` on the native OGC API Features client sends your JSON Merge Patch unchanged, so there an object is
+  merged into the stored one.
 
 The shared types have no operation that replaces a whole feature. To replace one, and erase whatever the new version
 leaves out, call `IHonuaOgcFeaturesEditClient.ReplaceItemAsync()` on the native OGC API Features client.
@@ -182,7 +188,10 @@ The FeatureServer shared adapter maps:
 - `FeatureEditRequest.Source.ServiceId` and `LayerId` to
   `/rest/services/{serviceId}/FeatureServer/{layerId}/applyEdits`.
 - `Adds` and `Updates` to GeoServices feature JSON payloads with `attributes`
-  and optional GeoServices JSON `geometry`.
+  and optional `geometry`. A GeoJSON geometry is converted to GeoServices JSON in
+  WGS 84 longitude and latitude. GeoServices JSON is sent unchanged. A GeoJSON
+  geometry collection raises `NotSupportedException`, and malformed GeoJSON raises
+  `ArgumentException`, before the edit is sent. The native `ApplyEditsAsync` does the same.
 - `DeleteObjectIds` and numeric `DeleteIds` to GeoServices `deletes`.
 - GeoServices per-feature edit errors to shared `FeatureEditResult.Error`
   values.
@@ -223,7 +232,8 @@ item and the next item is sent; 502 and 504 are recorded as `Unknown`. When the
 connection is lost, the item in flight is `Unknown`, the items after it are
 `NotSent`, and the call returns the results. If the connection cannot be opened
 for the first item, nothing was sent and the call raises the error. Cancelling
-the call raises `OperationCanceledException`.
+the call raises `FeatureEditCanceledException`, an `OperationCanceledException` whose `Response` has the result of
+every edit: those already answered, `Unknown` for the item in flight and `NotSent` for the rest.
 
 A new feature gets its ID from the response body, or from the `Location` header
 when the body has none. If the server sends neither, the outcome is `Unknown`,

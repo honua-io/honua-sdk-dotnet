@@ -65,7 +65,7 @@ var layer = await source.GetLayerInfoAsync(root.ServiceId, 0, cancellationToken)
 var attachments = await source.QueryAttachmentsAsync(root.ServiceId, 0, [1, 2, 3], cancellationToken);
 ```
 
-The client reads JSON and error bodies up to
+The client reads JSON, error and vector feature bodies up to
 `HonuaFeatureServerClientOptions.MaxResponseBytes`. The default is 64 MiB, the
 same limit honua-server's importer uses. A larger body throws
 `HonuaFeatureServerResponseTooLargeException`. When `Content-Length` declares a
