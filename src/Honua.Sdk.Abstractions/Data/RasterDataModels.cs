@@ -138,7 +138,7 @@ public sealed record RasterMetadataRequest
 /// </summary>
 public sealed record RasterBandMetadata
 {
-    /// <summary>Zero- or one-based band index as advertised by the provider.</summary>
+    /// <summary>Band index, counted from 1 for every provider.</summary>
     public required int BandIndex { get; init; }
 
     /// <summary>Band display or lookup name.</summary>
@@ -231,7 +231,7 @@ public sealed record RasterCoverageStatisticsRequest
     /// <summary>Provider-specific raster source identifiers.</summary>
     public SpatialDataSource Source { get; init; } = new();
 
-    /// <summary>Band indexes to include. Empty or null means provider default.</summary>
+    /// <summary>Bands to include, counted from 1 and returned in this order. Empty or null means provider default.</summary>
     public IReadOnlyList<int>? BandIndexes { get; init; }
 
     /// <summary>Bounding extent for statistics.</summary>
@@ -270,7 +270,7 @@ public sealed record RasterCoverageStatisticsRequest
 /// </summary>
 public sealed record RasterBandStatistics
 {
-    /// <summary>Band index associated with these statistics.</summary>
+    /// <summary>Index of the band these statistics describe, counted from 1.</summary>
     public required int BandIndex { get; init; }
 
     /// <summary>Count of included cells.</summary>
@@ -374,7 +374,7 @@ public sealed record RasterWindowReadRequest
     /// </summary>
     public RasterWindowFormat Format { get; init; } = RasterWindowFormat.ProviderDefault;
 
-    /// <summary>Band indexes to include. Empty or null means provider default.</summary>
+    /// <summary>Bands to include, counted from 1 and returned in this order. Empty or null means provider default.</summary>
     public IReadOnlyList<int>? BandIndexes { get; init; }
 
     /// <summary>No-data value(s) to apply to the returned window, when supported.</summary>
@@ -457,6 +457,9 @@ public sealed class RasterWindowReadResult : IDisposable, IAsyncDisposable
 
     /// <summary>Response content length, when reported by the provider.</summary>
     public long? ContentLength { get; }
+
+    /// <summary>One byte per sample in the order of the content, 1 when valid and 0 when empty, or null when the provider reports no validity.</summary>
+    public ReadOnlyMemory<byte>? ValidityMask { get; init; }
 
     /// <inheritdoc />
     public void Dispose() => _content.Dispose();

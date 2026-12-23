@@ -176,37 +176,73 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Reads a bounded spatial window via minimal tile HTTP Range requests.</summary>
-    public async Task<CogWindowData> ReadWindowAsync(
+    public Task<CogWindowData> ReadWindowAsync(
         CogWindowRequest request,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        return ReadWindowAsync(request, CogWindowSampling.Default, cancellationToken);
+    }
+
+    internal async Task<CogWindowData> ReadWindowAsync(
+        CogWindowRequest request,
+        CogWindowSampling sampling,
+        CancellationToken cancellationToken)
+    {
         CogWindowReader.ValidateWindowRequest(request, _tracker.Limits);
         var metadata = await InspectAsync(cancellationToken).ConfigureAwait(false);
-        var plan = CogWindowReader.PlanWindowRead(metadata, request);
+        var plan = CogWindowReader.PlanWindowRead(metadata, request, sampling);
         CogWindowReader.ValidateDecodedBudget(plan, metadata, _tracker.Limits);
 
-        var decodedTiles = new Dictionary<(int Col, int Row), byte[]>(plan.Tiles.Count);
-        foreach (var target in plan.Tiles)
-        {
-            var compressed = await ReadRangeAsync(new RangeRead("window", target.Offset, target.Length), cancellationToken)
-                .ConfigureAwait(false);
-            decodedTiles[(target.TileCol, target.TileRow)] = CogWindowReader.DecodeTileBytes(
-                compressed,
-                new CogTileDecodeSpec(metadata, plan.Overview, _tracker.Limits.MaxDecodedBytes));
-        }
-
-        var rawSamples = CogWindowReader.AssembleWindow(plan, decodedTiles, metadata);
+        var decodedTiles = await ReadTilesAsync(plan, metadata, cancellationToken).ConfigureAwait(false);
+        var window = new CogWindowAssembler(plan, metadata, decodedTiles).Assemble();
         return new CogWindowData
         {
             Width = request.Width,
             Height = request.Height,
-            BandCount = metadata.BandCount,
+            BandCount = sampling.OutputBandCount(metadata.BandCount),
             PixelType = metadata.PixelType,
             Bounds = request.Bounds,
             Crs = HonuaSpatialReference.LabelFor(metadata.Srid),
-            RawSamples = rawSamples,
+            RawSamples = window.Samples,
+            ValidityMask = window.Validity,
             Transfer = _tracker.Snapshot(),
         };
+    }
+
+    private async Task<CogDecodedTiles> ReadTilesAsync(
+        CogWindowPlan plan,
+        CogMetadata metadata,
+        CancellationToken cancellationToken)
+    {
+        var decodeSpec = new CogTileDecodeSpec(metadata, plan.Overview, _tracker.Limits.MaxDecodedBytes);
+        return new CogDecodedTiles
+        {
+            Samples = await ReadTilesAsync(
+                plan.Tiles,
+                compressed => CogTileCodec.DecodeTileBytes(compressed, decodeSpec),
+                cancellationToken).ConfigureAwait(false),
+            Mask = await ReadTilesAsync(
+                plan.MaskTiles,
+                compressed => CogTileCodec.DecodeMaskTileBytes(compressed, plan.Overview.Mask!),
+                cancellationToken).ConfigureAwait(false),
+        };
+    }
+
+    private async Task<Dictionary<(int Column, int Row), byte[]>> ReadTilesAsync(
+        IReadOnlyList<CogTileSliceTarget> targets,
+        Func<byte[], byte[]> decode,
+        CancellationToken cancellationToken)
+    {
+        var tiles = new Dictionary<(int Column, int Row), byte[]>(targets.Count);
+        foreach (var target in targets)
+        {
+            var compressed = await ReadRangeAsync(new RangeRead("window", target.Offset, target.Length), cancellationToken)
+                .ConfigureAwait(false);
+            tiles[(target.TileCol, target.TileRow)] = decode(compressed);
+        }
+
+        return tiles;
     }
 
     /// <summary>Fetches a managed server-rendered tile for a cloud-raster-bound session.</summary>

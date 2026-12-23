@@ -101,7 +101,7 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
 
     [Fact]
     public Task StreamAlertRuleEventsAsync_CursorRepeats_Throws()
-        => ExpectedFailure.WaitingOnAsync("backlog item NET-051", "No exception was thrown", async () =>
+        => ExpectedFailure.WaitingOnAsync("#806", "No exception was thrown", async () =>
         {
             IHonuaAdminAlertsClient client = TestHelpers.CreateClient(_ => Task.FromResult(CreateJsonResponse(
                 """{"success":true,"data":{"ruleId":44,"items":[],"nextCursor":"cur-1"}}""")));

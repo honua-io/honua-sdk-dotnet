@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 
 namespace Honua.Sdk.Geometry.Vector.Internal;
@@ -14,6 +15,7 @@ internal readonly record struct ParquetColumnDecodeContext(
 {
     internal bool IsOptional => Schema is { IsOptional: true };
     internal bool IsUtf8 => Schema is not null && string.Equals(Schema.ConvertedType, "UTF8", StringComparison.OrdinalIgnoreCase);
+    internal bool IsDate => Schema is not null && string.Equals(Schema.ConvertedType, "DATE", StringComparison.OrdinalIgnoreCase);
     internal bool IsUnsignedInt32 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_32", StringComparison.OrdinalIgnoreCase);
     internal bool IsUnsignedInt64 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_64", StringComparison.OrdinalIgnoreCase);
 }
@@ -150,6 +152,7 @@ internal static class ParquetPageDecoder
     private static object?[] ReadPlainValues(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count) => ctx.Chunk.PhysicalType switch
     {
         ParquetThriftFooterParser.TypeBoolean => ReadPlainBooleans(data, count),
+        ParquetThriftFooterParser.TypeInt32 when ctx.IsDate => ReadPlainDates(data, ctx, count),
         ParquetThriftFooterParser.TypeInt32 => ctx.IsUnsignedInt32
             ? ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadUInt32LittleEndian(s))
             : ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadInt32LittleEndian(s)),
@@ -162,6 +165,21 @@ internal static class ParquetPageDecoder
         _ => throw new NotSupportedException(
             $"Parquet physical type '{ParquetThriftFooterParser.MapPhysicalTypeName(ctx.Chunk.PhysicalType)}' is not supported."),
     };
+
+    private static object?[] ReadPlainDates(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count)
+    {
+        var columnName = ctx.Chunk.ColumnName;
+        return ReadFixedWidth(data, count, 4, s => FormatDate(BinaryPrimitives.ReadInt32LittleEndian(s), columnName));
+    }
+
+    private static string FormatDate(int daysSinceUnixEpoch, string columnName)
+    {
+        var dayNumber = (long)DateOnly.FromDateTime(DateTime.UnixEpoch).DayNumber + daysSinceUnixEpoch;
+        return dayNumber >= DateOnly.MinValue.DayNumber && dayNumber <= DateOnly.MaxValue.DayNumber
+            ? DateOnly.FromDayNumber((int)dayNumber).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : throw new InvalidDataException(
+                $"Parquet column '{columnName}' holds a date outside the years 1 to 9999 ({daysSinceUnixEpoch} days from 1970-01-01).");
+    }
 
     private static object?[] ReadPlainBooleans(ReadOnlySpan<byte> data, int count)
     {
