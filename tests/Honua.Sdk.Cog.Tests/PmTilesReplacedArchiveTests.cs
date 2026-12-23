@@ -34,6 +34,27 @@ public sealed class PmTilesReplacedArchiveTests
         Assert.Equal("new tile"u8, tile!.Data);
     }
 
+    [Theory]
+    [InlineData(null, "\"second\"")]
+    [InlineData("\"first\"", null)]
+    public async Task GetTileAsync_ValidatorAppearsOrDisappearsWithAReplacementDuringTheRead_ReturnsOneVersion(string? firstTag, string? secondTag)
+    {
+        var server = new ArchiveServer(SyntheticPmTiles.Build(0, WorldTile, "old"u8), firstTag);
+        server.BeforeEachRequest = () =>
+        {
+            if (server.RequestCount == 2)
+            {
+                server.Publish(SyntheticPmTiles.Build(0, WorldTile, "new"u8), secondTag);
+            }
+        };
+        using var http = new HttpClient(server);
+
+        var tile = await new HonuaPmTilesClient(http).GetTileAsync(ArchiveUri, WorldTile);
+
+        Assert.Equal("new"u8, tile!.Data);
+        Assert.Equal(4, server.RequestCount);
+    }
+
     [Fact]
     public async Task GetTileAsync_TileWasAbsentBeforeTheReplacement_ReturnsTheNewTile()
     {
