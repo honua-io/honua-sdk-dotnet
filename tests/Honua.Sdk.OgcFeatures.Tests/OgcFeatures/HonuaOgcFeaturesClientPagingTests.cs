@@ -3,6 +3,7 @@
 
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
 
@@ -46,6 +47,38 @@ public sealed class HonuaOgcFeaturesClientPagingTests
             "/ogc/features/collections/roads/cursor/items",
             "/ogc/features/collections/roads/cursor/items?offset=10"
         ], paths);
+    }
+
+    [Fact]
+    public async Task GetItemsPagesAsync_CancelledDuringAPageFetch_CancelsTheRequest()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var requests = 0;
+        var requestWasCancelled = false;
+        using var http = new HttpClient(new MockHttpHandler((_, requestToken) =>
+        {
+            if (++requests == 2)
+            {
+                cancellation.Cancel();
+                requestWasCancelled = requestToken.IsCancellationRequested;
+                requestToken.ThrowIfCancellationRequested();
+            }
+
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse("""
+                {"type":"FeatureCollection","features":[],"links":[{"href":"?offset=10","rel":"next"}]}
+                """));
+        })) { BaseAddress = new Uri("http://localhost:5000") };
+        var client = new HonuaOgcFeaturesClient(http);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var _ in client.GetItemsPagesAsync("roads", cancellationToken: cancellation.Token))
+            {
+            }
+        });
+
+        Assert.Equal(2, requests);
+        Assert.True(requestWasCancelled);
     }
 
     [Fact]
