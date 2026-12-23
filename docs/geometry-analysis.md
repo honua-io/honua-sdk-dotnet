@@ -55,6 +55,9 @@ The form of the name decides the axis order:
 - A short code, `CRS84`, or WKT puts longitude or easting first. WMS 1.3.0 is the exception:
   `EPSG:4326` there means latitude first, and `CRS:84` means longitude first.
 
+In GML, positions are read by the nearest `srsName` around them. A geometry whose
+parts name different CRSs or axis orders throws `FormatException`.
+
 Geometries that the SDK returns always hold longitude or easting in X and latitude or
 northing in Y. Shared queries (`FeatureQueryRequest`) and raster windows also take
 longitude or easting first, so EPSG:4326 is sent as CRS84 to OGC services. Raster

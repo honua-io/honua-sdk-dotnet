@@ -87,6 +87,59 @@ public sealed class GmlVectorPayloadReaderTests
     }
 
     [Fact]
+    public async Task InnerGeometry_IsReadInTheSystemItNamesItself()
+    {
+        var result = await ReadShapeAsync($"""
+            <gml:MultiPoint srsName="EPSG:3857">
+              <gml:pointMember><gml:Point srsName="{LatitudeFirst}"><gml:pos>21.3 -157.8</gml:pos></gml:Point></gml:pointMember>
+              <gml:pointMember><gml:Point srsName="{LatitudeFirst}"><gml:pos>21.4 -157.9</gml:pos></gml:Point></gml:pointMember>
+            </gml:MultiPoint>
+            """);
+
+        Assert.Equal([new Coordinate(-157.8, 21.3), new Coordinate(-157.9, 21.4)], result.Geometry!.Coordinates);
+        Assert.Equal((4326, LatitudeFirst), (result.Geometry.SRID, result.Crs));
+    }
+
+    [Fact]
+    public async Task InnerRing_IsReadInTheOrderOfItsNearestName()
+    {
+        var result = await ReadShapeAsync($"""
+            <gml:Polygon srsName="EPSG:4326"><gml:exterior><gml:LinearRing srsName="{LatitudeFirst}"><gml:posList>21 -158 21 -157 22 -157 21 -158</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>
+            """);
+
+        Assert.Equal(new Envelope(-158, -157, 21, 22), result.Geometry!.EnvelopeInternal);
+    }
+
+    [Theory]
+    [InlineData("EPSG:3857")]
+    [InlineData("EPSG:4326")]
+    public async Task PartsInDifferentSystemsOrOrders_AreRefusedByName(string otherName)
+    {
+        var refusal = await Assert.ThrowsAsync<FormatException>(() => ReadShapeAsync($"""
+            <gml:MultiPoint srsName="{LatitudeFirst}">
+              <gml:pointMember><gml:Point><gml:pos>21.3 -157.8</gml:pos></gml:Point></gml:pointMember>
+              <gml:pointMember><gml:Point srsName="{otherName}"><gml:pos>-157.9 21.4</gml:pos></gml:Point></gml:pointMember>
+            </gml:MultiPoint>
+            """));
+
+        Assert.Contains(LatitudeFirst, refusal.Message, StringComparison.Ordinal);
+        Assert.Contains(otherName, refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PartsThatSpellOneSystemInOneOrder_AreReadTogether()
+    {
+        var result = await ReadShapeAsync($"""
+            <gml:MultiPoint srsName="{LatitudeFirst}">
+              <gml:pointMember><gml:Point><gml:pos>21.3 -157.8</gml:pos></gml:Point></gml:pointMember>
+              <gml:pointMember><gml:Point srsName="http://www.opengis.net/def/crs/EPSG/0/4326"><gml:pos>21.4 -157.9</gml:pos></gml:Point></gml:pointMember>
+            </gml:MultiPoint>
+            """);
+
+        Assert.Equal([new Coordinate(-157.8, 21.3), new Coordinate(-157.9, 21.4)], result.Geometry!.Coordinates);
+    }
+
+    [Fact]
     public async Task GeometryWithoutSrsName_InheritsTheOneOfItsCollectionEnvelope()
     {
         var result = await ReadAsync($"""
@@ -234,6 +287,10 @@ public sealed class GmlVectorPayloadReaderTests
             "<wfs:member><app:Park gml:id=\"1\"/></wfs:member>", counts, new VectorPayloadReadOptions { StartIndex = startIndex });
         Assert.Equal(expected, result.HasMoreResults);
     }
+
+    private static async Task<VectorPayloadFeature> ReadShapeAsync(string geometryXml)
+        => Assert.Single((await ReadAsync(
+            $"<wfs:member><app:Park gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Park></wfs:member>")).Features);
 
     private static Task<VectorPayloadFeatureSet> ReadAsync(
         string content, string counts = "", VectorPayloadReadOptions? options = null)
