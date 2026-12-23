@@ -8,6 +8,7 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.Cog;
 using Honua.Sdk.Cog.Extensions;
 using Honua.Sdk.Geometry.Vector;
+using Honua.Sdk.GeoServices;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
@@ -49,7 +50,8 @@ public sealed class ResponseSizeTests
         ["OgcVector"] = host => host.Client<HonuaOgcFeaturesClient>().GetItemsVectorAsync("parcels"),
         ["WfsFeatures"] = host => host.Client<HonuaWfsClient>().GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "parcels" }),
         ["WfsVector"] = host => host.Client<HonuaWfsClient>().GetFeaturesVectorAsync(new GetFeaturesRequest { TypeNames = "parcels" }),
-        ["FeatureServer"] = host => host.Client<HonuaFeatureServerClient>().QueryVectorAsync(
+        ["FeatureServer"] = host => host.Client<HonuaFeatureServerClient>().QueryAsync("parcels", 0, new FeatureServerQueryParams()),
+        ["FeatureServerVector"] = host => host.Client<HonuaFeatureServerClient>().QueryVectorAsync(
             "parcels", 0, new FeatureServerQueryParams(), VectorPayloadFormat.FlatGeobuf),
     };
 
@@ -70,18 +72,19 @@ public sealed class ResponseSizeTests
     [MemberData(nameof(FeaturePageNames))]
     public async Task FeaturePageOverTheDefaultLimit_IsRefused(string page)
     {
-        var mediaType = page == "FeatureServer" ? "application/octet-stream" : "application/geo+json";
+        var mediaType = page == "FeatureServerVector" ? "application/octet-stream" : "application/geo+json";
         using var host = new RestClientHost((_, _) => Task.FromResult(Filled(mediaType, " ", padding: ' ')));
 
         var failure = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => FeaturePages[page](host));
 
         AssertTooLarge(failure);
-        Assert.Equal(page == "FeatureServer", failure is HonuaFeatureServerResponseTooLargeException);
+        Assert.Equal(page.StartsWith("FeatureServer", StringComparison.Ordinal), failure is HonuaFeatureServerResponseTooLargeException);
     }
 
     [Theory]
     [InlineData("OgcFeatures")]
     [InlineData("OgcVector")]
+    [InlineData("FeatureServer")]
     [InlineData("WfsFeatures")]
     [InlineData("WfsVector")]
     public async Task FeaturePageLimit_CanBeChanged(string page)
@@ -183,6 +186,7 @@ public sealed class ResponseSizeTests
     [InlineData(typeof(HonuaOgcFeaturesClientOptions), "MaxTileBytes")]
     [InlineData(typeof(HonuaOgcFeaturesClientOptions), "MaxResponseBytes")]
     [InlineData(typeof(HonuaWfsClientOptions), "MaxResponseBytes")]
+    [InlineData(typeof(HonuaGeoServicesClientOptions), "FeatureServerMaxResponseBytes")]
     public void SizeLimitOfZero_IsRefused(Type client, string setting)
     {
         var failure = Record.Exception(() => new RestClientHost(
@@ -203,6 +207,7 @@ public sealed class ResponseSizeTests
             ["Honua:MaxRawResultBytes"] = "3",
             ["Honua:MaxTileBytes"] = "4",
             ["Honua:MaxResponseBytes"] = "5",
+            ["Honua:FeatureServerMaxResponseBytes"] = "6",
         }).Build().GetSection("Honua");
         List<long> limits = [];
 
@@ -212,9 +217,10 @@ public sealed class ResponseSizeTests
             .AddHonuaCog(section, options => limits.Add(options.MaxTileBytes))
             .AddHonuaOgcTiles(section, options => limits.Add(options.MaxTileBytes))
             .AddHonuaOgcFeatures(section, options => limits.Add(options.MaxResponseBytes))
-            .AddHonuaWfs(section, options => limits.Add(options.MaxResponseBytes));
+            .AddHonuaWfs(section, options => limits.Add(options.MaxResponseBytes))
+            .AddHonuaFeatureServer(section, options => limits.Add(options.FeatureServerMaxResponseBytes));
 
-        Assert.Equal([1, 2, 3, 4, 4, 5, 5], limits);
+        Assert.Equal([1, 2, 3, 4, 4, 5, 5, 6], limits);
     }
 
     [Fact]
@@ -260,6 +266,9 @@ public sealed class ResponseSizeTests
                 break;
             case HonuaOgcFeaturesClientOptions ogc:
                 (ogc.MaxTileBytes, ogc.MaxResponseBytes) = (limit, limit);
+                break;
+            case HonuaGeoServicesClientOptions geoServices:
+                geoServices.FeatureServerMaxResponseBytes = limit;
                 break;
             case HonuaWfsClientOptions wfs:
                 wfs.MaxResponseBytes = limit;

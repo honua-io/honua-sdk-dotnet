@@ -56,7 +56,7 @@ A client that reads a whole answer into memory limits its size. It fails with th
 `InvalidResponse` kind and the code `response_too_large`, in most clients at 64 MiB. Raise the limit of a download with
 `MaxArtifactBytes` and `MaxEventLength` (Spec), `MaxRawResultBytes` (Processes), or
 `MaxTileBytes` (OGC API Tiles, COG), and of a page of features with `MaxResponseBytes`
-(FeatureServer, OGC API Features, WFS). Calls that return a stream have no size limit,
+(OGC API Features, WFS) or `FeatureServerMaxResponseBytes` (FeatureServer). Calls that return a stream have no size limit,
 because your code decides how much to read; only an Admin layer export stops, at its
 download limit.
 

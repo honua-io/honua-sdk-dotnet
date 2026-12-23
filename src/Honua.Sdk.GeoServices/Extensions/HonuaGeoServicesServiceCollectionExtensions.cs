@@ -37,6 +37,7 @@ public static class HonuaGeoServicesServiceCollectionExtensions
         return services.AddHonuaFeatureServer(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaGeoServicesClientOptions.FeatureServerMaxResponseBytes), value => options.FeatureServerMaxResponseBytes = value);
             configure?.Invoke(options);
         });
     }

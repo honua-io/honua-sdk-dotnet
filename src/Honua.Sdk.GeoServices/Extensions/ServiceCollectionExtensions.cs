@@ -42,13 +42,18 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = RegisterGeoServicesNamedOptions(services, FeatureServerHttpClientName, new(configure, ValidateGeoServicesOptions));
+        var snapshot = RegisterGeoServicesNamedOptions(services, FeatureServerHttpClientName, new(configure, ValidateFeatureServerOptions));
         HonuaOptionsRegistration.RegisterNamedOrigin<HonuaGeoServicesClientOptions>(
             services, nameof(IHonuaFeatureServerClient), FeatureServerHttpClientName);
 
         var httpBuilder = AddGeoServicesHttpClient(services, FeatureServerHttpClientName);
         services.AddTransient(sp =>
-            new HonuaFeatureServerClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(FeatureServerHttpClientName)));
+            new HonuaFeatureServerClient(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(FeatureServerHttpClientName),
+                new HonuaFeatureServerClientOptions
+                {
+                    MaxResponseBytes = GetNamedOptions(sp, FeatureServerHttpClientName).FeatureServerMaxResponseBytes,
+                }));
         RegisterFeatureServerInterfaces(services);
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
@@ -261,6 +266,13 @@ public static class ServiceCollectionExtensions
 
     private static HonuaGeoServicesClientOptions GetNamedOptions(IServiceProvider sp, string name)
         => sp.GetRequiredService<IOptionsMonitor<HonuaGeoServicesClientOptions>>().Get(name);
+
+    private static void ValidateFeatureServerOptions(HonuaGeoServicesClientOptions options)
+    {
+        ValidateGeoServicesOptions(options);
+        HonuaClientOptionsValidation.ValidateSizeLimit(
+            options.FeatureServerMaxResponseBytes, nameof(HonuaGeoServicesClientOptions.FeatureServerMaxResponseBytes));
+    }
 
     private static void ValidateStaticMapOptions(HonuaGeoServicesClientOptions options)
     {
