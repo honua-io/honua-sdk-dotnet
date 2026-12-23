@@ -66,8 +66,8 @@ public sealed partial class HonuaOgcFeaturesClient
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
         try
         {
-            using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+            using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken, MaxResponseBytes).ConfigureAwait(false);
             EnsureSuccess(response, body);
             var feature = HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcFeature, "stored feature");
             return new StoredItem(feature, response.Headers.ETag is { IsWeak: false } version ? version : null);

@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -140,6 +141,62 @@ public sealed class OgcNestedValueUpdateTests
         Assert.Equal(
             [FeatureEditOutcome.Succeeded, FeatureEditOutcome.NotSent],
             response.UpdateResults.Select(result => result.Outcome));
+    }
+
+    [Fact]
+    public async Task Update_WhoseStoredFeatureIsOverTheSizeLimit_StopsReadingItAndIsNotSent()
+    {
+        using var stored = new CountedStream(new byte[1_000_000]);
+        IHonuaFeatureEditClient client = TestHelpers.CreateOgcFeaturesClient(
+            _ => Task.FromResult(new HttpResponseMessage { Content = new UnsizedContent(stored) }), new() { MaxResponseBytes = 1000 });
+
+        var response = await client.ApplyEditsAsync(new FeatureEditRequest { Source = Source, Updates = [Update("details", """{"a":1}""")] });
+
+        Assert.Equal(FeatureEditOutcome.NotSent, Assert.Single(response.UpdateResults).Outcome);
+        Assert.InRange(stored.Served, 1, 100_000);
+    }
+
+    [Fact]
+    public async Task Update_WhoseStoredFeatureIsCutOff_FailsWithoutSendingIt()
+    {
+        var requests = 0;
+        IHonuaFeatureEditClient client = TestHelpers.CreateOgcFeaturesClient(_ =>
+        {
+            requests++;
+            return Task.FromResult(new HttpResponseMessage { Content = new UnsizedContent(new CutOffStream()) });
+        });
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, Updates = [Update("details", """{"a":1}""")] }));
+
+        Assert.False(failure.WriteMayHaveCommitted);
+        Assert.Equal(1, requests);
+    }
+
+    private sealed class UnsizedContent(Stream body) : StreamContent(body)
+    {
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    private sealed class CountedStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public long Served { get; private set; }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = await base.ReadAsync(buffer, cancellationToken);
+            Served += read;
+            return read;
+        }
+    }
+
+    private sealed class CutOffStream : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("reset");
     }
 
     private static FeatureSource Source => new() { CollectionId = "buildings" };
