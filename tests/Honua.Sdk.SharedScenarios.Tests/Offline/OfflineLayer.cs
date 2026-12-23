@@ -108,11 +108,8 @@ internal sealed class OfflineLayer(ClientSet clients, int layer, OfflineSettings
             OperationKind = kind
         }), cancellationToken);
 
-    private OfflineSyncEngine Engine(OfflineSyncEngineOptions options)
-    {
-        var stores = new OfflineSyncStores(Local, Queue, Local) { ConflictStore = Queue, Options = options };
-        return settings.EditTransport == FeatureProtocolIds.Grpc
-            ? new OfflineSyncEngine(clients.Grpc, clients.Grpc, stores)
-            : new OfflineSyncEngine(clients.FeatureServer, clients.FeatureServer, stores);
-    }
+    private OfflineSyncEngine Engine(OfflineSyncEngineOptions options) => new(
+        [clients.FeatureServer, clients.Grpc],
+        [clients.FeatureServer, clients.Grpc],
+        new OfflineSyncStores(Local, Queue, Local) { ConflictStore = Queue, Options = options });
 }
