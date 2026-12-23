@@ -161,6 +161,10 @@ internal static partial class ParquetThriftFooterParser
                     reader.SkipValue(ft);
                     result = "UTF8";
                     break;
+                case 6:
+                    reader.SkipValue(ft);
+                    result = "DATE";
+                    break;
                 case 10:
                     result = ReadIntegerLogicalType(ref reader);
                     break;
@@ -202,6 +206,7 @@ internal static partial class ParquetThriftFooterParser
     {
         null => null,
         0 => "UTF8",
+        6 => "DATE",
         11 => "UINT_8",
         12 => "UINT_16",
         13 => "UINT_32",

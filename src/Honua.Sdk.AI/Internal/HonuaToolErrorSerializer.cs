@@ -4,15 +4,26 @@
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.AI.Models;
 using Honua.Sdk.AI.Safety;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 
 namespace Honua.Sdk.AI.Internal;
 
 internal static class HonuaToolErrorSerializer
 {
+    private const string InvalidArgumentsCode = "invalid_arguments";
+
     internal static HonuaToolErrorDetail Serialize(Exception exception)
     {
         var detail = exception switch
         {
+            HonuaAgentSafetyViolation { ViolationCode: HonuaSafetyViolationCode.InvalidArgument } invalid => new HonuaToolErrorDetail
+            {
+                Code = InvalidArgumentsCode,
+                Kind = "validation",
+                Message = invalid.Message,
+                Retryable = false,
+                Guidance = invalid.Guidance,
+            },
             HonuaAgentSafetyViolation safety => new HonuaToolErrorDetail
             {
                 Code = safety.Code,
@@ -21,7 +32,7 @@ internal static class HonuaToolErrorSerializer
                 Retryable = safety.Retryable,
                 Guidance = safety.Guidance,
             },
-            HonuaException { FailureReceipt: { } receipt } honuaEx => FromReceipt(receipt, honuaEx.Message),
+            HonuaException { FailureReceipt: { } receipt } honuaEx => FromReceipt(receipt, Explain(honuaEx)),
             _ => SerializeNonReceipt(exception),
         };
 
@@ -30,6 +41,17 @@ internal static class HonuaToolErrorSerializer
             Message = HonuaJsonSanitizer.ScrubStringValue(detail.Message),
             Guidance = HonuaJsonSanitizer.ScrubStringValue(detail.Guidance),
         };
+    }
+
+    private static string Explain(HonuaException failure)
+    {
+        IEnumerable<string?> details = failure is HonuaFeatureServerException { Details: { } serverDetails } ? serverDetails : [];
+        return details
+            .Prepend(failure.ProblemDetails?.Detail)
+            .Aggregate(failure.Message, static (explanation, detail) =>
+                string.IsNullOrWhiteSpace(detail) || explanation.Contains(detail, StringComparison.Ordinal)
+                    ? explanation
+                    : $"{explanation} {detail}".Trim());
     }
 
     private static HonuaToolErrorDetail FromReceipt(HonuaFailureReceipt receipt, string message)
@@ -42,7 +64,7 @@ internal static class HonuaToolErrorSerializer
                 Path = f.Path,
                 FieldId = f.FieldId,
                 ItemIndex = f.ItemIndex,
-                Message = f.Message is null ? null : HonuaJsonSanitizer.ScrubStringValue(f.Message),
+                Message = HonuaJsonSanitizer.ScrubStringValue(f.Message),
             }).ToArray()
             : null;
 
@@ -80,7 +102,7 @@ internal static class HonuaToolErrorSerializer
         },
         ArgumentException => new HonuaToolErrorDetail
         {
-            Code = "invalid_arguments",
+            Code = InvalidArgumentsCode,
             Kind = "validation",
             Message = ex.Message,
             Retryable = false,
@@ -106,7 +128,7 @@ internal static class HonuaToolErrorSerializer
         {
             Code = "honua_error",
             Kind = FormatKind(honua.FailureKind),
-            Message = string.IsNullOrWhiteSpace(honua.Message) ? "Honua SDK operation failed." : honua.Message,
+            Message = Explain(honua) is { Length: > 0 } explanation ? explanation : "Honua SDK operation failed.",
             Retryable = honua.Retryable,
             Guidance = GuidanceForKind(honua.FailureKind),
             TransportStatus = honua.HttpStatus,

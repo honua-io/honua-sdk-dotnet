@@ -143,8 +143,8 @@ internal sealed partial class CogRangeLedgerTracker
             BytesReceived = data.Length,
             Outcome = "success",
             StatusCode = (int)response.StatusCode,
-            ContentRange = ReadHeader(response, "Content-Range"),
-            Validator = ReadValidator(response),
+            ContentRange = CogResponseHeaders.ReadHeader(response, "Content-Range"),
+            Validator = CogResponseHeaders.ReadValidator(response),
         });
         return data;
     }
@@ -162,7 +162,7 @@ internal sealed partial class CogRangeLedgerTracker
 
     private void ValidateContentRange(CogRangeRequestMeta meta, HttpResponseMessage response)
     {
-        var rawRange = ReadHeader(response, "Content-Range");
+        var rawRange = CogResponseHeaders.ReadHeader(response, "Content-Range");
         var match = ContentRangeRegex().Match((rawRange ?? string.Empty).Trim());
         if (!match.Success)
         {
@@ -212,7 +212,7 @@ internal sealed partial class CogRangeLedgerTracker
 
     private void ValidateValidatorStability(CogRangeRequestMeta meta, HttpResponseMessage response)
     {
-        var validator = ReadValidator(response);
+        var validator = CogResponseHeaders.ReadValidator(response);
         if (validator is null)
         {
             return;
@@ -269,28 +269,11 @@ internal sealed partial class CogRangeLedgerTracker
             BytesReceived = 0,
             Outcome = "rejected",
             StatusCode = (int)response.StatusCode,
-            ContentRange = ReadHeader(response, "Content-Range"),
-            Validator = ReadValidator(response),
+            ContentRange = CogResponseHeaders.ReadHeader(response, "Content-Range"),
+            Validator = CogResponseHeaders.ReadValidator(response),
             ErrorCode = errorCode,
         });
     }
-
-    private static string? ReadHeader(HttpResponseMessage response, string name)
-    {
-        if (response.Content.Headers.TryGetValues(name, out var contentValues))
-        {
-            return contentValues.FirstOrDefault();
-        }
-
-        return response.Headers.TryGetValues(name, out var headerValues)
-            ? headerValues.FirstOrDefault()
-            : null;
-    }
-
-    private static string? ReadValidator(HttpResponseMessage response)
-        => response.Headers.ETag?.ToString()
-            ?? ReadHeader(response, "ETag")
-            ?? ReadHeader(response, "Last-Modified");
 
     [GeneratedRegex(@"^bytes\s+(\d+)-(\d+)/(\d+|\*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ContentRangeRegex();

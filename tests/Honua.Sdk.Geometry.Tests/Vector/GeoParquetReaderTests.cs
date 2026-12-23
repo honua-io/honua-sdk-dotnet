@@ -13,6 +13,9 @@ namespace Honua.Sdk.Geometry.Tests.Vector;
 
 public sealed class GeoParquetReaderTests
 {
+    private const int UnsignedInt32 = 13;
+    private const int Date = 6;
+
     [Fact]
     public async Task GeoParquet_ReadsMetadataAndDecodesWkbFeaturesUncompressedAndGzip()
     {
@@ -100,14 +103,35 @@ public sealed class GeoParquetReaderTests
         Assert.Equal(uint.MaxValue, set.Features[0].Attributes["uid"].GetUInt32());
     }
 
-    private static byte[] BuildExtendedGeoParquet()
+    [Fact]
+    public async Task GeoParquet_DateDeclaredByConvertedTypeOnly_IsReadAsAnIsoDate()
+    {
+        using var stream = new MemoryStream(BuildExtendedGeoParquet(uid: 19_782, uidConvertedType: Date));
+
+        var set = await VectorPayloadReaders.ReadAsync(stream, VectorPayloadFormat.GeoParquet);
+
+        Assert.Equal("2024-02-29", set.Features[0].Attributes["uid"].GetString());
+    }
+
+    [Fact]
+    public async Task GeoParquet_DateAfterYear9999_NamesTheColumn()
+    {
+        using var stream = new MemoryStream(BuildExtendedGeoParquet(uid: int.MaxValue, uidConvertedType: Date));
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(
+            () => VectorPayloadReaders.ReadAsync(stream, VectorPayloadFormat.GeoParquet));
+
+        Assert.Contains("'uid'", error.Message);
+    }
+
+    private static byte[] BuildExtendedGeoParquet(uint uid = uint.MaxValue, int uidConvertedType = UnsignedInt32)
     {
         var wkb = new WKBWriter().Write(new Point(-157.5, 21.5));
         using var file = new MemoryStream();
         file.Write("PAR1"u8);
 
         var uidPlain = new byte[4];
-        BinaryPrimitives.WriteUInt32LittleEndian(uidPlain, uint.MaxValue);
+        BinaryPrimitives.WriteUInt32LittleEndian(uidPlain, uid);
         var (uidOffset, uidCompSize) = WriteUncompressedDataPageV2(file, uidPlain, numValues: 1);
 
         var geomPlain = new byte[4 + wkb.Length];
@@ -122,7 +146,7 @@ public sealed class GeoParquetReaderTests
         var footerBytes = BuildParquetFooterBytes(
             codec: 2,
             geoJson,
-            ("uid", 1, uidOffset, uidCompSize, (int?)13),
+            ("uid", 1, uidOffset, uidCompSize, (int?)uidConvertedType),
             ("geometry", 6, geomOffset, geomCompSize, (int?)null));
 
         file.Write(footerBytes);

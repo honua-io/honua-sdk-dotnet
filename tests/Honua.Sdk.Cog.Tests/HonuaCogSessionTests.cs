@@ -324,13 +324,11 @@ public sealed class HonuaCogSessionTests
         var plan = new Internal.CogWindowPlan
         {
             Overview = level,
-            Bounds = new CogBounds { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 },
             OutputWidth = 65_536,
             OutputHeight = 65_536,
-            ColMin = 0,
-            ColMax = 65_536,
-            RowMin = 0,
-            RowMax = 65_536,
+            Locate = (column, row) => (column + 0.5, row + 0.5),
+            Sampling = Internal.CogWindowSampling.Default,
+            MaskTiles = [],
             Tiles = Enumerable.Range(0, 64)
                 .Select(i => new Internal.CogTileSliceTarget { TileCol = i, TileRow = 0, Offset = 0, Length = 1 })
                 .ToArray(),

@@ -28,6 +28,9 @@ public sealed record HonuaToolSpec
     /// <summary>Indicates whether the tool performs a state mutation or submits a compute job.</summary>
     public bool IsMutating { get; init; }
 
+    /// <summary>Names of the <see cref="HonuaAgentClients"/> properties that can serve the tool; at least one must be set for the tool to be listed.</summary>
+    public IReadOnlyList<string> RequiredClients { get; init; } = [];
+
     /// <summary>Discovery tags categorizing the tool.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 
@@ -131,8 +134,11 @@ public sealed record HonuaToolResultMetadata
     /// <summary>Serialized UTF-8 byte length of <see cref="HonuaToolResult.Data"/>.</summary>
     public int ResponseBytes { get; init; }
 
-    /// <summary>Indicates whether results were capped by <see cref="HonuaAgentSafetyPolicy.MaxFeatures"/>.</summary>
+    /// <summary>True when the requested limit was lowered to <see cref="HonuaAgentSafetyPolicy.MaxFeatures"/>, or more rows exist than the caller asked for and got.</summary>
     public bool? Truncated { get; init; }
+
+    /// <summary>The row limit that was applied, when <see cref="Truncated"/> is true.</summary>
+    public int? AppliedLimit { get; init; }
 }
 
 /// <summary>Deterministic JSON-serializable envelope returned by every <see cref="HonuaAgentToolkit"/> invocation.</summary>
@@ -144,7 +150,7 @@ public sealed record HonuaToolResult
     /// <summary>Indicates whether the tool executed successfully.</summary>
     public required bool Ok { get; init; }
 
-    /// <summary>Sanitized JSON result payload when <see cref="Ok"/> is true.</summary>
+    /// <summary>JSON result payload, with data names and values unchanged, when <see cref="Ok"/> is true.</summary>
     public JsonElement? Data { get; init; }
 
     /// <summary>Structured failure receipt envelope when <see cref="Ok"/> is false.</summary>

@@ -145,6 +145,9 @@ await using var file = File.Create("window.tif");
 await window.Content.CopyToAsync(file, cancellationToken);
 ```
 
+`BandIndexes` and `BandIndex` count from 1, as in every other raster provider of the SDK; the client converts
+them to the zero-based `bandIds` of the service.
+
 The umbrella `Honua.Sdk` package exposes this via the `UseImageServer` flag on
 `AddHonua(...)`.
 

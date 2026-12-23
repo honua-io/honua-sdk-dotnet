@@ -118,37 +118,18 @@ internal static class HonuaToolArgParser
         return list;
     }
 
-    internal static bool? OptionalBool(
-        IReadOnlyDictionary<string, JsonElement> args,
-        string primaryKey,
-        string aliasKey)
-        => args.ContainsKey(primaryKey)
-            ? OptionalBool(args, primaryKey)
-            : OptionalBool(args, aliasKey);
-
-    internal static IReadOnlyList<string>? OptionalStringList(
-        IReadOnlyDictionary<string, JsonElement> args,
-        string primaryKey,
-        string aliasKey)
-        => args.ContainsKey(primaryKey)
-            ? OptionalStringList(args, primaryKey)
-            : OptionalStringList(args, aliasKey);
-
     internal static HonuaSpatialReference? OptionalOutputCrs(IReadOnlyDictionary<string, JsonElement> args)
-        => OptionalCrs(args, "output_crs") ?? OptionalCrs(args, "out_sr");
-
-    private static HonuaSpatialReference? OptionalCrs(IReadOnlyDictionary<string, JsonElement> args, string key)
     {
-        if (!args.TryGetValue(key, out var element) || element.ValueKind == JsonValueKind.Null)
+        var text = OptionalString(args, "output_crs");
+        if (text is null)
         {
             return null;
         }
 
-        var text = element.ValueKind == JsonValueKind.String ? element.GetString() : element.GetRawText();
         return HonuaSpatialReference.TryParse(text, out var reference)
             ? reference
             : throw new ArgumentException(
-                $"Argument '{key}' has the unrecognized CRS '{text}'. Use a CRS string (for example 'EPSG:4326') or a positive WKID integer.");
+                $"Argument 'output_crs' has the unrecognized CRS '{text}'. Use a CRS string (for example 'EPSG:4326') or a WKID (for example '4326').");
     }
 
     internal static Dictionary<string, JsonElement> RequireObjectMap(IReadOnlyDictionary<string, JsonElement> args, string key)

@@ -35,6 +35,8 @@ internal static class HonuaAIFunctionArgumentWriter
             case bool b: writer.WriteBooleanValue(b); break;
             case int i: writer.WriteNumberValue(i); break;
             case long l: writer.WriteNumberValue(l); break;
+            case ulong ul: writer.WriteNumberValue(ul); break;
+            case sbyte or byte or short or ushort or uint: writer.WriteNumberValue(Convert.ToInt64(value, CultureInfo.InvariantCulture)); break;
             case double d: writer.WriteNumberValue(d); break;
             case float f: writer.WriteNumberValue(f); break;
             case decimal m: writer.WriteNumberValue(m); break;

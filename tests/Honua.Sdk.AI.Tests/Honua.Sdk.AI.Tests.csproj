@@ -21,8 +21,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\ExpectedFailure.cs" Link="Fixtures\ExpectedFailure.cs" />
     <Compile Include="..\Shared\CrsSpellingTable.cs" Link="Fixtures\CrsSpellingTable.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\Honua.Sdk.Abstractions.Tests\Fixtures\sdk-contract\behavior.v1.json"
+          Link="Fixtures\sdk-contract\behavior.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Honua.Sdk.Abstractions.Tests\Fixtures\sdk-contract\behavior.v1.sha256"
+          Link="Fixtures\sdk-contract\behavior.v1.sha256" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
