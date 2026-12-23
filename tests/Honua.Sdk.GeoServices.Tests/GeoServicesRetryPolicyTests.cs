@@ -50,9 +50,17 @@ public sealed class GeoServicesRetryPolicyTests
     [Fact]
     public void IsRetryableRequest_ApplyEditsPost_IsNotRetryable()
     {
-        // applyEdits is a mutation and must never be auto-retried.
+        // Without an idempotency key, sending applyEdits twice can apply it twice.
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://host/rest/services/x/FeatureServer/0/applyEdits");
         Assert.False(GeoServicesRetryPolicy.IsRetryableRequest(request));
+    }
+
+    [Fact]
+    public void IsRetryableRequest_KeyedApplyEditsPost_IsRetryable()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://host/rest/services/x/FeatureServer/0/applyEdits");
+        request.Headers.Add("Idempotency-Key", "edit-1");
+        Assert.True(GeoServicesRetryPolicy.IsRetryableRequest(request));
     }
 
     [Fact]

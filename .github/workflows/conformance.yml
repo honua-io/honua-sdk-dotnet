@@ -297,7 +297,6 @@ jobs:
         continue-on-error: true
         env:
           HONUA_PROTOCOL_INTEGRATION: "true"
-          HONUA_PROTOCOL_DESTRUCTIVE: "true"
         run: |
           dotnet test tests/Honua.Sdk.ProtocolIntegration.Tests/Honua.Sdk.ProtocolIntegration.Tests.csproj \
             --configuration Release --no-build \

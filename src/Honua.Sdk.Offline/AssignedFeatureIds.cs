@@ -42,6 +42,9 @@ internal sealed class AssignedFeatureIds
             Feature = edit.Feature is { } feature && Find(edit, feature.Id, feature.ObjectId) is { } updated
                 ? feature with { Id = updated.Id, ObjectId = updated.ObjectId }
                 : edit.Feature,
+            BaseFeatures = edit.BaseFeatures
+                .Select(version => Find(edit, version.Id) is { } assignedTo ? version with { Id = ToText(assignedTo) } : version)
+                .ToArray(),
             DeleteIds =
             [
                 .. edit.DeleteIds.Where(id => Find(edit, id) is null),
@@ -54,6 +57,9 @@ internal sealed class AssignedFeatureIds
             ],
         };
     }
+
+    private static string? ToText(FeatureEditResult assigned)
+        => assigned.Id ?? assigned.ObjectId?.ToString(CultureInfo.InvariantCulture);
 
     private FeatureEditResult? Find(OfflineChangeJournalEntry edit, string? id, long? objectId = null)
         => FeatureIdentity.Of(edit, id, objectId).Select(_assignedByLocalIdentity.GetValueOrDefault).FirstOrDefault(assigned => assigned is not null);

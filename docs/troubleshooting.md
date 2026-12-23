@@ -114,8 +114,8 @@ outside that range fail at options assignment time for every package, including
 
 ### Unsafe HTTP methods aren't retried
 
-Intentional for the default REST policy. GeoServices additionally retries `PUT`, `DELETE`, and
-the idempotent POST `/query` fallback according to its protocol-specific policy. If you need a
+Intentional for the default REST policy. GeoServices additionally retries `PUT`, `DELETE`,
+the idempotent POST `/query` fallback and `applyEdits` with an idempotency key according to its protocol-specific policy. If you need a
 different policy, register a custom resilience pipeline on the `HttpClient` after `AddHonua*`.
 
 ---
@@ -201,9 +201,10 @@ not timestamp-driven. See [docs/offline-sync-core.md](offline-sync-core.md).
 
 ### Conflict envelopes look empty
 
-The planner only emits conflict envelopes when both sides modified the same row's tracked
-fields since the last checkpoint. Pure-server or pure-client edits with no overlap are not
-conflicts.
+The engine finds a change on the server only for edits that were queued with
+`BaseFeatures`; it logs a warning when it sends an edit without them. Both sides must have
+changed the same attribute or geometry. See
+[Changes on the server](offline-sync-core.md#changes-on-the-server).
 
 ---
 

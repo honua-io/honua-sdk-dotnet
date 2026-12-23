@@ -12,8 +12,9 @@ public sealed class SuiteRunnerTests
             {
               "id": "A01", "tier": "pr", "layers": ["editable"], "requires": ["fault-proxy"],
               "appliesTo": { "sdks": ["dotnet"], "transports": ["grpc", "pmtiles"] },
-              "parameters": { "path": ["read", "unsupported"], "size": [5, 100] },
-              "tierOverrides": [{ "when": { "transport": "grpc", "size": 100 }, "tier": "nightly" }]
+              "parameters": { "path": ["read", "unsupported"], "size": [5, 7, 100] },
+              "tierOverrides": [{ "when": { "transport": "grpc", "size": 100 }, "tier": "nightly" }],
+              "exceptions": [{ "when": { "transport": "grpc", "size": 7 }, "reason": "It cannot occur" }]
             },
             { "id": "A02", "tier": "candidate", "appliesTo": { "sdks": ["dotnet"], "transports": ["grpc"] } },
             { "id": "A03", "tier": "pr", "appliesTo": { "sdks": ["js"], "transports": ["grpc"] } }
@@ -72,6 +73,30 @@ public sealed class SuiteRunnerTests
     [Fact]
     public void IdHash_SortsNumbersAndJoinsThemWithCommas()
         => Assert.Equal(IdHash.OfText(["2", "10"]), IdHash.OfNumbers([10L, 2L]));
+
+    [Fact]
+    public void Results_NameThePublishedPackageThatRan()
+    {
+        var path = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.json");
+        try
+        {
+            new ScenarioResults("dotnet", "1.1.0", []) { PackageVersion = "8.0.0" }.Write(path);
+
+            Assert.Equal("8.0.0", ConformanceEnvironment.ReadJson(path).GetProperty("packageVersion").GetString());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void CandidateTier_NeedsThePublishedPackage()
+    {
+        Assert.Null(SdkUnderTest.PackageVersionFor("pr", publishedVersion: null));
+        Assert.Equal("8.0.0", SdkUnderTest.PackageVersionFor("candidate", "8.0.0"));
+        Assert.Throws<InvalidOperationException>(() => SdkUnderTest.PackageVersionFor("candidate", publishedVersion: null));
+    }
 
     private static JsonElement Parse(string json)
     {

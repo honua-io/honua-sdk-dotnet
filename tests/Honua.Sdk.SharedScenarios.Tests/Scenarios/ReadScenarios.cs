@@ -1,3 +1,4 @@
+using Honua.Sdk.SharedScenarios.Tests.Live;
 using Honua.Sdk.SharedScenarios.Tests.Offline;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
 using Honua.Sdk.SharedScenarios.Tests.Suite;
@@ -99,7 +100,7 @@ internal static class ReadScenarios
     private static async Task<IReadOnlyList<long>> DownloadIdsAsync(
         ScenarioRun run, int pageSize, CancellationToken cancellationToken)
     {
-        var offline = new OfflineLayer(run.Clients, ConformanceLayers.Replica, new OfflineSettings { PageSize = pageSize });
+        using var offline = new OfflineLayer(run.Clients, PublishedLayer.Replica, new OfflineSettings { PageSize = pageSize });
         await offline.DownloadAsync(cancellationToken).ConfigureAwait(false);
         return offline.Local.Ids.ToArray();
     }

@@ -109,8 +109,10 @@ source of the manifest or an unsent edit has no matching client, or more than on
 Every source in a manifest needs its own `SourceId`.
 
 Edits carry an idempotency key whenever the edit client implements
-`IHonuaIdempotentFeatureEditClient`, as the gRPC client does. Set
-`RequireIdempotentEdits` to refuse clients that do not.
+`IHonuaIdempotentFeatureEditClient`, as the gRPC and GeoServices REST clients do.
+The key stays the same for every retry of an edit, so the server applies the edit
+once even when its reply was lost. Set `RequireIdempotentEdits` to refuse clients
+that send no key.
 
 ### Complete push, safe pull
 
@@ -167,15 +169,63 @@ wait ends when the earlier edit is uploaded, rejected or resolved.
   including claimed edits, edits held for retry and unresolved conflicts. This
   call does not claim anything.
 - Replace the local identifier of an added feature with the one in the edit
-  response, in the feature store and in every later edit, in `MarkUploadedAsync`.
-  The engine does the same for the later edits it has already claimed. It does not
-  change attributes, so keep local identifiers out of `Attributes`.
+  response, in the feature store and in every later edit with its `BaseFeatures`, in
+  `MarkUploadedAsync`. When a pull has already stored the feature under that
+  identifier, replace that copy with the local one, or delete it when the local one is
+  deleted. The engine updates the identifiers in the later edits that it has already
+  claimed. It does not change attributes, so keep local identifiers out of `Attributes`.
 - Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
   unchanged in `MarkPendingAsync`.
 - Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host
   resolves it: `MarkPendingAsync` sends the edit again, `MarkSucceededAsync` or
   `MarkFailedAsync` drops it. Clearing the copy in `IOfflineConflictStore` does not
   release the edits that wait behind it.
+
+### Changes on the server
+
+Put the feature as it was before the edit into
+`OfflineChangeJournalEntry.BaseFeatures` when you queue an update or a delete:
+
+```csharp
+await journal.EnqueueAsync(new OfflineChangeJournalEntry
+{
+    OperationId = Guid.NewGuid().ToString(),
+    PackageId = packageId,
+    SourceId = "parks",
+    Source = source.ToFeatureSource(),
+    OperationKind = OfflineEditOperationKind.Update,
+    Feature = new FeatureEditFeature { ObjectId = 42, Attributes = editedFields },
+    BaseFeatures = [storedPark],
+});
+```
+
+When the feature has earlier unsent edits, add their `BaseFeatures` as well. One of
+those edits can be rejected, so the server may still have any of these versions.
+
+Before the engine sends the edit, it reads the feature from the server and compares
+it with these versions:
+
+- An update conflicts when an attribute or geometry that it changes has another
+  value on the server than in every version, and not yet the edited value. Changes
+  to other attributes stay, because an update sends only its own attributes.
+- A delete conflicts when any attribute, or the geometry, has a value that no
+  version has.
+- An attribute that no version contains cannot be compared, and neither can the
+  geometry in a delete when no version has one. Store the complete feature.
+- A feature that is gone from the server does not conflict. The server's answer to
+  the edit decides.
+
+`ManualReview` records the conflict with the current feature in
+`OfflineConflictEnvelope.ServerFeature` and sends nothing. To keep the local edit,
+add that `ServerFeature` to the `BaseFeatures` of the journal entry and return it to
+pending. To drop it, call `MarkSucceededAsync`. `ServerWins` drops the edit, and the
+next pull stores the server's values. `ClientWins` sends the edit without this check.
+
+An edit without a base is sent unchecked and the engine logs a warning. The check and
+the write are two requests, and GeoServices REST, OGC API Features and WFS edits carry
+no version, so a change made between those requests is overwritten. When you delete a
+feature that has an earlier unsent edit, a value that the server calculates, such as
+the time of the last edit, makes the delete conflict. Leave such fields out of the base.
 
 ### Failures
 
@@ -185,11 +235,13 @@ never by message text:
 | Failure | Edit | Pull source |
 |---|---|---|
 | Transport error, timeout, throttling, unavailable server, locked feature, expired sign-in or an unclassified failure that is not a client error | Held for retry, up to `MaxAttempts` | Reported as retryable |
-| Conflict (409, 412, or feature edit code 1004) | Follows `ConflictStrategy` | Reported as not retryable |
+| Conflict (409, 412, feature edit code 1004, or a change found on the server) | Follows `ConflictStrategy` | Reported as not retryable |
 | Any other rejection, such as 400, 403 or 404 | Marked failed | Reported as not retryable |
 
-When a success response cannot be read, an add without an idempotency key goes to
-review because the server may already have stored it.
+An add without an idempotency key goes to review when the server may already have
+stored it: the reply was lost, timed out or could not be read, the caller canceled
+while the add was on its way, or the server answered 408, 500, 502 or 504. It stays
+queued when the connection was never made or the server refused the request.
 
 One rejected edit or failed source does not stop the others. When the caller
 cancels, the engine returns claimed edits to pending and throws
@@ -224,6 +276,10 @@ have already sent the insert.
 If a provider rejects a forced write under `ClientWins` with
 `NotSupportedException`, the engine records the original conflict and
 continues with the remaining changes.
+
+When the reply to an add is lost, the server can already have the feature. Until the
+next push gets the receipt, a pull stores that feature under its server identifier
+next to the local one.
 
 ## GeoServices Replica Sync (`ReplicaSyncClient`)
 

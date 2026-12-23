@@ -97,11 +97,16 @@ CONFORMANCE_IMAGE=image.binpb conformance/.fixtures/run.sh
 
 `tests/Honua.Sdk.SharedScenarios.Tests` runs the scenarios that every Honua SDK shares. The scenario list, the
 seeded data, the answer key and the checker live in honua-server under `tests/sdk-conformance/`.
-`.github/workflows/sdk-conformance.yml` pins them by commit.
+`.github/workflows/sdk-conformance.yml` pins them by commit. A pull request runs the tier `pr`, `nightly.yml` runs the
+tier `nightly`, and a release candidate runs the tier `candidate` on the published packages: see `docs/release.md`.
 
 The runner reads the list, runs every combination that applies to this SDK, and writes what a caller observed. The
 suite's checker decides from those observations what passes. A scenario that throws is recorded as failed with its
 message, and the run continues. One combination is one entry in the results file.
+
+The offline scenarios keep rows and queued edits in files and open them again for every synchronization, as an
+application does after a restart. They use a clock that only the scenario moves. A scenario that needs something the
+SDK does not offer fails with that reason, and a scenario without a runner fails the test.
 
 To run it locally, start the environment from a honua-server checkout at the pinned commit:
 
@@ -118,6 +123,25 @@ dotnet test tests/Honua.Sdk.SharedScenarios.Tests --configuration Release
 ```
 
 Without `SDK_CONFORMANCE_ENVIRONMENT` the test is skipped.
+
+## Live read, write and sync tests
+
+The tests in the `Live` folder of the same project use the same environment and assert their result themselves. The
+`Live Reads, Writes and Offline Sync` job runs them on every pull request:
+
+- Reads: count, id list, every page and an offline pull of the 50,250-feature layer over gRPC, GeoServices REST, OGC
+  API Features and WFS, compared with the answer key of the suite.
+- Writes: each test imports and publishes its own layer, edits it over one protocol, reads it back over another and
+  deletes the layer. An edit that a protocol cannot do must raise `NotSupportedException`.
+- Offline sync: generated histories of edits and faults, run by the offline engine against the server.
+  `tests/Honua.Sdk.Offline.Tests` plays 10,000 of them in memory, and `nightly.yml` one million. Set `HONUA_OFFLINE_HISTORIES` to play more and
+  `HONUA_OFFLINE_HISTORY_SEED` to start at another seed. A failure prints the smallest history that still fails.
+
+```bash
+dotnet test tests/Honua.Sdk.SharedScenarios.Tests --configuration Release --filter Category=Live
+```
+
+`SDK_CONFORMANCE_REQUIRED=true` makes them fail instead of skip when there is no environment.
 
 ## Bumping the pins
 
