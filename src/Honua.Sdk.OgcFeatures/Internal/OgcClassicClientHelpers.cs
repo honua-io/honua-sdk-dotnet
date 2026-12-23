@@ -32,6 +32,10 @@ internal static class OgcClassicClientHelpers
         return trimmed[0] == '/' ? trimmed : "/" + trimmed;
     }
 
+    // A relative URL that starts with two slashes names another host, so the path starts with one.
+    internal static string PathOf(Uri? baseAddress)
+        => baseAddress?.AbsolutePath.Trim('/') is { Length: > 0 } path ? $"/{path}" : string.Empty;
+
     internal static void AddQueryParamIfValue(List<string> parts, string rawKey, string? value)
     {
         if (!string.IsNullOrWhiteSpace(value))

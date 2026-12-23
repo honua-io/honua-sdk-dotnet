@@ -10,6 +10,7 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
@@ -320,5 +321,6 @@ public sealed partial class HonuaWfsClient :
             : null;
     }
 
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
+    private Uri CreateRequestUri(string rootRelativeUrl)
+        => new(OgcClassicClientHelpers.PathOf(_httpClient.BaseAddress) + rootRelativeUrl, UriKind.Relative);
 }

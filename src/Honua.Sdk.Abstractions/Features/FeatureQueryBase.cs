@@ -11,10 +11,10 @@ public abstract record FeatureQueryBase
     /// <summary>Filter language. Provider default uses the wrapped client's native default.</summary>
     public FeatureFilterLanguage FilterLanguage { get; init; } = FeatureFilterLanguage.ProviderDefault;
 
-    /// <summary>Feature identifiers for providers with string IDs.</summary>
+    /// <summary>Feature identifiers for providers with string IDs. An empty list selects no rows.</summary>
     public IReadOnlyList<string>? FeatureIds { get; init; }
 
-    /// <summary>Numeric feature identifiers to filter by.</summary>
+    /// <summary>Numeric feature identifiers to filter by. An empty list selects no rows.</summary>
     public IReadOnlyList<long>? Ids { get; init; }
 
     /// <summary>Fields/properties to include in the response.</summary>

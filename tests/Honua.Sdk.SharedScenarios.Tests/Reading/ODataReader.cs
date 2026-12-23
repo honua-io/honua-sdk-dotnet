@@ -145,7 +145,7 @@ internal sealed class ODataReader(ClientSet clients) : LayerReader
     private static FeatureQueryResult ToResult(ODataEntityPage page) => new()
     {
         Features = page.Entities.Select(ToRecord).ToArray(),
-        HasMoreResults = page.NextLink is not null
+        HasMoreResults = page.HasMoreResults
     };
 
     private static FeatureRecord ToRecord(JsonElement entity) => new()
