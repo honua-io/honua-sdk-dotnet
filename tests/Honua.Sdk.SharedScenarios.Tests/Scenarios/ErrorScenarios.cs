@@ -39,18 +39,26 @@ internal static class ErrorScenarios
                 var result = await reader.CollectAsync(layer, new SourceQuery { Where = where }, cancellationToken).ConfigureAwait(false);
                 rowCount = result.Features.Count;
             }).ConfigureAwait(false);
+            var readTexts = responses.TakeTexts();
             var download = await DownloadAsync(() => reader.DownloadAsync(layer, where, cancellationToken), cancellationToken)
                 .ConfigureAwait(false);
-            var errors = download.HasDownload ? new[] { read, download.Error } : [read];
-            var texts = failure == "success-status-with-error-body" ? [PlantedMessage]
-                : run.Case.Transport == "grpc" ? [await GrpcMessageAsync(run, layer, where, cancellationToken).ConfigureAwait(false)]
-                : responses.LastTexts;
-            run.Observations["typedError"] = errors.All(error => error is HonuaException);
-            run.Observations["serverMessageIncluded"] = texts.Count > 0
-                && errors.All(error => texts.All(text => error?.ToString().Contains(text, StringComparison.Ordinal) ?? false));
+            if (run.Case.Transport == "grpc")
+            {
+                readTexts = failure == "success-status-with-error-body"
+                    ? [PlantedMessage]
+                    : [await GrpcMessageAsync(run, layer, where, cancellationToken).ConfigureAwait(false)];
+            }
+
+            run.Observations["typedError"] = read is HonuaException && (!download.HasDownload || download.Error is HonuaException);
+            run.Observations["serverMessageIncluded"] = Includes(read, readTexts)
+                && (!download.HasDownload || Includes(download.Error, responses.TakeTexts()));
             run.Observations["rowCount"] = rowCount;
             run.Observations["fileCount"] = download.FileCount;
         });
+
+    private static bool Includes(Exception? error, IReadOnlyList<string> texts)
+        => error is not null && texts.Count > 0
+            && texts.All(text => error.ToString().Contains(text, StringComparison.Ordinal));
 
     private static Task ArmErrorBodyAsync(ScenarioRun run, CancellationToken cancellationToken)
     {
@@ -98,7 +106,7 @@ internal static class ErrorScenarios
         var request = new WireQuery { ServiceId = ConformanceLayers.Service, LayerId = layer, Where = where ?? "" };
         var headers = run.Case.Text("failure") == "bad-token"
             ? new Metadata { { "authorization", $"Bearer {InvalidToken}" } }
-            : [];
+            : new Metadata { { "x-api-key", run.Environment.ApiKey } };
         try
         {
             await client.QueryFeaturesAsync(request, headers, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -116,7 +124,15 @@ internal sealed class ErrorResponseRecorder
 {
     private static readonly string[] RequestIdentity = ["CorrelationId:", "Timestamp:"];
 
-    public IReadOnlyList<string> LastTexts { get; private set; } = [];
+    private string[] _lastTexts = [];
+
+    /// <summary>Returns the sentences since the last call.</summary>
+    public IReadOnlyList<string> TakeTexts()
+    {
+        var texts = _lastTexts;
+        _lastTexts = [];
+        return texts;
+    }
 
     public HttpMessageHandler CreateHandler() => new Handler(this) { InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false } };
 
@@ -129,12 +145,12 @@ internal sealed class ErrorResponseRecorder
             var error = root.TryGetProperty("error", out var nested) && nested.ValueKind == JsonValueKind.Object ? nested : root;
             if (new[] { "message", "detail" }.Any(name => error.TryGetProperty(name, out _)))
             {
-                LastTexts = Texts(error);
+                _lastTexts = Texts(error);
             }
         }
         catch (JsonException)
         {
-            LastTexts = [body.Trim()];
+            _lastTexts = [body.Trim()];
         }
     }
 

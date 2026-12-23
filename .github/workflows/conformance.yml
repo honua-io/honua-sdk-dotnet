@@ -248,6 +248,7 @@ jobs:
       # 4. Start the server once. Both live suites below share it.
       - name: Start honua-server
         id: start-server
+        if: steps.resolve-pins.outcome == 'success'
         continue-on-error: ${{ github.event_name == 'schedule' }}
         uses: ./.github/actions/start-honua-server
         with:

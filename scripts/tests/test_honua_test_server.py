@@ -76,6 +76,19 @@ class FakeHost:
         return self.ready
 
 
+class ReadinessTests(unittest.TestCase):
+    def test_only_an_ok_answer_from_the_ready_check_counts(self):
+        for status, expected in ((200, True), (204, False), (503, False)):
+            with self.subTest(status), mock.patch.object(MODULE.urllib.request, "urlopen") as urlopen:
+                urlopen.return_value.__enter__.return_value.status = status
+                self.assertEqual(expected, MODULE.answers_ready("http://localhost:8080"))
+                self.assertEqual("http://localhost:8080/healthz/ready", urlopen.call_args.args[0])
+
+    def test_a_refused_connection_is_not_ready(self):
+        with mock.patch.object(MODULE.urllib.request, "urlopen", side_effect=ConnectionRefusedError):
+            self.assertFalse(MODULE.answers_ready("http://localhost:8080"))
+
+
 class StartTests(unittest.TestCase):
     def start(self, host: FakeHost, **overrides):
         directory = tempfile.TemporaryDirectory()

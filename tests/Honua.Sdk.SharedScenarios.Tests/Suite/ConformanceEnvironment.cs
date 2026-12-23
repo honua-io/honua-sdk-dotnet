@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Honua.Sdk.SharedScenarios.Tests.Suite;
 
 /// <summary>The addresses, answer key and data command of a running conformance environment.</summary>
-internal sealed class ConformanceEnvironment
+internal sealed class ConformanceEnvironment : IDisposable
 {
     public const string PathVariable = "SDK_CONFORMANCE_ENVIRONMENT";
 
@@ -54,16 +54,26 @@ internal sealed class ConformanceEnvironment
 
     public Task EditOnServerAsync(CancellationToken cancellationToken) => ChangeDataAsync("server-edit", cancellationToken);
 
+    public void Dispose() => Truth.Dispose();
+
     private async Task ChangeDataAsync(string change, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(Text("dataCommand"), [change]) { RedirectStandardError = true };
         using var process = Process.Start(start)
             ?? throw new InvalidOperationException("The data command did not start.");
-        var errors = await process.StandardError.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        if (process.ExitCode != 0)
+        try
         {
-            throw new InvalidOperationException($"The data command '{change}' failed: {errors}");
+            var errors = await process.StandardError.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException($"The data command '{change}' failed: {errors}");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw;
         }
     }
 

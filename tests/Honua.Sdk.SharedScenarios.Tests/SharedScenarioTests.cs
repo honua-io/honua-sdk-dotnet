@@ -17,7 +17,7 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
     [ConformanceEnvironmentFact]
     public async Task EveryScenario_IsRunAndRecorded()
     {
-        var environment = ConformanceEnvironment.Load(Variable(ConformanceEnvironment.PathVariable));
+        using var environment = ConformanceEnvironment.Load(Variable(ConformanceEnvironment.PathVariable));
         var catalog = ScenarioCatalog.Load(environment.ScenariosPath);
         var cases = catalog.CasesFor(environment.Tier);
         var results = new List<ScenarioResult>(cases.Count);
@@ -45,8 +45,12 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
                 await environment.ResetDataAsync(timeout.Token);
             }
         });
-        await run.StepAsync("scenario", () => ScenarioIndex.Find(scenarioCase.Scenario)(run, timeout.Token));
-        await environment.Traffic.ClearFaultsAsync(CancellationToken.None);
+        if (run.Problems.Count == 0)
+        {
+            await run.StepAsync("scenario", () => ScenarioIndex.Find(scenarioCase.Scenario)(run, timeout.Token));
+        }
+
+        await run.StepAsync("clear faults", () => environment.Traffic.ClearFaultsAsync(CancellationToken.None));
         return ScenarioResult.From(run, elapsed);
     }
 

@@ -89,11 +89,14 @@ def pull(selection: ServerSelection) -> ServerSelection:
     """Pull the image and resolve its digest reference and, when not given, its source commit."""
     docker("pull", "--quiet", selection.image)
     details = json.loads(docker("image", "inspect", selection.image))[0]
-    seed_ref = selection.seed_ref or details["Config"]["Labels"].get("org.opencontainers.image.revision", "")
+    labels = details["Config"].get("Labels") or {}
+    seed_ref = selection.seed_ref or labels.get("org.opencontainers.image.revision", "")
     if COMMIT.fullmatch(seed_ref) is None:
         raise StartError(f"the seed ref must be a full commit, not '{seed_ref}'")
-    image = selection.image if "@" in selection.image else details["RepoDigests"][0]
-    return ServerSelection(image, seed_ref, selection.fixture_revision)
+    digests = [selection.image] if "@" in selection.image else details.get("RepoDigests")
+    if not digests:
+        raise StartError(f"{selection.image} has no registry digest")
+    return ServerSelection(digests[0], seed_ref, selection.fixture_revision)
 
 
 def fetch_source(seed_ref: str, path: str, destination: Path) -> bytes:
@@ -254,7 +257,7 @@ def start(args: argparse.Namespace) -> None:
     configuration = server_configuration(endpoints, args.licensing_mode, overlay_values(source, "--server-env"))
     api_key = configuration["HONUA_ADMIN_PASSWORD"]
     if os.environ.get("GITHUB_ACTIONS") == "true":
-        print(f"::add-mask::{api_key}")
+        print(f"::add-mask::{api_key}", flush=True)
 
     docker("network", "create", NETWORK)
     start_database(source)

@@ -10,8 +10,8 @@ from pathlib import Path
 
 def executed_tests(results: Path) -> int:
     counters = ElementTree.parse(results).find(".//{*}ResultSummary/{*}Counters")
-    if counters is None:
-        raise ValueError(f"{results} has no test counters")
+    if counters is None or "executed" not in counters.attrib:
+        raise ValueError(f"{results} has no count of executed tests")
     return int(counters.attrib["executed"])
 
 
