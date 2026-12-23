@@ -193,7 +193,10 @@ review because the server may already have stored it.
 
 One rejected edit or failed source does not stop the others. When the caller
 cancels, the engine returns claimed edits to pending and throws
-`OperationCanceledException`, also over gRPC.
+`OperationCanceledException`, also over gRPC. When the journal cannot release one
+of those claims, the engine logs the error with event ID 1029 and releases the
+others. The caller sees the cancellation or error that ended the push, or the
+journal error when nothing else went wrong.
 
 ### Edit receipts
 

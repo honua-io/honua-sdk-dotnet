@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -36,12 +38,16 @@ public sealed partial class OfflineSyncEngine
             }
             while (mayHaveMore);
         }
-        finally
+        catch
         {
-            await ReleaseClaimsAsync(run.OpenClaims).ConfigureAwait(false);
+            // The error that ended the push says more than a claim that could not be released afterwards.
+            await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false);
+            throw;
         }
 
+        var releaseFailure = await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
+        releaseFailure?.Throw();
         var remaining = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
         return run.ToResult(packageId, remaining.Count);
     }
@@ -349,12 +355,27 @@ public sealed partial class OfflineSyncEngine
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task ReleaseClaimsAsync(IEnumerable<string> operationIds)
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A journal can fail in any way, and the remaining claims must still be released.")]
+    private async Task<ExceptionDispatchInfo?> TryReleaseClaimsAsync(string packageId, IEnumerable<string> operationIds)
     {
+        ExceptionDispatchInfo? firstFailure = null;
         foreach (var operationId in operationIds)
         {
-            await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogPushClaimNotReleased(_logger, ex, packageId, operationId);
+                firstFailure ??= ExceptionDispatchInfo.Capture(ex);
+            }
         }
+
+        return firstFailure;
     }
 
     private sealed record EditUpload(
