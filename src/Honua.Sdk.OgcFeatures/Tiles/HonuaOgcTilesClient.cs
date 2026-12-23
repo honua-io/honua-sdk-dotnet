@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Text.Json;
@@ -31,6 +32,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
     }
 
     /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
     public HonuaOgcTilesClient(HttpClient httpClient, IOptions<HonuaOgcFeaturesClientOptions> options)
     {
         ArgumentNullException.ThrowIfNull(httpClient);

@@ -225,7 +225,8 @@ public sealed partial class HonuaFeatureServerClient :
         await GeoServicesBinaryResponse
             .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var stream = await BoundedHttpContentReader
+            .ReadSuccessStreamAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

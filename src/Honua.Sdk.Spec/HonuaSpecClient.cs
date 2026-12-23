@@ -24,6 +24,7 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
     private const string SpecPrefix = "/v1/spec";
     private const string ApplyTokenHeader = "X-Spec-Apply-Token";
     private const string ContentHashHeader = "X-Spec-Content-Hash";
+    private const string DataField = "data:";
 
     private readonly HonuaRestTransport _rest;
     private readonly HonuaSpecClientOptions _options;
@@ -137,12 +138,13 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
         try
         {
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using var text = new StreamReader(stream, Encoding.UTF8);
-            var reader = new BoundedLineReader(text, () => EventTooLong(response));
+            var reader = new BoundedLineReader(stream, () => EventTooLong(response));
+            var fieldLength = DataField.Length + " ".Length;
+            var longestLine = Math.Min(_options.MaxEventLength, long.MaxValue - fieldLength) + fieldLength;
             var data = new StringBuilder();
             var finished = false;
 
-            while (await reader.ReadLineAsync(_options.MaxEventLength, cancellationToken).ConfigureAwait(false) is { } line)
+            while (await reader.ReadLineAsync(longestLine, cancellationToken).ConfigureAwait(false) is { } line)
             {
                 if (line.Length == 0)
                 {
@@ -158,10 +160,10 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
                     continue;
                 }
 
-                if (line.StartsWith("data:", StringComparison.Ordinal))
+                if (line.StartsWith(DataField, StringComparison.Ordinal))
                 {
                     var separator = data.Length > 0 ? "\n" : string.Empty;
-                    var payload = line.AsMemory("data:".Length).TrimStart();
+                    var payload = line.AsMemory(DataField.Length).TrimStart();
                     if ((long)data.Length + separator.Length + payload.Length > _options.MaxEventLength)
                     {
                         throw EventTooLong(response);

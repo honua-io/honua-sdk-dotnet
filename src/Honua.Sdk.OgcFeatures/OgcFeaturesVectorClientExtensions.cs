@@ -43,7 +43,8 @@ public static class OgcFeaturesVectorClientExtensions
         // of a generic HttpRequestException that would escape a catch(HonuaException) handler.
         await HonuaOgcFeaturesClient.EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var stream = await BoundedHttpContentReader
+            .ReadSuccessStreamAsync(response, BoundedHttpContentReader.DefaultMaxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(
             stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query), cancellationToken).ConfigureAwait(false);
     }

@@ -49,9 +49,17 @@ internal static class BoundedHttpContentReader
         long maxBytes,
         CancellationToken cancellationToken)
     {
+        using var buffer = await ReadSuccessStreamAsync(response, maxBytes, cancellationToken).ConfigureAwait(false);
+        return buffer.ToArray();
+    }
+
+    public static async Task<MemoryStream> ReadSuccessStreamAsync(
+        HttpResponseMessage response,
+        long maxBytes,
+        CancellationToken cancellationToken)
+    {
         var read = await TryReadBytesAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
-        using var buffer = read.Buffer;
-        return buffer?.ToArray() ?? throw TooLarge(response, read.DeclaredContentLength, maxBytes);
+        return read.Buffer ?? throw TooLarge(response, read.DeclaredContentLength, maxBytes);
     }
 
     public static HonuaHttpException TooLarge(HttpResponseMessage response, long? declared, long maxBytes)

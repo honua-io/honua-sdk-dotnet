@@ -7,6 +7,9 @@ using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Cog;
 using Honua.Sdk.Cog.Extensions;
+using Honua.Sdk.Geometry.Vector;
+using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.ImageServer;
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Extensions;
@@ -39,7 +42,18 @@ public sealed class ResponseSizeTests
         ["VectorTile"] = async host => (await host.Client<HonuaOgcTilesClient>().GetTileAsync("parcels", "WebMercatorQuad", 0, 0, 0)).Content.Length,
     };
 
+    private static readonly Dictionary<string, Func<RestClientHost, Task>> FeaturePages = new()
+    {
+        ["OgcFeatures"] = host => host.Client<HonuaOgcFeaturesClient>().GetItemsVectorAsync("parcels"),
+        ["WfsFeatures"] = host => host.Client<HonuaWfsClient>().GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "parcels" }),
+        ["WfsVector"] = host => host.Client<HonuaWfsClient>().GetFeaturesVectorAsync(new GetFeaturesRequest { TypeNames = "parcels" }),
+        ["FeatureServer"] = host => host.Client<HonuaFeatureServerClient>().QueryVectorAsync(
+            "parcels", 0, new FeatureServerQueryParams(), VectorPayloadFormat.FlatGeobuf),
+    };
+
     public static TheoryData<string> DownloadNames => [.. Downloads.Keys];
+
+    public static TheoryData<string> FeaturePageNames => [.. FeaturePages.Keys];
 
     [Theory]
     [MemberData(nameof(DownloadNames))]
@@ -48,6 +62,46 @@ public sealed class ResponseSizeTests
         using var host = new RestClientHost(Download(() => Declaring(DefaultLimit + 1)));
 
         AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => Downloads[download](host)));
+    }
+
+    [Theory]
+    [MemberData(nameof(FeaturePageNames))]
+    public async Task FeaturePageOverTheDefaultLimit_IsRefused(string page)
+    {
+        var mediaType = page == "FeatureServer" ? "application/octet-stream" : "application/geo+json";
+        using var host = new RestClientHost((_, _) => Task.FromResult(Filled(mediaType, " ", padding: ' ')));
+
+        AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => FeaturePages[page](host)));
+    }
+
+    [Fact]
+    public void TilesClient_CanBeRegisteredByTheApplication()
+    {
+        var services = new ServiceCollection();
+        services.AddHttpClient<HonuaOgcTilesClient>();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.NotNull(provider.GetRequiredService<HonuaOgcTilesClient>());
+    }
+
+    [Theory]
+    [InlineData(1024)]
+    [InlineData(2048)]
+    [InlineData(4096)]
+    public async Task ApplyEvent_IsDeliveredBeforeTheServerSendsMore(int frameLength)
+    {
+        const string start = """data: {"sequence":1,"kind":"ApplyCompleted","applyToken":"a","timestamp":"2026-04-29T07:00:01Z"}""";
+        var frame = Encoding.UTF8.GetBytes($"{start.PadRight(frameLength - 2)}\n\n");
+        var connection = new Pipe();
+        await connection.Writer.WriteAsync(frame);
+        var body = new StreamContent(connection.Reader.AsStream());
+        body.Headers.ContentType = new("text/event-stream");
+        using var host = new RestClientHost((_, _) => Task.FromResult(new HttpResponseMessage { Content = body }));
+
+        await using var apply = await host.Client<HonuaSpecClient>().ApplyAsync(new() { GrammarVersion = "1", ProcessFamilyVersion = "1" });
+        await using var events = apply.Events.GetAsyncEnumerator();
+
+        Assert.True(await events.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
     [Fact]
@@ -142,8 +196,8 @@ public sealed class ResponseSizeTests
         const string data = """{"sequence":1,"kind":"ApplyCompleted","applyToken":"a","timestamp":"2026-04-29T07:00:01Z"}""";
         var stream = Encoding.UTF8.GetBytes($": a comment\n\ndata: {data}\n\n");
         ServerReply reply = (_, _) => Task.FromResult(Reply("text/event-stream", [stream]));
-        using var lowered = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data.Length) });
-        using var raised = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data.Length + "data: ".Length) });
+        using var lowered = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data.Length - 1) });
+        using var raised = new RestClientHost(reply, new() { Configure = options => SetLimits(options, data.Length) });
 
         AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => ReadEventsAsync(lowered)));
         Assert.Single(await ReadEventsAsync(raised));
@@ -206,10 +260,10 @@ public sealed class ResponseSizeTests
             ? Reply("application/json", ["""{"id":"buffer","version":"1","jobControlOptions":["sync-execute"]}"""u8.ToArray()])
             : download());
 
-    private static HttpResponseMessage Filled(string mediaType, string start)
+    private static HttpResponseMessage Filled(string mediaType, string start, char padding = 'x')
     {
-        var bytes = new byte[DefaultLimit + 1];
-        bytes.AsSpan().Fill((byte)'x');
+        var bytes = new byte[start.Length + DefaultLimit + 1];
+        bytes.AsSpan().Fill((byte)padding);
         Encoding.ASCII.GetBytes(start).CopyTo(bytes, 0);
         var content = new StreamContent(new MemoryStream(bytes));
         content.Headers.ContentType = new(mediaType);

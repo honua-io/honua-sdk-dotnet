@@ -5,10 +5,15 @@ using System.Text;
 
 namespace Honua.Sdk.Spec;
 
-// Splits lines as TextReader.ReadLine does, but stops at a length limit instead of buffering a line of any size.
-internal sealed class BoundedLineReader(TextReader reader, Func<Exception> lineTooLong)
+// Splits UTF-8 text into lines as StreamReader.ReadLine does, but stops at a length limit instead of buffering a line of any size.
+// StreamReader.ReadAsync can wait for more data while it holds text, so this class decodes each read itself.
+internal sealed class BoundedLineReader(Stream stream, Func<Exception> lineTooLong)
 {
-    private readonly char[] _buffer = new char[4096];
+    private const int BufferBytes = 4096;
+    private readonly byte[] _bytes = new byte[BufferBytes];
+    private readonly char[] _text = new char[Encoding.UTF8.GetMaxCharCount(BufferBytes)];
+    private readonly Decoder _decoder = Encoding.UTF8.GetDecoder();
+    private bool _started;
     private ReadOnlyMemory<char> _unread;
     private bool _lastLineEndedWithCarriageReturn;
 
@@ -42,15 +47,9 @@ internal sealed class BoundedLineReader(TextReader reader, Func<Exception> lineT
     {
         while (true)
         {
-            if (_unread.IsEmpty)
+            if (_unread.IsEmpty && !await FillAsync(cancellationToken).ConfigureAwait(false))
             {
-                var read = await reader.ReadAsync(_buffer, cancellationToken).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    return false;
-                }
-
-                _unread = _buffer.AsMemory(0, read);
+                return false;
             }
 
             var skipLineFeed = _lastLineEndedWithCarriageReturn && _unread.Span[0] == '\n';
@@ -61,5 +60,33 @@ internal sealed class BoundedLineReader(TextReader reader, Func<Exception> lineT
                 return true;
             }
         }
+    }
+
+    private async ValueTask<bool> FillAsync(CancellationToken cancellationToken)
+    {
+        while (_unread.IsEmpty)
+        {
+            var read = await stream.ReadAsync(_bytes, cancellationToken).ConfigureAwait(false);
+            _unread = _text.AsMemory(0, _decoder.GetChars(_bytes, 0, read, _text, 0, flush: read == 0));
+            if (_unread.IsEmpty && read == 0)
+            {
+                return false;
+            }
+
+            SkipByteOrderMark();
+        }
+
+        return true;
+    }
+
+    private void SkipByteOrderMark()
+    {
+        if (_started || _unread.IsEmpty)
+        {
+            return;
+        }
+
+        _started = true;
+        _unread = _unread.Span[0] == '\uFEFF' ? _unread[1..] : _unread;
     }
 }

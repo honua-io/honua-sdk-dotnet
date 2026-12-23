@@ -52,12 +52,13 @@ options.Timeout = TimeSpan.FromSeconds(30);      // fail after 30 seconds of sil
 options.TotalTimeout = TimeSpan.FromMinutes(10); // and after 10 minutes in any case
 ```
 
-A client never reads an answer of any size into memory. It fails with the
+A client that reads a whole answer into memory limits its size. It fails with the
 `InvalidResponse` kind and the code `response_too_large` at 64 MiB, unless the
 client documents another limit. Raise the limit of a download with
 `MaxArtifactBytes` and `MaxEventLength` (Spec), `MaxRawResultBytes` (Processes), or
 `MaxTileBytes` (OGC API Tiles, COG). Calls that return a stream have no size limit,
-because your code decides how much to read.
+because your code decides how much to read. For a page of features over the limit,
+use one of them, such as `GetItemsRawAsync`, or ask for smaller pages.
 
 A spec apply stream that ends before its final event throws, because the apply
 may still be running on the server.
