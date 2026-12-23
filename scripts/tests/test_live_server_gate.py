@@ -94,6 +94,31 @@ class SharedServerTests(unittest.TestCase):
         self.assertIn("--deny-self-hosted-runners", verify)
         self.assertLess(staging.index("Verify the pinned image and retain its identity"), staging.index(START_ACTION))
 
+    def test_the_actions_start_and_stop_the_server_and_keep_its_logs(self):
+        actions = {name: (ROOT / f".github/actions/{name}-honua-server/action.yml").read_text(encoding="utf-8")
+                   for name in ("start", "stop")}
+        self.assertIn("python3 scripts/honua_test_server.py start ", actions["start"])
+        self.assertIn("python3 scripts/honua_test_server.py stop --log-dir ", actions["stop"])
+        self.assertIn("uses: actions/upload-artifact@", actions["stop"])
+
+    def test_staging_suite_uses_the_server_it_started(self):
+        staging = (WORKFLOWS / "staging-integration.yml").read_text(encoding="utf-8")
+        target = step(staging, "Point the staging suite at the ephemeral server")
+        for value in ("HONUA_STAGING_BASE_URL=${HONUA_PROTOCOL_EXTERNAL_BASE_URL}",
+                      "HONUA_STAGING_GRPC_BASE_URL=${HONUA_PROTOCOL_GRPC_BASE_URL}",
+                      "HONUA_STAGING_API_KEY=${HONUA_PROTOCOL_API_KEY}",
+                      "HONUA_STAGING_SERVER_COMMIT=${SEED_REF}",
+                      "HONUA_STAGING_SERVER_IMAGE=${SERVER_IMAGE}",
+                      "HONUA_STAGING_SEED_PROFILE=base-schema@${SEED_REF};${FIXTURE_REVISION}"):
+            self.assertIn(f'echo "{value}"', target)
+        self.assertIn("base-schema.sql artifacts/evidence/staging-inputs/base-schema.sql", target.replace('"', ""))
+
+    def test_a_missing_pin_or_server_leaves_the_steps_after_it_out(self):
+        for name, needed in (("Start honua-server", "resolve-pins"), ("Run live conformance", "start-server"),
+                             ("Run protocol integration", "start-server")):
+            with self.subTest(name):
+                self.assertIn(f"if: steps.{needed}.outcome == 'success'\n", step(self.CONFORMANCE, name))
+
     def test_every_live_outcome_decides_the_job(self):
         enforce = step(self.CONFORMANCE, "Enforce conformance outcomes")
         for surface, step_id in (("server-start", "start-server"), ("live", "live"), ("protocols", "protocols")):

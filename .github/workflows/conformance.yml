@@ -267,6 +267,7 @@ jobs:
       #    issue references; any new/untracked drift fails here.
       - name: Run live conformance
         id: live
+        if: steps.start-server.outcome == 'success'
         continue-on-error: true
         env:
           HONUA_PROTOCOL_INTEGRATION: "true"
@@ -282,6 +283,7 @@ jobs:
       #    server exists only for this job.
       - name: Run protocol integration
         id: protocols
+        if: steps.start-server.outcome == 'success'
         continue-on-error: true
         env:
           HONUA_PROTOCOL_INTEGRATION: "true"

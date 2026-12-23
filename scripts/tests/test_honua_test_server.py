@@ -89,6 +89,15 @@ class ReadinessTests(unittest.TestCase):
             self.assertFalse(MODULE.answers_ready("http://localhost:8080"))
 
 
+class PublishedValueTests(unittest.TestCase):
+    def test_a_value_with_a_line_break_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "env"
+            with self.assertRaises(MODULE.StartError):
+                MODULE.append_values(target, {"TYPE": "first\nOTHER=second"})
+            self.assertFalse(target.exists())
+
+
 class StartTests(unittest.TestCase):
     def start(self, host: FakeHost, **overrides):
         directory = tempfile.TemporaryDirectory()

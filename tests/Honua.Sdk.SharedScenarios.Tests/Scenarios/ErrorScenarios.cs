@@ -58,7 +58,7 @@ internal static class ErrorScenarios
 
     private static bool Includes(Exception? error, IReadOnlyList<string> texts)
         => error is not null && texts.Count > 0
-            && texts.All(text => error.ToString().Contains(text, StringComparison.Ordinal));
+            && texts.All(text => text.Length > 0 && error.ToString().Contains(text, StringComparison.Ordinal));
 
     private static Task ArmErrorBodyAsync(ScenarioRun run, CancellationToken cancellationToken)
     {

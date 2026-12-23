@@ -244,6 +244,9 @@ def client_environment(endpoints: Endpoints, source: Path, api_key: str) -> dict
 
 
 def append_values(path: Path | None, values: dict[str, str]) -> None:
+    for name, value in values.items():
+        if any(character in value for character in "\r\n"):
+            raise StartError(f"the value of {name} has more than one line")
     if path is not None:
         with path.open("a", encoding="utf-8") as stream:
             stream.writelines(f"{name}={value}\n" for name, value in values.items())
