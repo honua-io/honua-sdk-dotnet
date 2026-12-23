@@ -122,7 +122,9 @@ On `SourceQuery` and `FeatureQueryRequest`, for every protocol:
 
 An empty `Ids` or `FeatureIds` list selects no rows. Leave both null to read every
 row. The same holds for the native ID lists of the FeatureServer, gRPC and OGC API
-Features clients.
+Features clients. Raw, stream and vector item requests of the OGC API Features
+client throw `ArgumentException` for an empty list, because there is no payload to
+return.
 
 `GetItemsPagesAsync`, `GetFeaturePagesAsync` and the native `QueryPagesAsync`
 also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameters
@@ -156,11 +158,11 @@ For ordered or bounded ID queries, the source API fetches feature pages without
 geometry and reads the server's object ID field. This transfers all attributes,
 even when callers select fewer fields. The source returns only the IDs.
 
-For gRPC feature queries, omit `Limit` to read all matches. A `Limit` of 2,000 or
-more is counted by the client and not sent, because Honua Server rejects a larger
-limit than its maximum record count with `InvalidArgument`. For a server with a
-lower maximum, set `PageSize` as well: a `Limit` larger than `PageSize` is also
-counted by the client.
+For gRPC feature queries, omit `Limit` to read all matches. A `Limit` above 2,000
+is counted by the client and not sent, because Honua Server rejects a limit above
+its maximum record count with `InvalidArgument`. For a server with a lower
+maximum, set `PageSize` to that maximum and read pages: a `Limit` that is not
+below `PageSize` is then also counted by the client.
 
 ## Observability
 

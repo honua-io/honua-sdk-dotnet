@@ -70,6 +70,24 @@ public sealed partial class FeatureServerArrowPagingTests
         Assert.Equal(8, ids.Count);
     }
 
+    [Fact]
+    public async Task QueryArrowBatchesAsync_PagesThatDifferOnlyInTheirDictionary_AreKept()
+    {
+        using var layer = new ArrowLayer(rowCount: 8, pageSize: 4) { EncodesIdsAsDictionary = true };
+        using var http = new HttpClient(layer, disposeHandler: false) { BaseAddress = new Uri("https://example.test") };
+        var rowCount = 0;
+
+        await foreach (var batch in new HonuaFeatureServerClient(http).QueryArrowBatchesAsync("parcels", 0))
+        {
+            using (batch)
+            {
+                rowCount += batch.Length;
+            }
+        }
+
+        Assert.Equal(8, rowCount);
+    }
+
     private static IEnumerable<long> Ids(int first, int count) => Enumerable.Range(first, count).Select(id => (long)id);
 
     private static async Task<List<long>> ReadIdsAsync(ArrowLayer layer, FeatureServerQueryParams? query = null)
@@ -97,6 +115,8 @@ public sealed partial class FeatureServerArrowPagingTests
 
         public bool HasEqualRows { get; init; }
 
+        public bool EncodesIdsAsDictionary { get; init; }
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -107,7 +127,8 @@ public sealed partial class FeatureServerArrowPagingTests
             var first = IgnoresOffset ? 0 : offset;
             var count = Math.Clamp(rowCount - first, 0, Math.Min(pageSize, Read(CountPattern(), query) ?? pageSize));
             var ids = HasEqualRows ? Enumerable.Repeat(1L, count) : Ids(first, count);
-            var content = new ByteArrayContent(await WriteAsync(ids.ToArray()));
+            var payload = EncodesIdsAsDictionary ? await WriteDictionaryAsync(ids.ToArray()) : await WriteAsync(ids.ToArray());
+            var content = new ByteArrayContent(payload);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.apache.arrow.stream");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         }
@@ -125,6 +146,23 @@ public sealed partial class FeatureServerArrowPagingTests
                     await writer.WriteRecordBatchAsync(batch);
                 }
 
+                await writer.WriteEndAsync();
+            }
+
+            return output.ToArray();
+        }
+
+        private static async Task<byte[]> WriteDictionaryAsync(long[] ids)
+        {
+            var type = new DictionaryType(Int32Type.Default, Int64Type.Default, ordered: false);
+            var schema = new Schema.Builder().Field(new Field("objectid", type, nullable: false)).Build();
+            var indices = new Int32Array.Builder().AppendRange(Enumerable.Range(0, ids.Length)).Build();
+            using var batch = new RecordBatch(
+                schema, [new DictionaryArray(type, indices, new Int64Array.Builder().AppendRange(ids).Build())], ids.Length);
+            using var output = new MemoryStream();
+            using (var writer = new ArrowStreamWriter(output, schema, leaveOpen: true))
+            {
+                await writer.WriteRecordBatchAsync(batch);
                 await writer.WriteEndAsync();
             }
 

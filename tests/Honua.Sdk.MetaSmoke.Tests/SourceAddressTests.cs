@@ -22,7 +22,9 @@ public sealed class SourceAddressTests
     [InlineData(FeatureProtocolIds.GeoServicesFeatureService, "http://honua.test/gis/" + Layer)]
     [InlineData(FeatureProtocolIds.OgcFeatures, "https://other.test/gis/" + Collection)]
     [InlineData(FeatureProtocolIds.OgcFeatures, "https://honua.test/" + Collection)]
+    [InlineData(FeatureProtocolIds.OgcFeatures, "//other.test/gis/" + Collection)]
     [InlineData(FeatureProtocolIds.Wfs, "https://other.test/gis/wfs")]
+    [InlineData(FeatureProtocolIds.Wfs, "https://honua.test/gis/wfs-archive")]
     [InlineData(FeatureProtocolIds.Grpc, "https://other.test/gis")]
     public void FromDescriptor_AddressOfAnotherServer_Throws(string protocol, string address)
     {
@@ -39,6 +41,7 @@ public sealed class SourceAddressTests
     [InlineData(FeatureProtocolIds.GeoServicesFeatureService, "/" + Layer)]
     [InlineData(FeatureProtocolIds.GeoServicesFeatureService, null)]
     [InlineData(FeatureProtocolIds.OgcFeatures, "https://honua.test/gis/" + Collection)]
+    [InlineData(FeatureProtocolIds.OgcFeatures, "//honua.test/gis/" + Collection)]
     [InlineData(FeatureProtocolIds.Wfs, "https://honua.test/gis/wfs?SERVICE=WFS")]
     [InlineData(FeatureProtocolIds.Grpc, "https://honua.test/gis")]
     public void FromDescriptor_AddressOfTheConfiguredServer_Opens(string protocol, string? address)

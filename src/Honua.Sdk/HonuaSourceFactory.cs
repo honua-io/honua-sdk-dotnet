@@ -18,7 +18,7 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
         [FeatureProtocolIds.Grpc] = (nameof(IHonuaGrpcClient), string.Empty),
         [FeatureProtocolIds.GeoServicesFeatureService] = (nameof(IHonuaFeatureServerClient), "rest/services/"),
         [FeatureProtocolIds.OgcFeatures] = (nameof(IHonuaOgcFeaturesClient), "ogc/features/"),
-        [FeatureProtocolIds.Wfs] = (nameof(IHonuaWfsClient), "wfs"),
+        [FeatureProtocolIds.Wfs] = (nameof(IHonuaWfsClient), "wfs/"),
     };
 
     private readonly IServiceProvider _serviceProvider =
@@ -70,10 +70,9 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
 
     private void EnsureServedByConfiguredAddress(SourceDescriptor descriptor)
     {
-        if (!Uri.TryCreate(descriptor.Locator.Url, UriKind.Absolute, out var sourceUrl)
-            || (sourceUrl.Scheme != Uri.UriSchemeHttp && sourceUrl.Scheme != Uri.UriSchemeHttps)
-            || !Endpoints.TryGetValue(descriptor.CanonicalProtocol, out var endpoint)
-            || ConfiguredAddress(endpoint.ClientKey) is not { } configuredAddress)
+        if (!Endpoints.TryGetValue(descriptor.CanonicalProtocol, out var endpoint)
+            || ConfiguredAddress(endpoint.ClientKey) is not { } configuredAddress
+            || AbsoluteUrl(descriptor.Locator.Url, configuredAddress.Scheme) is not { } sourceUrl)
         {
             return;
         }
@@ -85,6 +84,15 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
                 $"Source '{descriptor.Id}' is at '{sourceUrl.GetLeftPart(UriPartial.Path)}', but the {descriptor.CanonicalProtocol} client " +
                 $"is configured for '{root}'. Configure a client with the base address of that server to open the source.");
         }
+    }
+
+    private static Uri? AbsoluteUrl(string? url, string defaultScheme)
+    {
+        var withScheme = url?.StartsWith("//", StringComparison.Ordinal) is true ? $"{defaultScheme}:{url}" : url;
+        return Uri.TryCreate(withScheme, UriKind.Absolute, out var absolute)
+            && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)
+                ? absolute
+                : null;
     }
 
     private static bool IsUnder(string endpointUrl, Uri sourceUrl)

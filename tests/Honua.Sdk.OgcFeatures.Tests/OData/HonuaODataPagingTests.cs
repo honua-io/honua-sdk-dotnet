@@ -95,6 +95,31 @@ public sealed partial class HonuaODataPagingTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => ReadAsync(handler));
     }
 
+    [Theory]
+    [InlineData("Features")]
+    [InlineData("/odata/Features")]
+    [InlineData("https://honua.test/odata/Features")]
+    public async Task QueryPagesAsync_NextLinkToTheFirstPage_ThrowsAfterOneRequest(string nextLink)
+    {
+        var requestCount = 0;
+        using var handler = new MockHttpHandler(_ =>
+        {
+            requestCount++;
+            return Task.FromResult(Json($$"""{"value":[{"id":1}],"@odata.nextLink":"{{nextLink}}"}"""));
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ReadAsync(handler, new ODataQueryOptions { TrackChanges = true }));
+        Assert.Equal(1, requestCount);
+    }
+
+    [Fact]
+    public async Task QueryPagesAsync_NegativeTop_Throws()
+    {
+        using var server = new PagedEntitySet(rowCount: 1, pageSize: 1);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => ReadAsync(server, new ODataQueryOptions { Top = -1 }));
+    }
+
     private static IEnumerable<int> Ids(IEnumerable<ODataEntityPage> pages)
         => pages.SelectMany(page => page.Entities).Select(entity => entity.GetProperty("id").GetInt32());
 

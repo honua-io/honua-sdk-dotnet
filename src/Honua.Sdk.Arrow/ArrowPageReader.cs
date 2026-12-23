@@ -24,7 +24,7 @@ internal sealed class ArrowPageReader(IHonuaFeatureServerClient client, string s
             var rowCount = batches.Sum(batch => batch.Length);
             if (rowCount > 0 && RepeatsAPage(batches, query))
             {
-                DisposeAll(batches);
+                HonuaArrowStreamReader.DisposeAll(batches);
                 throw new InvalidOperationException(
                     $"The source returned a page it already returned at resultOffset {query.ResultOffset}, so it ignores resultOffset. " +
                     "The result is incomplete.");
@@ -55,20 +55,18 @@ internal sealed class ArrowPageReader(IHonuaFeatureServerClient client, string s
     {
         foreach (var buffer in data.Buffers)
         {
+            hash.AppendData(BitConverter.GetBytes(buffer.Length));
             hash.AppendData(buffer.Span);
+        }
+
+        if (data.Dictionary is { } dictionary)
+        {
+            AppendBuffers(hash, dictionary);
         }
 
         foreach (var child in data.Children ?? [])
         {
             AppendBuffers(hash, child);
-        }
-    }
-
-    private static void DisposeAll(IReadOnlyList<RecordBatch> batches)
-    {
-        foreach (var batch in batches)
-        {
-            batch.Dispose();
         }
     }
 }

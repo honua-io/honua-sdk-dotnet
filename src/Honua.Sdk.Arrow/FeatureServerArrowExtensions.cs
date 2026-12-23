@@ -62,10 +62,7 @@ public static class FeatureServerArrowExtensions
             }
             finally
             {
-                foreach (var unread in page.Skip(yielded))
-                {
-                    unread.Dispose();
-                }
+                HonuaArrowStreamReader.DisposeAll(page.Skip(yielded));
             }
         }
     }

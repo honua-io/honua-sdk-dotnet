@@ -29,6 +29,7 @@ public partial class HonuaGrpcClientTests
     [Theory]
     [InlineData(3, null, null)]
     [InlineData(3, 7, null)]
+    [InlineData(7, 7, null)]
     [InlineData(10, 7, 8L)]
     [InlineData(null, 7, 8L)]
     public async Task QueryPagesAsync_StreamsUpToTheTotalLimit(int? pageSize, int? limit, long? sentLimit)

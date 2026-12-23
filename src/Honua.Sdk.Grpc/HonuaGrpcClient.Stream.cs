@@ -47,7 +47,7 @@ public sealed partial class HonuaGrpcClient
     // The row after the limit shows whether more rows match.
     private static Models.QueryFeaturesRequest BuildStreamQuery(FeatureQueryRequest request)
     {
-        var isCountedHere = request.Limit > request.PageSize || request.Limit >= ServerMaximumRecordCount;
+        var isCountedHere = request.Limit >= request.PageSize || request.Limit >= ServerMaximumRecordCount;
         return BuildGrpcQuery(request) with { Limit = isCountedHere ? null : request.Limit + 1 };
     }
 
