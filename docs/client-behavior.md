@@ -170,7 +170,8 @@ throws. It throws `InvalidOperationException` when a page repeats an earlier pag
 request, or is empty while the server reports more rows. GeoServices
 REST paging also throws when an object ID repeats, and WFS paging when a page has
 only features whose identifiers were already returned. Other equal pages are kept. Set `MaxPages` for a source that returns neither object
-IDs nor a total and may ignore the requested offset.
+IDs nor a total and may ignore the requested offset. An offline pull detects such a
+source by itself.
 
 Native clients expose provider-specific pagination helpers, and read clients
 also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from

@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -33,6 +34,11 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
         if (newRows == 0 && page.Features.Count > 0)
         {
             throw Incomplete("the source returned a page that contains only features it already returned");
+        }
+
+        if (page.HasMoreResults && ProvesNothing(page) && _lastPage is { } previous && HasSameFeatures(page, previous))
+        {
+            throw Incomplete("the source returned the same page twice, without identifiers or a total that show progress, so it may ignore the requested offset");
         }
 
         _lastPage = page;
@@ -83,6 +89,23 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
             throw Incomplete($"the source has more features than the {_distinctRows} it returned");
         }
     }
+
+    private bool ProvesNothing(FeatureQueryResult page)
+        => page.NumberMatched is null &&
+            page.Features.Count > 0 &&
+            page.Features.All(feature => FeatureIdentity.Of(source, feature, page.ObjectIdFieldName).Count == 0);
+
+    private static bool HasSameFeatures(FeatureQueryResult page, FeatureQueryResult other)
+        => page.Features.Count == other.Features.Count &&
+            page.Features.Zip(other.Features).All(pair => HasSameContent(pair.First, pair.Second));
+
+    private static bool HasSameContent(FeatureRecord feature, FeatureRecord other)
+        => feature.Attributes.Count == other.Attributes.Count &&
+            feature.Attributes.All(attribute =>
+                other.Attributes.TryGetValue(attribute.Key, out var value) && JsonElement.DeepEquals(attribute.Value, value)) &&
+            (feature.Geometry is { } geometry
+                ? other.Geometry is { } otherGeometry && JsonElement.DeepEquals(geometry, otherGeometry)
+                : other.Geometry is null);
 
     private bool IsNew(FeatureRecord feature, string? objectIdField)
     {

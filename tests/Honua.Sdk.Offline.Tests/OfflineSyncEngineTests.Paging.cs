@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 
@@ -105,7 +106,58 @@ public sealed partial class OfflineSyncEngineTests
         Assert.False(Assert.Single(result.Failures).Retryable);
     }
 
-    private static OfflinePackageManifest WithMaxFeatureCount(int count)
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1000)]
+    public async Task PullAsync_SourceRepeatsAPageAndProvesNothing_StopsAtTheFirstRepeat(int? maxFeatureCount)
+    {
+        var store = new FakeOfflineStore();
+        var repeated = PageWithoutIds("""{"type":"Point","coordinates":[1,2]}""", "open", "closed");
+
+        var result = await PullPagesAsync(store, WithMaxFeatureCount(maxFeatureCount), Enumerable.Repeat(repeated, 1000));
+
+        Assert.Contains("returned the same page twice", Assert.Single(result.Failures).Reason, StringComparison.Ordinal);
+        Assert.Single(store.Pages);
+        Assert.Empty(store.Checkpoints);
+    }
+
+    public static TheoryData<FeatureQueryResult[]> DistinctPagesWithoutIds()
+    {
+        const string point = """{"type":"Point","coordinates":[1,2]}""";
+        var first = PageWithoutIds(point, "open", "open");
+        return
+        [
+            [first, PageWithoutIds(point, "open", "closed") with { HasMoreResults = false }],
+            [first, PageWithoutIds("""{"type":"Point","coordinates":[1,3]}""", "open", "open"), first with { HasMoreResults = false }],
+            [first, PageWithoutIds(point, "open"), first with { HasMoreResults = false }],
+            [first, first with { HasMoreResults = false }],
+            [first with { NumberMatched = 6 }, first with { NumberMatched = 6 }, first with { NumberMatched = 6, HasMoreResults = false }],
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(DistinctPagesWithoutIds), DisableDiscoveryEnumeration = true)]
+    public async Task PullAsync_PagesWithoutIdsThatDifferOrEnd_AreAllStored(FeatureQueryResult[] pages)
+    {
+        var store = new FakeOfflineStore();
+
+        var result = await PullPagesAsync(store, WithMaxFeatureCount(null), pages);
+
+        Assert.Empty(result.Failures);
+        Assert.Equal(pages.Length, store.Pages.Count);
+    }
+
+    private static FeatureQueryResult PageWithoutIds(string geometry, params string[] statuses) => new()
+    {
+        HasMoreResults = true,
+        Features = statuses.Select(status => new FeatureRecord
+        {
+            Attributes = new Dictionary<string, JsonElement> { ["status"] = JsonSerializer.SerializeToElement(status) },
+            Geometry = JsonElement.Parse(geometry),
+        }).ToArray(),
+    };
+
+    private static OfflinePackageManifest WithMaxFeatureCount(int? count)
     {
         var manifest = CreateManifest();
         return manifest with { Sources = [manifest.Sources[0] with { MaxFeatureCount = count }] };

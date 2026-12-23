@@ -198,6 +198,10 @@ of those claims, the engine logs the error with event ID 1029 and releases the
 others. The caller sees the cancellation or error that ended the push, or the
 journal error when nothing else went wrong.
 
+A pull fails when a source returns the same page twice in a row and gives neither
+feature identifiers nor a total. Such a source may ignore the requested offset, and
+the pull would never end.
+
 ### Edit receipts
 
 The engine records an upload only when the provider returns one successful
