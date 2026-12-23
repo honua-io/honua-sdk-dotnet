@@ -158,9 +158,8 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
         }
 
         var url = ResolveEndpointPath(request.ServiceId) + WcsQueryBuilder.BuildGetCoverageQuery(request);
-        var response = await _http.GetAsync(
+        var response = await _http.GetOrFailAsync(
             CreateRequestUri(url),
-            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
@@ -220,7 +219,7 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
 
     private async Task<string> GetXmlStringAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         EnsureNoFailure(response, body);

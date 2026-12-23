@@ -24,7 +24,7 @@ internal static class GeoServicesHttp
     internal static async Task<string> GetStringAsync(
         HttpClient http, string url, CancellationToken cancellationToken)
     {
-        using var response = await http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
@@ -48,17 +48,6 @@ internal static class GeoServicesHttp
     }
 
     internal static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
-
-    internal static Uri ResolveRequestUri(Uri? baseAddress, string relativePath)
-    {
-        if (baseAddress is null)
-        {
-            return new Uri(relativePath, UriKind.RelativeOrAbsolute);
-        }
-
-        var prefix = baseAddress.GetLeftPart(UriPartial.Path).TrimEnd('/');
-        return new Uri($"{prefix}/{relativePath.TrimStart('/')}", UriKind.Absolute);
-    }
 
     internal static string BuildServicePath(string serviceId, string serviceType)
     {

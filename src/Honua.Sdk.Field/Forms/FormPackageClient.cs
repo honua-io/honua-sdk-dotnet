@@ -31,8 +31,7 @@ public sealed class FormPackageClient
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
         ArgumentException.ThrowIfNullOrWhiteSpace(formId);
 
-        var uri = BuildUri(
-            $"rest/services/{Uri.EscapeDataString(serviceId)}/FormServer/{Uri.EscapeDataString(formId)}?f=json");
+        var uri = new Uri($"rest/services/{Uri.EscapeDataString(serviceId)}/FormServer/{Uri.EscapeDataString(formId)}?f=json", UriKind.Relative);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
@@ -48,7 +47,7 @@ public sealed class FormPackageClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(formId);
 
-        var uri = BuildUri($"api/v1/forms/{Uri.EscapeDataString(formId)}");
+        var uri = new Uri($"api/v1/forms/{Uri.EscapeDataString(formId)}", UriKind.Relative);
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var json = await ReadAnswerAsync(response, cancellationToken).ConfigureAwait(false);
@@ -64,7 +63,7 @@ public sealed class FormPackageClient
         ArgumentException.ThrowIfNullOrWhiteSpace(formId);
         ArgumentException.ThrowIfNullOrWhiteSpace(cachePath);
 
-        var uri = BuildUri($"api/v1/forms/{Uri.EscapeDataString(formId)}");
+        var uri = new Uri($"api/v1/forms/{Uri.EscapeDataString(formId)}", UriKind.Relative);
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone
@@ -140,11 +139,6 @@ public sealed class FormPackageClient
                 HttpProblemResponse.Explain(response, body, "The form request failed."),
                 HonuaHttpFailure.FromResponse(response, body));
     }
-
-    private Uri BuildUri(string route)
-        => _httpClient.BaseAddress is { } server
-            ? new Uri(server.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/" + route, UriKind.Absolute)
-            : new Uri(route, UriKind.Relative);
 
     private static async Task WritePublishedCacheAsync(string cachePath, string json, CancellationToken cancellationToken)
     {

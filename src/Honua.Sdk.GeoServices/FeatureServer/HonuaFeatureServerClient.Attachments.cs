@@ -81,8 +81,7 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(request);
         var (serviceId, layerId) = GetAttachmentSource(request.Source);
         var path = $"{ServicePath(serviceId)}/{layerId}/{request.ObjectId}/attachments/{request.AttachmentId}";
-        var response = await _http.GetAsync(
-            CreateRequestUri(path), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        var response = await _http.GetOrFailAsync(CreateRequestUri(path), cancellationToken).ConfigureAwait(false);
         try
         {
             await GeoServicesBinaryResponse
@@ -210,8 +209,7 @@ public sealed partial class HonuaFeatureServerClient
         form.Add(attachment, "attachment", spec.Name);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(spec.Path)) { Content = form };
-        using var response = await _http.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return GeoServicesHttp.WriteJson.Read(body, FeatureServerJsonContext.Default.FeatureServerAttachmentEditResponse, "attachment edit response");

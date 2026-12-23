@@ -4,6 +4,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Geometry.Vector;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.IO;
@@ -122,6 +123,76 @@ public sealed class GeoParquetReaderTests
             () => VectorPayloadReaders.ReadAsync(stream, VectorPayloadFormat.GeoParquet));
 
         Assert.Contains("'uid'", error.Message);
+    }
+
+    [Theory]
+    [InlineData(9, 1_709_209_845_250L, "2024-02-29T12:30:45.25Z")]
+    [InlineData(10, 1_709_209_845_250_001L, "2024-02-29T12:30:45.250001Z")]
+    [InlineData(10, 1_709_209_845_000_000L, "2024-02-29T12:30:45Z")]
+    [InlineData(10, -1L, "1969-12-31T23:59:59.999999Z")]
+    [InlineData(9, -62_135_596_800_000L, "0001-01-01T00:00:00Z")]
+    [InlineData(9, 253_402_300_799_999L, "9999-12-31T23:59:59.999Z")]
+    public async Task GeoParquet_TimestampDeclaredByConvertedType_IsReadAsUtcIsoText(int convertedType, long stored, string expected)
+        => Assert.Equal(expected, (await ReadTimestampAsync(stored, writer => writer.WriteFieldInt32(6, convertedType))).GetString());
+
+    [Theory]
+    [InlineData(1, true, 1_709_209_845_250L, "2024-02-29T12:30:45.25Z")]
+    [InlineData(2, true, 1_709_209_845_250_001L, "2024-02-29T12:30:45.250001Z")]
+    [InlineData(3, true, 1_709_209_845_250_000_001L, "2024-02-29T12:30:45.250000001Z")]
+    [InlineData(3, true, long.MinValue, "1677-09-21T00:12:43.145224192Z")]
+    [InlineData(1, false, 1_709_209_845_250L, "2024-02-29T12:30:45.25")]
+    [InlineData(2, false, 1_709_209_845_250_001L, "2024-02-29T12:30:45.250001")]
+    [InlineData(3, false, -1L, "1969-12-31T23:59:59.999999999")]
+    public async Task GeoParquet_TimestampDeclaredByLogicalType_KeepsItsUnitAndZone(short unit, bool isUtc, long stored, string expected)
+        => Assert.Equal(expected, (await ReadTimestampAsync(stored, writer => WriteTimestampLogicalType(writer, unit, isUtc))).GetString());
+
+    [Fact]
+    public async Task GeoParquet_TimestampAfterYear9999_NamesTheColumn()
+    {
+        var error = await Assert.ThrowsAsync<InvalidDataException>(
+            () => ReadTimestampAsync(long.MaxValue, writer => writer.WriteFieldInt32(6, 9)));
+
+        Assert.Contains("'seen'", error.Message, StringComparison.Ordinal);
+    }
+
+    private static void WriteTimestampLogicalType(MiniThriftCompactWriter writer, short unit, bool isUtc)
+    {
+        writer.WriteFieldStructBegin(10);
+        writer.WriteFieldStructBegin(8);
+        writer.WriteFieldBoolean(1, isUtc);
+        writer.WriteFieldStructBegin(2);
+        writer.WriteFieldStructBegin(unit);
+        writer.WriteStructEnd();
+        writer.WriteStructEnd();
+        writer.WriteStructEnd();
+        writer.WriteStructEnd();
+    }
+
+    private static async Task<JsonElement> ReadTimestampAsync(long stored, Action<MiniThriftCompactWriter> declareType)
+    {
+        var plain = new byte[8];
+        BinaryPrimitives.WriteInt64LittleEndian(plain, stored);
+        using var file = new MemoryStream();
+        file.Write("PAR1"u8);
+        var (offset, size) = WriteUncompressedDataPageV2(file, plain, numValues: 1);
+
+        (string, int, long, long, int?)[] columns = [("seen", 2, offset, size, null)];
+        using var footer = new MemoryStream();
+        var writer = new MiniThriftCompactWriter(footer);
+        writer.WriteFieldInt32(1, 2);
+        WriteFooterSchema(writer, columns, declareType);
+        writer.WriteFieldInt64(3, 1);
+        WriteFooterRowGroup(writer, codec: 0, columns);
+        writer.WriteStructEnd();
+
+        footer.WriteTo(file);
+        var footerLength = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(footerLength, (int)footer.Length);
+        file.Write(footerLength);
+        file.Write("PAR1"u8);
+        file.Position = 0;
+        var set = await VectorPayloadReaders.ReadAsync(file, VectorPayloadFormat.GeoParquet);
+        return set.Features[0].Attributes["seen"];
     }
 
     private static byte[] BuildExtendedGeoParquet(uint uid = uint.MaxValue, int uidConvertedType = UnsignedInt32)
@@ -267,7 +338,8 @@ public sealed class GeoParquetReaderTests
 
     private static void WriteFooterSchema(
         MiniThriftCompactWriter w,
-        (string Name, int PhysicalType, long DataPageOffset, long TotalCompSize, int? ConvertedType)[] cols)
+        (string Name, int PhysicalType, long DataPageOffset, long TotalCompSize, int? ConvertedType)[] cols,
+        Action<MiniThriftCompactWriter>? declareType = null)
     {
         w.WriteFieldListBegin(2, 12, cols.Length + 1);
         w.PushStruct();
@@ -284,6 +356,8 @@ public sealed class GeoParquetReaderTests
             {
                 w.WriteFieldInt32(6, col.ConvertedType.Value);
             }
+
+            declareType?.Invoke(w);
 
             w.WriteStructEnd();
         }
@@ -332,7 +406,8 @@ public sealed class GeoParquetReaderTests
         private readonly Stack<short> _lastFields = new([0]);
 
         public void PushStruct() => _lastFields.Push(0);
-        public void WriteFieldFalse(short id) => WriteFieldHeader(id, 2);
+        public void WriteFieldFalse(short id) => WriteFieldBoolean(id, false);
+        public void WriteFieldBoolean(short id, bool value) => WriteFieldHeader(id, (byte)(value ? 1 : 2));
         public void WriteFieldInt32(short id, int value) { WriteFieldHeader(id, 5); WriteVarUInt32((uint)((value << 1) ^ (value >> 31))); }
         public void WriteFieldInt64(short id, long value) { WriteFieldHeader(id, 6); WriteVarUInt64((ulong)((value << 1) ^ (value >> 63))); }
         public void WriteFieldString(short id, string value) { WriteFieldHeader(id, 8); WriteString(value); }

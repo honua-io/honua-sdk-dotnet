@@ -70,8 +70,17 @@ internal static class HonuaGrpcFailures
             }
         }
 
+        if (AnswerWasNotGrpc(exception.Status))
+        {
+            receipt = receipt with { Kind = HonuaFailureKind.InvalidResponse, Code = "invalid_response" };
+        }
+
         return receipt with { WriteMayHaveCommitted = WriteMethods.Contains(method) && OutcomeIsUnknown(exception.StatusCode) };
     }
+
+    // The gRPC library reports a web page sent with a success status as a call it cancelled itself.
+    private static bool AnswerWasNotGrpc(Status status) => status.StatusCode == StatusCode.Cancelled
+        && status.Detail.StartsWith("Bad gRPC response.", StringComparison.Ordinal);
 
     private static bool OutcomeIsUnknown(StatusCode status) => status is StatusCode.DeadlineExceeded
         or StatusCode.Unavailable or StatusCode.Cancelled or StatusCode.Unknown or StatusCode.Internal;

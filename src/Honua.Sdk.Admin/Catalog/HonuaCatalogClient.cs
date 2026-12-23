@@ -14,12 +14,13 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     private const string ApiPrefix = "/api/v1/admin";
     private const string FeatureServerProtocol = "FeatureServer";
 
-    private readonly HttpClient _http;
+    private readonly HonuaRestTransport _rest;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaCatalogClient"/> class.</summary>
     public HonuaCatalogClient(HttpClient httpClient)
     {
-        _http = httpClient;
+        _rest = new HonuaRestTransport(
+            httpClient, static (response, body) => AdminHttpHelper.EnsureSuccess(response, body, "Catalog request failed"));
     }
 
     /// <inheritdoc />
@@ -172,9 +173,8 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         JsonTypeInfo<ApiResponse<T>> typeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        AdminHttpHelper.EnsureSuccess(response, body, "Catalog request failed");
+        using var response = await _rest.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.ReadStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
         var envelope = AdminHttpHelper.Json.Read(body, typeInfo, "catalog response");
@@ -186,10 +186,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        AdminHttpHelper.EnsureSuccess(response, body, "Catalog request failed");
-
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         return AdminHttpHelper.Json.Read(body, typeInfo, "catalog response");
     }
 }

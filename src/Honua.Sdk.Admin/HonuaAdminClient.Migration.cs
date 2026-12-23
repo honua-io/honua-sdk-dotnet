@@ -22,7 +22,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminMigrationClient
         ArgumentNullException.ThrowIfNull(request);
 
         using var content = JsonContent.Create(request, HonuaAdminJsonContext.Default.MigrationBatchStartRequest);
-        using var response = await _http.PostAsync(
+        using var response = await _http.PostOrFailAsync(
             CreateRequestUri($"{ApiPrefix}/import/migrations/"),
             content,
             cancellationToken).ConfigureAwait(false);

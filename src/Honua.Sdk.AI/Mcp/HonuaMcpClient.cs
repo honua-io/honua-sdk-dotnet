@@ -165,7 +165,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         message.Headers.TryAddWithoutValidation(SessionHeaderName, sessionId);
         message.Headers.TryAddWithoutValidation(ProtocolVersionHeaderName, Volatile.Read(ref _negotiatedProtocolVersion));
 
-        using var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode && response.StatusCode != System.Net.HttpStatusCode.NotFound)
         {
             var body = await ReadBodyBoundedAsync(response, cancellationToken).ConfigureAwait(false);
@@ -199,7 +199,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
             request.MarkRead();
         }
 
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBodyBoundedAsync(response, cancellationToken).ConfigureAwait(false);
 
         var sessionId = TryReadHeader(response, SessionHeaderName);
@@ -248,7 +248,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         };
 
         using var request = CreatePostRequest(envelope, ProtocolHeaderMode.Include);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             var body = await ReadBodyBoundedAsync(response, cancellationToken).ConfigureAwait(false);

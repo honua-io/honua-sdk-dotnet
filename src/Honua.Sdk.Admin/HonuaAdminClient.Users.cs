@@ -39,7 +39,7 @@ public sealed partial class HonuaAdminClient
             throw new ArgumentException("User ID must be supplied.", nameof(userId));
         }
 
-        using var response = await _http.GetAsync(
+        using var response = await _http.GetOrFailAsync(
             CreateRequestUri($"{ApiPrefix}/users/{HonuaPathSegment.Escape(userId, nameof(userId))}"), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)

@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Tiles.Models;
@@ -69,7 +68,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Accept.ParseAdd(format == OgcTileFormat.Png ? PngMediaType : VectorMediaType);
 
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NoContent)
         {
             return new OgcTile
@@ -80,10 +79,9 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
             };
         }
 
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            var body = Encoding.UTF8.GetString(bytes);
+            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             throw HttpProblemResponse.CreateException(response, body, "OGC API Tiles request failed");
         }
 
@@ -91,14 +89,14 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         {
             IsEmpty = false,
             MediaType = response.Content.Headers.ContentType?.MediaType,
-            Content = bytes,
+            Content = await BoundedHttpContentReader.ReadSuccessBytesAsync(response, cancellationToken).ConfigureAwait(false),
         };
     }
 
     private async Task<(string Body, string? MediaType)> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {

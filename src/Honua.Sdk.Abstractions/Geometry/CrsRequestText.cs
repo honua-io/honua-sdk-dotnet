@@ -25,12 +25,12 @@ internal static class CrsRequestText
 
     // WMS 1.1.1 boxes put longitude first in every CRS.
     public static string? ToLongitudeFirstShortCode(string? crs)
-        => ReadOptional(crs) is { IsLatitudeFirst: true }
+        => ReadOptional(crs) is { IsNorthFirst: true }
             ? throw new NotSupportedException(
-                $"CRS '{crs}' orders latitude first, but WMS 1.1.1 boxes put longitude first. Use a short code such as 'EPSG:4326'.")
+                $"CRS '{crs}' orders latitude or northing first, but WMS 1.1.1 boxes put longitude or easting first. Use a short code such as 'EPSG:4326'.")
             : ToShortCode(crs);
 
-    // WMS 1.3.0 boxes follow the CRS definition, so a short geographic EPSG code there means latitude first.
+    // WMS 1.3.0 boxes follow the CRS definition, so a short EPSG code there keeps the axis order of its authority.
     public static string? ToWms130Code(string? crs)
         => ReadOptional(crs) is not { OgcLongitudeFirstUri: not null } name
             ? ToShortCode(crs)
@@ -46,7 +46,7 @@ internal static class CrsRequestText
     public static string? ToOgcUri(string? crs)
         => ReadOptional(crs) is not { } name
             ? null
-            : name.IsLatitudeFirst ? AuthorityUri(name, crs) : LongitudeFirstUri(name, crs);
+            : name.IsNorthFirst ? AuthorityUri(name, crs) : LongitudeFirstUri(name, crs);
 
     // For requests whose coordinates always put longitude first, whatever the spelling.
     public static string? ToLongitudeFirstOgcUri(string? crs)
@@ -67,11 +67,11 @@ internal static class CrsRequestText
             return uri;
         }
 
-        return !name.HasLatitudeFirstAuthorityOrder
+        return !name.HasNorthFirstAuthorityOrder
             ? AuthorityUri(name, crs)
             : throw new NotSupportedException(
-                $"CRS '{crs}' orders latitude first in OGC requests, but these coordinates put longitude first. " +
-                "Request EPSG:4326 (sent as CRS84) or a projected CRS.");
+                $"CRS '{crs}' orders latitude or northing first in OGC requests, but these coordinates put longitude or easting first. " +
+                "Request EPSG:4326 (sent as CRS84) or a CRS whose authority puts longitude or easting first.");
     }
 
     private static string AuthorityUri(CrsName name, string? crs)

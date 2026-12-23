@@ -41,6 +41,19 @@ public sealed class CrsSpellingTableTests
         => Assert.ThrowsAsync<NotSupportedException>(() => SendAsync(request, "EPSG:4326+5773"));
 
     [Theory]
+    [InlineData("OGC API Features query output CRS")]
+    [InlineData("OGC API Features query box CRS")]
+    [InlineData("OGC API Features items box CRS")]
+    public Task NorthingFirstCrs_IsRefusedWhereTheCoordinatesPutEastingFirst(string request)
+        => Assert.ThrowsAsync<NotSupportedException>(() => SendAsync(request, "EPSG:3006"));
+
+    [Fact]
+    public async Task NorthingFirstCrs_IsSentWhenItsNameDeclaresTheOrder()
+        => Assert.Equal(
+            "http://www.opengis.net/def/crs/EPSG/0/3006",
+            await SendAsync("OGC API Features items box CRS", "urn:ogc:def:crs:EPSG::3006"));
+
+    [Theory]
     [InlineData("CRS:83", "CRS:83")]
     [InlineData("urn:ogc:def:crs:OGC:1.3:CRS27", "CRS:27")]
     public async Task WmsMap_KeepsTheOtherLongitudeFirstNames(string crs, string expected)

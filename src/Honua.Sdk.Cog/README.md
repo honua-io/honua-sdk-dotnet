@@ -51,7 +51,7 @@ value it cannot honour:
 | `BandIndexes` | Bands counted from 1, returned in the requested order. |
 | `ResamplingMethod` | `Nearest` (the default) and `Bilinear`. |
 | `NoData` | One number that fits the pixel type. Matching pixels become invalid, and every invalid pixel holds it. |
-| `Extent.Crs` | EPSG:4326 and EPSG:3857 are converted to the CRS of the raster. Without a CRS, the extent is in the CRS of the raster. |
+| `Extent.Crs` | Converted to the CRS of the raster. EPSG:4326, 4258, 4269, 3857 and the UTM zones on WGS 84, ETRS89 and NAD83 are supported on both sides; ETRS89 and NAD83 are treated as equal to WGS 84. Without a CRS, the extent is in the CRS of the raster. |
 | `OutputSpatialReference` | Must equal the CRS of the extent. |
 | `Selector`, `AdditionalParameters`, other formats | Not supported. |
 

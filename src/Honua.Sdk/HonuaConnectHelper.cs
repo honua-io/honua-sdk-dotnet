@@ -40,7 +40,7 @@ internal static class HonuaConnectHelper
              !string.Equals(address.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
         {
             throw new HonuaConfigurationException(
-                $"Honua server address '{address}' must be an absolute HTTP or HTTPS URI.");
+                "The Honua server address must be an absolute HTTP or HTTPS URI.");
         }
 
         var path = address.AbsolutePath;

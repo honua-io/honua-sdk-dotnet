@@ -237,7 +237,7 @@ public sealed partial class HonuaSceneAssetSession
 
         return Uri.TryCreate(EndpointUrl, requestUri, out var resolved)
             ? resolved
-            : throw SceneFailures.Rejected($"Unable to resolve relative scene asset URI '{requestUri}'.");
+            : throw SceneFailures.Rejected("The relative scene asset address does not resolve against the scene endpoint.");
     }
 
     private static void ValidateBinding(SceneAccessEnvelopeRequest binding)

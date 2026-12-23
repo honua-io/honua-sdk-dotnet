@@ -35,6 +35,36 @@ public class HonuaCoordinateTransformerTests
         Assert.NotEqual(point.Coordinate.X, result.Coordinate.X);
     }
 
+    [Theory]
+    [InlineData(4326, 32604, -157.8583, 21.3069, 618417.090, 2356542.457)]
+    [InlineData(4326, 32760, 178.4, -18.1, 648135.883, 7998188.441)]
+    [InlineData(4258, 25832, 9.5, 50.25, 535647.295, 5566547.035)]
+    [InlineData(4326, 25833, 11.2, 47.9, 216010.619, 5312178.145)]
+    [InlineData(4269, 26904, -157.8583, 21.3069, 618417.090, 2356542.457)]
+    public void Transform_ReadsUtmZonesByCode(int geographic, int utm, double longitude, double latitude, double easting, double northing)
+    {
+        var transformer = new HonuaCoordinateTransformer();
+        var (source, target) = (HonuaSpatialReference.FromWkid(geographic), HonuaSpatialReference.FromWkid(utm));
+
+        var projected = transformer.Transform(new Coordinate(longitude, latitude), source, target);
+        var restored = transformer.Transform(projected, target, source);
+
+        Assert.Equal(easting, projected.X, tolerance: 0.01);
+        Assert.Equal(northing, projected.Y, tolerance: 0.01);
+        Assert.Equal(longitude, restored.X, tolerance: 1e-7);
+        Assert.Equal(latitude, restored.Y, tolerance: 1e-7);
+    }
+
+    [Theory]
+    [InlineData(32600)]
+    [InlineData(32661)]
+    [InlineData(32761)]
+    [InlineData(25827)]
+    [InlineData(26924)]
+    public void CreateMathTransform_CodeBesideTheUtmZones_IsNotReadAsAZone(int code)
+        => Assert.Throws<InvalidOperationException>(() => new HonuaCoordinateTransformer().CreateMathTransform(
+            HonuaSpatialReference.Wgs84, HonuaSpatialReference.FromWkid(code)));
+
     [Fact]
     public void CreateMathTransform_UnsupportedDefaultEpsgReportsCatalogMiss()
     {
@@ -42,8 +72,8 @@ public class HonuaCoordinateTransformerTests
 
         var exception = Assert.Throws<InvalidOperationException>(() => transformer.CreateMathTransform(
             HonuaSpatialReference.Wgs84,
-            HonuaSpatialReference.FromWkid(32604)));
+            HonuaSpatialReference.FromWkid(2193)));
 
-        Assert.Equal("EPSG:32604 is not available in the ProjNET catalog.", exception.Message);
+        Assert.Equal("EPSG:2193 is not available in the ProjNET catalog.", exception.Message);
     }
 }

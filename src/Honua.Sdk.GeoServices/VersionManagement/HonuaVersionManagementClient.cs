@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -209,9 +210,9 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
 
     private async Task<T> GetJsonAsync<T>(JsonRequest<T> spec, CancellationToken cancellationToken)
     {
-        var uri = GeoServicesHttp.ResolveRequestUri(_http.BaseAddress, spec.Path);
+        var uri = GeoServicesHttp.CreateRequestUri(spec.Path);
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return GeoServicesHttp.Json.Read(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
@@ -225,10 +226,10 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
         var pairs = parameters
             .Where(static p => !string.IsNullOrWhiteSpace(p.Value))
             .Select(static p => new KeyValuePair<string, string>(p.Key, p.Value!));
-        var uri = GeoServicesHttp.ResolveRequestUri(_http.BaseAddress, spec.Path);
+        var uri = GeoServicesHttp.CreateRequestUri(spec.Path);
         using var content = new FormUrlEncodedContent(pairs);
         using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = content };
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return GeoServicesHttp.WriteJson.Read(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");

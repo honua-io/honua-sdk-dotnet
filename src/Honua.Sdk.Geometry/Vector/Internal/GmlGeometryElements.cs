@@ -50,16 +50,66 @@ internal static class GmlGeometryElements
         return element is null ? null : ReadEnvelope(element, ReadCrs(element));
     }
 
-    // A geometry without its own srsName takes the one of its parts, then the one that its
-    // feature or collection declares, directly or on its bounding envelope.
+    // The name nearest to the positions applies. Positions under no name take the one that the geometry's
+    // bounds, the feature or the collection declares, then the one of another part.
     public static string? ReadSrsName(XElement element)
-        => element.DescendantsAndSelf().Select(SrsNameAttribute).FirstOrDefault(name => name is not null)
-            ?? element.Ancestors()
-                .Select(ancestor => SrsNameAttribute(ancestor) ?? BoundingEnvelopeSrsName(ancestor))
-                .FirstOrDefault(name => name is not null);
+    {
+        var fallback = new Lazy<string?>(() => InheritedName(element) ?? FirstDeclaredName(element));
+        var names = element.DescendantsAndSelf()
+            .Where(descendant => HoldsPositions(descendant) && !IsInBounds(descendant, element))
+            .Select(positions => NearestName(positions, element) ?? fallback.Value)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (names is not [{ } first, .. var others])
+        {
+            return fallback.Value;
+        }
+
+        RequireSameCoordinates(first, others);
+        return first;
+    }
 
     private static CrsName? ReadCrs(XElement element)
         => ReadSrsName(element) is { } srsName ? CrsName.Parse(srsName) : null;
+
+    private static bool HoldsPositions(XElement element)
+        => GmlNamespaces.IsGml(element) && element.Name.LocalName is
+            "pos" or "posList" or "coordinates" or "coord" or "lowerCorner" or "upperCorner";
+
+    private static bool IsInBounds(XElement positions, XElement geometry)
+        => WithinGeometry(positions, geometry).Any(ancestor => GmlNamespaces.IsGml(ancestor) && ancestor.Name.LocalName == "boundedBy");
+
+    private static IEnumerable<XElement> WithinGeometry(XElement positions, XElement geometry)
+        => positions.AncestorsAndSelf().TakeWhile(ancestor => ancestor != geometry.Parent);
+
+    private static string? NearestName(XElement positions, XElement geometry)
+        => WithinGeometry(positions, geometry)
+            .Select(SrsNameAttribute)
+            .FirstOrDefault(name => name is not null);
+
+    private static string? FirstDeclaredName(XElement geometry)
+        => geometry.DescendantsAndSelf().Select(SrsNameAttribute).FirstOrDefault(name => name is not null);
+
+    private static string? InheritedName(XElement geometry)
+        => geometry.AncestorsAndSelf()
+            .Select(ancestor => SrsNameAttribute(ancestor) ?? BoundingEnvelopeSrsName(ancestor))
+            .FirstOrDefault(name => name is not null);
+
+    private static void RequireSameCoordinates(string first, IEnumerable<string?> others)
+    {
+        var expected = CrsName.Parse(first);
+        foreach (var other in others.OfType<string>())
+        {
+            var actual = CrsName.Parse(other);
+            if (!actual.Reference.IsEquivalentTo(expected.Reference) ||
+                actual.Reference.VcsWkid != expected.Reference.VcsWkid ||
+                actual.IsNorthFirst != expected.IsNorthFirst)
+            {
+                throw new FormatException(
+                    $"One GML geometry holds positions in both '{first}' and '{other}'. A geometry can hold only one CRS and axis order.");
+            }
+        }
+    }
 
     private static string? SrsNameAttribute(XElement element)
         => element.Attribute("srsName")?.Value is { } name && !string.IsNullOrWhiteSpace(name) ? name : null;
@@ -80,7 +130,7 @@ internal static class GmlGeometryElements
         copy.DescendantsAndSelf().Attributes("srsName").Remove();
         DeclareDimensions(element, copy);
         var geometry = new GMLReader(factory).Read(new XDocument(copy));
-        if (crs?.IsLatitudeFirst == true)
+        if (crs?.IsNorthFirst == true)
         {
             geometry.Apply(SwapXyCoordinateFilter.Instance);
         }
@@ -97,7 +147,7 @@ internal static class GmlGeometryElements
             return null;
         }
 
-        return crs?.IsLatitudeFirst == true
+        return crs?.IsNorthFirst == true
             ? new Envelope(lower[1], upper[1], lower[0], upper[0])
             : new Envelope(lower[0], upper[0], lower[1], upper[1]);
     }
