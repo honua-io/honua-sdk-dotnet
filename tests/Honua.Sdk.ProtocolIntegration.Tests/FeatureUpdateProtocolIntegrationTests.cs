@@ -22,27 +22,27 @@ public sealed class FeatureUpdateProtocolIntegrationTests(ProtocolIntegrationFix
 
     private FeatureSource FeatureType => new() { TypeName = Options.WfsTypeName };
 
-    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
     public Task GrpcUpdateOfOneField_LeavesTheRestUnchanged()
         => AssertUpdateChangesOneFieldAsync((IHonuaFeatureEditClient)_fixture.GrpcClient, ServiceLayer);
 
-    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
     public Task FeatureServerUpdateOfOneField_LeavesTheRestUnchanged()
         => AssertUpdateChangesOneFieldAsync((IHonuaFeatureEditClient)_fixture.FeatureServerClient, ServiceLayer);
 
-    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
     public Task OgcFeaturesUpdateOfOneField_LeavesTheRestUnchanged()
         => AssertUpdateChangesOneFieldAsync((IHonuaFeatureEditClient)_fixture.OgcFeaturesClient, Collection);
 
-    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
     public Task WfsUpdateOfOneField_LeavesTheRestUnchanged()
         => AssertUpdateChangesOneFieldAsync((IHonuaFeatureEditClient)_fixture.WfsClient, FeatureType);
 
-    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
     public Task OgcFeaturesUpdateWithNullGeometry_ClearsTheStoredGeometry()
         => AssertUpdateClearsGeometryAsync((IHonuaFeatureEditClient)_fixture.OgcFeaturesClient, Collection);
 
-    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
     public Task WfsUpdateWithNullGeometry_ClearsTheStoredGeometry()
         => AssertUpdateClearsGeometryAsync((IHonuaFeatureEditClient)_fixture.WfsClient, FeatureType);
 

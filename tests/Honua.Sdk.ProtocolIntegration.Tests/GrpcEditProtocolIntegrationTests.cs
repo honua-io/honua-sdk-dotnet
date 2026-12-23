@@ -13,7 +13,7 @@ public sealed class GrpcEditProtocolIntegrationTests(ProtocolIntegrationFixture 
 {
     private readonly ProtocolIntegrationFixture _fixture = fixture;
 
-    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
     public async Task ApplyEdits_WhoseResponseIsLost_IsNotSentAgain()
     {
         using var timeout = _fixture.CreateTimeoutScope(TimeSpan.FromSeconds(90));

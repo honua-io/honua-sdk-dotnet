@@ -49,6 +49,9 @@ public sealed record OfflineChangeJournalEntry
     /// <summary>Numeric object identifiers for delete operations.</summary>
     public IReadOnlyList<long> DeleteObjectIds { get; init; } = [];
 
+    /// <summary>Every version of the updated or deleted features that this edit may replace: as downloaded, and as earlier unsent edits left them. Any other value on the server is a conflict. Without a version the edit is sent unchecked.</summary>
+    public IReadOnlyList<FeatureRecord> BaseFeatures { get; init; } = [];
+
     /// <summary>Time when the operation was queued.</summary>
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 
@@ -100,7 +103,7 @@ public sealed record OfflineConflictEnvelope
     /// <summary>Local edit operation that conflicted with the server state.</summary>
     public required OfflineChangeJournalEntry LocalOperation { get; init; }
 
-    /// <summary>Server feature snapshot when the provider supplies one.</summary>
+    /// <summary>The feature on the server when the engine found that it had changed.</summary>
     public FeatureRecord? ServerFeature { get; init; }
 
     /// <summary>Provider edit error that produced the conflict.</summary>

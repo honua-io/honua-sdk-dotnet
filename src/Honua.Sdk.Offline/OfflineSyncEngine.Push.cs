@@ -59,7 +59,7 @@ public sealed partial class OfflineSyncEngine
         run.Claim(claimed);
         // Reading after the claim shows earlier edits that another run has claimed in the meantime.
         var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
-        EnsureEditClients(unsent.Concat(claimed).Select(run.WithProtocol));
+        EnsureClients(unsent.Concat(claimed).Select(run.WithProtocol).ToArray());
         run.StartBatch(unsent);
         foreach (var claimedEdit in claimed)
         {
@@ -73,11 +73,17 @@ public sealed partial class OfflineSyncEngine
         return run.MayHaveMore(claimed, claimSize);
     }
 
-    private void EnsureEditClients(IEnumerable<OfflineChangeJournalEntry> edits)
+    private void EnsureClients(OfflineChangeJournalEntry[] edits)
     {
         foreach (var source in edits.Select(edit => edit.Source).Distinct())
         {
             GetEditClient(source);
+        }
+
+        var checkedEdits = edits.Where(edit => edit.BaseFeatures.Count > 0 && MustCheckServer(edit));
+        foreach (var source in checkedEdits.Select(edit => edit.Source).Distinct())
+        {
+            _queryClients.GetFor(source);
         }
     }
 
@@ -103,7 +109,8 @@ public sealed partial class OfflineSyncEngine
             run.CloseClaim(operation);
             if (result.RecordedConflict is { } conflict && _conflictStore is not null)
             {
-                await _conflictStore.SaveConflictAsync(conflict, cancellationToken).ConfigureAwait(false);
+                // The journal holds this conflict even when the run was canceled, so its copy must follow.
+                await _conflictStore.SaveConflictAsync(conflict, CancellationToken.None).ConfigureAwait(false);
             }
 
             return result;
@@ -138,7 +145,8 @@ public sealed partial class OfflineSyncEngine
             return UploadApplicationResult.FatalFailure(ToFatalFailure(operation, MaxAttemptsReason));
         }
 
-        var upload = await UploadOperationAsync(operation, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
+        var upload = await CheckServerAsync(operation, cancellationToken).ConfigureAwait(false)
+            ?? await UploadOperationAsync(operation, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
         return await ApplyUploadOutcomeAsync(operation, upload, cancellationToken).ConfigureAwait(false);
     }
 
@@ -156,7 +164,7 @@ public sealed partial class OfflineSyncEngine
 
         if (upload.Outcome == UploadEvaluationOutcome.RequiresReview)
         {
-            return await RecordConflictAsync(operation, upload, cancellationToken).ConfigureAwait(false);
+            return await RecordConflictAsync(operation, upload).ConfigureAwait(false);
         }
 
         if (upload.Outcome == UploadEvaluationOutcome.Conflict)
@@ -201,11 +209,11 @@ public sealed partial class OfflineSyncEngine
         {
             response = await ApplyProviderEditsAsync(upload, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && !IsUnkeyedAdd(upload))
         {
             throw;
         }
-        catch (HonuaException ex) when (IsConflict(ex))
+        catch (HonuaException ex) when (IsConflict(ex) && !IsKeyedAdd(upload))
         {
             return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
         }
@@ -213,7 +221,11 @@ public sealed partial class OfflineSyncEngine
         {
             return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
-        catch (Exception ex) when (IsRetryableSyncException(ex))
+        catch (Exception ex) when (IsUnkeyedAdd(upload) && IsRetryableSyncException(ex) && !EditDelivery.WasNotApplied(ex))
+        {
+            return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
+        }
+        catch (Exception ex) when (IsRetryableSyncException(ex) || (IsKeyedAdd(upload) && ex is HonuaException answered && IsConflict(answered)))
         {
             LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
             return UploadEvaluation.Retryable(FormatException(ex), null);
@@ -277,10 +289,17 @@ public sealed partial class OfflineSyncEngine
     private static UploadEvaluation IncompleteReceipt(EditUpload upload, FeatureEditError? error)
     {
         const string reason = "provider did not return a complete edit receipt";
-        return upload.Client is not IHonuaIdempotentFeatureEditClient && upload.Request.Adds.Count > 0
+        return IsUnkeyedAdd(upload)
             ? UploadEvaluation.RequiresReview($"{reason}. Reconcile the add before retrying.", error)
             : UploadEvaluation.Retryable(reason, error);
     }
+
+    private static bool IsUnkeyedAdd(EditUpload upload)
+        => upload.Request.Adds.Count > 0 && upload.Client is not IHonuaIdempotentFeatureEditClient;
+
+    // An add changes no stored feature, so a conflict means that an earlier request with its key is still running.
+    private static bool IsKeyedAdd(EditUpload upload)
+        => upload.Request.Adds.Count > 0 && upload.Client is IHonuaIdempotentFeatureEditClient;
 
     private static bool HasUnknownCommit(FeatureEditResponse response)
         => IsCommitUnknown(response.Error) ||
@@ -350,7 +369,7 @@ public sealed partial class OfflineSyncEngine
             PackageId = operation.PackageId,
             SourceId = operation.SourceId,
             AttemptCount = operation.AttemptCount + 1,
-            RetryAfterUtc = DateTimeOffset.UtcNow + _options.RetryDelay,
+            RetryAfterUtc = _options.Clock.GetUtcNow() + _options.RetryDelay,
             Reason = reason,
         }, cancellationToken).ConfigureAwait(false);
     }

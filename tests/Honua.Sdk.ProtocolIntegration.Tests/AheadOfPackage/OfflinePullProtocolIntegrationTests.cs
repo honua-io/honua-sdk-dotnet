@@ -17,7 +17,7 @@ namespace Honua.Sdk.ProtocolIntegration.Tests;
 [Trait("Mutation", "Destructive")]
 public sealed class OfflinePullProtocolIntegrationTests(ProtocolIntegrationFixture fixture)
 {
-    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
     public async Task PullAsync_FeatureDeletedOnTheServer_IsRemovedLocally()
     {
         using var timeout = fixture.CreateTimeoutScope(TimeSpan.FromSeconds(90));

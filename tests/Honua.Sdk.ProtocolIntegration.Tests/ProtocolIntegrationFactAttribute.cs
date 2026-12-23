@@ -17,12 +17,10 @@ public enum ProtocolIntegrationRequiredFixture
 public sealed class ProtocolIntegrationFactAttribute : FactAttribute
 {
     public ProtocolIntegrationFactAttribute(
-        bool destructive = false,
         ProtocolIntegrationRequiredFixture requiredFixture = ProtocolIntegrationRequiredFixture.None)
     {
-        Destructive = destructive;
         RequiredFixture = requiredFixture;
-        Skip = ProtocolIntegrationOptions.GetSkipReason(destructive);
+        Skip = ProtocolIntegrationOptions.GetSkipReason();
         if (Skip is not null)
         {
             return;
@@ -52,8 +50,6 @@ public sealed class ProtocolIntegrationFactAttribute : FactAttribute
             _ => null
         };
     }
-
-    public bool Destructive { get; }
 
     public ProtocolIntegrationRequiredFixture RequiredFixture { get; }
 }

@@ -9,7 +9,7 @@ namespace Honua.Sdk.GeoServices.FeatureServer;
 
 public sealed partial class HonuaFeatureServerClient
 {
-    /// <summary>Applies add, update, and delete edits to the specified FeatureServer layer.</summary>
+    /// <summary>Applies add, update, and delete edits to the specified FeatureServer layer, and sends them again after a transient failure only when the request has an idempotency key.</summary>
     public async Task<FeatureServerEditResponse> ApplyEditsAsync(
         string serviceId,
         int layerId,
@@ -22,7 +22,14 @@ public sealed partial class HonuaFeatureServerClient
 
         var parameters = BuildEditParams(request);
         var basePath = $"{ServicePath(serviceId)}/{layerId}/applyEdits";
-        var body = await PostFormAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
+        using var message = CreateFormPost(basePath, parameters);
+        if (request.IdempotencyKey is { } key)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key, nameof(request));
+            message.Headers.Add(GeoServicesRetryPolicy.IdempotencyKeyHeader, key);
+        }
+
+        var body = await SendForStringAsync(message, cancellationToken).ConfigureAwait(false);
         return DeserializeEditResponse(body);
     }
 
