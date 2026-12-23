@@ -436,10 +436,8 @@ class InstalledPackageCertificationTests(unittest.TestCase):
             workflow.index("Resolve certification tier"),
             workflow.index("Verify candidate pins against nuget.org and honua-release"),
         )
-        self.assertIn("pull_request) tier=pr ;;", workflow)
         self.assertIn("TIER: ${{ steps.tier.outputs.tier }}", workflow)
         emit = workflow.split("Emit and enforce normalized certification evidence", 1)[1]
-        self.assertIn("pull_request) tier=pr ;;", emit)
         self.assertIn('--tier "${tier}"', emit)
         follow = (MODULE.ROOT / ".github/workflows/certification-pin-follow.yml").read_text(encoding="utf-8")
         self.assertIn("schedule:", follow)
@@ -448,8 +446,7 @@ class InstalledPackageCertificationTests(unittest.TestCase):
         self.assertIn("git add certification/candidate-pins.json conformance/PINS.md", follow)
         self.assertIn("--check", follow)
         self.assertIn("chore/certification-pin-follow", follow)
-        self.assertIn('--ref "${branch}"', follow)
-        self.assertNotIn('--ref "${sha}"', follow)
+        self.assertNotIn("gh workflow run", follow)
         self.assertNotIn("gh pr merge", follow)
         # GitHub Actions may not create pull requests with GITHUB_TOKEN here;
         # the pull request calls use the release automation app token.

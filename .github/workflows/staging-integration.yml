@@ -220,6 +220,8 @@ jobs:
             /p:EnforceCodeStyleInBuild=true \
             --logger "trx;LogFileName=${TEST_RESULTS_FILE}" \
             --results-directory "${TEST_RESULTS_DIR}"
+          # Six tests read the server and two need none. The edit test is optional.
+          python3 scripts/check-executed-tests.py --minimum 8 "${TEST_RESULTS_DIR}/${TEST_RESULTS_FILE}"
 
       - name: Stop the ephemeral server
         if: ${{ always() && steps.server.outcome != 'skipped' }}

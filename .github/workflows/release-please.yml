@@ -333,7 +333,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for workflow in ci.yml api-compat.yml browser-trim.yml docs.yml codeql.yml; do
+          for workflow in ci.yml api-compat.yml browser-trim.yml codeql.yml conformance.yml docs.yml native-aot.yml; do
             remote_head="$(git ls-remote origin "refs/heads/${RELEASE_BRANCH}" | cut -f1)"
             if [[ "${remote_head}" != "$(git rev-parse HEAD)" ]]; then
               echo '::error::Release PR moved before verification dispatch.' >&2
@@ -342,9 +342,26 @@ jobs:
             gh workflow run "${workflow}" --repo "${GITHUB_REPOSITORY}" --ref "${RELEASE_BRANCH}"
           done
 
+  release-gate:
+    name: Release Gate
+    needs: release-please
+    if: ${{ needs.release-please.outputs.releases_created == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require a green release commit and a fresh, green nightly run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/publication_gate.py --commit "${GITHUB_SHA}"
+
   publish:
     name: Dispatch the .NET SDK publish
-    needs: release-please
+    needs: [release-please, release-gate]
     if: ${{ needs.release-please.outputs.releases_created == 'true' }}
     runs-on: ubuntu-latest
     permissions:

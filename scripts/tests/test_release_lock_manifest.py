@@ -213,7 +213,7 @@ class ReleaseLockManifestTests(unittest.TestCase):
         fake_gh.chmod(0o755)
         source = WORKFLOW.read_text()
         start = source.index("      - name: Verify the refreshed release PR head\n")
-        end = source.index("\n  publish:\n", start)
+        end = source.index("\n  release-gate:\n", start)
         script = textwrap.dedent(source[start:end].split("        run: |\n", 1)[1])
         log = self.root / "dispatch.jsonl"
         environment = {**self.environment, "GITHUB_REPOSITORY": "honua-io/honua-sdk-dotnet",
@@ -223,7 +223,7 @@ class ReleaseLockManifestTests(unittest.TestCase):
                                 text=True, capture_output=True)
         self.assertEqual(0, result.returncode, result.stderr)
         calls = [json.loads(line) for line in log.read_text().splitlines()]
-        self.assertEqual(["ci.yml", "api-compat.yml", "browser-trim.yml", "docs.yml", "codeql.yml"],
+        self.assertEqual(["ci.yml", *json.loads((ROOT / ".github/merge-gate.v1.json").read_text())["gatingJobs"]],
                          [call[2] for call in calls])
         self.assertTrue(all(call[-2:] == ["--ref", BRANCH] for call in calls))
         log.unlink()
