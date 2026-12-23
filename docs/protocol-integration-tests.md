@@ -20,7 +20,7 @@ start command needs Docker and Python 3:
 ```bash
 python3 scripts/honua_test_server.py start --work-dir artifacts/honua --env-file artifacts/honua.env
 while IFS='=' read -r name value; do export "$name=$value"; done < artifacts/honua.env
-export HONUA_PROTOCOL_INTEGRATION=true HONUA_PROTOCOL_DESTRUCTIVE=true
+export HONUA_PROTOCOL_INTEGRATION=true
 
 dotnet test tests/Honua.Sdk.ProtocolIntegration.Tests/Honua.Sdk.ProtocolIntegration.Tests.csproj \
   --configuration Release --filter Category=ProtocolIntegration
@@ -75,9 +75,8 @@ Common fixture identifiers:
   `HONUA_PROTOCOL_PORTAL_ADMIN_USERNAME` / `HONUA_PROTOCOL_PORTAL_ADMIN_PASSWORD` (private tier),
   and `HONUA_PROTOCOL_PORTAL_REQUIRED=true` to fail instead of skipping when the read surface returns 404
 
-Destructive/write tests require:
+Write tests always run with the others. They add their own features, delete them again, and require:
 
-- `HONUA_PROTOCOL_DESTRUCTIVE=true`
 - `HONUA_PROTOCOL_FEATURESERVER_EDIT_ADD_ATTRIBUTES_JSON`
 - `HONUA_PROTOCOL_FEATURESERVER_EDIT_UPDATE_ATTRIBUTES_JSON`
 - `HONUA_PROTOCOL_FEATURESERVER_EDIT_GEOMETRY_JSON`, optional
@@ -105,15 +104,17 @@ reason.
 | gRPC | Bounded `QueryFeaturesAsync`, geometry omitted |
 | WFS | `GetCapabilities`, `DescribeFeatureType`, typed and format-handler `GetFeatures`, hits/count, two-page async enumeration |
 | GeoServices FeatureServer | Service/layer info, bounded typed/raw queries, single object-ID lookup, count/IDs, extent, distinct offset pages, exact object-ID batches |
-| FeatureServer edits | Add/update/delete round-trip in destructive lane |
-| FeatureServer attachments | Planned destructive lane once fixture exposes attachment-enabled layer |
+| FeatureServer edits | Add/update/delete round-trip |
 | OGC API Features | Landing page, core conformance, collections, collection, queryables, bounded typed/raw GeoJSON items, item by id, two-page next-link traversal |
-| OGC edits | Planned destructive lane after fixture advertises writable OGC collection |
 | Scenes | List, metadata get, resolve 3D Tiles-capable scene |
 | Routing/NAServer | Metadata, directions, optional service area, optional closest facility |
 | GeoServices Portal facade | Opt-in live proof against `tests/seed/portal-compat.yaml`: `info`, `portals/self`, `generateToken` (Unix ms), paged `search` across `public`/`org`/`private` tiers, item lookup, and authenticated FeatureServer query |
 | Realtime | Placeholder skipped until server realtime fixture exists |
 | Source facade | Equivalent bounded query across gRPC, FeatureServer, WFS, and OGC |
+
+Complete reads of a 50,250-feature layer, writes over every protocol to a layer that each test
+creates and deletes, and offline sync with injected faults run in the
+[live read, write and sync tests](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/conformance/README.md#live-read-write-and-sync-tests).
 
 The FeatureServer read checks require at least two point features with numeric object IDs.
 They request WGS84 for the extent check and verify that returned point coordinates lie inside it.
@@ -128,8 +129,7 @@ The eventual server seed should expose:
   numeric, temporal, and nullable fields;
 - enabled gRPC, FeatureServer, WFS, and OGC API Features for the same data;
 - known WFS type name and OGC collection id;
-- a writable disposable layer for destructive edit tests;
-- an attachment-enabled layer for attachment CRUD;
+- a writable layer;
 - a scene fixture with 3D Tiles endpoint metadata;
 - a spec fixture that validates, plans, applies, streams progress, and supports
   cancellation;

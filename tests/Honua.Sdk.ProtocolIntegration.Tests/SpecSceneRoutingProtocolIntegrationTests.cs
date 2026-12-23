@@ -10,7 +10,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
 {
     private readonly ProtocolIntegrationFixture _fixture = fixture;
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Spec)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Spec)]
     public async Task SpecValidate_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope(TimeSpan.FromSeconds(90));
@@ -26,7 +26,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         Assert.False(string.IsNullOrWhiteSpace(validation.CanonicalJson));
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Spec)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Spec)]
     public async Task SpecPlan_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope();
@@ -36,7 +36,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         Assert.NotEmpty(plan.Nodes);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Spec)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Spec)]
     public async Task SpecApply_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope(TimeSpan.FromSeconds(90));
@@ -62,7 +62,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
             $"Apply ended with {events[^1].Kind}: {failure?.NodeId} {failure?.Diagnostic?.Code} {failure?.Diagnostic?.Message}");
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Scene)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Scene)]
     public async Task SceneList_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope();
@@ -76,7 +76,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         Assert.Contains(scenes, scene => string.Equals(scene.Id, _fixture.Options.SceneId, StringComparison.OrdinalIgnoreCase));
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Scene)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Scene)]
     public async Task SceneGet_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope();
@@ -84,7 +84,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         Assert.Equal(_fixture.Options.SceneId, metadata.Id);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Scene)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Scene)]
     public async Task SceneResolve_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope();
@@ -99,7 +99,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         Assert.True(resolution.TilesetUrl is not null || resolution.Endpoints.Count > 0);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Routing)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Routing)]
     public async Task RoutingMetadata_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope(TimeSpan.FromSeconds(90));
@@ -114,7 +114,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         Assert.Equal(_fixture.Options.RouteServiceId, metadata.ServiceId);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Routing)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Routing)]
     public async Task RoutingDirections_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope(TimeSpan.FromSeconds(90));
@@ -135,7 +135,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         Assert.NotEmpty(route.Routes);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Routing)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Routing)]
     public async Task RoutingServiceArea_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope(TimeSpan.FromSeconds(90));
@@ -154,7 +154,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         RoutingQualificationAssertions.RequireServiceArea(serviceArea);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Routing)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Routing)]
     public async Task RoutingClosestFacility_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope(TimeSpan.FromSeconds(90));
@@ -178,7 +178,7 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         RoutingQualificationAssertions.RequireClosestFacility(closest);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Realtime)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Realtime)]
     public Task RealtimeTransport_SubscribeHeartbeatReconnectAndCursorResume_AreReachable()
         => Task.CompletedTask;
 

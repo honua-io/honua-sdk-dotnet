@@ -38,7 +38,7 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         Assert.Equal(_fixture.Options.ServiceName, service.Name);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Geocoding)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
     public async Task GeocodingForward_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope();
@@ -49,7 +49,7 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         Assert.NotEmpty(forward);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Geocoding)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
     public async Task GeocodingReverse_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope();
@@ -60,7 +60,7 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         Assert.NotNull(reverse);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Geocoding)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
     public async Task GeocodingSuggest_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope();
@@ -70,7 +70,7 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         Assert.NotEmpty(suggestions);
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Geocoding)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
     public async Task GeocodingBatch_IsReachable()
     {
         using var timeout = _fixture.CreateTimeoutScope();
