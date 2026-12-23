@@ -70,10 +70,10 @@ public sealed partial class HonuaAdminClient
     public async Task<ConnectionTestResult> TestConnectionAsync(string id, CancellationToken cancellationToken = default)
     {
         var connectionId = NormalizeSecureConnectionId(id, nameof(id));
-        using var post = CreateReadingPost(
+        var data = await PostAsync<ConnectionTestResult>(
             $"{ApiPrefix}/connections/{HonuaPathSegment.Escape(connectionId, nameof(connectionId))}/test",
-            EmptyDocument());
-        var data = await SendEnvelopeAsync(post, HonuaAdminJsonContext.Default.ApiResponseConnectionTestResult, cancellationToken).ConfigureAwait(false);
+            HonuaAdminJsonContext.Default.ApiResponseConnectionTestResult,
+            cancellationToken).ConfigureAwait(false);
         return data ?? throw new HonuaAdminOperationException("Server returned null test result.", "TestConnection");
     }
 

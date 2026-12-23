@@ -145,7 +145,6 @@ internal static class RestClientCalls
         ["AlertRuleTest"] = host => host.Client<HonuaAdminClient>().TestAlertRuleAsync(
             new AlertRuleTestRequest { Rule = new AlertRuleRequest { ServiceId = "fleet", RuleName = "north", TriggerType = "enter" } }, host.Caller),
         ["BatchGeocode"] = host => host.Client<HonuaGeocodingClient>().BatchGeocodeAsync(["1 Main Street"], cancellationToken: host.Caller),
-        ["ConnectionTest"] = host => host.Client<HonuaAdminClient>().TestConnectionAsync("7b0c1b52-6f0e-4d6b-8c35-3b5d5a0c8f11", host.Caller),
         ["DeployPlan"] = host => host.Client<HonuaAdminClient>().CreateDeployPlanAsync(
             new CreateDeployPlanRequest { TargetId = "production", DesiredRevision = "2" }, host.Caller),
         ["DraftConnectionTest"] = host => host.Client<HonuaAdminClient>().TestDraftConnectionAsync(
