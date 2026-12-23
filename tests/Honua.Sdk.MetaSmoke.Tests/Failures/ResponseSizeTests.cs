@@ -45,7 +45,8 @@ public sealed class ResponseSizeTests
 
     private static readonly Dictionary<string, Func<RestClientHost, Task>> FeaturePages = new()
     {
-        ["OgcFeatures"] = host => host.Client<HonuaOgcFeaturesClient>().GetItemsVectorAsync("parcels"),
+        ["OgcFeatures"] = host => host.Client<HonuaOgcFeaturesClient>().GetItemsAsync("parcels"),
+        ["OgcVector"] = host => host.Client<HonuaOgcFeaturesClient>().GetItemsVectorAsync("parcels"),
         ["WfsFeatures"] = host => host.Client<HonuaWfsClient>().GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "parcels" }),
         ["WfsVector"] = host => host.Client<HonuaWfsClient>().GetFeaturesVectorAsync(new GetFeaturesRequest { TypeNames = "parcels" }),
         ["FeatureServer"] = host => host.Client<HonuaFeatureServerClient>().QueryVectorAsync(
@@ -80,6 +81,7 @@ public sealed class ResponseSizeTests
 
     [Theory]
     [InlineData("OgcFeatures")]
+    [InlineData("OgcVector")]
     [InlineData("WfsFeatures")]
     [InlineData("WfsVector")]
     public async Task FeaturePageLimit_CanBeChanged(string page)

@@ -63,11 +63,11 @@ public sealed class BoundedLineReaderTests
     [InlineData(1)]
     [InlineData(4)]
     [InlineData(4096)]
-    public async Task ReadLineAsync_CommentOverTheLimit_IsCut(int chunk)
+    public async Task ReadLineAsync_Comment_IsReducedToItsMark(int chunk)
     {
         var reader = new BoundedLineReader(new ChunkedStream(": 123456data: 7\ndata:\n", chunk), () => new InvalidOperationException());
 
-        Assert.Equal(": 123", await reader.ReadLineAsync(5, CancellationToken.None));
+        Assert.Equal(":", await reader.ReadLineAsync(5, CancellationToken.None));
         Assert.Equal("data:", await reader.ReadLineAsync(5, CancellationToken.None));
         Assert.Null(await reader.ReadLineAsync(5, CancellationToken.None));
     }
