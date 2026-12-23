@@ -77,11 +77,12 @@ public sealed partial class HonuaOgcCoveragesClient
         }
 
         var collectionId = RequireCollectionId(request.Source);
+        var box = request.Extent.ToOgcOrder();
         var coverageRequest = new OgcCoverageRequest
         {
             Format = MapFormat(request.Format),
-            Bbox = [request.Extent.MinX, request.Extent.MinY, request.Extent.MaxX, request.Extent.MaxY],
-            BboxCrs = CrsRequestText.ToRasterOgcUri(request.Extent.Crs),
+            Bbox = box.Coordinates,
+            BboxCrs = box.Crs,
             Crs = CrsRequestText.ToRasterOgcUri(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,
@@ -198,7 +199,7 @@ public sealed partial class HonuaOgcCoveragesClient
             MaxX = is3D ? bbox[3] : bbox[2],
             MaxY = is3D ? bbox[4] : bbox[3],
             Crs = crs,
-        };
+        }.FromOgcOrder();
     }
 
     private static OgcCoverageFormat? MapFormat(RasterWindowFormat format) => format switch

@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
+using Honua.Sdk.Geometry.Vector.Internal;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.IO.GML2;
@@ -199,45 +200,12 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
         var reader = new GMLReader(geometryFactory ?? DefaultGeometryFactory);
         var geometry = reader.Read(new XDocument(new XElement(geometryElement)));
 
-        // GML 3.2 / OGC URN axis-order handling. NTS GMLReader always reads
-        // coordinates in document order (X then Y) and never swaps based on the
-        // declared CRS. However, when the CRS is referenced in OGC URN form for a
-        // geographic CRS that mandates a lat,lon (Y,X) axis order — notably
-        // urn:ogc:def:crs:EPSG::4326 — the GML coordinates are encoded lat,lon and
-        // must be swapped to NTS's lon,lat (X,Y) convention. The legacy, non-URN
-        // forms (EPSG:4326, http://www.opengis.net/gml/srs/epsg.xml#4326) are
-        // interpreted by clients as lon,lat and must NOT be swapped. Be conservative:
-        // only swap for URN-form geographic EPSG CRSes.
-        if (ShouldSwapAxes(ReadSrsName(geometryElement)))
+        if (ReadSrsName(geometryElement) is { } srsName && CrsName.Parse(srsName).IsLatitudeFirst)
         {
             geometry.Apply(SwapXyCoordinateFilter.Instance);
         }
 
         return geometry;
-    }
-
-    /// <summary>
-    /// Determines whether a parsed geometry's X/Y coordinates should be swapped to
-    /// honor a CRS-mandated lat,lon axis order. Only OGC URN-form geographic EPSG
-    /// CRSes (e.g. <c>urn:ogc:def:crs:EPSG::4326</c>, <c>urn:x-ogc:def:crs:EPSG:4326</c>)
-    /// trigger a swap; legacy short or HTTP forms are treated as lon,lat.
-    /// </summary>
-    private static bool ShouldSwapAxes(string? srsName)
-    {
-        if (string.IsNullOrWhiteSpace(srsName))
-        {
-            return false;
-        }
-
-        var trimmed = srsName.Trim();
-        var isUrn = trimmed.StartsWith("urn:ogc:def:crs:EPSG:", StringComparison.OrdinalIgnoreCase) ||
-            trimmed.StartsWith("urn:x-ogc:def:crs:EPSG:", StringComparison.OrdinalIgnoreCase);
-        if (!isUrn)
-        {
-            return false;
-        }
-
-        return TryReadSrid(trimmed, out var srid) && LatitudeFirstGeographicCrs.Contains(srid);
     }
 
     private static Envelope? ReadEnvelope(XElement root, GeometryFactory? geometryFactory)
@@ -284,25 +252,10 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
 
     private static void ApplySrid(NetTopologySuite.Geometries.Geometry geometry, string? crs)
     {
-        if (TryReadSrid(crs, out var srid))
+        if (crs is not null && HonuaSpatialReference.Parse(crs).EpsgOrEsriCode is { } srid)
         {
             geometry.SRID = srid;
         }
-    }
-
-    private static bool TryReadSrid(string? crs, out int srid)
-    {
-        srid = 0;
-        if (string.IsNullOrWhiteSpace(crs))
-        {
-            return false;
-        }
-
-        var trimmed = crs.Trim();
-        var separators = new[] { '/', ':' };
-        var index = trimmed.LastIndexOfAny(separators);
-        var code = index >= 0 ? trimmed[(index + 1)..] : trimmed;
-        return int.TryParse(code, NumberStyles.Integer, CultureInfo.InvariantCulture, out srid) && srid > 0;
     }
 
     private static bool IsMemberElement(XElement element)
@@ -493,27 +446,5 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
     {
         using var document = JsonDocument.Parse(bytes);
         return document.RootElement.Clone();
-    }
-
-    /// <summary>
-    /// An NTS coordinate filter that swaps the X and Y ordinates of every coordinate
-    /// in place, used to convert lat,lon-ordered geographic GML coordinates into
-    /// NTS's lon,lat (X,Y) convention.
-    /// </summary>
-    private sealed class SwapXyCoordinateFilter : ICoordinateSequenceFilter
-    {
-        public static SwapXyCoordinateFilter Instance { get; } = new();
-
-        public bool Done => false;
-
-        public bool GeometryChanged => true;
-
-        public void Filter(CoordinateSequence seq, int i)
-        {
-            var x = seq.GetX(i);
-            var y = seq.GetY(i);
-            seq.SetX(i, y);
-            seq.SetY(i, x);
-        }
     }
 }

@@ -81,4 +81,19 @@ public sealed class GetFeaturesVectorTests
         Assert.Equal("Foster", feature.Attributes["name"].GetString());
         Assert.Equal(4326, Assert.IsType<Point>(feature.Geometry).SRID);
     }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task GetFeaturesVectorAsync_LastGmlPage_ReportsNoMoreResults(int startIndex, bool expected)
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateGeoJsonResponse("""
+            <wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:app="urn:app" numberMatched="3" numberReturned="1"><wfs:member><app:Feature gml:id="1"/></wfs:member></wfs:FeatureCollection>
+            """)));
+
+        var result = await client.GetFeaturesVectorAsync(
+            new GetFeaturesRequest { TypeNames = "parks", StartIndex = startIndex }, VectorPayloadFormat.Gml);
+
+        Assert.Equal(expected, result.HasMoreResults);
+    }
 }

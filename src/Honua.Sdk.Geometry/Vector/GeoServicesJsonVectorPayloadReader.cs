@@ -41,9 +41,10 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         }
 
         var spatialReference = root.TryGetProperty("spatialReference", out var srElement)
-            ? ReadSpatialReferenceIdentifier(srElement)
+            ? GeoServicesSpatialReference.Read(srElement)
             : null;
-        var rootFactory = CreateGeometryFactory(spatialReference, options?.GeometryFactory);
+        var fallbackFactory = options?.GeometryFactory ?? DefaultGeometryFactory;
+        var rootFactory = spatialReference?.EpsgOrEsriCode is { } srid ? fallbackFactory.WithSRID(srid) : fallbackFactory;
         var objectIdFieldName = TryGetString(root, "objectIdFieldName");
         var features = ReadFeatures(root, objectIdFieldName, rootFactory).ToList();
 
@@ -57,7 +58,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             ObjectIdFieldName = objectIdFieldName,
             ObjectIds = ReadObjectIds(root),
             Extent = ReadExtent(root, rootFactory),
-            Crs = spatialReference
+            Crs = spatialReference?.CrsText
         };
     }
 
@@ -97,9 +98,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
                 Attributes = attributes,
                 Geometry = geometry,
                 GeometryJson = geometryJson,
-                Crs = geometry?.SRID > 0
-                    ? FormatWkidAuthority(geometry.SRID)
-                    : null
+                Crs = HonuaSpatialReference.LabelFor(geometry?.SRID)
             };
         }
     }
@@ -187,76 +186,6 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         return rootFactory.SRID > 0
             ? envelope.Copy()
             : envelope;
-    }
-
-    private static GeometryFactory CreateGeometryFactory(string? spatialReference, GeometryFactory? fallback)
-    {
-        if (TryReadSrid(spatialReference, out var srid))
-        {
-            return (fallback ?? DefaultGeometryFactory).WithSRID(srid);
-        }
-
-        return fallback ?? DefaultGeometryFactory;
-    }
-
-    internal static string? ReadSpatialReferenceIdentifier(JsonElement spatialReference)
-    {
-        if (spatialReference.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        // latestWkid carries the EPSG code when wkid is a non-EPSG identifier.
-        var wkid = ReadPositiveWkid(spatialReference, "latestWkid") ?? ReadPositiveWkid(spatialReference, "wkid");
-        return wkid is int identifier ? FormatWkidAuthority(identifier) : TryGetString(spatialReference, "wkt");
-    }
-
-    private static int? ReadPositiveWkid(JsonElement reference, string name)
-    {
-        if (!reference.TryGetProperty(name, out var value))
-        {
-            return null;
-        }
-
-        return value.ValueKind switch
-        {
-            JsonValueKind.Number when value.TryGetInt32(out var number) && number > 0 => number,
-            JsonValueKind.String when int.TryParse(value.GetString(), NumberStyles.Integer,
-                CultureInfo.InvariantCulture, out var parsed) && parsed > 0 => parsed,
-            _ => null
-        };
-    }
-
-    // ESRI:<code> is the PROJ/GDAL/OGC authority name for these codes; keep it for interop.
-    internal static string FormatWkidAuthority(int wkid)
-    {
-        switch (wkid)
-        {
-            case 102100:
-            case 102113:
-                return "EPSG:3857";
-        }
-
-        return IsNonEpsgWkid(wkid)
-            ? string.Create(CultureInfo.InvariantCulture, $"ESRI:{wkid}")
-            : string.Create(CultureInfo.InvariantCulture, $"EPSG:{wkid}");
-    }
-
-    private static bool IsNonEpsgWkid(int wkid)
-        => wkid is (>= 53000 and <= 54999) or (>= 102000 and <= 103999);
-
-    internal static bool TryReadSrid(string? spatialReference, out int srid)
-    {
-        srid = 0;
-        if (string.IsNullOrWhiteSpace(spatialReference))
-        {
-            return false;
-        }
-
-        var trimmed = spatialReference.Trim();
-        var separator = trimmed.AsSpan().LastIndexOf(':');
-        var code = separator >= 0 ? trimmed[(separator + 1)..] : trimmed;
-        return int.TryParse(code, NumberStyles.Integer, CultureInfo.InvariantCulture, out srid) && srid > 0;
     }
 
     private static string? JsonElementToString(JsonElement element)

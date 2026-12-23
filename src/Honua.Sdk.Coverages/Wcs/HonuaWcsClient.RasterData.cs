@@ -39,7 +39,7 @@ public sealed partial class HonuaWcsClient
                     MaxX = box.MaxX,
                     MaxY = box.MaxY,
                     Crs = box.Crs,
-                }
+                }.FromOgcOrder()
                 : null,
             CellSizeX = cellSizeX,
             CellSizeY = cellSizeY,
@@ -79,13 +79,14 @@ public sealed partial class HonuaWcsClient
         }
 
         var (serviceId, coverageId) = ResolveSourceIdentifiers(request.Source);
+        var box = request.Extent.ToOgcOrder();
         var wcsRequest = new WcsGetCoverageRequest
         {
             ServiceId = serviceId,
             CoverageId = coverageId,
             Format = MapFormat(request.Format),
-            Bbox = [request.Extent.MinX, request.Extent.MinY, request.Extent.MaxX, request.Extent.MaxY],
-            BboxCrs = CrsRequestText.ToRasterOgcUri(request.Extent.Crs),
+            Bbox = box.Coordinates,
+            BboxCrs = box.Crs,
             OutputCrs = CrsRequestText.ToRasterOgcUri(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,

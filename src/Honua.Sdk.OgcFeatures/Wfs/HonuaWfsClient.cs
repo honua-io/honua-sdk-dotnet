@@ -156,7 +156,7 @@ public sealed partial class HonuaWfsClient :
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return GetFeaturesAsync(request, new VectorPayloadFeatureSetHandler(format), cancellationToken);
+        return GetFeaturesAsync(request, new VectorPayloadFeatureSetHandler(format) { StartIndex = request.StartIndex }, cancellationToken);
     }
 
     /// <inheritdoc />
