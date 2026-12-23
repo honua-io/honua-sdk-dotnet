@@ -34,6 +34,13 @@ public sealed class CrsSpellingTableTests
         => CrsSpellingTable.AssertSentAsync(spelling, Requests[request], crs => SendAsync(request, crs));
 
     [Theory]
+    [InlineData("OGC API Features query output CRS")]
+    [InlineData("OGC API Features items CRS")]
+    [InlineData("WMS map CRS")]
+    public Task CompoundCrs_IsRefusedInsteadOfLosingItsHeightSystem(string request)
+        => Assert.ThrowsAsync<NotSupportedException>(() => SendAsync(request, "EPSG:4326+5773"));
+
+    [Theory]
     [InlineData("CRS:83", "CRS:83")]
     [InlineData("urn:ogc:def:crs:OGC:1.3:CRS27", "CRS:27")]
     public async Task WmsMap_KeepsTheOtherLongitudeFirstNames(string crs, string expected)

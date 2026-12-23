@@ -95,7 +95,8 @@ internal static class GeoParquetMetadataParser
         {
             var authority = ReadJsonString(idEl, "authority");
             if (idEl.TryGetProperty("code", out var codeEl) &&
-                codeEl.ValueKind is JsonValueKind.Number or JsonValueKind.String)
+                codeEl.ValueKind is JsonValueKind.Number or JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(codeEl.ToString()))
             {
                 return AuthorityCrs.Resolve(authority, codeEl.ToString());
             }

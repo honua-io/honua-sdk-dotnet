@@ -58,7 +58,7 @@ internal static class CrsRequestText
 
     private static string? KnownLongitudeFirstUri(CrsName name)
         => name.OgcLongitudeFirstUri ??
-           (name.Reference.IsEquivalentTo(HonuaSpatialReference.Wgs84) ? CrsName.Crs84Uri : null);
+           (name.Reference.VcsWkid is null && name.Reference.IsEquivalentTo(HonuaSpatialReference.Wgs84) ? CrsName.Crs84Uri : null);
 
     private static string LongitudeFirstUri(CrsName name, string? crs)
     {

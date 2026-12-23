@@ -281,7 +281,7 @@ public sealed partial record HonuaSpatialReference
         => code is (>= 37000 and <= 39999) or (>= 53000 and <= 54999) or (>= 102000 and <= 104999);
 
     [GeneratedRegex(
-        "^(?:(?:COMPD_CS|COMPOUNDCRS)\\s*[\\[(]\\s*\"[^\"]*\"\\s*,\\s*|BOUNDCRS\\s*[\\[(]\\s*SOURCECRS\\s*[\\[(]\\s*)?(?:GEOGCS|GEOG(?:RAPHIC)?CRS|GEOD(?:ETIC)?CRS(?!.*\\bCS\\s*[\\[(]\\s*Cartesian))\\s*[\\[(]",
+        "^(?:(?:COMPD_CS|COMPOUNDCRS)\\s*[\\[(]\\s*\"[^\"]*\"\\s*,\\s*|BOUNDCRS\\s*[\\[(]\\s*SOURCECRS\\s*[\\[(]\\s*)*(?:GEOGCS|GEOG(?:RAPHIC)?CRS|GEOD(?:ETIC)?CRS(?!(?:(?!\\bCS\\s*[\\[(]).)*\\bCS\\s*[\\[(]\\s*Cartesian))\\s*[\\[(]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex GeographicWktPattern();
 }

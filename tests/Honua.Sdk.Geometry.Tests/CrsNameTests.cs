@@ -99,6 +99,8 @@ public sealed class CrsNameTests
     [InlineData("BOUNDCRS[SOURCECRS[GEOGCRS[\"g\"]],TARGETCRS[GEOGCRS[\"WGS 84\"]]]", true)]
     [InlineData("BOUNDCRS[SOURCECRS[ENGCRS[\"site\"]],TARGETCRS[GEOGCRS[\"WGS 84\"]]]", false)]
     [InlineData("COMPOUNDCRS[\"Geodetic site grid\",ENGCRS[\"site\"],VERTCRS[\"m\"]]", false)]
+    [InlineData("BOUNDCRS[SOURCECRS[GEODCRS[\"g\",CS[ellipsoidal,2]]],TARGETCRS[GEODCRS[\"ECEF\",CS[Cartesian,3]]]]", true)]
+    [InlineData("BOUNDCRS[SOURCECRS[COMPOUNDCRS[\"c\",GEOGCRS[\"g\"],VERTCRS[\"v\"]]],TARGETCRS[GEOGCRS[\"WGS 84\"]]]", true)]
     [InlineData("LOCAL_CS[\"site grid\"]", false)]
     public void IsGeographic_ReadsWkt(string wkt, bool expected)
         => Assert.Equal(expected, HonuaSpatialReference.Parse(wkt).IsGeographic);

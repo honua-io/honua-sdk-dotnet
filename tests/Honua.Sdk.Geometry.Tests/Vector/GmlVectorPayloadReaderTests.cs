@@ -61,6 +61,7 @@ public sealed class GmlVectorPayloadReaderTests
     [InlineData("<gml:Point srsDimension=\"3\"><gml:pos>-157.8 21.3 12.5</gml:pos></gml:Point>", 1)]
     [InlineData("<gml:LineString><gml:posList>-157.8 21.3 12.5 1 2 3 4 5 6</gml:posList></gml:LineString>", 3)]
     [InlineData("<gml:LineString srsDimension=\"3\"><gml:posList>-157.8 21.3 12.5 1 2 3</gml:posList></gml:LineString>", 2)]
+    [InlineData("<gml:LineString><gml:posList count=\"2\">-157.8 21.3 12.5 1 2 3</gml:posList></gml:LineString>", 2)]
     public async Task ThreeValuePositions_KeepTheHeight(string geometryXml, int positions)
     {
         var result = await ReadAsync($"<wfs:member><app:Well gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Well></wfs:member>");
@@ -181,6 +182,7 @@ public sealed class GmlVectorPayloadReaderTests
     [InlineData("numberMatched=\"3\" numberReturned=\"1\"", 1, true)]
     [InlineData("numberMatched=\"3\" numberReturned=\"1\"", 2, false)]
     [InlineData("numberMatched=\"unknown\" numberReturned=\"1\"", 0, false)]
+    [InlineData("numberMatched=\"1\" numberReturned=\"1\" next=\"\"", 0, false)]
     [InlineData("numberMatched=\"unknown\" numberReturned=\"1\" next=\"http://localhost/next\"", 0, true)]
     [InlineData("numberMatched=\"3\" numberReturned=\"1\" previous=\"http://localhost/previous\"", null, false)]
     public async Task HasMoreResults_CountsFromTheStartIndex(string counts, int? startIndex, bool expected)

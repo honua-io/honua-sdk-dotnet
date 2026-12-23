@@ -8,7 +8,8 @@ internal static class AuthorityCrs
 {
     public static (string Label, int? Srid) Resolve(string? authority, string code)
     {
-        var label = $"{(string.IsNullOrWhiteSpace(authority) ? "EPSG" : authority)}:{code}";
+        var isNamedCode = string.IsNullOrWhiteSpace(authority) && !code.All(char.IsAsciiDigit);
+        var label = isNamedCode ? code : $"{(string.IsNullOrWhiteSpace(authority) ? "EPSG" : authority)}:{code}";
         return (label, HonuaSpatialReference.TryParse(label, out var reference) ? reference.EpsgOrEsriCode : null);
     }
 }

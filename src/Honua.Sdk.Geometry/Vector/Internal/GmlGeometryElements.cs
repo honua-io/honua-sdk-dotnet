@@ -145,12 +145,18 @@ internal static class GmlGeometryElements
     private static int ResolveListDimension(XElement positions)
     {
         var count = SplitValues(positions).Length;
-        var dimension = DeclaredDimension(positions) ?? (count % 2 != 0 && count % 3 == 0 ? 3 : 2);
+        var dimension = DeclaredDimension(positions) ?? DimensionFromPositionCount(positions, count) ?? (count % 2 != 0 && count % 3 == 0 ? 3 : 2);
         return dimension is 2 or 3 && count % dimension == 0
             ? dimension
             : throw new FormatException(
                 $"A GML posList holds {count} values, which does not match {dimension} values for each position.");
     }
+
+    private static int? DimensionFromPositionCount(XElement positions, int valueCount)
+        => int.TryParse(positions.Attribute("count")?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var positionCount) &&
+           positionCount > 0 && valueCount % positionCount == 0
+            ? valueCount / positionCount
+            : null;
 
     private static int? DeclaredDimension(XElement element)
         => element.AncestorsAndSelf()

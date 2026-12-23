@@ -133,7 +133,7 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
     private static bool TryParseCode(string text, out int code)
         => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out code) && code > 0;
 
-    [GeneratedRegex("^EPSG:(?<horizontal>[0-9]+)\\+(?:EPSG:)?(?<vertical>[0-9]+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^EPSG:\\s*(?<horizontal>[0-9]+)\\+(?:EPSG:)?(?<vertical>[0-9]+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CompoundCodePattern();
 
     [GeneratedRegex(

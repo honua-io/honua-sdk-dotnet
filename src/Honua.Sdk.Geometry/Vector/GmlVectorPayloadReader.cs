@@ -75,7 +75,7 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
 
     // A server that writes page links ends them with a page that has no next link.
     private static bool HasMoreResults(XElement root, long? numberMatched, long endOfPage)
-        => root.Attribute("next") is not null ||
+        => !string.IsNullOrWhiteSpace(root.Attribute("next")?.Value) ||
            (root.Attribute("previous") is null && endOfPage < numberMatched);
 
     private static VectorPayloadFeature ReadFeature(XElement element, GeometryFactory? geometryFactory)
