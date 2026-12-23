@@ -113,6 +113,7 @@ public sealed class GmlVectorPayloadReaderTests
     [Theory]
     [InlineData("EPSG:3857")]
     [InlineData("EPSG:4326")]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::5773")]
     public async Task PartsInDifferentSystemsOrOrders_AreRefusedByName(string otherName)
     {
         var refusal = await Assert.ThrowsAsync<FormatException>(() => ReadShapeAsync($"""

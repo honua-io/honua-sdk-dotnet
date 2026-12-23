@@ -96,7 +96,9 @@ internal static class GmlGeometryElements
         foreach (var other in others.OfType<string>())
         {
             var actual = CrsName.Parse(other);
-            if (!actual.Reference.IsEquivalentTo(expected.Reference) || actual.IsNorthFirst != expected.IsNorthFirst)
+            if (!actual.Reference.IsEquivalentTo(expected.Reference) ||
+                actual.Reference.VcsWkid != expected.Reference.VcsWkid ||
+                actual.IsNorthFirst != expected.IsNorthFirst)
             {
                 throw new FormatException(
                     $"One GML geometry holds positions in both '{first}' and '{other}'. A geometry can hold only one CRS and axis order.");
