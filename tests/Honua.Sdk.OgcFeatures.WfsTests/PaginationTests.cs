@@ -399,16 +399,17 @@ public sealed class PaginationTests
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task GetFeaturesAsyncEnumerable_UnknownTotalAndIgnoredStartIndex_Throws(int distinctPageCount)
+    [InlineData(1, "\"unknown\"")]
+    [InlineData(2, "\"unknown\"")]
+    [InlineData(1, "2")]
+    public async Task GetFeaturesAsyncEnumerable_IgnoredStartIndex_Throws(int distinctPageCount, string numberMatched)
     {
         var requests = 0;
         var client = TestHelpers.CreateClient(_ =>
         {
             var id = requests++ % distinctPageCount;
             return Task.FromResult(TestHelpers.CreateGeoJsonResponse(
-                $$"""{ "type": "FeatureCollection", "numberMatched": "unknown", "features": [{ "type": "Feature", "id": "{{id}}", "properties": {} }] }"""));
+                $$"""{ "type": "FeatureCollection", "numberMatched": {{numberMatched}}, "features": [{ "type": "Feature", "id": "{{id}}", "properties": {} }] }"""));
         });
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>

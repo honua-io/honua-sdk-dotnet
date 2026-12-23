@@ -246,10 +246,10 @@ public sealed partial class HonuaWfsClient :
     private static void EnsureServerAdvanced(WfsFeatureCollection page, HashSet<string> returnedIds)
     {
         var newFeatureCount = page.Features.Count(feature => feature.Id is null || returnedIds.Add(feature.Id));
-        if (page.NumberMatched is null && page.Features.Count > 0 && newFeatureCount == 0)
+        if (page.Features.Count > 0 && newFeatureCount == 0)
         {
             throw new InvalidOperationException(
-                "The server returned the same features again and does not report a total, so it ignores STARTINDEX. The result is incomplete.");
+                "The server returned a page that contains only features it already returned, so it ignores STARTINDEX. The result is incomplete.");
         }
     }
 

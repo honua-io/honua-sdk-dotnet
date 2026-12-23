@@ -83,6 +83,25 @@ public sealed class HonuaOgcFeaturesClientPagingTests
     }
 
     [Fact]
+    public async Task GetItemsPagesAsync_LinkBackToARedirectedPage_ThrowsWithoutReadingItAgain()
+    {
+        var requests = 0;
+        var client = TestHelpers.CreateOgcFeaturesClient(request =>
+        {
+            requests++;
+            var response = TestHelpers.CreateRawJsonResponse(
+                """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{}}],"links":[{"href":"/canonical/items?f=json","rel":"next"}]}""");
+            request.RequestUri = new Uri("http://localhost:5000/canonical/items?f=json");
+            response.RequestMessage = request;
+            return Task.FromResult(response);
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ReadPagesAsync(client.GetItemsPagesAsync("roads")));
+
+        Assert.Equal(1, requests);
+    }
+
+    [Fact]
     public async Task QueryPagesAsync_ReadsEveryPageOfALongResult()
     {
         const int total = 150;

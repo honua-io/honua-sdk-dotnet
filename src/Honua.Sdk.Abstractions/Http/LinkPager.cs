@@ -23,6 +23,11 @@ internal static class LinkPager
             cancellationToken.ThrowIfCancellationRequested();
             var page = await readPage(request, cancellationToken).ConfigureAwait(false);
             rowsRead += page.RowCount;
+            if (page.ServedBy is { } servedBy)
+            {
+                requested.Add(servedBy);
+            }
+
             yield return page.Page;
 
             if (page.CreateNextRequest is null || pageNumber == maxPages)
@@ -52,4 +57,6 @@ internal sealed record LinkedPage<TPage, TRequest>(TPage Page, int RowCount, Fun
     where TRequest : class
 {
     public long? ExpectedRows { get; init; }
+
+    public TRequest? ServedBy { get; init; }
 }

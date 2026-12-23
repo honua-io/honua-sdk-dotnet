@@ -89,8 +89,8 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
     {
         var identities = FeatureIdentity.Of(source, feature, objectIdField);
         _receivedFeatures.UnionWith(identities);
-        var id = feature.Id ?? identities.Select(identity => identity.Value).FirstOrDefault();
-        return id is null || _receivedIds.Add(id);
+        return identities.Count == 0 ||
+            _receivedIds.Add(string.IsNullOrWhiteSpace(feature.Id) ? identities.First().Value : feature.Id);
     }
 
     private HonuaTransportException Incomplete(string reason)

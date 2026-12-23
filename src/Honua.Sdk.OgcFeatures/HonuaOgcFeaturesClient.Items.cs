@@ -54,7 +54,11 @@ public sealed partial class HonuaOgcFeaturesClient
     {
         var (page, effectiveUri) = await FetchItemsPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
         Func<Uri>? createNext = TryGetNextLinkHref(page) is { } nextHref ? () => ResolveNextLink(effectiveUri, nextHref) : null;
-        return new(page, page.Features?.Count ?? 0, createNext) { ExpectedRows = page.NumberMatched - firstRow };
+        return new(page, page.Features?.Count ?? 0, createNext)
+        {
+            ExpectedRows = page.NumberMatched - firstRow,
+            ServedBy = effectiveUri,
+        };
     }
 
     /// <summary>Gets collection items as an unbuffered raw HTTP response for caller-managed streaming.</summary>

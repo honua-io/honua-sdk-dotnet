@@ -64,6 +64,16 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PullAsync_FeaturesWithBlankIds_AreSeparateFeatures()
+    {
+        var result = await PullPagesAsync(
+            new FakeOfflineStore(), CreateManifest(),
+            [ServerPage([1]) with { Features = [CreateFeature(""), CreateFeature("")], NumberMatched = 2 }]);
+
+        Assert.Empty(result.Failures);
+    }
+
+    [Fact]
     public async Task PullAsync_RepeatedFeatureUsesUpTheLimit_FailsTheSource()
     {
         var result = await PullPagesAsync(
