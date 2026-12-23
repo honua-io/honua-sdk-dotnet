@@ -170,22 +170,43 @@ public sealed partial class OfflineSyncEngineTests
 
     private sealed class LocalNameStore(IEnumerable<OfflineChangeJournalEntry> edits) : IOfflineFeatureStore
     {
+        private readonly Dictionary<string, string> _refreshIds = [];
+
         public Dictionary<string, string> Names { get; } = edits.ToDictionary(
-            edit => $"{edit.Feature!.ObjectId}", edit => edit.Feature!.Attributes["name"].GetString()!);
+            edit => edit.Feature!.Id ?? $"{edit.Feature.ObjectId}", edit => edit.Feature!.Attributes["name"].GetString()!);
+
+        public Action? OnList { get; set; }
 
         public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default)
         {
             foreach (var feature in page.Result.Features)
             {
                 Names[feature.Id!] = feature.Attributes["name"].GetString()!;
+                _refreshIds[feature.Id!] = page.RefreshId;
             }
 
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+            string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+        {
+            var stale = Names.Keys.Where(id => _refreshIds.GetValueOrDefault(id) != refreshId)
+                .Select(id => new OfflineFeatureKey { Id = id }).ToArray();
+            OnList?.Invoke();
+            return Task.FromResult<IReadOnlyList<OfflineFeatureKey>>(stale);
+        }
+
         public Task DeleteFeaturesAsync(
             string packageId, string sourceId, IReadOnlyList<string> featureIds, IReadOnlyList<long> objectIds,
             CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
+        {
+            foreach (var id in featureIds.Concat(objectIds.Select(id => $"{id}")))
+            {
+                Names.Remove(id);
+            }
+
+            return Task.CompletedTask;
+        }
     }
 }

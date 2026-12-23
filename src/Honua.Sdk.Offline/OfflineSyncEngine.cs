@@ -173,7 +173,6 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         return state with
         {
             LastSucceededAtUtc = previous?.LastSucceededAtUtc,
-            LastSyncToken = previous?.LastSyncToken,
             PendingChangeCount = unsent.Count(edit => sourceId is null || edit.SourceId == sourceId),
         };
     }

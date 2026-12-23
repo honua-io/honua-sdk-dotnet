@@ -20,7 +20,7 @@ The SDK owns:
 - Local feature store, change journal, checkpoint store, conflict store, and
   sync runner interfaces.
 - Bounded pull planning by source, extent, where clause, output fields, page
-  size, maximum feature count, and last sync token.
+  size and maximum feature count.
 - Push, pull, replay, checkpoint, conflict reporting, cancellation, and
   retryable failure handling over `IHonuaFeatureQueryClient` and
   `IHonuaFeatureEditClient`.
@@ -60,7 +60,6 @@ var manifest = new OfflinePackageManifest
             OutFields = ["name", "status"],
             PageSize = 500,
             MaxFeatureCount = 10_000,
-            LastSyncToken = "server-token",
         },
     ],
 };
@@ -108,6 +107,22 @@ Run the pull again after such a failure; it is retryable.
 `PullAsync` leaves out every row whose feature has an unsent edit, so the local
 value stays until the edit is uploaded, rejected or resolved. Those rows count
 toward `MaxFeatureCount` but not toward `StoredFeatureCount`.
+
+After the last page, `PullAsync` removes every stored feature of the source that
+the server no longer returns. A feature with an unsent edit stays, and so does a
+feature added locally until its add is uploaded or rejected. A pull that fails
+removes nothing. When an unsent edit of the source has no feature identifier, the
+engine cannot tell which feature to keep, so it removes nothing until that edit
+is sent. Give every local add an `Id` or `ObjectId`.
+
+`IOfflineFeatureStore` carries this, so an implementation must:
+
+- Record `OfflineFeaturePage.RefreshId` on every feature it adds or replaces in
+  `SaveFeaturesAsync`.
+- Return from `ListFeaturesOutsideRefreshAsync` every feature of the source whose
+  recorded refresh identifier is different or missing, including local adds.
+- Delete in `DeleteFeaturesAsync` every feature that matches one of the feature or
+  object identifiers.
 
 `OfflinePushResult.PendingChangeCount` is the number of edits still unsent after
 the push. `OfflineSyncRunResult.Succeeded` is true only when nothing failed and
@@ -209,7 +224,7 @@ The mobile app should map its native store onto the SDK interfaces:
 
 - GeoPackage or SQLite feature cache: `IOfflineFeatureStore`
 - Local edit queue: `IOfflineChangeJournal`
-- Replica/server generation cursors: `IOfflineSyncCheckpointStore`
+- Time and feature count of the last complete pull: `IOfflineSyncCheckpointStore`
 - Sync progress UI or diagnostics: `IOfflineSyncStateStore`
 - Manual review queue: `IOfflineConflictStore`
 

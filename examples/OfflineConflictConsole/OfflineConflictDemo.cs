@@ -151,7 +151,6 @@ public static class OfflineConflictDemo
             SourceId = SourceId,
             Source = new FeatureSource { CollectionId = SourceId },
             OperationKind = OfflineEditOperationKind.Update,
-            BaseSyncToken = "token-1",
             Feature = new FeatureEditFeature
             {
                 ObjectId = 42,

@@ -31,6 +31,9 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
         return Create(source.SourceId, source.Source.Locator.TypeName, [feature.Id, objectId]);
     }
 
+    public static HashSet<FeatureIdentity> Of(OfflineSourceDescriptor source, OfflineFeatureKey stored)
+        => Create(source.SourceId, source.Source.Locator.TypeName, [stored.Id, FormatObjectId(stored.ObjectId)]);
+
     public static string NormalizeObjectId(string id)
         => long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var objectId)
             ? objectId.ToString(CultureInfo.InvariantCulture)

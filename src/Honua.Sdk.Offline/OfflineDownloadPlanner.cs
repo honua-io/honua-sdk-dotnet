@@ -23,9 +23,6 @@ public sealed record OfflineDownloadRequest
     /// <summary>Provider-neutral query request.</summary>
     public required FeatureQueryRequest Query { get; init; }
 
-    /// <summary>Provider sync token selected for this pull.</summary>
-    public string? LastSyncToken { get; init; }
-
     /// <summary>Maximum number of features to store for this source.</summary>
     public int? MaxFeatureCount { get; init; }
 }
@@ -50,29 +47,15 @@ public static class OfflineDownloadPlanner
     /// <summary>
     /// Creates a download plan for every source in an offline package manifest.
     /// </summary>
-    public static OfflineDownloadPlan CreatePlan(
-        OfflinePackageManifest manifest,
-        IReadOnlyDictionary<string, OfflineSyncCheckpoint?>? checkpoints = null)
+    public static OfflineDownloadPlan CreatePlan(OfflinePackageManifest manifest)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentException.ThrowIfNullOrWhiteSpace(manifest.PackageId);
 
-        var requests = new List<OfflineDownloadRequest>(manifest.Sources.Count);
-        foreach (var source in manifest.Sources)
-        {
-            OfflineSyncCheckpoint? checkpoint = null;
-            if (checkpoints is not null)
-            {
-                checkpoints.TryGetValue(source.SourceId, out checkpoint);
-            }
-
-            requests.Add(CreateRequest(manifest, source, checkpoint));
-        }
-
         return new OfflineDownloadPlan
         {
             PackageId = manifest.PackageId,
-            Requests = requests,
+            Requests = manifest.Sources.Select(source => CreateRequest(manifest, source)).ToArray(),
         };
     }
 
@@ -81,8 +64,7 @@ public static class OfflineDownloadPlanner
     /// </summary>
     public static OfflineDownloadRequest CreateRequest(
         OfflinePackageManifest manifest,
-        OfflineSourceDescriptor source,
-        OfflineSyncCheckpoint? checkpoint = null)
+        OfflineSourceDescriptor source)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(source);
@@ -94,15 +76,12 @@ public static class OfflineDownloadPlanner
                 nameof(source), source.MaxFeatureCount, "The maximum feature count of an offline source must be positive.");
         }
 
-        var lastSyncToken = checkpoint?.SyncToken ?? source.LastSyncToken;
-
         return new OfflineDownloadRequest
         {
             PackageId = manifest.PackageId,
             SourceId = source.SourceId,
             Source = source.Source,
-            Query = source.ToQueryRequest(lastSyncToken),
-            LastSyncToken = lastSyncToken,
+            Query = source.ToQueryRequest(),
             MaxFeatureCount = source.MaxFeatureCount,
         };
     }

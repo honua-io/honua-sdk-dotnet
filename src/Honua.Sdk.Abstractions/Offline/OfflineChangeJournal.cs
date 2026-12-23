@@ -62,9 +62,6 @@ public sealed record OfflineChangeJournalEntry
     /// <summary>Numeric object identifiers for delete operations.</summary>
     public IReadOnlyList<long> DeleteObjectIds { get; init; } = [];
 
-    /// <summary>Provider sync token observed when the local operation was queued.</summary>
-    public string? BaseSyncToken { get; init; }
-
     /// <summary>Time when the operation was queued.</summary>
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 

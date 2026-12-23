@@ -61,23 +61,16 @@ public sealed record OfflineSourceDescriptor
     /// <summary>Number of features to request in one page.</summary>
     public int? PageSize { get; init; }
 
-    /// <summary>Provider sync token from the previous successful pull.</summary>
-    public string? LastSyncToken { get; init; }
-
     /// <summary>Creates a provider-neutral query request for the source.</summary>
-    public FeatureQueryRequest ToQueryRequest(string? lastSyncToken = null)
+    public FeatureQueryRequest ToQueryRequest() => new()
     {
-        _ = lastSyncToken;
-        return new FeatureQueryRequest
-        {
-            Source = Source.ToFeatureSource(),
-            Filter = Where,
-            FilterLanguage = FilterLanguage,
-            Fields = OutFields.Count == 0 ? null : OutFields,
-            IncludeGeometry = ReturnGeometry,
-            Limit = MaxFeatureCount,
-            PageSize = PageSize,
-            Bbox = Extent,
-        };
-    }
+        Source = Source.ToFeatureSource(),
+        Filter = Where,
+        FilterLanguage = FilterLanguage,
+        Fields = OutFields.Count == 0 ? null : OutFields,
+        IncludeGeometry = ReturnGeometry,
+        Limit = MaxFeatureCount,
+        PageSize = PageSize,
+        Bbox = Extent,
+    };
 }

@@ -22,8 +22,18 @@ public sealed record OfflineFeaturePage
     /// <summary>Provider-neutral feature page to persist.</summary>
     public required FeatureQueryResult Result { get; init; }
 
-    /// <summary>Provider sync token used for the pull that produced this page.</summary>
-    public string? SyncToken { get; init; }
+    /// <summary>Identifier of the full refresh that read this page; every page of one refresh has the same value.</summary>
+    public required string RefreshId { get; init; }
+}
+
+/// <summary>Identifiers of a feature in a local offline feature store.</summary>
+public sealed record OfflineFeatureKey
+{
+    /// <summary>Provider feature identifier, when the stored feature has one.</summary>
+    public string? Id { get; init; }
+
+    /// <summary>Numeric object identifier, when the stored feature has one.</summary>
+    public long? ObjectId { get; init; }
 }
 
 /// <summary>
@@ -31,14 +41,17 @@ public sealed record OfflineFeaturePage
 /// </summary>
 public interface IOfflineFeatureStore
 {
-    /// <summary>
-    /// Persists a feature result page for an offline source.
-    /// </summary>
+    /// <summary>Adds or replaces the features of a page and records the page's refresh identifier on each of them.</summary>
     Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Deletes features from a local source cache.
-    /// </summary>
+    /// <summary>Lists the stored features of a source whose recorded refresh identifier differs from the given one or is missing.</summary>
+    Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+        string packageId,
+        string sourceId,
+        string refreshId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes the features that match any of the identifiers from a local source cache.</summary>
     Task DeleteFeaturesAsync(
         string packageId,
         string sourceId,
@@ -112,7 +125,7 @@ public interface IOfflineConflictStore
 }
 
 /// <summary>
-/// Checkpoint store adapter for provider sync tokens and source-level pull progress.
+/// Checkpoint store adapter for source-level pull progress.
 /// </summary>
 public interface IOfflineSyncCheckpointStore
 {

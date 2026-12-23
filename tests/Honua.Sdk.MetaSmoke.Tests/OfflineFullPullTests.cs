@@ -81,6 +81,10 @@ public sealed class OfflineFullPullTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+            string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>([]);
+
         public Task DeleteFeaturesAsync(
             string packageId, string sourceId, IReadOnlyList<string> featureIds, IReadOnlyList<long> objectIds,
             CancellationToken cancellationToken = default)

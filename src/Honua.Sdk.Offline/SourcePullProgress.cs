@@ -10,9 +10,13 @@ namespace Honua.Sdk.Offline;
 internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
 {
     private readonly HashSet<FeatureIdentity> _receivedFeatures = [];
+    private readonly HashSet<FeatureIdentity> _protectedFeatures = [];
+    private bool _hasUnidentifiedEdit;
     private FeatureQueryResult? _lastPage;
     private long _receivedRows;
     private long _distinctRows;
+
+    public string RefreshId { get; } = Guid.NewGuid().ToString("N");
 
     public int StoredPageCount { get; private set; }
 
@@ -34,6 +38,28 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
         _lastPage = page;
         _receivedRows += page.Features.Count;
         _distinctRows += newRows;
+    }
+
+    public void Protect(IReadOnlyList<OfflineChangeJournalEntry> unsentEdits)
+    {
+        foreach (var edit in unsentEdits.Where(edit => edit.SourceId == source.SourceId))
+        {
+            var identities = FeatureIdentity.Of(edit);
+            _protectedFeatures.UnionWith(identities);
+            _hasUnidentifiedEdit |= identities.Count == 0;
+        }
+    }
+
+    public bool IsProtected(HashSet<FeatureIdentity> identities) => _protectedFeatures.Overlaps(identities);
+
+    // Without an identifier the engine cannot tell which stored feature an edit belongs to, so it removes none.
+    public IReadOnlyList<OfflineFeatureKey> SelectDeletedOnServer(IReadOnlyList<OfflineFeatureKey> notRefreshed)
+        => _hasUnidentifiedEdit ? [] : notRefreshed.Where(IsDeletedOnServer).ToArray();
+
+    private bool IsDeletedOnServer(OfflineFeatureKey stored)
+    {
+        var identities = FeatureIdentity.Of(source, stored);
+        return !IsProtected(identities) && !_receivedFeatures.Overlaps(identities);
     }
 
     public void Store(FeatureQueryResult page)

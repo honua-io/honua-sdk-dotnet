@@ -47,12 +47,9 @@ public sealed partial class OfflineSyncEngineTests
 
         var storedPage = Assert.Single(store.Pages);
         Assert.Equal("parks", storedPage.SourceId);
-        Assert.Equal("token-1", storedPage.SyncToken);
+        Assert.NotEmpty(storedPage.RefreshId);
 
         var checkpoint = Assert.Single(store.Checkpoints.Values);
-        // Full-refresh pull: no server high-water mark exists to advance, so the
-        // checkpoint must not persist a (misleading) static sync token.
-        Assert.Null(checkpoint.SyncToken);
         Assert.Equal(2, checkpoint.PulledFeatureCount);
     }
 
@@ -492,7 +489,6 @@ public sealed partial class OfflineSyncEngineTests
                     OutFields = ["name", "status"],
                     PageSize = 100,
                     MaxFeatureCount = 150,
-                    LastSyncToken = "token-1",
                 },
             ],
         };
@@ -657,6 +653,10 @@ public sealed partial class OfflineSyncEngineTests
             Pages.Add(page);
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+            string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>([]);
 
         public Task DeleteFeaturesAsync(
             string packageId,
