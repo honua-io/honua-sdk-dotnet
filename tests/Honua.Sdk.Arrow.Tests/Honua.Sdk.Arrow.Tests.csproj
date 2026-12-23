@@ -18,4 +18,8 @@
     <ProjectReference Include="..\..\src\Honua.Sdk.Arrow\Honua.Sdk.Arrow.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\CrsSpellingTable.cs" Link="Fixtures\CrsSpellingTable.cs" />
+  </ItemGroup>
+
 </Project>

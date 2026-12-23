@@ -54,6 +54,34 @@ public sealed class HonuaOgcFeaturesClientPagingTests
     }
 
     [Fact]
+    public async Task GetItemsPagesAsync_CancelledDuringAPageFetch_CancelsTheRequest()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var requests = 0;
+        var requestWasCancelled = false;
+        using var http = new HttpClient(new MockHttpHandler((_, requestToken) =>
+        {
+            if (++requests == 2)
+            {
+                cancellation.Cancel();
+                requestWasCancelled = requestToken.IsCancellationRequested;
+                requestToken.ThrowIfCancellationRequested();
+            }
+
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse("""
+                {"type":"FeatureCollection","features":[{"type":"Feature","id":"1","properties":{}}],"links":[{"href":"?offset=10","rel":"next"}]}
+                """));
+        })) { BaseAddress = new Uri("http://localhost:5000") };
+        var client = new HonuaOgcFeaturesClient(http);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await client.GetItemsPagesAsync("roads", cancellationToken: cancellation.Token).CountAsync());
+
+        Assert.Equal(2, requests);
+        Assert.True(requestWasCancelled);
+    }
+
+    [Fact]
     public async Task GetItemsPagesAsync_UsesEffectiveUriAfterRedirect()
     {
         var paths = new List<string>();

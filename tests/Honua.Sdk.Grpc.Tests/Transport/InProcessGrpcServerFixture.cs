@@ -23,6 +23,8 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
     private readonly X509Certificate2 _certificate = CreateLoopbackCertificate();
     private WebApplication? _app;
 
+    public UnavailableGrpcEndpoint Unavailable { get; } = new();
+
     public Uri GrpcWebOnlyAddress { get; } = LoopbackAddress(Uri.UriSchemeHttps);
 
     public Uri NativeAddress { get; } = LoopbackAddress(Uri.UriSchemeHttp);
@@ -49,6 +51,7 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
         builder.Services.AddSingleton(ReceivedEdits);
 
         _app = builder.Build();
+        _app.Use(Unavailable.InvokeAsync);
         _app.UseGrpcWeb(new GrpcWebOptions { DefaultEnabled = true });
         _app.MapGrpcService<FakeFeatureService>();
         await _app.StartAsync();

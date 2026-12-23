@@ -216,6 +216,39 @@ public sealed class WfsTransactionTests
     }
 
     [Fact]
+    public async Task ApplyEditsAsync_CommitCountBelowRequestCount_ConfirmsNoneOfTheOperations()
+    {
+        const string xml = """
+            <TransactionResponse>
+              <TransactionSummary><totalUpdated>1</totalUpdated><totalDeleted>2</totalDeleted></TransactionSummary>
+            </TransactionResponse>
+            """;
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(xml)));
+        using var name = JsonDocument.Parse("\"North\"");
+        var attributes = new Dictionary<string, JsonElement> { ["name"] = name.RootElement };
+
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            Updates =
+            [
+                new FeatureEditFeature { ObjectId = 1, Attributes = attributes },
+                new FeatureEditFeature { ObjectId = 2, Attributes = attributes },
+            ],
+            DeleteObjectIds = [3, 4, 5],
+        });
+
+        Assert.False(response.Succeeded);
+        Assert.Equal(["parcels.1", "parcels.2"], response.UpdateResults.Select(result => result.Id));
+        Assert.Equal([3L, 4L, 5L], response.DeleteResults.Select(result => result.ObjectId));
+        Assert.All(response.UpdateResults.Concat(response.DeleteResults), result =>
+        {
+            Assert.False(result.Succeeded);
+            Assert.True(result.Error?.CommitUnknown);
+        });
+    }
+
+    [Fact]
     public async Task TransactionAsync_SerializesMultiGeometriesAndCustomFilterXml()
     {
         string? capturedBody = null;
