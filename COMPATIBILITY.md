@@ -122,15 +122,16 @@ contracts without a built-in Honua Server HTTP/gRPC client implementation yet:
 
 ## Automated Upgrade Guardrails in CI
 
-Pull request CI (`.github/workflows/ci.yml`) and the release workflow
+Pull request CI (`.github/workflows/`) and the release workflow
 (`.github/workflows/publish-dotnet-sdk.yml`) enforce three automated gates:
 
 - **Binary and source API compatibility (`scripts/validate-api-compat.sh`):**
   Packs every shipped library package declared in
-  [`eng/shipped-packages.txt`](eng/shipped-packages.txt) from the baseline ref
-  and current checkout, then runs `Microsoft.DotNet.ApiCompat.Tool`
-  (`--run-api-compat --enable-rule-cannot-change-parameter-name`) with
-  explicit, reviewed suppression baselines under `eng/api-compat/*.xml`.
+  [`eng/shipped-packages.txt`](eng/shipped-packages.txt) from the last stable
+  release and the current checkout, then compares them with
+  `Microsoft.DotNet.ApiCompat.Tool`. A breaking change that a pull request
+  introduces fails unless its title declares it; there are no suppressions. See
+  [Package API Compatibility Gate](docs/compatibility.md#package-api-compatibility-gate).
 - **Wire conformance and trim safety:**
   `Conformance Gate` verifies `geospatial.v1` protocol fixtures and
   `Browser WASM Trim Safety` verifies reflection-free trimming across the
@@ -142,7 +143,7 @@ Pull request CI (`.github/workflows/ci.yml`) and the release workflow
 # Build all packages with code-quality analyzers as errors
 dotnet build Honua.Sdk.sln --configuration Release /p:TreatWarningsAsErrors=true
 
-# Validate binary and source compatibility of all shipped packages against origin/trunk
+# Find breaking API changes since the last stable release that origin/trunk does not have
 scripts/validate-api-compat.sh origin/trunk
 
 # Run repository gate and script unit tests
