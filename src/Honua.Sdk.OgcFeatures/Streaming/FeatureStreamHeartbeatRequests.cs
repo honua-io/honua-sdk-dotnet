@@ -17,12 +17,13 @@ internal sealed class FeatureStreamHeartbeatRequests(TimeSpan timeout)
         var waiter = new TaskCompletionSource<FeatureStreamHeartbeat>(TaskCreationOptions.RunContinuationsAsynchronously);
         _waiters.Enqueue(waiter);
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var giveUp = timeoutCts.Token.Register(() => waiter.TrySetCanceled(CancellationToken.None));
         timeoutCts.CancelAfter(timeout);
 
         try
         {
             await sendPing(timeoutCts.Token).ConfigureAwait(false);
-            return await waiter.Task.WaitAsync(timeoutCts.Token).ConfigureAwait(false);
+            return await waiter.Task.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

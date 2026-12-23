@@ -27,7 +27,7 @@ public sealed partial class HonuaOgcFeaturesClient
         EnsureSuccess(response, body);
 
         var created = string.IsNullOrWhiteSpace(body) ? WithId(feature, null) : DeserializeFeature(body);
-        return created.Id is null && ResponseLocation.ReadItemId(response) is { } id ? WithId(created, id) : created;
+        return ReadId(created) is null ? WithId(created, ResponseLocation.ReadItemId(response)) : created;
     }
 
     /// <summary>Replaces a whole feature item in an OGC API Features collection. Properties and geometry that the new feature leaves out are erased.</summary>
@@ -261,9 +261,12 @@ public sealed partial class HonuaOgcFeaturesClient
         return ids;
     }
 
+    private static string? ReadId(OgcFeature feature)
+        => feature.Id is { } id && JsonElementToString(id) is { Length: > 0 } text ? text : null;
+
     private static FeatureEditResult BuildSuccessEditResult(OgcFeature response, string? fallbackId)
     {
-        var id = response.Id.HasValue ? JsonElementToString(response.Id.Value) : fallbackId;
+        var id = ReadId(response) ?? fallbackId;
         return new FeatureEditResult
         {
             Id = id,

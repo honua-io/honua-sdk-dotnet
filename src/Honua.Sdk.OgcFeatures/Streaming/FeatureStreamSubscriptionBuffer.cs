@@ -38,6 +38,11 @@ internal sealed class FeatureStreamSubscriptionBuffer
 
     public ValueTask WriteAsync(FeatureStreamEvent item, CancellationToken cancellationToken)
     {
+        if (item.Kind == FeatureStreamEventKind.Heartbeat && _channel.Reader.Count > 0)
+        {
+            return ValueTask.CompletedTask;
+        }
+
         if (_mode == FeatureStreamBackpressureMode.Wait)
         {
             return _channel.Writer.TryWrite(item) ? ValueTask.CompletedTask : WaitForRoomAsync(item, cancellationToken);
@@ -45,7 +50,7 @@ internal sealed class FeatureStreamSubscriptionBuffer
 
         lock (_gate)
         {
-            if (!_completed && !_channel.Writer.TryWrite(item) && item.Kind != FeatureStreamEventKind.Heartbeat)
+            if (!_completed && !_channel.Writer.TryWrite(item))
             {
                 HandleOverflow(item);
             }
@@ -56,11 +61,18 @@ internal sealed class FeatureStreamSubscriptionBuffer
 
     private void HandleOverflow(FeatureStreamEvent item)
     {
+        // A heartbeat enters only an empty buffer, so it can only be the first item.
+        if (_channel.Reader.TryPeek(out var first) && first.Kind == FeatureStreamEventKind.Heartbeat)
+        {
+            ReplaceFirst(item);
+            return;
+        }
+
         switch (_mode)
         {
-            case FeatureStreamBackpressureMode.DropOldest when _channel.Reader.TryRead(out var oldest):
-                _dropped += oldest.Kind == FeatureStreamEventKind.Heartbeat ? 0 : 1;
-                _channel.Writer.TryWrite(item);
+            case FeatureStreamBackpressureMode.DropOldest:
+                _dropped++;
+                ReplaceFirst(item);
                 break;
             case FeatureStreamBackpressureMode.Reject:
                 Complete(new HonuaFeatureStreamException(
@@ -74,6 +86,12 @@ internal sealed class FeatureStreamSubscriptionBuffer
                 _dropped++;
                 break;
         }
+    }
+
+    private void ReplaceFirst(FeatureStreamEvent item)
+    {
+        _channel.Reader.TryRead(out _);
+        _channel.Writer.TryWrite(item);
     }
 
     public async IAsyncEnumerable<SubscriptionDrainStep> DrainAsync([EnumeratorCancellation] CancellationToken cancellationToken)

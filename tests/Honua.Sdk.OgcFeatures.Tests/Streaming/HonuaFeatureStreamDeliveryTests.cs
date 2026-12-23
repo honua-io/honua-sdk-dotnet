@@ -158,19 +158,23 @@ public sealed class HonuaFeatureStreamDeliveryTests
         Assert.All(received, change => Assert.Equal(0, change.DroppedEventCount));
     }
 
-    [Fact]
-    public async Task DroppingABufferedHeartbeat_IsNotCountedAsADroppedEvent()
+    [Theory]
+    [InlineData(FeatureStreamBackpressureMode.Reject)]
+    [InlineData(FeatureStreamBackpressureMode.DropOldest)]
+    [InlineData(FeatureStreamBackpressureMode.DropNewest)]
+    public async Task BufferedHeartbeats_GiveWayToEvents(FeatureStreamBackpressureMode mode)
     {
         var socket = ConnectedSocket((message, self) =>
         {
             if (IsSubscribe(message))
             {
                 self.EnqueueText(Heartbeat);
+                self.EnqueueText(Heartbeat);
                 EnqueueChanges(self, 1, 2);
             }
         });
         await using var client = CreateClient(() => socket);
-        await OpenAsync(client, Buffer(FeatureStreamBackpressureMode.DropOldest));
+        await OpenAsync(client, Buffer(mode));
         await DrainedAsync(socket);
 
         var received = await TakeAsync(client, 2);

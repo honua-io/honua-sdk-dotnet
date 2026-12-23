@@ -248,7 +248,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         }
         catch (HonuaFeatureStreamException ex)
         {
-            _socket.Abort();
+            AbortSocket();
             FailSession(ex);
         }
         catch (Exception ex) when (ex is WebSocketException or IOException or ObjectDisposedException or JsonException)
@@ -270,9 +270,18 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         FailSession(new HonuaFeatureStreamException(
             $"The feature stream server sent nothing for {_options.HeartbeatTimeout.TotalSeconds:0.###} seconds.",
             "heartbeat-timeout"));
-        if (Volatile.Read(ref _disposed) == 0)
+        AbortSocket();
+    }
+
+    private void AbortSocket()
+    {
+        try
         {
             _socket.Abort();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposal already closed the socket.
         }
     }
 

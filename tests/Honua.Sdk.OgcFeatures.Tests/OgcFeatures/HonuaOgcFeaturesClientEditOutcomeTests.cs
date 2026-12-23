@@ -82,6 +82,19 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
     }
 
     [Fact]
+    public async Task UnexpectedErrorPartWay_KeepsTheResultsAlreadyCollected()
+    {
+        var requests = 0;
+        var client = EditClient(_ => ++requests == 2 ? throw new InvalidOperationException("handler") : TestHelpers.CreateNoContentResponse());
+
+        var response = await client.ApplyEditsAsync(new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a", "b", "c"] });
+
+        Assert.Equal(
+            [FeatureEditOutcome.Succeeded, FeatureEditOutcome.Unknown, FeatureEditOutcome.NotSent],
+            response.DeleteResults.Select(result => result.Outcome));
+    }
+
+    [Fact]
     public async Task ConnectionRefusedForTheFirstEdit_Throws()
         => await Assert.ThrowsAsync<HttpRequestException>(() => EditClient(_ => throw ConnectionRefused).ApplyEditsAsync(
             new FeatureEditRequest { Source = Source, RollbackOnFailure = false, DeleteIds = ["a", "b"] }));
@@ -147,6 +160,24 @@ public sealed class HonuaOgcFeaturesClientEditOutcomeTests
         Assert.Null(created.Id);
         var result = Assert.Single(response.AddResults);
         Assert.Equal((null, FeatureEditOutcome.Unknown), (result.Id, result.Outcome));
+    }
+
+    [Theory]
+    [InlineData("\"\"", null, FeatureEditOutcome.Unknown)]
+    [InlineData("{}", null, FeatureEditOutcome.Unknown)]
+    [InlineData("true", "items/42", FeatureEditOutcome.Succeeded)]
+    public async Task CreateAnsweredWithAnUnusableId_TakesTheIdFromTheLocation(string id, string? location, FeatureEditOutcome outcome)
+    {
+        var client = EditClient(_ =>
+        {
+            var answer = CreatedAt(location);
+            answer.Content = new StringContent($$$"""{"type":"Feature","id":{{{id}}},"geometry":null,"properties":{}}""");
+            return answer;
+        });
+
+        var result = Assert.Single((await client.ApplyEditsAsync(AddDraft)).AddResults);
+
+        Assert.Equal((location is null ? null : "42", outcome), (result.Id, result.Outcome));
     }
 
     [Fact]
