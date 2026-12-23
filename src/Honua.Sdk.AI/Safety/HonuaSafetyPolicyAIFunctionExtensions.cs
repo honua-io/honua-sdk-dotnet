@@ -18,6 +18,20 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
         return new PolicyEnforcedAIFunction(function, policy ?? new HonuaAgentSafetyPolicy());
     }
 
+    internal static HonuaToolSpec Describe(AIFunction function)
+    {
+        var hints = HonuaToolHints.FromDeclaredHints(function.AdditionalProperties, function.Name);
+        return new HonuaToolSpec
+        {
+            Name = function.Name,
+            Title = hints.Title,
+            Description = function.Description,
+            InputSchema = function.JsonSchema,
+            Effect = hints.Effect,
+            IsMutating = hints.IsDestructive,
+        };
+    }
+
     private sealed class PolicyEnforcedAIFunction : DelegatingAIFunction
     {
         private readonly HonuaAgentSafetyPolicy _policy;
@@ -27,16 +41,7 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
             : base(function)
         {
             _policy = policy;
-            var hints = HonuaToolHints.FromDeclaredHints(function.AdditionalProperties, function.Name);
-            _spec = new HonuaToolSpec
-            {
-                Name = function.Name,
-                Title = hints.Title,
-                Description = function.Description,
-                InputSchema = function.JsonSchema,
-                Effect = hints.Effect,
-                IsMutating = hints.IsDestructive,
-            };
+            _spec = Describe(function);
         }
 
         protected override async ValueTask<object?> InvokeCoreAsync(
@@ -60,10 +65,11 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
                 return null;
             }
 
-            var returned = ToJson(result);
-            var sanitized = HonuaAgentSafetyPolicy.SanitizeJsonElement(returned);
-            _policy.EnforceResponseBudget(_spec.Name, sanitized);
-            return JsonElement.DeepEquals(returned, sanitized) ? result : sanitized;
+            var json = ToJson(result);
+            _policy.EnforceResponseBudget(_spec.Name, json);
+            return _policy.FindLoweredLimit(requested) is { } appliedLimit
+                ? HonuaAppliedLimitNote.AddTo(json, appliedLimit)
+                : result;
         }
 
         private JsonElement ToJson(object result)

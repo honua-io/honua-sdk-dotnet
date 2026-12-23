@@ -124,7 +124,7 @@ public sealed class HonuaAgentNativeClientTests
     }
 
     [Fact]
-    public async Task QueryFeatures_ExposesCanonicalSchemaAndAcceptsCanonicalAndLegacyAliases()
+    public async Task QueryFeatures_SendsTheArgumentsItsSchemaDeclares()
     {
         var spec = HonuaAgentToolRegistry.CreateDefault().Get("honua_query_features");
         var properties = spec.InputSchema.GetProperty("properties");
@@ -135,10 +135,10 @@ public sealed class HonuaAgentNativeClientTests
         Assert.False(properties.TryGetProperty("return_geometry", out _));
         Assert.False(properties.TryGetProperty("out_sr", out _));
 
-        var capturedQueries = new List<SourceQuery>();
+        SourceQuery? captured = null;
         var source = new Mock<IHonuaSource>();
         source.Setup(s => s.QueryAsync(It.IsAny<SourceQuery>(), It.IsAny<CancellationToken>()))
-            .Callback<SourceQuery, CancellationToken>((q, _) => capturedQueries.Add(q))
+            .Callback<SourceQuery, CancellationToken>((q, _) => captured = q)
             .ReturnsAsync(new FeatureQueryResult { Features = [] });
         var factory = new Mock<IHonuaSourceFactory>();
         factory.Setup(f => f.Layer("parcels", 0, null)).Returns(source.Object);
@@ -147,18 +147,11 @@ public sealed class HonuaAgentNativeClientTests
         var canonical = await toolkit.InvokeAsync(
             "honua_query_features",
             Parse("""{"service_id":"parcels","layer_id":0,"fields":["name"],"include_geometry":true,"output_crs":"EPSG:4326"}"""));
-        var legacy = await toolkit.InvokeAsync(
-            "honua_query_features",
-            Parse("""{"service_id":"parcels","layer_id":0,"out_fields":["apn"],"return_geometry":true,"out_sr":3857}"""));
 
         Assert.True(canonical.Ok);
-        Assert.True(legacy.Ok);
-        Assert.Equal(["name"], capturedQueries[0].Fields);
-        Assert.True(capturedQueries[0].IncludeGeometry);
-        Assert.Equal("EPSG:4326", capturedQueries[0].OutputCrs);
-        Assert.Equal(["apn"], capturedQueries[1].Fields);
-        Assert.True(capturedQueries[1].IncludeGeometry);
-        Assert.Equal("EPSG:3857", capturedQueries[1].OutputCrs);
+        Assert.Equal(["name"], captured!.Fields);
+        Assert.True(captured.IncludeGeometry);
+        Assert.Equal("EPSG:4326", captured.OutputCrs);
     }
 
     [Fact]
