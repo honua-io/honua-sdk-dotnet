@@ -1,0 +1,37 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using Grpc.Core;
+using Honua.Sdk.Abstractions;
+
+namespace Honua.Sdk.Grpc;
+
+public sealed partial class HonuaGrpcClient
+{
+    // The server applies an edit with a key once and repeats its answer, so the client can send it again.
+    private async Task<TResult> ExecuteEditAsync<TProtoResponse, TResult>(
+        UnaryRpcSpec<TProtoResponse, TResult> spec, string? idempotencyKey, CancellationToken cancellationToken)
+    {
+        var attempts = _options.EnableRetry && !string.IsNullOrWhiteSpace(idempotencyKey) ? _options.MaxRetryAttempts : 1;
+        var mayHaveCommitted = false;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await ExecuteUnaryAsync(spec, cancellationToken).ConfigureAwait(false);
+            }
+            catch (HonuaGrpcException failure) when (attempt < attempts && IsTransient(failure))
+            {
+                mayHaveCommitted |= failure.WriteMayHaveCommitted;
+                await Task.Delay(failure.RetryAfter ?? HonuaGrpcClientSupport.RetryDelay(attempt), cancellationToken).ConfigureAwait(false);
+            }
+            catch (HonuaGrpcException failure) when (mayHaveCommitted && !failure.WriteMayHaveCommitted)
+            {
+                throw failure.AfterPossibleCommit();
+            }
+        }
+    }
+
+    private static bool IsTransient(HonuaGrpcException failure)
+        => failure.FailureKind == HonuaFailureKind.Transport || (failure.StatusCode == StatusCode.Unavailable && failure.Retryable);
+}

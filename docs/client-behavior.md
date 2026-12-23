@@ -69,11 +69,11 @@ Retries are enabled by default and can be configured via `RetryCount` (range `0`
 
 | Client family | Retried failures |
 |---------------|------------------|
-| gRPC | FeatureService `QueryFeatures` / `QueryFeaturesStream` and ProcessService `ValidatePlan`, `DryRunPlan`, `GetJob`, and `GetJobResult` retry on `Unavailable`, `Internal` |
+| gRPC | FeatureService `QueryFeatures` / `QueryFeaturesStream` and ProcessService `ValidatePlan`, `DryRunPlan`, `GetJob`, and `GetJobResult` retry on `Unavailable`, `Internal`. `ApplyEdits` and `ApplyServiceEdits` with an idempotency key retry on `Unavailable` and lost connections |
 | Admin, Geocoding, Spec, Processes, WFS, OGC API Features, OGC Records, STAC, Scenes | Safe HTTP methods (`GET`, `HEAD`, `OPTIONS`, `TRACE`) retry on `408`, `429`, all `5xx` responses, transport failures, and timeouts |
 | GeoServices | Transient failures retry for `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT`, `DELETE`, the idempotent `POST` `/query` fallback, and `applyEdits` with an idempotency key |
 
-Write operations such as Admin mutations, FeatureServer `applyEdits` without an idempotency key, and OGC
+Write operations such as Admin mutations, FeatureServer `applyEdits` and gRPC edits without an idempotency key, and OGC
 API Features create/update/delete calls are not retried by the default policy.
 GeoServices `PUT`/`DELETE` requests are the exception because that client’s
 shipped policy treats them as retryable. `MaxRetryAttempts` counts total sends,

@@ -69,8 +69,9 @@ resource identifier when that is the type name and a number, such as `topp.parce
 
 The gRPC and GeoServices REST clients implement `IHonuaIdempotentFeatureEditClient`. Pass a new key for each edit to
 `ApplyIdempotentEditsAsync()` and reuse that key when you send the same edit again: the server applies it once and
-returns the first receipt. The GeoServices REST client also sends a keyed edit again by itself after a transient
-failure, for example a lost reply. `ApplyEditsAsync()` sends no key and never sends an edit twice.
+returns the first receipt. Both clients also send a keyed edit again by themselves after a transient failure, for
+example a lost reply. When no attempt gets an answer, the exception has `FailureReceipt.WriteMayHaveCommitted` set, also
+when the server refuses a later attempt. `ApplyEditsAsync()` sends no key and never sends an edit twice.
 
 ## Updates Change Only What You Send
 
