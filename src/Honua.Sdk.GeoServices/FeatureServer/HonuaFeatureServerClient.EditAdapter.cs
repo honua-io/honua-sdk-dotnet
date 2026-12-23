@@ -11,8 +11,20 @@ namespace Honua.Sdk.GeoServices.FeatureServer;
 public sealed partial class HonuaFeatureServerClient
 {
     /// <summary>Applies provider-neutral feature edits to a FeatureServer layer.</summary>
-    public async Task<FeatureEditResponse> ApplyEditsAsync(
+    public Task<FeatureEditResponse> ApplyEditsAsync(
         FeatureEditRequest request, CancellationToken cancellationToken = default)
+        => ApplySharedEditsAsync(request, idempotencyKey: null, cancellationToken);
+
+    /// <summary>Applies provider-neutral feature edits with a key that lets the client and the caller send them again without applying them twice.</summary>
+    public Task<FeatureEditResponse> ApplyIdempotentEditsAsync(
+        FeatureEditRequest request, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(idempotencyKey);
+        return ApplySharedEditsAsync(request, idempotencyKey, cancellationToken);
+    }
+
+    private async Task<FeatureEditResponse> ApplySharedEditsAsync(
+        FeatureEditRequest request, string? idempotencyKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         request.ThrowIfValidateOnly("GeoServices FeatureServer edits");
@@ -22,7 +34,7 @@ public sealed partial class HonuaFeatureServerClient
         var response = await ApplyEditsAsync(
             serviceId,
             layerId,
-            BuildFeatureServerEditRequest(request, objectIdField),
+            BuildFeatureServerEditRequest(request, objectIdField) with { IdempotencyKey = idempotencyKey },
             cancellationToken).ConfigureAwait(false);
 
         return ToFeatureEditResponse(response);

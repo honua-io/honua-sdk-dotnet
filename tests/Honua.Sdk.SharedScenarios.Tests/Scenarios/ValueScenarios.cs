@@ -74,7 +74,9 @@ internal static class ValueScenarios
         {
             if (IsFile(run))
             {
-                throw new MissingSdkCapabilityException("The SDK's file readers take no filter, bounds, time range or order.");
+                var rows = await ReadFileAsync(run, ConformanceLayers.Points900, cancellationToken).ConfigureAwait(false);
+                throw new MissingSdkCapabilityException(
+                    $"The SDK read all {rows.Count} rows of the file, but its file readers take no filter, bounds, time range or order.");
             }
 
             JsonElement Expected(string name) => run.Environment.Expected($"queries.combined.{name}");
@@ -105,10 +107,15 @@ internal static class ValueScenarios
             return (await run.Reader.CollectAsync(ConformanceLayers.Edge, query, cancellationToken).ConfigureAwait(false)).Features;
         }
 
+        return await ReadFileAsync(run, ConformanceLayers.Edge, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IReadOnlyList<FeatureRecord>> ReadFileAsync(ScenarioRun run, int layer, CancellationToken cancellationToken)
+    {
+        var format = run.Case.Transport == "flatgeobuf" ? VectorPayloadFormat.FlatGeobuf : VectorPayloadFormat.GeoParquet;
         var export = await run.Clients.FeatureServer
             .QueryVectorAsync(
-                ConformanceLayers.Service, ConformanceLayers.Edge, new FeatureServerQueryParams { OutFields = "*" },
-                VectorPayloadFormat.GeoParquet, cancellationToken)
+                ConformanceLayers.Service, layer, new FeatureServerQueryParams { OutFields = "*" }, format, cancellationToken)
             .ConfigureAwait(false);
         return export.Features.Select(feature => new FeatureRecord
         {

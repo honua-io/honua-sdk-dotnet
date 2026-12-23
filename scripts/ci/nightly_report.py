@@ -15,6 +15,9 @@ from nightly_health import ISSUE_TITLE, open_issue
 HARNESS_SURFACES = ("pins", "fixtures", "setup", "build", "server-start")
 CONTRACT_SURFACES = ("schema", "live", "protocols")
 PIN_ROWS = (("Fixtures", "fixture-version"), ("Server image", "server-image"), ("Seed commit", "server-seed-ref"))
+SHARED_SCENARIOS = "Shared scenarios"
+SOURCE_JOBS = {"Live tests": "LIVE_RESULT", "Offline sync histories": "HISTORIES_RESULT",
+               SHARED_SCENARIOS: "SCENARIOS_RESULT"}
 LABELS = ("bug", "area/infrastructure", "test")
 
 
@@ -50,8 +53,9 @@ def server_run(name: str, result: str, evidence: str) -> ServerRun:
     return ServerRun(name, problem, outputs)
 
 
-def report(runs: list[ServerRun], run_url: str) -> str:
+def report(runs: list[ServerRun], source_jobs: dict[str, str], run_url: str) -> str:
     lines = [f"- {run.name} server: {'passed' if run.passed else 'failed, ' + run.problem}" for run in runs]
+    lines += [f"- {name}: {'passed' if result == 'success' else result or 'did not run'}" for name, result in source_jobs.items()]
     header = " | ".join(run.name for run in runs)
     pins = [
         f"| {label} | " + " | ".join(f"`{run.outputs.get(key) or 'unknown'}`" for run in runs) + " |"
@@ -61,21 +65,25 @@ def report(runs: list[ServerRun], run_url: str) -> str:
         "## Nightly live suite", "", *lines, "",
         f"| Pin | {header} |", "| --- |" + " --- |" * len(runs), *pins, "",
         f"Run: {run_url}", "",
-        "While the pinned server fails, packages cannot be published. After 24 hours, only a pull request that "
-        "closes this issue can merge. After the fix merges, run the suite again: "
+        "While the pinned server, the live tests or the histories fail, packages cannot be published. After 24 hours, "
+        "only a pull request that closes this issue can merge. After the fix merges, run the suite again: "
         "`gh workflow run nightly.yml --ref trunk`.", "",
-        "The newest server is an early warning. Its failure blocks nothing.", "",
+        "The newest server is an early warning, and the shared scenarios still have open issues. "
+        "Neither blocks anything.", "",
     ])
 
 
 def write(directory: Path) -> None:
     runs = [server_run(name, os.environ[f"{name.upper()}_RESULT"], os.environ[f"{name.upper()}_EVIDENCE"])
             for name in ("Pinned", "Newest")]
+    source_jobs = {name: os.environ[variable] for name, variable in SOURCE_JOBS.items()}
     run_url = os.environ["RUN_URL"]
     directory.mkdir(parents=True, exist_ok=True)
-    evidence = {"passed": all(run.passed for run in runs), "runUrl": run_url, "servers": [asdict(run) for run in runs]}
+    passed = all(run.passed for run in runs) and all(
+        result == "success" for name, result in source_jobs.items() if name != SHARED_SCENARIOS)
+    evidence = {"passed": passed, "runUrl": run_url, "servers": [asdict(run) for run in runs], "sourceJobs": source_jobs}
     (directory / "evidence.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
-    (directory / "report.md").write_text(report(runs, run_url), encoding="utf-8")
+    (directory / "report.md").write_text(report(runs, source_jobs, run_url), encoding="utf-8")
 
 
 def publish(directory: Path) -> None:

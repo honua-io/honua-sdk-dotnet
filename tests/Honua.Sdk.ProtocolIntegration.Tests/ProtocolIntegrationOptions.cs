@@ -62,8 +62,6 @@ public sealed record ProtocolIntegrationOptions
 
     public double? ReverseGeocodeLongitude { get; init; }
 
-    public bool DestructiveEnabled { get; init; }
-
     public bool FeatureServerEditsSupported { get; init; }
 
     public string? SeedProfile { get; init; }
@@ -150,7 +148,6 @@ public sealed record ProtocolIntegrationOptions
             GeocodeLocatorName = ReadString("HONUA_PROTOCOL_GEOCODE_LOCATOR"),
             ReverseGeocodeLatitude = ReadDouble("HONUA_PROTOCOL_REVERSE_GEOCODE_LATITUDE"),
             ReverseGeocodeLongitude = ReadDouble("HONUA_PROTOCOL_REVERSE_GEOCODE_LONGITUDE"),
-            DestructiveEnabled = ReadBoolean("HONUA_PROTOCOL_DESTRUCTIVE"),
             FeatureServerEditsSupported = ReadBoolean("HONUA_PROTOCOL_FEATURESERVER_EDITS_SUPPORTED"),
             SeedProfile = ReadString("HONUA_PROTOCOL_SEED_PROFILE"),
             FeatureServerEditAddAttributesJson = ReadString("HONUA_PROTOCOL_FEATURESERVER_EDIT_ADD_ATTRIBUTES_JSON"),
@@ -166,7 +163,7 @@ public sealed record ProtocolIntegrationOptions
         };
     }
 
-    public static string? GetSkipReason(bool destructive = false)
+    public static string? GetSkipReason()
     {
         var options = Load();
         if (!options.Enabled)
@@ -177,11 +174,6 @@ public sealed record ProtocolIntegrationOptions
         if (!options.HasServerTarget)
         {
             return "Set HONUA_PROTOCOL_SERVER_IMAGE or HONUA_PROTOCOL_EXTERNAL_BASE_URL to run protocol integration tests.";
-        }
-
-        if (destructive && !options.DestructiveEnabled)
-        {
-            return "Set HONUA_PROTOCOL_DESTRUCTIVE=true to run mutating protocol integration tests.";
         }
 
         return null;
@@ -213,7 +205,6 @@ public sealed record ProtocolIntegrationOptions
                 $"spec={(string.IsNullOrWhiteSpace(SpecId) ? "none" : SpecId)}",
                 $"routing={(HasRoutingFixture ? RouteServiceId : "none")}",
                 $"geocoding={(HasGeocodingFixture ? "configured" : "none")}",
-                $"destructive={DestructiveEnabled}",
                 $"portal={(HasPortalFixture ? "configured" : "none")}",
                 $"apiKey={(string.IsNullOrWhiteSpace(ApiKey) ? "none" : "configured")}",
                 $"bearer={(string.IsNullOrWhiteSpace(BearerToken) ? "none" : "configured")}"

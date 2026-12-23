@@ -162,4 +162,14 @@ public sealed partial class OfflineSyncEngine
         string sourceId,
         string operationId,
         string reason);
+
+    [LoggerMessage(
+        EventId = 1028,
+        Level = LogLevel.Warning,
+        Message = "Offline push operation {OperationId} for package {PackageId} source {SourceId} has no base feature and is sent without a check for server changes.")]
+    private static partial void LogPushOperationUnchecked(
+        ILogger logger,
+        string packageId,
+        string sourceId,
+        string operationId);
 }
