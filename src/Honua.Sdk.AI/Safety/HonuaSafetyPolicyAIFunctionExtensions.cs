@@ -55,12 +55,15 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
             }
 
             var result = await base.InvokeCoreAsync(forwarded, cancellationToken).ConfigureAwait(false);
-            if (result is not null)
+            if (result is null)
             {
-                _policy.EnforceResponseBudget(_spec.Name, ToJson(result));
+                return null;
             }
 
-            return result;
+            var returned = ToJson(result);
+            var sanitized = HonuaAgentSafetyPolicy.SanitizeJsonElement(returned);
+            _policy.EnforceResponseBudget(_spec.Name, sanitized);
+            return JsonElement.DeepEquals(returned, sanitized) ? result : sanitized;
         }
 
         private JsonElement ToJson(object result)
