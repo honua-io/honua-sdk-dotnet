@@ -87,7 +87,7 @@ public sealed partial class HonuaAdminClient
                 HonuaAdminJsonContext.Default.OpsFindingProposeResponse,
                 cancellationToken).ConfigureAwait(false);
 
-        return result ?? throw new HonuaAdminOperationException("Server returned no finding proposal response.", "ProposeFindingAction");
+        return result ?? throw HonuaAdminOperationException.ForWrite("Server returned no finding proposal response.", "ProposeFindingAction");
     }
 
     /// <summary>Lists effective ops autonomy policies across all known finding rules.</summary>
@@ -124,7 +124,7 @@ public sealed partial class HonuaAdminClient
             message,
             HonuaAdminJsonContext.Default.OpsAutonomyPolicyResponse,
             cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned no updated autonomy policy.", "PutAutonomyPolicy");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned no updated autonomy policy.", "PutAutonomyPolicy");
     }
 
     /// <summary>Gets global ops autonomy settings including the kill switch state.</summary>
@@ -151,7 +151,7 @@ public sealed partial class HonuaAdminClient
             message,
             HonuaAdminJsonContext.Default.OpsAutonomySettingsResponse,
             cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned no updated autonomy settings.", "PutAutonomySettings");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned no updated autonomy settings.", "PutAutonomySettings");
     }
 
     /// <summary>Lists governed operation proposals matching optional filters.</summary>
@@ -212,7 +212,7 @@ public sealed partial class HonuaAdminClient
             message,
             HonuaAdminJsonContext.Default.OpsProposalDetailResponse,
             cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned no approved proposal detail.", "ApproveProposal");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned no approved proposal detail.", "ApproveProposal");
     }
 
     /// <summary>Rejects a governed operation proposal with an operator-supplied reason.</summary>
@@ -230,7 +230,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.OpsProposalRejectRequest,
             HonuaAdminJsonContext.Default.OpsProposalDetailResponse,
             cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned no rejected proposal detail.", "RejectProposal");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned no rejected proposal detail.", "RejectProposal");
     }
 
     /// <summary>Lists operational timeline events matching optional query filters.</summary>

@@ -1,3 +1,4 @@
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
@@ -83,16 +84,21 @@ public sealed class StagingEvidenceTests
         var fixture = new StagingIntegrationFixture();
         try
         {
-            var ex = await Assert.ThrowsAsync<HonuaWfsException>(() =>
+            var ex = await Assert.ThrowsAsync<HonuaOwsException>(() =>
                 fixture.RecordCheckAsync(
                     "wfs-get-features",
                     "IHonuaWfsClient.GetFeaturesAsync",
                     "/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature",
-                    _ => Task.FromException<string>(new HonuaWfsException(
-                        HttpStatusCode.BadGateway,
+                    _ => Task.FromException<string>(new HonuaOwsException(
                         "Gateway failed",
-                        """{"error":"upstream unavailable","detail":"read timeout"}""",
-                        "NoApplicableCode")),
+                        new HonuaHttpFailure
+                        {
+                            StatusCode = HttpStatusCode.BadGateway,
+                            ResponseBody = """{"error":"upstream unavailable","detail":"read timeout"}""",
+                        })
+                    {
+                        ExceptionCode = "NoApplicableCode",
+                    }),
                     CancellationToken.None));
 
             Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
@@ -113,7 +119,7 @@ public sealed class StagingEvidenceTests
         Assert.NotNull(details);
         Assert.Contains("sdkMethod=IHonuaWfsClient.GetFeaturesAsync", details!);
         Assert.Contains("requestPath=/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature", details);
-        Assert.Contains("exception=HonuaWfsException", details);
+        Assert.Contains("exception=HonuaOwsException", details);
         Assert.Contains("status=502 BadGateway", details);
         Assert.Contains("""responseBody={"error":"upstream unavailable","detail":"read timeout"}""", details);
         Assert.Contains("exceptionCode=NoApplicableCode", details);

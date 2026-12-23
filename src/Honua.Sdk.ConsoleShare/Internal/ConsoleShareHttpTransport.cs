@@ -6,8 +6,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.ConsoleShare.Exceptions;
-using Honua.Sdk.ConsoleShare.Models;
 using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.ConsoleShare.Internal;
@@ -33,12 +31,9 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
         using HttpResponseMessage response = await http.SendAsync(request.Message, cancellationToken).ConfigureAwait(false);
         string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw CreateApiException(response, body);
-        }
-
-        return DeserializeRequired(body, request);
+        HttpProblemResponse.EnsureSuccess(response, body, defaultErrorMessage);
+        return HonuaResponseReader.Default.AnswerTo(request.Message)
+            .Read(body, request.TypeInfo, $"{request.Operation} {request.PayloadLabel}");
     }
 
     public async Task SendForNoContentAsync(HttpRequestMessage message, CancellationToken cancellationToken)
@@ -47,64 +42,13 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
         if (!response.IsSuccessStatusCode)
         {
             string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            throw CreateApiException(response, body);
+            throw HttpProblemResponse.CreateException(response, body, defaultErrorMessage);
         }
-    }
-
-    public HonuaConsoleShareApiException CreateApiException(HttpResponseMessage response, string body)
-    {
-        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
-        ConsoleShareProblem? problem = TryParseProblem(body);
-        if (problem is not null)
-        {
-            string message = problem.Detail ?? problem.Title ?? defaultErrorMessage;
-            return new HonuaConsoleShareApiException(response.StatusCode, message, body, problem.Title, problem.Detail)
-                .WithFailureReceipt(receipt);
-        }
-
-        return new HonuaConsoleShareApiException(response.StatusCode, defaultErrorMessage, body)
-            .WithFailureReceipt(receipt);
     }
 
     public static StringContent JsonContent<T>(T value, JsonTypeInfo<T> typeInfo)
     {
         string json = JsonSerializer.Serialize(value, typeInfo);
         return new StringContent(json, Encoding.UTF8, "application/json");
-    }
-
-    private static T DeserializeRequired<T>(string body, ConsoleShareJsonRequest<T> request)
-        where T : class
-    {
-        T? value;
-        try
-        {
-            value = JsonSerializer.Deserialize(body, request.TypeInfo);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaConsoleShareContractException(
-                $"Failed to deserialize the {request.Operation} {request.PayloadLabel}.",
-                request.Operation,
-                body,
-                ex);
-        }
-
-        return value
-            ?? throw new HonuaConsoleShareContractException(
-                $"Server returned an empty {request.Operation} {request.PayloadLabel}.",
-                request.Operation,
-                body);
-    }
-
-    private static ConsoleShareProblem? TryParseProblem(string body)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(body, ConsoleShareJsonContext.Default.ConsoleShareProblem);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 }

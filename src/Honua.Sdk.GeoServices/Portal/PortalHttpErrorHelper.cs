@@ -1,9 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Portal.Exceptions;
@@ -40,36 +38,27 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
         }
         catch (HonuaFeatureServerResponseTooLargeException ex)
         {
-            throw new HonuaPortalException(ex.StatusCode, ex.Message, ex);
+            throw new HonuaPortalException(ex.Message, HonuaHttpFailure.FromException(ex));
         }
 
         EnsurePortalSuccess(response, body);
         return body;
     }
 
+    internal static HonuaResponseReader Json { get; } =
+        new(static (message, failure) => new HonuaPortalException(message, failure));
+
     internal static PortalTokenCredential ParseTokenCredential(string body)
     {
-        GenerateTokenWireResponse wire;
-        try
-        {
-            wire = JsonSerializer.Deserialize(body, PortalJsonContext.Default.GenerateTokenWireResponse)
-                ?? throw new HonuaPortalException(HttpStatusCode.OK, "Portal generateToken response was empty.");
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaPortalException(HttpStatusCode.OK, "Failed to deserialize Portal generateToken response.", ex);
-        }
-
+        var wire = Json.Read(body, PortalJsonContext.Default.GenerateTokenWireResponse, "Portal generateToken response");
         if (string.IsNullOrEmpty(wire.Token))
         {
-            throw new HonuaPortalException(HttpStatusCode.OK, "Portal generateToken response did not include a non-empty token.");
+            throw Json.Invalid("Portal generateToken response did not include a non-empty token.");
         }
 
         if (wire.Expires is null or < 0)
         {
-            throw new HonuaPortalException(
-                HttpStatusCode.OK,
-                "Portal generateToken response did not include a valid Unix-millisecond expires timestamp.");
+            throw Json.Invalid("Portal generateToken response did not include a valid Unix-millisecond expires timestamp.");
         }
 
         return new PortalTokenCredential
@@ -78,22 +67,6 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
             Expires = wire.Expires.Value,
             Ssl = wire.Ssl ?? true,
         };
-    }
-
-    internal static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string errorMessage)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(body, typeInfo)
-                ?? throw new HonuaPortalException(
-                    HttpStatusCode.OK,
-                    errorMessage,
-                    new HonuaPortalErrorDetails { ResponseBody = body });
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaPortalException(HttpStatusCode.OK, errorMessage, ex);
-        }
     }
 
     private CancellationTokenSource? CreateUnretriedTimeoutScope(CancellationToken cancellationToken)
@@ -112,52 +85,22 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
 
     private static void EnsurePortalSuccess(HttpResponseMessage response, string body)
     {
-        var envelope = !string.IsNullOrWhiteSpace(body)
-            ? GeoServicesHttp.TryParseErrorEnvelope(body, response)
-            : null;
-
-        if (response.IsSuccessStatusCode)
+        if (GeoServicesHttp.TryParseErrorEnvelope(body) is { } envelope)
         {
-            if (envelope is { } error)
-            {
-                throw CreateEnvelopeException(error.StatusCode, error, body);
-            }
-
-            return;
-        }
-
-        if (envelope is { } failedEnvelope)
-        {
-            throw CreateEnvelopeException(response.StatusCode, failedEnvelope, body);
-        }
-
-        var message = GeoServicesHttp.TryExtractErrorMessage(body)
-            ?? response.ReasonPhrase
-            ?? "Portal request failed.";
-        throw new HonuaPortalException(
-            response.StatusCode,
-            message,
-            new HonuaPortalErrorDetails
-            {
-                ResponseBody = body,
-                FailureReceipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body),
-                RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
-            });
-    }
-
-    private static HonuaPortalException CreateEnvelopeException(
-        HttpStatusCode statusCode,
-        GeoServicesErrorEnvelope envelope,
-        string body)
-        => new(
-            statusCode,
-            envelope.Message,
-            new HonuaPortalErrorDetails
+            throw new HonuaPortalException(
+                envelope.Message,
+                HonuaHttpFailure.FromResponse(response, body, envelope.ErrorCode))
             {
                 PortalErrorCode = envelope.ErrorCode,
                 Details = envelope.Details,
-                ResponseBody = body,
-                FailureReceipt = envelope.FailureReceipt,
-                RetryAfter = envelope.RetryAfter,
-            });
+            };
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HonuaPortalException(
+                GeoServicesHttp.TryExtractErrorMessage(body) ?? HttpProblemResponse.ReasonOr(response, "Portal request failed."),
+                HonuaHttpFailure.FromResponse(response, body));
+        }
+    }
 }

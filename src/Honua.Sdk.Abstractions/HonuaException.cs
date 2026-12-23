@@ -7,8 +7,8 @@ namespace Honua.Sdk.Abstractions;
 /// Base type for every exception thrown by an official <c>Honua.Sdk.*</c> client.
 /// Callers can write a single <c>catch (HonuaException)</c> to handle any SDK
 /// failure uniformly without having to enumerate per-protocol exception types
-/// (<c>HonuaGrpcException</c>, <c>HonuaAdminApiException</c>,
-/// <c>HonuaStacException</c>, etc., all derive from this class).
+/// (<c>HonuaGrpcException</c>, <c>HonuaHttpException</c>, etc., all derive from
+/// this class).
 /// </summary>
 public abstract class HonuaException : Exception
 {
@@ -33,6 +33,9 @@ public abstract class HonuaException : Exception
 
     /// <summary>Whether the server or protocol declares the terminal failure retryable.</summary>
     public bool Retryable => FailureReceipt?.Retryable ?? false;
+
+    /// <summary>Whether the failed request was a write that the server may still have applied; check before repeating it.</summary>
+    public bool WriteMayHaveCommitted => FailureReceipt?.WriteMayHaveCommitted ?? false;
 
     /// <summary>Known retry delay.</summary>
     public TimeSpan? RetryAfter => FailureReceipt?.RetryAfter;

@@ -146,7 +146,8 @@ public sealed class HonuaPortalSearchAndItemTests
         var ex200 = await Assert.ThrowsAsync<HonuaPortalException>(() => envelope200Client.GetPortalSelfAsync());
         Assert.IsAssignableFrom<HonuaException>(ex200);
         Assert.Equal(498, ex200.PortalErrorCode);
-        Assert.Equal((HttpStatusCode)498, ex200.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ex200.StatusCode);
+        Assert.Equal(HonuaFailureKind.Authentication, ex200.FailureKind);
         Assert.Equal("Invalid token.", ex200.Message);
         Assert.Equal(["Token expired."], ex200.Details);
 

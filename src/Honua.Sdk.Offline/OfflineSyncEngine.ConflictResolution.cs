@@ -85,10 +85,12 @@ public sealed partial class OfflineSyncEngine
             || exception.FailureKind == HonuaFailureKind.Conflict
             || GetEditErrorCode(exception) == UpdateConflictCode;
 
-    // A success status without an error code means the response could not be read.
+    // An answer that could not be read, or a failure without a code, does not say whether the edit was applied.
     private static bool IsCommitUnknown(HonuaException exception)
-        => exception is { FailureKind: HonuaFailureKind.Unknown, HttpStatus: >= 200 and < 300 }
-            && (GetEditErrorCode(exception) is null or CommitOutcomeUnknownCode);
+        => GetEditErrorCode(exception) is { } code
+            ? code == CommitOutcomeUnknownCode
+            : exception.HttpStatus is >= 200 and < 300
+                || exception is { WriteMayHaveCommitted: true, FailureKind: HonuaFailureKind.InvalidResponse };
 
     private static int? GetEditErrorCode(HonuaException exception)
         => exception is { HttpStatus: >= 200 and < 300, FailureReceipt.ProtocolCode: { } protocolCode }
@@ -96,16 +98,18 @@ public sealed partial class OfflineSyncEngine
 
     // An unclassified failure or an expired sign-in says nothing about the edit, so it stays queued.
     private static bool IsRetryableSyncException(Exception exception)
-        => exception is HttpRequestException or TimeoutException or OperationCanceledException or HonuaTransportException
+        => exception is HttpRequestException or TimeoutException or OperationCanceledException
             || exception is HonuaException { Retryable: true }
-            || exception is HonuaException { FailureKind: HonuaFailureKind.Authentication }
+            || exception is HonuaException { FailureKind: HonuaFailureKind.Authentication or HonuaFailureKind.Transport
+                or HonuaFailureKind.Timeout or HonuaFailureKind.Server or HonuaFailureKind.Unavailable }
+            || exception is HonuaException { FailureKind: HonuaFailureKind.InvalidResponse, MachineCode: not "response_too_large" }
             || (exception is HonuaException { FailureKind: HonuaFailureKind.Unknown } unclassified && !IsRejection(unclassified));
 
     private static bool IsRejection(HonuaException exception)
         => exception.HttpStatus switch
         {
             null => exception.FailureReceipt?.ProtocolCode is GrpcFailedPrecondition or GrpcOutOfRange or GrpcUnimplemented,
-            >= 200 and < 300 => GetEditErrorCode(exception) is not (null or FeatureLockedCode),
+            >= 200 and < 300 => GetEditErrorCode(exception) is not (null or FeatureLockedCode or HttpLocked),
             >= 400 and < 500 and not HttpLocked => true,
             _ => false,
         };

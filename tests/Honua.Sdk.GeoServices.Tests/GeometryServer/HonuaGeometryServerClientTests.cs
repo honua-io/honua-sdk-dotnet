@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.GeometryServer;
@@ -176,7 +177,8 @@ public sealed class HonuaGeometryServerClientTests
                 Geometries = [Point(-157.8, 21.3)],
             }));
 
-        Assert.Equal(HttpStatusCode.InternalServerError, exception.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Server, exception.FailureKind);
         Assert.Equal(500, exception.GeoServicesErrorCode);
         Assert.Equal("Projection failed.", exception.Message);
         Assert.Equal(["Unsupported transformation."], exception.Details!);

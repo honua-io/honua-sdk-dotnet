@@ -265,11 +265,13 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
         }
         catch (OperationCanceledException ex) when (timeoutCts is not null && !cancellationToken.IsCancellationRequested)
         {
-            throw new HonuaTransportException("COG Range request timed out.", ex);
+            throw new HonuaHttpException(
+                "COG Range request timed out.",
+                HonuaHttpFailure.FromClient(HonuaFailureKind.Timeout, "timeout") with { InnerException = ex });
         }
         catch (HttpRequestException ex)
         {
-            throw new HonuaTransportException("COG Range request failed.", ex, (int?)ex.StatusCode);
+            throw new HonuaHttpException("COG Range request failed.", HonuaHttpFailure.FromTransport(ex));
         }
     }
 

@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.OgcFeatures.Temporal.Exceptions;
 using Honua.Sdk.OgcFeatures.Temporal.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -190,31 +189,9 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw CreateFailureException(response, body);
-        }
-
-        return JsonSerializer.Deserialize(body, typeInfo)
-            ?? throw new HonuaTemporalException(
-                HttpStatusCode.OK,
-                $"Failed to deserialize temporal history response for '{typeof(T).Name}'.",
-                body);
-    }
-
-    private static HonuaTemporalException CreateFailureException(HttpResponseMessage response, string body)
-    {
-        var message = HonuaProblemDetailsParser.ResolveMessage(
-            body,
-            response.ReasonPhrase ?? "Honua temporal history request failed.",
-            out var problem);
-
-        return new HonuaTemporalException(response.StatusCode, message, body)
-        {
-            ProblemType = problem?.Type,
-            ProblemTitle = problem?.Title,
-            ProblemDetail = problem?.Detail,
-        }.WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+        HttpProblemResponse.EnsureSuccess(response, body, "Honua temporal history request failed.");
+        return HonuaResponseReader.Default.AnswerTo(request)
+            .Read(body, typeInfo, $"temporal history response for '{typeof(T).Name}'");
     }
 
     private static string BuildLayerPath(string serviceId, int layerId)

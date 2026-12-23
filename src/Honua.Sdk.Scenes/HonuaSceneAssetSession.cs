@@ -5,7 +5,6 @@ using System.Net;
 using System.Text.Json.Serialization;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -92,7 +91,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
 
         return Uri.TryCreate(EndpointUrl, relativeAssetPath.Trim(), out var resolved)
             ? resolved
-            : throw new HonuaSceneException($"Invalid nested scene asset reference '{relativeAssetPath}'.");
+            : throw SceneFailures.Rejected($"Invalid nested scene asset reference '{relativeAssetPath}'.");
     }
 
     /// <summary>Ensures an active, unexpired access envelope is loaded in host memory.</summary>
@@ -238,7 +237,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
         {
             if (current is SocketsHttpHandler { AllowAutoRedirect: true } or HttpClientHandler { AllowAutoRedirect: true })
             {
-                throw new HonuaSceneException(
+                throw SceneFailures.Misconfigured(
                     "Supplied scene asset HTTP handlers must disable AllowAutoRedirect so redirects cannot bypass credential scope validation.");
             }
 

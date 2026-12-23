@@ -183,7 +183,7 @@ public sealed partial class HonuaCatalogClient
             return await GetRawAsync(url, HonuaAdminJsonContext.Default.CatalogFeatureServerServiceInfo, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (HonuaAdminApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        catch (HonuaAdminApiException ex) when (ex.FailureKind == HonuaFailureKind.NotFound)
         {
             return null;
         }
@@ -200,7 +200,7 @@ public sealed partial class HonuaCatalogClient
             return await GetRawAsync(url, HonuaAdminJsonContext.Default.CatalogFeatureServerLayerInfo, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (HonuaAdminApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        catch (HonuaAdminApiException ex) when (ex.FailureKind == HonuaFailureKind.NotFound)
         {
             return null;
         }

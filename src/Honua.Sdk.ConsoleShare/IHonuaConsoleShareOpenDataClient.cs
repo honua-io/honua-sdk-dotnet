@@ -34,13 +34,13 @@ public interface IHonuaConsoleShareOpenDataClient
     /// <summary>Reads an item's current STAC publication status and collection readback. Maps to <c>GET /api/v1/console/content/{id}/open-data/stac</c>.</summary>
     Task<HonuaConsoleStacPublicationState> GetStacPublicationAsync(string itemId, CancellationToken cancellationToken = default);
 
-    /// <summary>Publishes (or re-publishes/updates) an item to the STAC catalog. Requires open-data eligibility and a DCAT-valid page; the server returns a 409 with validation errors otherwise (surfaced as a <see cref="Exceptions.HonuaConsoleShareApiException"/>). Maps to <c>POST /api/v1/console/content/{id}/open-data/stac/publish</c>.</summary>
+    /// <summary>Publishes (or re-publishes/updates) an item to the STAC catalog. Requires open-data eligibility and a DCAT-valid page; the server returns a 409 with validation errors otherwise (surfaced as a <see cref="Honua.Sdk.Abstractions.HonuaHttpException"/>). Maps to <c>POST /api/v1/console/content/{id}/open-data/stac/publish</c>.</summary>
     Task<HonuaConsoleStacPublicationState> PublishStacAsync(string itemId, CancellationToken cancellationToken = default);
 
     /// <summary>Unpublishes an item from the STAC catalog. Anonymous STAC reads return 404 afterward. Maps to <c>DELETE /api/v1/console/content/{id}/open-data/stac</c>.</summary>
     Task<HonuaConsoleStacPublicationState> UnpublishStacAsync(string itemId, CancellationToken cancellationToken = default);
 
-    /// <summary>Reads the anonymous open-data page projection for a public-indexed item. Private/ineligible/missing items return 404 (surfaced as a <see cref="Exceptions.HonuaConsoleShareApiException"/>) without leaking titles. Maps to <c>GET /api/v1/open-data/datasets/{id}</c>.</summary>
+    /// <summary>Reads the anonymous open-data page projection for a public-indexed item. Private/ineligible/missing items return 404 (surfaced as a <see cref="Honua.Sdk.Abstractions.HonuaHttpException"/>) without leaking titles. Maps to <c>GET /api/v1/open-data/datasets/{id}</c>.</summary>
     Task<HonuaOpenDataPage> GetPublicDatasetAsync(string itemId, CancellationToken cancellationToken = default);
 
     /// <summary>Reads the DCAT-US 3.0 / data.json catalog for a public-indexed item. Maps to <c>GET /api/v1/open-data/datasets/{id}/data.json</c>.</summary>

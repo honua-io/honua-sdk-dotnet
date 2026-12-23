@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Extensions;
 using Honua.Sdk.Cog.Zarr;
@@ -42,7 +43,8 @@ public sealed class ZarrClientEdgeCaseTests
 
         var ex = await Assert.ThrowsAsync<HonuaCogException>(() => emptyClient.GetMetadataAsync());
         Assert.Equal("ZARR_METADATA_NOT_FOUND", ex.ErrorCode);
-        Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.NotFound, ex.FailureKind);
     }
 
     [Fact]
@@ -104,7 +106,7 @@ public sealed class ZarrClientEdgeCaseTests
             Content = new ByteArrayContent([0x01, 0x02, 0x03]),
         }));
         using var corruptHttp = new HttpClient(corruptHandler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
+        await AssertInvalidResponseAsync(() =>
             new HonuaZarrClient(corruptHttp).ReadChunkAsync(new ZarrChunkRequest { ChunkCoordinates = [0], Metadata = v2Meta }));
 
         using var bigHandler = new CogTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -126,11 +128,11 @@ public sealed class ZarrClientEdgeCaseTests
     {
         using var badJsonHandler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse("{not-valid")));
         using var badJsonHttp = new HttpClient(badJsonHandler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
-        await Assert.ThrowsAnyAsync<JsonException>(() => new HonuaZarrClient(badJsonHttp).GetMetadataAsync());
+        await AssertInvalidResponseAsync(() => new HonuaZarrClient(badJsonHttp).GetMetadataAsync());
 
         using var arrayJsonHandler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse("[]")));
         using var arrayJsonHttp = new HttpClient(arrayJsonHandler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
-        await Assert.ThrowsAsync<InvalidDataException>(() => new HonuaZarrClient(arrayJsonHttp).GetMetadataAsync());
+        await AssertInvalidResponseAsync(() => new HonuaZarrClient(arrayJsonHttp).GetMetadataAsync());
 
         using var serverErrorHandler = new CogTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)
         {
@@ -218,5 +220,12 @@ public sealed class ZarrClientEdgeCaseTests
         }
 
         return ms.ToArray();
+    }
+
+    private static async Task AssertInvalidResponseAsync(Func<Task> call)
+    {
+        var failure = await Assert.ThrowsAsync<HonuaCogException>(call);
+        Assert.Null(failure.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
     }
 }

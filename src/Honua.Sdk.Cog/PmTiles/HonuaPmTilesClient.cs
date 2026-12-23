@@ -17,6 +17,8 @@ namespace Honua.Sdk.Cog.PmTiles;
 /// <summary>Pure .NET, AOT-safe HTTP Range client for PMTiles v3 archives.</summary>
 public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
 {
+    private const string InvalidArchiveCode = "PMTILES_ARCHIVE_INVALID";
+
     private readonly HttpClient _httpClient;
     private readonly HonuaPmTilesClientOptions _options;
     private readonly ConcurrentDictionary<string, CachedArchiveHeader> _headerCache = new(StringComparer.Ordinal);
@@ -48,6 +50,12 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
     public Task<PmTilesHeader> GetHeaderAsync(string artifactId, CancellationToken cancellationToken = default)
         => GetHeaderAsync(ResolveArtifactUri(artifactId), cancellationToken);
 
+    private static HonuaCogException InvalidArchive(string message)
+        => new(InvalidArchiveCode, message);
+
+    private static T Interpret<T>(Func<T> read)
+        => CogDocumentReader.Interpret(read, InvalidArchiveCode, "The PMTiles archive is not readable");
+
     /// <summary>Reads and parses the JSON metadata section from a direct PMTiles archive URL.</summary>
     public async Task<JsonElement> GetMetadataAsync(Uri archiveUrl, CancellationToken cancellationToken = default)
     {
@@ -66,9 +74,12 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
             new RangeReadSpec(header.JsonMetadataOffset, header.JsonMetadataLength, _options.MaxDirectoryBytes),
             cancellationToken).ConfigureAwait(false);
 
-        var decompressed = PmTilesBinaryCodec.DecompressPayload(raw, header.InternalCompression, _options.MaxDirectoryBytes);
-        using var document = JsonDocument.Parse(decompressed);
-        return document.RootElement.Clone();
+        var decompressed = Interpret(() => PmTilesBinaryCodec.DecompressPayload(raw, header.InternalCompression, _options.MaxDirectoryBytes));
+        return Interpret(() =>
+        {
+            using var document = JsonDocument.Parse(decompressed);
+            return document.RootElement.Clone();
+        });
     }
 
     /// <summary>Reads and parses the JSON metadata section for a Honua managed PMTiles artifact.</summary>
@@ -118,7 +129,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         var shouldDecompress = request.Decompress
             && header.TileCompression is PmTilesCompression.Gzip or PmTilesCompression.Brotli;
         var payload = shouldDecompress
-            ? PmTilesBinaryCodec.DecompressPayload(raw, header.TileCompression, _options.MaxTileBytes)
+            ? Interpret(() => PmTilesBinaryCodec.DecompressPayload(raw, header.TileCompression, _options.MaxTileBytes))
             : raw;
 
         return new PmTilesTileResponse
@@ -152,7 +163,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
                 new RangeReadSpec(directoryOffset, directoryLength, _options.MaxDirectoryBytes),
                 cancellationToken).ConfigureAwait(false);
 
-            var entries = PmTilesBinaryCodec.DeserializeDirectory(rawDirectory, header.InternalCompression, _options.MaxDirectoryBytes);
+            var entries = Interpret(() => PmTilesBinaryCodec.DeserializeDirectory(rawDirectory, header.InternalCompression, _options.MaxDirectoryBytes));
             var match = PmTilesBinaryCodec.FindEntry(entries, tileId);
             if (match is null || match.Value.RunLength > 0)
             {
@@ -163,7 +174,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
             directoryLength = match.Value.Length;
         }
 
-        throw new InvalidDataException($"PMTiles leaf directory traversal exceeded maximum depth of {_options.MaxLeafDirectoryDepth}.");
+        throw InvalidArchive($"PMTiles leaf directory traversal exceeded maximum depth of {_options.MaxLeafDirectoryDepth}.");
     }
 
     private async Task<CachedArchiveHeader> GetOrLoadHeaderAsync(Uri archiveUrl, CancellationToken cancellationToken)
@@ -179,7 +190,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
             new RangeReadSpec(0, PmTilesBinaryCodec.InitialHeaderFetchBytes, _options.MaxDirectoryBytes, RangeReadMode.AllowShort),
             cancellationToken).ConfigureAwait(false);
 
-        var header = PmTilesBinaryCodec.ParseHeader(initialChunk);
+        var header = Interpret(() => PmTilesBinaryCodec.ParseHeader(initialChunk));
         var entry = new CachedArchiveHeader(header, initialChunk);
         _headerCache[key] = entry;
         return entry;
@@ -193,7 +204,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
     {
         if (spec.Length > (ulong)spec.MaxBytes)
         {
-            throw new InvalidDataException($"PMTiles section of {spec.Length} bytes exceeds maximum allowed size of {spec.MaxBytes} bytes.");
+            throw InvalidArchive($"PMTiles section of {spec.Length} bytes exceeds maximum allowed size of {spec.MaxBytes} bytes.");
         }
 
         var end = checked(spec.Offset + spec.Length);
@@ -219,7 +230,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
 
         if (spec.Length > (ulong)spec.MaxBytes)
         {
-            throw new InvalidDataException($"PMTiles range of {spec.Length} bytes exceeds maximum allowed size of {spec.MaxBytes} bytes.");
+            throw InvalidArchive($"PMTiles range of {spec.Length} bytes exceeds maximum allowed size of {spec.MaxBytes} bytes.");
         }
 
         var start = checked((long)spec.Offset);
@@ -257,8 +268,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         {
             throw new HonuaCogException(
                 "PMTILES_RANGE_TOO_LARGE",
-                $"PMTiles response exceeded maximum allowed size of {readLimit} bytes.",
-                new HonuaCogErrorDetails { StatusCode = response.StatusCode });
+                $"PMTiles response exceeded maximum allowed size of {readLimit} bytes.");
         }
 
         var buffer = read.Bytes!;
@@ -266,7 +276,7 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
         {
             if (!allowShortRead && buffer.Length < expectedLength)
             {
-                throw new InvalidDataException($"PMTiles range read returned {buffer.Length} bytes, expected {expectedLength}.");
+                throw InvalidArchive($"PMTiles range read returned {buffer.Length} bytes, expected {expectedLength}.");
             }
 
             return buffer.Length == expectedLength || allowShortRead ? buffer : buffer[..expectedLength];
@@ -274,14 +284,14 @@ public sealed class HonuaPmTilesClient : IHonuaPmTilesClient
 
         if (spec.Offset > (ulong)buffer.Length)
         {
-            throw new InvalidDataException($"PMTiles full response ({buffer.Length} bytes) does not contain offset {spec.Offset}.");
+            throw InvalidArchive($"PMTiles full response ({buffer.Length} bytes) does not contain offset {spec.Offset}.");
         }
 
         var available = buffer.Length - (int)spec.Offset;
         var sliceLength = allowShortRead ? Math.Min(available, expectedLength) : expectedLength;
         if (available < sliceLength)
         {
-            throw new InvalidDataException($"PMTiles response truncated at offset {spec.Offset}; expected {sliceLength} bytes, got {available}.");
+            throw InvalidArchive($"PMTiles response truncated at offset {spec.Offset}; expected {sliceLength} bytes, got {available}.");
         }
 
         var slice = new byte[sliceLength];

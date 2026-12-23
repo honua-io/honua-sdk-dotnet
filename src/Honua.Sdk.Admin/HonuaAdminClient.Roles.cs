@@ -32,10 +32,10 @@ public sealed partial class HonuaAdminClient
             return null;
         }
 
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseRoleResponse);
+        var envelope = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponseRoleResponse, "Admin API response");
         return envelope?.Data;
     }
 
@@ -48,7 +48,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.CreateRoleRequest,
             HonuaAdminJsonContext.Default.ApiResponseRoleResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null role.", "CreateRole");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null role.", "CreateRole");
     }
 
     /// <summary>Updates an existing RBAC role.</summary>
@@ -60,7 +60,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateRoleRequest,
             HonuaAdminJsonContext.Default.ApiResponseRoleResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null role.", "UpdateRole");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null role.", "UpdateRole");
     }
 
     /// <summary>Deletes an RBAC role.</summary>

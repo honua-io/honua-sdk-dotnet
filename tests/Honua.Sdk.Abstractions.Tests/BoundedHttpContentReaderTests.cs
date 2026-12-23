@@ -23,14 +23,14 @@ public sealed class BoundedHttpContentReaderTests
     }
 
     [Fact]
-    public async Task ReadResponseStringAsync_ThrowsHonuaTransportExceptionWhenSuccessBodyExceedsLimit()
+    public async Task ReadResponseStringAsync_ThrowsHonuaHttpExceptionWhenSuccessBodyExceedsLimit()
     {
         using var response = new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(new string('a', 256), Encoding.UTF8, "text/plain"),
         };
 
-        var ex = await Assert.ThrowsAsync<HonuaTransportException>(() =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             BoundedHttpContentReader.ReadResponseStringAsync(response, CancellationToken.None, maxBytes: 64));
 
         Assert.Contains("64 bytes", ex.Message, StringComparison.Ordinal);
@@ -42,7 +42,7 @@ public sealed class BoundedHttpContentReaderTests
         using var content = new DeclaredOversizedContent(BoundedHttpContentReader.DefaultMaxResponseBytes + 1);
         using var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
 
-        await Assert.ThrowsAsync<HonuaTransportException>(() =>
+        await Assert.ThrowsAsync<HonuaHttpException>(() =>
             BoundedHttpContentReader.ReadResponseStringAsync(response, CancellationToken.None));
 
         Assert.False(content.StreamAccessed);

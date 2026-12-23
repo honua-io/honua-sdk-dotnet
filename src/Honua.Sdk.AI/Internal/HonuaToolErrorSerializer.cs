@@ -130,6 +130,11 @@ internal static class HonuaToolErrorSerializer
         HonuaFailureKind.Conflict => "conflict",
         HonuaFailureKind.Throttled => "throttled",
         HonuaFailureKind.Unavailable => "unavailable",
+        HonuaFailureKind.Timeout => "timeout",
+        HonuaFailureKind.Transport => "transport",
+        HonuaFailureKind.Server => "server",
+        HonuaFailureKind.InvalidResponse => "invalid_response",
+        HonuaFailureKind.Configuration => "configuration",
         _ => "unknown",
     };
 
@@ -142,6 +147,11 @@ internal static class HonuaToolErrorSerializer
         HonuaFailureKind.Conflict => "Refresh the target resource state or supply a unique key before retrying.",
         HonuaFailureKind.Throttled => "Wait for retryAfterSeconds before retrying or reduce request frequency.",
         HonuaFailureKind.Unavailable => "The server is temporarily unavailable; retry with backoff if retryable is true.",
+        HonuaFailureKind.Timeout => "Retry with a smaller limit, narrower filter, or longer timeout_seconds.",
+        HonuaFailureKind.Transport => "Check server connectivity and retry with backoff.",
+        HonuaFailureKind.Server => "The server failed while handling the request; report the correlationId if it repeats.",
+        HonuaFailureKind.InvalidResponse => "The server sent an answer that could not be read; check that the address is a Honua server.",
+        HonuaFailureKind.Configuration => "Correct the Honua client configuration before retrying.",
         _ => "Inspect the error code and correlationId, or verify parameters before retrying.",
     };
 }

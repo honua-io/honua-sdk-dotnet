@@ -39,7 +39,7 @@ public sealed partial class HonuaFeatureServerClient
         var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
         var response = DeserializeQueryResponse(body);
         return response.Count
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "FeatureServer count response did not contain a count.");
+            ?? throw GeoServicesHttp.Json.Invalid("FeatureServer count response did not contain a count.", body);
     }
 
     /// <summary>Queries only matching object IDs for the specified FeatureServer layer.</summary>
@@ -70,7 +70,7 @@ public sealed partial class HonuaFeatureServerClient
         var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
         var response = DeserializeQueryResponse(body);
         return response.Extent
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Server did not return extent.", body);
+            ?? throw GeoServicesHttp.Json.Invalid("Server did not return extent.", body);
     }
 
     /// <summary>Streams query pages automatically using result offset pagination until exhausted.</summary>
@@ -132,9 +132,8 @@ public sealed partial class HonuaFeatureServerClient
         };
 
         var basePath = $"{ServicePath(serviceId)}/{layerId}/validateSQL";
-        var body = await PostFormAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerValidateSqlResponse)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize validateSQL response.", body);
+        var body = await PostQueryAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerValidateSqlResponse, "validateSQL response");
     }
 
     /// <summary>Executes a raw query and returns the unbuffered HTTP response for caller-managed streaming.</summary>

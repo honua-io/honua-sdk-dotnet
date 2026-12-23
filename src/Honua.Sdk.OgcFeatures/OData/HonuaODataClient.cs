@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Globalization;
 using System.Net;
 using System.Runtime.CompilerServices;
@@ -132,7 +133,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
         var trimmed = body.Trim();
         if (!long.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count))
         {
-            throw new HonuaODataException(HttpStatusCode.OK, $"Invalid OData $count response: '{trimmed}'.", responseBody: body);
+            throw ODataResponseParser.Reader.Invalid($"Invalid OData $count response: '{trimmed}'.", body);
         }
 
         return count;
@@ -311,8 +312,8 @@ public sealed class HonuaODataClient : IHonuaODataClient
         if (read.Exceeded)
         {
             throw new HonuaODataException(
-                response.StatusCode,
-                $"OData response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.");
+                $"OData response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.",
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         return read.Text ?? string.Empty;

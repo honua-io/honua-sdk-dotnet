@@ -1,9 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -20,6 +20,8 @@ public sealed class PublishedFormSubmissionClient
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
     }
+
+    private static HonuaResponseReader Receipts { get; } = HonuaResponseReader.Default.AnswerToWrite();
 
     /// <summary>Submits the original JSON and opens fresh streams for each evidence part.</summary>
     public async Task<PublishedFormSubmissionReceipt> SubmitAsync(
@@ -46,7 +48,7 @@ public sealed class PublishedFormSubmissionClient
             ? null
             : CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, cancellationToken);
         var requestToken = linkedCancellation?.Token ?? cancellationToken;
-        using var response = await _httpClient.SendAsync(request, requestToken).ConfigureAwait(false);
+        using var response = await _httpClient.SendOrFailAsync(request, requestToken).ConfigureAwait(false);
         var receipt = await ReadReceiptAsync(response, requestToken).ConfigureAwait(false);
         ValidateReceiptCorrelation(submission.FormId, envelope, receipt);
 
@@ -56,17 +58,24 @@ public sealed class PublishedFormSubmissionClient
     private static async Task<PublishedFormSubmissionReceipt> ReadReceiptAsync(
         HttpResponseMessage response, CancellationToken cancellationToken)
     {
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode != HttpStatusCode.BadRequest)
         {
-            response.EnsureSuccessStatusCode();
+            HttpProblemResponse.EnsureSuccess(response, body, "The form submission failed.");
         }
 
-        var receipt = await response.Content.ReadFromJsonAsync(
-            PublishedFormReceiptJsonContext.Default.PublishedFormSubmissionReceipt, cancellationToken).ConfigureAwait(false);
-        if (receipt is null || receipt.Status is not ("accepted" or "rejected" or "failed")
-            || (response.StatusCode == HttpStatusCode.BadRequest && receipt.Status == "accepted"))
+        var receipt = Receipts.ReadOrDefault(
+            body, PublishedFormReceiptJsonContext.Default.PublishedFormSubmissionReceipt, "form submission receipt");
+        if (receipt?.Status is not ("accepted" or "rejected" or "failed"))
         {
-            throw new JsonException("The response is not a receipt for the submitted form version.");
+            throw response.IsSuccessStatusCode
+                ? Receipts.Invalid("The response is not a receipt for the submitted form version.", body)
+                : HttpProblemResponse.CreateException(response, body, "The form submission failed.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.BadRequest && receipt.Status == "accepted")
+        {
+            throw Receipts.Invalid("The response is not a receipt for the submitted form version.", body);
         }
 
         receipt.HttpStatusCode = response.StatusCode;
@@ -151,7 +160,7 @@ public sealed class PublishedFormSubmissionClient
     {
         if (receipt.FormId != formId || receipt.FormVersion != sent.FormVersion)
         {
-            throw new JsonException("The response is not a receipt for the submitted form version.");
+            throw Receipts.Invalid("The response is not a receipt for the submitted form version.");
         }
 
         ValidateRepeatRowIdsEcho(sent.RepeatRowIds, receipt.RepeatRowIds);
@@ -173,7 +182,7 @@ public sealed class PublishedFormSubmissionClient
                 || actualIds is null
                 || !expectedIds.SequenceEqual(actualIds, StringComparer.Ordinal))
             {
-                throw new JsonException("The server receipt repeatRowIds did not match the submitted repeat rows.");
+                throw Receipts.Invalid("The server receipt repeatRowIds did not match the submitted repeat rows.");
             }
         }
     }
@@ -202,7 +211,7 @@ public sealed class PublishedFormSubmissionClient
         var hasCorrelationMetadata = hasEchoedRepeatField || hasEchoedRepeatRow || !string.IsNullOrWhiteSpace(outcome.Sha256);
         if (hasEchoedRepeatField != hasEchoedRepeatRow)
         {
-            throw new JsonException("The server receipt attachment correlation was incomplete.");
+            throw Receipts.Invalid("The server receipt attachment correlation was incomplete.");
         }
 
         if (string.IsNullOrWhiteSpace(outcome.ClientAttachmentId)
@@ -210,7 +219,7 @@ public sealed class PublishedFormSubmissionClient
         {
             if (hasCorrelationMetadata)
             {
-                throw new JsonException("The server receipt referenced an unrecognized attachment identity.");
+                throw Receipts.Invalid("The server receipt referenced an unrecognized attachment identity.");
             }
 
             return;
@@ -221,7 +230,7 @@ public sealed class PublishedFormSubmissionClient
             || MismatchesRepeatIdentity(outcome.RepeatRowId, expected.RepeatRowId, StringComparison.Ordinal)
             || MismatchesText(outcome.Sha256, expected.Sha256, StringComparison.OrdinalIgnoreCase))
         {
-            throw new JsonException("The server receipt attachment correlation did not match the submitted evidence.");
+            throw Receipts.Invalid("The server receipt attachment correlation did not match the submitted evidence.");
         }
     }
 

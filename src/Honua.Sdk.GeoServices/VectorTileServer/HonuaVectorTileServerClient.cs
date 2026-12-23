@@ -42,7 +42,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BuildBasePath(serviceId)}?f=json", cancellationToken).ConfigureAwait(false);
-        return GeoServicesHttp.DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileServerMetadata, "VectorTileServer service metadata");
+        return GeoServicesHttp.Json.Read(body, VectorTileServerJsonContext.Default.VectorTileServerMetadata, "VectorTileServer service metadata");
     }
 
     /// <summary>Gets the root Mapbox GL style JSON document (<c>resources/styles/root.json</c>).</summary>
@@ -95,7 +95,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BuildBasePath(serviceId)}/tilemap", cancellationToken).ConfigureAwait(false);
-        return GeoServicesHttp.DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileMapResponse, "VectorTileServer root tilemap");
+        return GeoServicesHttp.Json.Read(body, VectorTileServerJsonContext.Default.VectorTileMapResponse, "VectorTileServer root tilemap");
     }
 
     /// <summary>Gets the tile-availability map for a specific tile block (<c>tilemap/{z}/{y}/{x}/{width}/{height}</c>).</summary>
@@ -114,7 +114,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         var path = FormattableString.Invariant(
             $"{BuildBasePath(serviceId)}/tilemap/{request.Z}/{request.Y}/{request.X}/{request.Width}/{request.Height}");
         var body = await GetStringAsync(path, cancellationToken).ConfigureAwait(false);
-        return GeoServicesHttp.DeserializeOrThrow(body, VectorTileServerJsonContext.Default.VectorTileMapResponse, "VectorTileServer tilemap");
+        return GeoServicesHttp.Json.Read(body, VectorTileServerJsonContext.Default.VectorTileMapResponse, "VectorTileServer tilemap");
     }
 
     /// <summary>Gets a protobuf Mapbox Vector Tile (<c>tile/{z}/{y}/{x}.pbf</c>).</summary>
@@ -149,8 +149,7 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         var (bytes, contentType, eTag) = await GetAssetBinaryAsync(path, cancellationToken).ConfigureAwait(false);
         if (bytes.Length > 0 && HonuaGeoServicesEnvelopeInspector.IsJsonMediaType(contentType))
         {
-            throw new HonuaFeatureServerException(
-                HttpStatusCode.OK,
+            throw GeoServicesHttp.Json.Invalid(
                 "VectorTileServer endpoint returned JSON instead of a binary PBF payload.",
                 Encoding.UTF8.GetString(bytes));
         }

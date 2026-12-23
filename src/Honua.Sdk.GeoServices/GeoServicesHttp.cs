@@ -1,9 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
+using Honua.Sdk.Abstractions;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
@@ -17,6 +16,11 @@ namespace Honua.Sdk.GeoServices;
 /// </summary>
 internal static class GeoServicesHttp
 {
+    internal static HonuaResponseReader Json { get; } =
+        new(static (message, failure) => new HonuaFeatureServerException(message, failure));
+
+    internal static HonuaResponseReader WriteJson { get; } = Json.AnswerToWrite();
+
     internal static async Task<string> GetStringAsync(
         HttpClient http, string url, CancellationToken cancellationToken)
     {
@@ -37,7 +41,7 @@ internal static class GeoServicesHttp
                 .Where(parameter => !string.IsNullOrWhiteSpace(parameter.Value))
                 .Select(parameter => new KeyValuePair<string, string>(parameter.Key, parameter.Value!)));
 
-        using var response = await http.PostAsync(CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
+        using var response = await http.PostReadAsync(CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
@@ -75,31 +79,6 @@ internal static class GeoServicesHttp
         return $"rest/services/{escaped}/{serviceType}";
     }
 
-    internal static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string contextLabel)
-    {
-        try
-        {
-            var parsed = JsonSerializer.Deserialize(body, typeInfo);
-            if (parsed is not null)
-            {
-                return parsed;
-            }
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaFeatureServerException(
-                HttpStatusCode.InternalServerError,
-                $"Invalid JSON returned for {contextLabel}.",
-                body,
-                ex);
-        }
-
-        throw new HonuaFeatureServerException(
-            HttpStatusCode.InternalServerError,
-            $"Empty JSON payload returned for {contextLabel}.",
-            body);
-    }
-
     private static readonly HashSet<string> SensitiveQueryParameters = new(StringComparer.OrdinalIgnoreCase)
     {
         "token",
@@ -131,7 +110,7 @@ internal static class GeoServicesHttp
     internal static HonuaFeatureServerResponseTooLargeException CreateResponseTooLarge(
         HttpResponseMessage response, long maxBytes, long? declaredContentLength)
         => new(
-            response.StatusCode,
+            HonuaHttpFailure.ResponseTooLarge(response),
             RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
             maxBytes,
             declaredContentLength);
@@ -206,102 +185,40 @@ internal static class GeoServicesHttp
 
     internal static void EnsureSuccess(HttpResponseMessage response, string body)
     {
-        if (response.IsSuccessStatusCode)
+        if (TryParseErrorEnvelope(body) is { } envelope)
         {
-            if (!string.IsNullOrWhiteSpace(body) && TryExtractGeoServicesError(body, response) is { } error)
+            throw new HonuaFeatureServerException(
+                envelope.Message,
+                HonuaHttpFailure.FromResponse(response, body, envelope.ErrorCode))
             {
-                throw error;
-            }
-
-            return;
+                GeoServicesErrorCode = envelope.ErrorCode,
+                Details = envelope.Details,
+            };
         }
 
-        var errorMessage = TryExtractErrorMessage(body) ?? response.ReasonPhrase ?? "GeoServices request failed";
-        throw new HonuaFeatureServerException(
-            response.StatusCode,
-            errorMessage,
-            body,
-            null,
-            null,
-            failureReceipt: Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body))
+        if (!response.IsSuccessStatusCode)
         {
-            RetryAfter = TryGetRetryAfter(response)
-        };
+            throw new HonuaFeatureServerException(
+                TryExtractErrorMessage(body) ?? HttpProblemResponse.ReasonOr(response, "GeoServices request failed"),
+                HonuaHttpFailure.FromResponse(response, body));
+        }
     }
 
-    internal static TimeSpan? TryGetRetryAfter(HttpResponseMessage response)
+    internal static GeoServicesErrorEnvelope? TryParseErrorEnvelope(string? body)
     {
-        var retryAfter = response.Headers.RetryAfter;
-        if (retryAfter is null)
+        if (string.IsNullOrWhiteSpace(body))
         {
             return null;
         }
 
-        if (retryAfter.Delta is TimeSpan delta)
-        {
-            return delta;
-        }
-
-        if (retryAfter.Date is DateTimeOffset date)
-        {
-            var remaining = date - DateTimeOffset.UtcNow;
-            return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
-        }
-
-        return null;
-    }
-
-    internal static GeoServicesErrorEnvelope? TryParseErrorEnvelope(string body, HttpResponseMessage response)
-    {
         try
         {
             using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
-                !doc.RootElement.TryGetProperty("error", out var errorElement) ||
-                errorElement.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var message = "GeoServices returned an error.";
-            int? errorCode = null;
-            List<string>? details = null;
-            var statusCode = response.StatusCode;
-
-            if (errorElement.TryGetProperty("message", out var msgProp) &&
-                msgProp.ValueKind == JsonValueKind.String &&
-                !string.IsNullOrWhiteSpace(msgProp.GetString()))
-            {
-                message = msgProp.GetString()!;
-            }
-
-            if (errorElement.TryGetProperty("code", out var codeProp) &&
-                codeProp.TryGetInt32(out var parsedCode))
-            {
-                errorCode = parsedCode;
-                statusCode = MapErrorCodeToStatus(parsedCode, response.StatusCode);
-            }
-
-            if (errorElement.TryGetProperty("details", out var detailsProp) &&
-                detailsProp.ValueKind == JsonValueKind.Array)
-            {
-                details = [];
-                foreach (var item in detailsProp.EnumerateArray())
-                {
-                    if (item.ValueKind == JsonValueKind.String)
-                    {
-                        details.Add(item.GetString()!);
-                    }
-                }
-            }
-
-            return new GeoServicesErrorEnvelope(
-                statusCode,
-                message,
-                errorCode,
-                details,
-                Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body, errorCode),
-                TryGetRetryAfter(response));
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("error", out var error)
+                && error.ValueKind == JsonValueKind.Object
+                    ? ReadErrorEnvelope(error)
+                    : null;
         }
         catch (JsonException)
         {
@@ -309,30 +226,26 @@ internal static class GeoServicesHttp
         }
     }
 
-    internal static HonuaFeatureServerException? TryExtractGeoServicesError(string body, HttpResponseMessage response)
+    private static GeoServicesErrorEnvelope ReadErrorEnvelope(JsonElement error)
     {
-        if (TryParseErrorEnvelope(body, response) is not { } envelope)
-        {
-            return null;
-        }
-
-        return new HonuaFeatureServerException(
-            envelope.StatusCode,
-            envelope.Message,
-            body,
-            envelope.ErrorCode,
-            envelope.Details,
-            envelope.FailureReceipt)
-        {
-            RetryAfter = envelope.RetryAfter
-        };
+        var message = error.TryGetProperty("message", out var text) && text.ValueKind == JsonValueKind.String
+            ? text.GetString()
+            : null;
+        int? code = error.TryGetProperty("code", out var number)
+            && number.ValueKind == JsonValueKind.Number
+            && number.TryGetInt32(out var parsed)
+                ? parsed
+                : null;
+        var details = error.TryGetProperty("details", out var lines) && lines.ValueKind == JsonValueKind.Array
+            ? lines.EnumerateArray().Where(static line => line.ValueKind == JsonValueKind.String).Select(static line => line.GetString()!).ToList()
+            : null;
+        return new GeoServicesErrorEnvelope(
+            string.IsNullOrWhiteSpace(message) ? "GeoServices returned an error." : message,
+            code,
+            details);
     }
 
-    // GeoServices error codes are their own code space (e.g. 4001); only 100-599 maps to an HTTP status.
-    internal static HttpStatusCode MapErrorCodeToStatus(int errorCode, HttpStatusCode transportStatus)
-        => errorCode is >= 100 and <= 599 ? (HttpStatusCode)errorCode : transportStatus;
-
-    internal static string? TryExtractErrorMessage(string body)
+    internal static string? TryExtractErrorMessage(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
@@ -370,10 +283,4 @@ internal static class GeoServicesHttp
     }
 }
 
-internal readonly record struct GeoServicesErrorEnvelope(
-    HttpStatusCode StatusCode,
-    string Message,
-    int? ErrorCode,
-    IReadOnlyList<string>? Details,
-    Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt,
-    TimeSpan? RetryAfter);
+internal sealed record GeoServicesErrorEnvelope(string Message, int? ErrorCode, IReadOnlyList<string>? Details);

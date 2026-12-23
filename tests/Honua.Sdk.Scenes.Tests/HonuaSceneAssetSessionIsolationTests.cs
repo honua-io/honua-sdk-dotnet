@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 using static Honua.Sdk.Scenes.Tests.SceneContractTestHelpers;
 
 namespace Honua.Sdk.Scenes.Tests;
@@ -38,7 +38,7 @@ public sealed class HonuaSceneAssetSessionIsolationTests
 
         AssertNoTokenInSessionOrSerializedOutputs(session, resolution, diagnostics);
 
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync("tileset.json"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync("tileset.json"));
         Assert.DoesNotContain(SecretToken, ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(SecretToken, ex.ToString(), StringComparison.Ordinal);
         Assert.Contains("[redacted]", ex.Message, StringComparison.Ordinal);
@@ -67,13 +67,13 @@ public sealed class HonuaSceneAssetSessionIsolationTests
         var publicClient = CreateClient(new RecordingHandler((_, _) =>
             Task.FromResult(JsonResponse(ReadContractFixture("scene-resolve-public.v1.json")))));
         var publicRes = await publicClient.ResolveSceneCatalogAsync("downtown-buildings");
-        Assert.Throws<HonuaSceneException>(() => publicClient.CreateAssetSession(publicRes, publicRes.Endpoints[0]));
+        Assert.Throws<HonuaHttpException>(() => publicClient.CreateAssetSession(publicRes, publicRes.Endpoints[0]));
 
         var getAffordanceJson = ReadContractFixture("scene-resolve-protected.v1.json")
             .Replace("\"method\": \"POST\"", "\"method\": \"GET\"", StringComparison.Ordinal);
         var getClient = CreateClient(new RecordingHandler((_, _) => Task.FromResult(JsonResponse(getAffordanceJson))));
         var getRes = await getClient.ResolveSceneCatalogAsync("protected-campus");
-        var getEx = Assert.Throws<HonuaSceneException>(() => getClient.CreateAssetSession(getRes, getRes.Endpoints[0]));
+        var getEx = Assert.Throws<HonuaHttpException>(() => getClient.CreateAssetSession(getRes, getRes.Endpoints[0]));
         Assert.Contains("POST", getEx.Message, StringComparison.Ordinal);
 
         await AssertQueryFallbackDisabledFailsClosedAsync();
@@ -83,9 +83,9 @@ public sealed class HonuaSceneAssetSessionIsolationTests
 
         Assert.Equal(HonuaSceneAssetSessionStatus.Disposed, session.GetSnapshot().Status);
         Assert.False(session.IsUriInScope(new Uri("https://maps.example.test/scenes/protected-campus/tileset.json")));
-        await Assert.ThrowsAsync<HonuaSceneException>(() => session.EnsureAccessAsync());
-        await Assert.ThrowsAsync<HonuaSceneException>(() => session.FetchAssetAsync("tileset.json"));
-        Assert.Throws<HonuaSceneException>(() => session.CreateMessageHandler());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => session.EnsureAccessAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync("tileset.json"));
+        Assert.Throws<HonuaHttpException>(() => session.CreateMessageHandler());
     }
 
     private static void AssertNoTokenInSessionOrSerializedOutputs(
@@ -137,7 +137,7 @@ public sealed class HonuaSceneAssetSessionIsolationTests
             resolution.Endpoints[0],
             new HonuaSceneAssetSessionOptions { TimeProvider = new MutableTimeProvider(BaseNow) });
 
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.EnsureAccessAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.EnsureAccessAsync());
         Assert.Contains(expectedSubstring, ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(SecretToken, ex.Message, StringComparison.Ordinal);
     }
@@ -166,7 +166,7 @@ public sealed class HonuaSceneAssetSessionIsolationTests
             res,
             res.Endpoints[0],
             new HonuaSceneAssetSessionOptions { AllowQueryTransportFallback = false, TimeProvider = new MutableTimeProvider(BaseNow) });
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => session.EnsureAccessAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.EnsureAccessAsync());
         Assert.Contains("credential transport", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 }

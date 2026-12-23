@@ -2,8 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -40,7 +38,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
     {
         var path = $"{BuildServiceBasePath(serviceId)}?f=json";
         var body = await GeoServicesHttp.GetStringAsync(_http, path, cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerServiceInfo, "MapServer service info");
+        return GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerServiceInfo, "MapServer service info");
     }
 
     /// <summary>Renders a map image or export metadata (<c>/rest/services/{serviceId}/MapServer/export</c>).</summary>
@@ -60,6 +58,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         {
             Content = new FormUrlEncodedContent(formPairs),
         };
+        message.MarkRead();
         using var response = await _http
             .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
@@ -72,7 +71,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         {
             var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
-            var metadata = DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerExportImageMetadata, "MapServer export");
+            var metadata = GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerExportImageMetadata, "MapServer export");
             return new MapServerExportResult { ContentType = mediaType, Metadata = metadata };
         }
 
@@ -107,7 +106,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         };
 
         var body = await GeoServicesHttp.PostFormAsync(_http, path, parameters, cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerIdentifyResponse, "MapServer identify");
+        return GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerIdentifyResponse, "MapServer identify");
     }
 
     /// <summary>Searches layer attributes for text matches (<c>/rest/services/{serviceId}/MapServer/find</c>).</summary>
@@ -139,7 +138,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         };
 
         var body = await GeoServicesHttp.PostFormAsync(_http, path, parameters, cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerFindResponse, "MapServer find");
+        return GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerFindResponse, "MapServer find");
     }
 
     /// <summary>Fetches legend swatches and labels for service layers (<c>/rest/services/{serviceId}/MapServer/legend</c>).</summary>
@@ -162,7 +161,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         }
 
         var body = await GeoServicesHttp.GetStringAsync(_http, $"{path}?{string.Join('&', query)}", cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerLegendResponse, "MapServer legend");
+        return GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerLegendResponse, "MapServer legend");
     }
 
     /// <summary>Fetches a cached raster map tile (<c>GET /rest/services/{serviceId}/MapServer/tile/{z}/{y}/{x}</c>).</summary>
@@ -233,8 +232,4 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
         return $"/rest/services/{Uri.EscapeDataString(serviceId.Trim())}/MapServer";
     }
-
-    private static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
-        => JsonSerializer.Deserialize(body, typeInfo)
-            ?? throw new InvalidDataException($"Server returned an empty {label} JSON response.");
 }

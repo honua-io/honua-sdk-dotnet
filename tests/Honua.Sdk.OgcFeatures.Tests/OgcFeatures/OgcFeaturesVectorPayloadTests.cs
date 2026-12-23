@@ -1,9 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using Honua.Sdk.Geometry.Vector;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 using NetTopologySuite.Geometries;
@@ -92,7 +92,7 @@ public sealed class OgcFeaturesVectorPayloadTests
     public async Task GetItemsVectorAsync_NonHonuaClientFailure_ThrowsHonuaException()
     {
         // A non-Honua IHonuaOgcFeaturesClient takes the extension's fallback branch. A failed
-        // response must surface as a HonuaOgcFeaturesException (mapped from RFC 7807 Problem
+        // response must surface as a HonuaHttpException (mapped from RFC 7807 Problem
         // Details) so callers can catch(HonuaException) uniformly — not a raw HttpRequestException.
         const string problem = """
             {
@@ -107,13 +107,13 @@ public sealed class OgcFeaturesVectorPayloadTests
             Content = new StringContent(problem, System.Text.Encoding.UTF8, "application/problem+json")
         });
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetItemsVectorAsync("parks"));
 
         // Catchable as the shared base type, with Problem Details preserved.
         Assert.IsAssignableFrom<Honua.Sdk.Abstractions.HonuaException>(ex);
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
-        Assert.Equal("No collection named 'parks'.", ex.ProblemDetail);
+        Assert.Equal("No collection named 'parks'.", ex.ProblemDetails?.Detail);
     }
 
     /// <summary>

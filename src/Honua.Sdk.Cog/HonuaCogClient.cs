@@ -211,7 +211,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
         }
         catch (HttpRequestException ex)
         {
-            throw new HonuaTransportException("COG tile request failed.", ex, (int?)ex.StatusCode);
+            throw new HonuaHttpException("COG tile request failed.", HonuaHttpFailure.FromTransport(ex));
         }
     }
 

@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
@@ -167,7 +168,8 @@ public sealed class DatasetImportJobTests
             PollOptions = FastPoll,
         }));
 
-        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Null(error.StatusCode);
+        Assert.Equal(HonuaFailureKind.Conflict, error.FailureKind);
         Assert.Equal("existing_parcels", error.TableName);
         Assert.Equal("import.target_exists", error.FailureReceipt!.Code);
     }
@@ -218,9 +220,11 @@ public sealed class DatasetImportJobTests
             format = "GeoJson",
         })));
 
-        await Assert.ThrowsAsync<TimeoutException>(() => client.WaitForImportJobAsync(
+        var error = await Assert.ThrowsAsync<HonuaAdminOperationException>(() => client.WaitForImportJobAsync(
             "stuck",
             new DatasetJobPollOptions { PollInterval = TimeSpan.FromMilliseconds(5), Timeout = TimeSpan.FromMilliseconds(40) }));
+
+        Assert.Equal(HonuaFailureKind.Timeout, error.FailureKind);
     }
 
     private static Task<HttpResponseMessage> RouteImportJobRequest(HttpRequestMessage request)

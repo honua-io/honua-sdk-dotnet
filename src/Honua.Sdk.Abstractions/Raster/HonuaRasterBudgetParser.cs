@@ -62,23 +62,19 @@ internal static partial class HonuaRasterBudgetParser
 
         JsonElement? payload = TryParseJsonPayload(body);
         string message = ResolveMessage(payload, body, fallback);
-        HonuaProblemDetails? problem = HonuaProblemDetailsParser.TryParse(body, out HonuaProblemDetails? parsed)
-            ? parsed
-            : null;
-        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
+        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(
+            response, body, effectiveStatus == response.StatusCode ? null : (int)effectiveStatus);
 
         HonuaRasterBudgetDetails details = new()
         {
             ResponseBody = body,
-            ProblemType = problem?.Type,
-            ProblemTitle = problem?.Title,
-            ProblemDetail = problem?.Detail,
             Payload = payload,
             RetryAfter = receipt.RetryAfter,
             FailureReceipt = receipt,
         };
 
-        return new HonuaRasterBudgetException(effectiveStatus, message, details);
+        return new HonuaRasterBudgetException(
+            response.StatusCode, message, ResolveBudgetDetails(effectiveStatus, details));
     }
 
     public static HonuaRasterBudgetDetails ResolveBudgetDetails(

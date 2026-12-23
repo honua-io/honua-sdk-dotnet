@@ -203,7 +203,8 @@ public sealed class HonuaProcessesExecutionTests
         var exception = await Assert.ThrowsAsync<HonuaProcessesException>(() => new HonuaProcessesClient(http)
             .ExecuteSyncAsync("test", Request(), TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(1)));
         Assert.True(reached);
-        Assert.Equal(HttpStatusCode.RequestTimeout, exception.StatusCode);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
         Assert.Equal(expectedJobId, exception.JobId);
     }
 
@@ -226,7 +227,8 @@ public sealed class HonuaProcessesExecutionTests
         await bodyStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var exception = await Assert.ThrowsAsync<HonuaProcessesException>(() => execution);
         Assert.True(headersReturned);
-        Assert.Equal(HttpStatusCode.RequestTimeout, exception.StatusCode);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
     }
 
     [Theory]
@@ -249,7 +251,8 @@ public sealed class HonuaProcessesExecutionTests
         await bodyStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var exception = await Assert.ThrowsAsync<HonuaProcessesException>(() => execution);
         Assert.Equal("job-1", exception.JobId);
-        Assert.Equal(HttpStatusCode.RequestTimeout, exception.StatusCode);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
     }
 
     [Fact]
@@ -271,7 +274,8 @@ public sealed class HonuaProcessesExecutionTests
             .ExecuteSyncAsync("test", Request(), TimeSpan.FromMilliseconds(550)));
         Assert.Equal(1, posts);
         Assert.Null(exception.JobId);
-        Assert.Equal(HttpStatusCode.RequestTimeout, exception.StatusCode);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
     }
 
     [Fact]
@@ -333,7 +337,8 @@ public sealed class HonuaProcessesExecutionTests
         http.Timeout = TimeSpan.FromMilliseconds(100);
         var exception = await Assert.ThrowsAsync<HonuaProcessesException>(() => new HonuaProcessesClient(http)
             .ExecuteSyncAsync("test", Request(), TimeSpan.FromSeconds(5)));
-        Assert.Equal(HttpStatusCode.RequestTimeout, exception.StatusCode);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
         Assert.Contains("HTTP request", exception.Message, StringComparison.Ordinal);
     }
 
@@ -354,7 +359,8 @@ public sealed class HonuaProcessesExecutionTests
         var exception = await Assert.ThrowsAsync<HonuaProcessesException>(() => new HonuaProcessesClient(http)
             .WaitForTerminalAsync("job-1", TimeSpan.FromMilliseconds(100), TimeSpan.FromMinutes(1)));
         Assert.Equal("job-1", exception.JobId);
-        Assert.Equal(HttpStatusCode.RequestTimeout, exception.StatusCode);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
     }
 
     [Theory]
@@ -403,19 +409,20 @@ public sealed class HonuaProcessesExecutionTests
             .ExecuteSyncAsync("test", Request(), TimeSpan.FromSeconds(5)));
         Assert.Equal("job-1", exception.JobId);
         Assert.Equal(HttpStatusCode.Gone, exception.StatusCode);
-        Assert.Equal("Missing artifact", exception.ProblemTitle);
-        Assert.Equal("Output expired", exception.ProblemDetail);
-        Assert.Equal("urn:test:unavailable", exception.ProblemType);
+        Assert.Equal("Missing artifact", exception.ProblemDetails?.Title);
+        Assert.Equal("Output expired", exception.ProblemDetails?.Detail);
+        Assert.Equal("urn:test:unavailable", exception.ProblemDetails?.Type);
     }
 
     [Fact]
-    public async Task RegisteredClient_UnrelatedTransportFailureRemainsUnchanged()
+    public async Task RegisteredClient_UnrelatedTransportFailureStaysATransportFailure()
     {
         await using var provider = RegisteredProvider((request, _) => request.Method == HttpMethod.Post
             ? throw new HttpRequestException("Connection refused") : Reply(Description(true)));
         var client = provider.GetRequiredService<IHonuaProcessesClient>();
-        var exception = await Assert.ThrowsAsync<HonuaTransportException>(() => client.ExecuteSyncAsync("test", Request(), TimeSpan.FromSeconds(10)));
-        Assert.IsType<HttpRequestException>(exception.InnerException);
+        var exception = await Assert.ThrowsAsync<HonuaProcessesException>(() => client.ExecuteSyncAsync("test", Request(), TimeSpan.FromSeconds(10)));
+        Assert.Equal(HonuaFailureKind.Transport, exception.FailureKind);
+        Assert.IsType<HttpRequestException>(exception.GetBaseException());
         Assert.Contains("Connection refused", exception.Message, StringComparison.Ordinal);
     }
 
@@ -452,7 +459,8 @@ public sealed class HonuaProcessesExecutionTests
             ? (Task)client.WaitForTerminalAsync("job-1", TimeSpan.FromSeconds(10))
             : client.ExecuteSyncAsync("test", Request(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(1)));
 
-        Assert.Equal(HttpStatusCode.RequestTimeout, exception.StatusCode);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
         Assert.Equal(expectedJobId, exception.JobId);
         Assert.Equal(stage == "wait" ? 0 : 1, posts);
         if (stage.EndsWith("body", StringComparison.Ordinal))
@@ -462,7 +470,7 @@ public sealed class HonuaProcessesExecutionTests
         }
         else
         {
-            var transport = Assert.IsType<HonuaTransportException>(exception.InnerException);
+            var transport = Assert.IsType<HonuaHttpException>(exception.InnerException);
             Assert.IsType<TimeoutRejectedException>(transport.InnerException);
         }
     }
@@ -526,7 +534,7 @@ public sealed class HonuaProcessesExecutionTests
             }
             catch (OperationCanceledException ex)
             {
-                throw new HonuaTransportException("Transport wrapped the linked cancellation.", ex);
+                throw new HonuaHttpException("Transport wrapped the linked cancellation.", ex);
             }
 
             return await Reply(Job("running"));
@@ -537,7 +545,7 @@ public sealed class HonuaProcessesExecutionTests
             : client.WaitForTerminalAsync("job-1", TimeSpan.FromMilliseconds(250)));
         Assert.Equal("job-1", exception.JobId);
         Assert.Contains("elapsed timeout", exception.Message, StringComparison.Ordinal);
-        Assert.IsType<HonuaTransportException>(exception.InnerException);
+        Assert.IsType<HonuaHttpException>(exception.InnerException);
     }
 
     [Theory]
@@ -564,7 +572,8 @@ public sealed class HonuaProcessesExecutionTests
         var exception = await Assert.ThrowsAsync<HonuaProcessesException>(() => execute
             ? (Task)client.ExecuteSyncAsync("test", Request(), TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(1))
             : client.WaitForTerminalAsync("job-1", TimeSpan.FromMilliseconds(500)));
-        Assert.Equal(HttpStatusCode.RequestTimeout, exception.StatusCode);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, exception.FailureKind);
         Assert.Equal("job-1", exception.JobId);
         Assert.Contains("elapsed timeout", exception.Message, StringComparison.Ordinal);
         Assert.IsAssignableFrom<OperationCanceledException>(exception.InnerException);
@@ -591,7 +600,7 @@ public sealed class HonuaProcessesExecutionTests
         var client = provider.GetRequiredService<IHonuaProcessesClient>();
         var exception = await Assert.ThrowsAsync<HonuaProcessesException>(() => client.ExecuteSyncAsync("test", Request(), TimeSpan.FromSeconds(5)));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
-        Assert.Equal("At capacity", exception.ProblemTitle);
+        Assert.Equal("At capacity", exception.ProblemDetails?.Title);
         Assert.Equal(1, posts);
     }
 

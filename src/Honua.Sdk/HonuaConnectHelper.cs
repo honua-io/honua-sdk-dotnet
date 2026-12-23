@@ -90,7 +90,7 @@ internal static class HonuaConnectHelper
             _ = await client.Admin.GetCapabilitiesAsync(cancellationToken).ConfigureAwait(false);
             return true;
         }
-        catch (HonuaException ex) when (ex.HttpStatus == 404)
+        catch (HonuaException ex) when (ex.FailureKind == HonuaFailureKind.NotFound)
         {
             return false;
         }

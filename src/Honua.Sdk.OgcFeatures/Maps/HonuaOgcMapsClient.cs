@@ -84,15 +84,7 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         var body = await ReadTextAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
 
-        try
-        {
-            return JsonSerializer.Deserialize(body, endpoint.TypeInfo)
-                ?? throw new HonuaOgcMapsException(HttpStatusCode.OK, $"OGC API Maps {endpoint.Label} response was empty.", body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaOgcMapsException(HttpStatusCode.OK, $"Invalid OGC API Maps {endpoint.Label} JSON: {ex.Message}", body);
-        }
+        return HonuaResponseReader.Default.Read(body, endpoint.TypeInfo, $"OGC API Maps {endpoint.Label} response");
     }
 
     private async Task<OgcMapImage> SendMapRequestAsync(
@@ -120,9 +112,9 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaOgcMapsException(
-                response.StatusCode,
-                $"OGC API Maps image exceeded maximum allowed size of {_options.MaxImageBytes} bytes.");
+            throw new HonuaHttpException(
+                $"OGC API Maps image exceeded maximum allowed size of {_options.MaxImageBytes} bytes.",
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         using var buffer = read.Buffer!;
@@ -235,20 +227,14 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaOgcMapsException(
-                response.StatusCode,
-                $"OGC API Maps response exceeded maximum allowed size of {maxBytes} bytes.");
+            throw new HonuaHttpException(
+                $"OGC API Maps response exceeded maximum allowed size of {maxBytes} bytes.",
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         return read.Text ?? string.Empty;
     }
 
     private static void EnsureSuccess(HttpResponseMessage response, string body)
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            var failure = HttpProblemResponse.Describe(response, body, $"OGC API Maps request failed with HTTP {(int)response.StatusCode}.");
-            throw new HonuaOgcMapsException(failure.StatusCode, failure.Message, failure.Body, failure.Receipt);
-        }
-    }
+        => HttpProblemResponse.EnsureSuccess(response, body, "OGC API Maps request failed");
 }

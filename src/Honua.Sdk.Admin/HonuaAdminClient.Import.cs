@@ -101,7 +101,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
                 $"{ApiPrefix}/import/jobs/{escaped}/cancel",
                 HonuaAdminJsonContext.Default.DatasetImportCancelResponse,
                 cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned null import cancel response.", "CancelImportJob");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned null import cancel response.", "CancelImportJob");
     }
 
     private async Task<DatasetImportJobProgress> WaitForImportStatusUrlAsync(
@@ -217,13 +217,13 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
 
         if (response.StatusCode == HttpStatusCode.Accepted)
         {
-            var accepted = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.DatasetImportAcceptedJob)
-                ?? throw new HonuaAdminOperationException("Server returned null background import response.", "ImportDataset");
+            var accepted = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.DatasetImportAcceptedJob, "Admin API response")
+                ?? throw HonuaAdminOperationException.ForWrite("Server returned null background import response.", "ImportDataset");
             return new DatasetImportOutcome { IsBackgroundJob = true, AcceptedJob = accepted };
         }
 
-        var result = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.DatasetImportResult)
-            ?? throw new HonuaAdminOperationException("Server returned null dataset import result.", "ImportDataset");
+        var result = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.DatasetImportResult, "Admin API response")
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned null dataset import result.", "ImportDataset");
         return new DatasetImportOutcome { IsBackgroundJob = false, Result = result };
     }
 
@@ -232,14 +232,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
         var message = AdminHttpHelper.TryExtractErrorMessage(body)
             ?? response.ReasonPhrase
             ?? "Dataset import failed";
-        var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
-        if (response.StatusCode == HttpStatusCode.Conflict && IsTargetExistsCode(receipt.Code))
-        {
-            throw new DatasetImportTargetExistsException(
-                new DatasetImportTargetExistsException.TargetExistsError(message, tableName, body, receipt));
-        }
-
-        throw new HonuaAdminApiException(response.StatusCode, message, body, receipt);
+        var failure = HonuaHttpFailure.FromResponse(response, body);
+        throw response.StatusCode == HttpStatusCode.Conflict && IsTargetExistsCode(failure.Receipt?.Code)
+            ? new DatasetImportTargetExistsException(message, failure) { TableName = tableName }
+            : new HonuaAdminApiException(message, failure);
     }
 
     private static void ThrowIfBackgroundImportFailed(DatasetImportJobProgress progress, string tableName)
@@ -253,22 +249,15 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
             ?? $"Dataset import job '{progress.JobId}' ended {progress.Status}.";
         if (progress.Status == DatasetImportStatus.Failed && IsTargetExistsCode(progress.ErrorCode))
         {
-            var receipt = new HonuaFailureReceipt
+            throw new DatasetImportTargetExistsException(message)
             {
-                Kind = HonuaFailureKind.Conflict,
-                Code = DatasetImportTargetExistsException.TargetExistsErrorCode,
-                Retryable = false,
-                ProtocolMetadata = new HonuaProtocolMetadata(),
+                TableName = string.IsNullOrWhiteSpace(progress.TableName) ? tableName : progress.TableName,
             };
-            throw new DatasetImportTargetExistsException(
-                new DatasetImportTargetExistsException.TargetExistsError(
-                    message,
-                    string.IsNullOrWhiteSpace(progress.TableName) ? tableName : progress.TableName,
-                    ResponseBody: null,
-                    receipt));
         }
 
-        throw new HonuaAdminOperationException(message, "ImportDataset");
+        throw progress.Status == DatasetImportStatus.Failed
+            ? HonuaAdminOperationException.Failed(message, "ImportDataset")
+            : HonuaAdminOperationException.Cancelled(message, "ImportDataset");
     }
 
     private static bool IsTargetExistsCode(string? code)

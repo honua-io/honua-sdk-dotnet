@@ -4,20 +4,17 @@
 using System.Net;
 using System.Reflection;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Cog.Exceptions;
+using Honua.Sdk.AI.Safety;
 using Honua.Sdk.Abstractions.Auth;
 using Honua.Sdk.Admin.Exceptions;
-using Honua.Sdk.Catalogs.Records.Exceptions;
-using Honua.Sdk.Catalogs.Stac.Exceptions;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.Field.Tasks;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Portal.Exceptions;
 using Honua.Sdk.Grpc;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
 using Honua.Sdk.Processes.Exceptions;
-using Honua.Sdk.Scenes.Exceptions;
 using Honua.Sdk.Spec;
 using Xunit;
 
@@ -26,37 +23,21 @@ namespace Honua.Sdk.MetaSmoke.Tests;
 public sealed class HonuaExceptionFailureReceiptContractTests
 {
     private static readonly Assembly[] SdkAssemblies =
-    [
-        typeof(HonuaException).Assembly,
-        typeof(HonuaAdminApiException).Assembly,
-        typeof(HonuaStacException).Assembly,
-        typeof(HonuaConsoleShareApiException).Assembly,
-        typeof(HonuaCoveragesException).Assembly,
-        typeof(WorkTaskApiException).Assembly,
-        typeof(HonuaFeatureServerException).Assembly,
-        typeof(HonuaGrpcException).Assembly,
-        typeof(HonuaOgcFeaturesException).Assembly,
-        typeof(HonuaProcessesException).Assembly,
-        typeof(HonuaSceneException).Assembly,
-        typeof(HonuaSpecException).Assembly,
-    ];
+        Directory.GetFiles(AppContext.BaseDirectory, "Honua.Sdk*.dll")
+            .Where(path => !path.EndsWith("Tests.dll", StringComparison.Ordinal))
+            .Select(Assembly.LoadFrom)
+            .ToArray();
 
     [Fact]
     public void EveryConcreteHonuaExceptionSubclass_PopulatesNonNullFailureReceipt()
     {
         List<Type> exceptionTypes = DiscoverConcreteHonuaExceptions();
         Assert.True(
-            exceptionTypes.Count >= 24,
-            $"Expected at least 24 concrete HonuaException subclasses, found {exceptionTypes.Count}.");
+            exceptionTypes.Contains(typeof(HonuaHttpException)) && exceptionTypes.Contains(typeof(HonuaGrpcException)),
+            "The SDK assemblies were not scanned.");
 
         foreach (Type type in exceptionTypes)
         {
-            PropertyInfo? prop = type.GetProperty(nameof(HonuaException.FailureReceipt));
-            Assert.NotNull(prop);
-            Assert.True(
-                prop.DeclaringType == type,
-                $"{type.FullName} must override FailureReceipt rather than inheriting null from HonuaException.");
-
             HonuaException instance = InstantiateException(type);
             Assert.True(
                 instance.FailureReceipt is not null,
@@ -78,19 +59,15 @@ public sealed class HonuaExceptionFailureReceiptContractTests
             }
             """;
 
+        var failure = new HonuaHttpFailure { StatusCode = HttpStatusCode.BadRequest, ResponseBody = body };
         HonuaException[] exceptions =
         [
-            new HonuaOgcFeaturesException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaProcessesException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaCoveragesException(HttpStatusCode.BadRequest, "bad", new HonuaCoveragesErrorDetails { ResponseBody = body }),
-            new HonuaStacException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaOgcRecordsException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaSceneException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaSpecException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaConsoleShareApiException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaAdminApiException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaFeatureServerException(HttpStatusCode.BadRequest, "bad", body),
-            new HonuaPortalException(HttpStatusCode.BadRequest, "bad", new HonuaPortalErrorDetails { ResponseBody = body }),
+            new HonuaHttpException("bad", failure),
+            new HonuaProcessesException("bad", failure),
+            new HonuaSpecException("bad", failure),
+            new HonuaAdminApiException("bad", failure),
+            new HonuaFeatureServerException("bad", failure),
+            new HonuaPortalException("bad", failure),
         ];
 
         foreach (HonuaException ex in exceptions)
@@ -108,11 +85,8 @@ public sealed class HonuaExceptionFailureReceiptContractTests
     [Fact]
     public void OwsExceptions_ClassifyOwsExceptionCode()
     {
-        HonuaWfsException wfs = new(HttpStatusCode.OK, "Invalid filter", "<ExceptionReport/>", "InvalidParameterValue");
-        HonuaWcsException wcs = new(
-            HttpStatusCode.NotFound,
-            "No such coverage",
-            new HonuaWcsErrorDetails { ExceptionCode = "NoSuchCoverage", Locator = "coverageId" });
+        HonuaOwsException wfs = ReportedOws(HttpStatusCode.OK, "InvalidParameterValue");
+        HonuaOwsException wcs = ReportedOws(HttpStatusCode.NotFound, "NoSuchCoverage");
 
         Assert.Equal(HonuaFailureKind.Validation, wfs.FailureKind);
         Assert.Equal("InvalidParameterValue", wfs.MachineCode);
@@ -122,6 +96,14 @@ public sealed class HonuaExceptionFailureReceiptContractTests
         Assert.Equal("NoSuchCoverage", wcs.MachineCode);
         Assert.Equal("NoSuchCoverage", wcs.FailureReceipt?.ProtocolCode);
     }
+
+    private static HonuaOwsException ReportedOws(HttpStatusCode status, string exceptionCode) => new(
+        "reported",
+        new HonuaHttpFailure
+        {
+            StatusCode = status,
+            Receipt = HonuaFailureReceiptFactory.FromOwsStatus((int)status, exceptionCode: exceptionCode),
+        });
 
     private static List<Type> DiscoverConcreteHonuaExceptions() =>
         SdkAssemblies
@@ -151,16 +133,20 @@ public sealed class HonuaExceptionFailureReceiptContractTests
             });
         }
 
-        if (type == typeof(WorkTaskApiException))
+        if (type == typeof(HonuaAgentSafetyViolation))
         {
-            ConstructorInfo ctor = type.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single();
-            return (HonuaException)ctor.Invoke(["task failed", 502, new InvalidOperationException("inner")]);
+            return new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
+            {
+                ViolationCode = HonuaSafetyViolationCode.InvalidArgument,
+                Message = "blocked",
+                ToolName = "query",
+                Guidance = "Correct the argument.",
+            });
         }
 
-        if (type == typeof(WorkTaskVersionConflictException))
+        if (type == typeof(HonuaCogBudgetException))
         {
-            ConstructorInfo ctor = type.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single();
-            return (HonuaException)ctor.Invoke([Guid.NewGuid(), "stale version", 4L]);
+            return new HonuaCogBudgetException(HttpStatusCode.RequestEntityTooLarge, "too large");
         }
 
         throw new InvalidOperationException($"No test factory registered for {type.FullName}.");

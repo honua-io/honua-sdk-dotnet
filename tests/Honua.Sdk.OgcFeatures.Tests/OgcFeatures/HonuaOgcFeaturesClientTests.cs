@@ -1,11 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -770,8 +770,9 @@ public class HonuaOgcFeaturesClientTests
         Assert.False(response.Succeeded);
         Assert.False(result.Succeeded);
         Assert.Equal("patched-1", result.Id);
-        Assert.Equal((int)HttpStatusCode.OK, result.Error?.Code);
-        Assert.Contains("deserialize patched", result.Error?.Message);
+        Assert.Null(result.Error?.Code);
+        Assert.True(result.Error?.CommitUnknown);
+        Assert.Contains("not readable", result.Error?.Message);
     }
 
     [Fact]
@@ -982,7 +983,7 @@ public class HonuaOgcFeaturesClientTests
         });
 
         var pages = new List<OgcFeatureCollection>();
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(async () =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var page in client.GetItemsPagesAsync("test"))
             {
@@ -990,7 +991,8 @@ public class HonuaOgcFeaturesClientTests
             }
         });
 
-        Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Contains("different origin", ex.Message);
         Assert.Single(pages); // First page was yielded before error
     }
@@ -1007,14 +1009,14 @@ public class HonuaOgcFeaturesClientTests
                 "CQL2 syntax error at position 5",
                 "https://example.com/problems/invalid-filter")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetItemsAsync("buildings", new OgcItemsParams { Filter = "BAD CQL" }));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
         Assert.Equal("CQL2 syntax error at position 5", ex.Message);
-        Assert.Equal("Invalid filter", ex.ProblemTitle);
-        Assert.Equal("CQL2 syntax error at position 5", ex.ProblemDetail);
-        Assert.Equal("https://example.com/problems/invalid-filter", ex.ProblemType);
+        Assert.Equal("Invalid filter", ex.ProblemDetails?.Title);
+        Assert.Equal("CQL2 syntax error at position 5", ex.ProblemDetails?.Detail);
+        Assert.Equal("https://example.com/problems/invalid-filter", ex.ProblemDetails?.Type);
     }
 
     // ── HTTP error ──────────────────────────────────────────────────
@@ -1028,7 +1030,7 @@ public class HonuaOgcFeaturesClientTests
                 Content = new StringContent("Not Found")
             }));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetCollectionAsync("noSuchCollection"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
@@ -1041,7 +1043,7 @@ public class HonuaOgcFeaturesClientTests
             Task.FromResult(TestHelpers.CreateErrorResponse(
                 HttpStatusCode.InternalServerError, "Internal server error")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetConformanceAsync());
 
         Assert.Equal(HttpStatusCode.InternalServerError, ex.StatusCode);

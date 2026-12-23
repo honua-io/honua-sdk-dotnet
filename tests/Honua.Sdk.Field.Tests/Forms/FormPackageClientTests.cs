@@ -129,8 +129,9 @@ public sealed class FormPackageClientTests
         var handler = new StubHandler("server exploded", HttpStatusCode.InternalServerError);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example") };
 
-        await Assert.ThrowsAsync<HttpRequestException>(
+        var error = await Assert.ThrowsAsync<FormPackageException>(
             () => new FormPackageClient(client).DownloadAsync("svc1", "inspection"));
+        Assert.Equal(HttpStatusCode.InternalServerError, error.StatusCode);
     }
 
     [Fact]
@@ -275,8 +276,9 @@ public sealed class FormPackageClientTests
 
             await File.WriteAllTextAsync(cachePath, PublishedPackage);
             using var notFoundClient = new HttpClient(new StubHandler("{}", HttpStatusCode.NotFound)) { BaseAddress = new Uri("https://s.example") };
-            await Assert.ThrowsAsync<HttpRequestException>(
+            var notFound = await Assert.ThrowsAsync<FormPackageException>(
                 () => new FormPackageClient(notFoundClient).DownloadPublishedAsync("inspection", cachePath));
+            Assert.Equal(HttpStatusCode.NotFound, notFound.StatusCode);
             Assert.False(File.Exists(cachePath));
         }
         finally

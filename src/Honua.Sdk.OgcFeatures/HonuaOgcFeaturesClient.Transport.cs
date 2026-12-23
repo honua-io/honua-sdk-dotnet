@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -31,23 +30,21 @@ public sealed partial class HonuaOgcFeaturesClient
         {
             Content = CreateGeoJsonContent(feature)
         };
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, body);
+        var body = await SendForBodyAsync(request, cancellationToken).ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(body))
         {
             return feature;
         }
 
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize edited feature.", body);
+        return HonuaResponseReader.Default.AnswerTo(request).Read(body, OgcFeaturesJsonContext.Default.OgcFeature, "edited feature");
     }
 
     private async Task<OgcFeature> SendMergePatchAsync(
         string url, string featureId, JsonElement patch, CancellationToken cancellationToken)
     {
-        var body = await SendMergePatchBodyAsync(url, patch, cancellationToken).ConfigureAwait(false);
+        using var request = CreateMergePatchRequest(url, patch);
+        var body = await SendForBodyAsync(request, cancellationToken).ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(body))
         {
@@ -57,36 +54,18 @@ public sealed partial class HonuaOgcFeaturesClient
             };
         }
 
-        return DeserializePatchedFeature(body);
+        return HonuaResponseReader.Default.AnswerTo(request).Read(body, OgcFeaturesJsonContext.Default.OgcFeature, "patched feature");
     }
 
-    private async Task<string> SendMergePatchBodyAsync(string url, JsonElement patch, CancellationToken cancellationToken)
+    private HttpRequestMessage CreateMergePatchRequest(string url, JsonElement patch) =>
+        new(HttpMethod.Patch, CreateRequestUri(url)) { Content = CreateMergePatchContent(patch) };
+
+    private async Task<string> SendForBodyAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Patch, CreateRequestUri(url))
-        {
-            Content = CreateMergePatchContent(patch)
-        };
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
-    }
-
-    private static OgcFeature DeserializePatchedFeature(string body)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
-                ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize patched feature.", body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaOgcFeaturesException(
-                HttpStatusCode.OK,
-                "Failed to deserialize patched feature.",
-                body,
-                ex);
-        }
     }
 
     private static StringContent CreateGeoJsonContent(OgcFeature feature)
@@ -101,26 +80,15 @@ public sealed partial class HonuaOgcFeaturesClient
         return new StringContent(json, Encoding.UTF8, "application/merge-patch+json");
     }
 
-    internal static void EnsureSuccess(HttpResponseMessage response, string body, string fallbackMessage = "OGC Features request failed")
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            var failure = HttpProblemResponse.Describe(response, body, HttpProblemResponse.ReasonOr(response, fallbackMessage));
-            throw new HonuaOgcFeaturesException(
-                failure.StatusCode, failure.Message, failure.Body, failure.Problem?.Type, failure.Problem?.Title, failure.Problem?.Detail)
-                .WithFailureReceipt(failure.Receipt);
-        }
-    }
+    internal static void EnsureSuccess(HttpResponseMessage response, string body)
+        => HttpProblemResponse.EnsureSuccess(response, body, "OGC Features request failed");
 
     private Uri ResolveNextLink(Uri currentUri, string nextUrl)
     {
         if (!Uri.TryCreate(currentUri, nextUrl, out var nextUri) ||
             !NextLinkOriginValidator.IsSameOrigin(nextUri.AbsoluteUri, _http.BaseAddress))
         {
-            throw new HonuaOgcFeaturesException(
-                HttpStatusCode.BadGateway,
-                NextLinkOriginValidator.CrossOriginMessage(nextUrl),
-                nextUrl);
+            throw HonuaResponseReader.Default.Invalid(NextLinkOriginValidator.CrossOriginMessage(nextUrl));
         }
 
         return nextUri;

@@ -41,7 +41,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
             HonuaAdminJsonContext.Default.LayerEnabledRequest,
             HonuaAdminJsonContext.Default.ApiResponsePublishedLayerSummary,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "SetLayerEnabled");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "SetLayerEnabled");
     }
 
     /// <inheritdoc />
@@ -148,7 +148,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
             HonuaAdminJsonContext.Default.CreateDeployPlanRequest,
             HonuaAdminJsonContext.Default.DeployPlan,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null deploy plan.", "CreateDeployPlan");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null deploy plan.", "CreateDeployPlan");
     }
 
     /// <inheritdoc />
@@ -160,7 +160,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
             HonuaAdminJsonContext.Default.CreateDeployOperationRequest,
             HonuaAdminJsonContext.Default.DeployOperation,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null deploy operation.", "CreateDeployOperation");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null deploy operation.", "CreateDeployOperation");
     }
 
     /// <inheritdoc />
@@ -186,7 +186,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
             HonuaAdminJsonContext.Default.SubmitDeployOperationRequest,
             HonuaAdminJsonContext.Default.DeployOperation,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null deploy operation.", "SubmitDeployOperation");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null deploy operation.", "SubmitDeployOperation");
     }
 
     /// <inheritdoc />
@@ -202,7 +202,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
             HonuaAdminJsonContext.Default.RollbackDeployOperationRequest,
             HonuaAdminJsonContext.Default.DeployOperation,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null deploy operation.", "RollbackDeployOperation");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null deploy operation.", "RollbackDeployOperation");
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────
@@ -214,10 +214,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, typeInfo);
+        var envelope = AdminHttpHelper.Json.ReadOrDefault(body, typeInfo, "Admin API response");
         return envelope is not null ? envelope.Data : default;
     }
 
@@ -235,10 +235,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         using var content = new StringContent("{}", Encoding.UTF8, "application/json");
         using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, responseTypeInfo);
+        var envelope = AdminHttpHelper.WriteJson.ReadOrDefault(body, responseTypeInfo, "Admin API response");
         return envelope is not null ? envelope.Data : default;
     }
 
@@ -252,10 +252,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         using var content = JsonContent.Create(requestBody, requestTypeInfo);
         using var response = await _http.PostAsync(CreateRequestUri(url), content, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, responseTypeInfo);
+        var envelope = AdminHttpHelper.WriteJson.ReadOrDefault(body, responseTypeInfo, "Admin API response");
         return envelope is not null ? envelope.Data : default;
     }
 
@@ -292,16 +292,16 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
     {
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 
-        return JsonSerializer.Deserialize(body, responseTypeInfo);
+        return AdminHttpHelper.Json.AnswerTo(request).ReadOrDefault(body, responseTypeInfo, "Admin API response");
     }
 
     private async Task<MigrationRunArtifactDownload> GetRawTextAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 
         return new MigrationRunArtifactDownload { Body = body, ETag = GetETag(response) };
     }
@@ -327,10 +327,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
     {
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, responseTypeInfo);
+        var envelope = AdminHttpHelper.Json.AnswerTo(request).ReadOrDefault(body, responseTypeInfo, "Admin API response");
         return envelope is not null ? envelope.Data : default;
     }
 
@@ -339,7 +339,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
         using var response = await _http.DeleteAsync(
             CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
     }
 
@@ -347,7 +347,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
     {
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
         return (body, GetETag(response));
     }

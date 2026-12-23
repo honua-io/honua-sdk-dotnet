@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Honua.Sdk.Abstractions.Data;
@@ -246,22 +247,22 @@ public sealed class HonuaWcsClientTests
     public async Task ErrorHandling_ParsesOwsExceptionReportsServiceExceptionsAnd413Budget()
     {
         var (owsClient, _) = CreateClient(_ => RecordingHttpMessageHandler.XmlResponse(SampleOwsExceptionXml, HttpStatusCode.NotFound));
-        var owsEx = await Assert.ThrowsAsync<HonuaWcsException>(() => owsClient.DescribeCoverageAsync("missing"));
+        var owsEx = await Assert.ThrowsAsync<HonuaOwsException>(() => owsClient.DescribeCoverageAsync("missing"));
         Assert.Equal(HttpStatusCode.NotFound, owsEx.StatusCode);
         Assert.Equal("NoSuchCoverage", owsEx.ExceptionCode);
         Assert.Equal("COVERAGEID", owsEx.Locator);
         Assert.Contains("missing", owsEx.Message, StringComparison.Ordinal);
 
-        // OWS ExceptionReport returned with HTTP 200 on GetCoverage must also throw HonuaWcsException
+        // OWS ExceptionReport returned with HTTP 200 on GetCoverage must also throw HonuaOwsException
         var (okExceptionClient, _) = CreateClient(_ => RecordingHttpMessageHandler.XmlResponse(SampleOwsExceptionXml, HttpStatusCode.OK));
-        var okEx = await Assert.ThrowsAsync<HonuaWcsException>(() =>
+        var okEx = await Assert.ThrowsAsync<HonuaOwsException>(() =>
             okExceptionClient.GetCoverageAsync(new WcsGetCoverageRequest { CoverageId = "missing" }));
         Assert.Equal("NoSuchCoverage", okEx.ExceptionCode);
 
         // WCS 1.0 ServiceExceptionReport
         const string seXml = """<ServiceExceptionReport><ServiceException code="InvalidFormat" locator="FORMAT">Bad format</ServiceException></ServiceExceptionReport>""";
         var (seClient, _) = CreateClient(_ => RecordingHttpMessageHandler.XmlResponse(seXml, HttpStatusCode.BadRequest));
-        var seEx = await Assert.ThrowsAsync<HonuaWcsException>(() => seClient.GetCapabilitiesAsync());
+        var seEx = await Assert.ThrowsAsync<HonuaOwsException>(() => seClient.GetCapabilitiesAsync());
         Assert.Equal("InvalidFormat", seEx.ExceptionCode);
         Assert.Equal("Bad format", seEx.Message);
 
@@ -280,14 +281,14 @@ public sealed class HonuaWcsClientTests
     public async Task UnexpectedXmlAndInvalidXmlAndValidation_ThrowExpectedExceptions()
     {
         var (unexpectedXmlClient, _) = CreateClient(_ => RecordingHttpMessageHandler.XmlResponse("<unexpected />", HttpStatusCode.OK));
-        await Assert.ThrowsAsync<HonuaWcsException>(() =>
+        await Assert.ThrowsAsync<HonuaOwsException>(() =>
             unexpectedXmlClient.GetCoverageAsync(new WcsGetCoverageRequest { CoverageId = "c1" }));
 
         var (badXmlClient, _) = CreateClient(_ => RecordingHttpMessageHandler.XmlResponse("<broken", HttpStatusCode.OK));
-        await Assert.ThrowsAsync<HonuaWcsException>(() => badXmlClient.GetCapabilitiesAsync());
+        await Assert.ThrowsAsync<HonuaOwsException>(() => badXmlClient.GetCapabilitiesAsync());
 
         var (emptyDescClient, _) = CreateClient(_ => RecordingHttpMessageHandler.XmlResponse("<wcs:CoverageDescriptions xmlns:wcs='http://www.opengis.net/wcs/2.0' />"));
-        await Assert.ThrowsAsync<HonuaWcsException>(() => emptyDescClient.DescribeCoverageAsync("c1"));
+        await Assert.ThrowsAsync<HonuaOwsException>(() => emptyDescClient.DescribeCoverageAsync("c1"));
 
         var (client, _) = CreateClient(_ => RecordingHttpMessageHandler.BinaryResponse([1], "image/tiff"));
         await Assert.ThrowsAsync<ArgumentException>(() => client.DescribeCoverageAsync(" "));

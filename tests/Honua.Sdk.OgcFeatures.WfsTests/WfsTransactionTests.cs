@@ -252,7 +252,7 @@ public sealed class WfsTransactionTests
             </ows:ExceptionReport>
             """;
         var errorClient = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(owsError, HttpStatusCode.BadRequest)));
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(() => errorClient.SendRawTransactionAsync(rawXml));
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(() => errorClient.SendRawTransactionAsync(rawXml));
         Assert.Equal("OperationProcessingFailed", ex.ExceptionCode);
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
         Assert.Equal(HonuaFailureKind.Validation, ex.FailureReceipt?.Kind);

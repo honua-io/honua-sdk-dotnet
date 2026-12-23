@@ -11,7 +11,7 @@ internal static partial class RoutingResultParser
 {
     public static RouteResult ParseRoute(string body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "routing response");
         var directions = ParseDirections(document.RootElement);
         var routes = ParseRouteSummaries(document.RootElement);
         if (routes.Count == 0)
@@ -24,13 +24,13 @@ internal static partial class RoutingResultParser
 
     public static ServiceAreaResult ParseServiceArea(string body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "routing response");
         return new ServiceAreaResult(document.RootElement.Clone());
     }
 
     public static ClosestFacilityResult ParseClosestFacility(string body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "routing response");
         var routes = ParseRouteSummaries(document.RootElement);
         if (routes.Count == 0)
         {

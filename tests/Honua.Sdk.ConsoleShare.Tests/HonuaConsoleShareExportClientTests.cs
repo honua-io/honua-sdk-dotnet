@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Honua.Sdk.Abstractions.Console.Share;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -257,10 +257,10 @@ public sealed class HonuaConsoleShareExportClientTests
             HttpStatusCode.UnprocessableEntity));
         var client = new HonuaConsoleShareExportClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => client.TriggerExportAsync("exp-1"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.TriggerExportAsync("exp-1"));
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, ex.StatusCode);
-        Assert.Equal("share-export-destination-not-configured", ex.ProblemTitle);
+        Assert.Equal("share-export-destination-not-configured", ex.ProblemDetails?.Title);
     }
 
     [Theory]
@@ -486,10 +486,10 @@ public sealed class HonuaConsoleShareExportClientTests
             HttpStatusCode.NotFound));
         var client = new HonuaConsoleShareExportClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => client.GetExportDefinitionAsync("missing"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetExportDefinitionAsync("missing"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
-        Assert.Equal("Not Found", ex.ProblemTitle);
+        Assert.Equal("Not Found", ex.ProblemDetails?.Title);
         Assert.Contains("not found", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -499,9 +499,9 @@ public sealed class HonuaConsoleShareExportClientTests
         using var http = CreateHttpClient(_ => JsonResponse("not-json", HttpStatusCode.OK));
         var client = new HonuaConsoleShareExportClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareContractException>(() => client.GetTrafficSummaryAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetTrafficSummaryAsync());
 
-        Assert.Equal("GetTrafficSummary", ex.Operation);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
     }
 
     [Fact]

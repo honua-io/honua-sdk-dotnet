@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Honua.Sdk.Abstractions.Console.Share;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -226,10 +226,10 @@ public sealed class HonuaConsoleShareClientTests
             HttpStatusCode.Forbidden));
         var client = new HonuaConsoleShareClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => client.GetShareAsync("share-7f3c"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetShareAsync("share-7f3c"));
 
         Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
-        Assert.Equal("Forbidden", ex.ProblemTitle);
+        Assert.Equal("Forbidden", ex.ProblemDetails?.Title);
         Assert.Contains("share-7f3c", ex.Message, StringComparison.Ordinal);
     }
 
@@ -248,10 +248,10 @@ public sealed class HonuaConsoleShareClientTests
             HttpStatusCode.NotFound));
         var client = new HonuaConsoleShareClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => client.RevokePublicLinkAsync("share-missing"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.RevokePublicLinkAsync("share-missing"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
-        Assert.Equal("Not Found", ex.ProblemTitle);
+        Assert.Equal("Not Found", ex.ProblemDetails?.Title);
     }
 
     [Fact]
@@ -260,9 +260,9 @@ public sealed class HonuaConsoleShareClientTests
         using var http = CreateHttpClient(_ => JsonResponse("not-json", HttpStatusCode.OK));
         var client = new HonuaConsoleShareClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareContractException>(() => client.GetShareAsync("share-7f3c"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetShareAsync("share-7f3c"));
 
-        Assert.Equal("GetShare", ex.Operation);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
     }
 
     [Fact]

@@ -4,7 +4,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -28,7 +27,7 @@ internal static class HonuaSceneCatalogJsonParser
         }
         catch (Exception ex) when (ex is InvalidOperationException or JsonException or FormatException)
         {
-            throw new HonuaSceneException("Honua scene catalog list response was malformed.", ex);
+            throw SceneFailures.Invalid("Honua scene catalog list response was malformed.", ex);
         }
     }
 
@@ -57,7 +56,7 @@ internal static class HonuaSceneCatalogJsonParser
         }
         catch (Exception ex) when (ex is InvalidOperationException or JsonException or FormatException)
         {
-            throw new HonuaSceneException("Honua scene catalog metadata response was malformed.", ex);
+            throw SceneFailures.Invalid("Honua scene catalog metadata response was malformed.", ex);
         }
     }
 
@@ -93,7 +92,7 @@ internal static class HonuaSceneCatalogJsonParser
         }
         catch (Exception ex) when (ex is InvalidOperationException or JsonException or FormatException)
         {
-            throw new HonuaSceneException("Honua scene catalog resolution response was malformed.", ex);
+            throw SceneFailures.Invalid("Honua scene catalog resolution response was malformed.", ex);
         }
     }
 

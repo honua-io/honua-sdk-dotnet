@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -48,9 +49,6 @@ internal static class PrintingRequestHelpers
             Url = wire.Value?.Url,
         };
 
-    internal static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
-        => GeoServicesHttp.DeserializeOrThrow(body, typeInfo, $"PrintingTools {label}");
-
     internal static PrintJobPollOptions ValidatePollOptions(PrintJobPollOptions? pollOptions)
     {
         var options = pollOptions ?? new PrintJobPollOptions();
@@ -74,13 +72,16 @@ internal static class PrintingRequestHelpers
 
     internal readonly record struct PrintPollProgress(string JobId, int Poll, TimeSpan Elapsed);
 
+    internal static HonuaFeatureServerException WaitExpired(string jobId, Exception? innerException = null)
+        => new(
+            $"Print job '{jobId}' did not complete within the configured polling budget. The server job may still be running.",
+            HonuaHttpFailure.FromClient(HonuaFailureKind.Timeout, "wait_timeout") with { InnerException = innerException });
+
     internal static void EnsureWithinPollBudget(PrintPollProgress progress, PrintJobPollOptions options)
     {
         if (progress.Elapsed >= options.Timeout || (options.MaxPolls.HasValue && progress.Poll >= options.MaxPolls.Value))
         {
-            throw new HonuaFeatureServerException(
-                HttpStatusCode.RequestTimeout,
-                $"Print job '{progress.JobId}' did not complete within the configured polling budget.");
+            throw WaitExpired(progress.JobId);
         }
     }
 

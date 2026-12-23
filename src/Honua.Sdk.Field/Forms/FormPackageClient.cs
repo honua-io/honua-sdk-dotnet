@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -33,13 +34,9 @@ public sealed class FormPackageClient
         var uri = BuildUri(
             $"rest/services/{Uri.EscapeDataString(serviceId)}/FormServer/{Uri.EscapeDataString(formId)}?f=json");
 
-        using var response = await _httpClient
-            .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-
-        var json = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken)
-            .ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+        var json = await ReadAnswerAsync(response, cancellationToken).ConfigureAwait(false);
 
         return ParseFormDefinition(json);
     }
@@ -52,12 +49,9 @@ public sealed class FormPackageClient
         ArgumentException.ThrowIfNullOrWhiteSpace(formId);
 
         var uri = BuildUri($"api/v1/forms/{Uri.EscapeDataString(formId)}");
-        using var response = await _httpClient
-            .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-
-        var json = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+        var json = await ReadAnswerAsync(response, cancellationToken).ConfigureAwait(false);
         return PublishedFormPackage.Parse(formId, json);
     }
 
@@ -71,17 +65,15 @@ public sealed class FormPackageClient
         ArgumentException.ThrowIfNullOrWhiteSpace(cachePath);
 
         var uri = BuildUri($"api/v1/forms/{Uri.EscapeDataString(formId)}");
-        using var response = await _httpClient
-            .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone
             or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             RemovePublishedCache(cachePath);
         }
 
-        response.EnsureSuccessStatusCode();
-        var json = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        var json = await ReadAnswerAsync(response, cancellationToken).ConfigureAwait(false);
         var package = PublishedFormPackage.Parse(formId, json);
         if (!package.OfflineEnabled)
         {
@@ -139,6 +131,16 @@ public sealed class FormPackageClient
             _ => FormFieldType.Text,
         };
 
+    private static async Task<string> ReadAnswerAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? body
+            : throw new FormPackageException(
+                HttpProblemResponse.Explain(body, HttpProblemResponse.ReasonOr(response, "The form request failed.")),
+                HonuaHttpFailure.FromResponse(response, body));
+    }
+
     private Uri BuildUri(string route)
         => _httpClient.BaseAddress is { } server
             ? new Uri(server.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/" + route, UriKind.Absolute)
@@ -186,7 +188,15 @@ public sealed class FormPackageClient
             var codeSuffix = code is { } k ? $" ({k.ToString(CultureInfo.InvariantCulture)})" : string.Empty;
             throw new FormPackageException(
                 $"The form server returned an error{codeSuffix}: {message ?? "unspecified error"}.",
-                code);
+                new HonuaHttpFailure
+                {
+                    ResponseBody = json,
+                    Receipt = HonuaFailureReceiptFactory.FromHttpStatus((int)HttpStatusCode.OK, json, code?.ToString(CultureInfo.InvariantCulture))
+                        with { TransportStatus = null },
+                })
+            {
+                ErrorCode = code,
+            };
         }
         catch (JsonException ex)
         {

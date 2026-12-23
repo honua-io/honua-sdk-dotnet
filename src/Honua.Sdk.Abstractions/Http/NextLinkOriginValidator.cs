@@ -58,6 +58,14 @@ public static class NextLinkOriginValidator
             && string.Equals(resolved.Authority, baseAddress.Authority, StringComparison.OrdinalIgnoreCase);
     }
 
+    internal static void EnsureSameOrigin(string nextLink, Uri? baseAddress)
+    {
+        if (!IsSameOrigin(nextLink, baseAddress))
+        {
+            throw new HonuaHttpException(CrossOriginMessage(nextLink), HonuaHttpFailure.InvalidResponse());
+        }
+    }
+
     /// <summary>
     /// Builds the canonical cross-origin rejection message for a rejected <c>next</c> link.
     /// </summary>

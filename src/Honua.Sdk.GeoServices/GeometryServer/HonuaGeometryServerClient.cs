@@ -114,7 +114,7 @@ public sealed class HonuaGeometryServerClient
         };
 
         var body = await PostAsync("lengths", request.ServiceId, form, cancellationToken).ConfigureAwait(false);
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "GeometryServer response");
         return new LengthsResult
         {
             Lengths = ReadDoubleArray(document.RootElement, "lengths"),
@@ -142,7 +142,7 @@ public sealed class HonuaGeometryServerClient
         };
 
         var body = await PostAsync("areasAndLengths", request.ServiceId, form, cancellationToken).ConfigureAwait(false);
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "GeometryServer response");
         return new AreasAndLengthsResult
         {
             Areas = ReadDoubleArray(document.RootElement, "areas"),
@@ -227,7 +227,7 @@ public sealed class HonuaGeometryServerClient
 
     private static GeometryCollectionResult ParseGeometryCollection(string body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "GeometryServer response");
         var root = document.RootElement;
         var geometries = new List<JsonElement>();
         if (root.ValueKind == JsonValueKind.Object &&

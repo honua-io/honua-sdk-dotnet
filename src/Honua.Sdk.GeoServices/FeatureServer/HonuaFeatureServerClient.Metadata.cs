@@ -19,8 +19,7 @@ public sealed partial class HonuaFeatureServerClient
         var url = $"{ServicePath(serviceId)}?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerServiceInfo)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize service info.", body);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerServiceInfo, "service info");
     }
 
     /// <summary>Gets typed layer or table metadata for the specified FeatureServer layer.</summary>
@@ -30,8 +29,7 @@ public sealed partial class HonuaFeatureServerClient
         var url = $"{ServicePath(serviceId)}/{layerId}?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerLayerInfo)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize layer info.", body);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerLayerInfo, "layer info");
     }
 
     /// <summary>Reads raw service metadata as a JSON document without projecting it into typed models.</summary>
@@ -81,7 +79,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return JsonDocument.Parse(body);
+        return GeoServicesHttp.Json.ReadDocument(body, "FeatureServer metadata response");
     }
 
     private static List<string> BuildDiscoveredCapabilities(FeatureServerLayerInfo layer)

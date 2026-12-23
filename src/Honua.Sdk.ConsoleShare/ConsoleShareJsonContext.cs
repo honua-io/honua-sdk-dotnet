@@ -53,7 +53,6 @@ namespace Honua.Sdk.ConsoleShare;
 [JsonSerializable(typeof(ApiResponseEnvelope<HonuaDcatExportResponse>), TypeInfoPropertyName = "ApiResponseEnvelopeHonuaDcatExportResponse")]
 [JsonSerializable(typeof(ApiResponseEnvelope<HonuaConsoleStacPublicationState>), TypeInfoPropertyName = "ApiResponseEnvelopeHonuaConsoleStacPublicationState")]
 [JsonSerializable(typeof(ApiResponseEnvelope<HonuaOpenDataPage>), TypeInfoPropertyName = "ApiResponseEnvelopeHonuaOpenDataPage")]
-[JsonSerializable(typeof(ConsoleShareProblem))]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 internal sealed partial class ConsoleShareJsonContext : JsonSerializerContext

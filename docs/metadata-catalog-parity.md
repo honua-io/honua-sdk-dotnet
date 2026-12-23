@@ -34,7 +34,7 @@ the existing REST client conventions in this repo:
 - Auth options match the other REST clients: static credentials, per-request
   providers, request-aware access token providers, diagnostics, primary handler
   factories, retries, and timeout validation.
-- HTTP failures raise `HonuaOgcRecordsException`, preserving status,
+- HTTP failures raise `HonuaHttpException`, preserving status,
   response body, and RFC 7807 problem details when present.
 - `GetRecordsPagesAsync(...)` follows same-origin `next` links and rejects
   cross-origin next-page redirects.

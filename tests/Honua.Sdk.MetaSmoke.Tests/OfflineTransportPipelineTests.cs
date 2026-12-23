@@ -39,13 +39,13 @@ public sealed class OfflineTransportPipelineTests
         Assert.Equal(0, result.Push.FatalFailures);
         var pushFailure = Assert.Single(result.Push.Failures);
         Assert.True(pushFailure.Retryable);
-        Assert.Contains(nameof(HonuaTransportException), pushFailure.Reason, StringComparison.Ordinal);
+        Assert.Contains(nameof(HonuaHttpException), pushFailure.Reason, StringComparison.Ordinal);
         Assert.Single(journal.RetryCheckpoints);
 
         var pullFailure = Assert.Single(result.Pull.Failures);
         Assert.Equal("parks", pullFailure.SourceId);
         Assert.True(pullFailure.Retryable);
-        Assert.Contains(nameof(HonuaTransportException), pullFailure.Reason, StringComparison.Ordinal);
+        Assert.Contains(nameof(HonuaHttpException), pullFailure.Reason, StringComparison.Ordinal);
     }
 
     private static OfflinePackageManifest CreateManifest()

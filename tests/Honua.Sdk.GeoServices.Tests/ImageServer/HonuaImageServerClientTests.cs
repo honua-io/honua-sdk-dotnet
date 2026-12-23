@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
@@ -214,7 +215,8 @@ public sealed class HonuaImageServerClientTests
                 Height = 256,
             }));
 
-        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Validation, exception.FailureKind);
         Assert.Equal(400, exception.GeoServicesErrorCode);
         Assert.Equal("Unable to complete operation.", exception.Message);
         Assert.Equal(["Invalid bounding box."], exception.Details!);

@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
@@ -351,7 +352,7 @@ public sealed class GetFeaturesTests
     }
 
     [Fact]
-    public async Task GetFeatures_XmlExceptionOnGeoJsonRequest_ThrowsHonuaWfsException()
+    public async Task GetFeatures_XmlExceptionOnGeoJsonRequest_ThrowsHonuaOwsException()
     {
         var exceptionXml = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -365,20 +366,20 @@ public sealed class GetFeaturesTests
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateXmlResponse(exceptionXml, HttpStatusCode.BadRequest)));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "bad" }));
 
         Assert.Equal("InvalidParameterValue", ex.ExceptionCode);
     }
 
     [Fact]
-    public async Task GetFeatures_HttpError_ThrowsHonuaWfsException()
+    public async Task GetFeatures_HttpError_ThrowsHonuaOwsException()
     {
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateErrorResponse(
                 HttpStatusCode.ServiceUnavailable, "Service down", "text/plain")));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "parcels" }));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, ex.StatusCode);
@@ -498,7 +499,7 @@ public sealed class GetFeaturesTests
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateXmlResponse(exceptionXml, HttpStatusCode.BadRequest)));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetFeaturesAsync(
                 new GetFeaturesRequest { TypeNames = "bad" },
                 handler));
@@ -523,10 +524,10 @@ public sealed class GetFeaturesTests
                 Content = new StringContent(gmlBody, System.Text.Encoding.UTF8, "application/xml")
             }));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "parcels" }));
 
-        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Contains("application/geo+json", ex.Message);
         Assert.Contains("application/xml", ex.Message);
     }
@@ -676,7 +677,7 @@ public sealed class GetFeaturesTests
     }
 
     [Fact]
-    public async Task GetFeatureCount_ExceptionReport_ThrowsHonuaWfsException()
+    public async Task GetFeatureCount_ExceptionReport_ThrowsHonuaOwsException()
     {
         var exceptionXml = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -690,7 +691,7 @@ public sealed class GetFeaturesTests
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateXmlResponse(exceptionXml, HttpStatusCode.BadRequest)));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetFeatureCountAsync("bad"));
 
         Assert.Equal("InvalidParameterValue", ex.ExceptionCode);
@@ -712,13 +713,13 @@ public sealed class GetFeaturesTests
           </Exception>
         </ExceptionReport>
         """)]
-    public async Task GetFeatures_WithGmlHandler_Http200ExceptionReport_ThrowsHonuaWfsException(string exceptionXml)
+    public async Task GetFeatures_WithGmlHandler_Http200ExceptionReport_ThrowsHonuaOwsException(string exceptionXml)
     {
         var handler = new RawStreamHandler("application/gml+xml; version=3.2");
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateXmlResponse(exceptionXml, HttpStatusCode.OK)));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "bad" }, handler));
 
         Assert.Equal(HttpStatusCode.OK, ex.StatusCode);

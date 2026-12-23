@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
 
@@ -56,22 +55,16 @@ public sealed partial class HonuaWfsClient
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaWfsException(
-                response.StatusCode,
+            throw OwsFailures.TooLarge(
+                response,
                 $"WFS-T transaction response exceeded maximum allowed size of {MaxTransactionResponseBytes} bytes.");
         }
 
         var body = read.Text ?? string.Empty;
         await EnsureSuccessAsync(response, body).ConfigureAwait(false);
 
-        try
-        {
-            return WfsTransactionResponseParser.Parse(body);
-        }
-        catch (InvalidDataException ex)
-        {
-            throw new HonuaWfsException(response.StatusCode, ex.Message, body);
-        }
+        return OwsFailures.Reader.AnswerTo(httpRequest)
+            .Interpret(body, "WFS-T transaction response", () => WfsTransactionResponseParser.Parse(body));
     }
 
     private async Task<FeatureEditResponse> ApplyWfsEditsAsync(

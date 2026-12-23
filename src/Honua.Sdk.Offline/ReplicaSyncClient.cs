@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text;
 using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
@@ -61,12 +62,16 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         using var doc = await RegisterReplicaAsync(serviceId, parameters, cancellationToken).ConfigureAwait(false);
         var root = doc.RootElement;
 
-        var replicaId = root.GetProperty("replicaID").GetString()
-            ?? throw new ReplicaSyncException("Server did not return a replicaID.");
-        var serverGen = root.GetProperty("serverGen").GetInt64();
-
-        return new CreateReplicaResult(replicaId, serverGen);
+        return WriteAnswers.Interpret(null, "createReplica response", () => new CreateReplicaResult(
+            root.GetProperty("replicaID").GetString()
+                ?? throw WriteAnswers.Invalid("Server did not return a replicaID."),
+            root.GetProperty("serverGen").GetInt64()));
     }
+
+    private static HonuaResponseReader Answers { get; } =
+        new(static (message, failure) => new ReplicaSyncException(message, failure));
+
+    private static HonuaResponseReader WriteAnswers { get; } = Answers.AnswerToWrite();
 
     private Task<JsonDocument> RegisterReplicaAsync(string serviceId, Dictionary<string, string> parameters, CancellationToken cancellationToken)
     {
@@ -109,17 +114,18 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
             parameters["replicaServerGen"] = sinceServerGen;
         }
 
-        using var doc = await PostAsync(url, parameters, cancellationToken).ConfigureAwait(false);
+        using var request = CreateFormRequest(url, parameters);
+        request.MarkRead();
+        using var doc = await SendAsync(request, url, cancellationToken).ConfigureAwait(false);
         var root = doc.RootElement;
 
-        var serverGen = root.GetProperty("serverGen").GetInt64();
-        return new ExtractChangesResult
+        return Answers.Interpret(null, "extractChanges response", () => new ExtractChangesResult
         {
             LayerChanges = ParseLayerChanges(root, "layerChanges"),
-            ServerGen = serverGen,
+            ServerGen = root.GetProperty("serverGen").GetInt64(),
             ExceededTransferLimit = HasExceededTransferLimit(root),
             LayerServerGens = ParseLayerServerGens(root),
-        };
+        });
     }
 
     /// <inheritdoc />
@@ -165,14 +171,15 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
 
         using var doc = await PostAsync(url, parameters, cancellationToken).ConfigureAwait(false);
         var root = doc.RootElement;
-        var serverGen = root.GetProperty("serverGen").GetInt64();
-
-        return new SynchronizeResult(replicaId, serverGen)
-        {
-            LayerChanges = ParseLayerChanges(root, "edits"),
-            ExceededTransferLimit = HasExceededTransferLimit(root),
-            LayerServerGens = ParseLayerServerGens(root),
-        };
+        return WriteAnswers.Interpret(
+            null,
+            "synchronizeReplica response",
+            () => new SynchronizeResult(replicaId, root.GetProperty("serverGen").GetInt64())
+            {
+                LayerChanges = ParseLayerChanges(root, "edits"),
+                ExceededTransferLimit = HasExceededTransferLimit(root),
+                LayerServerGens = ParseLayerServerGens(root),
+            });
     }
 
     /// <inheritdoc />
@@ -198,12 +205,12 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         IDictionary<string, string> parameters,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(url, UriKind.Relative))
-        {
-            Content = new FormUrlEncodedContent(parameters),
-        };
+        using var request = CreateFormRequest(url, parameters);
         return await SendAsync(request, url, cancellationToken).ConfigureAwait(false);
     }
+
+    private static HttpRequestMessage CreateFormRequest(string url, IDictionary<string, string> parameters) =>
+        new(HttpMethod.Post, new Uri(url, UriKind.Relative)) { Content = new FormUrlEncodedContent(parameters) };
 
     private async Task<JsonDocument> SendAsync(HttpRequestMessage request, string url, CancellationToken cancellationToken)
     {
@@ -213,19 +220,19 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
             .ConfigureAwait(false);
 
+        using var buffered = await ReadBoundedResponseAsync(response, url, effectiveToken).ConfigureAwait(false);
+        var bytes = buffered.GetBuffer().AsMemory(0, (int)buffered.Length);
         if (!response.IsSuccessStatusCode)
         {
             throw new ReplicaSyncException(
                 $"Replica sync HTTP request to '{url}' failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).",
-                response.StatusCode,
-                serverErrorCode: null);
+                HonuaHttpFailure.FromResponse(response, Encoding.UTF8.GetString(bytes.Span)));
         }
 
-        using var buffered = await ReadBoundedResponseAsync(response, url, effectiveToken).ConfigureAwait(false);
-        var doc = JsonDocument.Parse(buffered.GetBuffer().AsMemory(0, (int)buffered.Length));
+        var doc = Answers.AnswerTo(request).Interpret(null, "replica sync response", () => JsonDocument.Parse(bytes));
         try
         {
-            ThrowIfError(doc.RootElement, response.StatusCode);
+            ThrowIfError(doc.RootElement, response);
             return doc;
         }
         catch
@@ -253,8 +260,7 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
             : $"exceeded the {_maxResponseBytes}-byte limit.";
         throw new ReplicaSyncException(
             $"Replica sync HTTP response from '{url}' {detail}",
-            response.StatusCode,
-            serverErrorCode: null);
+            HonuaHttpFailure.ResponseTooLarge(response));
     }
 
     private static bool HasExceededTransferLimit(JsonElement root)
@@ -323,7 +329,7 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         };
     }
 
-    private static void ThrowIfError(JsonElement root, System.Net.HttpStatusCode statusCode)
+    private static void ThrowIfError(JsonElement root, HttpResponseMessage response)
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
@@ -345,8 +351,10 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
 
         throw new ReplicaSyncException(
             $"Replica sync error{(code.HasValue ? $" ({code.Value})" : string.Empty)}: {message}",
-            statusCode,
-            code);
+            HonuaHttpFailure.FromResponse(response, root.GetRawText(), code))
+        {
+            ServerErrorCode = code,
+        };
     }
 
     private static void ValidateServiceId(string serviceId)

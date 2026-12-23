@@ -112,7 +112,7 @@ internal static partial class RoutingResultParser
 {
     public static OriginDestinationCostMatrixResult ParseOriginDestinationCostMatrix(string body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "routing response");
         var root = document.RootElement;
         var entries = new List<OriginDestinationCostEntry>();
         int? wkid = null;

@@ -354,11 +354,11 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
-    public async Task PullAsync_HonuaTransportExceptionAndRetryableHonuaException_RecordedAsRetryableFailures()
+    public async Task PullAsync_HonuaHttpExceptionAndRetryableHonuaException_RecordedAsRetryableFailures()
     {
         var transportQuery = new FakeQueryClient
         {
-            PagesError = new HonuaTransportException("network down", new HttpRequestException("connection refused")),
+            PagesError = new HonuaHttpException("network down", new HttpRequestException("connection refused")),
         };
         var transportEngine = CreateEngine(transportQuery, new FakeEditClient(), new FakeOfflineStore(), new FakeChangeJournal());
 
@@ -367,7 +367,7 @@ public sealed partial class OfflineSyncEngineTests
         var transportFailure = Assert.Single(transportResult.Failures);
         Assert.Equal("parks", transportFailure.SourceId);
         Assert.True(transportFailure.Retryable);
-        Assert.Contains(nameof(HonuaTransportException), transportFailure.Reason, StringComparison.Ordinal);
+        Assert.Contains(nameof(HonuaHttpException), transportFailure.Reason, StringComparison.Ordinal);
 
         var retryableQuery = new FakeQueryClient
         {
@@ -387,7 +387,7 @@ public sealed partial class OfflineSyncEngineTests
     {
         var transportEdit = new FakeEditClient
         {
-            ApplyError = new HonuaTransportException("timeout", new TimeoutException("attempt timed out")),
+            ApplyError = new HonuaHttpException("timeout", new TimeoutException("attempt timed out")),
         };
         var transportJournal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
         var transportEngine = CreateEngine(new FakeQueryClient(), transportEdit, new FakeOfflineStore(), transportJournal);

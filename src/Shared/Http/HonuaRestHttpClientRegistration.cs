@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
@@ -255,9 +256,9 @@ internal static class HonuaRestHttpClientRegistration
             }
             catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
             {
-                var status = ex is HttpRequestException { StatusCode: { } code } ? (int?)code : null;
-                throw new HonuaTransportException(
-                    $"REST request failed before receiving a response: {ex.Message}", ex, status);
+                throw ex is TimeoutRejectedException
+                    ? new HonuaHttpException($"The request to {HttpTransport.Origin(request)} got no answer: {ex.Message}", HonuaHttpFailure.FromTimeout(ex, request))
+                    : HttpTransport.ConnectionFailed(ex, request);
             }
         }
 

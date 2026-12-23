@@ -1,11 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -16,24 +16,21 @@ public sealed partial class HonuaOgcFeaturesClient
     public async Task<OgcLandingPage> GetLandingPageAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BasePath}?f=json", cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcLandingPage)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize landing page.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcLandingPage, "landing page");
     }
 
     /// <summary>Gets the OGC API Features conformance declaration.</summary>
     public async Task<OgcConformance> GetConformanceAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BasePath}/conformance?f=json", cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcConformance)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize conformance.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcConformance, "conformance");
     }
 
     /// <summary>Lists all collections published by the OGC API Features service.</summary>
     public async Task<IReadOnlyList<OgcCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BasePath}/collections?f=json", cancellationToken).ConfigureAwait(false);
-        var response = JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcCollectionsResponse)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize collections.", body);
+        var response = HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcCollectionsResponse, "collections");
         return response.Collections?.AsReadOnly() ?? (IReadOnlyList<OgcCollection>)[];
     }
 
@@ -44,8 +41,7 @@ public sealed partial class HonuaOgcFeaturesClient
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcCollection)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize collection.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcCollection, "collection");
     }
 
     /// <summary>Gets the JSON Schema queryables definition for a collection.</summary>
@@ -55,8 +51,7 @@ public sealed partial class HonuaOgcFeaturesClient
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/queryables?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcQueryables)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize queryables.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcQueryables, "queryables");
     }
 
     /// <summary>Discovers capabilities and schema for a provider-neutral source descriptor.</summary>
@@ -86,7 +81,7 @@ public sealed partial class HonuaOgcFeaturesClient
         {
             return await GetQueryablesAsync(collectionId, cancellationToken).ConfigureAwait(false);
         }
-        catch (HonuaOgcFeaturesException ex) when (
+        catch (HonuaHttpException ex) when (
             ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NotImplemented)
         {
             return null;

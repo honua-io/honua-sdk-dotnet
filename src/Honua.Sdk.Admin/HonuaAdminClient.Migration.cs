@@ -32,8 +32,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminMigrationClient
             throw CreateMigrationBatchFailure(response, body);
         }
 
-        var data = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.MigrationBatchResponse);
-        return data ?? throw new HonuaAdminOperationException("Server returned null batch response.", "StartMigrationBatch");
+        var data = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.MigrationBatchResponse, "Admin API response");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null batch response.", "StartMigrationBatch");
     }
 
     private static HonuaAdminApiException CreateMigrationBatchFailure(HttpResponseMessage response, string body)
@@ -51,12 +51,10 @@ public sealed partial class HonuaAdminClient : IHonuaAdminMigrationClient
                 ?? response.ReasonPhrase
                 ?? "Request failed";
 
-        return new HonuaAdminApiException(
-            response.StatusCode,
-            message,
-            body,
-            HonuaFailureReceiptFactory.FromHttpResponse(response, body),
-            accounting);
+        return new HonuaAdminApiException(message, HonuaHttpFailure.FromResponse(response, body))
+        {
+            ConstructAccounting = accounting,
+        };
     }
 
     private static (string? Error, MigrationConstructAccountingReport? Accounting) TryParseMigrationBatchRefusal(string body)
@@ -136,7 +134,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminMigrationClient
             HonuaAdminJsonContext.Default.MigrationRunDto,
             cancellationToken).ConfigureAwait(false);
 
-        return data ?? throw new HonuaAdminOperationException("Server returned null migration run.", "CancelMigrationRun");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null migration run.", "CancelMigrationRun");
     }
 
     /// <summary>Downloads the raw JSON evidence pack recorded for a migration run.</summary>

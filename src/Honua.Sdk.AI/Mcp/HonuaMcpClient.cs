@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http.Headers;
 using System.Text;
@@ -114,7 +115,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         };
         var paramElement = JsonSerializer.SerializeToElement(wireParams, McpJsonContext.Default.McpCallToolParamsWire);
         var (result, _) = await SendRpcAsync(
-            new McpRpcCall("tools/call", paramElement),
+            new McpRpcCall(ToolCallMethod, paramElement),
             McpJsonContext.Default.McpCallToolResult,
             cancellationToken).ConfigureAwait(false);
         return result;
@@ -170,10 +171,14 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
             var body = await ReadBodyBoundedAsync(response, cancellationToken).ConfigureAwait(false);
             throw new HonuaMcpException(
                 $"Failed to terminate MCP session (HTTP {(int)response.StatusCode}).",
-                response.StatusCode,
-                failureReceipt: HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+                HonuaHttpFailure.FromResponse(response, body));
         }
     }
+
+    private const string ToolCallMethod = "tools/call";
+
+    private static HonuaResponseReader Answers { get; } =
+        new(static (message, failure) => new HonuaMcpException(message, failure));
 
     private async Task<(TResult Result, string? SessionId)> SendRpcAsync<TResult>(
         McpRpcCall call,
@@ -189,6 +194,11 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         };
 
         using var request = CreatePostRequest(envelope, call.ProtocolHeader);
+        if (call.Method != ToolCallMethod)
+        {
+            request.MarkRead();
+        }
+
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await ReadBodyBoundedAsync(response, cancellationToken).ConfigureAwait(false);
 
@@ -199,8 +209,8 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         }
 
         var jsonPayload = ExtractJsonPayload(response, body, id);
-        var rpc = JsonSerializer.Deserialize(jsonPayload, McpJsonContext.Default.McpJsonRpcResponseEnvelope)
-            ?? throw new HonuaMcpException($"MCP server returned an empty JSON-RPC envelope for '{call.Method}'.", response.StatusCode);
+        var answers = Answers.AnswerTo(request);
+        var rpc = answers.Read(jsonPayload, McpJsonContext.Default.McpJsonRpcResponseEnvelope, $"MCP answer to '{call.Method}'");
 
         if (rpc.Error is { } error)
         {
@@ -209,19 +219,19 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
                 : error.Message;
             throw new HonuaMcpException(
                 errorMessage,
-                response.StatusCode,
-                error.Code,
-                error.Data,
-                HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+                HonuaHttpFailure.FromResponse(response, body))
+            {
+                JsonRpcErrorCode = error.Code,
+                ErrorData = error.Data,
+            };
         }
 
         if (rpc.Result is not { } resultElement)
         {
-            throw new HonuaMcpException($"MCP server response for '{call.Method}' did not contain a result.", response.StatusCode);
+            throw answers.Invalid($"MCP server response for '{call.Method}' did not contain a result.", body);
         }
 
-        var typed = resultElement.Deserialize(resultTypeInfo)
-            ?? throw new HonuaMcpException($"Failed to deserialize MCP result for '{call.Method}'.", response.StatusCode);
+        var typed = answers.Interpret(body, $"MCP result for '{call.Method}'", () => resultElement.Deserialize(resultTypeInfo));
         return (typed, sessionId);
     }
 
@@ -293,7 +303,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         {
             throw new HonuaMcpException(
                 $"MCP response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.",
-                response.StatusCode);
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -309,7 +319,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
                 {
                     throw new HonuaMcpException(
                         $"MCP response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.",
-                        response.StatusCode);
+                        HonuaHttpFailure.ResponseTooLarge(response));
                 }
 
                 total += read;
@@ -322,11 +332,10 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
 
     private static string ExtractJsonPayload(HttpResponseMessage response, string body, long? expectedId = null)
     {
-        var mediaType = response.Content.Headers.ContentType?.MediaType;
-        if (string.Equals(mediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
+        if (IsEventStream(response))
         {
             return McpSseResponseParser.ExtractResponsePayload(body, expectedId)
-                ?? throw new HonuaMcpException("MCP SSE stream did not contain a JSON-RPC response event.", response.StatusCode);
+                ?? throw Answers.AnswerTo(response.RequestMessage).Invalid("MCP SSE stream did not contain a JSON-RPC response event.", body);
         }
 
         return body;
@@ -334,33 +343,38 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
 
     private static void ThrowForErrorResponse(HttpResponseMessage response, string body)
     {
-        var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
+        var error = TryReadRpcError(response, body);
+        throw new HonuaMcpException(
+            error switch
+            {
+                null => HttpProblemResponse.Explain(body, $"MCP HTTP request failed with status {(int)response.StatusCode}."),
+                { Message: { } message } when !string.IsNullOrWhiteSpace(message) => message,
+                _ => $"MCP request failed with JSON-RPC error {error.Code}.",
+            },
+            HonuaHttpFailure.FromResponse(response, body))
+        {
+            JsonRpcErrorCode = error?.Code,
+            ErrorData = error?.Data,
+        };
+    }
+
+    private static McpJsonRpcErrorPayload? TryReadRpcError(HttpResponseMessage response, string body)
+    {
         try
         {
-            var payload = ExtractJsonPayload(response, body);
-            var rpc = JsonSerializer.Deserialize(payload, McpJsonContext.Default.McpJsonRpcResponseEnvelope);
-            if (rpc?.Error is { } error)
-            {
-                var errorMessage = string.IsNullOrWhiteSpace(error.Message)
-                    ? $"MCP request failed with JSON-RPC error {error.Code}."
-                    : error.Message;
-                throw new HonuaMcpException(
-                    errorMessage,
-                    response.StatusCode,
-                    error.Code,
-                    error.Data,
-                    receipt);
-            }
+            var payload = IsEventStream(response) ? McpSseResponseParser.ExtractResponsePayload(body, null) : body;
+            return string.IsNullOrWhiteSpace(payload)
+                ? null
+                : JsonSerializer.Deserialize(payload, McpJsonContext.Default.McpJsonRpcResponseEnvelope)?.Error;
         }
         catch (JsonException)
         {
+            return null;
         }
-
-        throw new HonuaMcpException(
-            $"MCP HTTP request failed with status {(int)response.StatusCode}.",
-            response.StatusCode,
-            failureReceipt: receipt);
     }
+
+    private static bool IsEventStream(HttpResponseMessage response) => string.Equals(
+        response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase);
 
     private static string? TryReadHeader(HttpResponseMessage response, string name)
         => response.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;

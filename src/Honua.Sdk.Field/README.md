@@ -191,7 +191,7 @@ client-generated task ID, command ID, and original request before sending.
 Supply `WorkTaskAssetRequest.Notes` when the server supports request notes.
 The SDK checks the notes returned in accepted and duplicate receipts. If a
 server accepts the task but omits or changes the supplied notes, the call
-throws `WorkTaskApiException`. Keep the original IDs when reconciling that
+throws `HonuaHttpException`. Keep the original IDs when reconciling that
 request to avoid creating a second task.
 
 Persist each transition or completion with its command ID, expected version,

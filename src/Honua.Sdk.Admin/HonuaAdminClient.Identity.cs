@@ -33,10 +33,10 @@ public sealed partial class HonuaAdminClient
             return null;
         }
 
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponse);
+        var envelope = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponse, "Admin API response");
         return envelope?.Data;
     }
 
@@ -49,7 +49,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.CreateOidcProviderRequest,
             HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null provider.", "CreateOidcProvider");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null provider.", "CreateOidcProvider");
     }
 
     /// <summary>Updates an existing OIDC identity provider.</summary>
@@ -61,7 +61,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateOidcProviderRequest,
             HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null provider.", "UpdateOidcProvider");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null provider.", "UpdateOidcProvider");
     }
 
     /// <summary>Deletes an OIDC identity provider.</summary>

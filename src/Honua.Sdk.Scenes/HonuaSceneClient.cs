@@ -4,7 +4,6 @@
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Honua.Sdk.Abstractions.Http;
@@ -129,7 +128,7 @@ public sealed partial class HonuaSceneClient : IHonuaSceneClient
 
         if (missing.Length > 0)
         {
-            throw new HonuaSceneException(
+            throw SceneFailures.Rejected(
                 $"Scene '{sceneId}' does not expose required capability: {string.Join(", ", missing)}.");
         }
     }
@@ -145,20 +144,12 @@ public sealed partial class HonuaSceneClient : IHonuaSceneClient
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new HonuaSceneException(
-                response.StatusCode,
-                $"Honua scene request failed with status {(int)response.StatusCode} {response.ReasonPhrase}",
-                raw);
+            throw new HonuaHttpException(
+                HttpProblemResponse.Explain(raw, $"Honua scene request failed with status {(int)response.StatusCode} {response.ReasonPhrase}"),
+                HonuaHttpFailure.FromResponse(response, raw));
         }
 
-        try
-        {
-            return JsonDocument.Parse(string.IsNullOrWhiteSpace(raw) ? "{}" : raw);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaSceneException("Honua scene request returned invalid JSON.", ex);
-        }
+        return HonuaResponseReader.Default.ReadDocument(string.IsNullOrWhiteSpace(raw) ? "{}" : raw, "scene response");
     }
 
     private static Uri BuildUri(string relativePath, IReadOnlyDictionary<string, string?>? query)

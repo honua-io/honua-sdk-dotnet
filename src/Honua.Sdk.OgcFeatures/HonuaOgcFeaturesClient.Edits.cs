@@ -6,7 +6,6 @@ using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -46,15 +45,10 @@ public sealed partial class HonuaOgcFeaturesClient
     {
         ArgumentNullException.ThrowIfNull(request);
         var path = PatchItemPath(request.CollectionId, request.FeatureId);
-        var body = await SendMergePatchBodyAsync(path, request.Patch, cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaOgcFeaturesException(HttpStatusCode.BadGateway, "Invalid JSON in merge-patch response.", body, ex);
-        }
+        using var message = CreateMergePatchRequest(path, request.Patch);
+        var body = await SendForBodyAsync(message, cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.AnswerTo(message)
+            .Interpret(body, "merge-patch response", () => JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body));
     }
 
     private static string PatchItemPath(string collectionId, string featureId)
@@ -180,7 +174,7 @@ public sealed partial class HonuaOgcFeaturesClient
             var response = await CreateItemAsync(collectionId, ToOgcFeature(feature), cancellationToken).ConfigureAwait(false);
             return BuildSuccessEditResult(response, ResolveOptionalFeatureId(feature));
         }
-        catch (HonuaOgcFeaturesException ex)
+        catch (HonuaHttpException ex) when (IsAnswer(ex))
         {
             return ToFeatureEditResult(feature, ex);
         }
@@ -195,7 +189,7 @@ public sealed partial class HonuaOgcFeaturesClient
             var response = await UpdateItemAsync(collectionId, featureId, ToOgcFeature(feature, featureId), cancellationToken).ConfigureAwait(false);
             return BuildSuccessEditResult(response, ResolveOptionalFeatureId(feature));
         }
-        catch (HonuaOgcFeaturesException ex)
+        catch (HonuaHttpException ex) when (IsAnswer(ex))
         {
             return ToFeatureEditResult(feature, ex);
         }
@@ -210,7 +204,7 @@ public sealed partial class HonuaOgcFeaturesClient
             var response = await PatchItemAsync(collectionId, featureId, patch.Patch, cancellationToken).ConfigureAwait(false);
             return BuildSuccessEditResult(response, ResolveOptionalFeatureId(patch));
         }
-        catch (HonuaOgcFeaturesException ex)
+        catch (HonuaHttpException ex) when (IsAnswer(ex))
         {
             return ToFeatureEditResult(patch, ex);
         }
@@ -227,7 +221,7 @@ public sealed partial class HonuaOgcFeaturesClient
                 Succeeded = true
             };
         }
-        catch (HonuaOgcFeaturesException ex)
+        catch (HonuaHttpException ex) when (IsAnswer(ex))
         {
             return new FeatureEditResult
             {
@@ -286,7 +280,7 @@ public sealed partial class HonuaOgcFeaturesClient
         };
     }
 
-    private static FeatureEditResult ToFeatureEditResult(FeatureEditFeature feature, HonuaOgcFeaturesException exception)
+    private static FeatureEditResult ToFeatureEditResult(FeatureEditFeature feature, HonuaHttpException exception)
         => new()
         {
             Id = ResolveOptionalFeatureId(feature),
@@ -295,7 +289,7 @@ public sealed partial class HonuaOgcFeaturesClient
             Error = ToFeatureEditError(exception)
         };
 
-    private static FeatureEditResult ToFeatureEditResult(FeatureEditPatch patch, HonuaOgcFeaturesException exception)
+    private static FeatureEditResult ToFeatureEditResult(FeatureEditPatch patch, HonuaHttpException exception)
         => new()
         {
             Id = ResolveOptionalFeatureId(patch),
@@ -304,10 +298,14 @@ public sealed partial class HonuaOgcFeaturesClient
             Error = ToFeatureEditError(exception)
         };
 
-    private static FeatureEditError ToFeatureEditError(HonuaOgcFeaturesException exception)
+    private static bool IsAnswer(HonuaHttpException exception)
+        => exception.StatusCode is not null || exception.FailureKind == HonuaFailureKind.InvalidResponse;
+
+    private static FeatureEditError ToFeatureEditError(HonuaHttpException exception)
         => new()
         {
-            Code = (int)exception.StatusCode,
+            Code = exception.HttpStatus,
+            CommitUnknown = exception.WriteMayHaveCommitted,
             Message = exception.Message,
             Details = exception.ResponseBody
         };

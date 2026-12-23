@@ -134,6 +134,9 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
             cancellationToken);
     }
 
+    private static HonuaResponseReader Json { get; } =
+        new(static (message, failure) => new HonuaProcessesException(message, failure));
+
     private async Task<T> GetAsync<T>(
         string url,
         JsonTypeInfo<T> typeInfo,
@@ -154,31 +157,12 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
             throw CreateException(response, body);
         }
 
-        try
-        {
-            return JsonSerializer.Deserialize(body, typeInfo)
-                ?? throw new HonuaProcessesException(response.StatusCode, "Server returned an empty OGC API Processes response.", body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaProcessesException(response.StatusCode, "Failed to deserialize OGC API Processes response.", body, ex);
-        }
+        return Json.AnswerTo(response.RequestMessage).Read(body, typeInfo, "OGC API Processes response");
     }
 
-    private static HonuaProcessesException CreateException(HttpResponseMessage response, string body)
-    {
-        // RFC 7807 problem details via the shared Abstractions parser.
-        var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
-            body, "OGC API Processes request failed.", out var problem);
-        return new HonuaProcessesException(
-            response.StatusCode,
-            message,
-            body,
-            problem?.Type,
-            problem?.Title,
-            problem?.Detail)
-            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
-    }
+    private static HonuaProcessesException CreateException(HttpResponseMessage response, string body) => new(
+        HttpProblemResponse.Explain(body, HttpProblemResponse.ReasonOr(response, "OGC API Processes request failed.")),
+        HonuaHttpFailure.FromResponse(response, body));
 
     private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 

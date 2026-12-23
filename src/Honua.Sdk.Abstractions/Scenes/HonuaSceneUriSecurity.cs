@@ -179,14 +179,10 @@ internal static class HonuaSceneUriSecurity
             return receipt;
         }
 
-        return new HonuaFailureReceipt
+        return receipt with
         {
-            TransportStatus = receipt.TransportStatus,
             ProtocolCode = ScrubSecret(receipt.ProtocolCode, secret),
-            Kind = receipt.Kind,
             Code = ScrubSecret(receipt.Code, secret),
-            Retryable = receipt.Retryable,
-            RetryAfter = receipt.RetryAfter,
             CorrelationId = ScrubSecret(receipt.CorrelationId, secret),
             FieldErrors = ScrubFieldErrors(receipt.FieldErrors, secret),
             ProtocolMetadata = new HonuaProtocolMetadata

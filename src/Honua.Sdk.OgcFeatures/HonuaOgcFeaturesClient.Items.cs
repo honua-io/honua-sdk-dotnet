@@ -8,7 +8,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Geometry.Vector;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -33,8 +32,7 @@ public sealed partial class HonuaOgcFeaturesClient
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(featureId, nameof(featureId))}?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize feature.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcFeature, "feature");
     }
 
     /// <summary>Streams feature collection pages automatically by following rel=next links.</summary>
@@ -141,8 +139,7 @@ public sealed partial class HonuaOgcFeaturesClient
         Uri requestUri, CancellationToken cancellationToken)
     {
         var (body, effectiveUri) = await GetPageAsync(requestUri, cancellationToken).ConfigureAwait(false);
-        var page = JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeatureCollection)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize items.", body);
+        var page = HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcFeatureCollection, "items");
         return (page, effectiveUri);
     }
 

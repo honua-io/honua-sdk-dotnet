@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -456,12 +457,32 @@ internal static class HonuaOAuthTokenEndpoint
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw CreateRefusal(response, body);
+        }
 
-        using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var document = await JsonDocument.ParseAsync(responseStream, default, cancellationToken).ConfigureAwait(false);
-        return HonuaOAuthTokenEndpointResponse.Parse(document.RootElement, DateTimeOffset.UtcNow);
+        return ReadToken(body);
     }
+
+    // The body and the parser's message can repeat a token, so neither leaves this method.
+    private static HonuaOAuthTokenEndpointResponse ReadToken(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return HonuaOAuthTokenEndpointResponse.Parse(document.RootElement, DateTimeOffset.UtcNow);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+        {
+            throw HonuaResponseReader.Default.Invalid("The OAuth token endpoint response is not readable.");
+        }
+    }
+
+    private static HonuaHttpException CreateRefusal(HttpResponseMessage response, string body) => new(
+        $"The OAuth token endpoint refused the request: HTTP {(int)response.StatusCode} {response.ReasonPhrase}.",
+        HonuaHttpFailure.FromResponse(response, body) with { ResponseBody = null });
 }
 
 internal sealed class HonuaOAuthTokenEndpointResponse
@@ -481,7 +502,7 @@ internal sealed class HonuaOAuthTokenEndpointResponse
         var accessToken = ReadString(root, "access_token");
         if (string.IsNullOrWhiteSpace(accessToken))
         {
-            throw new InvalidOperationException("OAuth token endpoint response did not include an access token.");
+            throw HonuaResponseReader.Default.Invalid("OAuth token endpoint response did not include an access token.");
         }
 
         var tokenType = ReadString(root, "token_type");

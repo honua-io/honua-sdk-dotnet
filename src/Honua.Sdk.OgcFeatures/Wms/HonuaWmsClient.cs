@@ -49,7 +49,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         EnsureNotWmsException(response, body);
-        return WmsXmlParser.ParseCapabilities(body);
+        return OwsFailures.Reader.Interpret(body, "WMS capabilities response", () => WmsXmlParser.ParseCapabilities(body));
     }
 
     /// <summary>Renders a map image via WMS <c>GetMap</c>.</summary>
@@ -74,11 +74,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         {
             var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
             EnsureNotWmsException(response, body);
-            throw new HonuaWmsException(
-                response.StatusCode,
-                $"WMS GetMap returned unexpected XML response ({contentType}).",
-                responseBody: body,
-                failureReceipt: HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw OwsFailures.Reader.Invalid($"WMS GetMap returned unexpected XML response ({contentType}).", body);
         }
 
         var read = await BoundedHttpContentReader
@@ -86,8 +82,8 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaWmsException(
-                response.StatusCode,
+            throw OwsFailures.TooLarge(
+                response,
                 $"WMS GetMap image exceeded maximum allowed size of {_options.MaxImageBytes} bytes.");
         }
 
@@ -188,29 +184,16 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         => OgcClassicClientHelpers.ReadTextOrThrowAsync(
             response,
             maxBytes,
-            static (status, msg) => new HonuaWmsException(status, msg),
             cancellationToken);
 
     private static void EnsureNotWmsException(HttpResponseMessage response, string body)
     {
-        if (WmsXmlParser.TryParseServiceException(body) is { } serviceException)
+        if (WmsXmlParser.TryParseServiceException(body) is { } report)
         {
-            throw new HonuaWmsException(
-                response.StatusCode,
-                serviceException.Message,
-                serviceException.Code,
-                body,
-                HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw OwsFailures.Reported(response, body, report);
         }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HonuaWmsException(
-                response.StatusCode,
-                $"WMS request failed with HTTP {(int)response.StatusCode}.",
-                responseBody: body,
-                failureReceipt: HonuaFailureReceiptFactory.FromHttpResponse(response, body));
-        }
+        OwsFailures.EnsureSuccess(response, body, "WMS");
     }
 
     private static void ValidateMapDimensions(IReadOnlyList<string> layers, string bbox, int width, int height)

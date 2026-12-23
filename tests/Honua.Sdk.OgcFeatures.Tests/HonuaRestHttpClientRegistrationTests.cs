@@ -73,7 +73,7 @@ public sealed class HonuaRestHttpClientRegistrationTests
         using var provider = BuildProvider(options, configureRetry: null);
         var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
 
-        var exception = await Assert.ThrowsAsync<HonuaTransportException>(() =>
+        var exception = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             client.GetAsync(new Uri("https://example.test/collections"), CancellationToken.None));
 
         Assert.Equal(options.MaxRetryAttempts, handler.Attempts);
@@ -309,18 +309,18 @@ public sealed class HonuaRestHttpClientRegistrationTests
         using var provider = BuildProvider(options, configureRetry: null);
         var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
 
-        await Assert.ThrowsAsync<HonuaTransportException>(() =>
+        await Assert.ThrowsAsync<HonuaHttpException>(() =>
             client.GetAsync(new Uri($"https://example.test/query?token={secret}"), CancellationToken.None));
 
         var span = Assert.Single(stopped, a => a.OperationName == "honua.http GET");
         Assert.Equal(ActivityStatusCode.Error, span.Status);
-        Assert.Equal(nameof(HonuaTransportException), span.GetTagItem("error.type"));
-        Assert.Equal(nameof(HonuaTransportException), span.StatusDescription);
+        Assert.Equal(nameof(HonuaHttpException), span.GetTagItem("error.type"));
+        Assert.Equal(nameof(HonuaHttpException), span.StatusDescription);
         Assert.DoesNotContain(secret, span.StatusDescription ?? string.Empty, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task ActorSessionClient_WithDiResiliencePipeline_ClassifiesHonuaTransportExceptionAsUnavailable()
+    public async Task ActorSessionClient_WithDiResiliencePipeline_ClassifiesHonuaHttpExceptionAsUnavailable()
     {
         var options = new TestClientOptions
         {

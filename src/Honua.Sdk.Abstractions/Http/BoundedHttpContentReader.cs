@@ -31,22 +31,22 @@ internal static class BoundedHttpContentReader
     {
         ArgumentNullException.ThrowIfNull(response);
         return response.IsSuccessStatusCode
-            ? ReadBoundedStringAsync(response.Content, cancellationToken, maxBytes)
+            ? ReadSuccessStringAsync(response, maxBytes, cancellationToken)
             : ReadBoundedErrorStringAsync(response.Content, cancellationToken);
     }
 
-    public static async Task<string> ReadBoundedStringAsync(
-        HttpContent content,
-        CancellationToken cancellationToken,
-        long maxBytes = DefaultMaxResponseBytes)
+    private static async Task<string> ReadSuccessStringAsync(
+        HttpResponseMessage response,
+        long maxBytes,
+        CancellationToken cancellationToken)
     {
-        var read = await TryReadStringAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
+        var read = await TryReadStringAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
         if (read.Exceeded)
         {
             var detail = read.DeclaredContentLength is { } declared
                 ? $"HTTP response body ({declared} bytes) exceeded the maximum allowed size of {maxBytes} bytes."
                 : $"HTTP response body exceeded the maximum allowed size of {maxBytes} bytes.";
-            throw new HonuaTransportException(detail);
+            throw new HonuaHttpException(detail, HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         return read.Text!;

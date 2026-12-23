@@ -79,23 +79,22 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
         {
             throw;
         }
-        catch (Exception ex) when (ex is HonuaTransportException or HttpRequestException or IOException or OperationCanceledException)
+        catch (Exception ex) when (ex is HonuaHttpException or HttpRequestException or IOException or OperationCanceledException)
         {
-            var httpStatus = ex switch
-            {
-                HonuaTransportException transportEx => transportEx.HttpStatus,
-                HttpRequestException httpEx => (int?)httpEx.StatusCode,
-                _ => null,
-            };
+            var failure = AsHttpException(ex);
             return new HonuaActorSessionOutcome
             {
                 Status = HonuaActorSessionStatus.Unavailable,
-                HttpStatus = httpStatus,
-                Message = "The authenticated actor session endpoint could not be reached.",
-                FailureReceipt = ex is HonuaTransportException transport ? transport.FailureReceipt : null,
+                HttpStatus = failure.HttpStatus,
+                Message = $"The authenticated actor session endpoint could not be reached: {failure.Message}",
+                FailureReceipt = failure.FailureReceipt,
             };
         }
     }
+
+    private static HonuaHttpException AsHttpException(Exception exception) => exception is HonuaHttpException failed
+        ? failed
+        : new HonuaHttpException(exception.Message, HonuaHttpFailure.FromTransport(exception));
 
     private Uri ResolveAndValidateEndpoint(HonuaActorSessionRequest? request)
     {

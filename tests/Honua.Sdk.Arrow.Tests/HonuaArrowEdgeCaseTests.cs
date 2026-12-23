@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Apache.Arrow;
@@ -9,7 +10,6 @@ using Apache.Arrow.Types;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.OgcFeatures;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Xunit;
 
 namespace Honua.Sdk.Arrow.Tests;
@@ -68,7 +68,7 @@ public sealed class HonuaArrowEdgeCaseTests
     }
 
     [Fact]
-    public async Task OgcArrowEndpoint_HttpError_ThrowsHonuaOgcFeaturesException()
+    public async Task OgcArrowEndpoint_HttpError_ThrowsHonuaHttpException()
     {
         using var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
         {
@@ -77,7 +77,7 @@ public sealed class HonuaArrowEdgeCaseTests
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };
         var client = new HonuaOgcFeaturesClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(async () =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var batch in client.GetItemsArrowBatchesAsync("parcels"))
             {

@@ -47,10 +47,10 @@ public sealed partial class HonuaAdminClient
             return null;
         }
 
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseUserResponse);
+        var envelope = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponseUserResponse, "Admin API response");
         return envelope?.Data;
     }
 
@@ -68,7 +68,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateUserRolesRequest,
             HonuaAdminJsonContext.Default.ApiResponseUserResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null user.", "UpdateUserRoles");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null user.", "UpdateUserRoles");
     }
 
     /// <summary>Deprovisions a user account.</summary>
