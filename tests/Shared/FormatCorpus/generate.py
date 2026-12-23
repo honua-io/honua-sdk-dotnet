@@ -10,6 +10,7 @@ import gzip
 import json
 import struct
 import sys
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -44,6 +45,12 @@ def crs_name(reference):
         return None
     authority, code = reference.GetAuthorityName(None), reference.GetAuthorityCode(None)
     return f"{authority}:{code}" if code else "custom"
+
+
+def field_value(feature, index):
+    value = feature.GetField(index)
+    is_date = feature.GetFieldDefnRef(index).GetType() == ogr.OFTDate
+    return value.replace("/", "-") if is_date and value else value
 
 
 class Corpus:
@@ -93,7 +100,7 @@ class Corpus:
             features.append({
                 "wkt": geometry.ExportToIsoWkt() if geometry else None,
                 "attributes": {
-                    definition.GetFieldDefn(i).GetName(): feature.GetField(i) for i in range(definition.GetFieldCount())
+                    definition.GetFieldDefn(i).GetName(): field_value(feature, i) for i in range(definition.GetFieldCount())
                 },
             })
         self.record(name, crs=crs_name(layer.GetSpatialRef()), features=features)
@@ -142,12 +149,30 @@ class Corpus:
                 "valid": [value > 0 for value in band.GetMaskBand().ReadAsArray(column, row, size, size).flatten().tolist()],
             })
 
-    def record_window_in_degrees(self, name):
-        bounds, size = [-158.03, 21.69, -158.02, 21.7], 8
+    def record_warped_window(self, name, key, crs, bounds, size, resampling):
         warped = gdal.Warp(
-            "", self.path(name), format="MEM", dstSRS="EPSG:4326", outputBounds=bounds, width=size, height=size,
-            resampleAlg="near")
-        self.expected[name]["windowInDegrees"] = {"bounds": bounds, "values": warped.ReadAsArray().flatten().tolist()}
+            "", self.path(name), format="MEM", dstSRS=crs, outputBounds=bounds, width=size, height=size, resampleAlg=resampling)
+        self.expected[name][key] = {
+            "bounds": bounds,
+            "size": size,
+            "values": warped.ReadAsArray().flatten().tolist(),
+            "valid": [value > 0 for value in warped.GetRasterBand(1).GetMaskBand().ReadAsArray().flatten().tolist()],
+        }
+
+    def record_overview_window(self, name):
+        """Records native pixels of the first overview, which lie over twice as many pixels of the full image."""
+        dataset = gdal.Open(self.path(name))
+        left, width, _, top, _, height = dataset.GetGeoTransform()
+        column, row, size = 60, 50, 8
+        overview = dataset.GetRasterBand(1).GetOverview(0)
+        self.expected[name]["overviewWindow"] = {
+            "bounds": [
+                left + 2 * width * column, top + 2 * height * (row + size),
+                left + 2 * width * (column + size), top + 2 * height * row],
+            "size": size,
+            "values": overview.ReadAsArray(column, row, size, size).flatten().tolist(),
+            "valid": [value > 0 for value in overview.GetMaskBand().ReadAsArray(column, row, size, size).flatten().tolist()],
+        }
 
 
 def write_gml(corpus):
@@ -207,27 +232,28 @@ def write_geoparquet(corpus):
                   attributes=[(None, None, None)])
     corpus.vector("custom-crs.parquet", "Parquet", ["POINT (1000 2000)"], ALBERS, ogr.wkbPoint, options)
     corpus.vector("undefined-crs.parquet", "Parquet", ["POINT (1000 2000)"], None, ogr.wkbPoint, options)
-    write_decimal_geoparquet(corpus, "decimal-integer.parquet", store_decimal_as_integer=True)
-    write_decimal_geoparquet(corpus, "decimal-fixed.parquet", store_decimal_as_integer=False)
+    prices = {"price": pyarrow.array([Decimal("123.45")], pyarrow.decimal128(9, 2))}
+    write_arrow_geoparquet(corpus, "decimal-integer.parquet", prices, use_dictionary=False, store_decimal_as_integer=True)
+    write_arrow_geoparquet(corpus, "decimal-fixed.parquet", prices, use_dictionary=False, store_decimal_as_integer=False)
+    days = [date(2024, 2, 29), date(1969, 12, 31), None, date(1, 1, 1), date(9999, 12, 31)]
+    write_arrow_geoparquet(corpus, "dates.parquet", {"inspected": pyarrow.array(days, pyarrow.date32())})
 
 
-def write_decimal_geoparquet(corpus, name, store_decimal_as_integer):
+def write_arrow_geoparquet(corpus, name, columns, **options):
+    """Writes column types GDAL cannot create, one point per row."""
+    rows = len(next(iter(columns.values())))
     wkb = struct.pack("<BIdd", 1, 1, -157.819, 21.267)
-    table = pyarrow.table({
-        "price": pyarrow.array([Decimal("123.45")], pyarrow.decimal128(9, 2)),
-        "geometry": pyarrow.array([wkb], pyarrow.binary()),
-    })
+    table = pyarrow.table({**columns, "geometry": pyarrow.array([wkb] * rows, pyarrow.binary())})
     geo = {"version": "1.1.0", "primary_column": "geometry",
            "columns": {"geometry": {"encoding": "WKB", "geometry_types": ["Point"]}}}
     pyarrow.parquet.write_table(
-        table.replace_schema_metadata({"geo": json.dumps(geo)}), corpus.path(name), compression="gzip",
-        use_dictionary=False, store_decimal_as_integer=store_decimal_as_integer)
+        table.replace_schema_metadata({"geo": json.dumps(geo)}), corpus.path(name), compression="gzip", **options)
     corpus.record_vector(name)
 
 
 def write_cogs(corpus):
     corpus.cog("deflate.tif", options=["COMPRESS=DEFLATE"])
-    corpus.record_window_in_degrees("deflate.tif")
+    corpus.record_warped_window("deflate.tif", "windowInDegrees", "EPSG:4326", [-158.03, 21.69, -158.02, 21.7], 8, "near")
     corpus.cog("default-compression.tif")
     corpus.cog("zstd.tif", options=["COMPRESS=ZSTD"])
     deflate = ["COMPRESS=DEFLATE", "OVERVIEWS=NONE"]
@@ -236,6 +262,13 @@ def write_cogs(corpus):
     corpus.cog("mask.tif", mask=True, options=deflate)
     corpus.cog("pixel-is-point.tif", pixel_is_point=True, options=deflate)
     corpus.cog("sparse-nodata.tif", nodata=-9999, holes=True, options=[*deflate, "SPARSE_OK=TRUE"])
+    corpus.record_warped_window(
+        "sparse-nodata.tif", "bilinearWindow", "EPSG:32604", [601240, 2398920, 601320, 2399000], 16, "bilinear")
+    corpus.cog("web-mercator.tif", crs="EPSG:3857", options=deflate)
+    corpus.record_warped_window(
+        "web-mercator.tif", "windowInDegrees", "EPSG:4326", [5.395, 21.055, 5.405, 21.065], 8, "near")
+    corpus.cog("mask-overview.tif", mask=True, options=["COMPRESS=DEFLATE", "OVERVIEW_RESAMPLING=NEAREST"])
+    corpus.record_overview_window("mask-overview.tif")
 
 
 def write_pmtiles(corpus):

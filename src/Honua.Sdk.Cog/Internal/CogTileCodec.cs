@@ -39,14 +39,7 @@ internal static class CogTileCodec
         }
 
         var expected = ComputeExpectedTileBytes(spec);
-        var raw = Decompress(compressed, metadata.Compression, expected);
-        if (raw.Length < expected)
-        {
-            throw new HonuaCogException(
-                "decoder-failed",
-                $"Decoded COG tile is shorter than expected ({raw.Length} < {expected} bytes).");
-        }
-
+        var raw = DecompressTile(compressed, metadata.Compression, expected);
         if (metadata.Predictor == HorizontalPredictor)
         {
             UndoHorizontalPredictor(raw, level.TileWidth, metadata);
@@ -58,6 +51,9 @@ internal static class CogTileCodec
 
         return raw;
     }
+
+    internal static byte[] DecodeMaskTileBytes(byte[] compressed, CogMaskLevel mask)
+        => DecompressTile(compressed, mask.Compression, checked((int)mask.TileBytes));
 
     internal static int ComputeExpectedTileBytes(CogTileDecodeSpec spec)
     {
@@ -95,6 +91,16 @@ internal static class CogTileCodec
         "float64" => 8,
         _ => 8,
     };
+
+    private static byte[] DecompressTile(byte[] compressed, string compression, int expectedBytes)
+    {
+        var raw = Decompress(compressed, compression, expectedBytes);
+        return raw.Length >= expectedBytes
+            ? raw
+            : throw new HonuaCogException(
+                "decoder-failed",
+                $"Decoded COG tile is shorter than expected ({raw.Length} < {expectedBytes} bytes).");
+    }
 
     private static byte[] Decompress(byte[] compressed, string compression, int expectedBytes)
     {
