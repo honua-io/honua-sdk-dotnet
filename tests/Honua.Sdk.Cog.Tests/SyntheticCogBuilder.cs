@@ -31,6 +31,8 @@ internal sealed record SyntheticCogSpec
 
     public ushort Srid { get; init; } = 3857;
 
+    public (double X, double Y) Origin { get; init; } = (100, 200);
+
     public ushort[]? GeoKeys { get; init; }
 
     public string? NoData { get; init; }
@@ -57,7 +59,7 @@ internal static class SyntheticCogBuilder
         (MemoryStream Stream, int DataBase) storage)
     {
         var scaleOffset = AppendData(storage, EncodeDoubles([10.0, 10.0, 0.0]));
-        var tieOffset = AppendData(storage, EncodeDoubles([0.0, 0.0, 0.0, 100.0, 200.0, 0.0]));
+        var tieOffset = AppendData(storage, EncodeDoubles([0.0, 0.0, 0.0, spec.Origin.X, spec.Origin.Y, 0.0]));
         var geoKeys = spec.GeoKeys ?? [1, 1, 0, 1, 3072, 0, 1, spec.Srid];
         var geoKeyOffset = AppendData(storage, EncodeUShorts(geoKeys));
 

@@ -73,30 +73,7 @@ internal static class GeographicCrsCodes
         9778, 9779, 9783, 9784, 10300, 10307, 10311, 10312, 10318, 10672, 10673,
     ];
 
-    public static bool Contains(int code)
-    {
-        var low = 0;
-        var high = GeographicRanges.Length - 1;
-        while (low <= high)
-        {
-            var middle = (low + high) / 2;
-            var (first, last) = GeographicRanges[middle];
-            if (code < first)
-            {
-                high = middle - 1;
-            }
-            else if (code > last)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    public static bool Contains(int code) => CrsCodeRanges.Contains(GeographicRanges, code);
 
     public static bool IsLatitudeFirstInEpsg(int code) => Contains(code) && !LongitudeFirstExceptions.Contains(code);
 }
