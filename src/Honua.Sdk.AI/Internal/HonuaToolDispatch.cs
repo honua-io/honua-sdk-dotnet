@@ -363,7 +363,7 @@ internal static class HonuaToolDispatch
         return new DispatchOutcome
         {
             Data = HonuaJsonSanitizer.SanitizeElement(diagnostics),
-            Truncated = findingsAreCut || errorLimit.ShortensReceived(receivedErrors?.Count ?? 0),
+            Truncated = findingsAreCut || receivedErrors?.Count > errorLimit.Applied,
             AppliedLimit = findingsAreCut ? ctx.MaxFeatures : errorLimit.Applied,
         };
     }

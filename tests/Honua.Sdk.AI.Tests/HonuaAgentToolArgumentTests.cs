@@ -187,7 +187,8 @@ public sealed class HonuaAgentToolArgumentTests
     [Theory]
     [InlineData("{}", 25, false)]
     [InlineData("{}", 26, true)]
-    [InlineData("""{"limit":5}""", 26, false)]
+    [InlineData("""{"limit":5}""", 5, false)]
+    [InlineData("""{"limit":5}""", 26, true)]
     [InlineData("""{"limit":70}""", 60, true)]
     public async Task ShortenedRecentErrors_AreReported(string arguments, int recorded, bool shortened)
     {
