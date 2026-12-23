@@ -92,7 +92,7 @@ public sealed partial class HonuaGrpcClient
         Id = objectId,
         Attributes = feature.Attributes.ToDictionary(
             kvp => kvp.Key,
-            kvp => ProtoAdapter.UnwrapJsonValue(kvp.Value)),
+            kvp => ProtoAdapter.ToEditAttributeValue(kvp.Value)),
         Geometry = ToGrpcGeometry(feature.Geometry),
     };
 

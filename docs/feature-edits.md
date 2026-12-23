@@ -135,6 +135,11 @@ The gRPC shared adapter maps:
 - `DeleteObjectIds` and numeric `DeleteIds` to native delete object IDs.
 - Native per-feature edit errors to shared `FeatureEditResult.Error` values.
 
+Attribute values arrive exactly as given. JSON objects and arrays are sent as JSON text, unchanged. A number uses
+the 64-bit integer or double field when that field holds it exactly, and the decimal field otherwise. A number that
+none of them can hold, or a native attribute of an unsupported .NET type, raises `NotSupportedException` before the
+call.
+
 gRPC updates and deletes require numeric feature IDs or object IDs. Non-numeric
 IDs fail locally with `ArgumentException` before a remote call.
 
