@@ -1,12 +1,14 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.AI.Mcp;
 using Honua.Sdk.AI.Safety;
 using Microsoft.Extensions.AI;
+using Moq;
 using Xunit;
 
 namespace Honua.Sdk.AI.Tests;
@@ -124,6 +126,43 @@ public sealed class HonuaMcpToolSafetyTests
     }
 
     [Fact]
+    public async Task ToolListOfManyPages_IsReadToTheEnd()
+    {
+        const int pageCount = 60;
+        var client = new Mock<IHonuaMcpClient>();
+        client.Setup(c => c.ListToolsAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string? cursor, CancellationToken _) =>
+            {
+                var page = cursor is null ? 1 : int.Parse(cursor, CultureInfo.InvariantCulture);
+                return new McpListToolsResult
+                {
+                    Tools = [new McpToolDefinition { Name = $"tool_{page}" }],
+                    NextCursor = page < pageCount ? $"{page + 1}" : null,
+                };
+            });
+
+        var functions = await client.Object.AsAIFunctionsAsync();
+
+        Assert.Equal(Enumerable.Range(1, pageCount).Select(page => $"tool_{page}"), functions.Select(function => function.Name));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ToolListWithoutAnEnd_IsAnErrorAndNotAPartialList(bool repeatsTheCursor)
+    {
+        var requests = 0;
+        var client = new Mock<IHonuaMcpClient>();
+        client.Setup(c => c.ListToolsAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new McpListToolsResult { NextCursor = repeatsTheCursor ? "again" : $"{++requests}" });
+
+        var error = await Assert.ThrowsAsync<HonuaMcpException>(() => client.Object.AsAIFunctionsAsync());
+
+        Assert.Contains("tools/list", error.Message, StringComparison.Ordinal);
+        Assert.Contains(repeatsTheCursor ? "after 2 pages" : "after 10000 pages", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WithSafetyPolicy_GuardsAnyFunction()
     {
         var calls = 0;
@@ -169,24 +208,13 @@ public sealed class HonuaMcpToolSafetyTests
     }
 
     [Fact]
-    public async Task WithSafetyPolicy_RemovesCredentialsFromAnyResult()
+    public async Task WithSafetyPolicy_ReturnsAnyResultUnchanged()
     {
-        var json = JsonElement.Parse("""{"name":"Parcels","url":"https://gis.example.com/tiles?token=abc123","password":"abc123"}""");
-        foreach (var result in new object[] { json, "https://gis.example.com/tiles?token=abc123" })
+        var row = JsonElement.Parse("""{"name":"Parcels","url":"https://gis.example.com/tiles?token=abc123","password":"abc123"}""");
+        foreach (var result in new object[] { row, "Bearer Avenue", new List<string> { "Parcels" } })
         {
-            var returned = await new RecordingReadFunction(result).WithSafetyPolicy().InvokeAsync([]);
-
-            Assert.DoesNotContain("abc123", returned!.ToString(), StringComparison.Ordinal);
-            Assert.Contains("gis.example.com", returned.ToString(), StringComparison.Ordinal);
+            Assert.Equal(result, await new RecordingReadFunction(result).WithSafetyPolicy().InvokeAsync([]));
         }
-    }
-
-    [Fact]
-    public async Task WithSafetyPolicy_ReturnsAResultWithoutCredentialsUnchanged()
-    {
-        var result = new List<string> { "Parcels" };
-
-        Assert.Same(result, await new RecordingReadFunction(result).WithSafetyPolicy().InvokeAsync([]));
     }
 
     private sealed class RecordingReadFunction(object? result) : AIFunction

@@ -25,8 +25,6 @@ internal sealed class HonuaAgentClientOriginResolver
     {
         [FeatureProtocolIds.Grpc] = new("IHonuaGrpcClient"),
         [FeatureProtocolIds.GeoServicesFeatureService] = FeatureServerKey,
-        [FeatureProtocolIds.OgcFeatures] = new("IHonuaOgcFeaturesClient"),
-        [FeatureProtocolIds.Wfs] = new("IHonuaWfsClient"),
     };
 
     private readonly ConcurrentDictionary<string, Uri?> _namedHttpClientOrigins = new(StringComparer.Ordinal);
