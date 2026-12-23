@@ -50,8 +50,11 @@ public sealed class GrpcRedirectTests
     [InlineData(StatusCodes.Status400BadRequest, 1)]
     [InlineData(StatusCodes.Status404NotFound, 1)]
     [InlineData(StatusCodes.Status405MethodNotAllowed, 1)]
+    [InlineData(StatusCodes.Status408RequestTimeout, 2)]
+    [InlineData(StatusCodes.Status429TooManyRequests, 2)]
     [InlineData(StatusCodes.Status500InternalServerError, 2)]
     [InlineData(StatusCodes.Status503ServiceUnavailable, 2)]
+    [InlineData(StatusCodes.Status504GatewayTimeout, 2)]
     public async Task Read_AnsweredWithAnHttpError_IsClassedAndRetriedLikeTheSameRestFailure(int status, int expectedRequests)
     {
         foreach (var (transport, protocol) in new[]
