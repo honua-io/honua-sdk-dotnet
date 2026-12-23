@@ -92,6 +92,9 @@ public sealed class FormRuleClockTests
         { 12.5, ComparisonOperator.GreaterThan, 3, true },
         { "9.5", ComparisonOperator.LessThan, "10", true },
         { "koa", ComparisonOperator.GreaterThan, "2026-03-10", false },
+        { "1/2", ComparisonOperator.LessThan, "2026-03-10", false },
+        { "May 1", ComparisonOperator.LessThan, "9999-03-10", false },
+        { "1-2 9:00", ComparisonOperator.LessThan, "9999-03-10", false },
     };
 
     [Theory]

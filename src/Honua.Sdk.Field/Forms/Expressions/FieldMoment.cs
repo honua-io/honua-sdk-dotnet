@@ -28,8 +28,13 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
     private static readonly string[] WrittenDates =
         ["M/d/yyyy", "yyyy/M/d", "d MMM yyyy", "d MMMM yyyy", "MMM d, yyyy", "MMMM d, yyyy", "MMM d yyyy", "MMMM d yyyy"];
 
-    private static readonly string[] WrittenFormats =
-        [.. WrittenDates, .. WrittenDates.SelectMany(date => new[] { "H:mm", "H:mm:ss", "h:mm tt", "h:mm:ss tt" }, (date, time) => $"{date} {time}")];
+    private static readonly string[] WrittenTimes = ["H:mm", "H:mm:ss", "h:mm tt", "h:mm:ss tt"];
+
+    private static readonly string[] WrittenFormats = WithOptionalTime(WrittenDates);
+
+    // The runtime completes these with the current year.
+    private static readonly string[] YearlessFormats =
+        WithOptionalTime(["M/d", "M-d", "M.d", "MMM d", "MMMM d", "d MMM", "d MMMM", "d-MMM", "MMM-d"]);
 
     public long UtcTicks => WallClock.Ticks - Offset.Ticks;
 
@@ -42,6 +47,12 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
     public static bool IsWritten(string text)
         => DateTime.TryParseExact(text, WrittenFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _);
 
+    private static bool HasNoYear(string text)
+        => DateTime.TryParseExact(text, YearlessFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _);
+
+    private static string[] WithOptionalTime(string[] dates)
+        => [.. dates, .. dates.SelectMany(_ => WrittenTimes, (date, time) => $"{date} {time}")];
+
     // A value without an offset is on the clock of the supplied zone.
     public static bool TryParse(string text, TimeZoneInfo timeZone, out FieldMoment moment)
     {
@@ -53,7 +64,7 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
         }
 
         var isTimeWithoutDate = parsed.Date == DateTime.MinValue && !IsIso(text);
-        if (isTimeWithoutDate)
+        if (isTimeWithoutDate || HasNoYear(text))
         {
             return false;
         }
