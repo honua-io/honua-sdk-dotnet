@@ -70,7 +70,7 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
     private bool CanReport(Exception exception)
         => _answered > 0 || (LostAfterSending(exception) && !NeverSent(exception));
 
-    private static bool LostAfterSending(Exception exception)
+    internal static bool LostAfterSending(Exception exception)
         => exception is HttpRequestException or IOException or TimeoutException or TimeoutRejectedException or OperationCanceledException
             or HonuaHttpException { FailureKind: HonuaFailureKind.Transport or HonuaFailureKind.Timeout };
 

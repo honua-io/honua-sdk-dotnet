@@ -73,9 +73,13 @@ else on the feature stays as it is. The rule is the same over gRPC, GeoServices 
 - `Geometry` left unset keeps the geometry. `Geometry` set to JSON null clears it over OGC API Features and WFS.
   gRPC and GeoServices REST have no way to clear a geometry, so that update raises `NotSupportedException` before the
   call.
-- OGC API Features receives an RFC 7396 JSON Merge Patch. When an attribute value is itself a JSON object, the server
-  merges it into the stored object: members you leave out stay, and members set to null are removed. The other
-  protocols store the object exactly as sent. Arrays are always stored as sent.
+- An attribute value that is itself a JSON object replaces the stored value. Members you leave out are gone.
+  OGC API Features merges objects, so for such an update the client first reads the stored feature and then removes the
+  members you left out. It sends the version it read as `If-Match` when the server gives one, and starts again when
+  another write came first. After three attempts the result is `Rejected` with code 412. A null inside the object cannot
+  be stored this way, so that update raises `NotSupportedException` before the call. A null inside an array can.
+- `PatchItemAsync()` on the native OGC API Features client sends your JSON Merge Patch unchanged, so there an object is
+  merged into the stored one.
 
 The shared types have no operation that replaces a whole feature. To replace one, and erase whatever the new version
 leaves out, call `IHonuaOgcFeaturesEditClient.ReplaceItemAsync()` on the native OGC API Features client.
