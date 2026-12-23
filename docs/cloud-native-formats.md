@@ -69,6 +69,12 @@ Pass a managed artifact ID string (for example `"public/basemap.pmtiles"`) inste
 read through the authenticated Honua proxy endpoint. Path traversal segments (`..`, `.`, `\`) are
 rejected before any HTTP request is issued.
 
+The client keeps the header and root directory of up to `MaxCachedArchives` archives (64 by default)
+and checks every response against the `ETag` or `Last-Modified` value they came with. When an archive
+is replaced at the same URL, the next call reads the new archive. If it keeps changing during a call,
+the call throws `HonuaCogException` with the error code `asset-changed`. Archives served without either
+header are read afresh on each call, so serve them with an `ETag`.
+
 ## Zarr v2 and v3 Stores (`HonuaZarrClient`)
 
 `IHonuaZarrClient` inspects Zarr v3 (`zarr.json`) metadata first and falls back automatically to
@@ -147,6 +153,8 @@ foreach (var feature in featureSet.Features)
     Console.WriteLine($"{feature.Geometry?.ToText()} -> {feature.Attributes["city"].GetString()}");
 }
 ```
+
+Date columns are returned as ISO 8601 text such as `2024-02-29`.
 
 If a GeoParquet file uses a compression codec that requires an external native decompressor (such as
 Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable

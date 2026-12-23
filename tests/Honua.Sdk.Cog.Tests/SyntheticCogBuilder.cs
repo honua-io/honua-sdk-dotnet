@@ -5,6 +5,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 
 namespace Honua.Sdk.Cog.Tests;
 
@@ -30,6 +31,10 @@ internal sealed record SyntheticCogSpec
 
     public ushort Srid { get; init; } = 3857;
 
+    public ushort[]? GeoKeys { get; init; }
+
+    public string? NoData { get; init; }
+
     public byte[][]? Tiles { get; init; }
 }
 
@@ -41,7 +46,7 @@ internal static class SyntheticCogBuilder
             (int)Math.Ceiling((double)spec.Height / spec.TileHeight);
         var tiles = spec.Tiles ?? CreateDefaultTiles(spec, tileCount);
         using var outOfLine = new MemoryStream();
-        const int dataBase = 8 + 2 + (16 * 12) + 4;
+        var dataBase = 8 + 2 + ((spec.NoData is null ? 16 : 17) * 12) + 4;
         var entries = BuildIfdEntries(spec, tiles, (outOfLine, dataBase));
         return AssembleTiffFile(entries, outOfLine);
     }
@@ -53,7 +58,8 @@ internal static class SyntheticCogBuilder
     {
         var scaleOffset = AppendData(storage, EncodeDoubles([10.0, 10.0, 0.0]));
         var tieOffset = AppendData(storage, EncodeDoubles([0.0, 0.0, 0.0, 100.0, 200.0, 0.0]));
-        var geoKeyOffset = AppendData(storage, EncodeUShorts([1, 1, 0, 1, 3072, 0, 1, spec.Srid]));
+        var geoKeys = spec.GeoKeys ?? [1, 1, 0, 1, 3072, 0, 1, spec.Srid];
+        var geoKeyOffset = AppendData(storage, EncodeUShorts(geoKeys));
 
         var tileOffsets = new uint[tiles.Length];
         var tileCounts = new uint[tiles.Length];
@@ -67,7 +73,7 @@ internal static class SyntheticCogBuilder
 
         var offsetsField = tiles.Length == 1 ? InlineUInt(tileOffsets[0]) : AppendData(storage, EncodeUInts(tileOffsets));
         var countsField = tiles.Length == 1 ? InlineUInt(tileCounts[0]) : AppendData(storage, EncodeUInts(tileCounts));
-        return
+        List<IfdEntry> entries =
         [
             new() { Tag = 256, Type = 4, Count = 1, ValueOrOffset = InlineUInt((uint)spec.Width) },
             new() { Tag = 257, Type = 4, Count = 1, ValueOrOffset = InlineUInt((uint)spec.Height) },
@@ -84,8 +90,15 @@ internal static class SyntheticCogBuilder
             new() { Tag = 339, Type = 3, Count = 1, ValueOrOffset = InlineUShort((ushort)spec.SampleFormat) },
             new() { Tag = 33550, Type = 12, Count = 3, ValueOrOffset = scaleOffset },
             new() { Tag = 33922, Type = 12, Count = 6, ValueOrOffset = tieOffset },
-            new() { Tag = 34735, Type = 3, Count = 8, ValueOrOffset = geoKeyOffset },
+            new() { Tag = 34735, Type = 3, Count = (uint)geoKeys.Length, ValueOrOffset = geoKeyOffset },
         ];
+        if (spec.NoData is { } noData)
+        {
+            var text = Encoding.ASCII.GetBytes(noData.PadRight(4) + '\0');
+            entries.Add(new() { Tag = 42113, Type = 2, Count = (uint)text.Length, ValueOrOffset = AppendData(storage, text) });
+        }
+
+        return entries;
     }
 
     private static byte[] AssembleTiffFile(List<IfdEntry> entries, MemoryStream outOfLine)

@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Cog.Internal;
+
 namespace Honua.Sdk.Cog.Models;
 
 /// <summary>Hard request, byte, and pixel bounds enforced on every direct COG Range session.</summary>
@@ -129,6 +131,15 @@ public sealed record CogOverviewLevel
 
     /// <summary>Compressed byte counts for each internal tile in row-major order.</summary>
     public required IReadOnlyList<long> TileByteCounts { get; init; }
+
+    internal CogMaskLevel? Mask { get; init; }
+
+    internal bool TryGetPixel((double Column, double Row) position, out (int Column, int Row) pixel)
+    {
+        var isInside = position.Column >= 0 && position.Column < Width && position.Row >= 0 && position.Row < Height;
+        pixel = isInside ? ((int)position.Column, (int)position.Row) : default;
+        return isInside;
+    }
 }
 
 /// <summary>Spatial bounding box of a GeoTIFF or COG window read.</summary>
@@ -208,8 +219,11 @@ public sealed record CogMetadata
     /// <summary>TIFF PlanarConfiguration tag value (1=chunky).</summary>
     public required int PlanarConfiguration { get; init; }
 
-    /// <summary>EPSG spatial reference identifier from GeoKeyDirectory, when present.</summary>
+    /// <summary>EPSG code of the coordinate reference system, or null when the file declares none or defines a custom one.</summary>
     public int? Srid { get; init; }
+
+    /// <summary>Whether the file defines its own coordinate reference system, which has no EPSG code.</summary>
+    public bool HasCustomCrs { get; init; }
 
     /// <summary>Affine geotransform derived from GeoTIFF model tags, when present.</summary>
     public CogGeoTransform? GeoTransform { get; init; }
@@ -220,7 +234,7 @@ public sealed record CogMetadata
     /// <summary>GDAL_NODATA tag string, when present.</summary>
     public string? NoData { get; init; }
 
-    /// <summary>All internally tiled IFD overview levels.</summary>
+    /// <summary>The full-resolution image and its internally tiled overviews, without transparency masks.</summary>
     public required IReadOnlyList<CogOverviewLevel> Overviews { get; init; }
 
     /// <summary>Pinned entity tag or validator observed during header probing.</summary>
@@ -296,7 +310,7 @@ public sealed record CogWindowRequest
     public required int Height { get; init; }
 }
 
-/// <summary>Decoded band-major raster window and Range transfer evidence returned by <see cref="HonuaCogSession.ReadWindowAsync"/>.</summary>
+/// <summary>Decoded band-major raster window and Range transfer evidence returned by <see cref="HonuaCogSession.ReadWindowAsync(CogWindowRequest, CancellationToken)"/>.</summary>
 public sealed record CogWindowData
 {
     /// <summary>Output width in pixels.</summary>
@@ -314,11 +328,14 @@ public sealed record CogWindowData
     /// <summary>Spatial bounds represented by the returned pixels.</summary>
     public required CogBounds Bounds { get; init; }
 
-    /// <summary>EPSG CRS label when georeferencing metadata includes an SRID.</summary>
+    /// <summary>CRS label such as <c>EPSG:3857</c>, or null when the file declares no CRS or a custom one.</summary>
     public string? Crs { get; init; }
 
-    /// <summary>Decoded band-major raw sample bytes ordered as <c>(band, y, x)</c>.</summary>
+    /// <summary>Decoded band-major raw sample bytes ordered as <c>(band, y, x)</c>; invalid samples hold the NoData value, or zero without one.</summary>
     public required ReadOnlyMemory<byte> RawSamples { get; init; }
+
+    /// <summary>One byte per sample ordered as <c>(band, y, x)</c>: 1 when valid, 0 when outside the raster, missing, masked or NoData.</summary>
+    public required ReadOnlyMemory<byte> ValidityMask { get; init; }
 
     /// <summary>Deterministic Range transfer ledger collected by the session.</summary>
     public required CogTransferLedger Transfer { get; init; }
