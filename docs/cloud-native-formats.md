@@ -193,7 +193,8 @@ var largeParks = await VectorPayloadReaders.ReadAsync(
 columns and literal values. Large integers and decimals are compared exactly. The exception is a GeoParquet
 decimal column that is stored as integers: the reader does not know its scale yet, so a query on it throws
 `NotSupportedException`. GeoParquet and FlatGeobuf declare which columns hold times, and those are compared as
-times, to 100 nanoseconds. Other formats hold times as text. A time without a zone counts as UTC. A nested
+times, to 100 nanoseconds. GeoServices JSON holds times as milliseconds since 1970, which compare as numbers and
+cannot be used as `TimeField`. Other formats hold times as text. A time without a zone counts as UTC. A nested
 GeoParquet column has the name of its group in front, as in `bbox.xmin`. A condition that cannot be
 applied, such as one that names an unknown column or calls a function, throws `ArgumentException`.
 `Bounds` uses the coordinate system of the file, and both times are inclusive.

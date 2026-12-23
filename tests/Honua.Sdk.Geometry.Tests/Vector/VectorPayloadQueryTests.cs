@@ -108,6 +108,33 @@ public sealed class VectorPayloadQueryTests
     }
 
     [Theory]
+    [InlineData(-1, null)]
+    [InlineData(0, -1)]
+    public void NegativeOffsetOrLimit_Throws(int offset, int? limit)
+        => Assert.Throws<ArgumentOutOfRangeException>(() => Read(new VectorPayloadQuery { Offset = offset, Limit = limit }));
+
+    [Fact]
+    public void OrderBy_ColumnOfMixedTypes_SaysWhichValuesCannotBeCompared()
+    {
+        const string rows = """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"v":1}},{"type":"Feature","properties":{"v":"a"}}]}""";
+
+        var error = Assert.Throws<ArgumentException>(() => ReadGeoJson(rows, new VectorPayloadQuery { OrderBy = "v" }));
+
+        Assert.Contains("cannot be compared", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("_", 1)]
+    [InlineData("__", 0)]
+    [InlineData("%", 1)]
+    public void Like_UnderscoreMatchesOneCharacterOutsideTheBasicPlane(string pattern, int matches)
+    {
+        const string rows = """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"v":"\ud83c\udf33"}}]}""";
+
+        Assert.Equal(matches, ReadGeoJson(rows, new VectorPayloadQuery { Where = $"v LIKE '{pattern}'" }).Features.Count);
+    }
+
+    [Theory]
     [InlineData("points.fgb")]
     [InlineData("none.parquet")]
     public async Task FileReaders_ApplyTheQuery(string name)
@@ -218,9 +245,11 @@ public sealed class VectorPayloadQueryTests
         return await VectorPayloadReaders.ReadAsync(stream, format, new VectorPayloadReadOptions { Query = query });
     }
 
-    private static VectorPayloadFeatureSet Read(VectorPayloadQuery query)
+    private static VectorPayloadFeatureSet Read(VectorPayloadQuery query) => ReadGeoJson(Trees, query);
+
+    private static VectorPayloadFeatureSet ReadGeoJson(string rows, VectorPayloadQuery query)
     {
-        using var document = System.Text.Json.JsonDocument.Parse(Encoding.UTF8.GetBytes(Trees));
+        using var document = System.Text.Json.JsonDocument.Parse(Encoding.UTF8.GetBytes(rows));
         return GeoJsonVectorPayloadReader.Instance.Read(document.RootElement, new VectorPayloadReadOptions { Query = query });
     }
 

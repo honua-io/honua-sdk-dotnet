@@ -13,6 +13,10 @@ internal delegate object? SqlOperand(VectorPayloadFeature row);
 internal sealed class SqlConditionParser
 {
     private const int MaximumNesting = 100;
+
+    // A character outside the basic plane takes two UTF-16 units.
+    private const string AnyCharacter = @"(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[^\uD800-\uDFFF])";
+
     private static readonly TimeSpan PatternTimeout = TimeSpan.FromSeconds(1);
 
     private readonly SqlTokens _tokens;
@@ -144,7 +148,7 @@ internal sealed class SqlConditionParser
             throw _tokens.Unexpected(token);
         }
 
-        var pattern = Regex.Escape(token.Value).Replace("%", ".*", StringComparison.Ordinal).Replace("_", ".", StringComparison.Ordinal);
+        var pattern = Regex.Escape(token.Value).Replace("%", ".*", StringComparison.Ordinal).Replace("_", AnyCharacter, StringComparison.Ordinal);
         var expression = new Regex($@"\A{pattern}\z", RegexOptions.Singleline | RegexOptions.CultureInvariant, PatternTimeout);
         return row => left(row) switch
         {

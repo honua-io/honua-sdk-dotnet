@@ -37,6 +37,9 @@ internal static class VectorPayloadSelection
 
     public static Func<VectorPayloadFeature, bool> Filter(VectorPayloadQuery query, FileColumns columns)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(query.Offset);
+        ArgumentOutOfRangeException.ThrowIfNegative(query.Limit ?? 0, nameof(query.Limit));
+
         var filters = new List<Func<VectorPayloadFeature, bool>>();
         if (!string.IsNullOrWhiteSpace(query.Where))
         {
@@ -93,6 +96,13 @@ internal static class VectorPayloadSelection
         while (tokens.TryTakeSymbol(","));
 
         tokens.ExpectEnd();
-        return ordered.ToArray();
+        try
+        {
+            return ordered.ToArray();
+        }
+        catch (InvalidOperationException failure) when (failure.InnerException is ArgumentException cause)
+        {
+            throw new ArgumentException($"The rows cannot be ordered by '{orderBy}'. {cause.Message}", nameof(orderBy), failure);
+        }
     }
 }
