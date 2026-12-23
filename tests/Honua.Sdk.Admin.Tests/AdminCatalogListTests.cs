@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
 using Honua.Sdk.Testing;
@@ -243,7 +244,7 @@ public sealed class AdminCatalogListTests
             }));
         });
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListServicesAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListServicesAsync());
 
         Assert.Equal(1, calls);
         Assert.Contains("did not advance", ex.Message, StringComparison.OrdinalIgnoreCase);

@@ -38,7 +38,7 @@ public static class ReplicaPageExtensions
 
         var pagesRead = 0;
         return LinkPager.ReadPagesAsync<DownloadReplicaPageResponse, PageToken>(
-            new PageToken(request.PageToken), ReadPageAsync, maxPages: null, cancellationToken);
+            new PageToken(request.PageToken), ReadPageAsync, maxPages: null, HonuaGrpcFailures.IncompletePages, cancellationToken);
 
         async Task<LinkedPage<DownloadReplicaPageResponse, PageToken>> ReadPageAsync(PageToken pageToken, CancellationToken token)
         {

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.AI.Internal;
 using Honua.Sdk.AI.Models;
@@ -22,17 +23,10 @@ public static class HonuaMcpAIFunctionExtensions
         ArgumentNullException.ThrowIfNull(client);
 
         var functions = new List<AIFunction>();
-        try
+        await foreach (var page in LinkPager.ReadPagesAsync<McpListToolsResult, PageToken>(
+            new PageToken(Value: null), ReadPageAsync, maxPages: null, IncompleteToolList, cancellationToken).ConfigureAwait(false))
         {
-            await foreach (var page in LinkPager.ReadPagesAsync<McpListToolsResult, PageToken>(
-                new PageToken(Value: null), ReadPageAsync, maxPages: null, cancellationToken).ConfigureAwait(false))
-            {
-                functions.AddRange(page.Tools.Select(tool => client.ToAIFunction(tool, policy)));
-            }
-        }
-        catch (InvalidOperationException incomplete)
-        {
-            throw new HonuaMcpException($"The server's tools/list cannot be read to its end. No partial tool list is returned. {incomplete.Message}", incomplete);
+            functions.AddRange(page.Tools.Select(tool => client.ToAIFunction(tool, policy)));
         }
 
         return functions;
@@ -42,6 +36,9 @@ public static class HonuaMcpAIFunctionExtensions
             var page = await client.ListToolsAsync(cursor.Value, token).ConfigureAwait(false);
             return new(page, page.Tools.Count, PageToken.Following(page.NextCursor));
         }
+
+        static HonuaMcpException IncompleteToolList(string message) => new(
+            $"The server's tools/list cannot be read to its end. No partial tool list is returned. {message}", HonuaHttpFailure.InvalidResponse());
     }
 
     /// <summary>Adapts one MCP server tool into an <see cref="AIFunction"/> guarded by a safety policy that is read-only by default.</summary>

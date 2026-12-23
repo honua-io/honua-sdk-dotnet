@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.Processes.Models;
 using Honua.Sdk.Testing;
@@ -81,7 +82,7 @@ public sealed class ReplicaPageExtensionsTests
         });
 
         var count = 0;
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(async () =>
         {
             await foreach (var _ in client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest
             {
@@ -93,6 +94,7 @@ public sealed class ReplicaPageExtensionsTests
             }
         });
 
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
         Assert.Equal(2, count);
     }
 

@@ -29,7 +29,7 @@ internal static class AdminCatalogWalker
             var page = await readPage(request.Value, token).ConfigureAwait(false);
             if (page.Items.Count > 0 && page.Page < request.Value)
             {
-                throw new InvalidOperationException(
+                throw HonuaResponseReader.Default.Invalid(
                     $"Admin catalog pagination did not advance (requested page {request.Value}, server reported page {page.Page}).");
             }
 

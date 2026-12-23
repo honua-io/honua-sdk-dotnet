@@ -144,7 +144,7 @@ public sealed partial class HonuaGrpcClient
         var parent = BuildAttachmentParent(request.Source, request.ObjectId);
         var items = new List<FeatureAttachmentInfo>();
         await foreach (var page in LinkPager.ReadPagesAsync<Models.ListAttachmentsResponse, PageToken>(
-            new PageToken(string.Empty), ReadPageAsync, maxPages: null, cancellationToken).ConfigureAwait(false))
+            new PageToken(string.Empty), ReadPageAsync, maxPages: null, HonuaGrpcFailures.IncompletePages, cancellationToken).ConfigureAwait(false))
         {
             items.AddRange(page.Attachments.Select(attachment => ToFeatureAttachmentInfo(request.Source, request.ObjectId, attachment)));
         }

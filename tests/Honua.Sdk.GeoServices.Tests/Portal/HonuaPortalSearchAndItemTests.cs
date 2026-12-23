@@ -70,7 +70,7 @@ public sealed class HonuaPortalSearchAndItemTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.SearchAsync(new PortalSearchRequest { Start = 0 }));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.SearchAsync(new PortalSearchRequest { Num = 0 }));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var page in client.SearchPagesAsync(new PortalSearchRequest { Num = 1 }))
             {

@@ -7,10 +7,20 @@ namespace Honua.Sdk.Abstractions.Http;
 
 internal static class LinkPager
 {
+    public static IAsyncEnumerable<TPage> ReadPagesAsync<TPage, TRequest>(
+        TRequest firstRequest,
+        Func<TRequest, CancellationToken, Task<LinkedPage<TPage, TRequest>>> readPage,
+        int? maxPages,
+        CancellationToken cancellationToken = default)
+        where TRequest : class
+        => ReadPagesAsync(
+            firstRequest, readPage, maxPages, static message => HonuaResponseReader.Default.Invalid(message), cancellationToken);
+
     public static async IAsyncEnumerable<TPage> ReadPagesAsync<TPage, TRequest>(
         TRequest firstRequest,
         Func<TRequest, CancellationToken, Task<LinkedPage<TPage, TRequest>>> readPage,
         int? maxPages,
+        Func<string, HonuaException> createIncompleteFailure,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
         where TRequest : class
     {
@@ -25,7 +35,7 @@ internal static class LinkPager
             rowsRead += page.RowCount;
             if (page.ServedBy is { } servedBy && !servedBy.Equals(request) && !requested.Add(servedBy))
             {
-                throw AlreadyRead($"Page {pageNumber} was redirected");
+                throw createIncompleteFailure(AlreadyRead($"Page {pageNumber} was redirected"));
             }
 
             yield return page.Page;
@@ -44,18 +54,17 @@ internal static class LinkPager
                     yield break;
                 }
 
-                throw isUnexpectedlyEmpty
-                    ? HonuaResponseReader.Default.Invalid(
-                        $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete.")
-                    : AlreadyRead($"Page {pageNumber} points");
+                throw createIncompleteFailure(isUnexpectedlyEmpty
+                    ? $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete."
+                    : AlreadyRead($"Page {pageNumber} points"));
             }
 
             request = next;
         }
     }
 
-    private static HonuaHttpException AlreadyRead(string linkedFrom)
-        => HonuaResponseReader.Default.Invalid($"{linkedFrom} to a page that was already read. The result is incomplete.");
+    private static string AlreadyRead(string linkedFrom)
+        => $"{linkedFrom} to a page that was already read. The result is incomplete.";
 }
 
 internal sealed record LinkedPage<TPage, TRequest>(TPage Page, int RowCount, Func<TRequest>? CreateNextRequest)

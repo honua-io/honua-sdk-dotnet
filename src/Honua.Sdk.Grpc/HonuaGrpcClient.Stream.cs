@@ -55,14 +55,14 @@ public sealed partial class HonuaGrpcClient
     private IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(FeatureQueryRequest request, CancellationToken cancellationToken)
     {
         var seenIds = new HashSet<long>();
-        return LinkPager.ReadPagesAsync<FeatureQueryResult, FeatureQueryRequest>(request, ReadPageAsync, maxPages: null, cancellationToken);
+        return LinkPager.ReadPagesAsync<FeatureQueryResult, FeatureQueryRequest>(request, ReadPageAsync, maxPages: null, HonuaGrpcFailures.IncompletePages, cancellationToken);
 
         async Task<LinkedPage<FeatureQueryResult, FeatureQueryRequest>> ReadPageAsync(FeatureQueryRequest pageRequest, CancellationToken token)
         {
             var page = await QueryAsync(pageRequest, token).ConfigureAwait(false);
             if (page.ObjectIds.Any(id => !seenIds.Add(id)))
             {
-                throw new InvalidOperationException("gRPC returned a repeated object ID.");
+                throw HonuaGrpcFailures.IncompletePages("The server returned an object ID twice. The result is incomplete.");
             }
 
             return new(page, page.ObjectIds.Count, page.HasMoreResults ? NextPage : null);

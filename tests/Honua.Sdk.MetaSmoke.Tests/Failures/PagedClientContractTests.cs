@@ -55,7 +55,7 @@ public sealed class PagedClientContractTests
     }
 
     private static void AssertIncompleteRead(Exception? failure)
-        => Assert.True(failure is InvalidOperationException or HonuaException, $"Expected an incomplete read to throw, but got: {failure}");
+        => Assert.Equal(HonuaFailureKind.InvalidResponse, Assert.IsAssignableFrom<HonuaException>(failure).FailureKind);
 
     private static async Task<IReadOnlyList<int>> ReadRowsAsync(string clientName, Func<int, ScriptedPage> server)
     {

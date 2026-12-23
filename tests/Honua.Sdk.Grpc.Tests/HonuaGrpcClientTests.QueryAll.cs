@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Moq;
 using Proto = Geospatial.V1;
@@ -58,8 +59,10 @@ public partial class HonuaGrpcClientTests
 
         var source = CreateUnarySource(_ => response);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(
             () => source.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true }));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
     }
 
     [Theory]
@@ -76,8 +79,10 @@ public partial class HonuaGrpcClientTests
             return response;
         });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(
             () => source.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true }));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
     }
 
     private static HonuaSource CreateUnarySource(Func<Proto.QueryFeaturesRequest, Proto.QueryFeaturesResponse> respond)

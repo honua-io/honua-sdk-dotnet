@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Google.Protobuf;
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Grpc.Conversion;
 using Honua.Sdk.Grpc.Models;
@@ -528,8 +529,10 @@ public class GrpcV1RpcsTests
             .Returns(() => CreateUnary(new Proto.ListAttachmentsResponse { NextPageToken = ++calls < mostCalls ? "again" : string.Empty }));
         IHonuaFeatureAttachmentClient client = new HonuaGrpcClient(transport.Object);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListAttachmentsAsync(
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.ListAttachmentsAsync(
             new FeatureAttachmentListRequest { Source = new FeatureSource { ServiceId = "parks", LayerId = 0 }, ObjectId = 10 }));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
     }
 
     [Fact]
