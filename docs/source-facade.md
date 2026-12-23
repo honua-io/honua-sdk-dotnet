@@ -63,11 +63,13 @@ clauses. Adapters map only the facets their backing protocol supports. Unsupport
 facets fail with `NotSupportedException` instead of being ignored.
 
 Every result names its coordinates' reference system in `FeatureQueryResult.Crs`,
-as the server stated it: `EPSG:3857` when longitude or easting comes first, or the
-server's own URI when it does not. GeoJSON that names no system is `EPSG:4326`, as
-its standard requires. `Crs` is null when the server did not say. The SDK never
-converts geometry and never repeats the requested system as if it were the answer,
-so compare `Crs` with `OutputCrs` when the difference matters.
+as the server stated it, for example `EPSG:3857`. A shared OGC API Features query puts
+longitude or easting first, whatever order the server sent. The protocol's own item
+methods return the rows as sent, and `Crs` is the server's URI when latitude or northing
+comes first. GeoJSON that names no system is `EPSG:4326`, as its standard requires. `Crs`
+is null when the server did not say. The SDK never converts geometry to another system
+and never repeats the requested system as if it were the answer, so compare `Crs` with
+`OutputCrs` when the difference matters.
 
 The OData client is not a source, but `ODataEntityPage.Crs` states the same. OData
 cannot convert geometry, so a read with `ODataQueryOptions.OutputCrs` throws

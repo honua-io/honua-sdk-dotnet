@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Models;
 
@@ -95,7 +96,7 @@ public sealed partial class HonuaOgcFeaturesClient
                 ? null
                 : [request.Bbox.MinX, request.Bbox.MinY, request.Bbox.MaxX, request.Bbox.MaxY],
             BboxCrs = CrsRequestText.ToLongitudeFirstOgcUri(request.Bbox?.Crs),
-            Crs = CrsRequestText.ToLongitudeFirstOgcUri(request.OutputCrs),
+            Crs = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs),
             Filter = request.Filter,
             FilterLang = !string.IsNullOrWhiteSpace(request.Filter) &&
                 request.FilterLanguage == FeatureFilterLanguage.Cql2Text
@@ -186,7 +187,13 @@ public sealed partial class HonuaOgcFeaturesClient
 
     private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response, FeatureQueryRequest request)
     {
-        var features = response.Features?.Select(feature => ToFeatureRecord(feature, request)).ToList() ?? [];
+        var isNorthFirst = IsNorthFirst(response.Crs);
+        var features = response.Features?.Select(feature => ToFeatureRecord(feature, request, isNorthFirst)).ToList() ?? [];
+        if (response.Crs is null && IsNorthFirst(CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs)) && features.Exists(static row => row.Geometry is not null))
+        {
+            throw HonuaResponseReader.Default.Invalid(
+                $"The server did not say whether it returned the geometry in the requested '{request.OutputCrs}', so its axis order is not known.");
+        }
 
         return new FeatureQueryResult
         {
@@ -194,21 +201,24 @@ public sealed partial class HonuaOgcFeaturesClient
             Features = features,
             NumberMatched = response.NumberMatched,
             NumberReturned = response.NumberReturned ?? features.Count,
-            Crs = response.Crs,
+            Crs = isNorthFirst ? CrsRequestText.Read(response.Crs)?.CrsText : response.Crs,
             HasMoreResults = response.Links?.Any(link =>
                 string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase)) ?? false,
         };
     }
 
-    private static FeatureRecord ToFeatureRecord(OgcFeature feature, FeatureQueryRequest request)
+    private static bool IsNorthFirst(string? crs) => CrsName.TryParse(crs, out var name) && name.IsNorthFirst;
+
+    private static FeatureRecord ToFeatureRecord(OgcFeature feature, FeatureQueryRequest request, bool isNorthFirst)
     {
+        var geometry = request.IncludeGeometry is false ? null : feature.Geometry;
         return new FeatureRecord
         {
             Id = feature.Id.HasValue ? JsonElementToString(feature.Id.Value) : null,
             Attributes = feature.Properties?.ToDictionary(
                 kvp => kvp.Key,
                 kvp => kvp.Value.Clone()) ?? new Dictionary<string, JsonElement>(),
-            Geometry = request.IncludeGeometry is false ? null : feature.Geometry?.Clone(),
+            Geometry = isNorthFirst && geometry is { } shape ? GeoJsonAxisOrder.WithSwappedAxes(shape) : geometry?.Clone(),
         };
     }
 

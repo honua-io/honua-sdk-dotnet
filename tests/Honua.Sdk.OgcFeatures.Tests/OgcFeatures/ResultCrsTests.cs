@@ -13,7 +13,6 @@ public sealed class ResultCrsTests
     [Theory]
     [InlineData("<http://www.opengis.net/def/crs/EPSG/0/3857>", "EPSG:3857", "EPSG:3857")]
     [InlineData("<http://www.opengis.net/def/crs/OGC/1.3/CRS84>", "EPSG:3857", "EPSG:4326")]
-    [InlineData("<http://www.opengis.net/def/crs/EPSG/0/4326>", null, "http://www.opengis.net/def/crs/EPSG/0/4326")]
     [InlineData("<https://example.test/crs/site>", null, "https://example.test/crs/site")]
     [InlineData(null, null, "EPSG:4326")]
     [InlineData(null, "EPSG:4326", "EPSG:4326")]
@@ -30,6 +29,17 @@ public sealed class ResultCrsTests
         Assert.Equal(stated, (await client.QueryPagesAsync(request).SingleAsync()).Crs);
         Assert.Equal(stated, (await client.GetItemsAsync("parks", items)).Crs);
         Assert.Equal(stated, (await client.GetItemsPagesAsync("parks", items).SingleAsync()).Crs);
+    }
+
+    [Fact]
+    public async Task LatitudeFirstReply_IsNamedByItsAxisOrder()
+    {
+        using var handler = new MockHttpHandler(_ => Task.FromResult(Reply("<http://www.opengis.net/def/crs/EPSG/0/4326>")));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+        var client = new HonuaOgcFeaturesClient(http);
+
+        Assert.Equal("EPSG:4326", (await client.QueryAsync(new FeatureQueryRequest { Source = new FeatureSource { CollectionId = "parks" } })).Crs);
+        Assert.Equal("http://www.opengis.net/def/crs/EPSG/0/4326", (await client.GetItemsAsync("parks")).Crs);
     }
 
     private static HttpResponseMessage Reply(string? contentCrs)

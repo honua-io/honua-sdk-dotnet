@@ -41,7 +41,6 @@ public sealed class CrsSpellingTableTests
         => Assert.ThrowsAsync<NotSupportedException>(() => SendAsync(request, "EPSG:4326+5773"));
 
     [Theory]
-    [InlineData("OGC API Features query output CRS")]
     [InlineData("OGC API Features query box CRS")]
     [InlineData("OGC API Features items box CRS")]
     public Task NorthingFirstCrs_IsRefusedWhereTheCoordinatesPutEastingFirst(string request)
