@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.AI.Internal;
 using Honua.Sdk.AI.Models;
 using Honua.Sdk.AI.Safety;
@@ -12,8 +13,6 @@ namespace Honua.Sdk.AI.Mcp;
 /// <summary>Bridges remote MCP tools discovered via <see cref="IHonuaMcpClient"/> into <c>Microsoft.Extensions.AI</c> <see cref="AIFunction"/> instances.</summary>
 public static class HonuaMcpAIFunctionExtensions
 {
-    private const int MaxToolListPages = 10_000;
-
     /// <summary>Lists every MCP server tool as an <see cref="AIFunction"/> guarded by a safety policy that is read-only by default, or throws when the list has no end.</summary>
     public static async Task<IReadOnlyList<AIFunction>> AsAIFunctionsAsync(
         this IHonuaMcpClient client,
@@ -23,24 +22,26 @@ public static class HonuaMcpAIFunctionExtensions
         ArgumentNullException.ThrowIfNull(client);
 
         var functions = new List<AIFunction>();
-        var readCursors = new HashSet<string>(StringComparer.Ordinal);
-        string? cursor = null;
-        var readPages = 0;
-        do
+        try
         {
-            var listed = await client.ListToolsAsync(cursor, cancellationToken).ConfigureAwait(false);
-            functions.AddRange(listed.Tools.Select(tool => client.ToAIFunction(tool, policy)));
-            readPages++;
-            cursor = string.IsNullOrWhiteSpace(listed.NextCursor) ? null : listed.NextCursor;
-            if (cursor is not null && (!readCursors.Add(cursor) || readPages >= MaxToolListPages))
+            await foreach (var page in LinkPager.ReadPagesAsync<McpListToolsResult, PageToken>(
+                new PageToken(Value: null), ReadPageAsync, maxPages: null, cancellationToken).ConfigureAwait(false))
             {
-                throw new HonuaMcpException(
-                    $"The server's tools/list has no end: after {readPages} pages it still names another page. No partial tool list is returned.");
+                functions.AddRange(page.Tools.Select(tool => client.ToAIFunction(tool, policy)));
             }
         }
-        while (cursor is not null);
+        catch (InvalidOperationException incomplete)
+        {
+            throw new HonuaMcpException($"The server's tools/list cannot be read to its end. No partial tool list is returned. {incomplete.Message}", incomplete);
+        }
 
         return functions;
+
+        async Task<LinkedPage<McpListToolsResult, PageToken>> ReadPageAsync(PageToken cursor, CancellationToken token)
+        {
+            var page = await client.ListToolsAsync(cursor.Value, token).ConfigureAwait(false);
+            return new(page, page.Tools.Count, PageToken.Following(page.NextCursor));
+        }
     }
 
     /// <summary>Adapts one MCP server tool into an <see cref="AIFunction"/> guarded by a safety policy that is read-only by default.</summary>

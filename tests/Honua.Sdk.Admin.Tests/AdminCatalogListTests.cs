@@ -165,14 +165,13 @@ public sealed class AdminCatalogListTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public Task ListServicesAsync_PagesEndBeforeTheTotal_Throws(int returned)
-        => ExpectedFailure.WaitingOnAsync("#806", "No exception was thrown", async () =>
-        {
-            var calls = 0;
-            var client = TestHelpers.CreateClient(_ => Task.FromResult(ServicePage(++calls == 1 ? returned : 0, total: 50)));
+    public async Task ListServicesAsync_PagesEndBeforeTheTotal_Throws(int returned)
+    {
+        var calls = 0;
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(ServicePage(++calls == 1 ? returned : 0, total: 50)));
 
-            await Assert.ThrowsAnyAsync<Exception>(() => client.ListServicesAsync());
-        });
+        await Assert.ThrowsAnyAsync<Exception>(() => client.ListServicesAsync());
+    }
 
     private static HttpResponseMessage ServicePage(int count, int total)
         => TestHelpers.CreateJsonResponse(new
@@ -248,24 +247,5 @@ public sealed class AdminCatalogListTests
 
         Assert.Equal(1, calls);
         Assert.Contains("did not advance", ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task AdminCatalogWalker_ThrowsWhenMaxPageLimitExceeded()
-    {
-        var calls = 0;
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            AdminCatalogWalker.ReadAllAsync(
-                (page, _) =>
-                {
-                    calls++;
-                    return Task.FromResult(new AdminCatalogWalker.Slice<int>([page], page, PageSize: 1, Total: 100));
-                },
-                CancellationToken.None,
-                maxPages: 3));
-
-        Assert.Equal(3, calls);
-        Assert.Contains("safety limit", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 }

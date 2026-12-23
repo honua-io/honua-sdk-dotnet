@@ -670,20 +670,19 @@ public sealed class HonuaStacClientTests
     }
 
     [Fact]
-    public Task SearchPagesAsync_NextLinkRepeats_Throws()
-        => ExpectedFailure.WaitingOnAsync("#806", "No exception was thrown", async () =>
-        {
-            var client = TestHelpers.CreateStacClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
-                {
-                    "type": "FeatureCollection",
-                    "features": [{ "type": "Feature", "id": "scene-001" }],
-                    "links": [{ "href": "https://honua.example.test/stac/search?limit=1&offset=1", "rel": "next" }]
-                }
-                """)));
+    public async Task SearchPagesAsync_NextLinkRepeats_Throws()
+    {
+        var client = TestHelpers.CreateStacClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
+            {
+                "type": "FeatureCollection",
+                "features": [{ "type": "Feature", "id": "scene-001" }],
+                "links": [{ "href": "https://honua.example.test/stac/search?limit=1&offset=1", "rel": "next" }]
+            }
+            """)));
 
-            await Assert.ThrowsAnyAsync<Exception>(async () =>
-                await client.SearchPagesAsync(new StacSearchQuery { Limit = 1 }).Take(10).CountAsync());
-        });
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+            await client.SearchPagesAsync(new StacSearchQuery { Limit = 1 }).Take(10).CountAsync());
+    }
 
     [Fact]
     public async Task SearchPagesAsync_RejectsCrossOriginNextLink()
@@ -830,22 +829,21 @@ public sealed class HonuaStacClientTests
     }
 
     [Fact]
-    public Task PostSearchPagesAsync_NextPostBodyRepeats_Throws()
-        => ExpectedFailure.WaitingOnAsync("#806", "No exception was thrown", async () =>
-        {
-            var client = TestHelpers.CreateStacClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
-                {
-                    "type": "FeatureCollection",
-                    "features": [{ "type": "Feature", "id": "scene-001" }],
-                    "links": [
-                        { "href": "https://honua.example.test/stac/search", "rel": "next", "method": "POST", "body": { "token": "stuck-token" } }
-                    ]
-                }
-                """)));
+    public async Task PostSearchPagesAsync_NextPostBodyRepeats_Throws()
+    {
+        var client = TestHelpers.CreateStacClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
+            {
+                "type": "FeatureCollection",
+                "features": [{ "type": "Feature", "id": "scene-001" }],
+                "links": [
+                    { "href": "https://honua.example.test/stac/search", "rel": "next", "method": "POST", "body": { "token": "stuck-token" } }
+                ]
+            }
+            """)));
 
-            await Assert.ThrowsAnyAsync<Exception>(async () =>
-                await client.PostSearchPagesAsync(new StacSearchRequest { Limit = 1 }).Take(10).CountAsync());
-        });
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+            await client.PostSearchPagesAsync(new StacSearchRequest { Limit = 1 }).Take(10).CountAsync());
+    }
 
     [Fact]
     public async Task PostSearchPagesAsync_DoesNotForwardRestrictedNextLinkHeaders()

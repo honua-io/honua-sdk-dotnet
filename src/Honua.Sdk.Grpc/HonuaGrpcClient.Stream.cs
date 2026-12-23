@@ -4,6 +4,7 @@
 using System.Runtime.CompilerServices;
 using Grpc.Core;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.Grpc.Conversion;
 using Proto = Geospatial.V1;
@@ -51,31 +52,22 @@ public sealed partial class HonuaGrpcClient
         return BuildGrpcQuery(request) with { Limit = isCountedHere ? null : request.Limit + 1 };
     }
 
-    private async IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(
-        FeatureQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    private IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(FeatureQueryRequest request, CancellationToken cancellationToken)
     {
         var seenIds = new HashSet<long>();
-        while (true)
+        return LinkPager.ReadPagesAsync<FeatureQueryResult, FeatureQueryRequest>(request, ReadPageAsync, maxPages: null, cancellationToken);
+
+        async Task<LinkedPage<FeatureQueryResult, FeatureQueryRequest>> ReadPageAsync(FeatureQueryRequest pageRequest, CancellationToken token)
         {
-            var page = await QueryAsync(request, cancellationToken).ConfigureAwait(false);
+            var page = await QueryAsync(pageRequest, token).ConfigureAwait(false);
             if (page.ObjectIds.Any(id => !seenIds.Add(id)))
             {
                 throw new InvalidOperationException("gRPC returned a repeated object ID.");
             }
 
-            yield return page;
-            if (!page.HasMoreResults)
-            {
-                yield break;
-            }
+            return new(page, page.ObjectIds.Count, page.HasMoreResults ? NextPage : null);
 
-            if (page.ObjectIds.Count == 0)
-            {
-                throw new InvalidOperationException("gRPC indicated more results without returning any object IDs.");
-            }
-
-            request = request with { Offset = checked((request.Offset ?? 0) + page.ObjectIds.Count) };
+            FeatureQueryRequest NextPage() => pageRequest with { Offset = checked((pageRequest.Offset ?? 0) + page.ObjectIds.Count) };
         }
     }
 

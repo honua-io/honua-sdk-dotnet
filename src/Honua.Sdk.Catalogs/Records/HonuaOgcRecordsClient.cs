@@ -18,12 +18,6 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
 {
     private const string BasePath = "/ogc/records";
 
-    /// <summary>
-    /// Safety cap on the number of pages auto-pagination will fetch before throwing,
-    /// guarding against servers that emit self-referential or cyclic next-links.
-    /// </summary>
-    private const int MaxAutoPages = 100;
-
     private readonly HonuaRestTransport _rest;
 
     /// <summary>
@@ -100,58 +94,42 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
     }
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<OgcRecordCollection> GetRecordsPagesAsync(
+    public IAsyncEnumerable<OgcRecordCollection> GetRecordsPagesAsync(
         string collectionId,
         OgcRecordsQuery? query = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
+        return ReadPagesAsync(new Uri(RecordsPath(collectionId, query), UriKind.Relative), cancellationToken);
+    }
 
-        var firstPage = new Uri(RecordsPath(collectionId, query), UriKind.Relative);
-        var (page, address) = await ReadPageAsync(firstPage, cancellationToken).ConfigureAwait(false);
-        yield return page;
-
-        var visitedPages = new HashSet<Uri>();
-        var pageCount = 0;
-        while (pageCount < MaxAutoPages)
+    private async IAsyncEnumerable<OgcRecordCollection> ReadPagesAsync(
+        Uri firstPage, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var pages = LinkPager.ReadPagesAsync<OgcRecordCollection, Uri>(
+            firstPage, ReadLinkedPageAsync, maxPages: null, cancellationToken);
+        var isFirst = true;
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            var nextLink = page.Links?.FirstOrDefault(static link =>
-                string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase));
-
-            if (nextLink is null || string.IsNullOrWhiteSpace(nextLink.Href))
-            {
-                yield break;
-            }
-
-            var nextPage = _rest.FollowLink(address, nextLink.Href);
-
-            // A next-link that points back to a page already fetched (or to itself) would
-            // loop forever. Track visited pages and stop on a repeat.
-            if (!visitedPages.Add(nextPage))
-            {
-                yield break;
-            }
-
-            (page, address) = await ReadPageAsync(nextPage, cancellationToken).ConfigureAwait(false);
-
-            pageCount++;
-
-            // Do NOT terminate just because this page returned zero records: an OGC API
-            // Records server may emit an empty intermediate page that still advertises a
-            // rel=next link, and stopping here would silently drop the remaining records.
-            // Continuation is governed solely by the next link (its absence ends paging at the
-            // top of the loop), the visited-page set, and the MaxAutoPages guard. This matches
-            // the OGC Features client, which evaluates the continuation signal before its
-            // empty-page check.
-            if (page.Records is not (null or { Count: 0 }))
+            if (isFirst || page.Records is { Count: > 0 })
             {
                 yield return page;
             }
+
+            isFirst = false;
         }
 
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use manual paging with GetRecordsAsync for larger result sets.");
+        async Task<LinkedPage<OgcRecordCollection, Uri>> ReadLinkedPageAsync(Uri request, CancellationToken token)
+        {
+            var (page, address) = await ReadPageAsync(request, token).ConfigureAwait(false);
+            var nextLink = page.Links?.FirstOrDefault(static link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase))?.Href;
+            return new(page, page.Records?.Count ?? 0, string.IsNullOrWhiteSpace(nextLink) ? null : () => _rest.FollowLink(address, nextLink))
+            {
+                MayBeEmpty = true,
+                ExpectedRows = page.NumberMatched,
+                ServedBy = address,
+            };
+        }
     }
 
     /// <inheritdoc />

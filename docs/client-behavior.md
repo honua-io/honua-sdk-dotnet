@@ -187,11 +187,13 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 |--------|---------------------|
 | WFS | `GetFeaturesAsyncEnumerable` advances `STARTINDEX`; shared queries advance `FeatureQueryRequest.Offset`. Paging stops when `numberMatched` is reached or, when the total is unknown, at the first empty page. |
 | GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` while the server reports `exceededTransferLimit`, and throws when a source repeats object IDs. |
-| GeoServices Portal facade | `SearchPagesAsync` advances `start` using the server's 1-based `nextStart` until `-1`, guarding against non-advancing offsets and enforcing a 100-page safety limit. |
+| GeoServices Portal facade | `SearchPagesAsync` advances `start` to the server's 1-based `nextStart` until it is `-1`. It throws when the server names a page that was already read before every match was returned. |
 | GeoServices FeatureServer, Arrow | `QueryArrowBatchesAsync` advances `resultOffset` until a page is empty, because an Arrow page does not report whether more rows match. It throws when a page with every field, or a page of distinct rows, repeats. |
 | OData | `QueryPagesAsync` follows same-origin `@odata.nextLink` links and throws when a link repeats. When `Top` or `MaxAutoPages` ends the read while rows remain, the last page reports `HasMoreResults`. |
 | OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and throws when a resolved URI repeats. |
-| STAC | `GetItemsPagesAsync` and `SearchPagesAsync` follow same-origin `rel=next` links. Cross-origin next links are rejected. GET search supports numeric `offset` and opaque `next` tokens. |
+| STAC, OGC API Records | The page methods follow same-origin `rel=next` links and reject cross-origin links. There is no page limit. An empty page in the middle is skipped, and a link that repeats throws unless every match was returned. STAC GET search supports numeric `offset` and opaque `next` tokens. |
+| Admin catalog lists | `ListServicesAsync` and `ListLayersAsync` read pages until the reported total. They throw when the pages end early or do not advance. |
+| Admin alert streams, gRPC attachments, MCP tool list | Each follows the server's cursor and throws when a cursor repeats. The MCP tool list also throws when a page is empty but names another page. |
 | gRPC | `QueryPagesAsync` streams features until `IsLastPage` and throws a retryable `HonuaGrpcException` when the stream closes before it. Count, extent and ID queries use unary calls. ID pages advance by the number of IDs returned and reject duplicates. |
 | OGC API Processes | `ListJobsAsync` accepts an optional server-side `limit`. The client does not auto-page jobs because the current OGC Processes job list contract does not expose a shared continuation token. |
 

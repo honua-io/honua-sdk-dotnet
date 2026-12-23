@@ -26,7 +26,7 @@ public sealed partial class HonuaCatalogClient
             $"{ApiPrefix}/services/{AdminCatalogQuery.ForServices(new ServiceListQuery { Page = pageNumber, NameQuery = nameQuery })}",
             HonuaAdminJsonContext.Default.ApiResponseServiceListPage,
             cancellationToken).ConfigureAwait(false) ?? new ServiceListPage();
-        return new AdminCatalogWalker.Slice<ServiceSummary>(page.Items, page.Page, page.PageSize, page.Total);
+        return new AdminCatalogWalker.Slice<ServiceSummary>(page.Items, page.Page, page.Total);
     }
 
     private async Task<CatalogServiceLoadResult> LoadServicesAsync(

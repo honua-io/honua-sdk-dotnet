@@ -519,6 +519,20 @@ public class GrpcV1RpcsTests
     }
 
     [Fact]
+    public async Task SharedAttachmentClient_PageTokenRepeats_Throws()
+    {
+        const int mostCalls = 10;
+        var calls = 0;
+        var transport = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        transport.Setup(c => c.ListAttachmentsAsync(It.IsAny<Proto.ListAttachmentsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(() => CreateUnary(new Proto.ListAttachmentsResponse { NextPageToken = ++calls < mostCalls ? "again" : string.Empty }));
+        IHonuaFeatureAttachmentClient client = new HonuaGrpcClient(transport.Object);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListAttachmentsAsync(
+            new FeatureAttachmentListRequest { Source = new FeatureSource { ServiceId = "parks", LayerId = 0 }, ObjectId = 10 }));
+    }
+
+    [Fact]
     public async Task SharedAttachmentClient_ListAddUpdateDelete_DelegatesToNativeRpcs()
     {
         var listCalls = 0;

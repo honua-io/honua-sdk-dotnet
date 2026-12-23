@@ -159,7 +159,7 @@ public sealed class HonuaMcpToolSafetyTests
         var error = await Assert.ThrowsAsync<HonuaMcpException>(() => client.Object.AsAIFunctionsAsync());
 
         Assert.Contains("tools/list", error.Message, StringComparison.Ordinal);
-        Assert.Contains(repeatsTheCursor ? "after 2 pages" : "after 10000 pages", error.Message, StringComparison.Ordinal);
+        Assert.Contains("incomplete", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

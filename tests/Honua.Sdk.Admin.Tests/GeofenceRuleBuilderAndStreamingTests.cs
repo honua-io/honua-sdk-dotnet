@@ -100,15 +100,14 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
     }
 
     [Fact]
-    public Task StreamAlertRuleEventsAsync_CursorRepeats_Throws()
-        => ExpectedFailure.WaitingOnAsync("#806", "No exception was thrown", async () =>
-        {
-            IHonuaAdminAlertsClient client = TestHelpers.CreateClient(_ => Task.FromResult(CreateJsonResponse(
-                """{"success":true,"data":{"ruleId":44,"items":[],"nextCursor":"cur-1"}}""")));
+    public async Task StreamAlertRuleEventsAsync_CursorRepeats_Throws()
+    {
+        IHonuaAdminAlertsClient client = TestHelpers.CreateClient(_ => Task.FromResult(CreateJsonResponse(
+            """{"success":true,"data":{"ruleId":44,"items":[],"nextCursor":"cur-1"}}""")));
 
-            await Assert.ThrowsAnyAsync<Exception>(async () =>
-                await client.StreamAlertRuleEventsAsync(new AlertRuleEventStreamRequest { RuleId = 44, PageSize = 1 }).Take(10).CountAsync());
-        });
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+            await client.StreamAlertRuleEventsAsync(new AlertRuleEventStreamRequest { RuleId = 44, PageSize = 1 }).Take(10).CountAsync());
+    }
 
     [Fact]
     public async Task StreamObservabilityAlertsAsync_FollowsCursorAcrossPages()

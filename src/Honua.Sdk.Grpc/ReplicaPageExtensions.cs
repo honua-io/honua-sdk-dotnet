@@ -1,8 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Runtime.CompilerServices;
 using Grpc.Core;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.Processes.Models;
@@ -36,47 +36,21 @@ public static class ReplicaPageExtensions
         var maxPages = request.MaxPages ?? DefaultMaxPages;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxPages, 0, nameof(request));
 
-        return DownloadReplicaPagesCoreAsync(client, request, cancellationToken);
-    }
+        var pagesRead = 0;
+        return LinkPager.ReadPagesAsync<DownloadReplicaPageResponse, PageToken>(
+            new PageToken(request.PageToken), ReadPageAsync, maxPages: null, cancellationToken);
 
-    private static async IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesCoreAsync(
-        IFeatureReplicaPageClient client,
-        DownloadReplicaPageRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var maxPages = request.MaxPages ?? DefaultMaxPages;
-        var seenTokens = new HashSet<string>(StringComparer.Ordinal);
-        if (!string.IsNullOrEmpty(request.PageToken))
+        async Task<LinkedPage<DownloadReplicaPageResponse, PageToken>> ReadPageAsync(PageToken pageToken, CancellationToken token)
         {
-            seenTokens.Add(request.PageToken);
-        }
-
-        var current = request;
-        var pageCount = 0;
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var page = await client.DownloadReplicaPageAsync(current, cancellationToken).ConfigureAwait(false);
-            pageCount++;
-            yield return page;
-
-            if (string.IsNullOrEmpty(page.NextPageToken))
-            {
-                yield break;
-            }
-
-            if (seenTokens.Contains(page.NextPageToken))
-            {
-                throw new InvalidOperationException($"Replica page pagination repeated page token '{page.NextPageToken}'.");
-            }
-
-            if (pageCount >= maxPages)
+            if (pagesRead >= maxPages)
             {
                 throw new InvalidOperationException($"Replica page pagination exceeded the maximum page limit of {maxPages}.");
             }
 
-            seenTokens.Add(page.NextPageToken);
-            current = CreateNextPageRequest(request, page.NextPageToken);
+            var pageRequest = pagesRead == 0 ? request : CreateNextPageRequest(request, pageToken.Value!);
+            var page = await client.DownloadReplicaPageAsync(pageRequest, token).ConfigureAwait(false);
+            pagesRead++;
+            return new(page, page.Upserts.Count, PageToken.Following(page.NextPageToken)) { MayBeEmpty = true };
         }
     }
 
