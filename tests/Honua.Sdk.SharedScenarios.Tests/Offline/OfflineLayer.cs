@@ -1,7 +1,7 @@
 using Honua.Sdk.Offline;
 using Honua.Sdk.Offline.Abstractions;
+using Honua.Sdk.SharedScenarios.Tests.Live;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
-using Honua.Sdk.SharedScenarios.Tests.Suite;
 
 namespace Honua.Sdk.SharedScenarios.Tests.Offline;
 
@@ -18,9 +18,13 @@ internal sealed record OfflineSettings
 }
 
 /// <summary>One layer that is available offline, with its local rows and its queue of edits.</summary>
-internal sealed class OfflineLayer(ClientSet clients, int layer, OfflineSettings settings)
+internal sealed class OfflineLayer(ClientSet clients, PublishedLayer layer, OfflineSettings settings)
 {
     private const string Package = "conformance";
+    private static readonly string[] Protocols =
+    [
+        FeatureProtocolIds.Grpc, FeatureProtocolIds.GeoServicesFeatureService, FeatureProtocolIds.OgcFeatures, FeatureProtocolIds.Wfs
+    ];
 
     private readonly OfflinePackageManifest _manifest = new()
     {
@@ -29,18 +33,17 @@ internal sealed class OfflineLayer(ClientSet clients, int layer, OfflineSettings
         [
             new OfflineSourceDescriptor
             {
-                SourceId = layer.ToString(CultureInfo.InvariantCulture),
+                SourceId = layer.Name,
                 PageSize = settings.PageSize,
                 Source = new SourceDescriptor
                 {
-                    Id = layer.ToString(CultureInfo.InvariantCulture),
+                    Id = layer.Name,
                     Protocol = settings.EditTransport,
-                    Locator = new SourceLocator { ServiceId = ConformanceLayers.Service, LayerId = layer }
+                    Locator = layer.LocatorFor(settings.EditTransport)
                 }
             }
         ]
     };
-
 
     public LocalReplica Local { get; } = new();
 
@@ -116,10 +119,12 @@ internal sealed class OfflineLayer(ClientSet clients, int layer, OfflineSettings
             OperationKind = kind
         }), cancellationToken);
 
+    private IEnumerable<IHonuaFeatureEditClient> EditClients => Protocols.Select(clients.ClientFor).Cast<IHonuaFeatureEditClient>();
+
     private OfflineSyncEngine Engine(OfflineSyncEngineOptions options) => new(
-        [clients.FeatureServer, clients.Grpc],
+        Protocols.Select(clients.ClientFor).Cast<IHonuaFeatureQueryClient>(),
         settings.SendsIdempotencyKeys
-            ? [clients.FeatureServer, clients.Grpc]
-            : [new UnkeyedEditClient(clients.FeatureServer), new UnkeyedEditClient(clients.Grpc)],
+            ? EditClients
+            : EditClients.Select(client => new UnkeyedEditClient(client)),
         new OfflineSyncStores(Local, Queue, Local) { ConflictStore = Queue, Options = options });
 }

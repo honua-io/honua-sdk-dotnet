@@ -25,6 +25,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
 
 jobs:
+  live:
+    name: Live Reads, Writes and Offline Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET + NuGet
+        uses: ./.github/actions/setup-dotnet-and-nuget
+        with:
+          dotnet-version: "11.0.100"
+          github-actor: ${{ github.actor }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the live tests from source
+        run: |
+          dotnet build tests/Honua.Sdk.SharedScenarios.Tests/Honua.Sdk.SharedScenarios.Tests.csproj \
+            --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+
+      - name: Start the conformance environment
+        id: environment
+        uses: honua-io/honua-server/.github/actions/sdk-conformance@2b56669a969661d03dccab047530be37d4ee76a3
+
+      - name: Run the live tests
+        env:
+          SDK_CONFORMANCE_ENVIRONMENT: ${{ steps.environment.outputs.environment-path }}
+          SDK_CONFORMANCE_REQUIRED: "true"
+        run: |
+          dotnet test tests/Honua.Sdk.SharedScenarios.Tests/Honua.Sdk.SharedScenarios.Tests.csproj \
+            --configuration Release --no-build --filter "Category=Live" --logger "console;verbosity=normal"
+
   scenarios:
     name: Shared SDK Scenarios
     runs-on: ubuntu-latest
@@ -59,7 +92,7 @@ jobs:
           SDK_CONFORMANCE_ENVIRONMENT: ${{ steps.environment.outputs.environment-path }}
         run: |
           dotnet test tests/Honua.Sdk.SharedScenarios.Tests/Honua.Sdk.SharedScenarios.Tests.csproj \
-            --configuration Release --no-build --logger "console;verbosity=detailed"
+            --configuration Release --no-build --filter "Category!=Live" --logger "console;verbosity=detailed"
 
       - name: Verify the results
         if: ${{ always() }}

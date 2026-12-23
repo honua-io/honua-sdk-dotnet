@@ -119,6 +119,23 @@ dotnet test tests/Honua.Sdk.SharedScenarios.Tests --configuration Release
 
 Without `SDK_CONFORMANCE_ENVIRONMENT` the test is skipped.
 
+## Live read, write and sync tests
+
+The tests in the `Live` folder of the same project use the same environment and assert their result themselves. The
+`Live Reads, Writes and Offline Sync` job runs them on every pull request:
+
+- Reads: count, id list, every page and an offline pull of the 50,250-feature layer over gRPC, GeoServices REST, OGC
+  API Features and WFS, compared with the answer key of the suite.
+- Writes: each test imports and publishes its own layer, edits it over one protocol, reads it back over another and
+  deletes the layer. An edit that a protocol cannot do must raise `NotSupportedException`.
+- Offline sync: generated histories of edits and faults, run by the offline engine against the server.
+
+```bash
+dotnet test tests/Honua.Sdk.SharedScenarios.Tests --configuration Release --filter Category=Live
+```
+
+`SDK_CONFORMANCE_REQUIRED=true` makes them fail instead of skip when there is no environment.
+
 ## Bumping the pins
 
 - **Fixtures / schema:** update `conformance/FIXTURE_VERSION` and the

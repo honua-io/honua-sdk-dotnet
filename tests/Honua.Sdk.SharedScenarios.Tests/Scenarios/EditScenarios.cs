@@ -1,5 +1,6 @@
 using System.Text;
 using Honua.Sdk.Offline;
+using Honua.Sdk.SharedScenarios.Tests.Live;
 using Honua.Sdk.SharedScenarios.Tests.Offline;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
 using Honua.Sdk.SharedScenarios.Tests.Suite;
@@ -175,7 +176,7 @@ internal static class EditScenarios
     private static async Task<string> AddFromQueueAsync(ScenarioRun run, FeatureEditFeature edit, CancellationToken cancellationToken)
     {
         var isKeyed = run.Case.Text("key") == "supplied";
-        var offline = new OfflineLayer(run.Clients, Layer, new OfflineSettings
+        var offline = new OfflineLayer(run.Clients, PublishedLayer.Editable, new OfflineSettings
         {
             SendsIdempotencyKeys = isKeyed,
             Engine = new OfflineSyncEngineOptions { RetryDelay = TimeSpan.Zero, RequireIdempotentEdits = isKeyed }

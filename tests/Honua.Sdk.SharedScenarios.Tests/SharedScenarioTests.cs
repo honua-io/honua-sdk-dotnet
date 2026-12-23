@@ -11,7 +11,7 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
     private const string ResultsVariable = "SDK_CONFORMANCE_RESULTS";
     private static readonly TimeSpan LongestScenario = TimeSpan.FromMinutes(15);
 
-    [ConformanceEnvironmentFact]
+    [LiveFact]
     public async Task EveryScenario_IsRunAndRecorded()
     {
         using var environment = ConformanceEnvironment.Load(Variable(ConformanceEnvironment.PathVariable));
@@ -54,17 +54,4 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
     private static string Variable(string name)
         => Environment.GetEnvironmentVariable(name)
             ?? throw new InvalidOperationException($"Set {name} to run the shared scenarios.");
-}
-
-/// <summary>A test that needs a running conformance environment.</summary>
-[AttributeUsage(AttributeTargets.Method)]
-internal sealed class ConformanceEnvironmentFactAttribute : FactAttribute
-{
-    public ConformanceEnvironmentFactAttribute()
-    {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ConformanceEnvironment.PathVariable)))
-        {
-            Skip = $"{ConformanceEnvironment.PathVariable} names no running conformance environment.";
-        }
-    }
 }

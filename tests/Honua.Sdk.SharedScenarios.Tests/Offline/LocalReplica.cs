@@ -1,5 +1,6 @@
 using Honua.Sdk.Offline.Abstractions;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
+using Honua.Sdk.SharedScenarios.Tests.Scenarios;
 using Honua.Sdk.SharedScenarios.Tests.Suite;
 
 namespace Honua.Sdk.SharedScenarios.Tests.Offline;
@@ -43,7 +44,7 @@ internal sealed class LocalReplica : IOfflineFeatureStore, IOfflineSyncCheckpoin
     {
         foreach (var feature in page.Result.Features)
         {
-            var id = long.Parse(feature.Id!, CultureInfo.InvariantCulture);
+            var id = Rows.IdOf(feature);
             _rows[id] = new(feature.Attributes);
             _refreshes[id] = page.RefreshId;
         }
