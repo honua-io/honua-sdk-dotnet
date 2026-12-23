@@ -17,7 +17,7 @@ internal static class DateOrTimeOrder
             return null;
         }
 
-        if ((FieldMoment.IsIso(leftText) || FieldMoment.IsIso(rightText))
+        if (AreDates(leftText, rightText)
             && FieldMoment.TryParse(leftText, timeZone, out var leftMoment)
             && FieldMoment.TryParse(rightText, timeZone, out var rightMoment))
         {
@@ -28,6 +28,9 @@ internal static class DateOrTimeOrder
             ? leftTime.CompareTo(rightTime)
             : null;
     }
+
+    private static bool AreDates(string left, string right)
+        => FieldMoment.IsIso(left) || FieldMoment.IsIso(right) || (FieldMoment.IsWritten(left) && FieldMoment.IsWritten(right));
 
     private static bool TryParseTime(string text, out TimeOnly time)
         => TimeOnly.TryParseExact(text, TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out time);

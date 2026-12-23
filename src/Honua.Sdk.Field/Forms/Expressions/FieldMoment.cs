@@ -24,6 +24,13 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
         "yyyy-MM-dd HH:mm:ss.FFFFFFFK",
     ];
 
+    // Each names a full date with a four-digit year, so ordinary text is never read as one.
+    private static readonly string[] WrittenDates =
+        ["M/d/yyyy", "yyyy/M/d", "d MMM yyyy", "d MMMM yyyy", "MMM d, yyyy", "MMMM d, yyyy", "MMM d yyyy", "MMMM d yyyy"];
+
+    private static readonly string[] WrittenFormats =
+        [.. WrittenDates, .. WrittenDates.SelectMany(date => new[] { "H:mm", "H:mm:ss", "h:mm tt", "h:mm:ss tt" }, (date, time) => $"{date} {time}")];
+
     public long UtcTicks => WallClock.Ticks - Offset.Ticks;
 
     public long UnixMilliseconds
@@ -31,6 +38,9 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
 
     public static bool IsIso(string text)
         => DateTime.TryParseExact(text, IsoFormats, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _);
+
+    public static bool IsWritten(string text)
+        => DateTime.TryParseExact(text, WrittenFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _);
 
     // A value without an offset is on the clock of the supplied zone.
     public static bool TryParse(string text, TimeZoneInfo timeZone, out FieldMoment moment)

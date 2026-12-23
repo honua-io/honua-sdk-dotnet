@@ -251,6 +251,46 @@ public sealed class RepeatRowExportTests
     }
 
     [Fact]
+    public void XmlFormats_KeepNamesDistinctWhenTheirReplacedCharactersMatch()
+    {
+        var form = FormOf(Field("a\u0001b"), Field("a\u0002b"), Field("a\uFFFDb"));
+        var record = Record(("a\u0001b", "first"), ("a\u0002b", "second"), ("a\uFFFDb", "third"));
+
+        var placemark = ExportReaders.Placemarks(RecordExporter.ToKml(form, [record]).Content)[0];
+        var row = ExportReaders.Workbook(ExcelExporter.Export(form, [record]).Content)["Records"][0];
+
+        Assert.Equal(("first", "second", "third"), (placemark["a\uFFFDb_2"], placemark["a\uFFFDb_3"], placemark["a\uFFFDb"]));
+        Assert.Equal(("first", "second", "third"), (row["a\uFFFDb_2"], row["a\uFFFDb_3"], row["a\uFFFDb"]));
+    }
+
+    [Fact]
+    public void Kml_KeepsRepeatRowNamesDistinctWhenTheirReplacedCharactersMatch()
+    {
+        var form = Form(Section("s\u0001", true, Field("note")), Section("s\u0002", true, Field("note")));
+        var record = Record();
+        record.Repeats["s\u0001"] = [new FieldRepeatInstance { Values = { ["note"] = "first" } }];
+        record.Repeats["s\u0002"] = [new FieldRepeatInstance { Values = { ["note"] = "second" } }];
+
+        var placemark = ExportReaders.Placemarks(RecordExporter.ToKml(form, [record]).Content)[0];
+
+        Assert.Equal(["first", "second"], placemark.Where(entry => entry.Key.StartsWith("s\uFFFD[0].note", StringComparison.Ordinal)).Select(entry => entry.Value));
+    }
+
+    [Fact]
+    public void TextFormats_CarryControlCharactersInFieldNames()
+    {
+        var form = FormOf(Field("a\u0001b"), Field("a\u0002b"));
+        var record = Record(("a\u0001b", "first"), ("a\u0002b", "second"));
+
+        var csv = ExportReaders.Csv(RecordExporter.ToCsv(form, [record]).Content)[0];
+        using var geoJson = JsonDocument.Parse(RecordExporter.ToGeoJson(form, [record]).Content);
+        var properties = geoJson.RootElement.GetProperty("features")[0].GetProperty("properties");
+
+        Assert.Equal(("first", "second"), (csv["a\u0001b"], csv["a\u0002b"]));
+        Assert.Equal(("first", "second"), (properties.GetProperty("a\u0001b").GetString(), properties.GetProperty("a\u0002b").GetString()));
+    }
+
+    [Fact]
     public void XmlFormats_ReplaceFieldNameCharactersXmlDoesNotAllowAndReportThem()
     {
         var form = FormOf(Field("a\u001db"));

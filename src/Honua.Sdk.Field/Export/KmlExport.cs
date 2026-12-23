@@ -56,20 +56,11 @@ internal sealed class KmlExport
         writer.WriteElementString("name", Safe(record, TableColumn.RecordId.Name, record.RecordId));
 
         writer.WriteStartElement("ExtendedData");
-        WriteData(writer, TableColumn.Status.Name, record.Status.ToString());
-        WriteAnswers(writer, row, _source.RecordFields);
-        foreach (var section in _source.RepeatSections)
+        var data = DataOf(row).ToList();
+        var names = ExportValue.XmlNames(data.Select(entry => entry.Name), (name, message) => _warnings.Add(new ExportWarning(record.RecordId, name, message)));
+        foreach (var (name, value) in data)
         {
-            foreach (var answers in CapturedAnswers.OfRepeatRows(section, record))
-            {
-                if (answers.RepeatRowId is { } rowId)
-                {
-                    var name = answers.PathPrefix + TableColumn.RepeatRowId.Name;
-                    WriteData(writer, Safe(record, name, name), Safe(record, name, rowId));
-                }
-
-                WriteAnswers(writer, new ExportRow(record, answers), section.Fields);
-            }
+            WriteData(writer, names[name], Safe(record, name, value));
         }
 
         writer.WriteEndElement();
@@ -86,14 +77,23 @@ internal sealed class KmlExport
         writer.WriteEndElement();
     }
 
-    private void WriteAnswers(XmlWriter writer, ExportRow row, IReadOnlyList<FormField> fields)
+    private IEnumerable<(string Name, string Value)> DataOf(ExportRow row)
     {
-        foreach (var field in fields)
-        {
-            var name = row.Answers.PathPrefix + field.FieldId;
-            WriteData(writer, Safe(row.Record, name, name), Safe(row.Record, name, FieldValue.Text(ExportValue.Cell(row.Answers, field))));
-        }
+        var repeatRows = _source.RepeatSections.SelectMany(section =>
+            CapturedAnswers.OfRepeatRows(section, row.Record).SelectMany(answers => RepeatRowData(answers, section)));
+        return [(TableColumn.Status.Name, row.Record.Status.ToString()), .. AnswerData(row.Answers, _source.RecordFields), .. repeatRows];
     }
+
+    private static IEnumerable<(string Name, string Value)> RepeatRowData(CapturedAnswers answers, FormSection section)
+    {
+        var data = AnswerData(answers, section.Fields);
+        return answers.RepeatRowId is { } rowId
+            ? data.Prepend((answers.PathPrefix + TableColumn.RepeatRowId.Name, rowId))
+            : data;
+    }
+
+    private static IEnumerable<(string Name, string Value)> AnswerData(CapturedAnswers answers, IReadOnlyList<FormField> fields)
+        => fields.Select(field => (answers.PathPrefix + field.FieldId, FieldValue.Text(ExportValue.Cell(answers, field))));
 
     private string Safe(FieldRecord record, string name, string value)
         => ExportValue.XmlSafe(value, message => _warnings.Add(new ExportWarning(record.RecordId, name, message)));
