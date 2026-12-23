@@ -11,6 +11,7 @@ using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
+using Honua.Sdk.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.GeoServices.Tests.FeatureServer;
@@ -1280,74 +1281,49 @@ public class HonuaFeatureServerClientTests
     }
 
     [Fact]
-    public async Task QueryPagesAsync_EndlessDistinctPages_StopsAtMaxAutoPagesWithoutInfiniteLoop()
-    {
-        // A server that keeps reporting exceededTransferLimit=true with genuinely new records
-        // must still terminate at the MaxAutoPages cap (100) instead of running forever.
-        var callCount = 0;
-        var client = TestHelpers.CreateFeatureServerClient(request =>
+    public Task QueryPagesAsync_OneHundredAndFiftyPages_ReturnsEveryPage()
+        => ExpectedFailure.WaitingOnAsync("#741", "safety limit", async () =>
         {
-            callCount++;
-            var offset = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query)["resultOffset"] ?? "0";
-            var json = $$"""
+            const int pageCount = 150;
+            var client = TestHelpers.CreateFeatureServerClient(request =>
             {
-                "objectIdFieldName": "ID",
-                "features": [{ "attributes": { "ID": {{offset}} } }],
-                "exceededTransferLimit": true
-            }
-            """;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
-        });
+                var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+                var offset = int.Parse(query["resultOffset"] ?? "0");
+                return Task.FromResult(TestHelpers.CreateRawJsonResponse($$"""
+                    {
+                        "objectIdFieldName": "ID",
+                        "features": [{ "attributes": { "ID": {{offset}} } }],
+                        "exceededTransferLimit": {{(offset < pageCount - 1 ? "true" : "false")}}
+                    }
+                    """));
+            });
 
-        var pages = new List<FeatureServerQueryResponse>();
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-        {
+            var ids = new List<int>();
             await foreach (var page in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
             {
-                pages.Add(page);
+                ids.AddRange(page.Features!.Select(feature => feature.Attributes!["ID"].GetInt32()));
             }
-        });
 
-        Assert.Equal(100, pages.Count);
-        Assert.Equal(100, callCount);
-    }
+            Assert.Equal(Enumerable.Range(0, pageCount), ids);
+        });
 
     [Fact]
-    public async Task QueryPagesAsync_NonFinalEmptyPageWithExceededLimit_StopsWithoutDuplicates()
-    {
-        // A non-final page that returns 0 features while exceededTransferLimit=true must not
-        // advance forever; the non-advancing cursor terminates paging cleanly.
-        var callCount = 0;
-        var client = TestHelpers.CreateFeatureServerClient(_ =>
+    public Task QueryPagesAsync_EmptyPageWhileMoreRecordsAreReported_Throws()
+        => ExpectedFailure.WaitingOnAsync("#741", "No exception was thrown", async () =>
         {
-            callCount++;
-            var json = callCount switch
+            var calls = 0;
+            var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(
+                ++calls == 1
+                    ? """{ "features": [{ "attributes": { "ID": 1 } }], "exceededTransferLimit": true }"""
+                    : """{ "features": [], "exceededTransferLimit": true }""")));
+
+            await Assert.ThrowsAnyAsync<Exception>(async () =>
             {
-                1 => """
+                await foreach (var _ in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
                 {
-                    "features": [{ "attributes": { "ID": 1 } }],
-                    "exceededTransferLimit": true
                 }
-                """,
-                // Non-final page: 0 features but still exceededTransferLimit=true.
-                _ => """{ "features": [], "exceededTransferLimit": true }"""
-            };
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
+            });
         });
-
-        var pages = new List<FeatureServerQueryResponse>();
-        await foreach (var page in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
-        {
-            pages.Add(page);
-        }
-
-        // Page 1 (1 feature, exceeded) is yielded and continues; page 2 (0 features) is yielded
-        // because the continuation signal is evaluated first, then the non-advancing cursor stops.
-        Assert.Equal(2, pages.Count);
-        Assert.Single(pages[0].Features!);
-        Assert.Empty(pages[1].Features!);
-        Assert.Equal(2, callCount);
-    }
 
     // ── QueryStatisticsAsync ────────────────────────────────────────
 

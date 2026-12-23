@@ -37,7 +37,6 @@ public sealed partial class OfflineSyncEngineTests
         var request = Assert.Single(queryClient.Requests);
         Assert.Equal("status = 'open'", request.Filter);
         Assert.Equal(FeatureFilterLanguage.Cql2Text, request.FilterLanguage);
-        Assert.Equal(100, request.Limit);
         Assert.True(request.IncludeGeometry);
         Assert.NotNull(request.Fields);
         Assert.Equal(["name", "status"], request.Fields);

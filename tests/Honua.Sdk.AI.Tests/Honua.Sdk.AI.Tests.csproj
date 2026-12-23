@@ -20,4 +20,8 @@
     <ProjectReference Include="..\..\src\Honua.Sdk.AI\Honua.Sdk.AI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\ExpectedFailure.cs" Link="Fixtures\ExpectedFailure.cs" />
+  </ItemGroup>
+
 </Project>

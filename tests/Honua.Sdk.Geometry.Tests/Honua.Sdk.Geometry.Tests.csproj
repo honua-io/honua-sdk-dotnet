@@ -19,4 +19,8 @@
     <ProjectReference Include="..\..\src\Honua.Sdk.Geometry\Honua.Sdk.Geometry.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\ExpectedFailure.cs" Link="Fixtures\ExpectedFailure.cs" />
+  </ItemGroup>
+
 </Project>

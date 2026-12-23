@@ -4,6 +4,7 @@
 using System.Net;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.WfsTests.Fixtures;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.OgcFeatures.WfsTests;
 
@@ -270,33 +271,27 @@ public sealed class PaginationTests
     }
 
     [Fact]
-    public async Task AutoPage_MaxPagesExceeded_ThrowsInvalidOperationException()
-    {
-        var pageJson = """
-            {
-                "type": "FeatureCollection",
-                "numberMatched": 10000,
-                "numberReturned": 1,
-                "features": [
-                    { "type": "Feature", "id": "1", "geometry": null, "properties": {} }
-                ]
-            }
-            """;
-
-        var client = TestHelpers.CreateClient(_ =>
-            Task.FromResult(TestHelpers.CreateGeoJsonResponse(pageJson)));
-
-        var count = 0;
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+    public Task AutoPage_OneHundredAndFiftyPages_YieldsEveryFeature()
+        => ExpectedFailure.WaitingOnAsync("#741", "safety limit", async () =>
         {
+            const int pageCount = 150;
+            var nextId = 0;
+            var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateGeoJsonResponse($$"""
+                {
+                    "type": "FeatureCollection",
+                    "numberMatched": {{pageCount}},
+                    "numberReturned": 1,
+                    "features": [{ "type": "Feature", "id": "{{++nextId}}", "geometry": null, "properties": {} }]
+                }
+                """)));
+
+            var ids = new List<string?>();
             await foreach (var feature in client.GetFeaturesAsyncEnumerable(
                 new GetFeaturesRequest { TypeNames = "parcels", StartIndex = 0 }))
             {
-                count++;
+                ids.Add(feature.Id);
             }
-        });
 
-        Assert.Equal(100, count);
-        Assert.Contains("safety limit", ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
+            Assert.Equal(Enumerable.Range(1, pageCount).Select(id => id.ToString()), ids);
+        });
 }

@@ -10,26 +10,25 @@ namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
 public sealed class HonuaOgcFeaturesClientPagingTests
 {
     [Fact]
-    public async Task GetItemsPagesAsync_ResolvesEachLinkAgainstItsPageAndStopsOnResolvedCycle()
+    public async Task GetItemsPagesAsync_ResolvesEachLinkAgainstItsPage()
     {
         var paths = new List<string>();
         var client = TestHelpers.CreateOgcFeaturesClient(request =>
         {
             paths.Add(request.RequestUri!.PathAndQuery);
-            var next = paths.Count switch
+            var links = paths.Count switch
             {
-                1 => "?offset=10",
-                2 => "cursor/items",
-                3 => "?offset=10",
-                4 => "http://localhost:5000/ogc/features/collections/roads/items?f=json",
-                _ => throw new InvalidOperationException("The initial page was requested twice."),
+                1 => """[{ "href": "?offset=10", "rel": "next" }]""",
+                2 => """[{ "href": "cursor/items", "rel": "next" }]""",
+                3 => """[{ "href": "?offset=10", "rel": "next" }]""",
+                _ => "[]",
             };
 
             return Task.FromResult(TestHelpers.CreateRawJsonResponse($$"""
                 {
                     "type": "FeatureCollection",
                     "features": [{ "type": "Feature", "id": "{{paths.Count}}", "properties": {} }],
-                    "links": [{ "href": "{{next}}", "rel": "next" }]
+                    "links": {{links}}
                 }
                 """));
         });
@@ -48,6 +47,26 @@ public sealed class HonuaOgcFeaturesClientPagingTests
             "/ogc/features/collections/roads/cursor/items?offset=10"
         ], paths);
     }
+
+    [Fact]
+    public Task GetItemsPagesAsync_NextLinkReturnsToAVisitedPage_Throws()
+        => ExpectedFailure.WaitingOnAsync("#741", "No exception was thrown", async () =>
+        {
+            var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
+                {
+                    "type": "FeatureCollection",
+                    "features": [{ "type": "Feature", "id": "1", "properties": {} }],
+                    "links": [{ "href": "?offset=10", "rel": "next" }]
+                }
+                """)));
+
+            await Assert.ThrowsAnyAsync<Exception>(async () =>
+            {
+                await foreach (var _ in client.GetItemsPagesAsync("roads"))
+                {
+                }
+            });
+        });
 
     [Fact]
     public async Task GetItemsPagesAsync_CancelledDuringAPageFetch_CancelsTheRequest()

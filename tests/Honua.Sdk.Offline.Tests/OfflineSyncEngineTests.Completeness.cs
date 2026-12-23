@@ -1,9 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Offline.Tests;
 
@@ -39,6 +41,34 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal(OfflineSyncPhase.Failed, states.States[^1].Phase);
         Assert.Equal(1, states.States[^1].PendingChangeCount);
     }
+
+    [Fact]
+    public Task ToQueryRequest_PageSizeBelowTheMaximum_LimitsTheTotalToTheMaximum()
+        => ExpectedFailure.WaitingOnAsync("#739", "Actual:   100", () =>
+        {
+            var source = CreateManifest().Sources[0];
+
+            Assert.Equal((100, 150), (source.PageSize, source.MaxFeatureCount));
+            Assert.Equal(150, source.ToQueryRequest().Limit);
+        });
+
+    [Fact]
+    public Task PullAsync_LimitCapsTheWholeStream_StoresEveryFeature()
+        => ExpectedFailure.WaitingOnAsync("#739", "Actual:   100", async () =>
+        {
+            const int layerFeatureCount = 250;
+            var manifest = CreateManifest();
+            manifest = manifest with { Sources = [manifest.Sources[0] with { MaxFeatureCount = null }] };
+            var store = new FakeOfflineStore();
+            var engine = new OfflineSyncEngine(
+                new TotalLimitQueryClient(layerFeatureCount), new FakeEditClient(), store, new FakeChangeJournal(), store,
+                new OfflineSyncEngineOptions());
+
+            var result = await engine.PullAsync(manifest);
+
+            Assert.Empty(result.Failures);
+            Assert.Equal(layerFeatureCount, result.StoredFeatureCount);
+        });
 
     [Fact]
     public async Task PushAsync_JournalKeepsReturningHeldEdits_StillReachesTheEditsBehindThem()
@@ -165,6 +195,33 @@ public sealed partial class OfflineSyncEngineTests
             Attributes = new Dictionary<string, JsonElement> { ["name"] = JsonSerializer.SerializeToElement($"server {id}") },
         }).ToArray();
         return new FeatureQueryResult { Features = features, NumberReturned = features.Length };
+    }
+
+    private sealed class TotalLimitQueryClient(int featureCount) : IHonuaFeatureQueryClient
+    {
+        private const int StreamPageSize = 50;
+
+        public string ProviderName => "total-limit";
+
+        public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
+            FeatureQueryRequest request,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            var total = Math.Min(request.Limit ?? featureCount, featureCount);
+            foreach (var ids in Enumerable.Range(1, total).Chunk(StreamPageSize))
+            {
+                await Task.Yield();
+                yield return new FeatureQueryResult
+                {
+                    ProviderName = ProviderName,
+                    Features = [.. ids.Select(id => CreateFeature(id.ToString()))],
+                    NumberReturned = ids.Length,
+                };
+            }
+        }
     }
 
     private sealed class LocalNameStore(IEnumerable<OfflineChangeJournalEntry> edits) : IOfflineFeatureStore
