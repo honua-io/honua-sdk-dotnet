@@ -152,4 +152,48 @@ public sealed class OgcFeaturesVectorPayloadTests
         public IAsyncEnumerable<OgcFeatureCollection> GetItemsPagesAsync(string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
     }
+
+    [Theory]
+    [InlineData("urn:ogc:def:crs:EPSG::4326", null)]
+    [InlineData("http://www.opengis.net/def/crs/EPSG/0/4326", null)]
+    [InlineData("urn:ogc:def:crs:EPSG::4326", " ")]
+    [InlineData(null, "<http://www.opengis.net/def/crs/EPSG/0/4326>")]
+    public async Task GetItemsVectorAsync_GeoJsonInLatitudeFirstCrs_ReturnsLongitudeLatitude(string? requestedCrs, string? contentCrs)
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(_ =>
+        {
+            var response = TestHelpers.CreateRawJsonResponse("""
+                {
+                  "type": "FeatureCollection",
+                  "features": [
+                    { "type": "Feature", "id": "1", "properties": {}, "geometry": { "type": "Point", "coordinates": [21.293, -157.861] } }
+                  ]
+                }
+                """);
+            if (contentCrs is not null)
+            {
+                response.Headers.Add("Content-Crs", contentCrs);
+            }
+
+            return Task.FromResult(response);
+        });
+
+        var result = await client.GetItemsVectorAsync("parks", new OgcItemsParams { Crs = requestedCrs });
+
+        Assert.Equal(new Coordinate(-157.861, 21.293), Assert.Single(result.Features).Geometry!.Coordinate);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task GetItemsVectorAsync_LastGmlPage_ReportsNoMoreResults(int offset, bool expected)
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
+            <wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:app="urn:app" numberMatched="3" numberReturned="1"><wfs:member><app:Feature gml:id="1"/></wfs:member></wfs:FeatureCollection>
+            """)));
+
+        var result = await client.GetItemsVectorAsync("parks", new OgcItemsParams { Offset = offset }, VectorPayloadFormat.Gml);
+
+        Assert.Equal(expected, result.HasMoreResults);
+    }
 }

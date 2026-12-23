@@ -15,7 +15,7 @@ public sealed record OgcItemsParams
     /// <summary>Number of features to skip (for offset-based paging).</summary>
     public int? Offset { get; init; }
 
-    /// <summary>Bounding box filter as [minLon, minLat, maxLon, maxLat].</summary>
+    /// <summary>Bounding box filter as [minLon, minLat, maxLon, maxLat], or in authority axis order when BboxCrs is a URN or URI.</summary>
     public IReadOnlyList<double>? Bbox { get; init; }
 
     /// <summary>CRS of the bounding box.</summary>

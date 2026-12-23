@@ -7,6 +7,7 @@ using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
@@ -124,7 +125,8 @@ public sealed partial class HonuaOgcFeaturesClient
         }
 
         using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await VectorPayloadReaders.ReadAsync(
+            stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query), cancellationToken).ConfigureAwait(false);
     }
 
     private static string? TryGetNextLinkHref(OgcFeatureCollection page)
@@ -175,11 +177,11 @@ public sealed partial class HonuaOgcFeaturesClient
         if (query.Bbox is { Count: > 0 })
             parameters.Add(("bbox", FormatBbox(query.Bbox)));
 
-        if (query.BboxCrs is not null)
-            parameters.Add(("bbox-crs", query.BboxCrs));
+        if (CrsRequestText.ToOgcUri(query.BboxCrs) is { } bboxCrs)
+            parameters.Add(("bbox-crs", bboxCrs));
 
-        if (query.Crs is not null)
-            parameters.Add(("crs", query.Crs));
+        if (CrsRequestText.ToOgcUri(query.Crs) is { } crs)
+            parameters.Add(("crs", crs));
 
         if (query.Datetime is not null)
             parameters.Add(("datetime", query.Datetime));
@@ -194,8 +196,8 @@ public sealed partial class HonuaOgcFeaturesClient
         if (query.FilterLang is not null)
             parameters.Add(("filter-lang", query.FilterLang));
 
-        if (query.FilterCrs is not null)
-            parameters.Add(("filter-crs", query.FilterCrs));
+        if (CrsRequestText.ToOgcUri(query.FilterCrs) is { } filterCrs)
+            parameters.Add(("filter-crs", filterCrs));
 
         if (query.Ids is { Count: > 0 })
             parameters.Add(("ids", string.Join(",", query.Ids)));

@@ -218,7 +218,7 @@ public sealed partial class HonuaWfsClient
             MinY = lower.Y,
             MaxX = upper.X,
             MaxY = upper.Y,
-            Crs = LatitudeFirstGeographicCrs.Crs84Uri,
+            Crs = CrsName.Crs84Uri,
         };
     }
 
@@ -248,11 +248,11 @@ public sealed partial class HonuaWfsClient
                     MinY = request.Bbox.MinY,
                     MaxX = request.Bbox.MaxX,
                     MaxY = request.Bbox.MaxY,
-                    Crs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.Bbox.Crs)
+                    Crs = CrsRequestText.ToLongitudeFirstOgcUri(request.Bbox.Crs)
                 },
             ResourceId = BuildResourceId(request),
             PropertyName = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
-            SrsName = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.OutputCrs),
+            SrsName = CrsRequestText.ToLongitudeFirstOgcUri(request.OutputCrs),
         };
     }
 

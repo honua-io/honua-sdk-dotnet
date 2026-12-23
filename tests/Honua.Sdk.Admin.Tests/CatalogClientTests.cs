@@ -205,7 +205,7 @@ public sealed class CatalogClientTests
                         ymin = 21.2,
                         xmax = -157.6,
                         ymax = 21.8,
-                        spatialReference = new { wkid = 4326, latestWkid = 4326 }
+                        spatialReference = new { wkt = "PROJCS[\"Site grid\"]" }
                     },
                     layers = new[] { new { id = 0, name = "Parks" } }
                 })),
@@ -247,6 +247,7 @@ public sealed class CatalogClientTests
         Assert.Equal("parks", service.Service!.Name);
         Assert.Contains("MapServer", service.ServiceTypes);
         Assert.Equal("gis", service.Owner);
+        Assert.Equal("PROJCS[\"Site grid\"]", service.Extent!.Crs);
 
         var layer = Assert.Single(result.Items, item => item.Kind == CatalogItemKind.Layer);
         Assert.Equal("Parks", layer.Layer!.Name);

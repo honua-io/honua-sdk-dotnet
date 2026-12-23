@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 
 namespace Honua.Sdk.OgcFeatures.Wfs.Parsing;
@@ -98,7 +99,7 @@ internal static class WfsTransactionXmlBuilder
         var localName = ResolveLocalNameForContext(op.TypeName, context);
         writer.WriteStartElement("wfs", "Insert", WfsNs);
         WriteOptionalAttribute(writer, "handle", op.Handle);
-        var srs = op.SrsName ?? context.DefaultSrs;
+        var srs = CrsRequestText.ToLongitudeFirstOgcUri(op.SrsName ?? context.DefaultSrs);
         WriteOptionalAttribute(writer, "srsName", srs);
 
         writer.WriteStartElement(context.Prefix, localName, context.Uri);
@@ -139,7 +140,7 @@ internal static class WfsTransactionXmlBuilder
         writer.WriteStartElement("wfs", "Update", WfsNs);
         writer.WriteAttributeString("typeName", qualifiedType);
         WriteOptionalAttribute(writer, "handle", op.Handle);
-        var srs = op.SrsName ?? context.DefaultSrs;
+        var srs = CrsRequestText.ToLongitudeFirstOgcUri(op.SrsName ?? context.DefaultSrs);
         WriteOptionalAttribute(writer, "srsName", srs);
 
         if (op.Geometry is not null)

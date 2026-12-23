@@ -97,7 +97,7 @@ public sealed record WmsGetMapRequest
     /// <summary>Output image height in pixels.</summary>
     public int Height { get; init; } = 512;
 
-    /// <summary>Coordinate reference system identifier (for example <c>EPSG:3857</c> or <c>CRS:84</c>).</summary>
+    /// <summary>Coordinate reference system of the box: <c>EPSG:3857</c>, <c>CRS:84</c>, or <c>EPSG:4326</c>, which puts latitude first in WMS 1.3.0.</summary>
     public string Crs { get; init; } = "EPSG:3857";
 
     /// <summary>Optional matching style names (empty strings for defaults).</summary>
