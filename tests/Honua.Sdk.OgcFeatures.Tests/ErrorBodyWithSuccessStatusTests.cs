@@ -1,0 +1,84 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net;
+using System.Text;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.OgcFeatures.Models;
+using Honua.Sdk.OgcFeatures.OData;
+using Honua.Sdk.Testing;
+
+namespace Honua.Sdk.OgcFeatures.Tests;
+
+public sealed class ErrorBodyWithSuccessStatusTests
+{
+    private const string Reason = "The parcels table is locked.";
+    private const string Problem = $$$"""{"title":"Internal Server Error","status":500,"detail":"{{{Reason}}}"}""";
+    private const string NamedError = $$$"""{"error":{"code":"InternalError","message":"{{{Reason}}}"}}""";
+    private const string NumberedError = $$$"""{"error":{"code":"503","message":"{{{Reason}}}"}}""";
+    private const string TextError = $$$"""{"error":"{{{Reason}}}"}""";
+
+    public static TheoryData<string, HonuaFailureKind> ErrorBodies => new()
+    {
+        { Problem, HonuaFailureKind.Server },
+        { NumberedError, HonuaFailureKind.Unavailable },
+        { NamedError, HonuaFailureKind.Unknown },
+        { TextError, HonuaFailureKind.Unknown },
+    };
+
+    [Theory]
+    [MemberData(nameof(ErrorBodies))]
+    public async Task OgcFeatures_RaisesTheErrorOnEveryRead(string body, HonuaFailureKind kind)
+    {
+        var client = new HonuaOgcFeaturesClient(Server(body));
+
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsAsync("parcels")), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsStreamAsync("parcels")), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsStreamAsync("parcels", OgcFeaturesFormat.Parquet)), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsVectorAsync("parcels")), kind);
+    }
+
+    [Theory]
+    [MemberData(nameof(ErrorBodies))]
+    public async Task OData_RaisesTheErrorOnEveryRead(string body, HonuaFailureKind kind)
+    {
+        var client = new HonuaODataClient(Server(body));
+
+        AssertFailure(await Assert.ThrowsAsync<HonuaODataException>(() => client.QueryEntitiesAsync("Parcels")), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaODataException>(() => client.GetServiceDocumentAsync()), kind);
+    }
+
+    [Fact]
+    public async Task OgcFeature_MayHaveFieldsNamedLikeAnError()
+    {
+        const string feature = """{"type":"Feature","id":"7","status":500,"title":"Pipe","error":{"message":"none"},"properties":{"error":"none"}}""";
+        var client = new HonuaOgcFeaturesClient(Server(feature));
+
+        Assert.Equal("7", (await client.GetItemAsync("pipes", "7")).Id?.ToString());
+
+        await using var download = await client.GetItemsStreamAsync("pipes");
+        using var reader = new StreamReader(download);
+        Assert.Equal(feature, await reader.ReadToEndAsync());
+    }
+
+    [Fact]
+    public async Task ODataEntity_MayHaveFieldsNamedLikeAnError()
+    {
+        const string page = """{"@odata.context":"$metadata#Pipes","status":500,"title":"Pipe","error":{"message":"none"},"value":[{"id":7,"error":"none"}]}""";
+        var client = new HonuaODataClient(Server(page));
+
+        Assert.Single((await client.QueryEntitiesAsync("Pipes")).Entities);
+    }
+
+    private static void AssertFailure(HonuaHttpException failure, HonuaFailureKind kind)
+    {
+        Assert.Equal(Reason, failure.Message);
+        Assert.Equal((kind, HttpStatusCode.OK), (failure.FailureKind, failure.StatusCode));
+    }
+
+    private static HttpClient Server(string body) => new(new MockHttpHandler((_, _) => Task.FromResult(
+        new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") })))
+    {
+        BaseAddress = new Uri("https://gis.example.test"),
+    };
+}

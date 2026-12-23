@@ -270,10 +270,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
     {
         using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBoundedStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw ODataResponseParser.CreateErrorException(response, body);
-        }
+        ODataResponseParser.EnsureSuccess(response, body);
 
         return new ODataEntityResult
         {
@@ -292,10 +289,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
     {
         using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBoundedStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw ODataResponseParser.CreateErrorException(response, body);
-        }
+        ODataResponseParser.EnsureSuccess(response, body);
 
         return (response.StatusCode, body);
     }

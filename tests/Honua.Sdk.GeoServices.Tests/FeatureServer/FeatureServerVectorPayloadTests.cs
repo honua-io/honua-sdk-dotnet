@@ -87,7 +87,7 @@ public sealed class FeatureServerVectorPayloadTests
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(
             () => client.QueryVectorAsync("parks", 0, new FeatureServerQueryParams { Where = "bad syntax ((" }));
 
-        Assert.Equal("Unable to complete operation: Invalid where clause.", exception.Message);
+        Assert.Equal("Unable to complete operation. Invalid where clause.", exception.Message);
         Assert.Equal(400, exception.GeoServicesErrorCode);
         Assert.Contains("Invalid where clause.", exception.Details!);
     }
@@ -120,7 +120,7 @@ public sealed class FeatureServerVectorPayloadTests
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(
             () => client.QueryVectorAsync("parks", 0, new FeatureServerQueryParams(), VectorPayloadFormat.GeoJson));
 
-        Assert.Equal("Unable to complete operation: Invalid where clause.", exception.Message);
+        Assert.Equal("Unable to complete operation. Invalid where clause.", exception.Message);
         Assert.Equal(400, exception.GeoServicesErrorCode);
     }
 
@@ -137,7 +137,7 @@ public sealed class FeatureServerVectorPayloadTests
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(
             () => client.QueryVectorAsync("parks", 0, new FeatureServerQueryParams()));
 
-        Assert.Equal("Invalid where clause: WHERE parse error", exception.Message);
+        Assert.Equal("Invalid where clause. WHERE parse error", exception.Message);
         Assert.Equal(400, exception.GeoServicesErrorCode);
     }
 

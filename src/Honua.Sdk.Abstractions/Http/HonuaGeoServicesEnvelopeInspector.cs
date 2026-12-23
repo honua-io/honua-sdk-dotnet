@@ -51,6 +51,14 @@ internal static class HonuaGeoServicesEnvelopeInspector
         return body is null ? null : Encoding.UTF8.GetString(body.AsSpan(SkipBom(body)));
     }
 
+    public static async ValueTask<string?> TryPeekErrorDocumentAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await TryPeekBodyAsync(response, LooksLikeErrorDocumentPrefix, cancellationToken).ConfigureAwait(false);
+        return body is null ? null : Encoding.UTF8.GetString(body.AsSpan(SkipBom(body)));
+    }
+
     private static async ValueTask<byte[]?> TryPeekBodyAsync(
         HttpResponseMessage response,
         Func<byte[], bool> isCandidatePrefix,
@@ -146,6 +154,9 @@ internal static class HonuaGeoServicesEnvelopeInspector
         var firstProperty = SkipWhitespace(bytes, Array.IndexOf(bytes, (byte)'{') + 1);
         return bytes.AsSpan(firstProperty).StartsWith(ErrorPropertyBytes);
     }
+
+    private static bool LooksLikeErrorDocumentPrefix(byte[] bytes)
+        => LooksLikeJsonObjectPrefix(bytes) && bytes.AsSpan().IndexOf("\"Feature"u8) < 0;
 
     private static bool LooksLikeJsonObjectPrefix(byte[] bytes)
     {
