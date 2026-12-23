@@ -107,12 +107,12 @@ public sealed class HonuaAgentToolRegistry
           "required": ["service_id", "layer_id"],
           "properties": {
             "service_id": { "type": "string", "description": "Feature service identifier." },
-            "layer_id": { "type": "integer", "minimum": 0, "description": "Zero-based numeric layer index within the service." },
+            "layer_id": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Zero-based numeric layer index within the service." },
             "where": { "type": "string", "description": "SQL WHERE predicate (defaults to '1=1')." },
             "fields": { "type": "array", "items": { "type": "string" }, "description": "Field names to return (defaults to ['*'])." },
             "include_geometry": { "type": "boolean", "description": "Include feature geometries in the response (defaults to false)." },
             "limit": { "type": "integer", "minimum": 1, "description": "Maximum features to return; capped by policy MaxFeatures." },
-            "offset": { "type": "integer", "minimum": 0, "description": "Zero-based record offset for pagination." },
+            "offset": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Zero-based record offset for pagination." },
             "output_crs": { "type": "string", "description": "Optional output coordinate reference system (for example 'EPSG:4326', or the WKID as text: '4326')." }
           }
         }
@@ -133,7 +133,7 @@ public sealed class HonuaAgentToolRegistry
           "required": ["service_id", "layer_id"],
           "properties": {
             "service_id": { "type": "string", "description": "FeatureServer service identifier." },
-            "layer_id": { "type": "integer", "minimum": 0, "description": "Zero-based numeric layer index within the service." }
+            "layer_id": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Zero-based numeric layer index within the service." }
           }
         }
         """),
@@ -192,7 +192,7 @@ public sealed class HonuaAgentToolRegistry
           "required": ["query"],
           "properties": {
             "query": { "type": "string", "description": "Search query expression." },
-            "start": { "type": "integer", "minimum": 1, "description": "1-based start index for pagination." },
+            "start": { "type": "integer", "minimum": 1, "maximum": 2147483647, "description": "1-based start index for pagination." },
             "num": { "type": "integer", "minimum": 1, "description": "Maximum results per page; capped by policy MaxFeatures." }
           }
         }

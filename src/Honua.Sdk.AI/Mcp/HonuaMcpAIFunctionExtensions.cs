@@ -24,15 +24,17 @@ public static class HonuaMcpAIFunctionExtensions
         var functions = new List<AIFunction>();
         var readCursors = new HashSet<string>(StringComparer.Ordinal);
         string? cursor = null;
+        var readPages = 0;
         do
         {
             var listed = await client.ListToolsAsync(cursor, cancellationToken).ConfigureAwait(false);
             functions.AddRange(listed.Tools.Select(tool => client.ToAIFunction(tool, policy)));
+            readPages++;
             cursor = string.IsNullOrWhiteSpace(listed.NextCursor) ? null : listed.NextCursor;
-            if (cursor is not null && (!readCursors.Add(cursor) || readCursors.Count >= MaxToolListPages))
+            if (cursor is not null && (!readCursors.Add(cursor) || readPages >= MaxToolListPages))
             {
                 throw new HonuaMcpException(
-                    $"The server's tools/list has no end: after {readCursors.Count} pages it still names another page. No partial tool list is returned.");
+                    $"The server's tools/list has no end: after {readPages} pages it still names another page. No partial tool list is returned.");
             }
         }
         while (cursor is not null);
@@ -48,7 +50,16 @@ public static class HonuaMcpAIFunctionExtensions
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(tool);
-        return new HonuaMcpAIFunction(client, tool).WithSafetyPolicy(policy);
+        return new ArgumentCheckedAIFunction(new HonuaMcpAIFunction(client, tool).WithSafetyPolicy(policy));
+    }
+
+    private sealed class ArgumentCheckedAIFunction(AIFunction function) : DelegatingAIFunction(function)
+    {
+        protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
+        {
+            HonuaToolArgumentValidator.Require(Name, JsonSchema, HonuaAIFunctionArgumentWriter.ToJsonElements(arguments));
+            return base.InvokeCoreAsync(arguments, cancellationToken);
+        }
     }
 
     private sealed class HonuaMcpAIFunction : AIFunction
@@ -77,7 +88,6 @@ public static class HonuaMcpAIFunctionExtensions
             AIFunctionArguments arguments,
             CancellationToken cancellationToken)
         {
-            HonuaToolArgumentValidator.Require(_tool.Name, _schema, HonuaAIFunctionArgumentWriter.ToJsonElements(arguments));
             var argElement = HonuaAIFunctionArgumentWriter.ToJsonObject(arguments);
             var result = await _client.CallToolAsync(_tool.Name, argElement, cancellationToken).ConfigureAwait(false);
             return JsonSerializer.SerializeToElement(
@@ -88,10 +98,17 @@ public static class HonuaMcpAIFunctionExtensions
         private static McpCallToolResult WithoutCredentials(McpCallToolResult failure) => failure with
         {
             Content = failure.Content
-                .Select(static block => block with { Text = HonuaJsonSanitizer.ScrubStringValue(block.Text) })
+                .Select(static block => block with
+                {
+                    Text = HonuaJsonSanitizer.ScrubStringValue(block.Text),
+                    Resource = Sanitize(block.Resource),
+                })
                 .ToArray(),
-            StructuredContent = failure.StructuredContent is { } details ? HonuaJsonSanitizer.SanitizeElement(details) : null,
+            StructuredContent = Sanitize(failure.StructuredContent),
         };
+
+        private static JsonElement? Sanitize(JsonElement? value)
+            => value is { } present ? HonuaJsonSanitizer.SanitizeElement(present) : null;
 
         private static JsonElement CreateDefaultSchema()
         {

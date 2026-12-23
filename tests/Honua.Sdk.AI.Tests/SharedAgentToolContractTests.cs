@@ -106,7 +106,8 @@ public sealed class SharedAgentToolContractTests
         Assert.Equal(expected.GetProperty("destructive").GetBoolean(), function.AdditionalProperties["destructiveHint"]);
         if (expected.GetProperty("needsApproval").GetBoolean())
         {
-            await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(() => function.InvokeAsync([]).AsTask());
+            var refused = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(() => function.InvokeAsync([]).AsTask());
+            Assert.Equal(HonuaSafetyViolationCode.MutationDisabled, refused.ViolationCode);
             client.VerifyNoOtherCalls();
         }
         else
@@ -138,7 +139,8 @@ public sealed class SharedAgentToolContractTests
 
         Assert.Equal(Names(scope.GetProperty("allowed")), functions.Select(function => function.Name));
         Assert.Equal(scope.GetProperty("errorCode").GetString(), refused.Error!.Code);
-        await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(() => narrowed.InvokeAsync([]).AsTask());
+        var denied = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(() => narrowed.InvokeAsync([]).AsTask());
+        Assert.Equal(HonuaSafetyViolationCode.ToolDenied, denied.ViolationCode);
         Assert.Equal(specs, registry.ListTools());
         client.VerifyNoOtherCalls();
     }

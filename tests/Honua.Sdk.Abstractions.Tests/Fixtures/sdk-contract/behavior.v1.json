@@ -88,9 +88,9 @@
       "removes": "abc123"
     },
     "availability": [
-      { "client": null, "lists": [], "omits": ["honua_query_features", "honua_list_scenes", "honua_gp_list_processes"] },
-      { "client": "features", "lists": ["honua_query_features", "honua_describe_layer"], "omits": ["honua_list_scenes", "honua_resolve_scene"] },
-      { "client": "scenes", "lists": ["honua_list_scenes", "honua_resolve_scene"], "omits": ["honua_query_features", "honua_describe_layer"] }
+      { "client": null, "lists": [], "omits": ["honua_query_features", "honua_describe_layer", "honua_list_scenes", "honua_resolve_scene", "honua_portal_search", "honua_gp_list_processes", "honua_gp_execute", "honua_admin_diagnostics"] },
+      { "client": "features", "lists": ["honua_query_features", "honua_describe_layer"], "omits": ["honua_list_scenes", "honua_resolve_scene", "honua_portal_search", "honua_gp_list_processes", "honua_gp_execute", "honua_admin_diagnostics"] },
+      { "client": "scenes", "lists": ["honua_list_scenes", "honua_resolve_scene"], "omits": ["honua_query_features", "honua_describe_layer", "honua_portal_search", "honua_gp_list_processes", "honua_gp_execute", "honua_admin_diagnostics"] }
     ]
   }
 }

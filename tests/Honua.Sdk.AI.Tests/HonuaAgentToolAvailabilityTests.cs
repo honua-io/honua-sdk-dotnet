@@ -129,6 +129,21 @@ public sealed class HonuaAgentToolAvailabilityTests
     }
 
     [Fact]
+    public async Task SourceFactoryThatRefusesAnUnknownService_StillServesTheLayerTools()
+    {
+        var factory = new Mock<IHonuaSourceFactory>();
+        factory.Setup(f => f.Layer(It.IsAny<string>(), It.IsAny<int>())).Throws(new KeyNotFoundException());
+        var services = new ServiceCollection();
+        services.AddSingleton(factory.Object);
+        services.AddHonuaAI(options => options.TargetOrigin = Origin);
+        await using var provider = services.BuildServiceProvider();
+
+        Assert.Equal(
+            ["honua_query_features", "honua_describe_layer"],
+            provider.GetRequiredService<HonuaAgentToolkit>().ListTools().Select(tool => tool.Name));
+    }
+
+    [Fact]
     public void OmittedTool_NamesWhatIsMissing()
     {
         var tools = Toolkit(ClientsByName["SceneClient"]).ListTools();

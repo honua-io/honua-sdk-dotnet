@@ -81,11 +81,16 @@ public static class ServiceCollectionExtensions
         try
         {
             _ = factory?.Layer("any", 0);
-            return factory;
         }
         catch (HonuaConfigurationException)
         {
             return null;
         }
+        catch (Exception refusal) when (refusal is not OperationCanceledException)
+        {
+            return factory;
+        }
+
+        return factory;
     }
 }

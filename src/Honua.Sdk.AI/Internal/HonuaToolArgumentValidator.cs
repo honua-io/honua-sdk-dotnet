@@ -31,29 +31,12 @@ internal static class HonuaToolArgumentValidator
 
     private static IEnumerable<string> FindProblems(JsonElement schema, IReadOnlyDictionary<string, JsonElement> arguments)
     {
-        foreach (var required in RequiredNames(schema))
-        {
-            if (!arguments.TryGetValue(required, out var value) || value.ValueKind == JsonValueKind.Null)
-            {
-                yield return $"Argument '{required}' is required.";
-            }
-        }
-
-        var acceptsOthers = AcceptsUndeclaredArguments(schema);
-        foreach (var (name, value) in arguments)
-        {
-            if (TryGetPropertySchema(schema, name, out var argumentSchema))
-            {
-                foreach (var problem in value.ValueKind == JsonValueKind.Null ? [] : FindValueProblems(name, argumentSchema, value))
-                {
-                    yield return problem;
-                }
-            }
-            else if (!acceptsOthers)
-            {
-                yield return $"Unknown argument '{name}'.";
-            }
-        }
+        var unknown = AcceptsUndeclaredArguments(schema)
+            ? []
+            : arguments.Keys.Where(name =>
+                !TryGetPropertySchema(schema, name, out _) && name != HonuaAgentSafetyPolicy.ConfirmationTokenArgument);
+        return FindMemberProblems(string.Empty, schema, arguments)
+            .Concat(unknown.Select(static name => $"Unknown argument '{name}'."));
     }
 
     // Many servers leave additionalProperties out, so a list of declared arguments counts as complete unless the schema says otherwise.
@@ -86,7 +69,7 @@ internal static class HonuaToolArgumentValidator
         {
             JsonValueKind.Number => FindRangeProblems(path, schema, value.GetDouble()),
             JsonValueKind.Array => FindItemProblems(path, schema, value),
-            JsonValueKind.Object => FindMemberProblems(path, schema, value),
+            JsonValueKind.Object => FindObjectProblems(path, schema, value),
             _ => [],
         };
     }
@@ -109,31 +92,35 @@ internal static class HonuaToolArgumentValidator
             ? value.EnumerateArray().SelectMany((item, index) => FindValueProblems($"{path}[{index}]", itemSchema, item))
             : [];
 
-    private static IEnumerable<string> FindMemberProblems(string path, JsonElement schema, JsonElement value)
+    private static IEnumerable<string> FindObjectProblems(string path, JsonElement schema, JsonElement value)
     {
-        foreach (var required in RequiredNames(schema).Where(name => !value.TryGetProperty(name, out _)))
-        {
-            yield return $"Argument '{path}.{required}' is required.";
-        }
-
+        var members = value.EnumerateObject()
+            .DistinctBy(static member => member.Name, StringComparer.Ordinal)
+            .ToDictionary(static member => member.Name, static member => member.Value, StringComparer.Ordinal);
         var isClosed = TryGetMember(schema, "additionalProperties", out var additional)
             && additional.ValueKind == JsonValueKind.False
             && !TryGetMember(schema, "patternProperties", out _);
-        foreach (var member in value.EnumerateObject())
-        {
-            if (TryGetPropertySchema(schema, member.Name, out var memberSchema))
-            {
-                foreach (var problem in FindValueProblems($"{path}.{member.Name}", memberSchema, member.Value))
-                {
-                    yield return problem;
-                }
-            }
-            else if (isClosed)
-            {
-                yield return $"Unknown argument '{path}.{member.Name}'.";
-            }
-        }
+        var unknown = isClosed ? members.Keys.Where(name => !TryGetPropertySchema(schema, name, out _)) : [];
+        return FindMemberProblems($"{path}.", schema, members)
+            .Concat(unknown.Select(name => $"Unknown argument '{path}.{name}'."));
     }
+
+    private static IEnumerable<string> FindMemberProblems(string prefix, JsonElement schema, IReadOnlyDictionary<string, JsonElement> members)
+    {
+        var missing = RequiredNames(schema)
+            .Where(name => !members.TryGetValue(name, out var value) || (value.ValueKind == JsonValueKind.Null && !AcceptsNull(schema, name)))
+            .Select(name => $"Argument '{prefix}{name}' is required.");
+        var invalid = members
+            .Where(static member => member.Value.ValueKind != JsonValueKind.Null)
+            .SelectMany(member => TryGetPropertySchema(schema, member.Key, out var memberSchema)
+                ? FindValueProblems($"{prefix}{member.Key}", memberSchema, member.Value)
+                : []);
+        return missing.Concat(invalid);
+    }
+
+    private static bool AcceptsNull(JsonElement schema, string name)
+        => !TryGetPropertySchema(schema, name, out var propertySchema)
+            || !FindValueProblems(name, propertySchema, JsonElement.Parse("null")).Any();
 
     private static bool MatchesType(JsonElement schema, JsonElement value, out string expectedType)
     {
@@ -154,7 +141,7 @@ internal static class HonuaToolArgumentValidator
         "string" => value.ValueKind == JsonValueKind.String,
         "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
         "number" => value.ValueKind == JsonValueKind.Number,
-        "integer" => value.ValueKind == JsonValueKind.Number && double.IsInteger(value.GetDouble()),
+        "integer" => value.ValueKind == JsonValueKind.Number && value.GetRawText().All(static symbol => char.IsAsciiDigit(symbol) || symbol == '-'),
         "array" => value.ValueKind == JsonValueKind.Array,
         "object" => value.ValueKind == JsonValueKind.Object,
         "null" => value.ValueKind == JsonValueKind.Null,

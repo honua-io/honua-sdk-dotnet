@@ -14,6 +14,8 @@ namespace Honua.Sdk.AI.Safety;
 /// <summary>Guardrails applied before and after every Honua AI agent tool invocation; read-only by default.</summary>
 public sealed partial class HonuaAgentSafetyPolicy
 {
+    internal const string ConfirmationTokenArgument = "confirmation_token";
+
     /// <summary>Default maximum feature or search rows returned per tool call (1,000).</summary>
     public const int DefaultMaxFeatures = 1000;
 
@@ -104,7 +106,7 @@ public sealed partial class HonuaAgentSafetyPolicy
         var cleaned = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var (key, value) in arguments)
         {
-            if (string.Equals(key, "confirmation_token", StringComparison.Ordinal))
+            if (string.Equals(key, ConfirmationTokenArgument, StringComparison.Ordinal))
             {
                 if (value.ValueKind == JsonValueKind.String)
                 {
@@ -174,7 +176,7 @@ public sealed partial class HonuaAgentSafetyPolicy
     internal int? FindLoweredLimit(IReadOnlyDictionary<string, JsonElement> requested)
         => LimitKeys.Any(key => requested.TryGetValue(key, out var value)
             && value.ValueKind == JsonValueKind.Number
-            && value.TryGetInt32(out var limit)
+            && value.TryGetInt64(out var limit)
             && limit > MaxFeatures)
             ? MaxFeatures
             : null;
@@ -290,7 +292,7 @@ public sealed partial class HonuaAgentSafetyPolicy
                 continue;
             }
 
-            if (raw.ValueKind != JsonValueKind.Number || !raw.TryGetInt32(out var parsed) || parsed < 1)
+            if (raw.ValueKind != JsonValueKind.Number || !raw.TryGetInt64(out var parsed) || parsed < 1)
             {
                 throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
                 {
