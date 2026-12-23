@@ -125,6 +125,33 @@ public sealed class HonuaCogSessionTests
         Assert.Equal("redirect-disallowed", ex.ErrorCode);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(64)]
+    public async Task InspectAsync_ContentRangeStartsElsewhere_ThrowsInvalidRangeResponse(int shift)
+    {
+        var cogBytes = SyntheticCogBuilder.Build(new SyntheticCogSpec());
+        using var handler = new DelegateHandler(request =>
+        {
+            var range = request.Headers.Range!.Ranges.First();
+            var start = (int)range.From!.Value;
+            var end = Math.Min((int)range.To!.Value, cogBytes.Length - 1 - shift);
+            var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+            {
+                Content = new ByteArrayContent(cogBytes[start..(end + 1)]),
+            };
+            response.Content.Headers.ContentRange = new ContentRangeHeaderValue(start + shift, end + shift, cogBytes.Length);
+            return response;
+        });
+        using var http = new HttpClient(handler);
+        using var session = HonuaCogSession.Open(
+            new Uri("https://assets.example.com/shifted.tif"), new HonuaCogSessionOptions { HttpClient = http });
+
+        var error = await Assert.ThrowsAsync<HonuaCogException>(() => session.InspectAsync());
+
+        Assert.Equal("invalid-range-response", error.ErrorCode);
+    }
+
     [Fact]
     public async Task ReadWindowAsync_EtagChangesBetweenRequests_ThrowsAssetChanged()
     {

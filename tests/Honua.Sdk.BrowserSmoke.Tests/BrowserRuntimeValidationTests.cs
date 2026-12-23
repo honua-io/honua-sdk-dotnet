@@ -13,14 +13,9 @@ namespace Honua.Sdk.BrowserSmoke.Tests;
 
 public sealed class BrowserRuntimeValidationTests
 {
-    [Fact]
+    [BrowserRuntimeFact]
     public async Task RuntimeValidation_UsesBrowserHttpClientAndCorsPreflight()
     {
-        if (!IsEnabled(Environment.GetEnvironmentVariable("HONUA_BROWSER_RUNTIME_SMOKE")))
-        {
-            return;
-        }
-
         var appUri = CreateLoopbackUri();
         var apiUri = CreateLoopbackUri();
         var observed = new ConcurrentQueue<ObservedRequest>();
@@ -423,13 +418,6 @@ public sealed class BrowserRuntimeValidationTests
         listener.Stop();
         return new Uri(FormattableString.Invariant($"http://127.0.0.1:{port}/"));
     }
-
-    private static bool IsEnabled(string? value)
-        => value is not null &&
-           (string.Equals(value, "1", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "on", StringComparison.OrdinalIgnoreCase));
 
     private sealed record ObservedRequest(
         string Method,

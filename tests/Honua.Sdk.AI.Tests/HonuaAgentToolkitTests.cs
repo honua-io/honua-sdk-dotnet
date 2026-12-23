@@ -75,6 +75,40 @@ public sealed class HonuaAgentToolkitTests
         Assert.Equal("Parcels", describe.Data!.Value.GetProperty("name").GetString());
     }
 
+    [Theory]
+    [InlineData("authorization_date")]
+    [InlineData("secretary")]
+    [InlineData("token_count")]
+    [InlineData("credential_type")]
+    [InlineData("roadsname")]
+    public async Task Toolkit_QueryFeatures_ReturnsEveryDataColumn(string column)
+    {
+        var featureServer = new Mock<IHonuaFeatureServerClient>();
+        featureServer
+            .Setup(client => client.QueryAsync("staff", 0, It.IsAny<FeatureServerQueryParams>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new FeatureServerQueryResponse
+            {
+                Features =
+                [
+                    new FeatureServerFeature
+                    {
+                        Attributes = new Dictionary<string, JsonElement> { [column] = JsonElement.Parse("\"kept\"") },
+                    },
+                ],
+            });
+        var toolkit = new HonuaAgentToolkit(new HonuaAgentClients
+        {
+            TargetOrigin = new Uri("https://gis.example.com"),
+            FeatureServerClient = featureServer.Object,
+        });
+
+        var result = await toolkit.InvokeAsync("honua_query_features", ParseArgs("""{"service_id":"staff","layer_id":0,"where":"1=1"}"""));
+
+        var attributes = result.Data!.Value.GetProperty("features")[0].GetProperty("attributes");
+        Assert.True(attributes.TryGetProperty(column, out var value), $"Column '{column}' was dropped from the result.");
+        Assert.Equal("kept", value.GetString());
+    }
+
     [Fact]
     public async Task Toolkit_ScenesAndPortalSearch_ReturnDeterministicEnvelopes()
     {
