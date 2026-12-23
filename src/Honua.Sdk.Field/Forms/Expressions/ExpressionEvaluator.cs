@@ -1,8 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
-
 namespace Honua.Sdk.Field.Forms.Expressions;
 
 /// <summary>Evaluates portable form expressions against a context of field values.</summary>
@@ -27,7 +25,16 @@ public static class ExpressionEvaluator
     /// produced while tokenizing, parsing, or evaluating it.
     /// </summary>
     public static ExpressionResult EvaluateDetailed(string? expression, IReadOnlyDictionary<string, object?>? context)
+        => EvaluateDetailed(expression, context, new ExpressionEvaluationOptions());
+
+    /// <summary>Evaluates an expression with the supplied clock and time zone and returns the value with any diagnostic.</summary>
+    public static ExpressionResult EvaluateDetailed(
+        string? expression,
+        IReadOnlyDictionary<string, object?>? context,
+        ExpressionEvaluationOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
         if (string.IsNullOrWhiteSpace(expression))
         {
             return ExpressionResult.Failure("Expression is empty.");
@@ -44,7 +51,7 @@ public static class ExpressionEvaluator
             var parser = new Parser(tokens);
             var node = parser.ParseExpression();
             parser.ExpectEnd();
-            var value = node.Evaluate(context ?? EmptyContext, 0);
+            var value = node.Evaluate(new EvaluationScope(context ?? EmptyContext, options), 0);
             return ExpressionResult.Success(value);
         }
         catch (ExpressionEvaluationException ex)
@@ -58,7 +65,7 @@ public static class ExpressionEvaluator
     /// rules. A failed or null evaluation yields <see langword="false"/>.
     /// </summary>
     public static bool EvaluateBoolean(string? expression, IReadOnlyDictionary<string, object?>? context)
-        => Coercion.ToBoolean(Evaluate(expression, context));
+        => EvaluationScope.ToBoolean(Evaluate(expression, context));
 
     private static readonly IReadOnlyDictionary<string, object?> EmptyContext =
         new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
@@ -134,122 +141,5 @@ internal sealed class ExpressionEvaluationException : Exception
     public ExpressionEvaluationException(string message)
         : base(message)
     {
-    }
-}
-
-/// <summary>
-/// Shared null/numeric/boolean/string coercion helpers.
-/// </summary>
-internal static class Coercion
-{
-    public static bool TryToDouble(object? value, out double result)
-    {
-        switch (value)
-        {
-            case null:
-                result = default;
-                return false;
-            case bool b:
-                result = b ? 1 : 0;
-                return true;
-            case double d:
-                result = d;
-                return true;
-            case float f:
-                result = f;
-                return true;
-            case decimal m:
-                result = (double)m;
-                return true;
-            case int i:
-                result = i;
-                return true;
-            case long l:
-                result = l;
-                return true;
-            case short s:
-                result = s;
-                return true;
-            case byte by:
-                result = by;
-                return true;
-            case DateTimeOffset dto:
-                result = dto.ToUnixTimeMilliseconds();
-                return true;
-            case DateTime dt:
-                result = new DateTimeOffset(dt.ToUniversalTime(), TimeSpan.Zero).ToUnixTimeMilliseconds();
-                return true;
-            case string str:
-                return double.TryParse(str, NumberStyles.Any, CultureInfo.InvariantCulture, out result);
-            default:
-                return double.TryParse(
-                    Convert.ToString(value, CultureInfo.InvariantCulture),
-                    NumberStyles.Any,
-                    CultureInfo.InvariantCulture,
-                    out result);
-        }
-    }
-
-    public static bool ToBoolean(object? value)
-    {
-        switch (value)
-        {
-            case null:
-                return false;
-            case bool b:
-                return b;
-            case string str:
-                if (bool.TryParse(str, out var parsed))
-                {
-                    return parsed;
-                }
-
-                return !string.IsNullOrEmpty(str);
-            default:
-                return TryToDouble(value, out var number) ? number != 0 : true;
-        }
-    }
-
-    public static string ToStringValue(object? value)
-    {
-        return value switch
-        {
-            null => string.Empty,
-            string str => str,
-            bool b => b ? "true" : "false",
-            double d => d.ToString("R", CultureInfo.InvariantCulture),
-            float f => f.ToString("R", CultureInfo.InvariantCulture),
-            decimal m => m.ToString(CultureInfo.InvariantCulture),
-            DateTimeOffset dto => dto.ToString("o", CultureInfo.InvariantCulture),
-            DateTime dt => dt.ToString("o", CultureInfo.InvariantCulture),
-            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-            _ => value.ToString() ?? string.Empty,
-        };
-    }
-
-    public static bool TryToDateTimeOffset(object? value, out DateTimeOffset result)
-    {
-        switch (value)
-        {
-            case DateTimeOffset dto:
-                result = dto;
-                return true;
-            case DateTime dt:
-                result = new DateTimeOffset(dt.ToUniversalTime(), TimeSpan.Zero);
-                return true;
-            case string str when DateTimeOffset.TryParse(
-                str,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-                out var parsed):
-                result = parsed;
-                return true;
-            case DateOnly dateOnly:
-                result = new DateTimeOffset(dateOnly.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-                return true;
-            default:
-                result = default;
-                return false;
-        }
     }
 }
