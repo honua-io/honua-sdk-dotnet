@@ -122,15 +122,19 @@ internal static class GeoServicesHttp
             .ConfigureAwait(false);
         if (result.Exceeded)
         {
-            throw new HonuaFeatureServerResponseTooLargeException(
-                response.StatusCode,
-                RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
-                maxBytes,
-                result.DeclaredContentLength);
+            throw CreateResponseTooLarge(response, maxBytes, result.DeclaredContentLength);
         }
 
         return result.Text!;
     }
+
+    internal static HonuaFeatureServerResponseTooLargeException CreateResponseTooLarge(
+        HttpResponseMessage response, long maxBytes, long? declaredContentLength)
+        => new(
+            response.StatusCode,
+            RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
+            maxBytes,
+            declaredContentLength);
 
     internal static Uri? RedactSensitiveQueryParameters(Uri? uri)
     {
@@ -323,10 +327,6 @@ internal static class GeoServicesHttp
             RetryAfter = envelope.RetryAfter
         };
     }
-
-    internal static bool IsJsonMediaType(string? mediaType)
-        => string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase)
-           || string.Equals(mediaType, "application/problem+json", StringComparison.OrdinalIgnoreCase);
 
     // GeoServices error codes are their own code space (e.g. 4001); only 100-599 maps to an HTTP status.
     internal static HttpStatusCode MapErrorCodeToStatus(int errorCode, HttpStatusCode transportStatus)

@@ -76,8 +76,12 @@ The SDK follows standard [SemVer](https://semver.org/):
   `BREAKING CHANGE:` footer or `!` suffix on the conventional-commit type, and
   is coordinated across the wider Honua SDK fleet.
 
-Pre-release suffixes (`*-rc.N`, `*-beta.N`) are reserved for deliberate
-previews of a future major.
+Breaking changes for the next major collect in numbered previews. While
+`release-please-config.json` has `"prerelease": true`, each release pull request
+proposes the next preview: `8.0.0-preview.1`, then `8.0.0-preview.2`, and so on.
+Previews publish to GitHub Packages only. When the breaking changes have landed,
+set `"prerelease": false`, and the next release pull request proposes the stable
+`8.0.0`. Set it back to `true` before the next breaking change lands.
 
 ## Publishing Targets
 

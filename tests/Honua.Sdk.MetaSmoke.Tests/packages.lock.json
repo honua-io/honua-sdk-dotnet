@@ -332,6 +332,16 @@
           "Microsoft.Extensions.Http.Resilience": "[10.5.0, )"
         }
       },
+      "honua.sdk.ai": {
+        "type": "Project",
+        "dependencies": {
+          "Honua.Sdk.Abstractions": "[7.0.0, )",
+          "Honua.Sdk.Admin": "[7.0.0, )",
+          "Honua.Sdk.GeoServices": "[7.0.0, )",
+          "Honua.Sdk.Processes": "[7.0.0, )",
+          "Microsoft.Extensions.AI.Abstractions": "[10.5.0, )"
+        }
+      },
       "honua.sdk.catalogs": {
         "type": "Project",
         "dependencies": {
@@ -482,6 +492,12 @@
         "requested": "[2.76.0, )",
         "resolved": "2.76.0",
         "contentHash": "AdQ3K7oy6qUiP7NZoKGzHRL42VokYcDDVSJYI76InOpCtJPb+KnNT/Lqdl+prTQnN52HFSfM+YbB8ldYhMhG9A=="
+      },
+      "Microsoft.Extensions.AI.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.5.0, )",
+        "resolved": "10.5.0",
+        "contentHash": "bb2wQ1HGatf5zdBxE28zrN4jaEVmpC+IJYChcqABTfu77YtFcJe/A4ZChjVZ0V1OF+UPYSOY8mUDI/fwEljcIA=="
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "CentralTransitive",

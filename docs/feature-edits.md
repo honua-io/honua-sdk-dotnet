@@ -107,7 +107,9 @@ var addResult = await attachments.AddAttachmentAsync(new FeatureAttachmentAddReq
 }, ct);
 ```
 
-Dispose downloaded `FeatureAttachmentContent.Content` streams when finished.
+Dispose downloaded `FeatureAttachmentContent.Content` streams when finished. A download returns the
+stored bytes unchanged; an error reported by the server, including one sent with HTTP 200, raises
+`HonuaFeatureServerException` with the server's code and message.
 
 | Provider | Shared attachment support | Native attachment support |
 |----------|---------------------------|---------------------------|

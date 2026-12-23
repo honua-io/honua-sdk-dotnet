@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Text;
 using System.Text.Json;
 
 namespace Honua.Sdk.Abstractions.Http;
@@ -15,8 +16,10 @@ internal static class HonuaGeoServicesEnvelopeInspector
     private static readonly byte[] ErrorPropertyBytes = "\"error\""u8.ToArray();
 
     public static bool IsJsonResponse(HttpResponseMessage response)
+        => IsJsonMediaType(response.Content.Headers.ContentType?.MediaType);
+
+    public static bool IsJsonMediaType(string? mediaType)
     {
-        var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (string.IsNullOrWhiteSpace(mediaType))
         {
             return false;
@@ -36,6 +39,23 @@ internal static class HonuaGeoServicesEnvelopeInspector
             return null;
         }
 
+        var body = await TryPeekBodyAsync(response, LooksLikeErrorEnvelopePrefix, cancellationToken).ConfigureAwait(false);
+        return body is null ? null : ParseEnvelope(body);
+    }
+
+    public static async ValueTask<string?> TryPeekJsonObjectAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await TryPeekBodyAsync(response, LooksLikeJsonObjectPrefix, cancellationToken).ConfigureAwait(false);
+        return body is null ? null : Encoding.UTF8.GetString(body.AsSpan(SkipBom(body)));
+    }
+
+    private static async ValueTask<byte[]?> TryPeekBodyAsync(
+        HttpResponseMessage response,
+        Func<byte[], bool> isCandidatePrefix,
+        CancellationToken cancellationToken)
+    {
         if (response.Content.Headers.ContentLength is { } declared && declared > MaxEnvelopeBytes)
         {
             return null;
@@ -44,19 +64,19 @@ internal static class HonuaGeoServicesEnvelopeInspector
         var originalContent = response.Content;
         var stream = await originalContent.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         var probe = await ReadUpToAsync(stream, PrefixProbeBytes, cancellationToken).ConfigureAwait(false);
-        if (!LooksLikeErrorEnvelopePrefix(probe.Bytes))
+        if (!isCandidatePrefix(probe.Bytes))
         {
             response.Content = CreateReplayableContent(originalContent, probe, stream);
             return null;
         }
 
-        return await ReadAndParseEnvelopeAsync(
+        return await ReadCompleteBodyAsync(
             response,
             new StreamProbe(probe, stream),
             cancellationToken).ConfigureAwait(false);
     }
 
-    private static async ValueTask<GeoServicesEnvelope?> ReadAndParseEnvelopeAsync(
+    private static async ValueTask<byte[]?> ReadCompleteBodyAsync(
         HttpResponseMessage response,
         StreamProbe probe,
         CancellationToken cancellationToken)
@@ -66,7 +86,7 @@ internal static class HonuaGeoServicesEnvelopeInspector
         {
             await probe.Remainder.DisposeAsync().ConfigureAwait(false);
             response.Content = CreateBufferedContent(originalContent, probe.Chunk.Bytes);
-            return ParseEnvelope(probe.Chunk.Bytes);
+            return probe.Chunk.Bytes;
         }
 
         var remaining = await ReadUpToAsync(
@@ -83,7 +103,7 @@ internal static class HonuaGeoServicesEnvelopeInspector
 
         await probe.Remainder.DisposeAsync().ConfigureAwait(false);
         response.Content = CreateBufferedContent(originalContent, combined);
-        return ParseEnvelope(combined);
+        return combined;
     }
 
     private static async ValueTask<StreamReadChunk> ReadUpToAsync(
@@ -116,29 +136,25 @@ internal static class HonuaGeoServicesEnvelopeInspector
         return combined;
     }
 
-    private static bool LooksLikeErrorEnvelopePrefix(ReadOnlySpan<byte> bytes)
+    private static bool LooksLikeErrorEnvelopePrefix(byte[] bytes)
     {
-        var index = SkipBomAndWhitespace(bytes, 0);
-        if (index >= bytes.Length || bytes[index] != (byte)'{')
+        if (!LooksLikeJsonObjectPrefix(bytes))
         {
             return false;
         }
 
-        index = SkipWhitespace(bytes, index + 1);
-        var remaining = bytes[index..];
-        return remaining.Length >= ErrorPropertyBytes.Length
-            && remaining[..ErrorPropertyBytes.Length].SequenceEqual(ErrorPropertyBytes);
+        var firstProperty = SkipWhitespace(bytes, Array.IndexOf(bytes, (byte)'{') + 1);
+        return bytes.AsSpan(firstProperty).StartsWith(ErrorPropertyBytes);
     }
 
-    private static int SkipBomAndWhitespace(ReadOnlySpan<byte> bytes, int index)
+    private static bool LooksLikeJsonObjectPrefix(byte[] bytes)
     {
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-        {
-            index = 3;
-        }
-
-        return SkipWhitespace(bytes, index);
+        var index = SkipWhitespace(bytes, SkipBom(bytes));
+        return index < bytes.Length && bytes[index] == (byte)'{';
     }
+
+    private static int SkipBom(ReadOnlySpan<byte> bytes)
+        => bytes.StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
 
     private static int SkipWhitespace(ReadOnlySpan<byte> bytes, int index)
     {
@@ -267,6 +283,8 @@ internal static class HonuaGeoServicesEnvelopeInspector
         {
             destination.Headers.TryAddWithoutValidation(header.Key, header.Value);
         }
+
+        destination.Headers.ContentLength = source.Headers.ContentLength;
     }
 
     private enum StreamReadStatus

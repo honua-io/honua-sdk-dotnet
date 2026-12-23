@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Honua.Sdk\Honua.Sdk.csproj" />
+    <ProjectReference Include="..\..\src\Honua.Sdk.AI\Honua.Sdk.AI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

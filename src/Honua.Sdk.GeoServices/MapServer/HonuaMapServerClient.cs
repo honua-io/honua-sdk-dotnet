@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -66,7 +65,10 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
             .ConfigureAwait(false);
 
         var mediaType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
-        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(mediaType))
+        await GeoServicesBinaryResponse
+            .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
+        if (HonuaGeoServicesEnvelopeInspector.IsJsonResponse(response))
         {
             var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
@@ -179,41 +181,23 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
             .GetAsync(GeoServicesHttp.CreateRequestUri(path), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
 
-        var mediaType = response.Content.Headers.ContentType?.MediaType ?? "image/png";
-        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(mediaType))
-        {
-            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            GeoServicesHttp.EnsureSuccess(response, body);
-            throw new HonuaFeatureServerException(
-                response.StatusCode,
-                $"Expected an image tile response from MapServer tile endpoint, but received '{mediaType}'.",
-                ColumnarStreamValidation.TruncateDiagnosticSnippet(body));
-        }
-
+        await GeoServicesBinaryResponse
+            .EnsureNotJsonAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
         var bytes = await ReadBoundedBytesAsync(response, cancellationToken).ConfigureAwait(false);
         return new MapServerTileResult
         {
             Data = bytes,
-            ContentType = mediaType,
+            ContentType = response.Content.Headers.ContentType?.MediaType ?? "image/png",
             ETag = response.Headers.ETag?.ToString(),
         };
     }
 
     private async Task<byte[]> ReadBoundedBytesAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var read = await BoundedHttpContentReader
-            .TryReadBytesAsync(response.Content, _maxImageBytes, cancellationToken)
+        using var buffer = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, _maxImageBytes, cancellationToken)
             .ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaFeatureServerResponseTooLargeException(
-                response.StatusCode,
-                GeoServicesHttp.RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
-                _maxImageBytes,
-                read.DeclaredContentLength);
-        }
-
-        using var buffer = read.Buffer!;
         return buffer.ToArray();
     }
 
