@@ -146,7 +146,8 @@ public static class ExcelExporter
         writer.WriteStartElement("sheetData", SpreadsheetMlNamespace);
 
         var rowIndex = 1;
-        WriteRow(writer, rowIndex++, table.Columns.Select(column => Cell.Text(FitCell(column.Name, message => warnings.Add(new ExportWarning(null, column.Name, message))))));
+        var names = ExportValue.XmlNames(table.Columns.Select(column => column.Name), WarnAboutName);
+        WriteRow(writer, rowIndex++, table.Columns.Select(column => Cell.Text(FitCell(names[column.Name], message => WarnAboutName(column.Name, message)))));
 
         foreach (var row in table.Rows)
         {
@@ -157,6 +158,8 @@ public static class ExcelExporter
         writer.WriteEndElement();
         writer.Flush();
         return Declaration + output;
+
+        void WarnAboutName(string name, string message) => warnings.Add(new ExportWarning(null, name, message));
     }
 
     private static void WriteRow(XmlWriter writer, int rowIndex, IEnumerable<Cell> cells)

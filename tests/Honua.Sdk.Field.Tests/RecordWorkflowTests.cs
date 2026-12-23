@@ -66,6 +66,62 @@ public sealed class RecordWorkflowTests
         Assert.Equal("r-1", duplicates[0].RecordId);
     }
 
+    public static TheoryData<object?> CapturedAnswers => new()
+    {
+        new DateTime(2026, 3, 10, 9, 0, 0, DateTimeKind.Unspecified),
+        new DateTimeOffset(2026, 3, 10, 23, 0, 0, TimeSpan.FromHours(-10)),
+        new DateOnly(2026, 3, 10),
+        new TimeOnly(7, 30),
+        12.50m,
+        9007199254740993L,
+        true,
+        "A-100",
+        new[] { "koa", "ohia" },
+        new FieldBarcodeValue { Value = "HI-3", ScannedAtUtc = DateTimeOffset.UnixEpoch },
+        new Dictionary<string, object?> { ["Note"] = "pier" },
+    };
+
+    [Theory]
+    [MemberData(nameof(CapturedAnswers))]
+    public void DuplicateDetector_MatchesAReloadedAnswerWithTheSameFreshAnswer(object? answer)
+        => Assert.True(IsDuplicate(FormRuleTestSupport.Reload(Located(answer)), Located(answer)));
+
+    public static TheoryData<object?, object?, bool> AnswerPairs => new()
+    {
+        { new DateOnly(2026, 3, 10), new DateTime(2026, 3, 10, 0, 0, 0, DateTimeKind.Unspecified), true },
+        { new DateTimeOffset(2026, 3, 10, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 3, 9, 14, 0, 0, TimeSpan.FromHours(-10)), true },
+        { new DateOnly(2026, 3, 10), new DateOnly(2026, 3, 11), false },
+        { 7, 7.0m, true },
+        { 7, "7.0", true },
+        { 9007199254740993L, 9007199254740992L, false },
+        { 1e-30, 1e-29, false },
+        { "007", "7", false },
+        { 7, "007", false },
+        { -7, "-007", false },
+        { 7, " 7 ", false },
+        { 0.5, "0.5", true },
+        { decimal.MaxValue, "79228162514264337593543950336", false },
+        { -5, "(5)", false },
+        { 1000, "1,000", false },
+        { "a-100", "A-100", true },
+        { new[] { "koa" }, new List<string> { "ohia" }, false },
+        { new[] { "a b" }, new[] { "a", "b" }, false },
+        { new[] { "a" }, "a", false },
+        { null, "", false },
+        { true, "yes", false },
+    };
+
+    [Theory]
+    [MemberData(nameof(AnswerPairs))]
+    public void DuplicateDetector_ComparesTypedAnswers(object? existing, object? candidate, bool isMatch)
+        => Assert.Equal(isMatch, IsDuplicate(Located(existing), Located(candidate)));
+
+    private static FieldRecord Located(object? answer)
+        => new() { RecordId = Guid.NewGuid().ToString(), FormId = "inspection", Location = new FieldGeoPoint(21.3, -157.8), Values = { ["answer"] = answer } };
+
+    private static bool IsDuplicate(FieldRecord existing, FieldRecord candidate)
+        => new DuplicateDetector().FindPotentialDuplicates([existing], candidate, new DuplicateDetectionOptions { MatchFieldIds = ["answer"] }).Count == 1;
+
     [Fact]
     public void Transition_Resubmission_ClearsCompletedTimestamp()
     {
