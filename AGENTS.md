@@ -22,8 +22,8 @@ python3 scripts/check-okf-bundle.py                         # docs/ bundle gate 
   `.editorconfig` holds style and narrow, commented suppressions.
 - CI enforces 75% line / 60% branch coverage on the merged report (`.github/workflows/ci.yml`).
 - Integration tests (`tests/Honua.Sdk.IntegrationTests`, `tests/Honua.Sdk.ProtocolIntegration.Tests`)
-  are environment-gated and skip by default; browser smoke needs
-  `HONUA_BROWSER_RUNTIME_SMOKE=true` plus Playwright Chromium.
+  are environment-gated and skip by default. The browser smoke test never skips: it needs Playwright
+  Chromium, so leave it out of a solution-wide run with `--filter "Category!=BrowserRuntime"`.
 
 ## Rules
 - Follow `CONTRIBUTING.md` "Style and conventions" (`*Async` + `cancellationToken`, options

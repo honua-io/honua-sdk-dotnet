@@ -174,6 +174,25 @@ class MergeGateTests(unittest.TestCase):
                             self.assertIn("scripts/check-executed-tests.py", step["run"])
 
 
+class BrowserSmokeTests(unittest.TestCase):
+    PROJECT = "tests/Honua.Sdk.BrowserSmoke.Tests"
+
+    def test_the_browser_smoke_test_cannot_skip_itself(self) -> None:
+        for source in (ROOT / self.PROJECT).glob("*.cs"):
+            with self.subTest(source.name):
+                self.assertNotRegex(source.read_text(encoding="utf-8"), r"\bSkip(Unless|When)?\b")
+
+    def test_only_the_browser_lanes_run_it(self) -> None:
+        runs = {(path.name, step["name"]): step["run"] for path in WORKFLOWS.glob("*.yml")
+                for job in load(path.name)["jobs"].values() for step in job.get("steps", [])
+                if "dotnet test Honua.Sdk.sln" in step.get("run", "") or "run-tests.sh " + self.PROJECT in step.get("run", "")}
+        whole_solution = {name for name, run in runs.items() if '--filter "Category!=BrowserRuntime"' in run}
+        self.assertEqual({("ci.yml", "Run unit tests with coverage")}, whole_solution)
+        self.assertEqual(
+            {("ci.yml", "Run browser runtime validation"), ("browser-trim.yml", "Validate trimmed browser runtime")},
+            set(runs) - whole_solution)
+
+
 class RunTestsScriptTests(unittest.TestCase):
     def run_with(self, executed: int, exit_code: int) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as directory:
