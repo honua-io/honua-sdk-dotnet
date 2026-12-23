@@ -113,6 +113,7 @@ internal sealed class ODataReader(ClientSet clients) : LayerReader
         return new ODataQueryOptions
         {
             Filter = string.Join(" and ", Conditions(layer, query)),
+            ObjectIds = query.Ids,
             OrderBy = query.OrderBy is null ? null : [query.OrderBy],
             Top = query.Limit,
             Skip = query.Offset,
@@ -123,11 +124,6 @@ internal sealed class ODataReader(ClientSet clients) : LayerReader
     private static IEnumerable<string> Conditions(int layer, SourceQuery query)
     {
         yield return Filter(layer, query.Where);
-        if (query.Ids is not null)
-        {
-            yield return $"ObjectId in ({string.Join(',', query.Ids)})";
-        }
-
         if (query.Bbox is { } box)
         {
             var corners = string.Create(

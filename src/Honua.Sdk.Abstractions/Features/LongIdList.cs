@@ -86,7 +86,7 @@ internal sealed record IdListLimit(int Count, int Length = int.MaxValue)
     private const int EscapedSeparatorLength = 3;
 
     // Many servers and proxies refuse a request line above 8,192 characters.
-    private const int MaximumAddressLength = 8000;
+    public const int MaximumAddressLength = 8000;
 
     public static IdListLimit ForAddress(int count, int addressLengthWithoutIds)
         => new(count, Math.Max(1, MaximumAddressLength - addressLengthWithoutIds));

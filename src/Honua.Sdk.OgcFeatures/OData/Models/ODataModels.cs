@@ -62,6 +62,9 @@ public sealed record ODataQueryOptions
     /// <summary>Boolean filter expression sent via <c>$filter</c>.</summary>
     public string? Filter { get; init; }
 
+    /// <summary>Object ids of the features to select, together with <see cref="Filter"/>. An empty list selects nothing, and a long list is read in several requests.</summary>
+    public IReadOnlyList<long>? ObjectIds { get; init; }
+
     /// <summary>Ordering clauses sent via <c>$orderby</c>.</summary>
     public IReadOnlyList<string>? OrderBy { get; init; }
 

@@ -77,9 +77,12 @@ A long `Ids` or `FeatureIds` list needs no special handling. GeoServices REST se
 a long filter in the request body. The gRPC, OGC API Features and WFS clients read
 a long list in several requests and return the rows as one result, with
 `NumberMatched` left null. Such a list cannot be combined with `OrderBy` or
-`ReturnDistinct`, which need one answer. OGC API Features, WFS and OData have no
+`ReturnDistinct`, which need one answer. OGC API Features and WFS have no
 request body for any other long filter: the server refuses it with HTTP 414, and the
-exception says so.
+exception says so. The OData client sends a read with a long filter in the body of a
+`$batch` request. Put a long id list in `ODataQueryOptions.ObjectIds`: the server limits
+how many values one filter may list, and `QueryPagesAsync` and `GetCountAsync` read such
+a list in several requests.
 
 `GetDescriptorAsync()` asks a backing provider for source schema and capability
 metadata when the client implements descriptor discovery. GeoServices maps layer
