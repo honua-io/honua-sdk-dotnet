@@ -175,7 +175,10 @@ The FeatureServer shared adapter maps:
 - `FeatureEditRequest.Source.ServiceId` and `LayerId` to
   `/rest/services/{serviceId}/FeatureServer/{layerId}/applyEdits`.
 - `Adds` and `Updates` to GeoServices feature JSON payloads with `attributes`
-  and optional GeoServices JSON `geometry`.
+  and optional `geometry`. A GeoJSON geometry is converted to GeoServices JSON in
+  WGS 84 longitude and latitude. GeoServices JSON is sent unchanged. A GeoJSON
+  geometry collection raises `NotSupportedException`, and malformed GeoJSON raises
+  `ArgumentException`, before the edit is sent. The native `ApplyEditsAsync` does the same.
 - `DeleteObjectIds` and numeric `DeleteIds` to GeoServices `deletes`.
 - GeoServices per-feature edit errors to shared `FeatureEditResult.Error`
   values.

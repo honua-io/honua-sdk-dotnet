@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.GeoServices.FeatureServer.Conversion;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
@@ -64,9 +65,15 @@ public sealed partial class HonuaFeatureServerClient
     private static string SerializeFeatures(IReadOnlyList<FeatureServerFeature> features)
     {
         return JsonSerializer.Serialize(
-            features.ToArray(),
+            features.Select(WithGeoServicesGeometry).ToArray(),
             FeatureServerJsonContext.Default.FeatureServerFeatureArray);
     }
+
+    private static FeatureServerFeature WithGeoServicesGeometry(FeatureServerFeature feature) => new()
+    {
+        Attributes = feature.Attributes,
+        Geometry = RequestConverters.ProjectGeometryForFeatureServer(feature.Geometry),
+    };
 
     private static void EnsureHasEdits(FeatureServerEditRequest request)
     {
