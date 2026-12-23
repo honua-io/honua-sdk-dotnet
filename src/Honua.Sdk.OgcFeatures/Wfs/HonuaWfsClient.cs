@@ -49,12 +49,12 @@ public sealed partial class HonuaWfsClient :
         UnsupportedReason = "WFS 2.0 GetFeature does not expose time-filter, statistics, group-by, or having facets.",
     };
 
-    private readonly HttpClient _httpClient;
+    private readonly HonuaRestTransport _rest;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaWfsClient"/> class.</summary>
     public HonuaWfsClient(HttpClient httpClient)
     {
-        _httpClient = httpClient;
+        _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
     }
 
     /// <inheritdoc />
@@ -73,10 +73,7 @@ public sealed partial class HonuaWfsClient :
     public async Task<WfsCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken = default)
     {
         var url = BuildWfsUrl("GetCapabilities");
-        using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-
-        await EnsureSuccessAsync(response, body).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
         return OwsFailures.Reader.Interpret(body, "WFS capabilities response", () => WfsCapabilitiesParser.Parse(body));
     }
@@ -87,10 +84,7 @@ public sealed partial class HonuaWfsClient :
         ArgumentNullException.ThrowIfNull(typeName);
 
         var url = BuildWfsUrl("DescribeFeatureType", ("TYPENAMES", typeName));
-        using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-
-        await EnsureSuccessAsync(response, body).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
         return OwsFailures.Reader.Interpret(body, "WFS DescribeFeatureType response", () => WfsDescribeFeatureTypeParser.Parse(body));
     }
@@ -101,7 +95,7 @@ public sealed partial class HonuaWfsClient :
         ArgumentNullException.ThrowIfNull(request);
 
         var url = BuildGetFeatureUrl(request, DefaultGeoJsonHandler.MediaType);
-        using var response = await _httpClient.GetAsync(CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _rest.GetAsync(url, cancellationToken).ConfigureAwait(false);
 
         using var stream = await EnsureGetFeatureSuccessAndGetStreamAsync(response, DefaultGeoJsonHandler.MediaType, cancellationToken).ConfigureAwait(false);
         var result = await DefaultGeoJsonHandler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
@@ -120,7 +114,7 @@ public sealed partial class HonuaWfsClient :
         ArgumentNullException.ThrowIfNull(handler);
 
         var url = BuildGetFeatureUrl(request, handler.MediaType);
-        var response = await _httpClient.GetAsync(CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        var response = await _rest.GetAsync(url, cancellationToken).ConfigureAwait(false);
         try
         {
             Stream stream = await EnsureGetFeatureSuccessAndGetStreamAsync(response, handler.MediaType, cancellationToken).ConfigureAwait(false);
@@ -174,10 +168,7 @@ public sealed partial class HonuaWfsClient :
         }
 
         var url = BuildWfsUrl("GetFeature", parameters.ToArray());
-        using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-
-        await EnsureSuccessAsync(response, body).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
         return ParseHitsNumberMatched(body);
     }
@@ -319,6 +310,4 @@ public sealed partial class HonuaWfsClient :
             ? count
             : null;
     }
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 }

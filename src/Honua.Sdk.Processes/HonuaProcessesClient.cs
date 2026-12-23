@@ -19,14 +19,14 @@ namespace Honua.Sdk.Processes;
 public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
 {
     private const string BasePath = "/ogc/processes";
-    private readonly HttpClient _http;
+    private readonly HonuaRestTransport _rest;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaProcessesClient"/> class.
     /// </summary>
     public HonuaProcessesClient(HttpClient httpClient)
     {
-        _http = httpClient;
+        _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
     }
 
     /// <inheritdoc />
@@ -79,18 +79,14 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
 
         using var message = new HttpRequestMessage(
             HttpMethod.Post,
-            CreateRequestUri($"{BasePath}/processes/{HonuaPathSegment.Escape(processId, nameof(processId))}/execution"))
+            new Uri($"{BasePath}/processes/{HonuaPathSegment.Escape(processId, nameof(processId))}/execution", UriKind.Relative))
         {
             Content = JsonContent.Create(request, ProcessesJsonContext.Default.HonuaProcessExecuteRequest)
         };
         message.Headers.TryAddWithoutValidation("Prefer", "respond-async");
         ApplyIdempotencyKey(message, request.IdempotencyKey);
 
-        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        return await ReadAsync(
-            response,
-            ProcessesJsonContext.Default.HonuaProcessJobStatus,
-            cancellationToken).ConfigureAwait(false);
+        return await SendAsync(message, ProcessesJsonContext.Default.HonuaProcessJobStatus, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -116,12 +112,10 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
     public async Task<HonuaProcessJobStatus> DismissJobAsync(string jobId, CancellationToken cancellationToken = default)
     {
         EnsureId(jobId, nameof(jobId));
-        using var response = await _http.DeleteAsync(
-            CreateRequestUri($"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}"), cancellationToken).ConfigureAwait(false);
-        return await ReadAsync(
-            response,
-            ProcessesJsonContext.Default.HonuaProcessJobStatus,
-            cancellationToken).ConfigureAwait(false);
+        using var message = new HttpRequestMessage(
+            HttpMethod.Delete,
+            new Uri($"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}", UriKind.Relative));
+        return await SendAsync(message, ProcessesJsonContext.Default.HonuaProcessJobStatus, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -142,29 +136,37 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
         JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(url, UriKind.Relative));
+        return await SendAsync(message, typeInfo, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<T> SendAsync<T>(
+        HttpRequestMessage message,
+        JsonTypeInfo<T> typeInfo,
+        CancellationToken cancellationToken)
+    {
+        using var response = await _rest.SendAsync(message, cancellationToken).ConfigureAwait(false);
         return await ReadAsync(response, typeInfo, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<T> ReadAsync<T>(
+    private async Task<T> ReadAsync<T>(
         HttpResponseMessage response,
         JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
     {
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw CreateException(response, body);
-        }
-
+        var body = await _rest.ReadStringAsync(response, cancellationToken).ConfigureAwait(false);
         return Json.AnswerTo(response.RequestMessage).Read(body, typeInfo, "OGC API Processes response");
     }
 
-    private static HonuaProcessesException CreateException(HttpResponseMessage response, string body) => new(
-        HttpProblemResponse.Explain(response, body, "OGC API Processes request failed."),
-        HonuaHttpFailure.FromResponse(response, body));
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
+    private static void EnsureSuccess(HttpResponseMessage response, string body)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HonuaProcessesException(
+                HttpProblemResponse.Explain(response, body, "OGC API Processes request failed"),
+                HonuaHttpFailure.FromResponse(response, body));
+        }
+    }
 
     private static void EnsureId(string value, string parameterName)
         => _ = HonuaPathSegment.Escape(value, parameterName);
