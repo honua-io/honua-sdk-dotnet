@@ -52,6 +52,9 @@ public sealed class CrsNameTests
     [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::5773,crs:EPSG::9999")]
     [InlineData("urn:ogc:def:crs,crs:EPSG::4326,cs:EPSG::6500")]
     [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:LOCAL::7")]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:OGC:1.3:CRS84")]
+    [InlineData("http://www.opengis.net/def/crs-compound?1=http://www.opengis.net/def/crs/EPSG/0/4326&1=http://www.opengis.net/def/crs/EPSG/0/5773")]
+    [InlineData("http://www.opengis.net/def/crs-compound?1=http://www.opengis.net/def/crs/EPSG/0/4326&2=http://www.opengis.net/def/crs/EPSG/0/5773&3")]
     [InlineData("http://www.opengis.net/def/crs-compound?1=http://www.opengis.net/def/crs/EPSG/0/4326")]
     public void Parse_CompoundNameItCannotRead_SaysWhichFormIsRead(string name)
     {

@@ -109,7 +109,7 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
     private static CrsName? ParseCompoundForm(string text)
         => ReadComponentNames(text) is [var horizontalName, var verticalName] &&
            ParseAuthorityForm(horizontalName) is { } horizontal &&
-           ParseAuthorityForm(verticalName)?.Reference.Wkid is { } vertical
+           ParseAuthorityForm(verticalName)?.Reference is { Wkid: { } vertical, IsGeographic: false }
             ? new CrsName(horizontal.Reference.WithVerticalWkid(vertical)) { FollowsAuthorityAxisOrder = horizontal.FollowsAuthorityAxisOrder }
             : null;
 
@@ -120,12 +120,9 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
             return [.. urn.Groups["components"].Value.Split(',').Select(component => $"urn:ogc:def:{component}")];
         }
 
-        return CompoundUriPattern().Match(text) is { Success: true } uri
-            ? [.. uri.Groups["components"].Value.Split('&')
-                .Select(component => component.Split('=', 2))
-                .Where(component => component.Length == 2)
-                .OrderBy(component => component[0], StringComparer.Ordinal)
-                .Select(component => Uri.UnescapeDataString(component[1]))]
+        var components = CompoundUriPattern().Match(text).Groups["components"].Value.Split('&').Order(StringComparer.Ordinal).ToArray();
+        return components is [['1', '=', .. var horizontal], ['2', '=', .. var vertical]]
+            ? [Uri.UnescapeDataString(horizontal), Uri.UnescapeDataString(vertical)]
             : [];
     }
 

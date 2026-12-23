@@ -127,6 +127,16 @@ public sealed class GmlVectorPayloadReaderTests
     }
 
     [Fact]
+    public async Task PartWithoutAName_TakesTheCollectionNameBeforeTheOneOfAnotherPart()
+        => await Assert.ThrowsAsync<FormatException>(() => ReadAsync($"""
+            <gml:boundedBy><gml:Envelope srsName="{LatitudeFirst}"><gml:lowerCorner>21 -158</gml:lowerCorner><gml:upperCorner>22 -157</gml:upperCorner></gml:Envelope></gml:boundedBy>
+            <wfs:member><app:Park gml:id="1"><app:shape><gml:MultiPoint>
+              <gml:pointMember><gml:Point><gml:pos>21.3 -157.8</gml:pos></gml:Point></gml:pointMember>
+              <gml:pointMember><gml:Point srsName="EPSG:3857"><gml:pos>100 200</gml:pos></gml:Point></gml:pointMember>
+            </gml:MultiPoint></app:shape></app:Park></wfs:member>
+            """));
+
+    [Fact]
     public async Task PartsThatSpellOneSystemInOneOrder_AreReadTogether()
     {
         var result = await ReadShapeAsync($"""

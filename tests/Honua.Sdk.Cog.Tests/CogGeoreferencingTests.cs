@@ -24,6 +24,7 @@ public sealed class CogGeoreferencingTests
     [InlineData(4978, new ushort[] { ModelType, 3, GeographicCrs, 4979 })]
     [InlineData(4936, new ushort[] { ModelType, 3, GeographicCrs, 4258 })]
     [InlineData(null, new ushort[] { ModelType, 3, GeographicCrs, 4269 })]
+    [InlineData(null, new ushort[] { ModelType, 3, GeographicCrs, 0 })]
     [InlineData(4269, new ushort[] { ModelType, 2, GeographicCrs, 4269 })]
     [InlineData(4269, new ushort[] { GeographicCrs, 4269 })]
     [InlineData(32604, new ushort[] { ModelType, 1, GeographicCrs, 4326, ProjectedCrs, 32604 })]

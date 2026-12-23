@@ -139,6 +139,7 @@ public sealed class GeoParquetReaderTests
     [InlineData(1, true, 1_709_209_845_250L, "2024-02-29T12:30:45.25Z")]
     [InlineData(2, true, 1_709_209_845_250_001L, "2024-02-29T12:30:45.250001Z")]
     [InlineData(3, true, 1_709_209_845_250_000_001L, "2024-02-29T12:30:45.250000001Z")]
+    [InlineData(3, true, long.MinValue, "1677-09-21T00:12:43.145224192Z")]
     [InlineData(1, false, 1_709_209_845_250L, "2024-02-29T12:30:45.25")]
     [InlineData(2, false, 1_709_209_845_250_001L, "2024-02-29T12:30:45.250001")]
     [InlineData(3, false, -1L, "1969-12-31T23:59:59.999999999")]

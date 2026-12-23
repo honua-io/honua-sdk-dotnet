@@ -29,13 +29,13 @@ internal readonly record struct ParquetTimestamp(int FractionDigits, bool IsUtc)
             6 => 1_000_000L,
             _ => 1_000_000_000L,
         };
-        var fraction = stored % unitsPerSecond;
+        var (seconds, fraction) = Math.DivRem(stored, unitsPerSecond);
         if (fraction < 0)
         {
+            seconds--;
             fraction += unitsPerSecond;
         }
 
-        var seconds = (stored - fraction) / unitsPerSecond;
         if (seconds < DateTimeOffset.MinValue.ToUnixTimeSeconds() || seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
         {
             throw new InvalidDataException($"Parquet column '{columnName}' holds a timestamp outside the years 1 to 9999 ({stored}).");

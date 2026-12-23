@@ -87,8 +87,8 @@ internal static class CogTiffGeoMetadata
             return (null, isProjected || isGeocentric);
         }
 
-        var srid = isGeocentric ? ToGeocentricCode(code) : code;
-        return srid is 0 or UserDefined or null ? (null, true) : (srid, false);
+        var srid = code is 0 or UserDefined ? null : isGeocentric ? ToGeocentricCode(code) : code;
+        return (srid, srid is null);
     }
 
     // A geocentric file names its CRS either directly or by the geographic CRS on the same datum.

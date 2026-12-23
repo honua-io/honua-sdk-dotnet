@@ -50,11 +50,11 @@ internal static class GmlGeometryElements
         return element is null ? null : ReadEnvelope(element, ReadCrs(element));
     }
 
-    // The name nearest to the positions applies. Positions under no name take the one of another part, then the
-    // one that the feature or collection declares, directly or on its bounding envelope.
+    // The name nearest to the positions applies. Positions under no name take the one that the feature or
+    // collection declares, directly or on its bounding envelope, then the one of another part.
     public static string? ReadSrsName(XElement element)
     {
-        var fallback = new Lazy<string?>(() => FirstDeclaredName(element) ?? InheritedName(element));
+        var fallback = new Lazy<string?>(() => InheritedName(element) ?? FirstDeclaredName(element));
         var names = element.DescendantsAndSelf()
             .Where(HoldsPositions)
             .Select(positions => NearestName(positions, element) ?? fallback.Value)
