@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Processes.Models;
 
 namespace Honua.Sdk.Processes;
@@ -160,11 +161,7 @@ public sealed record HonuaLayerReference
     {
         var inputs = BuildPrimaryInputs();
         ApplySelectionInputs(inputs);
-        if (!string.IsNullOrWhiteSpace(Where))
-        {
-            inputs["where"] = HonuaLayerDestination.SerializeString(Where);
-        }
-
+        ApplyRowFilters(inputs);
         ApplyCrsInputs(inputs);
         return inputs;
     }
@@ -224,22 +221,27 @@ public sealed record HonuaLayerReference
         _ => throw new InvalidOperationException($"Unsupported layer reference kind '{Kind}'.")
     };
 
+    internal void ApplyRowFilters(Dictionary<string, JsonElement> inputs)
+    {
+        var selectsNoRows = Selection?.ObjectIds is { Count: 0 };
+        var where = selectsNoRows ? EmptySelection.SqlWhere : string.IsNullOrWhiteSpace(Where) ? Selection?.Where : Where;
+        if (!string.IsNullOrWhiteSpace(where))
+        {
+            inputs["where"] = HonuaLayerDestination.SerializeString(where);
+        }
+
+        if (Selection?.ObjectIds is { Count: > 0 } objectIds)
+        {
+            var joined = string.Join(",", objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+            inputs["objectIds"] = HonuaLayerDestination.SerializeString(joined);
+        }
+    }
+
     private void ApplySelectionInputs(Dictionary<string, JsonElement> inputs)
     {
         if (Selection is null)
         {
             return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(Selection.Where))
-        {
-            inputs["where"] = HonuaLayerDestination.SerializeString(Selection.Where);
-        }
-
-        if (Selection.ObjectIds is { Count: > 0 } objectIds)
-        {
-            var joined = string.Join(",", objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
-            inputs["objectIds"] = HonuaLayerDestination.SerializeString(joined);
         }
 
         if (Selection.Bbox is { Count: > 0 } bbox)

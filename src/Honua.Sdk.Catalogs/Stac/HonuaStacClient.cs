@@ -65,6 +65,11 @@ public sealed class HonuaStacClient : IHonuaStacClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
+        if (query?.Ids is { Count: 0 })
+        {
+            return NoItems();
+        }
+
         return (await ReadPageAsync(ItemsPage(collectionId, query), cancellationToken).ConfigureAwait(false)).Items;
     }
 
@@ -87,6 +92,11 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchQuery? query = null,
         CancellationToken cancellationToken = default)
     {
+        if (query?.Ids is { Count: 0 })
+        {
+            return NoItems();
+        }
+
         return (await ReadPageAsync(SearchPage(query), cancellationToken).ConfigureAwait(false)).Items;
     }
 
@@ -128,6 +138,11 @@ public sealed class HonuaStacClient : IHonuaStacClient
         StacSearchRequest? request,
         CancellationToken cancellationToken = default)
     {
+        if (request?.Ids is { Count: 0 })
+        {
+            return NoItems();
+        }
+
         return (await ReadPageAsync(SearchPage(request), cancellationToken).ConfigureAwait(false)).Items;
     }
 
@@ -138,20 +153,28 @@ public sealed class HonuaStacClient : IHonuaStacClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
-        return ReadPagesAsync(ItemsPage(collectionId, query), new StacSearchRequest(), cancellationToken);
+        return query?.Ids is { Count: 0 }
+            ? new[] { NoItems() }.ToAsyncEnumerable()
+            : ReadPagesAsync(ItemsPage(collectionId, query), new StacSearchRequest(), cancellationToken);
     }
 
     /// <inheritdoc />
     public IAsyncEnumerable<StacItemCollection> SearchPagesAsync(
         StacSearchQuery? query = null,
         CancellationToken cancellationToken = default)
-        => ReadPagesAsync(SearchPage(query), query is null ? new StacSearchRequest() : ToSearchRequest(query), cancellationToken);
+        => query?.Ids is { Count: 0 }
+            ? new[] { NoItems() }.ToAsyncEnumerable()
+            : ReadPagesAsync(SearchPage(query), query is null ? new StacSearchRequest() : ToSearchRequest(query), cancellationToken);
 
     /// <inheritdoc />
     public IAsyncEnumerable<StacItemCollection> PostSearchPagesAsync(
         StacSearchRequest? request,
         CancellationToken cancellationToken = default)
-        => ReadPagesAsync(SearchPage(request), request ?? new StacSearchRequest(), cancellationToken);
+        => request?.Ids is { Count: 0 }
+            ? new[] { NoItems() }.ToAsyncEnumerable()
+            : ReadPagesAsync(SearchPage(request), request ?? new StacSearchRequest(), cancellationToken);
+
+    private static StacItemCollection NoItems() => new() { Features = [], NumberMatched = 0, NumberReturned = 0 };
 
     private async IAsyncEnumerable<StacItemCollection> ReadPagesAsync(
         StacPageRequest firstPage,
@@ -287,7 +310,13 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
     private static StacPageRequest SearchPage(StacSearchRequest? search) => new(
         new Uri($"{BasePath}/search", UriKind.Relative),
-        JsonSerializer.SerializeToElement(search ?? new StacSearchRequest(), StacJsonContext.Default.StacSearchRequest));
+        JsonSerializer.SerializeToElement(RequireSelection(search ?? new StacSearchRequest()), StacJsonContext.Default.StacSearchRequest));
+
+    private static StacSearchRequest RequireSelection(StacSearchRequest search)
+    {
+        IdSelection.Require(search.Ids);
+        return search;
+    }
 
     private sealed record StacPage(StacItemCollection Items, Uri Address);
 
@@ -357,6 +386,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         }
 
         var parameters = CreateCommonParameters(query.Limit, query.Offset, query.Next, query.Bbox, query.Datetime);
+        IdSelection.Require(query.Ids);
         AddList(parameters, "ids", query.Ids);
         AddValue(parameters, "filter", query.Filter);
         AddValue(parameters, "filter-lang", query.FilterLang);
@@ -374,6 +404,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
         }
 
         var parameters = CreateCommonParameters(query.Limit, query.Offset, query.Next, query.Bbox, query.Datetime);
+        IdSelection.Require(query.Ids);
         AddList(parameters, "ids", query.Ids);
         AddList(parameters, "collections", query.Collections);
 

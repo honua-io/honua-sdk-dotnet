@@ -948,4 +948,43 @@ public sealed class HonuaStacClientTests
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetCollectionAsync(badId));
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetItemAsync("imagery", badId));
     }
+
+    [Fact]
+    public async Task EmptyIdList_SelectsNoItems()
+    {
+        var client = CreateClientOverOneItem();
+        var items = new StacItemsQuery { Ids = [] };
+        var search = new StacSearchQuery { Ids = [] };
+        var post = new StacSearchRequest { Ids = [] };
+
+        List<StacItemCollection> pages =
+        [
+            await client.GetItemsAsync("imagery", items),
+            await client.SearchAsync(search),
+            await client.PostSearchAsync(post),
+            Assert.Single(await client.GetItemsPagesAsync("imagery", items).ToListAsync()),
+            Assert.Single(await client.SearchPagesAsync(search).ToListAsync()),
+            Assert.Single(await client.PostSearchPagesAsync(post).ToListAsync()),
+        ];
+
+        Assert.All(pages, page => Assert.Empty(page.Features!));
+        Assert.All(pages, page => Assert.Equal(0, page.NumberMatched));
+    }
+
+    [Fact]
+    public async Task EmptyIdList_WithoutATypedResult_Throws()
+    {
+        var client = CreateClientOverOneItem();
+        var items = new StacItemsQuery { Ids = [] };
+        var search = new StacSearchQuery { Ids = [] };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetItemsJsonAsync("imagery", items));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetItemsRawAsync("imagery", items));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.SearchJsonAsync(search));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.SearchRawAsync(search));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.PostSearchJsonAsync(new StacSearchRequest { Ids = [] }));
+    }
+
+    private static HonuaStacClient CreateClientOverOneItem() => TestHelpers.CreateStacClient(_ => Task.FromResult(
+        TestHelpers.CreateRawJsonResponse("""{ "type": "FeatureCollection", "features": [{ "type": "Feature", "id": "every-item" }] }""")));
 }

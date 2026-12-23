@@ -166,7 +166,9 @@ An empty `Ids` or `FeatureIds` list selects no rows, unless the other list has
 IDs. Leave both null to read every row. The same holds for the native ID lists of the FeatureServer, gRPC and OGC API
 Features clients. Raw, stream and vector item requests of the OGC API Features
 client throw `ArgumentException` for an empty list, because there is no payload to
-return.
+return. The OGC API Records and STAC clients follow the same rule for `Ids` and
+`ExternalIds`: the typed methods return an empty page, and the JSON and raw methods
+throw. A process whose layer selection has an empty `ObjectIds` list runs on no rows.
 
 `GetItemsPagesAsync`, `GetFeaturePagesAsync` and the native `QueryPagesAsync`
 also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameters

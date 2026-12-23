@@ -71,7 +71,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
             ["joinLayerId"] = HonuaLayerDestination.SerializeString(request.JoinLayer.LayerId!.Value.ToString(CultureInfo.InvariantCulture))
         };
 
-        AddCatalogTargetFilters(inputs, input);
+        input.ApplyRowFilters(inputs);
         AddCatalogJoinOptions(inputs, request);
         return inputs;
     }
@@ -93,28 +93,13 @@ public static partial class HonuaGeoprocessingFluentExtensions
                 nameof(input));
         }
 
-        if (request.JoinLayer.Selection?.ObjectIds is { Count: > 0 } || request.JoinLayer.Selection?.Bbox is { Count: > 0 } ||
+        if (request.JoinLayer.Selection?.ObjectIds is not null || request.JoinLayer.Selection?.Bbox is { Count: > 0 } ||
             request.JoinLayer.Selection?.OutFields is { Count: > 0 } || request.JoinLayer.OutputCrs is not null ||
             request.JoinLayer.Crs is not null)
         {
             throw new ArgumentException(
                 "Catalog spatial join supports only layerId and where on the join layer reference.",
                 nameof(request));
-        }
-    }
-
-    private static void AddCatalogTargetFilters(Dictionary<string, JsonElement> inputs, HonuaLayerReference input)
-    {
-        var where = input.Where ?? input.Selection?.Where;
-        if (!string.IsNullOrWhiteSpace(where))
-        {
-            inputs["where"] = HonuaLayerDestination.SerializeString(where);
-        }
-
-        if (input.Selection?.ObjectIds is { Count: > 0 } objectIds)
-        {
-            var joined = string.Join(",", objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
-            inputs["objectIds"] = HonuaLayerDestination.SerializeString(joined);
         }
     }
 

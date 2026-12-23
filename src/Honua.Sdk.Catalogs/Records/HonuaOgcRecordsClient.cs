@@ -68,6 +68,11 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
+        if (SelectsNoRecords(query))
+        {
+            return NoRecords();
+        }
+
         var firstPage = new Uri(RecordsPath(collectionId, query), UriKind.Relative);
         return (await ReadPageAsync(firstPage, cancellationToken).ConfigureAwait(false)).Records;
     }
@@ -100,8 +105,14 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
-        return ReadPagesAsync(new Uri(RecordsPath(collectionId, query), UriKind.Relative), cancellationToken);
+        return SelectsNoRecords(query)
+            ? new[] { NoRecords() }.ToAsyncEnumerable()
+            : ReadPagesAsync(new Uri(RecordsPath(collectionId, query), UriKind.Relative), cancellationToken);
     }
+
+    private static bool SelectsNoRecords(OgcRecordsQuery? query) => query?.Ids is { Count: 0 } || query?.ExternalIds is { Count: 0 };
+
+    private static OgcRecordCollection NoRecords() => new() { Records = [], NumberMatched = 0, NumberReturned = 0 };
 
     private async IAsyncEnumerable<OgcRecordCollection> ReadPagesAsync(
         Uri firstPage, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -184,6 +195,8 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
             return "?f=json";
         }
 
+        IdSelection.Require(query.Ids);
+        IdSelection.Require(query.ExternalIds);
         var parameters = new List<(string Key, string? Value)>
         {
             ("f", FormatToString(query.Format)),
