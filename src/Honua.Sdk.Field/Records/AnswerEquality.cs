@@ -56,5 +56,5 @@ internal static class AnswerEquality
     }
 
     private static bool IsPaddedCode(string text)
-        => text.Length > 1 && text[0] == '0' && char.IsAsciiDigit(text[1]);
+        => text.TrimStart('+', '-') is ['0', >= '0' and <= '9', ..];
 }

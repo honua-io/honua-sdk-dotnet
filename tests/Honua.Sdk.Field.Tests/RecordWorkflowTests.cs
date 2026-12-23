@@ -97,6 +97,7 @@ public sealed class RecordWorkflowTests
         { 1e-30, 1e-29, false },
         { "007", "7", false },
         { 7, "007", false },
+        { -7, "-007", false },
         { 7, " 7 ", false },
         { 0.5, "0.5", true },
         { decimal.MaxValue, "79228162514264337593543950336", false },

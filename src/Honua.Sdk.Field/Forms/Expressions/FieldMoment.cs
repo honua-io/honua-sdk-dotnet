@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Honua.Sdk.Field.Forms.Expressions;
 
@@ -13,7 +14,7 @@ internal enum MomentKind
 }
 
 // Ticks instead of DateTimeOffset: a date at the edge of the calendar has no valid UTC instant in some zones.
-internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset, MomentKind Kind)
+internal readonly partial record struct FieldMoment(DateTime WallClock, TimeSpan Offset, MomentKind Kind)
 {
     private static readonly string[] IsoFormats =
     [
@@ -32,10 +33,6 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
 
     private static readonly string[] WrittenFormats = WithOptionalTime(WrittenDates);
 
-    // The runtime completes these with the current year.
-    private static readonly string[] YearlessFormats =
-        WithOptionalTime(["M/d", "M-d", "M.d", "MMM d", "MMMM d", "d MMM", "d MMMM", "d-MMM", "MMM-d"]);
-
     public long UtcTicks => WallClock.Ticks - Offset.Ticks;
 
     public long UnixMilliseconds
@@ -47,8 +44,9 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
     public static bool IsWritten(string text)
         => DateTime.TryParseExact(text, WrittenFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _);
 
-    private static bool HasNoYear(string text)
-        => DateTime.TryParseExact(text, YearlessFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _);
+    // Four digits outside a time or an offset, or the last part of a short date such as 1/2/26.
+    [GeneratedRegex("""(?<![\d.:+])\d{4}(?!\d)|\d{1,2}[/.-](?:[a-z]+|\d{1,2})[/.-]\d{2}(?!\d)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Year();
 
     private static string[] WithOptionalTime(string[] dates)
         => [.. dates, .. dates.SelectMany(_ => WrittenTimes, (date, time) => $"{date} {time}")];
@@ -63,8 +61,9 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
             return false;
         }
 
+        // The runtime would complete a date without a year with the current one.
         var isTimeWithoutDate = parsed.Date == DateTime.MinValue && !IsIso(text);
-        if (isTimeWithoutDate || HasNoYear(text))
+        if (isTimeWithoutDate || !Year().IsMatch(text))
         {
             return false;
         }
