@@ -45,9 +45,7 @@ public sealed record FeatureEditCapabilities
     public string? UnsupportedReason { get; init; }
 }
 
-/// <summary>
-/// Provider-neutral edit request for add, update, and delete operations.
-/// </summary>
+/// <summary>Provider-neutral edit request for add, update, and delete operations.</summary>
 public sealed record FeatureEditRequest
 {
     /// <summary>Provider-specific source identifiers.</summary>
