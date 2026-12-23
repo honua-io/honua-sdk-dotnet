@@ -1,0 +1,193 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Text;
+using System.Text.Json;
+using Honua.Sdk.Geometry.Vector;
+using NetTopologySuite.Geometries;
+
+namespace Honua.Sdk.Geometry.Tests.Vector;
+
+public sealed class GmlVectorPayloadReaderTests
+{
+    private const string LatitudeFirst = "http://www.opengis.net/def/crs/EPSG/0/4326";
+
+    [Theory]
+    [InlineData("urn:ogc:def:crs:EPSG::4326")]
+    [InlineData("urn:ogc:def:crs:EPSG::4269")]
+    [InlineData("http://www.opengis.net/def/crs/EPSG/0/4258")]
+    [InlineData(LatitudeFirst)]
+    public async Task AuthorityForms_PutLatitudeFirstInGeometriesAndEnvelopes(string crs)
+    {
+        var result = await ReadAsync($"""
+            <gml:boundedBy><gml:Envelope srsName="{crs}"><gml:lowerCorner>21 -158</gml:lowerCorner><gml:upperCorner>22 -157</gml:upperCorner></gml:Envelope></gml:boundedBy>
+            <wfs:member><app:Park gml:id="1"><app:shape><gml:Point srsName="{crs}"><gml:pos>21.3 -157.8</gml:pos></gml:Point></app:shape></app:Park></wfs:member>
+            """);
+
+        Assert.Equal(new Coordinate(-157.8, 21.3), Assert.Single(result.Features).Geometry!.Coordinate);
+        Assert.Equal(new Envelope(-158, -157, 21, 22), result.Extent);
+    }
+
+    [Theory]
+    [InlineData("EPSG:4326")]
+    [InlineData("urn:ogc:def:crs:OGC:1.3:CRS84")]
+    public async Task LongitudeFirstForms_KeepDocumentOrder(string crs)
+    {
+        var result = await ReadAsync($"""
+            <gml:boundedBy><gml:Envelope srsName="{crs}"><gml:lowerCorner>-158 21</gml:lowerCorner><gml:upperCorner>-157 22</gml:upperCorner></gml:Envelope></gml:boundedBy>
+            <wfs:member><app:Park gml:id="1"><app:shape><gml:Point srsName="{crs}"><gml:pos>-157.8 21.3</gml:pos></gml:Point></app:shape></app:Park></wfs:member>
+            """);
+
+        Assert.Equal(new Coordinate(-157.8, 21.3), Assert.Single(result.Features).Geometry!.Coordinate);
+        Assert.Equal(new Envelope(-158, -157, 21, 22), result.Extent);
+        Assert.Equal(4326, result.Features[0].Geometry!.SRID);
+    }
+
+    [Fact]
+    public async Task GeometryWithoutSrsName_InheritsTheOneOfItsCollectionEnvelope()
+    {
+        var result = await ReadAsync($"""
+            <gml:boundedBy><gml:Envelope srsName="{LatitudeFirst}"><gml:lowerCorner>21 -158</gml:lowerCorner><gml:upperCorner>22 -157</gml:upperCorner></gml:Envelope></gml:boundedBy>
+            <wfs:member><app:Park gml:id="1"><app:shape><gml:Point><gml:pos>21.3 -157.8</gml:pos></gml:Point></app:shape></app:Park></wfs:member>
+            """);
+
+        var geometry = Assert.Single(result.Features).Geometry!;
+        Assert.Equal(new Coordinate(-157.8, 21.3), geometry.Coordinate);
+        Assert.Equal(4326, geometry.SRID);
+    }
+
+    [Theory]
+    [InlineData("<gml:Point><gml:pos>-157.8 21.3 12.5</gml:pos></gml:Point>", 1)]
+    [InlineData("<gml:Point srsDimension=\"3\"><gml:pos>-157.8 21.3 12.5</gml:pos></gml:Point>", 1)]
+    [InlineData("<gml:LineString><gml:posList>-157.8 21.3 12.5 1 2 3 4 5 6</gml:posList></gml:LineString>", 3)]
+    [InlineData("<gml:LineString srsDimension=\"3\"><gml:posList>-157.8 21.3 12.5 1 2 3</gml:posList></gml:LineString>", 2)]
+    public async Task ThreeValuePositions_KeepTheHeight(string geometryXml, int positions)
+    {
+        var result = await ReadAsync($"<wfs:member><app:Well gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Well></wfs:member>");
+
+        var geometry = Assert.Single(result.Features).Geometry!;
+        Assert.Equal(positions, geometry.NumPoints);
+        Assert.Equal((-157.8, 21.3, 12.5), (geometry.Coordinate.X, geometry.Coordinate.Y, geometry.Coordinate.Z));
+    }
+
+    [Theory]
+    [InlineData("<gml:Point><gml:pos>1</gml:pos></gml:Point>")]
+    [InlineData("<gml:LineString srsDimension=\"3\"><gml:posList>1 2 3 4</gml:posList></gml:LineString>")]
+    [InlineData("<gml:LineString><gml:posList>1 2 3 4 5</gml:posList></gml:LineString>")]
+    public Task PositionsThatDoNotFitTheirDimension_AreRefused(string geometryXml)
+        => Assert.ThrowsAsync<FormatException>(() => ReadAsync(
+            $"<wfs:member><app:Well gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Well></wfs:member>"));
+
+    [Fact]
+    public async Task GenericProperties_AreReadByTheirNameAttribute()
+    {
+        var result = await ReadAsync("""
+            <wfs:member>
+              <app:Feature gml:id="1">
+                <app:property name="zip">96815</app:property>
+                <app:property name="city">Honolulu</app:property>
+              </app:Feature>
+            </wfs:member>
+            """);
+
+        var attributes = Assert.Single(result.Features).Attributes;
+        Assert.Equal(["zip", "city"], attributes.Keys);
+        Assert.Equal(96815, attributes["zip"].GetInt32());
+        Assert.Equal("Honolulu", attributes["city"].GetString());
+    }
+
+    [Fact]
+    public async Task NilRepeatedAndNestedProperties_AreAllKept()
+    {
+        var result = await ReadAsync("""
+            <wfs:member>
+              <app:Park gml:id="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+                <gml:name>Kapiolani</gml:name>
+                <app:closed xsi:nil="true"/>
+                <app:gate>north</app:gate>
+                <app:gate>south</app:gate>
+                <app:owner><app:kind>city</app:kind></app:owner>
+              </app:Park>
+            </wfs:member>
+            """);
+
+        var attributes = Assert.Single(result.Features).Attributes;
+        Assert.Equal("Kapiolani", attributes["name"].GetString());
+        Assert.Equal(JsonValueKind.Null, attributes["closed"].ValueKind);
+        Assert.Equal(["north", "south"], attributes["gate"].EnumerateArray().Select(gate => gate.GetString()));
+        Assert.Equal("city", attributes["owner"].GetProperty("kind").GetString());
+    }
+
+    [Theory]
+    [InlineData("<app:member><app:Park gml:id=\"1\"/></app:member><app:member><app:Park gml:id=\"2\"/></app:member>")]
+    [InlineData("<app:featureMembers><app:Park gml:id=\"1\"/><app:Park gml:id=\"2\"/></app:featureMembers>")]
+    [InlineData("<wfs:member><wfs:FeatureCollection><wfs:member><app:Park gml:id=\"1\"/></wfs:member><wfs:member><app:Park gml:id=\"2\"/></wfs:member></wfs:FeatureCollection></wfs:member>")]
+    [InlineData("<wfs:member><wfs:Tuple><wfs:member><app:Park gml:id=\"1\"/></wfs:member><wfs:member><app:Park gml:id=\"2\"/></wfs:member></wfs:Tuple></wfs:member>")]
+    public async Task EveryMemberForm_IsRead(string members)
+        => Assert.Equal(["1", "2"], (await ReadAsync(members)).Features.Select(feature => feature.Id));
+
+    [Fact]
+    public async Task SingleFeatureRoot_IsRead()
+    {
+        var result = await ReadDocumentAsync("""
+            <app:Feature xmlns:app="urn:app" xmlns:gml="http://www.opengis.net/gml/3.2" gml:id="7"><app:property name="zip">96815</app:property></app:Feature>
+            """);
+
+        var feature = Assert.Single(result.Features);
+        Assert.Equal("7", feature.Id);
+        Assert.Equal(96815, feature.Attributes["zip"].GetInt32());
+    }
+
+    [Theory]
+    [InlineData("<app:Road gml:id=\"1\"/>", "Road")]
+    [InlineData("<wfs:member xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"#park1\"/>", "#park1")]
+    public async Task UnknownMembers_AreRefusedByName(string member, string name)
+        => Assert.Contains(name, (await Assert.ThrowsAsync<FormatException>(() => ReadAsync(member))).Message);
+
+    [Fact]
+    public async Task UnknownRoot_IsRefusedByName()
+    {
+        var refusal = await Assert.ThrowsAsync<FormatException>(() => ReadDocumentAsync("<report><line>1</line></report>"));
+        Assert.Contains("report", refusal.Message);
+    }
+
+    [Fact]
+    public Task CollectionThatReportsFeaturesButHoldsNone_IsRefused()
+        => Assert.ThrowsAsync<FormatException>(() => ReadAsync("", "numberMatched=\"5\" numberReturned=\"5\""));
+
+    [Fact]
+    public async Task HitsResponse_StaysEmpty()
+    {
+        var result = await ReadAsync("", "numberMatched=\"5\" numberReturned=\"0\"");
+        Assert.Empty(result.Features);
+        Assert.Equal(5, result.NumberMatched);
+    }
+
+    [Theory]
+    [InlineData("numberMatched=\"3\" numberReturned=\"1\"", null, true)]
+    [InlineData("numberMatched=\"3\" numberReturned=\"1\"", 1, true)]
+    [InlineData("numberMatched=\"3\" numberReturned=\"1\"", 2, false)]
+    [InlineData("numberMatched=\"unknown\" numberReturned=\"1\"", 0, false)]
+    [InlineData("numberMatched=\"unknown\" numberReturned=\"1\" next=\"http://localhost/next\"", 0, true)]
+    [InlineData("numberMatched=\"3\" numberReturned=\"1\" previous=\"http://localhost/previous\"", null, false)]
+    public async Task HasMoreResults_CountsFromTheStartIndex(string counts, int? startIndex, bool expected)
+    {
+        var result = await ReadAsync(
+            "<wfs:member><app:Park gml:id=\"1\"/></wfs:member>", counts, new VectorPayloadReadOptions { StartIndex = startIndex });
+        Assert.Equal(expected, result.HasMoreResults);
+    }
+
+    private static Task<VectorPayloadFeatureSet> ReadAsync(
+        string content, string counts = "", VectorPayloadReadOptions? options = null)
+        => ReadDocumentAsync(
+            $"""
+            <wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:app="urn:app" {counts}>{content}</wfs:FeatureCollection>
+            """,
+            options);
+
+    private static async Task<VectorPayloadFeatureSet> ReadDocumentAsync(string xml, VectorPayloadReadOptions? options = null)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+        return await VectorPayloadReaders.ReadAsync(stream, VectorPayloadFormat.Gml, options);
+    }
+}

@@ -2,14 +2,10 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Text;
-using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
 using Honua.Sdk.Geometry.Vector.Internal;
-using NetTopologySuite;
 using NetTopologySuite.Geometries;
-using NetTopologySuite.IO.GML2;
 
 namespace Honua.Sdk.Geometry.Vector;
 
@@ -18,14 +14,6 @@ namespace Honua.Sdk.Geometry.Vector;
 /// </summary>
 public sealed class GmlVectorPayloadReader : IVectorPayloadReader
 {
-    private static readonly XNamespace Wfs20 = "http://www.opengis.net/wfs/2.0";
-    private static readonly XNamespace Wfs11 = "http://www.opengis.net/wfs";
-    private static readonly XNamespace Gml32 = "http://www.opengis.net/gml/3.2";
-    private static readonly XNamespace Gml = "http://www.opengis.net/gml";
-    private static readonly XNamespace Xml = "http://www.w3.org/XML/1998/namespace";
-    private static readonly GeometryFactory DefaultGeometryFactory =
-        NtsGeometryServices.Instance.CreateGeometryFactory();
-
     /// <summary>Shared stateless reader instance.</summary>
     public static GmlVectorPayloadReader Instance { get; } = new();
 
@@ -60,391 +48,62 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
         ArgumentNullException.ThrowIfNull(document);
 
         var root = document.Root ?? throw new XmlException("GML vector payload has no root element.");
-        var features = ReadFeatureElements(root, options).ToList();
+        var features = GmlFeatureElements.Find(root)
+            .Select(element => ReadFeature(element, options?.GeometryFactory))
+            .ToList();
         var numberReturned = TryReadInt(root.Attribute("numberReturned")?.Value) ?? features.Count;
-        var numberMatched = ReadNumberMatched(root.Attribute("numberMatched")?.Value);
+        if (features.Count == 0 && numberReturned > 0)
+        {
+            throw new FormatException(
+                $"The GML document reports {numberReturned} returned features, but '{root.Name.LocalName}' holds none that can be read.");
+        }
 
+        var numberMatched = TryReadInt64(root.Attribute("numberMatched")?.Value);
         return new VectorPayloadFeatureSet
         {
             Format = Format,
             Features = features,
             NumberMatched = numberMatched,
             NumberReturned = numberReturned,
-            HasMoreResults = numberMatched.HasValue && numberReturned < numberMatched.Value,
-            Extent = ReadEnvelope(root, options?.GeometryFactory),
-            Crs = ReadFirstSrsName(root)
+            HasMoreResults = HasMoreResults(root, numberMatched, (options?.StartIndex ?? 0L) + numberReturned),
+            Extent = GmlGeometryElements.ReadExtent(root),
+            Crs = root.DescendantsAndSelf()
+                .Select(element => element.Attribute("srsName")?.Value)
+                .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
         };
     }
 
-    private static IEnumerable<VectorPayloadFeature> ReadFeatureElements(
-        XElement root,
-        VectorPayloadReadOptions? options)
+    // A server that writes page links ends them with a page that has no next link.
+    private static bool HasMoreResults(XElement root, long? numberMatched, long endOfPage)
+        => root.Attribute("next") is not null ||
+           (root.Attribute("previous") is null && endOfPage < numberMatched);
+
+    private static VectorPayloadFeature ReadFeature(XElement element, GeometryFactory? geometryFactory)
     {
-        var members = GetMemberElements(root).ToList();
-        if (members.Count == 0)
+        if (GmlGeometryElements.IsGeometry(element))
         {
-            if (IsGeometryElement(root))
+            return new VectorPayloadFeature
             {
-                yield return ReadGeometryOnlyFeature(root, options);
-            }
-
-            yield break;
+                Geometry = GmlGeometryElements.Read(element, geometryFactory),
+                NativeTypeName = element.Name.LocalName,
+                Crs = GmlGeometryElements.ReadSrsName(element)
+            };
         }
 
-        foreach (var member in members)
-        {
-            var featureElement = GetFeatureElement(member);
-            if (featureElement is null)
-            {
-                continue;
-            }
-
-            yield return ReadFeature(featureElement, options);
-        }
-    }
-
-    private static IEnumerable<XElement> GetMemberElements(XElement root)
-    {
-        var directMembers = root.Elements().Where(IsMemberElement).SelectMany(ExpandMemberElement).ToList();
-        if (directMembers.Count > 0)
-        {
-            return directMembers;
-        }
-
-        if (IsMemberElement(root))
-        {
-            return ExpandMemberElement(root);
-        }
-
-        return root.Descendants().Where(IsMemberElement).SelectMany(ExpandMemberElement);
-    }
-
-    private static IEnumerable<XElement> ExpandMemberElement(XElement member)
-    {
-        if (string.Equals(member.Name.LocalName, "featureMembers", StringComparison.Ordinal))
-        {
-            return member.Elements().Where(element => !IsFrameworkElement(element));
-        }
-
-        return [member];
-    }
-
-    private static XElement? GetFeatureElement(XElement member)
-    {
-        if (!IsMemberElement(member))
-        {
-            return member;
-        }
-
-        return member.Elements().FirstOrDefault(element => !IsFrameworkElement(element));
-    }
-
-    private static VectorPayloadFeature ReadGeometryOnlyFeature(XElement geometryElement, VectorPayloadReadOptions? options)
-    {
-        var geometry = ReadGeometry(geometryElement, options?.GeometryFactory);
-        var crs = ReadSrsName(geometryElement);
-        ApplySrid(geometry, crs);
+        var geometryElement = GmlFeatureElements.FindGeometry(element);
         return new VectorPayloadFeature
         {
-            Geometry = geometry,
-            NativeTypeName = geometryElement.Name.LocalName,
-            Crs = crs
+            Id = GmlFeatureElements.ReadId(element),
+            Attributes = GmlFeatureElements.ReadAttributes(element, geometryElement),
+            Geometry = geometryElement is null ? null : GmlGeometryElements.Read(geometryElement, geometryFactory),
+            NativeTypeName = element.Name.LocalName,
+            Crs = geometryElement is null ? null : GmlGeometryElements.ReadSrsName(geometryElement)
         };
-    }
-
-    private static VectorPayloadFeature ReadFeature(XElement featureElement, VectorPayloadReadOptions? options)
-    {
-        NetTopologySuite.Geometries.Geometry? geometry = null;
-        string? crs = null;
-        var attributes = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-
-        foreach (var propertyElement in featureElement.Elements())
-        {
-            if (IsFrameworkElement(propertyElement))
-            {
-                continue;
-            }
-
-            var geometryElement = IsGeometryElement(propertyElement)
-                ? propertyElement
-                : propertyElement.Descendants().FirstOrDefault(IsGeometryElement);
-
-            if (geometryElement is not null && geometry is null)
-            {
-                geometry = ReadGeometry(geometryElement, options?.GeometryFactory);
-                crs = ReadSrsName(geometryElement);
-                ApplySrid(geometry, crs);
-                continue;
-            }
-
-            if (!propertyElement.HasElements)
-            {
-                attributes[propertyElement.Name.LocalName] = CreateJsonElement(propertyElement.Value);
-            }
-        }
-
-        return new VectorPayloadFeature
-        {
-            Id = ReadFeatureId(featureElement),
-            Attributes = attributes,
-            Geometry = geometry,
-            NativeTypeName = featureElement.Name.LocalName,
-            Crs = crs
-        };
-    }
-
-    private static NetTopologySuite.Geometries.Geometry ReadGeometry(
-        XElement geometryElement,
-        GeometryFactory? geometryFactory)
-    {
-        var reader = new GMLReader(geometryFactory ?? DefaultGeometryFactory);
-        var geometry = reader.Read(new XDocument(new XElement(geometryElement)));
-
-        if (ReadSrsName(geometryElement) is { } srsName && CrsName.Parse(srsName).IsLatitudeFirst)
-        {
-            geometry.Apply(SwapXyCoordinateFilter.Instance);
-        }
-
-        return geometry;
-    }
-
-    private static Envelope? ReadEnvelope(XElement root, GeometryFactory? geometryFactory)
-    {
-        var envelopeElement = root.Descendants()
-            .FirstOrDefault(element => IsGeometryNamespace(element.Name.Namespace) &&
-                string.Equals(element.Name.LocalName, "Envelope", StringComparison.Ordinal));
-        if (envelopeElement is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            var geometry = ReadGeometry(envelopeElement, geometryFactory);
-            return geometry.EnvelopeInternal;
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-    }
-
-    private static string? ReadFeatureId(XElement featureElement)
-    {
-        var gmlId = featureElement.Attribute(Gml32 + "id") ??
-            featureElement.Attribute(Gml + "id") ??
-            featureElement.Attribute("id") ??
-            featureElement.Attribute(Xml + "id");
-        return gmlId?.Value;
-    }
-
-    private static string? ReadFirstSrsName(XElement root)
-        => root.DescendantsAndSelf()
-            .Select(ReadSrsName)
-            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-
-    private static string? ReadSrsName(XElement element)
-        => element.Attribute("srsName")?.Value;
-
-    private static void ApplySrid(NetTopologySuite.Geometries.Geometry geometry, string? crs)
-    {
-        if (crs is not null && HonuaSpatialReference.Parse(crs).EpsgOrEsriCode is { } srid)
-        {
-            geometry.SRID = srid;
-        }
-    }
-
-    private static bool IsMemberElement(XElement element)
-    {
-        return (IsWfsNamespace(element.Name.Namespace) || IsGeometryNamespace(element.Name.Namespace)) &&
-            (string.Equals(element.Name.LocalName, "member", StringComparison.Ordinal) ||
-             string.Equals(element.Name.LocalName, "featureMember", StringComparison.Ordinal) ||
-             string.Equals(element.Name.LocalName, "featureMembers", StringComparison.Ordinal));
-    }
-
-    private static bool IsFrameworkElement(XElement element)
-    {
-        return IsWfsNamespace(element.Name.Namespace) ||
-            IsGeometryNamespace(element.Name.Namespace) ||
-            string.Equals(element.Name.LocalName, "boundedBy", StringComparison.Ordinal);
-    }
-
-    private static bool IsGeometryElement(XElement element)
-    {
-        if (!IsGeometryNamespace(element.Name.Namespace))
-        {
-            return false;
-        }
-
-        return element.Name.LocalName switch
-        {
-            "Point" or
-            "LineString" or
-            "LinearRing" or
-            "Polygon" or
-            "MultiPoint" or
-            "MultiLineString" or
-            "MultiCurve" or
-            "MultiPolygon" or
-            "MultiSurface" or
-            "GeometryCollection" or
-            "Envelope" => true,
-            _ => false
-        };
-    }
-
-    private static bool IsWfsNamespace(XNamespace ns)
-        => ns == Wfs20 || ns == Wfs11;
-
-    private static bool IsGeometryNamespace(XNamespace ns)
-        => ns == Gml32 || ns == Gml;
-
-    private static long? ReadNumberMatched(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value) ||
-            string.Equals(value, "unknown", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        return long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-            ? parsed
-            : null;
     }
 
     private static int? TryReadInt(string? value)
-    {
-        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-            ? parsed
-            : null;
-    }
+        => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
 
-    private static JsonElement CreateJsonElement(string value)
-    {
-        if (bool.TryParse(value, out var boolean))
-        {
-            return boolean ? JsonElementFromLiteral("true") : JsonElementFromLiteral("false");
-        }
-
-        // Only re-emit the raw text as a JSON number literal when it is a STRICT JSON
-        // number (RFC 8259). .NET's long/double parsers accept forms JSON forbids —
-        // leading zeros (01234), a leading plus (+5), and bare-fraction values (.5) —
-        // which are pervasive in geospatial attributes (ZIP/FIPS/GEOID codes). Feeding
-        // those to JsonDocument.Parse throws and aborts the whole feature-collection read,
-        // so anything that is not a strict JSON number is preserved verbatim as a string.
-        if (IsStrictJsonNumber(value) &&
-            long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
-        {
-            return JsonElementFromLiteral(value);
-        }
-
-        if (IsStrictJsonNumber(value) &&
-            double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-        {
-            return JsonElementFromLiteral(value);
-        }
-
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            writer.WriteStringValue(value);
-        }
-
-        return JsonElementFromBytes(stream.ToArray());
-    }
-
-    /// <summary>
-    /// Returns <see langword="true"/> when <paramref name="value"/> is a strict JSON number
-    /// per RFC 8259 (<c>-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?</c>). Rejects the
-    /// number-like forms .NET parses but JSON forbids: leading zeros, a leading plus, and
-    /// bare-fraction values such as <c>.5</c>.
-    /// </summary>
-    private static bool IsStrictJsonNumber(string value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return false;
-        }
-
-        var i = 0;
-        var n = value.Length;
-
-        if (value[i] == '-')
-        {
-            i++;
-        }
-
-        // Integer part: a single 0, or a non-zero digit followed by digits (no leading zeros).
-        if (i >= n)
-        {
-            return false;
-        }
-
-        if (value[i] == '0')
-        {
-            i++;
-        }
-        else if (value[i] is >= '1' and <= '9')
-        {
-            i++;
-            while (i < n && value[i] is >= '0' and <= '9')
-            {
-                i++;
-            }
-        }
-        else
-        {
-            return false;
-        }
-
-        // Optional fraction.
-        if (i < n && value[i] == '.')
-        {
-            i++;
-            if (i >= n || value[i] is < '0' or > '9')
-            {
-                return false;
-            }
-
-            while (i < n && value[i] is >= '0' and <= '9')
-            {
-                i++;
-            }
-        }
-
-        // Optional exponent.
-        if (i < n && (value[i] == 'e' || value[i] == 'E'))
-        {
-            i++;
-            if (i < n && (value[i] == '+' || value[i] == '-'))
-            {
-                i++;
-            }
-
-            if (i >= n || value[i] is < '0' or > '9')
-            {
-                return false;
-            }
-
-            while (i < n && value[i] is >= '0' and <= '9')
-            {
-                i++;
-            }
-        }
-
-        return i == n;
-    }
-
-    private static JsonElement JsonElementFromLiteral(string literal)
-        => JsonElementFromBytes(Encoding.UTF8.GetBytes(literal));
-
-    private static JsonElement JsonElementFromBytes(byte[] bytes)
-    {
-        using var document = JsonDocument.Parse(bytes);
-        return document.RootElement.Clone();
-    }
+    private static long? TryReadInt64(string? value)
+        => long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
 }
