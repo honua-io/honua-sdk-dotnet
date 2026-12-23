@@ -56,6 +56,17 @@ internal static class ExportValue
         return "'" + value;
     }
 
+    public static string UniqueName(string requested, HashSet<string> used)
+    {
+        var name = requested;
+        for (var attempt = 1; !used.Add(name); attempt++)
+        {
+            name = attempt == 1 ? $"{requested}_rows" : string.Create(CultureInfo.InvariantCulture, $"{requested}_rows{attempt}");
+        }
+
+        return name;
+    }
+
     public static string XmlSafe(string value, Action<string> warn)
     {
         var safe = new StringBuilder(value.Length);

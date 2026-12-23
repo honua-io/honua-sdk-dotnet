@@ -44,7 +44,7 @@ internal static class CsvExport
             ChildTables = repeatTables
                 .Select(table => new ExportChildTable(
                     table.Section.SectionId,
-                    Table(new ExportTable([recordKey, TableColumn.RowIndex, .. table.Columns], source.RowsOf(table.Section)))))
+                    Table(new ExportTable([recordKey, TableColumn.RowIndex, TableColumn.RepeatRowId, .. table.Columns], source.RowsOf(table.Section)))))
                 .ToList(),
         };
     }

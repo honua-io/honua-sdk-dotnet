@@ -59,9 +59,9 @@ public sealed class RepeatRowExportTests
         Assert.StartsWith("ID,Site", export.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("Tree", export.Content, StringComparison.Ordinal);
         Assert.Equal(
-            ["r1|0|ʻōhiʻa lehua|12.5", "r1|1|koa, \"old\"\nstand|7", "r1|2|māmane|"],
+            ["r1|0|row-a|ʻōhiʻa lehua|12.5", "r1|1||koa, \"old\"\nstand|7", "r1|2|row-c|māmane|"],
             ExportReaders.Csv(Assert.Single(export.ChildTables).Content)
-                .Select(row => string.Join('|', row["ID"], row["row_index"], row["Tree"], row["Metres"])));
+                .Select(row => string.Join('|', row["ID"], row["row_index"], row["row_id"], row["Tree"], row["Metres"])));
         Assert.Empty(export.Warnings);
     }
 
@@ -250,6 +250,21 @@ public sealed class RepeatRowExportTests
         Assert.Equal("name", Assert.Single(workbook.Warnings).FieldId);
     }
 
+    [Fact]
+    public void XmlFormats_ReplaceFieldNameCharactersXmlDoesNotAllowAndReportThem()
+    {
+        var form = FormOf(Field("a\u001db"));
+        var record = Record(("a\u001db", "x"));
+
+        var kml = RecordExporter.ToKml(form, [record]);
+        var workbook = ExcelExporter.Export(form, [record]);
+
+        Assert.Equal("x", ExportReaders.Placemarks(kml.Content)[0]["a\uFFFDb"]);
+        Assert.Equal("x", ExportReaders.Workbook(workbook.Content)["Records"][0]["a\uFFFDb"]);
+        Assert.Single(kml.Warnings);
+        Assert.Single(workbook.Warnings);
+    }
+
     [Theory]
     [MemberData(nameof(BeforeAndAfterReload))]
     public void GeoJson_StructuredAnswer_KeepsItsParts(bool reloaded)
@@ -278,14 +293,16 @@ public sealed class RepeatRowExportTests
     [Fact]
     public void Shapefile_SectionNamesThatClashAsFileNames_AreRenamedAndReported()
     {
-        var form = Form(Section("a/b", true, Field("x")), Section("a_b", true, Field("y")));
+        var form = Form(Section("a/b", true, Field("x")), Section("a_b", true, Field("y")), Section("a|b", true, Field("z")), Section("c.", true, Field("w")));
 
         var export = ShapefileExporter.Export(form, []);
 
         var files = ExportReaders.Unzip(export.Content).Keys;
         Assert.Contains("records_a_b.dbf", files);
         Assert.Contains("records_a_b_rows.dbf", files);
-        Assert.Equal(["a/b", "a_b"], export.Warnings.Select(warning => warning.FieldId));
+        Assert.Contains("records_a_b_rows2.dbf", files);
+        Assert.Contains("records_c.dbf", files);
+        Assert.Equal(["a/b", "a_b", "a|b", "c."], export.Warnings.Select(warning => warning.FieldId));
     }
 
     private static FormField Field(string fieldId, FormFieldType type = FormFieldType.Text)

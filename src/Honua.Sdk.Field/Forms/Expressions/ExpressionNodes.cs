@@ -143,8 +143,8 @@ internal sealed class BinaryNode : ExpressionNode
         {
             "-" => leftNumber - rightNumber,
             "*" => leftNumber * rightNumber,
-            "/" when rightNumber != 0 => leftNumber / rightNumber,
-            "%" when rightNumber != 0 => leftNumber % rightNumber,
+            "/" when rightNumber is not 0 => leftNumber / rightNumber,
+            "%" when rightNumber is not 0 => leftNumber % rightNumber,
             _ => null,
         };
     }

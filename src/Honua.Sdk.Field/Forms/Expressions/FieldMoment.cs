@@ -26,7 +26,7 @@ internal readonly record struct FieldMoment(DateTime WallClock, TimeSpan Offset,
 
     public long UtcTicks => WallClock.Ticks - Offset.Ticks;
 
-    public double UnixMilliseconds
+    public long UnixMilliseconds
         => (UtcTicks / TimeSpan.TicksPerMillisecond) - (DateTime.UnixEpoch.Ticks / TimeSpan.TicksPerMillisecond);
 
     public static bool IsIso(string text)

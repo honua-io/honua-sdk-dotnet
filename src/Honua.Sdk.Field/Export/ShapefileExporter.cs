@@ -59,13 +59,8 @@ public static class ShapefileExporter
 
     private static string UniqueTableName(string requested, HashSet<string> used)
     {
-        var name = string.Concat(requested.Select(c => char.IsControl(c) || UnsafeFileNameCharacters.Contains(c, StringComparison.Ordinal) ? '_' : c));
-        while (!used.Add(name))
-        {
-            name += "_rows";
-        }
-
-        return name;
+        var name = string.Concat(requested.Select(c => char.IsControl(c) || UnsafeFileNameCharacters.Contains(c, StringComparison.Ordinal) ? '_' : c)).TrimEnd('.', ' ');
+        return ExportValue.UniqueName(name, used);
     }
 
     private static void WriteEntry(ZipArchive zip, string name, byte[] content)

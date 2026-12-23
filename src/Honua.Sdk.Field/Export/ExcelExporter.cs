@@ -146,7 +146,7 @@ public static class ExcelExporter
         writer.WriteStartElement("sheetData", SpreadsheetMlNamespace);
 
         var rowIndex = 1;
-        WriteRow(writer, rowIndex++, table.Columns.Select(column => Cell.Text(column.Name)));
+        WriteRow(writer, rowIndex++, table.Columns.Select(column => Cell.Text(FitCell(column.Name, message => warnings.Add(new ExportWarning(null, column.Name, message))))));
 
         foreach (var row in table.Rows)
         {

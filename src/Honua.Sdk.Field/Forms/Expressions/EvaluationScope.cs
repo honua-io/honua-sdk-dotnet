@@ -31,7 +31,7 @@ internal sealed class EvaluationScope
     {
         null => false,
         bool flag => flag,
-        FieldNumber number => number.Value != 0,
+        FieldNumber number => number.Value is not 0,
         string text => bool.TryParse(text, out var parsed) ? parsed : text.Length > 0,
         _ => !FieldValue.IsMissing(value),
     };

@@ -11,11 +11,7 @@ namespace Honua.Sdk.Field.Forms;
 /// </summary>
 public static class CalculatedFieldEvaluator
 {
-    /// <summary>
-    /// Evaluates calculated fields and writes results into the record values
-    /// dictionary, including each captured row of a repeatable section (where
-    /// expressions resolve against the row's own values, then the record's).
-    /// </summary>
+    /// <summary>Evaluates calculated fields and writes results into the record and its repeat rows, whose expressions can also read the record's answers.</summary>
     public static void ApplyCalculatedFields(FormDefinition form, FieldRecord record)
         => ApplyCalculatedFields(form, record, new ExpressionEvaluationOptions());
 

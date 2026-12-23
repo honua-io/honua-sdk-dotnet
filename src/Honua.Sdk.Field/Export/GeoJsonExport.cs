@@ -39,16 +39,11 @@ internal static class GeoJsonExport
             TableColumn.RecordId.Name,
             TableColumn.Status.Name,
         };
-        return source.RepeatSections.Select(section => (UniqueName(section.SectionId), section)).ToList();
+        return source.RepeatSections.Select(section => (NameRows(section.SectionId), section)).ToList();
 
-        string UniqueName(string sectionId)
+        string NameRows(string sectionId)
         {
-            var name = sectionId;
-            while (!used.Add(name))
-            {
-                name += "_rows";
-            }
-
+            var name = ExportValue.UniqueName(sectionId, used);
             if (!string.Equals(name, sectionId, StringComparison.Ordinal))
             {
                 warnings.Add(new ExportWarning(null, sectionId, $"Another property has this name, so the rows were exported as '{name}'."));

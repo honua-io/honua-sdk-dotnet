@@ -65,7 +65,7 @@ internal sealed class KmlExport
                 if (answers.RepeatRowId is { } rowId)
                 {
                     var name = answers.PathPrefix + TableColumn.RepeatRowId.Name;
-                    WriteData(writer, name, Safe(record, name, rowId));
+                    WriteData(writer, Safe(record, name, name), Safe(record, name, rowId));
                 }
 
                 WriteAnswers(writer, new ExportRow(record, answers), section.Fields);
@@ -91,7 +91,7 @@ internal sealed class KmlExport
         foreach (var field in fields)
         {
             var name = row.Answers.PathPrefix + field.FieldId;
-            WriteData(writer, name, Safe(row.Record, name, FieldValue.Text(ExportValue.Cell(row.Answers, field))));
+            WriteData(writer, Safe(row.Record, name, name), Safe(row.Record, name, FieldValue.Text(ExportValue.Cell(row.Answers, field))));
         }
     }
 

@@ -79,7 +79,8 @@ internal static partial class ExportReaders
 
     public static Dictionary<string, byte[]> Unzip(ReadOnlyMemory<byte> content)
     {
-        using var archive = new ZipArchive(new MemoryStream(content.ToArray()), ZipArchiveMode.Read);
+        using var buffer = new MemoryStream(content.ToArray());
+        using var archive = new ZipArchive(buffer, ZipArchiveMode.Read);
         return archive.Entries.ToDictionary(entry => entry.FullName, entry =>
         {
             using var source = entry.Open();
@@ -89,7 +90,11 @@ internal static partial class ExportReaders
         });
     }
 
-    private static XDocument Xml(byte[] part) => XDocument.Load(new MemoryStream(part));
+    private static XDocument Xml(byte[] part)
+    {
+        using var stream = new MemoryStream(part);
+        return XDocument.Load(stream);
+    }
 
     private static List<Dictionary<string, string>> ToRecords(List<List<string>> rows)
         => rows.Skip(1).Select(row => rows[0].Zip(row).ToDictionary(cell => cell.First, cell => cell.Second)).ToList();
