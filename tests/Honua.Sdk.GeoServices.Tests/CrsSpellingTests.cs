@@ -12,46 +12,47 @@ namespace Honua.Sdk.GeoServices.Tests;
 
 public sealed class CrsSpellingTests
 {
-    private static readonly Dictionary<string, string[]> MisreadSpellings = new()
+    private static readonly CrsMisread[] MisreadByFeatureServer =
+    [
+        new(
+            "no CRS",
+            "http://www.opengis.net/gml/srs/epsg.xml#4326",
+            "EPSG:abc",
+            "not-a-crs",
+            "http://www.opengis.net/def/crs/EPSG/0/unknown"),
+        new("the text '0'", "EPSG:0"),
+        new("the text '-4326'", "EPSG:-4326"),
+    ];
+
+    private static readonly CrsMisread[] MisreadByImageServer =
+    [
+        new(
+            "no CRS",
+            "http://www.opengis.net/def/crs/EPSG/0/4326",
+            "https://www.opengis.net/def/crs/EPSG/0/4326",
+            "http://www.opengis.net/gml/srs/epsg.xml#4326",
+            "CRS84",
+            "OGC:CRS84",
+            "urn:ogc:def:crs:OGC:1.3:CRS84",
+            "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
+            "http://www.opengis.net/def/crs/EPSG/0/3857",
+            "EPSG:abc",
+            "not-a-crs",
+            "http://www.opengis.net/def/crs/EPSG/0/unknown"),
+        new("the text '0'", "EPSG:0"),
+        new("the text '-4326'", "EPSG:-4326"),
+    ];
+
+    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
     {
-        ["FeatureServer query output CRS"] =
-        [
-            .. CrsSpellings.UnknownNames,
-            "http://www.opengis.net/gml/srs/epsg.xml#4326",
-        ],
-        ["FeatureServer query box CRS"] =
-        [
-            .. CrsSpellings.UnknownNames,
-            "http://www.opengis.net/gml/srs/epsg.xml#4326",
-        ],
-        ["ImageServer window output CRS"] =
-        [
-            .. CrsSpellings.UnknownNames,
-            "http://www.opengis.net/def/crs/EPSG/0/4326",
-            "https://www.opengis.net/def/crs/EPSG/0/4326",
-            "http://www.opengis.net/gml/srs/epsg.xml#4326",
-            "CRS84",
-            "OGC:CRS84",
-            "urn:ogc:def:crs:OGC:1.3:CRS84",
-            "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
-            "http://www.opengis.net/def/crs/EPSG/0/3857",
-        ],
-        ["ImageServer window extent CRS"] =
-        [
-            .. CrsSpellings.UnknownNames,
-            "http://www.opengis.net/def/crs/EPSG/0/4326",
-            "https://www.opengis.net/def/crs/EPSG/0/4326",
-            "http://www.opengis.net/gml/srs/epsg.xml#4326",
-            "CRS84",
-            "OGC:CRS84",
-            "urn:ogc:def:crs:OGC:1.3:CRS84",
-            "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
-            "http://www.opengis.net/def/crs/EPSG/0/3857",
-        ],
-        ["MapServer export box CRS"] = CrsSpellings.UnknownNames,
-        ["MapServer export image CRS"] = CrsSpellings.UnknownNames,
-        ["MapServer identify CRS"] = CrsSpellings.UnknownNames,
-        ["MapServer find output CRS"] = CrsSpellings.UnknownNames,
+        ["FeatureServer query output CRS"] = MisreadByFeatureServer,
+        ["FeatureServer query box CRS"] = MisreadByFeatureServer,
+        ["ImageServer window output CRS"] = MisreadByImageServer,
+        ["ImageServer window extent CRS"] = MisreadByImageServer,
+        ["MapServer export box CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["MapServer export image CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["MapServer identify CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["MapServer find output CRS"] = CrsSpellings.UnknownNamesSentAsText,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -68,7 +69,7 @@ public sealed class CrsSpellingTests
     [MemberData(nameof(MethodsAndSpellings))]
     public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
         => CrsSpellings.AssertResolvesAsync(
-            spelling, MisreadSpellings.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
 
     private static Task<string?> SendAsync(string method, string crs) => method switch
     {

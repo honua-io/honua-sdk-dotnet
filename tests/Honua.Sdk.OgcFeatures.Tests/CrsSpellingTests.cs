@@ -13,17 +13,23 @@ namespace Honua.Sdk.OgcFeatures.Tests;
 
 public sealed class CrsSpellingTests
 {
-    private static readonly Dictionary<string, string[]> MisreadSpellings = new()
+    private static readonly CrsMisread[] MisreadByFeatureQuery =
+    [
+        .. CrsSpellings.UnknownNamesSentAsText,
+        new("the text 'latitude-first urn:x-ogc:def:crs:EPSG:4326'", "urn:x-ogc:def:crs:EPSG:4326"),
+    ];
+
+    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
     {
-        ["OGC API Features query output CRS"] = [.. CrsSpellings.UnknownNames, "urn:x-ogc:def:crs:EPSG:4326"],
-        ["OGC API Features query box CRS"] = [.. CrsSpellings.UnknownNames, "urn:x-ogc:def:crs:EPSG:4326"],
-        ["OGC API Features items CRS"] = CrsSpellings.UnknownNames,
-        ["OGC API Features items box CRS"] = CrsSpellings.UnknownNames,
-        ["OGC API Features items filter CRS"] = CrsSpellings.UnknownNames,
-        ["OGC API Maps CRS"] = CrsSpellings.UnknownNames,
-        ["OGC API Maps box CRS"] = CrsSpellings.UnknownNames,
-        ["WMS map CRS"] = CrsSpellings.UnknownNames,
-        ["Feature stream box CRS"] = CrsSpellings.UnknownNames,
+        ["OGC API Features query output CRS"] = MisreadByFeatureQuery,
+        ["OGC API Features query box CRS"] = MisreadByFeatureQuery,
+        ["OGC API Features items CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["OGC API Features items box CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["OGC API Features items filter CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["OGC API Maps CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["OGC API Maps box CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["WMS map CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["Feature stream box CRS"] = CrsSpellings.UnknownNamesSentAsText,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -41,7 +47,7 @@ public sealed class CrsSpellingTests
     [MemberData(nameof(MethodsAndSpellings))]
     public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
         => CrsSpellings.AssertResolvesAsync(
-            spelling, MisreadSpellings.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
 
     private static Task<string?> SendAsync(string method, string crs) => method switch
     {

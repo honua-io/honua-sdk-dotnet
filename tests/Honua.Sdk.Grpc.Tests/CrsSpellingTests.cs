@@ -11,10 +11,19 @@ namespace Honua.Sdk.Grpc.Tests;
 
 public sealed class CrsSpellingTests
 {
-    private static readonly Dictionary<string, string[]> MisreadSpellings = new()
+    private static readonly CrsMisread[] MisreadByFeatureQuery =
+    [
+        new("the text 'EPSG:abc'", "EPSG:abc"),
+        new("the text ''", "EPSG:0"),
+        new("the text '-4326'", "EPSG:-4326"),
+        new("the text 'not-a-crs'", "not-a-crs"),
+        new("the text 'http://www.opengis.net/def/crs/EPSG/0/unknown'", "http://www.opengis.net/def/crs/EPSG/0/unknown"),
+    ];
+
+    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
     {
-        ["gRPC query output CRS"] = CrsSpellings.UnknownNames,
-        ["gRPC query box CRS"] = CrsSpellings.UnknownNames,
+        ["gRPC query output CRS"] = MisreadByFeatureQuery,
+        ["gRPC query box CRS"] = MisreadByFeatureQuery,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -25,7 +34,7 @@ public sealed class CrsSpellingTests
     [MemberData(nameof(MethodsAndSpellings))]
     public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
         => CrsSpellings.AssertResolvesAsync(
-            spelling, MisreadSpellings.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
 
     private static Task<string?> SendAsync(string method, string crs) => method switch
     {

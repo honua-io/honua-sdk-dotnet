@@ -13,17 +13,17 @@ namespace Honua.Sdk.Coverages.Tests;
 
 public sealed class CrsSpellingTests
 {
-    private static readonly Dictionary<string, string[]> MisreadSpellings = new()
+    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
     {
-        ["OGC API Coverages CRS"] = CrsSpellings.UnknownNames,
-        ["OGC API Coverages box CRS"] = CrsSpellings.UnknownNames,
-        ["OGC API Coverages window output CRS"] = CrsSpellings.UnknownNames,
-        ["OGC API Coverages window extent CRS"] = CrsSpellings.UnknownNames,
-        ["WCS output CRS"] = CrsSpellings.UnknownNames,
-        ["WCS subsetting CRS"] = CrsSpellings.UnknownNames,
-        ["WCS box CRS"] = CrsSpellings.UnknownNames,
-        ["WCS window output CRS"] = CrsSpellings.UnknownNames,
-        ["WCS window extent CRS"] = CrsSpellings.UnknownNames,
+        ["OGC API Coverages CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["OGC API Coverages box CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["OGC API Coverages window output CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["OGC API Coverages window extent CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["WCS output CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["WCS subsetting CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["WCS box CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["WCS window output CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["WCS window extent CRS"] = CrsSpellings.UnknownNamesSentAsText,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -41,7 +41,7 @@ public sealed class CrsSpellingTests
     [MemberData(nameof(MethodsAndSpellings))]
     public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
         => CrsSpellings.AssertResolvesAsync(
-            spelling, MisreadSpellings.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
 
     private static Task<string?> SendAsync(string method, string crs) => method switch
     {

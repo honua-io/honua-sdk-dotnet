@@ -10,10 +10,10 @@ namespace Honua.Sdk.Arrow.Tests;
 
 public sealed class CrsSpellingTests
 {
-    private static readonly Dictionary<string, string[]> MisreadSpellings = new()
+    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
     {
-        ["Arrow items CRS"] = CrsSpellings.UnknownNames,
-        ["Arrow items box CRS"] = CrsSpellings.UnknownNames,
+        ["Arrow items CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["Arrow items box CRS"] = CrsSpellings.UnknownNamesSentAsText,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -24,7 +24,7 @@ public sealed class CrsSpellingTests
     [MemberData(nameof(MethodsAndSpellings))]
     public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
         => CrsSpellings.AssertResolvesAsync(
-            spelling, MisreadSpellings.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
 
     private static Task<string?> SendAsync(string method, string crs) => method switch
     {

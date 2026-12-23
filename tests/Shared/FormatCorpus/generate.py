@@ -142,6 +142,13 @@ class Corpus:
                 "valid": [value > 0 for value in band.GetMaskBand().ReadAsArray(column, row, size, size).flatten().tolist()],
             })
 
+    def record_window_in_degrees(self, name):
+        bounds, size = [-158.03, 21.69, -158.02, 21.7], 8
+        warped = gdal.Warp(
+            "", self.path(name), format="MEM", dstSRS="EPSG:4326", outputBounds=bounds, width=size, height=size,
+            resampleAlg="near")
+        self.expected[name]["windowInDegrees"] = {"bounds": bounds, "values": warped.ReadAsArray().flatten().tolist()}
+
 
 def write_gml(corpus):
     honolulu, hilo = "POINT (-157.819 21.267)", "POINT (-155.081 19.725)"
@@ -220,6 +227,7 @@ def write_decimal_geoparquet(corpus, name, store_decimal_as_integer):
 
 def write_cogs(corpus):
     corpus.cog("deflate.tif", options=["COMPRESS=DEFLATE"])
+    corpus.record_window_in_degrees("deflate.tif")
     corpus.cog("default-compression.tif")
     corpus.cog("zstd.tif", options=["COMPRESS=ZSTD"])
     deflate = ["COMPRESS=DEFLATE", "OVERVIEWS=NONE"]

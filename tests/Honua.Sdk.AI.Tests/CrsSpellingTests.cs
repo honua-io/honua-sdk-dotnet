@@ -13,14 +13,13 @@ namespace Honua.Sdk.AI.Tests;
 
 public sealed class CrsSpellingTests
 {
-    private static readonly Dictionary<string, string[]> MisreadSpellings = new()
+    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
     {
         ["Agent query over GeoServices REST"] =
         [
-            "urn:x-ogc:def:crs:EPSG:4326",
-            "http://www.opengis.net/gml/srs/epsg.xml#4326",
+            new("refused", "urn:x-ogc:def:crs:EPSG:4326", "http://www.opengis.net/gml/srs/epsg.xml#4326"),
         ],
-        ["Agent query over the native source"] = CrsSpellings.UnknownNames,
+        ["Agent query over the native source"] = CrsSpellings.UnknownNamesSentAsText,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -31,7 +30,7 @@ public sealed class CrsSpellingTests
     [MemberData(nameof(MethodsAndSpellings))]
     public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
         => CrsSpellings.AssertResolvesAsync(
-            spelling, MisreadSpellings.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
 
     private static Task<string?> SendAsync(string method, string crs) => method switch
     {

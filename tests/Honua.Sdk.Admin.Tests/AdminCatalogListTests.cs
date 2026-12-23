@@ -166,7 +166,7 @@ public sealed class AdminCatalogListTests
     [InlineData(0)]
     [InlineData(1)]
     public Task ListServicesAsync_PagesEndBeforeTheTotal_Throws(int returned)
-        => ExpectedFailure.WaitingOnAsync("NET-051 (tracked by #781)", "No exception was thrown", async () =>
+        => ExpectedFailure.WaitingOnAsync("backlog item NET-051", "No exception was thrown", async () =>
         {
             var calls = 0;
             var client = TestHelpers.CreateClient(_ => Task.FromResult(ServicePage(++calls == 1 ? returned : 0, total: 50)));

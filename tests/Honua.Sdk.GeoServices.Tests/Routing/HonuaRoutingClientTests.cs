@@ -269,7 +269,7 @@ public sealed class HonuaRoutingClientTests
 
     [Fact]
     public Task RoutingLocation_SerializesTimeWindowsAsEpochMilliseconds()
-        => ExpectedFailure.WaitingOnAsync("NET-105 (tracked by #781)", "the target element has type 'String'", async () =>
+        => ExpectedFailure.WaitingOnAsync("backlog item NET-105", "the target element has type 'String'", async () =>
         {
             Dictionary<string, string>? form = null;
             var client = CreateClient(async (request, cancellationToken) =>

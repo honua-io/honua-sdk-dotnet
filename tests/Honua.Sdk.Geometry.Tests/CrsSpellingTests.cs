@@ -9,34 +9,45 @@ namespace Honua.Sdk.Geometry.Tests;
 
 public sealed class CrsSpellingTests
 {
-    private static readonly Dictionary<string, string[]> MisreadSpellings = new()
+    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
     {
         ["HonuaSpatialReference.TryParse"] =
         [
-            "urn:x-ogc:def:crs:EPSG:4326",
-            "http://www.opengis.net/gml/srs/epsg.xml#4326",
-            "CRS84",
-            "OGC:CRS84",
-            "urn:ogc:def:crs:OGC:1.3:CRS84",
-            "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
+            new(
+                "refused",
+                "urn:x-ogc:def:crs:EPSG:4326",
+                "http://www.opengis.net/gml/srs/epsg.xml#4326",
+                "CRS84",
+                "OGC:CRS84",
+                "urn:ogc:def:crs:OGC:1.3:CRS84",
+                "http://www.opengis.net/def/crs/OGC/1.3/CRS84"),
         ],
         ["GML srsName"] =
         [
-            .. CrsSpellings.UnknownNames,
-            "CRS84",
-            "OGC:CRS84",
-            "urn:ogc:def:crs:OGC:1.3:CRS84",
-            "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
+            new(
+                "the text '84'",
+                "CRS84",
+                "OGC:CRS84",
+                "urn:ogc:def:crs:OGC:1.3:CRS84",
+                "http://www.opengis.net/def/crs/OGC/1.3/CRS84"),
+            new("no CRS", "EPSG:abc", "EPSG:0", "not-a-crs", "http://www.opengis.net/def/crs/EPSG/0/unknown"),
+            new("EPSG:4326", "EPSG:-4326"),
         ],
         ["GeoJSON crs name"] =
         [
-            .. CrsSpellings.UnknownNames,
-            "3857",
-            "EPSG:3857",
-            "urn:ogc:def:crs:EPSG::3857",
-            "http://www.opengis.net/def/crs/EPSG/0/3857",
-            "102100",
-            "EPSG:102100",
+            new(
+                "EPSG:4326",
+                "3857",
+                "EPSG:3857",
+                "urn:ogc:def:crs:EPSG::3857",
+                "http://www.opengis.net/def/crs/EPSG/0/3857",
+                "102100",
+                "EPSG:102100",
+                "EPSG:abc",
+                "EPSG:0",
+                "EPSG:-4326",
+                "not-a-crs",
+                "http://www.opengis.net/def/crs/EPSG/0/unknown"),
         ],
     };
 
@@ -49,7 +60,7 @@ public sealed class CrsSpellingTests
     [MemberData(nameof(MethodsAndSpellings))]
     public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
         => CrsSpellings.AssertResolvesAsync(
-            spelling, MisreadSpellings.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
 
     private static Task<string?> SendAsync(string method, string crs) => method switch
     {

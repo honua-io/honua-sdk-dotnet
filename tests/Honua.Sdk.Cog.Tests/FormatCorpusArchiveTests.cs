@@ -3,7 +3,6 @@
 
 using System.Net;
 using System.Runtime.InteropServices;
-using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.PmTiles;
 using Honua.Sdk.Cog.Zarr;
 using Honua.Sdk.Testing;
@@ -33,7 +32,7 @@ public sealed class FormatCorpusArchiveTests
     }
 
     [Fact]
-    public Task PmTiles_ArchiveIsReplacedBetweenReads_ReturnsTheNewTileOrFails()
+    public Task PmTiles_ArchiveIsReplacedBetweenReads_ReturnsTheNewTile()
         => ExpectedFailure.WaitingOnAsync("#780", "unsupported compression method", async () =>
         {
             const string tile = "0/0/0";
@@ -47,15 +46,7 @@ public sealed class FormatCorpusArchiveTests
             await ReadTileAsync(client, tile);
 
             served = replaced;
-            string? actual;
-            try
-            {
-                actual = await ReadTileAsync(client, tile);
-            }
-            catch (HonuaCogException)
-            {
-                return;
-            }
+            var actual = await ReadTileAsync(client, tile);
 
             Assert.Equal(replacement.Expected.GetProperty("tiles").GetProperty(tile).GetString(), actual, ignoreCase: true);
         });
@@ -66,11 +57,11 @@ public sealed class FormatCorpusArchiveTests
         => AssertReadsRecordedChunkAsync(CorpusFile.Get(name));
 
     [Theory]
-    [InlineData("v3-zstd.zarr")]
-    [InlineData("v2-blosc.zarr")]
-    public Task Zarr_StoreWithAnUnknownCodec_IsRefused(string name)
+    [InlineData("v3-zstd.zarr", "[-47205080, 18694176, 130286080, ")]
+    [InlineData("v2-blosc.zarr", "[70451458, 64, 64, 80, ")]
+    public Task Zarr_StoreWithAnUnknownCodec_IsRefused(string name, string compressedBytesReadAsValues)
         => ExpectedFailure.WaitingOnAsync(
-            "NET-055 (tracked by #781)", "Assert.Equal() Failure", () => AssertReadsRecordedChunkAsync(CorpusFile.Get(name)));
+            "backlog item NET-055", compressedBytesReadAsValues, () => AssertReadsRecordedChunkAsync(CorpusFile.Get(name)));
 
     private static async Task AssertReadsRecordedChunkAsync(CorpusFile store)
     {

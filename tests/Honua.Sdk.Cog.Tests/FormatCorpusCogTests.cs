@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Cog.Exceptions;
@@ -17,12 +18,6 @@ public sealed class FormatCorpusCogTests
     private static readonly Uri AssetUri = new("https://assets.example.com/corpus.tif");
 
     private static readonly string[] FilesThatMayBeRefused = ["default-compression.tif", "zstd.tif"];
-
-    private static readonly string[] MembersThatDoNotReportValidity =
-    [
-        nameof(CogWindowData.Width), nameof(CogWindowData.Height), nameof(CogWindowData.BandCount), nameof(CogWindowData.PixelType),
-        nameof(CogWindowData.Bounds), nameof(CogWindowData.Crs), nameof(CogWindowData.RawSamples), nameof(CogWindowData.Transfer),
-    ];
 
     private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
     {
@@ -53,13 +48,13 @@ public sealed class FormatCorpusCogTests
             var window = await ReadWindowAsync(file, recorded with { MinX = recorded.MinX + shiftEast, MaxX = recorded.MaxX + shiftEast });
 
             Assert.True(
-                window.GetType().GetProperties().Any(property => !MembersThatDoNotReportValidity.Contains(property.Name)),
+                window.GetType().GetProperties().Any(property => property.Name.Contains("Valid") || property.Name.Contains("Mask")),
                 "The window does not say which pixels are valid.");
         });
 
     [Fact]
     public Task RasterClient_SecondBandSelected_ReturnsTheSecondBand()
-        => ExpectedFailure.WaitingOnAsync("#779", "Assert.Equal() Failure", async () =>
+        => ExpectedFailure.WaitingOnAsync("#779", "[324, 325, 326, 327, 328, ", async () =>
         {
             var file = CorpusFile.Get("bands.tif");
 
@@ -70,22 +65,30 @@ public sealed class FormatCorpusCogTests
 
     [Fact]
     public Task RasterClient_ExtentInAnotherCrs_IsConvertedOrRefused()
-        => ExpectedFailure.WaitingOnAsync("#779", "Assert.Equal() Failure", async () =>
+        => ExpectedFailure.WaitingOnAsync("#779", "Sample 0 was read as 0", async () =>
         {
             var file = CorpusFile.Get("deflate.tif");
-            var extent = new FeatureBoundingBox { MinX = -158.03, MinY = 21.69, MaxX = -158.02, MaxY = 21.7, Crs = "EPSG:4326" };
+            var recorded = file.Expected.GetProperty("windowInDegrees");
+            var samplesInDegrees = recorded.GetProperty("values").EnumerateArray().Select(item => item.GetInt16()).ToArray();
 
             short[] samples;
             try
             {
-                samples = await ReadThroughRasterClientAsync(file, extent, bandIndexes: null);
+                samples = await ReadThroughRasterClientAsync(file, ExtentOf(recorded, "EPSG:4326"), bandIndexes: null);
             }
             catch (NotSupportedException)
             {
                 return;
             }
 
-            Assert.Equal(samples.Length, samples.Count(sample => sample > 0));
+            const int oneRowAndOneColumn = 3;
+            Assert.Equal(samplesInDegrees.Length, samples.Length);
+            for (var index = 0; index < samples.Length; index++)
+            {
+                Assert.True(
+                    Math.Abs(samples[index] - samplesInDegrees[index]) <= oneRowAndOneColumn,
+                    $"Sample {index} was read as {samples[index]} instead of {samplesInDegrees[index]}.");
+            }
         });
 
     private static async Task AssertReadsRecordedSamplesAsync(CorpusFile file)
@@ -164,20 +167,23 @@ public sealed class FormatCorpusCogTests
 
     private static CogBounds RecordedBounds(CorpusFile file)
     {
-        var bounds = file.Expected.GetProperty("window").GetProperty("bounds");
-        return new CogBounds
+        var extent = RecordedExtent(file);
+        return new CogBounds { MinX = extent.MinX, MinY = extent.MinY, MaxX = extent.MaxX, MaxY = extent.MaxY };
+    }
+
+    private static FeatureBoundingBox RecordedExtent(CorpusFile file) => ExtentOf(file.Expected.GetProperty("window"), file.Crs);
+
+    private static FeatureBoundingBox ExtentOf(JsonElement window, string? crs)
+    {
+        var bounds = window.GetProperty("bounds");
+        return new FeatureBoundingBox
         {
             MinX = bounds[0].GetDouble(),
             MinY = bounds[1].GetDouble(),
             MaxX = bounds[2].GetDouble(),
             MaxY = bounds[3].GetDouble(),
+            Crs = crs,
         };
-    }
-
-    private static FeatureBoundingBox RecordedExtent(CorpusFile file)
-    {
-        var bounds = RecordedBounds(file);
-        return new FeatureBoundingBox { MinX = bounds.MinX, MinY = bounds.MinY, MaxX = bounds.MaxX, MaxY = bounds.MaxY, Crs = file.Crs };
     }
 
     private static short[] RecordedBand(CorpusFile file, int band)

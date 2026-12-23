@@ -19,13 +19,13 @@ public sealed class FormatCorpusVectorTests
     {
         ["gml3-ogc-url.gml"] = ("#775", "Actual:   21.26"),
         ["gml3-application-members.gml"] = ("#776", "Actual:   0"),
-        ["gml3-curve.gml"] = ("NET-056 (tracked by #781)", "returned no geometry"),
-        ["gml3-curved-surface.gml"] = ("NET-056 (tracked by #781)", "Actual:   29"),
-        ["gml3-nil.gml"] = ("NET-056 (tracked by #781)", "Null 'name' was read as String"),
-        ["curves.fgb"] = ("NET-056 (tracked by #781)", "returned no geometry"),
-        ["custom-crs.parquet"] = ("NET-054 (tracked by #781)", "CRS custom was read as EPSG:4326"),
-        ["undefined-crs.parquet"] = ("NET-054 (tracked by #781)", "CRS undefined was read as EPSG:4326"),
-        ["decimal-integer.parquet"] = ("NET-054 (tracked by #781)", "Actual:   12345"),
+        ["gml3-curve.gml"] = ("backlog item NET-056", "returned no geometry"),
+        ["gml3-curved-surface.gml"] = ("backlog item NET-056", "Actual:   29"),
+        ["gml3-nil.gml"] = ("backlog item NET-056", "Null 'name' was read as String"),
+        ["curves.fgb"] = ("backlog item NET-056", "returned no geometry"),
+        ["custom-crs.parquet"] = ("backlog item NET-054", "CRS custom was read as EPSG:4326"),
+        ["undefined-crs.parquet"] = ("backlog item NET-054", "CRS undefined was read as EPSG:4326"),
+        ["decimal-integer.parquet"] = ("backlog item NET-054", "Actual:   12345"),
     };
 
     public static TheoryData<string> VectorFiles() => [.. CorpusFile.NamesWithExtension(".gml", ".fgb", ".parquet")];
@@ -65,7 +65,7 @@ public sealed class FormatCorpusVectorTests
         Assert.True(actual is not null, $"The reader returned no geometry for {recordedWkt}.");
         if (recordedWkt.Contains("CIRCULARSTRING", StringComparison.Ordinal))
         {
-            AssertFollowsArc(actual);
+            AssertFollowsArc(recordedWkt, actual);
             return;
         }
 
@@ -80,12 +80,18 @@ public sealed class FormatCorpusVectorTests
         }
     }
 
-    private static void AssertFollowsArc(NetTopologySuite.Geometries.Geometry actual)
+    private static void AssertFollowsArc(string recordedWkt, NetTopologySuite.Geometries.Geometry actual)
     {
-        var topOfArc = new Point(600100, 2400100);
-        var onDiagonal = new Point(600100 - (100 / Math.Sqrt(2)), 2400000 + (100 / Math.Sqrt(2)));
-        Assert.Equal(0, actual.Distance(topOfArc), 0);
-        Assert.Equal(0, actual.Distance(onDiagonal), 0);
+        var isSurface = recordedWkt.StartsWith("CURVEPOLYGON", StringComparison.Ordinal);
+        Assert.Equal(isSurface ? Dimension.Surface : Dimension.Curve, actual.Dimension);
+
+        var curve = isSurface ? actual.Boundary : actual;
+        double[] degrees = isSurface ? [90, 135, 225, 315] : [90, 135, 45];
+        foreach (var angle in degrees.Select(double.DegreesToRadians))
+        {
+            var onArc = new Point(600100 + (100 * Math.Cos(angle)), 2400000 + (100 * Math.Sin(angle)));
+            Assert.Equal(0, curve.Distance(onArc), 0);
+        }
     }
 
     private static void AssertAttributes(JsonElement recorded, IReadOnlyDictionary<string, JsonElement> actual)
@@ -114,7 +120,7 @@ public sealed class FormatCorpusVectorTests
     private static void AssertCrs(string? recorded, int srid)
     {
         var expected = recorded is null or "custom" ? 0 : int.Parse(recorded[(recorded.IndexOf(':') + 1)..]);
-        Assert.True(srid <= 0 == (expected == 0) && (expected == 0 || srid == expected), $"CRS {recorded ?? "undefined"} was read as EPSG:{srid}.");
+        Assert.True(Math.Max(srid, 0) == expected, $"CRS {recorded ?? "undefined"} was read as EPSG:{srid}.");
     }
 
     private static VectorPayloadFormat FormatOf(string name) => Path.GetExtension(name) switch

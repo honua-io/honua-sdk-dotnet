@@ -7,6 +7,8 @@ using Xunit;
 
 namespace Honua.Sdk.Testing;
 
+internal sealed record CrsMisread(string Outcome, params string[] Spellings);
+
 internal static class CrsSpellings
 {
     private static readonly Dictionary<string, int?> EpsgCodes = new(StringComparer.Ordinal)
@@ -37,7 +39,8 @@ internal static class CrsSpellings
         ["http://www.opengis.net/def/crs/EPSG/0/unknown"] = null,
     };
 
-    public static string[] UnknownNames { get; } = [.. EpsgCodes.Where(item => item.Value is null).Select(item => item.Key)];
+    public static CrsMisread[] UnknownNamesSentAsText { get; } =
+        [.. EpsgCodes.Where(item => item.Value is null).Select(item => new CrsMisread($"the text '{item.Key}'", item.Key))];
 
     public static TheoryData<string, string> ForEach(params string[] methods)
     {
@@ -53,11 +56,12 @@ internal static class CrsSpellings
         return cases;
     }
 
-    public static Task AssertResolvesAsync(string spelling, IReadOnlyCollection<string> misread, Func<string, Task<string?>> send)
+    public static Task AssertResolvesAsync(string spelling, IEnumerable<CrsMisread> misreads, Func<string, Task<string?>> send)
     {
-        return misread.Contains(spelling)
-            ? ExpectedFailure.WaitingOnAsync("#774", $"'{spelling}' became ", AssertAsync)
-            : AssertAsync();
+        var misread = misreads.SingleOrDefault(item => item.Spellings.Contains(spelling));
+        return misread is null
+            ? AssertAsync()
+            : ExpectedFailure.WaitingOnAsync("#774", $"'{spelling}' became {misread.Outcome} instead of ", AssertAsync);
 
         async Task AssertAsync()
         {
@@ -107,7 +111,7 @@ internal static class CrsSpellings
                 ? "no CRS"
                 : EpsgCodes.TryGetValue(sent, out var code) && code is not null ? Describe(code) : $"the text '{sent}'";
         }
-        catch (Exception refusal) when (refusal is ArgumentException or NotSupportedException or FormatException)
+        catch (Exception refusal) when (refusal.Message.Contains(spelling, StringComparison.Ordinal))
         {
             return Describe(null);
         }

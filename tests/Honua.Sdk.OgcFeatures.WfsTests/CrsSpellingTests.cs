@@ -10,12 +10,18 @@ namespace Honua.Sdk.OgcFeatures.WfsTests;
 
 public sealed class CrsSpellingTests
 {
-    private static readonly Dictionary<string, string[]> MisreadSpellings = new()
+    private static readonly CrsMisread[] MisreadByFeatureQuery =
+    [
+        .. CrsSpellings.UnknownNamesSentAsText,
+        new("the text 'latitude-first urn:x-ogc:def:crs:EPSG:4326'", "urn:x-ogc:def:crs:EPSG:4326"),
+    ];
+
+    private static readonly Dictionary<string, CrsMisread[]> Misreads = new()
     {
-        ["WFS query output CRS"] = [.. CrsSpellings.UnknownNames, "urn:x-ogc:def:crs:EPSG:4326"],
-        ["WFS query box CRS"] = [.. CrsSpellings.UnknownNames, "urn:x-ogc:def:crs:EPSG:4326"],
-        ["WFS features CRS"] = CrsSpellings.UnknownNames,
-        ["WFS features box CRS"] = CrsSpellings.UnknownNames,
+        ["WFS query output CRS"] = MisreadByFeatureQuery,
+        ["WFS query box CRS"] = MisreadByFeatureQuery,
+        ["WFS features CRS"] = CrsSpellings.UnknownNamesSentAsText,
+        ["WFS features box CRS"] = CrsSpellings.UnknownNamesSentAsText,
     };
 
     public static TheoryData<string, string> MethodsAndSpellings() => CrsSpellings.ForEach(
@@ -28,7 +34,7 @@ public sealed class CrsSpellingTests
     [MemberData(nameof(MethodsAndSpellings))]
     public Task EverySpelling_MeansTheSameCrsOrIsRefused(string method, string spelling)
         => CrsSpellings.AssertResolvesAsync(
-            spelling, MisreadSpellings.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
+            spelling, Misreads.GetValueOrDefault(method, []), crs => SendAsync(method, crs));
 
     private static Task<string?> SendAsync(string method, string crs) => method switch
     {

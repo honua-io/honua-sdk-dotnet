@@ -671,7 +671,7 @@ public sealed class HonuaStacClientTests
 
     [Fact]
     public Task SearchPagesAsync_NextLinkRepeats_Throws()
-        => ExpectedFailure.WaitingOnAsync("NET-051 (tracked by #781)", "No exception was thrown", async () =>
+        => ExpectedFailure.WaitingOnAsync("backlog item NET-051", "No exception was thrown", async () =>
         {
             var client = TestHelpers.CreateStacClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
                 {
@@ -834,7 +834,7 @@ public sealed class HonuaStacClientTests
 
     [Fact]
     public Task PostSearchPagesAsync_NextPostBodyRepeats_Throws()
-        => ExpectedFailure.WaitingOnAsync("NET-051 (tracked by #781)", "No exception was thrown", async () =>
+        => ExpectedFailure.WaitingOnAsync("backlog item NET-051", "No exception was thrown", async () =>
         {
             var client = TestHelpers.CreateStacClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
                 {

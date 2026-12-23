@@ -143,7 +143,7 @@ public sealed class HonuaODataClientTests
 
     [Fact]
     public Task QueryPagesAsync_NextLinkRepeats_Throws()
-        => ExpectedFailure.WaitingOnAsync("NET-051 (tracked by #781)", "No exception was thrown", async () =>
+        => ExpectedFailure.WaitingOnAsync("backlog item NET-051", "No exception was thrown", async () =>
         {
             using var handler = new MockHttpHandler(_ => Task.FromResult(JsonResponse(
                 """{"value":[{"id":1}],"@odata.nextLink":"Features?$skiptoken=p2"}""")));
