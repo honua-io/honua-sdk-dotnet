@@ -43,22 +43,29 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
             AIFunctionArguments arguments,
             CancellationToken cancellationToken)
         {
+            var requested = HonuaAIFunctionArgumentWriter.ToJsonElements(arguments);
             var authorized = await _policy
-                .AuthorizeAsync(_spec, HonuaAIFunctionArgumentWriter.ToJsonElements(arguments), cancellationToken)
+                .AuthorizeAsync(_spec, requested, cancellationToken)
                 .ConfigureAwait(false);
             var forwarded = new AIFunctionArguments { Services = arguments.Services, Context = arguments.Context };
             foreach (var (name, value) in authorized)
             {
-                forwarded[name] = value;
+                var changedByPolicy = !JsonElement.DeepEquals(value, requested[name]);
+                forwarded[name] = changedByPolicy ? value : arguments[name];
             }
 
             var result = await base.InvokeCoreAsync(forwarded, cancellationToken).ConfigureAwait(false);
-            if (result is JsonElement payload)
+            if (result is not null)
             {
-                _policy.EnforceResponseBudget(_spec.Name, payload);
+                _policy.EnforceResponseBudget(_spec.Name, ToJson(result));
             }
 
             return result;
         }
+
+        private JsonElement ToJson(object result)
+            => result is JsonElement json
+                ? json
+                : JsonSerializer.SerializeToElement(result, JsonSerializerOptions.GetTypeInfo(result.GetType()));
     }
 }

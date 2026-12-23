@@ -30,6 +30,8 @@ FAKE_DOTNET = """
         call['project'] = Path(args[1]).read_text()
         call['library'] = (checkout / 'src/Library.cs').read_text()
         (Path(args[args.index('-o') + 1]) / 'Fixture.1.0.0.nupkg').write_text(call['library'])
+        if 'TEST_PACK_FAILURE' in os.environ:
+            sys.exit('Could not build the package.')
     with open(os.environ['TEST_COMMAND_LOG'], 'a') as output:
         output.write(json.dumps(call) + '\\n')
     if args[:3] == ['tool', 'run', 'apicompat']:
@@ -168,6 +170,9 @@ class ApiCompatibilityTests(unittest.TestCase):
         result = self.validate("fix!: remove Close", TEST_TOOL_FAILURE="1")
         self.assertNotEqual(0, result.returncode)
         self.assertIn("Could not load the package.", result.stderr)
+
+    def test_pack_failure_fails(self) -> None:
+        self.assertNotEqual(0, self.validate(TEST_PACK_FAILURE="1").returncode)
 
     def test_removed_package_is_a_break(self) -> None:
         self.write(MANIFEST, "src/Other.csproj|Honua.Sdk.Other\n")

@@ -142,6 +142,48 @@ public sealed class HonuaMcpToolSafetyTests
         Assert.Equal(2, result.GetInt32());
     }
 
+    [Fact]
+    public async Task WithSafetyPolicy_ForwardsUnchangedArgumentsAsTheCallerPassedThem()
+    {
+        var function = new RecordingReadFunction(result: null);
+        var bytes = new byte[] { 1, 2 };
+        var instant = new DateTimeOffset(2026, 12, 22, 8, 0, 0, TimeSpan.Zero);
+
+        await function.WithSafetyPolicy(new HonuaAgentSafetyPolicy { MaxFeatures = 25 }).InvokeAsync(
+            new AIFunctionArguments { ["payload"] = bytes, ["at"] = instant, ["limit"] = 5000 });
+
+        Assert.Same(bytes, function.ReceivedArguments!["payload"]);
+        Assert.Equal(instant, function.ReceivedArguments["at"]);
+        Assert.Equal(25, Assert.IsType<JsonElement>(function.ReceivedArguments["limit"]).GetInt32());
+    }
+
+    [Fact]
+    public async Task WithSafetyPolicy_LimitsTheSizeOfAnyResult()
+    {
+        var guarded = new RecordingReadFunction(result: "more than eight bytes")
+            .WithSafetyPolicy(new HonuaAgentSafetyPolicy { MaxResponseBytes = 8 });
+
+        var violation = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(() => guarded.InvokeAsync([]).AsTask());
+
+        Assert.Equal(HonuaSafetyViolationCode.ResponseTooLarge, violation.ViolationCode);
+    }
+
+    private sealed class RecordingReadFunction(object? result) : AIFunction
+    {
+        public override string Name => "record";
+
+        public override IReadOnlyDictionary<string, object?> AdditionalProperties { get; }
+            = new Dictionary<string, object?> { ["readOnlyHint"] = true };
+
+        public AIFunctionArguments? ReceivedArguments { get; private set; }
+
+        protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
+        {
+            ReceivedArguments = arguments;
+            return ValueTask.FromResult(result);
+        }
+    }
+
     private sealed class McpToolServer : IDisposable
     {
         private readonly string _annotations;

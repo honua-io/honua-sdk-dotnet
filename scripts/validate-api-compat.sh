@@ -8,6 +8,7 @@
 # HONUA_API_COMPAT_DECLARATION is the pull request title. Without it, the messages of the
 # commits since BASE_REF declare the change.
 set -euo pipefail
+shopt -s inherit_errexit
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIGURATION="${CONFIGURATION:-Release}"
