@@ -59,25 +59,36 @@ public sealed class GrpcRetrySafetyTests(InProcessGrpcServerFixture server) : IC
 
     [Theory]
     [MemberData(nameof(MethodsThatMayWrite))]
-    public async Task MethodThatMayWrite_ServerUnavailable_IsSentOnce(string method)
+    public async Task MethodThatMayWrite_ServerFailure_IsSentOnce(string method)
+    {
+        foreach (var status in new[] { StatusCode.Unavailable, StatusCode.Internal, StatusCode.Unknown })
+        {
+            await AssertSentOnceAsync(method, status);
+        }
+    }
+
+    private async Task AssertSentOnceAsync(string method, StatusCode status)
     {
         await using var shared = new HonuaSharedGrpcChannel(Options.Create(ClientOptions()));
-        Assert.Equal(1, await CountServerCallsAsync(shared.Channel, method));
+        Assert.Equal(1, await CountServerCallsAsync(shared.Channel, method, status));
 
         foreach (var (service, methods) in ClientRetryLists)
         {
             using var channel = HonuaGrpcChannelFactory.Create(
                 ClientOptions(), HonuaGrpcClientSupport.BuildServiceConfig(ClientOptions(), service, methods));
-            Assert.Equal(1, await CountServerCallsAsync(channel, method));
+            Assert.Equal(1, await CountServerCallsAsync(channel, method, status));
         }
     }
 
-    [Fact]
-    public async Task QueryFeatures_ServerUnavailable_IsRetriedUpToTheAttemptLimit()
+    [Theory]
+    [InlineData(StatusCode.Unavailable)]
+    [InlineData(StatusCode.Internal)]
+    [InlineData(StatusCode.Unknown)]
+    public async Task QueryFeatures_ServerFailure_IsRetriedUpToTheAttemptLimit(StatusCode status)
     {
         await using var shared = new HonuaSharedGrpcChannel(Options.Create(ClientOptions()));
 
-        Assert.Equal(MaxAttempts, await CountServerCallsAsync(shared.Channel, "geospatial.v1.FeatureService/QueryFeatures"));
+        Assert.Equal(MaxAttempts, await CountServerCallsAsync(shared.Channel, "geospatial.v1.FeatureService/QueryFeatures", status));
     }
 
     private static IEnumerable<string> ServiceMethods()
@@ -90,18 +101,22 @@ public sealed class GrpcRetrySafetyTests(InProcessGrpcServerFixture server) : IC
     private HonuaGrpcClientOptions ClientOptions()
         => new() { BaseAddress = server.NativeAddress, EnableRetry = true, MaxRetryAttempts = MaxAttempts };
 
-    private async Task<int> CountServerCallsAsync(GrpcChannel channel, string fullMethodName)
+    private async Task<int> CountServerCallsAsync(GrpcChannel channel, string fullMethodName, StatusCode status)
     {
         var scope = Guid.NewGuid().ToString("N");
         var parts = fullMethodName.Split('/');
         var bytes = Marshallers.Create(static (byte[] payload) => payload, static payload => payload);
         var method = new Method<byte[], byte[]>(MethodType.Unary, parts[0], parts[1], bytes, bytes);
-        var headers = new Metadata { { UnavailableGrpcEndpoint.ScopeHeader, scope } };
+        var headers = new Metadata
+        {
+            { FailingGrpcEndpoint.ScopeHeader, scope },
+            { FailingGrpcEndpoint.StatusHeader, status.ToString("D") },
+        };
 
         using var call = channel.CreateCallInvoker().AsyncUnaryCall(method, host: null, new CallOptions(headers), []);
         var failure = await Assert.ThrowsAsync<RpcException>(() => call.ResponseAsync);
 
-        Assert.Equal(StatusCode.Unavailable, failure.StatusCode);
-        return server.Unavailable.CallsReceived(scope, $"/{fullMethodName}");
+        Assert.Equal(status, failure.StatusCode);
+        return server.Failing.CallsReceived(scope, $"/{fullMethodName}");
     }
 }

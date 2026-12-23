@@ -47,6 +47,22 @@ public sealed class RestClientFailureTests
     }
 
     [Theory]
+    [MemberData(nameof(Reads))]
+    public async Task ThrottledRequest_CarriesTheReasonAndTheRetryDelay(string client)
+    {
+        var failure = await FailureOf(client, async (request, token) =>
+        {
+            var response = await Reply(HttpStatusCode.TooManyRequests, Problem, "application/problem+json")(request, token);
+            response.Headers.RetryAfter = new(TimeSpan.FromSeconds(15));
+            return response;
+        });
+
+        Assert.Contains("Layer parcels is private.", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(TimeSpan.FromSeconds(15), failure.RetryAfter);
+        Assert.True(failure.Retryable);
+    }
+
+    [Theory]
     [MemberData(nameof(GeoServices))]
     public async Task ErrorEnvelope_NamesTheFirstDetailThatIsNotACorrelationId(string client)
     {

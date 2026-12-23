@@ -374,13 +374,13 @@ public static partial class HonuaFailureReceiptFactory
         6 or 10 => HonuaFailureKind.Conflict,
         8 => HonuaFailureKind.Throttled,
         4 => HonuaFailureKind.Timeout,
-        13 or 15 => HonuaFailureKind.Server,
+        2 or 13 or 15 => HonuaFailureKind.Server,
         14 => HonuaFailureKind.Unavailable,
         _ => HonuaFailureKind.Unknown
     };
 
     private static bool IsHttpRetryable(int status) => status is 408 or 429 or 500 or 502 or 503 or 504;
-    private static bool IsGrpcRetryable(int status) => status is 4 or 8 or 10 or 14;
+    private static bool IsGrpcRetryable(int status) => status is 2 or 4 or 8 or 10 or 13 or 14;
 
     private static string DefaultCode(HonuaFailureKind kind) => kind switch
     {

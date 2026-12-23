@@ -223,6 +223,27 @@ public sealed class HonuaSceneAssetSessionTests
         Assert.DoesNotContain(SecretToken, Assert.Single(ex.FieldErrors).Message ?? string.Empty, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""{"detail":"The session quota is used up.","token":"SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","token" : "SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up.","token":"SECRET""")]
+    public async Task RefusedSession_KeepsTheServersReasonWithoutTheToken(string refusal)
+    {
+        var client = CreateClient(new RecordingHandler((request, _) => Task.FromResult(request.Method == HttpMethod.Get
+            ? JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json"))
+            : new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            {
+                Content = new StringContent(refusal.Replace("SECRET", SecretToken, StringComparison.Ordinal), Encoding.UTF8, "application/json"),
+            })));
+        var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+        using var session = client.CreateAssetSession(resolution, resolution.Endpoints[0]);
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => session.EnsureAccessAsync());
+
+        Assert.Contains("The session quota is used up", failure.ResponseBody, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecretToken, failure.ToString() + failure.ResponseBody, StringComparison.Ordinal);
+    }
+
     private static RecordingHandler CreateTransportFailureRefreshHandler(MutableTimeProvider time, RefreshTestState state) => new((request, _) =>
     {
         if (request.Method == HttpMethod.Get)

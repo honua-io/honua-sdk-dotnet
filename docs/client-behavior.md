@@ -69,7 +69,7 @@ Retries are enabled by default and can be configured via `RetryCount` (range `0`
 
 | Client family | Retried failures |
 |---------------|------------------|
-| gRPC | FeatureService `QueryFeatures` / `QueryFeaturesStream` and ProcessService `ValidatePlan`, `DryRunPlan`, `GetJob`, and `GetJobResult` retry on `Unavailable`, `Internal` |
+| gRPC | FeatureService `QueryFeatures` / `QueryFeaturesStream` and ProcessService `ValidatePlan`, `DryRunPlan`, `GetJob`, and `GetJobResult` retry on `Unavailable`, `Internal`, `Unknown` |
 | Admin, Geocoding, Spec, Processes, WFS, OGC API Features, OGC Records, STAC, Scenes | Safe HTTP methods (`GET`, `HEAD`, `OPTIONS`, `TRACE`) retry on `408`, `429`, all `5xx` responses, transport failures, and timeouts |
 | GeoServices | Transient failures retry for `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT`, `DELETE`, and the idempotent `POST` `/query` fallback |
 
@@ -125,8 +125,9 @@ These types derive from `HonuaHttpException` and exist only for the data they ad
 | `Honua.Sdk.Spec` | `HonuaSpecException` | The structured spec problem. |
 | `Honua.Sdk.GeoServices` | `HonuaFeatureServerException`, `HonuaPortalException` | Code and details of a GeoServices error envelope, which may arrive with status 200. |
 
-gRPC clients throw `HonuaGrpcException`, which carries the gRPC status. Both
-derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
+gRPC clients throw `HonuaGrpcException`, which carries the gRPC status. `Internal`
+and `Unknown` mean the same as HTTP `500`: `FailureKind` is `Server` and
+`Retryable` is true. Both exceptions derive from `HonuaException`, so one `catch (HonuaException)` covers the SDK.
 
 `ArgumentNullException`, `ArgumentException`, `InvalidOperationException`, and
 `NotSupportedException` are used for local input/configuration problems before

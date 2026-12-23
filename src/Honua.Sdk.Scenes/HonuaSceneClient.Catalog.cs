@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Abstractions.Http;
@@ -163,6 +164,7 @@ public sealed partial class HonuaSceneClient
         var method = new HttpMethod(context.Affordance.Method.ToUpperInvariant());
 
         using var request = new HttpRequestMessage(method, requestUri);
+        request.MarkRead();
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var raw = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
@@ -208,8 +210,16 @@ public sealed partial class HonuaSceneClient
             return null;
         }
 
-        return raw.Contains("\"token\"", StringComparison.OrdinalIgnoreCase)
-            ? "[redacted]"
-            : raw;
+        var scrubbed = TokenMember().Matches(raw)
+            .Select(static member => member.Groups["value"].Value)
+            .Aggregate(raw, static (text, token) => HonuaSceneUriSecurity.ScrubSecret(text, token)!);
+        return TokenThatIsNotText().IsMatch(raw) ? "[redacted]" : scrubbed;
     }
+
+    // An error body can end in the middle of the token, so the closing quote is optional.
+    [GeneratedRegex("""\"token"\s*:\s*"(?<value>(?:[^"\\]|\\.)+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TokenMember();
+
+    [GeneratedRegex("""\"token"(?!\s*:\s*(?:"|null))""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TokenThatIsNotText();
 }

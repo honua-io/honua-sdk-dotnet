@@ -30,7 +30,8 @@ internal static class HonuaGrpcClientSupport
                     RetryableStatusCodes =
                     {
                         StatusCode.Unavailable,
-                        StatusCode.Internal
+                        StatusCode.Internal,
+                        StatusCode.Unknown
                     }
                 }
             };
