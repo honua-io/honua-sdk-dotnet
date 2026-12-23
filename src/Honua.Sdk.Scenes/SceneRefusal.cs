@@ -18,6 +18,10 @@ internal static partial class SceneRefusal
     // Searching the kept text for every value left out takes time in proportion to the product of their lengths.
     private const int MaxLength = 8 * 1024;
 
+    // A shorter value is no credential, and removing it would only damage the explanation.
+    private const int MinCredentialLength = 4;
+    private const int MinCredentialPartLength = 8;
+
     private static readonly FrozenSet<string> ExplainingValues = FrozenSet.Create(
         StringComparer.Ordinal,
         "title", "detail", "message", "description", "status", "code", "machineCode", "kind", "retryable", "retryAfterSeconds",
@@ -119,7 +123,7 @@ internal static partial class SceneRefusal
     private static Regex? PatternOf(IEnumerable<string> values)
     {
         var spellings = values
-            .Where(static value => !string.IsNullOrWhiteSpace(value))
+            .SelectMany(Credentials)
             .SelectMany(static value => new[] { value, Uri.EscapeDataString(value) })
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(static value => value.Length)
@@ -127,6 +131,12 @@ internal static partial class SceneRefusal
             .ToArray();
         return spellings.Length == 0 ? null : new Regex(string.Join('|', spellings), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
+
+    // The text can repeat a credential without the scheme, the name or the attributes that stand around it in the hidden value.
+    private static IEnumerable<string> Credentials(string hiddenValue) => hiddenValue
+        .Split([' ', '\t', '\r', '\n', '=', ';', ',', '&', '?', '#', '"', '\''], StringSplitOptions.RemoveEmptyEntries)
+        .Where(static part => part.Length >= MinCredentialPartLength)
+        .Concat(new[] { hiddenValue.Trim() }.Where(static whole => whole.Length >= MinCredentialLength));
 
     private static string HideCredential(Match word) =>
         word.Groups["bearer"].Success || word.Value.Contains('=', StringComparison.Ordinal) ? Redacted : word.Value;

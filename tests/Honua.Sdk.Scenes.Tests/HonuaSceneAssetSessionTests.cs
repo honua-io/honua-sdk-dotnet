@@ -235,6 +235,8 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("""{"detail":"The session quota is used up.","token":"other","href":"https://tiles.example.test/a#access_token=SECRET"}""")]
     [InlineData("""{"detail":"The session quota is used up. See https://tiles.example.test/a?sig=SECRET for more."}""")]
     [InlineData("""{"detail":"The session quota is used up for Bearer SECRET."}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","token":"Bearer SECRET"}""")]
+    [InlineData("""{"detail":"The session quota is used up for SECRET.","cookie":"sid=SECRET; path=/"}""")]
     [InlineData("""{"error":{"message":"The session quota is used up for SECRET.","session":{"key":"SECRET"}}}""")]
     [InlineData("""{"title":"The session quota is used up","errors":[{"message":"No more for SECRET","value":"SECRET"}]}""")]
     [InlineData("""{"title":"The session quota is used up","detail":{"note":"SECRET"}}""")]
@@ -244,7 +246,7 @@ public sealed class HonuaSceneAssetSessionTests
 
         Assert.StartsWith("The session quota is used up", failure.Message, StringComparison.Ordinal);
         Assert.Contains("The session quota is used up", failure.ResponseBody, StringComparison.Ordinal);
-        Assert.DoesNotContain(SecretToken, failure.ToString() + failure.ResponseBody, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecretToken, $"{failure}{failure.ResponseBody}", StringComparison.Ordinal);
     }
 
     [Theory]
@@ -264,9 +266,34 @@ public sealed class HonuaSceneAssetSessionTests
     [Fact]
     public async Task RefusedSession_TokenThatStartsWithAnother_IsRemovedWhole()
     {
-        var failure = await RefusalOfSessionAsync("""{"detail":"No session for ab-second-part.","token":"ab","next":{"token":"ab-second-part"}}""");
+        var failure = await RefusalOfSessionAsync("""{"detail":"No session for abcd-second-part.","token":"abcd","next":{"token":"abcd-second-part"}}""");
 
         Assert.Equal("No session for [redacted].", failure.Message);
+    }
+
+    [Fact]
+    public async Task RefusedSession_ShortValue_DoesNotDamageTheReason()
+    {
+        var failure = await RefusalOfSessionAsync("""{"detail":"Not allowed.","realm":"a","limit":3}""");
+
+        Assert.Equal("Not allowed.", failure.Message);
+    }
+
+    [Fact]
+    public async Task RefusedSession_NeverReportsACommit()
+    {
+        Func<HttpResponseMessage>[] replies =
+        [
+            () => throw new HttpRequestException(HttpRequestError.ResponseEnded, "The response ended prematurely."),
+            () => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+        ];
+
+        foreach (var reply in replies)
+        {
+            var failure = await RefusalOfSessionAsync(reply);
+
+            Assert.False(failure.FailureReceipt.WriteMayHaveCommitted, failure.Message);
+        }
     }
 
     [Fact]
@@ -294,14 +321,16 @@ public sealed class HonuaSceneAssetSessionTests
     public void ScrubSecret_RemovesEverySpellingOfTheSecret(string text)
         => Assert.Equal("no session for [redacted]", HonuaSceneUriSecurity.ScrubSecret(text, "a/b"));
 
-    private static async Task<HonuaHttpException> RefusalOfSessionAsync(string refusal)
+    private static Task<HonuaHttpException> RefusalOfSessionAsync(string refusal) => RefusalOfSessionAsync(() => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+    {
+        Content = new StringContent(refusal.Replace("SECRET", SecretToken, StringComparison.Ordinal), Encoding.UTF8, "application/json"),
+    });
+
+    private static async Task<HonuaHttpException> RefusalOfSessionAsync(Func<HttpResponseMessage> refuse)
     {
         var client = CreateClient(new RecordingHandler((request, _) => Task.FromResult(request.Method == HttpMethod.Get
             ? JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json"))
-            : new HttpResponseMessage(HttpStatusCode.TooManyRequests)
-            {
-                Content = new StringContent(refusal.Replace("SECRET", SecretToken, StringComparison.Ordinal), Encoding.UTF8, "application/json"),
-            })));
+            : refuse())));
         var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
         using var session = client.CreateAssetSession(resolution, resolution.Endpoints[0]);
 
