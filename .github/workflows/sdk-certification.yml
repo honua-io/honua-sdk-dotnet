@@ -342,7 +342,6 @@ jobs:
         env:
           TIER: ${{ steps.identity.outputs.tier }}
           HONUA_PROTOCOL_INTEGRATION: "true"
-          HONUA_PROTOCOL_DESTRUCTIVE: ${{ steps.identity.outputs.tier != 'pr' && 'true' || 'false' }}
         shell: bash
         run: |
           mkdir -p artifacts/test-results

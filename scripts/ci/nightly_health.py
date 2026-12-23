@@ -9,6 +9,8 @@ from workflow_runs import WorkflowRuns, gh_json
 
 WORKFLOW = "nightly.yml"
 PINNED_JOB = "Pinned server / Contract Conformance (pinned)"
+# Runs from before one of these jobs existed do not have it. Such a run is judged by its other jobs.
+SOURCE_JOBS = ("Shared scenarios / Live Reads, Writes and Offline Sync", "Offline Sync Histories")
 ISSUE_TITLE = "Nightly live suite is failing"
 ISSUE_AUTHOR = "github-actions%5Bbot%5D"
 PUBLICATION_MAXIMUM_AGE = timedelta(hours=36)
@@ -35,10 +37,11 @@ class PinnedRun:
 def pinned_runs(runs: WorkflowRuns) -> Iterator[PinnedRun]:
     """Completed nightly runs on trunk, newest first."""
     for run in runs.newest_first(WORKFLOW, branch="trunk", status="completed"):
-        job = runs.jobs(run["id"]).get(PINNED_JOB)
+        jobs = runs.jobs(run["id"])
+        decisive = [jobs.get(PINNED_JOB), *(jobs[name] for name in SOURCE_JOBS if name in jobs)]
         yield PinnedRun(
             created_at=datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")),
-            passed=job is not None and job["conclusion"] == "success",
+            passed=all(job is not None and job["conclusion"] == "success" for job in decisive),
             url=run["html_url"],
         )
 
@@ -48,7 +51,7 @@ def publication_refusal(history: Iterable[PinnedRun], now: datetime) -> str | No
     if latest is None:
         return f"The nightly live suite has never run on trunk. {RERUN}"
     if not latest.passed:
-        return f"The last nightly live suite against the pinned server failed: {latest.url}"
+        return f"The last nightly live suite failed: {latest.url}"
     if now - latest.created_at > PUBLICATION_MAXIMUM_AGE:
         hours = PUBLICATION_MAXIMUM_AGE // timedelta(hours=1)
         return f"The last nightly live suite is older than {hours} hours: {latest.url}. {RERUN}"
@@ -70,7 +73,7 @@ def merge_refusal(history: Iterable[PinnedRun], now: datetime, is_the_fix: Calla
     if since is None or now - since <= MERGE_GRACE or is_the_fix():
         return None
     return (
-        f"The nightly live suite against the pinned server has failed since {since:%Y-%m-%d %H:%M} UTC. "
+        f"The nightly live suite has failed since {since:%Y-%m-%d %H:%M} UTC. "
         f"Until it passes, only a pull request that closes the open issue '{ISSUE_TITLE}' can merge. {RERUN}"
     )
 

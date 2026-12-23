@@ -19,7 +19,7 @@ public sealed class PortalProtocolIntegrationTests(ProtocolIntegrationFixture fi
 {
     private const long MinUnixMilliseconds = 1_000_000_000_000L;
 
-    [ProtocolIntegrationFact(requiredFixture: ProtocolIntegrationRequiredFixture.Portal)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Portal)]
     public async Task PortalFacade_DiscoversSeededTiersAndQueriesFeatureServerEndToEnd()
     {
         using var timeout = fixture.CreateTimeoutScope();

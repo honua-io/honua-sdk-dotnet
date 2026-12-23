@@ -62,6 +62,25 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PushAsync_ServerUnavailable_RecordsTheRetryTimeFromTheGivenClock()
+    {
+        var journal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Update)]);
+        var edits = new FakeEditClient { ApplyError = new HonuaHttpException("unavailable") };
+        var options = new OfflineSyncEngineOptions { Clock = new StoppedClock(), RetryDelay = TimeSpan.FromMinutes(5) };
+
+        await CreateEngine(new FakeQueryClient(), edits, new FakeOfflineStore(), journal, options: options).PushAsync(PackageId);
+
+        Assert.Equal(StoppedClock.Now.AddMinutes(5), Assert.Single(journal.RetryCheckpoints).RetryAfterUtc);
+    }
+
+    private sealed class StoppedClock : TimeProvider
+    {
+        public static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
     public async Task PushAsync_AddSucceedsWithAnUnreadableResponse_RequiresReviewInsteadOfAddingAgain()
     {
         var add = CreateOperation(OfflineEditOperationKind.Add);

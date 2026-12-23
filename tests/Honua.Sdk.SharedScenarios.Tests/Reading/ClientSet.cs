@@ -1,8 +1,10 @@
+using Honua.Sdk.Admin;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Extensions;
+using Honua.Sdk.OgcFeatures.Wfs;
 using Honua.Sdk.SharedScenarios.Tests.Suite;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -43,6 +45,7 @@ internal sealed class ClientSet : IAsyncDisposable
             options.Timeout = settings.Timeout ?? options.Timeout;
             options.PrimaryHttpMessageHandlerFactory = settings.PrimaryHandler;
             options.UseGeoServices = true;
+            options.UseWfs = true;
         });
         services.AddHonuaOData(options =>
         {
@@ -64,6 +67,20 @@ internal sealed class ClientSet : IAsyncDisposable
     public IHonuaODataClient OData => Get<IHonuaODataClient>();
 
     public HonuaGrpcClient Grpc => Get<HonuaGrpcClient>();
+
+    public IHonuaWfsClient Wfs => Get<IHonuaWfsClient>();
+
+    public IHonuaAdminClient Admin => Get<IHonuaAdminClient>();
+
+    /// <summary>The client that reads and edits features over the protocol.</summary>
+    public object ClientFor(string protocol) => protocol switch
+    {
+        FeatureProtocolIds.Grpc => Grpc,
+        FeatureProtocolIds.GeoServicesFeatureService => FeatureServer,
+        FeatureProtocolIds.OgcFeatures => OgcFeatures,
+        FeatureProtocolIds.Wfs => Wfs,
+        _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "The protocol has no feature client.")
+    };
 
     public LayerReader ReaderFor(string transport) => transport switch
     {

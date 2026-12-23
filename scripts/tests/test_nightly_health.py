@@ -175,11 +175,13 @@ class NightlyReportTests(unittest.TestCase):
             with self.subTest(evidence):
                 self.assertFalse(nightly_report.server_run("Pinned", "failure", evidence).passed)
 
-    def report(self, pinned: str, issue: int | None) -> list[list[str]]:
+    def report(self, pinned: str, issue: int | None, live: str = "success",
+               scenarios: str = "success") -> list[list[str]]:
         outputs = CLEAN if pinned == "success" else {**CLEAN, "verdict": "drift", "live-outcome": "failure"}
         environment = {"GITHUB_REPOSITORY": REPOSITORY, "RUN_URL": "https://example.test/run",
                        "PINNED_RESULT": pinned, "PINNED_EVIDENCE": json.dumps(outputs),
-                       "NEWEST_RESULT": "success", "NEWEST_EVIDENCE": json.dumps(CLEAN)}
+                       "NEWEST_RESULT": "success", "NEWEST_EVIDENCE": json.dumps(CLEAN),
+                       "LIVE_RESULT": live, "SCENARIOS_RESULT": scenarios, "HISTORIES_RESULT": "success"}
         with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, environment), \
                 mock.patch.object(nightly_report, "open_issue", return_value=issue), \
                 mock.patch.object(nightly_report, "_gh") as gh:
@@ -195,6 +197,36 @@ class NightlyReportTests(unittest.TestCase):
         self.assertEqual([["issue", "comment", str(ISSUE)], ["issue", "close", str(ISSUE)]],
                          self.report("success", ISSUE))
         self.assertEqual([], self.report("success", None))
+
+    def test_failed_live_tests_keep_the_issue_open_and_failed_scenarios_do_not(self) -> None:
+        self.assertEqual([["issue", "comment", str(ISSUE)]], self.report("success", ISSUE, live="failure"))
+        self.assertEqual([["issue", "comment", str(ISSUE)]], self.report("success", ISSUE, live=""))
+        self.assertEqual([], self.report("success", None, scenarios="failure"))
+
+
+class SourceJobTests(unittest.TestCase):
+    NIGHTLY = yaml.safe_load((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))["jobs"]
+    SHARED = yaml.safe_load((ROOT / ".github/workflows/sdk-conformance.yml").read_text(encoding="utf-8"))["jobs"]
+
+    def passed(self, **conclusions: str) -> bool:
+        names = dict(zip(("live", "histories"), nightly_health.SOURCE_JOBS))
+        jobs = {nightly_health.PINNED_JOB: {"conclusion": "success"},
+                **{names[key]: {"conclusion": value} for key, value in conclusions.items()}}
+        runs = mock.Mock(jobs=lambda _: jobs, newest_first=lambda *_, **__: [
+            {"id": 1, "created_at": "2026-01-01T00:00:00Z", "html_url": "https://example.test/1"}])
+        return next(nightly_health.pinned_runs(runs)).passed
+
+    def test_the_live_tests_and_the_histories_decide_too(self) -> None:
+        self.assertTrue(self.passed(live="success", histories="success"))
+        self.assertFalse(self.passed(live="failure", histories="success"))
+        self.assertFalse(self.passed(live="success", histories="skipped"))
+
+    def test_a_run_from_before_these_jobs_is_judged_without_them(self) -> None:
+        self.assertTrue(self.passed())
+
+    def test_the_names_are_those_of_the_nightly_jobs(self) -> None:
+        live = f"{self.NIGHTLY['shared-scenarios']['name']} / {self.SHARED['live']['name']}"
+        self.assertEqual((live, self.NIGHTLY["offline-histories"]["name"]), nightly_health.SOURCE_JOBS)
 
 
 if __name__ == "__main__":

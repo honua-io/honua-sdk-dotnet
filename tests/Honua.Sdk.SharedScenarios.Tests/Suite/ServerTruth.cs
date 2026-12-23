@@ -54,4 +54,5 @@ internal static class ConformanceLayers
     public const int PointsFiltered = 72005;
     public const int Editable = 72006;
     public const int Replica = 72007;
+    public const int Points900 = 72008;
 }
