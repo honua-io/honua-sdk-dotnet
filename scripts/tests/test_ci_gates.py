@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = ROOT / ".github" / "workflows"
 COVERAGE_GATE = ROOT / "scripts" / "enforce-coverage.py"
 
 
@@ -107,6 +112,87 @@ class CoverageGateTests(unittest.TestCase):
         result = self.run_gate("0.75001", "0.60001")
         self.assertIn("Line coverage: 75.001% (floor 75%)", result.stdout)
         self.assertIn("Branch coverage: 60.001% (floor 60%)", result.stdout)
+
+
+def load(name: str) -> dict:
+    # YAML 1.1 reads the key `on` as true.
+    workflow = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    return {("on" if key is True else key): value for key, value in workflow.items()}
+
+
+class MergeGateTests(unittest.TestCase):
+    GATE = json.loads((ROOT / ".github/merge-gate.v1.json").read_text(encoding="utf-8"))
+    CI = load("ci.yml")
+
+    def test_the_gate_needs_every_other_ci_job(self) -> None:
+        jobs = self.CI["jobs"]
+        self.assertEqual(set(jobs) - {"merge-gate"}, set(jobs["merge-gate"]["needs"]))
+
+    def test_the_gate_runs_whatever_happened_before_it(self) -> None:
+        gate = self.CI["jobs"]["merge-gate"]
+        self.assertEqual("Merge Gate", gate["name"])
+        self.assertEqual("${{ always() }}", gate["if"])
+        steps = {step.get("name"): step for step in gate["steps"]}
+        self.assertEqual("${{ toJSON(needs) }}", steps["Require every gating job"]["env"]["NEEDS"])
+        self.assertEqual("${{ !cancelled() }}", steps["Require every gating job"]["if"])
+
+    def test_every_pull_request_workflow_is_gating_or_has_a_reason(self) -> None:
+        on_pull_request = {path.name for path in WORKFLOWS.glob("*.yml")
+                           if {"pull_request", "pull_request_target"} & set(load(path.name)["on"])}
+        gating, other = set(self.GATE["gatingJobs"]), set(self.GATE["otherWorkflows"])
+        self.assertEqual(on_pull_request - {"ci.yml"}, gating | other)
+        self.assertFalse(gating & other)
+
+    def test_every_job_of_a_gating_workflow_is_gating_or_has_a_reason(self) -> None:
+        for name, gating in self.GATE["gatingJobs"].items():
+            with self.subTest(name):
+                titles = {re.sub(r"\$\{\{.*\}\}", "pinned", job["name"]) for job in load(name)["jobs"].values()}
+                self.assertEqual(titles, set(gating) | set(self.GATE["otherJobs"].get(name, {})))
+
+    def test_gating_workflows_run_for_every_pull_request_and_trunk_commit(self) -> None:
+        for name in ("ci.yml", *self.GATE["gatingJobs"]):
+            triggers = load(name)["on"]
+            with self.subTest(name):
+                self.assertEqual({"branches": ["trunk"]}, triggers["push"])
+                self.assertEqual({"branches", "types"}, set(triggers["pull_request"]))
+                self.assertIn("workflow_dispatch", triggers)
+
+    def test_a_waiting_run_is_not_cancelled_by_another_pull_request_or_commit(self) -> None:
+        for name in ("ci.yml", *self.GATE["gatingJobs"]):
+            with self.subTest(name):
+                self.assertIn("github.event.pull_request.number || github.run_id", load(name)["concurrency"]["group"])
+
+    def test_every_test_command_requires_an_executed_test(self) -> None:
+        own_check = {"sdk-certification.yml", "sdk-conformance.yml"}
+        for path in WORKFLOWS.glob("*.yml"):
+            if path.name in own_check:
+                continue
+            for job in load(path.name)["jobs"].values():
+                for step in job.get("steps", []):
+                    if "dotnet test " in step.get("run", ""):
+                        with self.subTest(f"{path.name}: {step['name']}"):
+                            self.assertIn("scripts/check-executed-tests.py", step["run"])
+
+
+class RunTestsScriptTests(unittest.TestCase):
+    def run_with(self, executed: int, exit_code: int) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as directory:
+            dotnet = Path(directory) / "dotnet"
+            dotnet.write_text(
+                "#!/usr/bin/env bash\n"
+                'results="${@: -1}"\n'
+                f"echo '<TestRun><ResultSummary><Counters executed=\"{executed}\" /></ResultSummary></TestRun>' "
+                '> "${results}/results.trx"\n'
+                f"exit {exit_code}\n", encoding="utf-8")
+            dotnet.chmod(0o755)
+            return subprocess.run(
+                [str(ROOT / "scripts/run-tests.sh"), "tests/Fixture.csproj", "--configuration", "Release"],
+                env={"PATH": f"{directory}:/usr/bin:/bin"}, check=False, capture_output=True, text=True)
+
+    def test_a_project_without_an_executed_test_fails(self) -> None:
+        self.assertEqual(0, self.run_with(executed=3, exit_code=0).returncode)
+        self.assertNotEqual(0, self.run_with(executed=0, exit_code=0).returncode)
+        self.assertNotEqual(0, self.run_with(executed=3, exit_code=1).returncode)
 
 
 if __name__ == "__main__":

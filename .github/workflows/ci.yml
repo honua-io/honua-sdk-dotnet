@@ -185,6 +185,7 @@ jobs:
             --settings ./coverlet.runsettings \
             --results-directory ./coverage \
             --logger "trx;LogFilePrefix=coverage-results"
+          python3 scripts/check-executed-tests.py --minimum 1 ./coverage/*.trx
 
       - name: Test a fresh installation of the candidate NuGet packages
         run: |
@@ -365,8 +366,8 @@ jobs:
           # iterate without splitting on whitespace inside project paths.
           mapfile -t tests < <(python3 -c "import json,sys; [print(p) for p in json.loads(sys.argv[1])]" "${TESTS_JSON}")
           for test_proj in "${tests[@]}"; do
-            echo "::group::dotnet test ${test_proj}"
-            dotnet test "${test_proj}" --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+            echo "::group::${test_proj}"
+            scripts/run-tests.sh "${test_proj}" --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
             echo "::endgroup::"
           done
 
@@ -404,7 +405,7 @@ jobs:
       - name: Run browser runtime validation
         env:
           HONUA_BROWSER_RUNTIME_SMOKE: "true"
-        run: dotnet test tests/Honua.Sdk.BrowserSmoke.Tests/Honua.Sdk.BrowserSmoke.Tests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"
+        run: scripts/run-tests.sh tests/Honua.Sdk.BrowserSmoke.Tests/Honua.Sdk.BrowserSmoke.Tests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"
 
   dotnet-admin-bootstrap-sample:
     name: Admin Bootstrap Sample
@@ -445,10 +446,10 @@ jobs:
         run: dotnet build examples/FieldDataCollection/FieldDataCollection.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Test canonical sample workflow
-        run: dotnet test tests/AdminBootstrapConsole.Tests/AdminBootstrapConsole.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+        run: scripts/run-tests.sh tests/AdminBootstrapConsole.Tests/AdminBootstrapConsole.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Test deterministic demo suite
-        run: dotnet test tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+        run: scripts/run-tests.sh tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
   certification-pins:
     name: Certification Pins
@@ -475,3 +476,44 @@ jobs:
             exit 0
           fi
           python3 scripts/prepare-installed-package-certification.py --pins certification/candidate-pins.json --check
+
+  merge-gate:
+    # The one check to require for merge. It needs every job above, then waits for the jobs of
+    # the other workflows that .github/merge-gate.v1.json names. A job that failed, was skipped
+    # or never ran fails it. It always runs, because GitHub counts a skipped check as passed.
+    name: Merge Gate
+    needs:
+      - workflow-validation
+      - sdk-coverage
+      - security-audit
+      - code-coverage
+      - dotnet-sdk
+      - browser-wasm-smoke
+      - dotnet-admin-bootstrap-sample
+      - certification-pins
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require a healthy nightly run or its fix
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/merge_gate.py nightly --pull-request "${PULL_REQUEST}"
+
+      - name: Require every gating job
+        if: ${{ !cancelled() }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: python3 scripts/ci/merge_gate.py jobs --commit "${COMMIT}" --event "${EVENT}"

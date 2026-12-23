@@ -94,7 +94,7 @@ jobs:
           HONUA_BROWSER_RUNTIME_SMOKE: "true"
           HONUA_BROWSER_SMOKE_WEBROOT: ${{ github.workspace }}/artifacts/browser-trim/wwwroot
         run: >-
-          dotnet test tests/Honua.Sdk.BrowserSmoke.Tests/Honua.Sdk.BrowserSmoke.Tests.csproj
+          scripts/run-tests.sh tests/Honua.Sdk.BrowserSmoke.Tests/Honua.Sdk.BrowserSmoke.Tests.csproj
           --configuration Release
           --no-build
           --logger "console;verbosity=minimal"
