@@ -669,6 +669,61 @@ public partial class HonuaGrpcClientTests
     }
 
     [Fact]
+    public async Task ApplyEditsAsync_CallerCancels_ThrowsOperationCanceled()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var client = new HonuaGrpcClient(CreateClientThatEndsInCancelledStatus(cancellation.Cancel).Object);
+
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.ApplyEditsAsync(new Models.ApplyEditsRequest { ServiceId = "svc", LayerId = 0 }, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_ServerCancels_ThrowsHonuaGrpcException()
+    {
+        var client = new HonuaGrpcClient(CreateClientThatEndsInCancelledStatus(beforeFailure: () => { }).Object);
+
+        var error = await Assert.ThrowsAsync<HonuaGrpcException>(
+            () => client.ApplyEditsAsync(new Models.ApplyEditsRequest { ServiceId = "svc", LayerId = 0 }));
+
+        Assert.Equal(StatusCode.Cancelled, error.StatusCode);
+    }
+
+    [Fact]
+    public async Task QueryFeaturesStreamAsync_CallerCancels_ThrowsOperationCanceled()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var client = new HonuaGrpcClient(CreateClientThatEndsInCancelledStatus(cancellation.Cancel).Object);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var _ in client.QueryFeaturesStreamAsync(
+                new Models.QueryFeaturesRequest { ServiceId = "svc", LayerId = 0 }, cancellation.Token))
+            {
+            }
+        });
+    }
+
+    private static Mock<Proto.FeatureService.FeatureServiceClient> CreateClientThatEndsInCancelledStatus(Action beforeFailure)
+    {
+        var cancelled = new RpcException(new Status(StatusCode.Cancelled, "Call canceled"));
+        var client = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        client
+            .Setup(c => c.ApplyEditsAsync(
+                It.IsAny<Proto.ApplyEditsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Callback(beforeFailure)
+            .Returns(CreateFaultedAsyncUnaryCall<Proto.ApplyEditsResponse>(cancelled, new Metadata()));
+        client
+            .Setup(c => c.QueryFeaturesStream(
+                It.IsAny<Proto.QueryFeaturesRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Callback(beforeFailure)
+            .Returns(CreateFaultedAsyncServerStreamingCall<Proto.FeaturePage>(cancelled));
+        return client;
+    }
+
+    [Fact]
     public async Task QueryFeaturesStreamAsync_RpcException_WrappedInHonuaGrpcException()
     {
         var rpcException = new RpcException(new Status(StatusCode.Unavailable, "Stream unavailable"));

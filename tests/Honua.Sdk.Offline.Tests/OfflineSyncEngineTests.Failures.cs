@@ -1,0 +1,206 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net;
+using System.Runtime.CompilerServices;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Offline.Abstractions;
+using Honua.Sdk.OgcFeatures.Exceptions;
+
+namespace Honua.Sdk.Offline.Tests;
+
+public sealed partial class OfflineSyncEngineTests
+{
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.MethodNotAllowed)]
+    public async Task PushAsync_ServerRejectsFirstEdit_MarksItRejectedAndSendsTheNext(HttpStatusCode status)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 43, "second")]);
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", HttpFailure(status));
+
+        var result = await PushAsync(server, journal);
+
+        Assert.Equal(1, result.FatalFailures);
+        Assert.False(Assert.Single(result.Failures).Retryable);
+        Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+        Assert.Equal("second", server.Names["43"]);
+    }
+
+    public static TheoryData<Exception> FailuresThatSayNothingAboutTheEdit() =>
+    [
+        new TaskCanceledException("The request timed out.", new TimeoutException()),
+        HttpFailure(HttpStatusCode.Unauthorized),
+        HttpFailure(HttpStatusCode.ServiceUnavailable),
+        HttpFailure(HttpStatusCode.MovedPermanently),
+    ];
+
+    [Theory]
+    [MemberData(nameof(FailuresThatSayNothingAboutTheEdit), DisableDiscoveryEnumeration = true)]
+    public async Task PushAsync_TransientFailure_HoldsTheEditAndSendsTheNext(Exception failure)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 43, "second")]);
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", failure);
+
+        var result = await PushAsync(server, journal);
+
+        Assert.True(Assert.Single(result.Failures).Retryable);
+        Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
+        Assert.Equal("second", server.Names["43"]);
+    }
+
+    [Fact]
+    public async Task PushAsync_TransientFailures_StopAtTheAttemptLimit()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var client = new CountingTimeoutClient();
+        var engine = new OfflineSyncEngine(
+            new FakeQueryClient(), client, new FakeOfflineStore(), journal, new FakeOfflineStore(),
+            new OfflineSyncEngineOptions { MaxAttempts = 3 });
+
+        for (var run = 0; run < 5; run++)
+        {
+            await engine.PushAsync(PackageId);
+            journal.ReleaseHeldEdits();
+        }
+
+        Assert.Equal(3, client.Attempts);
+        Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+    }
+
+    [Theory]
+    [InlineData(1006, "Schedule conflicts with the closing date", ClaimingChangeJournal.Status.Failed)]
+    [InlineData(409, "version changed", ClaimingChangeJournal.Status.Conflict)]
+    [InlineData(412, "version changed", ClaimingChangeJournal.Status.Conflict)]
+    [InlineData(1004, "version changed", ClaimingChangeJournal.Status.Conflict)]
+    [InlineData(1005, "feature locked", ClaimingChangeJournal.Status.Held)]
+    [InlineData(1009, "commit outcome unknown", ClaimingChangeJournal.Status.Held)]
+    public async Task PushAsync_ItemError_IsClassifiedByCode(int code, string message, object expected)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var server = new RecordingFeatureServer();
+        server.Reject("op-a", new FeatureEditError { Code = code, Message = message });
+
+        await PushAsync(server, journal);
+
+        Assert.Equal(expected, journal.StatusOf("op-a"));
+    }
+
+    [Fact]
+    public async Task PushAsync_ServerWins_ReportsAnUnrelatedConflictMessageAsRejected()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var server = new RecordingFeatureServer();
+        server.Reject("op-a", new FeatureEditError { Code = 1006, Message = "Schedule conflicts with the closing date" });
+        var engine = new OfflineSyncEngine(
+            new FakeQueryClient(), server, new FakeOfflineStore(), journal, new FakeOfflineStore(),
+            new OfflineSyncEngineOptions { ConflictStrategy = OfflineConflictStrategy.ServerWins });
+
+        var result = await engine.PushAsync(PackageId);
+
+        Assert.Equal(0, result.Succeeded);
+        Assert.Equal(1, result.FatalFailures);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, false)]
+    [InlineData(HttpStatusCode.Unauthorized, true)]
+    [InlineData(HttpStatusCode.RequestTimeout, true)]
+    public async Task PullAsync_OneSourceFails_ReportsItAndCompletesTheOthers(HttpStatusCode status, bool retryable)
+    {
+        var store = new FakeOfflineStore();
+        var manifest = CreateManifest();
+        manifest = manifest with { Sources = [ForCollection(manifest, "closed"), ForCollection(manifest, "open")] };
+        var engine = new OfflineSyncEngine(
+            new OneFailingCollectionClient("closed", HttpFailure(status)),
+            new FakeEditClient(), store, new FakeChangeJournal(), store);
+
+        var result = await engine.PullAsync(manifest);
+
+        var failure = Assert.Single(result.Failures);
+        Assert.Equal("closed", failure.SourceId);
+        Assert.Equal(retryable, failure.Retryable);
+        Assert.Equal("open", Assert.Single(store.Pages).SourceId);
+    }
+
+    [Fact]
+    public async Task PullAsync_ClientTimeout_ReportsTheSourceAndCompletesTheOthers()
+    {
+        var store = new FakeOfflineStore();
+        var manifest = CreateManifest();
+        manifest = manifest with { Sources = [ForCollection(manifest, "slow"), ForCollection(manifest, "open")] };
+        var engine = new OfflineSyncEngine(
+            new OneFailingCollectionClient("slow", new TaskCanceledException("The request timed out.")),
+            new FakeEditClient(), store, new FakeChangeJournal(), store);
+
+        var result = await engine.PullAsync(manifest);
+
+        Assert.True(Assert.Single(result.Failures).Retryable);
+        Assert.Equal("open", Assert.Single(store.Pages).SourceId);
+    }
+
+    [Fact]
+    public async Task PullAsync_CallerCancels_ThrowsOperationCanceled()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var store = new FakeOfflineStore();
+        var engine = new OfflineSyncEngine(
+            new OneFailingCollectionClient("parks", new OperationCanceledException(), cancellation.Cancel),
+            new FakeEditClient(), store, new FakeChangeJournal(), store);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PullAsync(CreateManifest(), cancellation.Token));
+    }
+
+    private static HonuaOgcFeaturesException HttpFailure(HttpStatusCode status) => new(status, "request failed");
+
+    private static OfflineSourceDescriptor ForCollection(OfflinePackageManifest manifest, string collectionId)
+    {
+        var template = manifest.Sources[0];
+        return template with
+        {
+            SourceId = collectionId,
+            Source = template.Source with { Locator = new SourceLocator { CollectionId = collectionId } },
+        };
+    }
+
+    private sealed class CountingTimeoutClient : IHonuaFeatureEditClient
+    {
+        public int Attempts { get; private set; }
+
+        public string ProviderName => "timeout";
+
+        public FeatureEditCapabilities EditCapabilities { get; } = new() { SupportsUpdates = true };
+
+        public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
+        {
+            Attempts++;
+            throw new TaskCanceledException("The request timed out.");
+        }
+    }
+
+    private sealed class OneFailingCollectionClient(string collectionId, Exception error, Action? beforeFailure = null)
+        : IHonuaFeatureQueryClient
+    {
+        public string ProviderName => "one-failing";
+
+        public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
+            FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            if (request.Source.CollectionId == collectionId)
+            {
+                beforeFailure?.Invoke();
+                throw error;
+            }
+
+            yield return new FeatureQueryResult { Features = [CreateFeature("1")], NumberReturned = 1 };
+        }
+    }
+}

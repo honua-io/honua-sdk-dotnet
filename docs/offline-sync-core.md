@@ -116,6 +116,21 @@ wait ends when the earlier edit is uploaded, rejected or resolved.
   `MarkFailedAsync` drops it. Clearing the copy in `IOfflineConflictStore` does not
   release the edits that wait behind it.
 
+### Failures
+
+The engine classifies failures by exception type, failure kind and error code,
+never by message text:
+
+| Failure | Edit | Pull source |
+|---|---|---|
+| Transport error, timeout, throttling, unavailable server, locked feature, expired sign-in or an unclassified failure outside HTTP 4xx | Held for retry, up to `MaxAttempts` | Reported as retryable |
+| Conflict (409, 412, or feature edit code 1004) | Follows `ConflictStrategy` | Reported as not retryable |
+| Any other rejection, such as 400, 403 or 404 | Marked failed | Reported as not retryable |
+
+One rejected edit or failed source does not stop the others. When the caller
+cancels, the engine returns claimed edits to pending and throws
+`OperationCanceledException`, also over gRPC.
+
 ### Edit receipts
 
 The engine records an upload only when the provider returns one successful

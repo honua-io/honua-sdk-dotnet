@@ -148,20 +148,6 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
             LogSyncCanceled(_logger, manifest.PackageId, currentPhase);
             throw;
         }
-        catch (HttpRequestException ex)
-        {
-            var diagnostic = FormatException(ex);
-            LogSyncFailed(_logger, ex, manifest.PackageId, currentPhase);
-            await SaveStateAsync(manifest.PackageId, null, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            throw;
-        }
-        catch (TimeoutException ex)
-        {
-            var diagnostic = FormatException(ex);
-            LogSyncFailed(_logger, ex, manifest.PackageId, currentPhase);
-            await SaveStateAsync(manifest.PackageId, null, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            throw;
-        }
         catch (Exception ex)
         {
             // Drive any unexpected failure to a terminal Failed state so operators are not left stuck in-progress.

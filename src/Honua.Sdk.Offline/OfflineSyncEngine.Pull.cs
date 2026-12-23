@@ -73,21 +73,33 @@ public sealed partial class OfflineSyncEngine
             LogPullSourceCompleted(_logger, manifest.PackageId, source.SourceId, counts.StoredFeatureCount);
             return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, null);
         }
-        catch (Exception ex) when (IsRetryableSyncException(ex))
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            var diagnostic = FormatException(ex);
-            LogPullSourceRetryableFailure(_logger, ex, manifest.PackageId, source.SourceId);
-            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, CreateRetryablePullFailure(manifest.PackageId, source.SourceId, diagnostic));
+            var failure = CreatePullFailure(manifest.PackageId, source.SourceId, ex);
+            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Failed, failure.Reason, cancellationToken).ConfigureAwait(false);
+            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, failure);
         }
-        catch (InvalidOperationException ex)
+    }
+
+    private OfflineSyncFailure CreatePullFailure(string packageId, string sourceId, Exception exception)
+    {
+        var retryable = IsRetryableSyncException(exception);
+        if (retryable)
         {
-            // Record provider auto-pagination safety-limit failures per source rather than aborting remaining sources.
-            var diagnostic = FormatException(ex);
-            LogPullSourceFatalFailure(_logger, ex, manifest.PackageId, source.SourceId);
-            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, CreateFatalPullFailure(manifest.PackageId, source.SourceId, diagnostic));
+            LogPullSourceRetryableFailure(_logger, exception, packageId, sourceId);
         }
+        else
+        {
+            LogPullSourceFatalFailure(_logger, exception, packageId, sourceId);
+        }
+
+        return new OfflineSyncFailure
+        {
+            PackageId = packageId,
+            SourceId = sourceId,
+            Retryable = retryable,
+            Reason = FormatException(exception),
+        };
     }
 
     private async Task PullSourcePagesAsync(SourcePullContext context, CancellationToken cancellationToken)
@@ -132,12 +144,6 @@ public sealed partial class OfflineSyncEngine
         public int StoredPageCount { get; set; }
         public int StoredFeatureCount { get; set; }
     }
-
-    private static OfflineSyncFailure CreateRetryablePullFailure(string packageId, string sourceId, string reason)
-        => new() { PackageId = packageId, SourceId = sourceId, Retryable = true, Reason = reason };
-
-    private static OfflineSyncFailure CreateFatalPullFailure(string packageId, string sourceId, string reason)
-        => new() { PackageId = packageId, SourceId = sourceId, Retryable = false, Reason = reason };
 
     private static FeatureQueryResult LimitPage(FeatureQueryResult page, int? remaining)
     {

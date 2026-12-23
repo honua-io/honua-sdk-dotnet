@@ -181,6 +181,10 @@ public sealed partial class OfflineSyncEngine
         {
             response = await ApplyProviderEditsAsync(operation, request, cancellationToken).ConfigureAwait(false);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (HonuaException ex) when (ex.HttpStatus == 409 || ex.FailureKind == HonuaFailureKind.Conflict)
         {
             return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
@@ -190,11 +194,9 @@ public sealed partial class OfflineSyncEngine
             LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
             return UploadEvaluation.Retryable(FormatException(ex), null);
         }
-        catch (HonuaException ex) when (_idempotentEditClient is not null)
+        catch (HonuaException ex)
         {
-            return ex.FailureKind == HonuaFailureKind.Unknown
-                ? UploadEvaluation.Retryable(FormatException(ex), null)
-                : UploadEvaluation.Fatal(FormatException(ex));
+            return UploadEvaluation.Fatal(FormatException(ex));
         }
         catch (ArgumentException ex)
         {
@@ -202,7 +204,7 @@ public sealed partial class OfflineSyncEngine
                 ? UploadEvaluation.Fatal(ex.Message)
                 : IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
-        catch (NotSupportedException ex) when (request.Patches.Count > 0 || request.ForceWrite)
+        catch (NotSupportedException ex)
         {
             return request.ForceWrite ? UploadEvaluation.Conflict(ex.Message, null) : UploadEvaluation.Fatal(ex.Message);
         }
@@ -259,9 +261,9 @@ public sealed partial class OfflineSyncEngine
     }
 
     private static bool HasUnknownCommit(FeatureEditResponse response)
-        => response.Error?.CommitUnknown == true ||
+        => IsCommitUnknown(response.Error) ||
            response.AddResults.Concat(response.UpdateResults).Concat(response.DeleteResults).Concat(response.PatchResults)
-               .Any(result => result.Error?.CommitUnknown == true);
+               .Any(result => IsCommitUnknown(result.Error));
 
     private static bool ReceiptsMatch(FeatureEditRequest request, FeatureEditResponse response)
         => response.AddResults.Count == request.Adds.Count &&

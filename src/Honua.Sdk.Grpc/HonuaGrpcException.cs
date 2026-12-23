@@ -78,11 +78,18 @@ public sealed class HonuaGrpcException : Honua.Sdk.Abstractions.HonuaException
             trailingMetadata);
     }
 
-    internal static HonuaGrpcException FromRpcException(
+    internal static async Task<Exception> TranslateAsync(
         RpcException exception,
-        Metadata? initialMetadata = null)
+        Task<Metadata>? responseHeaders,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(exception);
+        if (exception.StatusCode == StatusCode.Cancelled && cancellationToken.IsCancellationRequested)
+        {
+            return new OperationCanceledException("The gRPC call was canceled by the caller.", exception, cancellationToken);
+        }
+
+        var initialMetadata = await TryGetInitialMetadataAsync(responseHeaders).ConfigureAwait(false);
         return new HonuaGrpcException(
             exception.StatusCode,
             exception.Status.Detail,
@@ -119,7 +126,7 @@ public sealed class HonuaGrpcException : Honua.Sdk.Abstractions.HonuaException
             StringComparer.OrdinalIgnoreCase);
     }
 
-    internal static async Task<Metadata?> TryGetInitialMetadataAsync(Task<Metadata>? responseHeaders)
+    private static async Task<Metadata?> TryGetInitialMetadataAsync(Task<Metadata>? responseHeaders)
     {
         if (responseHeaders is null)
         {

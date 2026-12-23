@@ -9,6 +9,11 @@ namespace Honua.Sdk.Offline;
 
 public sealed partial class OfflineSyncEngine
 {
+    // GeoServices REST per-feature edit result codes.
+    private const int UpdateConflictCode = 1004;
+    private const int FeatureLockedCode = 1005;
+    private const int CommitOutcomeUnknownCode = 1009;
+
     private async Task<UploadApplicationResult> HandleConflictAsync(
         OfflineChangeJournalEntry operation,
         UploadEvaluation upload,
@@ -61,15 +66,20 @@ public sealed partial class OfflineSyncEngine
            response.PatchResults.FirstOrDefault(result => result.Error is not null)?.Error;
 
     private static bool IsConflict(FeatureEditError? error)
-        => error?.Code == 409 ||
-           (error?.Message.Contains("conflict", StringComparison.OrdinalIgnoreCase) ?? false);
+        => error?.Code is 409 or 412 or UpdateConflictCode;
 
     private static bool IsRetryable(FeatureEditError? error)
-        => error?.Code is 408 or 429 or 500 or 502 or 503 or 504;
+        => error?.Code is 408 or 423 or 429 or 500 or 502 or 503 or 504 or FeatureLockedCode;
 
+    private static bool IsCommitUnknown(FeatureEditError? error)
+        => error is { CommitUnknown: true } or { Code: CommitOutcomeUnknownCode };
+
+    // An unclassified failure or an expired sign-in says nothing about the edit, so it stays queued.
     private static bool IsRetryableSyncException(Exception exception)
-        => exception is HttpRequestException or TimeoutException or HonuaTransportException
-            || exception is HonuaException { Retryable: true };
+        => exception is HttpRequestException or TimeoutException or OperationCanceledException or HonuaTransportException
+            || exception is HonuaException { Retryable: true }
+            || exception is HonuaException { FailureKind: HonuaFailureKind.Authentication }
+            || exception is HonuaException { FailureKind: HonuaFailureKind.Unknown, HttpStatus: null or < 400 or >= 500 };
 
     private static string FormatException(Exception exception)
         => exception.ToString();
