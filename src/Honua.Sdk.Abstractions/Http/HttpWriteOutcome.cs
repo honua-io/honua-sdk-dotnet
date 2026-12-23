@@ -28,6 +28,8 @@ internal static class HttpWriteOutcome
         && !(request.Options.TryGetValue(ReadOnlyKey, out var readOnly) && readOnly);
 
     public static bool MayHaveCommitted(HttpRequestMessage? request, int status) =>
-        IsWrite(request)
-        && status is >= 200 and < 300 or (int)HttpStatusCode.RequestTimeout or >= 500 and not (int)HttpStatusCode.NotImplemented;
+        IsWrite(request) && LeavesOutcomeUnknown(status);
+
+    public static bool LeavesOutcomeUnknown(int status) =>
+        status is >= 200 and < 300 or (int)HttpStatusCode.RequestTimeout or >= 500 and not (int)HttpStatusCode.NotImplemented;
 }

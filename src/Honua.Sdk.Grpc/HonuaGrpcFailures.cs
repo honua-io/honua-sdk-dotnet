@@ -87,7 +87,13 @@ internal static class HonuaGrpcFailures
         if (HttpStatusOf(exception.Status) is { } httpStatus)
         {
             var httpFailure = HonuaFailureReceiptFactory.FromHttpStatus(httpStatus);
-            receipt = receipt with { Kind = httpFailure.Kind, Code = httpFailure.Code, Retryable = httpFailure.Retryable };
+            return receipt with
+            {
+                Kind = httpFailure.Kind,
+                Code = httpFailure.Code,
+                Retryable = httpFailure.Retryable,
+                WriteMayHaveCommitted = WriteMethods.Contains(method) && HttpWriteOutcome.LeavesOutcomeUnknown(httpStatus),
+            };
         }
 
         return receipt with { WriteMayHaveCommitted = WriteMethods.Contains(method) && OutcomeIsUnknown(exception.StatusCode) };

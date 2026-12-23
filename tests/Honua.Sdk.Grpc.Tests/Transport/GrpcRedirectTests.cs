@@ -86,6 +86,31 @@ public sealed class GrpcRedirectTests
         }
     }
 
+    [Theory]
+    [InlineData(StatusCodes.Status307TemporaryRedirect, false)]
+    [InlineData(StatusCodes.Status400BadRequest, false)]
+    [InlineData(StatusCodes.Status413PayloadTooLarge, false)]
+    [InlineData(StatusCodes.Status429TooManyRequests, false)]
+    [InlineData(StatusCodes.Status408RequestTimeout, true)]
+    [InlineData(StatusCodes.Status500InternalServerError, true)]
+    [InlineData(StatusCodes.Status504GatewayTimeout, true)]
+    public async Task Write_AnsweredWithAnHttpError_ReportsACommitLikeTheSameRestFailure(int status, bool mayHaveCommitted)
+    {
+        var requests = 0;
+        await using var server = await StartServerAsync(context =>
+        {
+            Interlocked.Increment(ref requests);
+            context.Response.StatusCode = status;
+        });
+        using var client = new HonuaProcessGrpcClient(Options.Create(new HonuaGrpcClientOptions { BaseAddress = new Uri(server.Urls.Single()) }));
+        using var restAnswer = new HttpResponseMessage((HttpStatusCode)status) { RequestMessage = new(HttpMethod.Post, server.Urls.Single()) };
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.CancelJobAsync("job-1"));
+
+        Assert.Equal((mayHaveCommitted, 1), (failure.WriteMayHaveCommitted, requests));
+        Assert.Equal(mayHaveCommitted, HonuaFailureReceiptFactory.FromHttpResponse(restAnswer, body: null).WriteMayHaveCommitted);
+    }
+
     private static async Task<WebApplication> StartServerAsync(
         Action<HttpContext> answer, HttpProtocols protocol = HttpProtocols.Http2)
     {
