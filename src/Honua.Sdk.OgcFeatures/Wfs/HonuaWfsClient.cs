@@ -14,6 +14,8 @@ using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Wfs;
 
@@ -51,11 +53,22 @@ public sealed partial class HonuaWfsClient :
     };
 
     private readonly HonuaRestTransport _rest;
+    private readonly long _maxResponseBytes;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaWfsClient"/> class.</summary>
     public HonuaWfsClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaWfsClientOptions()))
     {
+    }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaWfsClient(HttpClient httpClient, IOptions<HonuaWfsClientOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        HonuaWfsClientOptions.ValidateSizeLimits(options.Value);
         _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
+        _maxResponseBytes = options.Value.MaxResponseBytes;
     }
 
     /// <inheritdoc />

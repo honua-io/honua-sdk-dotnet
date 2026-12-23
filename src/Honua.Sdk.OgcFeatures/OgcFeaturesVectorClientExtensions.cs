@@ -44,7 +44,7 @@ public static class OgcFeaturesVectorClientExtensions
         await HonuaOgcFeaturesClient.EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
         using var stream = await BoundedHttpContentReader
-            .ReadSuccessStreamAsync(response, BoundedHttpContentReader.DefaultMaxResponseBytes, cancellationToken).ConfigureAwait(false);
+            .ReadSuccessStreamAsync(response, client.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(
             stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query), cancellationToken).ConfigureAwait(false);
     }

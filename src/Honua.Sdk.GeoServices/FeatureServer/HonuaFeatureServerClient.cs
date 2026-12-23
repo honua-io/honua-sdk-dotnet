@@ -62,7 +62,6 @@ public sealed partial class HonuaFeatureServerClient :
     private readonly Uri? _rootAddress;
     private readonly string _servicesPath;
     private readonly string _serviceTypeSegment;
-    private readonly long _maxResponseBytes;
     private readonly ConcurrentDictionary<(string ServiceId, int LayerId), string> _objectIdFieldCache = new();
 
     /// <summary>Initializes a new instance addressing the default FeatureServer service root and response size ceiling.</summary>
@@ -90,8 +89,11 @@ public sealed partial class HonuaFeatureServerClient :
         _rootAddress = options.RootAddress;
         _servicesPath = (options.ServicesPath ?? string.Empty).Trim('/');
         _serviceTypeSegment = options.ServiceType.ToString();
-        _maxResponseBytes = options.MaxResponseBytes;
+        MaxResponseBytes = options.MaxResponseBytes;
     }
+
+    /// <inheritdoc />
+    public long MaxResponseBytes { get; }
 
     /// <summary>Gets the provider identifier for this FeatureServer client.</summary>
     public string ProviderName => "geoservices-featureserver";
@@ -216,7 +218,7 @@ public sealed partial class HonuaFeatureServerClient :
             || IsJsonMediaType(mediaType);
         if (inspectJson)
         {
-            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
             using var jsonStream = new MemoryStream(Encoding.UTF8.GetBytes(body));
             return await VectorPayloadReaders.ReadAsync(jsonStream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -226,7 +228,7 @@ public sealed partial class HonuaFeatureServerClient :
             .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
         using var stream = await GeoServicesBinaryResponse
-            .ReadBytesWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+            .ReadBytesWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

@@ -171,6 +171,23 @@ public sealed class FeatureServerVectorPayloadTests
         Assert.Single(result.Features);
     }
 
+    [Theory]
+    [InlineData("application/json")]
+    [InlineData("application/octet-stream")]
+    public async Task QueryVectorAsync_GenericClient_PageOverItsLimit_IsRefused(string mediaType)
+    {
+        var client = new FakeRawFeatureServerClient(() =>
+        {
+            var content = new ByteArrayContent(new byte[11]);
+            content.Headers.ContentType = new(mediaType);
+            return new HttpResponseMessage { Content = content };
+        })
+        { MaxResponseBytes = 10 };
+
+        await Assert.ThrowsAsync<HonuaFeatureServerResponseTooLargeException>(
+            () => client.QueryVectorAsync("parks", 0, new FeatureServerQueryParams()));
+    }
+
     /// <summary>
     /// Minimal <see cref="IHonuaFeatureServerClient"/> stub that is NOT a
     /// <see cref="HonuaFeatureServerClient"/>, so the vector extension exercises its
@@ -182,6 +199,8 @@ public sealed class FeatureServerVectorPayloadTests
 
         public FakeRawFeatureServerClient(Func<HttpResponseMessage> rawResponseFactory)
             => _rawResponseFactory = rawResponseFactory;
+
+        public long MaxResponseBytes { get; init; } = HonuaFeatureServerClientOptions.DefaultMaxResponseBytes;
 
         public Task<HttpResponseMessage> QueryRawAsync(
             string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default)

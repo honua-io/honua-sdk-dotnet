@@ -45,6 +45,7 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         return services.AddHonuaOgcFeatures(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaOgcFeaturesClientOptions.MaxResponseBytes), value => options.MaxResponseBytes = value);
             configure?.Invoke(options);
         });
     }
@@ -102,6 +103,7 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         return services.AddHonuaWfs(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWfsClientOptions.MaxResponseBytes), value => options.MaxResponseBytes = value);
             configure?.Invoke(options);
         });
     }

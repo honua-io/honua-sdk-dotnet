@@ -78,6 +78,21 @@ public sealed class ResponseSizeTests
         Assert.Equal(page == "FeatureServer", failure is HonuaFeatureServerResponseTooLargeException);
     }
 
+    [Theory]
+    [InlineData("OgcFeatures")]
+    [InlineData("WfsFeatures")]
+    [InlineData("WfsVector")]
+    public async Task FeaturePageLimit_CanBeChanged(string page)
+    {
+        const string features = """{"type":"FeatureCollection","features":[]}""";
+        ServerReply reply = (_, _) => Task.FromResult(Reply("application/geo+json", [Encoding.UTF8.GetBytes(features)]));
+        using var lowered = new RestClientHost(reply, new() { Configure = options => SetLimits(options, features.Length - 1) });
+        using var raised = new RestClientHost(reply, new() { Configure = options => SetLimits(options, features.Length) });
+
+        AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => FeaturePages[page](lowered)));
+        await FeaturePages[page](raised);
+    }
+
     [Fact]
     public void TilesClient_CanBeRegisteredByTheApplication()
     {
@@ -164,6 +179,8 @@ public sealed class ResponseSizeTests
     [InlineData(typeof(HonuaProcessesClientOptions), "MaxRawResultBytes")]
     [InlineData(typeof(HonuaCogClientOptions), "MaxTileBytes")]
     [InlineData(typeof(HonuaOgcFeaturesClientOptions), "MaxTileBytes")]
+    [InlineData(typeof(HonuaOgcFeaturesClientOptions), "MaxResponseBytes")]
+    [InlineData(typeof(HonuaWfsClientOptions), "MaxResponseBytes")]
     public void SizeLimitOfZero_IsRefused(Type client, string setting)
     {
         var failure = Record.Exception(() => new RestClientHost(
@@ -183,6 +200,7 @@ public sealed class ResponseSizeTests
             ["Honua:MaxEventLength"] = "2",
             ["Honua:MaxRawResultBytes"] = "3",
             ["Honua:MaxTileBytes"] = "4",
+            ["Honua:MaxResponseBytes"] = "5",
         }).Build().GetSection("Honua");
         List<long> limits = [];
 
@@ -190,9 +208,11 @@ public sealed class ResponseSizeTests
             .AddHonuaSpec(section, options => limits.AddRange([options.MaxArtifactBytes, options.MaxEventLength]))
             .AddHonuaProcesses(section, options => limits.Add(options.MaxRawResultBytes))
             .AddHonuaCog(section, options => limits.Add(options.MaxTileBytes))
-            .AddHonuaOgcTiles(section, options => limits.Add(options.MaxTileBytes));
+            .AddHonuaOgcTiles(section, options => limits.Add(options.MaxTileBytes))
+            .AddHonuaOgcFeatures(section, options => limits.Add(options.MaxResponseBytes))
+            .AddHonuaWfs(section, options => limits.Add(options.MaxResponseBytes));
 
-        Assert.Equal([1, 2, 3, 4, 4], limits);
+        Assert.Equal([1, 2, 3, 4, 4, 5, 5], limits);
     }
 
     [Fact]
@@ -236,8 +256,11 @@ public sealed class ResponseSizeTests
             case HonuaCogClientOptions cog:
                 cog.MaxTileBytes = limit;
                 break;
-            case HonuaOgcFeaturesClientOptions tiles:
-                tiles.MaxTileBytes = limit;
+            case HonuaOgcFeaturesClientOptions ogc:
+                (ogc.MaxTileBytes, ogc.MaxResponseBytes) = (limit, limit);
+                break;
+            case HonuaWfsClientOptions wfs:
+                wfs.MaxResponseBytes = limit;
                 break;
         }
     }

@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -10,6 +11,9 @@ namespace Honua.Sdk.OgcFeatures;
 /// </summary>
 public interface IHonuaOgcFeaturesClient
 {
+    /// <summary>Largest page of vector features that is read into memory, in bytes. The default is 64 MiB.</summary>
+    long MaxResponseBytes => BoundedHttpContentReader.DefaultMaxResponseBytes;
+
     /// <summary>
     /// Gets the OGC API landing page with service metadata and navigation links.
     /// </summary>

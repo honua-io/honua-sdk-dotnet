@@ -55,10 +55,10 @@ options.TotalTimeout = TimeSpan.FromMinutes(10); // and after 10 minutes in any 
 A client that reads a whole answer into memory limits its size. It fails with the
 `InvalidResponse` kind and the code `response_too_large`, in most clients at 64 MiB. Raise the limit of a download with
 `MaxArtifactBytes` and `MaxEventLength` (Spec), `MaxRawResultBytes` (Processes), or
-`MaxTileBytes` (OGC API Tiles, COG). Calls that return a stream have no size limit,
+`MaxTileBytes` (OGC API Tiles, COG), and of a page of features with `MaxResponseBytes`
+(FeatureServer, OGC API Features, WFS). Calls that return a stream have no size limit,
 because your code decides how much to read; only an Admin layer export stops, at its
-download limit. For a page of features over the limit,
-use one of them, such as `GetItemsRawAsync`, or ask for smaller pages.
+download limit.
 
 A spec apply stream that ends before its final event throws, because the apply
 may still be running on the server.

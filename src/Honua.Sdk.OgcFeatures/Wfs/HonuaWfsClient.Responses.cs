@@ -82,7 +82,7 @@ public sealed partial class HonuaWfsClient
         return bytesRead;
     }
 
-    private static async Task<Stream> BufferAndValidateExceptionReportAsync(
+    private async Task<Stream> BufferAndValidateExceptionReportAsync(
         HttpResponseMessage response,
         Stream stream,
         ReadOnlyMemory<byte> prefix,
@@ -97,10 +97,10 @@ public sealed partial class HonuaWfsClient
         return new MemoryStream(fullBuffer.ToArray(), writable: false);
     }
 
-    private static async Task<MemoryStream> BufferPageAsync(HttpResponseMessage response, Stream page, CancellationToken cancellationToken) =>
+    private async Task<MemoryStream> BufferPageAsync(HttpResponseMessage response, Stream page, CancellationToken cancellationToken) =>
         await BoundedHttpContentReader
-            .TryCopyToMemoryAsync(page, BoundedHttpContentReader.DefaultMaxResponseBytes, cancellationToken).ConfigureAwait(false)
-        ?? throw BoundedHttpContentReader.TooLarge(response, response.Content.Headers.ContentLength, BoundedHttpContentReader.DefaultMaxResponseBytes);
+            .TryCopyToMemoryAsync(page, _maxResponseBytes, cancellationToken).ConfigureAwait(false)
+        ?? throw BoundedHttpContentReader.TooLarge(response, response.Content.Headers.ContentLength, _maxResponseBytes);
 
     private static bool LooksLikeExceptionReport(ReadOnlySpan<byte> prefix)
     {
