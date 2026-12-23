@@ -171,6 +171,7 @@ public sealed record SourceDescriptor
     public FeatureSource ToFeatureSource()
         => new()
         {
+            Protocol = CanonicalProtocol,
             ServiceId = Locator.ServiceId,
             LayerId = Locator.LayerId,
             CollectionId = Locator.CollectionId,

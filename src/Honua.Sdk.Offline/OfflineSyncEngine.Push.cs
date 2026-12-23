@@ -13,13 +13,20 @@ namespace Honua.Sdk.Offline;
 
 public sealed partial class OfflineSyncEngine
 {
-    /// <summary>Sends every pending local edit to the provider, with at-least-once delivery unless idempotent edits are enabled, until none is left to send or the server stops accepting edits.</summary>
-    public async Task<OfflinePushResult> PushAsync(string packageId, CancellationToken cancellationToken = default)
+    /// <summary>Sends every pending local edit to the provider, with an idempotency key when the client supports one, until none is left to send or the server stops accepting edits.</summary>
+    public Task<OfflinePushResult> PushAsync(string packageId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
+        return PushAsync(packageId, new Dictionary<string, string>(), cancellationToken);
+    }
 
+    private async Task<OfflinePushResult> PushAsync(
+        string packageId,
+        Dictionary<string, string> sourceProtocols,
+        CancellationToken cancellationToken)
+    {
         LogPushStarted(_logger, packageId);
-        var run = new OfflinePushRun(_options.BatchSize);
+        var run = new OfflinePushRun(_options.BatchSize, sourceProtocols);
         try
         {
             bool mayHaveMore;
@@ -45,9 +52,12 @@ public sealed partial class OfflineSyncEngine
         var claimed = await _changeJournal.GetPendingAsync(packageId, claimSize, cancellationToken).ConfigureAwait(false);
         run.Claim(claimed);
         // Reading after the claim shows earlier edits that another run has claimed in the meantime.
-        run.StartBatch(await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false));
-        foreach (var edit in claimed)
+        var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
+        EnsureEditClients(unsent.Concat(claimed).Select(run.WithProtocol));
+        run.StartBatch(unsent);
+        foreach (var claimedEdit in claimed)
         {
+            var edit = run.WithServerIds(run.WithProtocol(claimedEdit));
             if (run.TryStart(edit))
             {
                 run.Record(edit, await ProcessPendingOperationAsync(run, edit, cancellationToken).ConfigureAwait(false));
@@ -55,6 +65,23 @@ public sealed partial class OfflineSyncEngine
         }
 
         return run.MayHaveMore(claimed, claimSize);
+    }
+
+    private void EnsureEditClients(IEnumerable<OfflineChangeJournalEntry> edits)
+    {
+        foreach (var source in edits.Select(edit => edit.Source).Distinct())
+        {
+            GetEditClient(source);
+        }
+    }
+
+    private IHonuaFeatureEditClient GetEditClient(FeatureSource source)
+    {
+        var client = _editClients.GetFor(source);
+        return client is IHonuaIdempotentFeatureEditClient || !_options.RequireIdempotentEdits
+            ? client
+            : throw new HonuaConfigurationException(
+                $"{nameof(OfflineSyncEngineOptions.RequireIdempotentEdits)} is set, but the edit client '{client.ProviderName}' does not support idempotency keys.");
     }
 
     private async Task<UploadApplicationResult> ProcessPendingOperationAsync(
@@ -118,7 +145,7 @@ public sealed partial class OfflineSyncEngine
         {
             await _changeJournal.MarkUploadedAsync(operation.OperationId, response, cancellationToken).ConfigureAwait(false);
             LogPushOperationSucceeded(_logger, operation.PackageId, operation.SourceId, operation.OperationId);
-            return UploadApplicationResult.Success;
+            return UploadApplicationResult.Success with { AddedFeature = response.AddResults is [var added, ..] ? added : null };
         }
 
         if (upload.Outcome == UploadEvaluationOutcome.RequiresReview)
@@ -156,18 +183,17 @@ public sealed partial class OfflineSyncEngine
             return UploadEvaluation.Fatal(requestResult.FailureReason);
         }
 
-        return await SendEditAsync(operation, requestResult.Request, cancellationToken).ConfigureAwait(false);
+        var upload = new EditUpload(operation, requestResult.Request, GetEditClient(operation.Source));
+        return await SendEditAsync(upload, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<UploadEvaluation> SendEditAsync(
-        OfflineChangeJournalEntry operation,
-        FeatureEditRequest request,
-        CancellationToken cancellationToken)
+    private async Task<UploadEvaluation> SendEditAsync(EditUpload upload, CancellationToken cancellationToken)
     {
+        var (operation, request, _) = upload;
         FeatureEditResponse response;
         try
         {
-            response = await ApplyProviderEditsAsync(operation, request, cancellationToken).ConfigureAwait(false);
+            response = await ApplyProviderEditsAsync(upload, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -179,7 +205,7 @@ public sealed partial class OfflineSyncEngine
         }
         catch (HonuaException ex) when (IsCommitUnknown(ex))
         {
-            return IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
+            return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
         catch (Exception ex) when (IsRetryableSyncException(ex))
         {
@@ -194,30 +220,28 @@ public sealed partial class OfflineSyncEngine
         {
             return request.Adds.Count == 0 && ex.ParamName is "request" or "feature"
                 ? UploadEvaluation.Fatal(ex.Message)
-                : IncompleteReceipt(request, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
+                : IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
         catch (NotSupportedException ex)
         {
             return request.ForceWrite ? UploadEvaluation.Conflict(ex.Message, null) : UploadEvaluation.Fatal(ex.Message);
         }
 
-        return EvaluateEditReceipt(request, response);
+        return EvaluateEditReceipt(upload, response);
     }
 
-    private Task<FeatureEditResponse> ApplyProviderEditsAsync(
-        OfflineChangeJournalEntry operation,
-        FeatureEditRequest request,
-        CancellationToken cancellationToken)
+    private static Task<FeatureEditResponse> ApplyProviderEditsAsync(EditUpload upload, CancellationToken cancellationToken)
     {
-        var writeKind = request.ForceWrite ? "forced" : "initial";
-        return _idempotentEditClient is null
-            ? _editClient.ApplyEditsAsync(request, cancellationToken)
-            : _idempotentEditClient.ApplyIdempotentEditsAsync(
-                request, BuildIdempotencyKey(operation, writeKind), cancellationToken);
+        var writeKind = upload.Request.ForceWrite ? "forced" : "initial";
+        return upload.Client is IHonuaIdempotentFeatureEditClient keyedClient
+            ? keyedClient.ApplyIdempotentEditsAsync(
+                upload.Request, BuildIdempotencyKey(upload.Operation, writeKind), cancellationToken)
+            : upload.Client.ApplyEditsAsync(upload.Request, cancellationToken);
     }
 
-    private UploadEvaluation EvaluateEditReceipt(FeatureEditRequest request, FeatureEditResponse response)
+    private static UploadEvaluation EvaluateEditReceipt(EditUpload upload, FeatureEditResponse response)
     {
+        var request = upload.Request;
         var error = FindFirstError(response);
         if (response.Succeeded && error is null && ReceiptsMatch(request, response))
         {
@@ -227,7 +251,7 @@ public sealed partial class OfflineSyncEngine
         if (response.Succeeded || HasUnknownCommit(response) ||
             (request.Adds.Count > 0 && response.AddResults.Any(result => result.Succeeded)))
         {
-            return IncompleteReceipt(request, error);
+            return IncompleteReceipt(upload, error);
         }
 
         var reason = error?.Message ?? "provider rejected edit batch";
@@ -244,10 +268,10 @@ public sealed partial class OfflineSyncEngine
         return UploadEvaluation.Fatal(reason, error);
     }
 
-    private UploadEvaluation IncompleteReceipt(FeatureEditRequest request, FeatureEditError? error)
+    private static UploadEvaluation IncompleteReceipt(EditUpload upload, FeatureEditError? error)
     {
         const string reason = "provider did not return a complete edit receipt";
-        return _idempotentEditClient is null && request.Adds.Count > 0
+        return upload.Client is not IHonuaIdempotentFeatureEditClient && upload.Request.Adds.Count > 0
             ? UploadEvaluation.RequiresReview($"{reason}. Reconcile the add before retrying.", error)
             : UploadEvaluation.Retryable(reason, error);
     }
@@ -332,4 +356,9 @@ public sealed partial class OfflineSyncEngine
             await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
         }
     }
+
+    private sealed record EditUpload(
+        OfflineChangeJournalEntry Operation,
+        FeatureEditRequest Request,
+        IHonuaFeatureEditClient Client);
 }

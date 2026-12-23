@@ -126,7 +126,7 @@ public sealed partial class OfflineSyncEngineTests
         journal.AfterHold = cancellation.Cancel;
         var server = new RecordingFeatureServer();
         server.FailOnce("op-a", new HttpRequestException("connection dropped"));
-        var engine = new OfflineSyncEngine(new FakeQueryClient(), server, new FakeOfflineStore(), journal, new FakeOfflineStore());
+        var engine = CreateEngine(new FakeQueryClient(), server, new FakeOfflineStore(), journal);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PushAsync(PackageId, cancellation.Token));
 
@@ -165,8 +165,12 @@ public sealed partial class OfflineSyncEngineTests
             UpdateName("op-a", 42, "first") with { Feature = updated, Source = later.Source },
             later,
         ]);
-        var server = new FakeEditClient { ApplyError = new HttpRequestException("connection dropped") };
-        var engine = new OfflineSyncEngine(new FakeQueryClient(), server, new FakeOfflineStore(), journal, new FakeOfflineStore());
+        var server = new FakeEditClient
+        {
+            ProviderName = FeatureProtocolIds.Wfs,
+            ApplyError = new HttpRequestException("connection dropped"),
+        };
+        var engine = CreateEngine(new FakeQueryClient(), server, new FakeOfflineStore(), journal);
 
         var result = await engine.PushAsync(PackageId);
 
@@ -178,13 +182,9 @@ public sealed partial class OfflineSyncEngineTests
 
     private static Task<OfflinePushResult> PushAsync(
         IHonuaFeatureEditClient server, IOfflineChangeJournal journal, int batchSize = 50)
-        => new OfflineSyncEngine(
-            new FakeQueryClient(),
-            server,
-            new FakeOfflineStore(),
-            journal,
-            new FakeOfflineStore(),
-            new OfflineSyncEngineOptions { BatchSize = batchSize }).PushAsync(PackageId);
+        => CreateEngine(
+            new FakeQueryClient(), server, new FakeOfflineStore(), journal,
+            options: new OfflineSyncEngineOptions { BatchSize = batchSize }).PushAsync(PackageId);
 
     private static OfflineChangeJournalEntry UpdateName(string operationId, long objectId, string name)
         => CreateOperation(OfflineEditOperationKind.Update) with
@@ -206,7 +206,7 @@ public sealed partial class OfflineSyncEngineTests
         private readonly Dictionary<string, Exception> _failOnce = [];
         private readonly Dictionary<string, FeatureEditError> _rejections = [];
 
-        public string ProviderName => "recording";
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
         public FeatureEditCapabilities EditCapabilities { get; } = new() { SupportsUpdates = true };
 

@@ -7,14 +7,13 @@ using System.Xml;
 using System.Xml.Linq;
 using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.Coverages.Wcs.Models;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Internal.Ogc;
 
 namespace Honua.Sdk.Coverages.Wcs.Parsing;
 
 internal static class WcsXmlParser
 {
-    private const string Crs84Uri = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
-
     public static WcsExceptionReport? TryParseExceptionReport(string? body)
     {
         if (OwsExceptionReportParser.TryParse(body) is { } ows)
@@ -133,7 +132,7 @@ internal static class WcsXmlParser
             Title = FindChildValue(element, "Title"),
             Abstract = FindChildValue(element, "Abstract"),
             CoverageSubtype = FindChildValue(element, "CoverageSubtype"),
-            Wgs84BoundingBox = wgs84Box is null ? null : wgs84Box with { Crs = Crs84Uri },
+            Wgs84BoundingBox = wgs84Box is null ? null : wgs84Box with { Crs = CrsName.Crs84Uri },
         };
     }
 

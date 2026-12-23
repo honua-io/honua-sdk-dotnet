@@ -6,7 +6,8 @@ core feature interfaces (`IHonuaFeatureQueryClient`, `IHonuaFeatureEditClient`,
 `IHonuaSource`, `SourceDescriptor`), the unified `IHonuaFeatureGateway` /
 `HonuaFeatureGateway` that route attachments and temporal / grouped-statistics
 queries to a capable provider (so a geoprocessing tool reaching media or
-time-aware queries over gRPC never hits `NotSupportedException`),
+time-aware queries over gRPC never hits `NotSupportedException`) unless
+`FeatureSource.Protocol` names one protocol,
 feature query/edit request and result
 models, feature stream-event processors, the provider-neutral routing client
 (`IHonuaRoutingClient`) and routing models, scene client and scene-package

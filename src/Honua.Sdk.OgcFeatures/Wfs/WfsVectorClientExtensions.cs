@@ -23,6 +23,8 @@ public static class WfsVectorClientExtensions
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
-        return client.GetFeaturesAsync(request, new VectorPayloadFeatureSetHandler(format), cancellationToken);
+        ArgumentNullException.ThrowIfNull(request);
+        return client.GetFeaturesAsync(
+            request, new VectorPayloadFeatureSetHandler(format) { StartIndex = request.StartIndex }, cancellationToken);
     }
 }

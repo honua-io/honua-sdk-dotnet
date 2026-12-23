@@ -169,7 +169,7 @@ public sealed class VectorPayloadReaderTests
                   <honua:rating>5</honua:rating>
                   <honua:shape>
                     <gml:Point srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
-                      <gml:pos>-157.819 21.267</gml:pos>
+                      <gml:pos>21.267 -157.819</gml:pos>
                     </gml:Point>
                   </honua:shape>
                 </honua:park>
@@ -216,7 +216,7 @@ public sealed class VectorPayloadReaderTests
                   <honua:area>12.5</honua:area>
                   <honua:shape>
                     <gml:Point srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
-                      <gml:pos>-157.819 21.267</gml:pos>
+                      <gml:pos>21.267 -157.819</gml:pos>
                     </gml:Point>
                   </honua:shape>
                 </honua:place>

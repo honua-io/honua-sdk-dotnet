@@ -47,9 +47,6 @@ public sealed record OfflineSyncState
     /// <summary>Time when the last sync run completed successfully.</summary>
     public DateTimeOffset? LastSucceededAtUtc { get; init; }
 
-    /// <summary>Last provider sync token stored for this package or source.</summary>
-    public string? LastSyncToken { get; init; }
-
     /// <summary>Number of local changes still pending when the state was captured.</summary>
     public int PendingChangeCount { get; init; }
 
@@ -67,14 +64,6 @@ public sealed record OfflineSyncCheckpoint
 
     /// <summary>Source identifier inside the package.</summary>
     public required string SourceId { get; init; }
-
-    /// <summary>
-    /// Provider sync token associated with the checkpoint. Reserved for providers
-    /// that supply a server high-water mark; <c>OfflineSyncEngine</c>
-    /// performs a full-refresh pull and leaves this <c>null</c> (it does not record
-    /// an advancing token).
-    /// </summary>
-    public string? SyncToken { get; init; }
 
     /// <summary>Time when the checkpoint was recorded.</summary>
     public DateTimeOffset RecordedAtUtc { get; init; } = DateTimeOffset.UtcNow;

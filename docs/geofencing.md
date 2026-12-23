@@ -67,8 +67,8 @@ emits `Departed`. The first observation of a track emits `Entered` (when
 the initial status is `Inside`) or `Approached` (when it is `Proximity`),
 and `None` otherwise.
 
-Buffer and proximity distances are planar. If a geofence uses EPSG:4326
-coordinates, supply
+Buffer and proximity distances are planar. If a geofence uses a geographic
+CRS such as EPSG:4326 or EPSG:4269, supply
 `PlanarGeometryAnalysisOptions.AnalysisSpatialReference` before using
 distance-based evaluation. This mirrors the planar-analysis policy: the
 SDK will not silently treat degrees as metres.
@@ -236,11 +236,9 @@ selector function instead.
   `"Value must be finite."`). Validate user input before passing it in.
 - An empty boundary geometry throws `ArgumentException`:
   `"Geometry must not be empty."`
-- Using EPSG:4326 fences with a `BufferDistance` or `ProximityDistance`
-  but no `AnalysisSpatialReference` throws the same planar-policy error
-  the analyzer raises: `"Planar measurements on EPSG:4326 coordinates are
-  disabled by default; supply AnalysisSpatialReference for projection or
-  set AllowGeographicMeasurements."`
+- Using fences in a geographic CRS with a `BufferDistance` or
+  `ProximityDistance` but no `AnalysisSpatialReference` throws the same
+  error as the analyzer. See [Geometry analysis](geometry-analysis.md#planar-analysis).
 - Sharing a single `HonuaGeofenceEvaluationState` across unrelated
   position streams produces incorrect transitions because the state is
   keyed on `(GeofenceId, TrackId)` only. Give each track a distinct

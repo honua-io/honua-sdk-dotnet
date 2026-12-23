@@ -65,13 +65,7 @@ public interface IHonuaFeatureServerClient
     /// </summary>
     Task<FeatureServerExtent> QueryExtentAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Executes a feature query with automatic paging via <see cref="IAsyncEnumerable{T}"/>.
-    /// Advances <c>ResultOffset</c> automatically and stops when the server indicates no more records.
-    /// A source that ignores or repeats <c>resultOffset</c> is detected before any duplicate record is
-    /// yielded and fails with <see cref="InvalidOperationException"/>; use
-    /// <see cref="QueryAllFeaturesByObjectIdBatchesAsync"/> for such sources.
-    /// </summary>
+    /// <summary>Streams every query page, or throws <see cref="InvalidOperationException"/> when a source repeats records or returns an empty page before the end.</summary>
     IAsyncEnumerable<FeatureServerQueryResponse> QueryPagesAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
     /// <summary>

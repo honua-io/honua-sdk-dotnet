@@ -130,7 +130,7 @@ public sealed class GetFeaturesTests
             Assert.Contains("COUNT=10", query);
             Assert.Contains("STARTINDEX=20", query);
             Assert.Contains("SORTBY=name%20ASC", query);
-            Assert.Contains("SRSNAME=EPSG%3A3857", query);
+            Assert.Contains("SRSNAME=http%3A%2F%2Fwww.opengis.net%2Fdef%2Fcrs%2FEPSG%2F0%2F3857", query);
             Assert.Contains("PROPERTYNAME=name%2Cgeometry", query);
             return Task.FromResult(TestHelpers.CreateGeoJsonResponse(
                 """{ "type": "FeatureCollection", "numberMatched": 0, "numberReturned": 0, "features": [] }"""));
@@ -179,7 +179,7 @@ public sealed class GetFeaturesTests
         Assert.Contains("FILTER=", capturedQuery);
         Assert.Contains("RESOURCEID=parcels.1", capturedQuery);
         Assert.Contains("PROPERTYNAME=parcel_id%2Cowner", capturedQuery);
-        Assert.Contains("SRSNAME=EPSG%3A3857", capturedQuery);
+        Assert.Contains("SRSNAME=http%3A%2F%2Fwww.opengis.net%2Fdef%2Fcrs%2FEPSG%2F0%2F3857", capturedQuery);
         Assert.Contains("BBOX=", capturedQuery);
         Assert.Equal("wfs", result.ProviderName);
         Assert.Equal(2, result.Features.Count);
@@ -257,7 +257,8 @@ public sealed class GetFeaturesTests
         var client = TestHelpers.CreateClient(req =>
         {
             capturedQuery = req.RequestUri!.Query;
-            return Task.FromResult(TestHelpers.CreateGeoJsonResponse(TwoFeatureResponse));
+            return Task.FromResult(TestHelpers.CreateGeoJsonResponse(
+                TwoFeatureResponse.Replace("\"numberMatched\": 42", "\"numberMatched\": 2", StringComparison.Ordinal)));
         });
         var source = new HonuaSource(
             new SourceDescriptor

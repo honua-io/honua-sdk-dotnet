@@ -7,6 +7,7 @@ using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Coverages.Internal;
 using Honua.Sdk.Coverages.Wcs.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Coverages.Wcs;
 
@@ -38,7 +39,7 @@ public sealed partial class HonuaWcsClient
                     MaxX = box.MaxX,
                     MaxY = box.MaxY,
                     Crs = box.Crs,
-                }
+                }.FromOgcOrder()
                 : null,
             CellSizeX = cellSizeX,
             CellSizeY = cellSizeY,
@@ -78,14 +79,15 @@ public sealed partial class HonuaWcsClient
         }
 
         var (serviceId, coverageId) = ResolveSourceIdentifiers(request.Source);
+        var box = request.Extent.ToOgcOrder();
         var wcsRequest = new WcsGetCoverageRequest
         {
             ServiceId = serviceId,
             CoverageId = coverageId,
             Format = MapFormat(request.Format),
-            Bbox = [request.Extent.MinX, request.Extent.MinY, request.Extent.MaxX, request.Extent.MaxY],
-            BboxCrs = request.Extent.Crs,
-            OutputCrs = request.OutputSpatialReference,
+            Bbox = box.Coordinates,
+            BboxCrs = box.Crs,
+            OutputCrs = CrsRequestText.ToRasterOgcUri(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,
             RangeSubset = request.BandIndexes is { Count: > 0 }

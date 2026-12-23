@@ -66,7 +66,7 @@ public static class HonuaPlanarGeometryAnalyzer
         double distance,
         PlanarGeometryAnalysisOptions? options = null)
     {
-        EnsureFinite(distance, nameof(distance));
+        AnalysisProjection.EnsureFinite(distance, nameof(distance));
         var prepared = PrepareUnary(geometry, options, requirePlanarMeasurement: true);
         return prepared.Buffer(distance);
     }
@@ -79,7 +79,7 @@ public static class HonuaPlanarGeometryAnalyzer
         double distanceTolerance,
         PlanarGeometryAnalysisOptions? options = null)
     {
-        EnsureFinite(distanceTolerance, nameof(distanceTolerance));
+        AnalysisProjection.EnsureFinite(distanceTolerance, nameof(distanceTolerance));
         ArgumentOutOfRangeException.ThrowIfNegative(distanceTolerance);
         var prepared = PrepareUnary(geometry, options, requirePlanarMeasurement: true);
         return TopologyPreservingSimplifier.Simplify(prepared, distanceTolerance);
@@ -184,8 +184,8 @@ public static class HonuaPlanarGeometryAnalyzer
         PlanarGeometryAnalysisOptions? options = null)
     {
         var (preparedFirst, preparedSecond) = PrepareBinary(first, second, options, requirePlanarMeasurement: true);
-        EnsureNotEmpty(preparedFirst, nameof(first));
-        EnsureNotEmpty(preparedSecond, nameof(second));
+        AnalysisProjection.EnsureNotEmpty(preparedFirst, nameof(first));
+        AnalysisProjection.EnsureNotEmpty(preparedSecond, nameof(second));
 
         var coordinates = DistanceOp.NearestPoints(preparedFirst, preparedSecond);
         var firstPoint = preparedFirst.Factory.CreatePoint(coordinates[0].Copy());
@@ -208,8 +208,8 @@ public static class HonuaPlanarGeometryAnalyzer
         PlanarGeometryAnalysisOptions? options = null)
     {
         var (preparedGeometry, preparedTarget) = PrepareBinary(geometry, target, options, requirePlanarMeasurement: true);
-        EnsureNotEmpty(preparedGeometry, nameof(geometry));
-        EnsureNotEmpty(preparedTarget, nameof(target));
+        AnalysisProjection.EnsureNotEmpty(preparedGeometry, nameof(geometry));
+        AnalysisProjection.EnsureNotEmpty(preparedTarget, nameof(target));
 
         var coordinates = preparedGeometry.Coordinates;
         if (coordinates.Length == 0)
@@ -247,8 +247,12 @@ public static class HonuaPlanarGeometryAnalyzer
         bool requirePlanarMeasurement)
     {
         ArgumentNullException.ThrowIfNull(geometry);
-        var prepared = ProjectForAnalysis(geometry, options);
-        EnsureMeasurementCoordinatePolicy(prepared, options, requirePlanarMeasurement);
+        var prepared = AnalysisProjection.Project(geometry, options);
+        if (requirePlanarMeasurement)
+        {
+            AnalysisProjection.EnsurePlanarMeasurementAllowed(prepared, options);
+        }
+
         return prepared;
     }
 
@@ -260,125 +264,10 @@ public static class HonuaPlanarGeometryAnalyzer
     {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
-        EnsureCompatibleKnownSrids(first, second, options);
+        AnalysisProjection.EnsureCompatibleKnownSrids(first, second, options);
 
-        var preparedFirst = ProjectForAnalysis(first, options);
-        var preparedSecond = ProjectForAnalysis(second, options);
-        EnsureMeasurementCoordinatePolicy(preparedFirst, options, requirePlanarMeasurement);
-        EnsureMeasurementCoordinatePolicy(preparedSecond, options, requirePlanarMeasurement);
-        return (preparedFirst, preparedSecond);
-    }
-
-    private static NtsGeometry ProjectForAnalysis(
-        NtsGeometry geometry,
-        PlanarGeometryAnalysisOptions? options)
-    {
-        if (options?.AnalysisSpatialReference is not { } target)
-        {
-            return geometry;
-        }
-
-        var source = ResolveSourceSpatialReference(geometry, options)
-            ?? throw new InvalidOperationException(
-                "SourceSpatialReference or geometry SRID is required when AnalysisSpatialReference is supplied.");
-
-        if (AreEquivalent(source, target))
-        {
-            return geometry;
-        }
-
-        var transformer = options.CoordinateTransformer ?? new HonuaCoordinateTransformer();
-        return transformer.Transform(geometry, source, target);
-    }
-
-    private static void EnsureCompatibleKnownSrids(
-        NtsGeometry first,
-        NtsGeometry second,
-        PlanarGeometryAnalysisOptions? options)
-    {
-        if (options?.AnalysisSpatialReference is not null ||
-            first.SRID <= 0 ||
-            second.SRID <= 0 ||
-            first.SRID == second.SRID)
-        {
-            return;
-        }
-
-        throw new InvalidOperationException(
-            $"Geometry SRIDs differ ({first.SRID} and {second.SRID}); supply an analysis spatial reference.");
-    }
-
-    private static void EnsureMeasurementCoordinatePolicy(
-        NtsGeometry geometry,
-        PlanarGeometryAnalysisOptions? options,
-        bool requirePlanarMeasurement)
-    {
-        if (!requirePlanarMeasurement ||
-            options?.AnalysisSpatialReference is not null ||
-            options?.AllowGeographicMeasurements == true)
-        {
-            return;
-        }
-
-        var source = ResolveSourceSpatialReference(geometry, options);
-        if (source?.Wkid == 4326)
-        {
-            throw new InvalidOperationException(
-                "Planar measurements on EPSG:4326 coordinates are disabled by default; supply AnalysisSpatialReference for projection or set AllowGeographicMeasurements.");
-        }
-    }
-
-    private static HonuaSpatialReference? ResolveSourceSpatialReference(
-        NtsGeometry geometry,
-        PlanarGeometryAnalysisOptions? options)
-    {
-        if (options?.SourceSpatialReference is { } source)
-        {
-            return source;
-        }
-
-        return geometry.SRID > 0 ? HonuaSpatialReference.FromWkid(geometry.SRID) : null;
-    }
-
-    private static bool AreEquivalent(
-        HonuaSpatialReference first,
-        HonuaSpatialReference second)
-    {
-        if (first.Wkid is int firstWkid && second.Wkid is int secondWkid)
-        {
-            return firstWkid == secondWkid;
-        }
-
-        if (!string.IsNullOrWhiteSpace(first.Authority) &&
-            !string.IsNullOrWhiteSpace(second.Authority) &&
-            first.Code is int firstCode &&
-            second.Code is int secondCode)
-        {
-            return firstCode == secondCode &&
-                first.Authority.Equals(second.Authority, StringComparison.OrdinalIgnoreCase);
-        }
-
-        if (!string.IsNullOrWhiteSpace(first.Wkt) || !string.IsNullOrWhiteSpace(second.Wkt))
-        {
-            return string.Equals(first.Wkt, second.Wkt, StringComparison.Ordinal);
-        }
-
-        return first.Identifier.Equals(second.Identifier, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static void EnsureNotEmpty(NtsGeometry geometry, string parameterName)
-    {
-        if (geometry.IsEmpty)
-        {
-            throw new ArgumentException("Geometry must not be empty.", parameterName);
-        }
-    }
-
-    private static void EnsureFinite(double value, string parameterName)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value))
-        {
-            throw new ArgumentOutOfRangeException(parameterName, value, "Value must be finite.");
-        }
+        return (
+            PrepareUnary(first, options, requirePlanarMeasurement),
+            PrepareUnary(second, options, requirePlanarMeasurement));
     }
 }

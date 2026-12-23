@@ -31,6 +31,25 @@ public sealed class WfsTransactionTests
         </wfs:TransactionResponse>
         """;
 
+    [Theory]
+    [InlineData("EPSG:4326")]
+    [InlineData("urn:ogc:def:crs:EPSG::4326")]
+    public async Task TransactionAsync_NamesTheLongitudeFirstOrderOfItsGeoJsonCoordinates(string srsName)
+    {
+        string? body = null;
+        var client = TestHelpers.CreateClient(async req =>
+        {
+            body = await req.Content!.ReadAsStringAsync();
+            return TestHelpers.CreateXmlResponse(SuccessResponseXml);
+        });
+
+        await client.TransactionAsync(new WfsTransactionRequest { SrsName = srsName, Operations = CreateMixedTransactionOperations() });
+
+        var point = XDocument.Parse(body!).Descendants().First(element => element.Name.LocalName == "Point");
+        Assert.Equal("http://www.opengis.net/def/crs/OGC/1.3/CRS84", point.Attribute("srsName")?.Value);
+        Assert.Equal("-122.4 37.8", point.Value);
+    }
+
     [Fact]
     public async Task TransactionAsync_BuildsValidWfs20XmlForInsertUpdateDeleteAndParsesSummary()
     {

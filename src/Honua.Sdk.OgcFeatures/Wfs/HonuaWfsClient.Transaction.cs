@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
@@ -15,7 +16,6 @@ namespace Honua.Sdk.OgcFeatures.Wfs;
 public sealed partial class HonuaWfsClient
 {
     private const long MaxTransactionResponseBytes = 16L * 1024 * 1024;
-    private const string DefaultGeoJsonCrs = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
 
     /// <summary>Executes a typed WFS-T 2.0 transaction containing Insert, Update, and Delete operations.</summary>
     public Task<WfsTransactionResponse> TransactionAsync(
@@ -107,7 +107,7 @@ public sealed partial class HonuaWfsClient
         {
             return new WfsTransactionRequest
             {
-                SrsName = DefaultGeoJsonCrs,
+                SrsName = CrsName.Crs84Uri,
                 Operations = plan.Operations,
                 RollbackOnFailure = plan.RollbackOnFailure,
             };
@@ -118,7 +118,7 @@ public sealed partial class HonuaWfsClient
 
         var baseRequest = new WfsTransactionRequest
         {
-            SrsName = DefaultGeoJsonCrs,
+            SrsName = CrsName.Crs84Uri,
             Operations = operations,
             RollbackOnFailure = plan.RollbackOnFailure,
         };

@@ -94,37 +94,15 @@ internal static class GeoParquetMetadataParser
         if (crsObj.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.Object)
         {
             var authority = ReadJsonString(idEl, "authority");
-            if (idEl.TryGetProperty("code", out var codeEl))
+            if (idEl.TryGetProperty("code", out var codeEl) &&
+                codeEl.ValueKind is JsonValueKind.Number or JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(codeEl.ToString()))
             {
-                return ResolveAuthorityCode(authority, codeEl);
+                return AuthorityCrs.Resolve(authority, codeEl.ToString());
             }
         }
 
         return (ReadJsonString(crsObj, "name"), null);
-    }
-
-    private static (string? Crs, int? Srid) ResolveAuthorityCode(string? authority, JsonElement codeEl)
-    {
-        if (codeEl.ValueKind == JsonValueKind.Number && codeEl.TryGetInt32(out var code))
-        {
-            var label = string.IsNullOrWhiteSpace(authority) ? $"EPSG:{code}" : $"{authority}:{code}";
-            var srid = string.IsNullOrWhiteSpace(authority) || string.Equals(authority, "EPSG", StringComparison.OrdinalIgnoreCase)
-                ? code
-                : (int?)null;
-            return (label, srid);
-        }
-
-        if (codeEl.ValueKind == JsonValueKind.String && codeEl.GetString() is { } codeText)
-        {
-            var label = string.IsNullOrWhiteSpace(authority) ? codeText : $"{authority}:{codeText}";
-            var srid = string.Equals(authority, "OGC", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(codeText, "CRS84", StringComparison.OrdinalIgnoreCase)
-                    ? 4326
-                    : (int?)null;
-            return (label, srid);
-        }
-
-        return (null, null);
     }
 
     private static string? ReadJsonString(JsonElement element, string name)

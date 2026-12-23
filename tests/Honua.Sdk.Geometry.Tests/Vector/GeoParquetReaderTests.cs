@@ -46,6 +46,22 @@ public sealed class GeoParquetReaderTests
         }
     }
 
+    [Theory]
+    [InlineData("\"code\":\"CRS84\"", "CRS84")]
+    [InlineData("\"code\":\"4326\"", "EPSG:4326")]
+    [InlineData("\"code\":\"\"", null)]
+    public async Task GeoParquet_CrsIdentifierWithoutAuthority_IsReadByItsCode(string identifier, string? expected)
+    {
+        const string original = "\"authority\":\"EPSG\",\"code\":4326";
+        var file = Encoding.Latin1.GetString(BuildSyntheticGeoParquet(codec: 0));
+        Assert.Contains(original, file);
+
+        using var stream = new MemoryStream(Encoding.Latin1.GetBytes(file.Replace(original, identifier.PadRight(original.Length))));
+        var metadata = await GeoParquetVectorPayloadReader.ReadMetadataAsync(stream);
+
+        Assert.Equal(expected, metadata.Geo!.Columns["geometry"].Crs);
+    }
+
     [Fact]
     public async Task GeoParquet_UnsupportedCodecReportsActionableNotSupportedWhileMetadataSucceeds()
     {

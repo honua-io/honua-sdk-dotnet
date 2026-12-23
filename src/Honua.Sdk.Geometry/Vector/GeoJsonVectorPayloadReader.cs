@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Geometry.Vector.Internal;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
@@ -41,17 +42,17 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         }
 
         var type = TryGetString(root, "type");
-        var (crs, factory) = ResolveCoordinateFrame(root, options?.GeometryFactory);
+        var frame = ResolveCoordinateFrame(root, options);
 
         if (string.Equals(type, "Feature", StringComparison.OrdinalIgnoreCase))
         {
-            var feature = ReadFeature(root, factory);
+            var feature = ReadFeature(root, frame);
             return new VectorPayloadFeatureSet
             {
                 Format = Format,
                 Features = [feature],
                 NumberReturned = 1,
-                Crs = crs
+                Crs = frame.Crs
             };
         }
 
@@ -64,7 +65,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             featuresElement.ValueKind == JsonValueKind.Array
                 ? featuresElement.EnumerateArray()
                     .Where(featureElement => featureElement.ValueKind == JsonValueKind.Object)
-                    .Select(featureElement => ReadFeature(featureElement, factory))
+                    .Select(featureElement => ReadFeature(featureElement, frame))
                     .ToList()
                 : [];
         var links = ReadLinks(root).ToList();
@@ -76,21 +77,26 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             NumberMatched = TryGetInt64(root, "numberMatched"),
             NumberReturned = TryGetInt32(root, "numberReturned") ?? features.Count,
             HasMoreResults = links.Any(link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase)),
-            Extent = ReadBbox(root),
-            Crs = crs,
+            Extent = ReadBbox(root, frame),
+            Crs = frame.Crs,
             Links = links
         };
     }
 
-    private static VectorPayloadFeature ReadFeature(JsonElement featureElement, GeometryFactory? factory)
+    private static VectorPayloadFeature ReadFeature(JsonElement featureElement, CoordinateFrame frame)
     {
         var geometryJson = featureElement.TryGetProperty("geometry", out var geometryElement) &&
             geometryElement.ValueKind is JsonValueKind.Object
                 ? geometryElement.Clone()
                 : (JsonElement?)null;
         var geometry = geometryJson.HasValue
-            ? GeoJsonGeometryConverter.ReadGeometry(geometryJson.Value, factory)
+            ? GeoJsonGeometryConverter.ReadGeometry(geometryJson.Value, frame.Factory)
             : null;
+        if (geometry is not null && frame.IsLatitudeFirst)
+        {
+            geometry.Apply(SwapXyCoordinateFilter.Instance);
+            geometryJson = GeoJsonGeometryConverter.WriteGeometry(geometry);
+        }
 
         return new VectorPayloadFeature
         {
@@ -147,7 +153,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         }
     }
 
-    private static Envelope? ReadBbox(JsonElement root)
+    private static Envelope? ReadBbox(JsonElement root, CoordinateFrame frame)
     {
         if (!root.TryGetProperty("bbox", out var bboxElement) ||
             bboxElement.ValueKind != JsonValueKind.Array)
@@ -166,40 +172,63 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         // elevation values at indices 2,5 are ignored. Other lengths are rejected.
         // Envelope(double x1, double x2, double y1, double y2) takes
         // (west, east, south, north).
-        return coordinates.Length switch
+        var extent = coordinates.Length switch
         {
             4 => new Envelope(coordinates[0], coordinates[2], coordinates[1], coordinates[3]),
             6 => new Envelope(coordinates[0], coordinates[3], coordinates[1], coordinates[4]),
             _ => null,
         };
+        return extent is not null && frame.IsLatitudeFirst
+            ? new Envelope(extent.MinY, extent.MaxY, extent.MinX, extent.MaxX)
+            : extent;
     }
 
-    private static (string? Crs, GeometryFactory? Factory) ResolveCoordinateFrame(
-        JsonElement root, GeometryFactory? factory)
+    private static CoordinateFrame ResolveCoordinateFrame(JsonElement root, VectorPayloadReadOptions? options)
     {
-        var crs = ReadCrs(root);
+        var crsText = string.IsNullOrWhiteSpace(options?.CoordinateCrs) ? null : options.CoordinateCrs;
+        var coordinateCrs = crsText is null ? null : CrsName.Parse(crsText);
+        var frame = ReadDeclaredFrame(root, options?.GeometryFactory)
+            ?? new CoordinateFrame(
+                crsText, WithSrid(options?.GeometryFactory, coordinateCrs?.Reference.EpsgOrEsriCode));
+
+        // Many GeoJSON files name EPSG:4326 as a URN in their crs member but still put longitude first,
+        // so only the CRS that the server reports for the coordinates changes the order.
+        return frame with { IsLatitudeFirst = coordinateCrs?.IsLatitudeFirst == true };
+    }
+
+    private static CoordinateFrame? ReadDeclaredFrame(JsonElement root, GeometryFactory? factory)
+    {
+        var name = ReadCrs(root);
         if (root.TryGetProperty("honua:spatialReference", out var reference) &&
             reference.ValueKind == JsonValueKind.Object)
         {
-            var versioned = TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1";
-            var referenceCrs = versioned ? ReadArtifactCrs(reference)
-                : crs is null ? GeoServicesJsonVectorPayloadReader.ReadSpatialReferenceIdentifier(reference) : null;
-            if (versioned || !string.IsNullOrWhiteSpace(referenceCrs))
+            var isArtifact = TryGetString(reference, "schemaVersion") == "honua.feature-crs/v1";
+            var spatialReference = isArtifact ? ReadArtifactReference(reference)
+                : name is null ? GeoServicesSpatialReference.Read(reference)
+                : null;
+            if (isArtifact || spatialReference is not null)
             {
-                crs = referenceCrs;
-                GeoServicesJsonVectorPayloadReader.TryReadSrid(crs, out var srid);
-                factory = factory?.WithSRID(srid) ?? NtsGeometryServices.Instance.CreateGeometryFactory(srid);
+                return new CoordinateFrame(
+                    spatialReference?.CrsText, WithSrid(factory, spatialReference?.EpsgOrEsriCode ?? 0));
             }
         }
-        return (crs, factory);
+
+        return name is null
+            ? null
+            : new CoordinateFrame(name, WithSrid(factory, HonuaSpatialReference.Parse(name).EpsgOrEsriCode));
     }
 
-    private static string? ReadArtifactCrs(JsonElement reference)
+    private static GeometryFactory? WithSrid(GeometryFactory? factory, int? srid)
+        => srid is not { } value
+            ? factory
+            : factory?.WithSRID(value) ?? NtsGeometryServices.Instance.CreateGeometryFactory(value);
+
+    private static HonuaSpatialReference? ReadArtifactReference(JsonElement reference)
         => TryGetString(reference, "state") == "known" &&
            reference.TryGetProperty("srid", out var value) &&
            value.ValueKind == JsonValueKind.Number &&
            value.TryGetInt32(out var srid) && srid > 0
-            ? GeoServicesJsonVectorPayloadReader.FormatWkidAuthority(srid)
+            ? HonuaSpatialReference.FromWkid(srid)
             : null;
 
     private static string? ReadCrs(JsonElement root)
@@ -252,4 +281,6 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             _ => null
         };
     }
+
+    private sealed record CoordinateFrame(string? Crs, GeometryFactory? Factory, bool IsLatitudeFirst = false);
 }

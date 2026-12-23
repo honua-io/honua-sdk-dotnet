@@ -285,7 +285,12 @@ public sealed class HonuaGeofenceEvaluator
 
         foreach (var geofence in geofences)
         {
-            EnsureCompatibleKnownSrids(geofence.ActiveGeometry, point, options);
+            AnalysisProjection.EnsureCompatibleKnownSrids(geofence.ActiveGeometry, point, options);
+
+            if (RequiresPlanarMeasurement(geofence.Definition))
+            {
+                AnalysisProjection.EnsurePlanarMeasurementAllowed(point, options);
+            }
 
             var inside = geofence.PreparedGeometry.Covers(point);
             var distance = inside ? 0 : geofence.ActiveGeometry.Distance(point);
@@ -419,27 +424,26 @@ public sealed class HonuaGeofenceEvaluator
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentException.ThrowIfNullOrWhiteSpace(definition.GeofenceId);
         ArgumentNullException.ThrowIfNull(definition.Geometry);
-        EnsureNotEmpty(definition.Geometry, nameof(definition.Geometry));
-        EnsureFinite(definition.BufferDistance, nameof(definition.BufferDistance));
+        AnalysisProjection.EnsureNotEmpty(definition.Geometry, nameof(definition.Geometry));
+        AnalysisProjection.EnsureFinite(definition.BufferDistance, nameof(definition.BufferDistance));
         ArgumentOutOfRangeException.ThrowIfNegative(definition.BufferDistance);
 
         if (definition.ProximityDistance is { } proximityDistance)
         {
-            EnsureFinite(proximityDistance, nameof(definition.ProximityDistance));
+            AnalysisProjection.EnsureFinite(proximityDistance, nameof(definition.ProximityDistance));
             ArgumentOutOfRangeException.ThrowIfNegative(proximityDistance);
         }
 
-        var requiresPlanarMeasurement = definition.BufferDistance > 0 || definition.ProximityDistance > 0;
-        var activeGeometry = ProjectForAnalysis(definition.Geometry, options);
-        if (requiresPlanarMeasurement)
+        var activeGeometry = AnalysisProjection.Project(definition.Geometry, options);
+        if (RequiresPlanarMeasurement(definition))
         {
-            EnsurePlanarMeasurementAllowed(activeGeometry, options);
+            AnalysisProjection.EnsurePlanarMeasurementAllowed(activeGeometry, options);
         }
 
         if (definition.BufferDistance > 0)
         {
             activeGeometry = activeGeometry.Buffer(definition.BufferDistance);
-            EnsureNotEmpty(activeGeometry, nameof(definition.Geometry));
+            AnalysisProjection.EnsureNotEmpty(activeGeometry, nameof(definition.Geometry));
         }
 
         return new PreparedGeofence(
@@ -447,6 +451,9 @@ public sealed class HonuaGeofenceEvaluator
             activeGeometry,
             PreparedGeometryFactory.Prepare(activeGeometry));
     }
+
+    private static bool RequiresPlanarMeasurement(HonuaGeofenceDefinition definition)
+        => definition.BufferDistance > 0 || definition.ProximityDistance > 0;
 
     private static HonuaGeofenceStatus GetStatus(bool inside, double distance, double? proximityDistance)
     {
@@ -462,8 +469,8 @@ public sealed class HonuaGeofenceEvaluator
 
     private Point PreparePosition(Point location)
     {
-        EnsureNotEmpty(location, nameof(location));
-        var projected = ProjectForAnalysis(location, options);
+        AnalysisProjection.EnsureNotEmpty(location, nameof(location));
+        var projected = AnalysisProjection.Project(location, options);
         return projected as Point ??
             throw new InvalidOperationException("Projected geofence position did not remain a point geometry.");
     }
@@ -485,117 +492,6 @@ public sealed class HonuaGeofenceEvaluator
         => geometry.ValueKind == JsonValueKind.Object &&
            geometry.TryGetProperty("type", out var type) &&
            type.ValueKind == JsonValueKind.String;
-
-    internal static NtsGeometry ProjectForAnalysis(
-        NtsGeometry geometry,
-        PlanarGeometryAnalysisOptions? options)
-    {
-        if (options?.AnalysisSpatialReference is not { } target)
-        {
-            return geometry;
-        }
-
-        var source = ResolveSourceSpatialReference(geometry, options)
-            ?? throw new InvalidOperationException(
-                "SourceSpatialReference or geometry SRID is required when AnalysisSpatialReference is supplied.");
-
-        if (AreEquivalent(source, target))
-        {
-            return geometry;
-        }
-
-        var transformer = options.CoordinateTransformer ?? new HonuaCoordinateTransformer();
-        return transformer.Transform(geometry, source, target);
-    }
-
-    internal static void EnsureCompatibleKnownSrids(
-        NtsGeometry first,
-        NtsGeometry second,
-        PlanarGeometryAnalysisOptions? options)
-    {
-        if (options?.AnalysisSpatialReference is not null ||
-            first.SRID <= 0 ||
-            second.SRID <= 0 ||
-            first.SRID == second.SRID)
-        {
-            return;
-        }
-
-        throw new InvalidOperationException(
-            $"Geometry SRIDs differ ({first.SRID} and {second.SRID}); supply an analysis spatial reference.");
-    }
-
-    internal static void EnsurePlanarMeasurementAllowed(
-        NtsGeometry geometry,
-        PlanarGeometryAnalysisOptions? options)
-    {
-        if (options?.AnalysisSpatialReference is not null ||
-            options?.AllowGeographicMeasurements == true)
-        {
-            return;
-        }
-
-        var source = ResolveSourceSpatialReference(geometry, options);
-        if (source?.Wkid == 4326)
-        {
-            throw new InvalidOperationException(
-                "Planar geofence distances on EPSG:4326 coordinates are disabled by default; supply AnalysisSpatialReference for projection or set AllowGeographicMeasurements.");
-        }
-    }
-
-    private static HonuaSpatialReference? ResolveSourceSpatialReference(
-        NtsGeometry geometry,
-        PlanarGeometryAnalysisOptions? options)
-    {
-        if (options?.SourceSpatialReference is { } source)
-        {
-            return source;
-        }
-
-        return geometry.SRID > 0 ? HonuaSpatialReference.FromWkid(geometry.SRID) : null;
-    }
-
-    private static bool AreEquivalent(
-        HonuaSpatialReference first,
-        HonuaSpatialReference second)
-    {
-        if (first.Wkid is int firstWkid && second.Wkid is int secondWkid)
-        {
-            return firstWkid == secondWkid;
-        }
-
-        if (!string.IsNullOrWhiteSpace(first.Authority) &&
-            !string.IsNullOrWhiteSpace(second.Authority) &&
-            first.Code is int firstCode &&
-            second.Code is int secondCode)
-        {
-            return firstCode == secondCode &&
-                first.Authority.Equals(second.Authority, StringComparison.OrdinalIgnoreCase);
-        }
-
-        if (!string.IsNullOrWhiteSpace(first.Wkt) || !string.IsNullOrWhiteSpace(second.Wkt))
-        {
-            return string.Equals(first.Wkt, second.Wkt, StringComparison.Ordinal);
-        }
-
-        return first.Identifier.Equals(second.Identifier, StringComparison.OrdinalIgnoreCase);
-    }
-
-    internal static void EnsureNotEmpty(NtsGeometry geometry, string parameterName)
-    {
-        if (geometry.IsEmpty)
-        {
-            throw new ArgumentException("Geometry must not be empty.", parameterName);
-        }
-    }
-
-    internal static void EnsureFinite(double value, string parameterName)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value))
-        {
-            throw new ArgumentOutOfRangeException(parameterName, value, "Value must be finite.");
-        }
-    }
 
     private sealed record PreparedGeofence(
         HonuaGeofenceDefinition Definition,
