@@ -279,7 +279,7 @@ public sealed partial class HonuaODataClient : IHonuaODataClient
     {
         using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBoundedStringAsync(response, cancellationToken).ConfigureAwait(false);
-        ODataResponseParser.EnsureSuccess(response, body);
+        ODataResponseParser.EnsureEntitySuccess(response, body);
 
         var entity = response.StatusCode == HttpStatusCode.NoContent
             ? null

@@ -3,9 +3,11 @@
 
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.OData;
+using Honua.Sdk.OgcFeatures.OData.Models;
 using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.OgcFeatures.Tests;
@@ -76,14 +78,39 @@ public sealed class ErrorBodyWithSuccessStatusTests
         Assert.Single((await client.QueryEntitiesAsync("Pipes")).Entities);
     }
 
+    [Theory]
+    [InlineData("""{"id":7,"status":500,"title":"Pipe","detail":"Burst"}""")]
+    [InlineData("""{"id":7,"error":{"code":"E1","message":"Burst"}}""")]
+    [InlineData("""{"status":404,"title":"Pipe"}""")]
+    [InlineData("""{"error":"Burst"}""")]
+    public async Task ODataEntity_WithoutItsMetadata_MayHaveFieldsNamedLikeAnError(string entity)
+    {
+        var client = new HonuaODataClient(Server(entity));
+        var key = new ODataEntityKey("Pipes", "7");
+
+        Assert.Equal(entity, (await client.GetEntityAsync(key)).Entity?.GetRawText());
+        Assert.Equal(entity, (await client.PatchEntityAsync(key, new ODataEntityWriteRequest { Payload = JsonElement.Parse("{}") })).Entity?.GetRawText());
+    }
+
+    [Theory]
+    [InlineData(NamedError, "application/json", HonuaFailureKind.Unknown)]
+    [InlineData(NumberedError, "application/json", HonuaFailureKind.Unavailable)]
+    [InlineData(Problem, "application/problem+json", HonuaFailureKind.Server)]
+    public async Task ODataEntity_ErrorInsteadOfTheEntity_IsRaised(string body, string mediaType, HonuaFailureKind kind)
+    {
+        var client = new HonuaODataClient(Server(body, mediaType));
+
+        AssertFailure(await Assert.ThrowsAsync<HonuaODataException>(() => client.GetEntityAsync(new ODataEntityKey("Pipes", "7"))), kind);
+    }
+
     private static void AssertFailure(HonuaHttpException failure, HonuaFailureKind kind)
     {
         Assert.Equal(Reason, failure.Message);
         Assert.Equal((kind, HttpStatusCode.OK), (failure.FailureKind, failure.StatusCode));
     }
 
-    private static HttpClient Server(string body) => new(new MockHttpHandler((_, _) => Task.FromResult(
-        new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") })))
+    private static HttpClient Server(string body, string mediaType = "application/json") => new(new MockHttpHandler((_, _) => Task.FromResult(
+        new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, mediaType) })))
     {
         BaseAddress = new Uri("https://gis.example.test"),
     };

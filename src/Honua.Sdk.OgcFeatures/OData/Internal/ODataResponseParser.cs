@@ -94,9 +94,14 @@ internal static class ODataResponseParser
         return document.RootElement.Clone();
     }
 
-    public static void EnsureSuccess(HttpResponseMessage response, string body)
+    public static void EnsureSuccess(HttpResponseMessage response, string body) =>
+        EnsureSuccess(response, body, ErrorDocument.Find(response, body));
+
+    public static void EnsureEntitySuccess(HttpResponseMessage response, string body) =>
+        EnsureSuccess(response, body, ErrorDocument.FindInsteadOfEntity(response, body));
+
+    private static void EnsureSuccess(HttpResponseMessage response, string body, ErrorDocument? error)
     {
-        var error = ErrorDocument.Find(response, body);
         if (response.IsSuccessStatusCode && error is null)
         {
             return;

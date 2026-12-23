@@ -11,7 +11,23 @@ internal readonly record struct ErrorDocument(int? Status)
 {
     private const int MaxLength = 256 * 1024;
 
-    public static ErrorDocument? Find(HttpResponseMessage response, string? body)
+    public static ErrorDocument? Find(HttpResponseMessage response, string? body) => Find(response, body, In);
+
+    // Without its metadata an entity cannot be told from a problem document, so only the media type or a bare envelope marks an error.
+    public static ErrorDocument? FindInsteadOfEntity(HttpResponseMessage response, string? body) =>
+        IsProblemDocument(response) ? Find(response, body) : Find(response, body, static root => IsBareEnvelope(root) ? In(root) : null);
+
+    private static bool IsProblemDocument(HttpResponseMessage response) =>
+        string.Equals(response.Content.Headers.ContentType?.MediaType, "application/problem+json", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsBareEnvelope(JsonElement root) => root.ValueKind == JsonValueKind.Object
+        && root.EnumerateObject().Count() == 1
+        && root.TryGetProperty("error", out var error)
+        && error.ValueKind == JsonValueKind.Object
+        && HasText(error, "code")
+        && HasText(error, "message");
+
+    private static ErrorDocument? Find(HttpResponseMessage response, string? body, Func<JsonElement, ErrorDocument?> read)
     {
         if (!response.IsSuccessStatusCode || body is null or { Length: > MaxLength } || !MayBeError(body))
         {
@@ -21,7 +37,7 @@ internal readonly record struct ErrorDocument(int? Status)
         try
         {
             using var document = JsonDocument.Parse(body);
-            return In(document.RootElement);
+            return read(document.RootElement);
         }
         catch (JsonException)
         {
