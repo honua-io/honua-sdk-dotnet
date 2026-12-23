@@ -105,45 +105,54 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
     }
 
     [Fact]
-    public async Task HeartbeatAndUnsubscribe_HandleTimeoutsAndErrors()
+    public async Task HeartbeatAsync_UnknownConnection_Throws()
     {
-        static FakeFeatureStreamWebSocket ConnectedSocket()
-        {
-            var ws = new FakeFeatureStreamWebSocket((msg, self) =>
-            {
-                if (msg.Contains("\"type\":\"unsubscribe\"", StringComparison.Ordinal))
-                {
-                    self.EnqueueText("""{"type":"error","code":"subscription-not-found","message":"Subscription was not found.","subscriptionId":"missing-sub"}""");
-                }
-
-                return Task.CompletedTask;
-            });
-            ws.EnqueueText(ConnectedFrame(TestSessionId));
-            return ws;
-        }
-
-        await using var client = CreateClient(
-            new HonuaFeatureStreamClientOptions
-            {
-                BaseAddress = new Uri("http://localhost:5000/"),
-                ApiKey = "dev-key",
-                HeartbeatTimeout = TimeSpan.FromMilliseconds(80),
-            },
-            ConnectedSocket);
+        await using var client = CreateClient(new ManualClock(), (_, _) => Task.CompletedTask);
 
         await Assert.ThrowsAsync<HonuaFeatureStreamException>(() =>
             client.HeartbeatAsync(new FeatureStreamHeartbeatRequest { ConnectionId = "none" }));
+    }
 
-        var conn = await client.ConnectAsync(new FeatureStreamConnectRequest());
-        var timeoutEx = await Assert.ThrowsAsync<HonuaFeatureStreamException>(() =>
-            client.HeartbeatAsync(new FeatureStreamHeartbeatRequest { ConnectionId = conn.ConnectionId }));
-        Assert.Equal("heartbeat-timeout", timeoutEx.ErrorCode);
+    [Fact]
+    public async Task HeartbeatAsync_NoReplyWithinTheTimeout_Throws()
+    {
+        var clock = new ManualClock();
+        await using var client = CreateClient(clock, (message, _) =>
+        {
+            if (FeatureStreamTestSupport.IsPing(message))
+            {
+                clock.Advance(FeatureStreamTestSupport.HeartbeatTimeout);
+            }
 
+            return Task.CompletedTask;
+        });
+        var connection = await client.ConnectAsync(new FeatureStreamConnectRequest());
+
+        var failure = await Assert.ThrowsAsync<HonuaFeatureStreamException>(() =>
+            client.HeartbeatAsync(new FeatureStreamHeartbeatRequest { ConnectionId = connection.ConnectionId }));
+
+        Assert.Equal("heartbeat-timeout", failure.ErrorCode);
+    }
+
+    [Fact]
+    public async Task UnsubscribeAsync_ServerRefuses_ThrowsTheServersError()
+    {
+        await using var client = CreateClient(new ManualClock(), (message, socket) =>
+        {
+            if (message.Contains("\"type\":\"unsubscribe\"", StringComparison.Ordinal))
+            {
+                socket.EnqueueText("""{"type":"error","code":"subscription-not-found","message":"Subscription was not found.","subscriptionId":"missing-sub"}""");
+            }
+
+            return Task.CompletedTask;
+        });
         await client.ConnectAsync(new FeatureStreamConnectRequest());
-        var unsubEx = await Assert.ThrowsAsync<HonuaFeatureStreamException>(() =>
+
+        var failure = await Assert.ThrowsAsync<HonuaFeatureStreamException>(() =>
             client.UnsubscribeAsync(new FeatureStreamUnsubscribeRequest { SubscriptionId = "missing-sub" }));
-        Assert.Equal("subscription-not-found", unsubEx.ErrorCode);
-        Assert.Equal(HonuaFailureKind.NotFound, unsubEx.FailureReceipt?.Kind);
+
+        Assert.Equal("subscription-not-found", failure.ErrorCode);
+        Assert.Equal(HonuaFailureKind.NotFound, failure.FailureReceipt?.Kind);
     }
 
     [Fact]
@@ -363,6 +372,22 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
         }
 
         throw new InvalidOperationException("Subscription ended before yielding an event.");
+    }
+
+    private static HonuaFeatureStreamClient CreateClient(
+        ManualClock clock,
+        Func<string, FakeFeatureStreamWebSocket, Task> onClientMessage)
+    {
+        var socket = new FakeFeatureStreamWebSocket(onClientMessage);
+        socket.EnqueueText(ConnectedFrame(TestSessionId));
+        return CreateClient(
+            new HonuaFeatureStreamClientOptions
+            {
+                BaseAddress = new Uri("https://maps.honua.test/"),
+                HeartbeatTimeout = FeatureStreamTestSupport.HeartbeatTimeout,
+                Clock = clock,
+            },
+            () => socket);
     }
 
     private static HonuaFeatureStreamClient CreateClient(

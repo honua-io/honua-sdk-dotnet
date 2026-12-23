@@ -104,7 +104,7 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
         => ExpectedFailure.WaitingOnAsync("#806", "No exception was thrown", async () =>
         {
             IHonuaAdminAlertsClient client = TestHelpers.CreateClient(_ => Task.FromResult(CreateJsonResponse(
-                """{"success":true,"data":{"ruleId":44,"items":[],"nextCursor":"cur-1"}}""")));
+                """{"success":true,"data":{"ruleId":44,"items":[{"eventId":101,"triggerType":"enter","severity":"warning","occurredAt":"2026-11-01T00:00:00Z","incidentStatus":"active","lifecycleStatus":"open","resourceRef":"fleet/0/1"}],"nextCursor":"cur-1"}}""")));
 
             await Assert.ThrowsAnyAsync<Exception>(async () =>
                 await client.StreamAlertRuleEventsAsync(new AlertRuleEventStreamRequest { RuleId = 44, PageSize = 1 }).Take(10).CountAsync());

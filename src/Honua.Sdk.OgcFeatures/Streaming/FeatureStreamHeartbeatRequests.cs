@@ -7,7 +7,7 @@ using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 namespace Honua.Sdk.OgcFeatures.Streaming;
 
 // Matches heartbeat replies, which carry no request ID, to the callers waiting for one.
-internal sealed class FeatureStreamHeartbeatRequests(TimeSpan timeout)
+internal sealed class FeatureStreamHeartbeatRequests(TimeSpan timeout, TimeProvider clock)
 {
     private readonly List<TaskCompletionSource<FeatureStreamHeartbeat>> _waiters = [];
 
@@ -19,13 +19,13 @@ internal sealed class FeatureStreamHeartbeatRequests(TimeSpan timeout)
             _waiters.Add(waiter);
         }
 
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        using var giveUp = timeoutCts.Token.Register(() => waiter.TrySetCanceled(CancellationToken.None));
-        timeoutCts.CancelAfter(timeout);
+        using var timeLimit = new CancellationTokenSource(timeout, clock);
+        using var limits = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeLimit.Token);
+        using var giveUp = limits.Token.Register(() => waiter.TrySetCanceled(CancellationToken.None));
 
         try
         {
-            await sendPing(timeoutCts.Token).ConfigureAwait(false);
+            await sendPing(limits.Token).ConfigureAwait(false);
             return await waiter.Task.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
