@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
@@ -44,7 +45,10 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
 
     internal static PortalTokenCredential ParseTokenCredential(string body)
     {
-        var wire = Json.Read(body, PortalJsonContext.Default.GenerateTokenWireResponse, "Portal generateToken response");
+        var wire = Json.Interpret(
+            body: null, // The body may hold the token.
+            "Portal generateToken response",
+            () => JsonSerializer.Deserialize(body, PortalJsonContext.Default.GenerateTokenWireResponse));
         if (string.IsNullOrEmpty(wire.Token))
         {
             throw Json.Invalid("Portal generateToken response did not include a non-empty token.");

@@ -73,7 +73,7 @@ public sealed class PublishedFormSubmissionClient
             HttpProblemResponse.EnsureSuccess(response, body, "The form submission failed.");
         }
 
-        var receipt = Receipts.ReadOrDefault(
+        var receipt = Receipts.AnswerIn(response).ReadOrDefault(
             body, PublishedFormReceiptJsonContext.Default.PublishedFormSubmissionReceipt, "form submission receipt");
         if (receipt?.Status is not ("accepted" or "rejected" or "failed"))
         {

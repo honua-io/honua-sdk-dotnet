@@ -52,6 +52,30 @@ public sealed class GrpcCallFailureTests
     }
 
     [Fact]
+    public async Task ServerInAMessage_HasNoCredentials()
+    {
+        using var client = CreateClient((_, _) => throw Refused, address: "https://user:secret@wrong-host.example.test");
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => QueryAsync(client));
+
+        Assert.Contains("https://wrong-host.example.test", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StreamEndedByTheServersOwnDeadline_DoesNotBlameAClientOption()
+    {
+        var ended = new RpcException(new Status(StatusCode.DeadlineExceeded, "The query ran too long."));
+        var client = CreateStreamClient(messages: 1, TimeSpan.Zero, new(), failure: ended);
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => CountPagesAsync(client));
+
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Contains("The query ran too long.", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("client option", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ConnectionCutOffAfterSending_MayHaveWritten()
     {
         using var client = CreateClient((_, _) => throw CutOff);
@@ -102,7 +126,7 @@ public sealed class GrpcCallFailureTests
         await CountPagesAsync(client);
 
         Assert.Equal(total is null, deadline is null);
-        Assert.True(deadline is null || deadline > DateTime.UtcNow.AddMinutes(4));
+        Assert.InRange(deadline ?? DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow.AddMinutes(4), DateTime.UtcNow.AddMinutes(6));
     }
 
     private static async Task<int> CountPagesAsync(HonuaGrpcClient client)
@@ -117,7 +141,7 @@ public sealed class GrpcCallFailureTests
     }
 
     private static HonuaGrpcClient CreateStreamClient(
-        int messages, TimeSpan interval, HonuaGrpcClientOptions options, Action<DateTime?>? onDeadline = null)
+        int messages, TimeSpan interval, HonuaGrpcClientOptions options, Action<DateTime?>? onDeadline = null, RpcException? failure = null)
     {
         var service = new Mock<Proto.FeatureService.FeatureServiceClient>();
         service
@@ -125,7 +149,7 @@ public sealed class GrpcCallFailureTests
                 It.IsAny<Proto.QueryFeaturesRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
             .Callback((Proto.QueryFeaturesRequest _, Metadata _, DateTime? deadline, CancellationToken _) => onDeadline?.Invoke(deadline))
             .Returns(new AsyncServerStreamingCall<Proto.FeaturePage>(
-                new PacedReader(messages, interval), Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => [], () => { }));
+                new PacedReader(messages, interval, failure), Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => [], () => { }));
         return new HonuaGrpcClient(service.Object, options);
     }
 
@@ -142,10 +166,12 @@ public sealed class GrpcCallFailureTests
     }
 
     private static HonuaGrpcClient CreateClient(
-        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply, TimeSpan? timeout = null) =>
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply,
+        TimeSpan? timeout = null,
+        string address = "https://wrong-host.example.test") =>
         new(Options.Create(new HonuaGrpcClientOptions
         {
-            BaseAddress = new Uri("https://wrong-host.example.test"),
+            BaseAddress = new Uri(address),
             Timeout = timeout ?? TimeSpan.FromMilliseconds(100),
             EnableRetry = false,
             PrimaryHttpMessageHandlerFactory = () => new ScriptedHandler(reply),
@@ -157,16 +183,16 @@ public sealed class GrpcCallFailureTests
             reply(request, cancellationToken);
     }
 
-    private sealed class PacedReader(int messages, TimeSpan interval) : IAsyncStreamReader<Proto.FeaturePage>
+    private sealed class PacedReader(int messages, TimeSpan interval, RpcException? failure) : IAsyncStreamReader<Proto.FeaturePage>
     {
         private int _read;
 
-        public Proto.FeaturePage Current { get; } = new();
+        public Proto.FeaturePage Current => new() { IsLastPage = _read == messages };
 
         public async Task<bool> MoveNext(CancellationToken cancellationToken)
         {
             await Task.Delay(interval, cancellationToken);
-            return _read++ < messages;
+            return failure is null ? _read++ < messages : throw failure;
         }
     }
 }

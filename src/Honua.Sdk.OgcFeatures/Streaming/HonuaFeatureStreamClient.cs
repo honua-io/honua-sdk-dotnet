@@ -297,7 +297,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         {
             socket?.Dispose();
             throw new HonuaFeatureStreamException(
-                $"The feature stream at '{wsUri.GetLeftPart(UriPartial.Path)}' did not open within {RequestLimits.Format(_options.Timeout)}. " +
+                $"The feature stream at '{HttpTransport.WithoutCredentials(wsUri, UriComponents.SchemeAndServer | UriComponents.Path)}' did not open within {RequestLimits.Format(_options.Timeout)}. " +
                 $"The client option {nameof(_options.Timeout)} sets this limit.",
                 "connect-timeout");
         }

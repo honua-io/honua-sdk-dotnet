@@ -81,13 +81,17 @@ public sealed record HonuaHttpFailure
             return FromTimeout(exception, request);
         }
 
+        var status = (exception as HttpRequestException)?.StatusCode;
         var failure = new HonuaHttpFailure
         {
-            StatusCode = (exception as HttpRequestException)?.StatusCode,
-            Receipt = HonuaFailureReceiptFactory.FromTransportFailure((int?)(exception as HttpRequestException)?.StatusCode),
+            StatusCode = status,
+            Receipt = HonuaFailureReceiptFactory.FromTransportFailure((int?)status),
             InnerException = exception,
         };
-        return NeverReachedServer(exception) ? failure : failure.ForRequest(request);
+        var mayHaveCommitted = status is { } answer
+            ? HttpWriteOutcome.MayHaveCommitted(request, (int)answer, declaredRetryable: null)
+            : !NeverReachedServer(exception) && HttpWriteOutcome.IsWrite(request);
+        return mayHaveCommitted ? failure.WithUnknownWriteOutcome() : failure;
     }
 
     private static bool NeverReachedServer(Exception exception) => exception is HttpRequestException

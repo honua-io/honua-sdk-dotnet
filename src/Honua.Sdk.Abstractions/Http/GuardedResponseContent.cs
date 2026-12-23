@@ -62,8 +62,17 @@ internal sealed class GuardedResponseContent : HttpContent
         }
     }
 
-    protected override Stream CreateContentReadStream(CancellationToken cancellationToken) =>
-        new GuardedResponseStream(_inner.ReadAsStream(cancellationToken), _limits);
+    protected override Stream CreateContentReadStream(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return new GuardedResponseStream(_inner.ReadAsStream(cancellationToken), _limits);
+        }
+        catch (Exception ex) when (RequestLimits.IsRequestFailure(ex))
+        {
+            throw _limits.Translate(ex, answered: true, cancellationToken);
+        }
+    }
 
     protected override void Dispose(bool disposing)
     {

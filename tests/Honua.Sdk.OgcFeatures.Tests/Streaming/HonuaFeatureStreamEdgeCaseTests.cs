@@ -192,7 +192,7 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
         await using var client = CreateClient(
             new HonuaFeatureStreamClientOptions
             {
-                BaseAddress = new Uri("https://maps.honua.test/"),
+                BaseAddress = new Uri("https://user:secret@maps.honua.test/"),
                 Timeout = TimeSpan.FromMilliseconds(80),
             },
             () => ws);
@@ -201,6 +201,8 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
             client.ConnectAsync(new FeatureStreamConnectRequest()));
 
         Assert.Equal("connect-timeout", ex.ErrorCode);
+        Assert.Contains("wss://maps.honua.test/", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

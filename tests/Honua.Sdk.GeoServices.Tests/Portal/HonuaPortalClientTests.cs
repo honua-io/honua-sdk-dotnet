@@ -78,6 +78,20 @@ public sealed class HonuaPortalClientTests
     }
 
     [Fact]
+    public async Task GenerateTokenAsync_UnreadableAnswer_IsNotKeptOnTheException()
+    {
+        using var handler = new MockHttpHandler(_ => Task.FromResult(JsonResponse("""{"token":"tok-123","expires":""")));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example") };
+        var client = new HonuaPortalClient(http);
+
+        var failure = await Assert.ThrowsAsync<HonuaPortalException>(() =>
+            client.GenerateTokenAsync(new PortalGenerateTokenRequest { Username = "alice", Password = "secret" }));
+
+        Assert.Null(failure.ResponseBody);
+        Assert.DoesNotContain("tok-123", failure.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task GenerateTokenAsync_RefererBinding_UsesExplicitOrDefaultOriginReferer()
     {
         var bodies = new List<string>();

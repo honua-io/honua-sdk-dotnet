@@ -6,9 +6,6 @@ namespace Honua.Sdk.Abstractions.Http;
 // Only a pending read counts against the limit, so a caller that is slow to consume never times out.
 internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) : Stream
 {
-    private CancellationTokenSource _wait = new();
-    private volatile bool _disposed;
-
     public override bool CanRead => inner.CanRead;
 
     public override bool CanSeek => inner.CanSeek;
@@ -26,8 +23,7 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var wait = StartWait();
-        using var caller = cancellationToken.UnsafeRegister(static source => ((CancellationTokenSource)source!).Cancel(), wait);
+        using var wait = limits.StartWait(cancellationToken);
         try
         {
             return await inner.ReadAsync(buffer, wait.Token).ConfigureAwait(false);
@@ -35,10 +31,6 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
         catch (Exception ex) when (RequestLimits.IsRequestFailure(ex) || (wait.IsCancellationRequested && ex is ObjectDisposedException))
         {
             throw Translate(ex, wait, cancellationToken);
-        }
-        finally
-        {
-            StopWait();
         }
     }
 
@@ -53,7 +45,7 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
 
     public override int Read(Span<byte> buffer)
     {
-        var wait = StartWait();
+        using var wait = limits.StartWait(CancellationToken.None);
         using var expiry = wait.Token.UnsafeRegister(static stream => ((Stream)stream!).Dispose(), inner);
         try
         {
@@ -63,10 +55,6 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
         catch (Exception ex) when (RequestLimits.IsRequestFailure(ex) || (wait.IsCancellationRequested && ex is ObjectDisposedException))
         {
             throw Translate(ex, wait, CancellationToken.None);
-        }
-        finally
-        {
-            StopWait();
         }
     }
 
@@ -80,34 +68,12 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && !_disposed)
+        if (disposing)
         {
-            _disposed = true;
             inner.Dispose();
-            _wait.Dispose();
         }
 
         base.Dispose(disposing);
-    }
-
-    private CancellationTokenSource StartWait()
-    {
-        if (!_wait.TryReset())
-        {
-            _wait.Dispose();
-            _wait = new CancellationTokenSource();
-        }
-
-        _wait.CancelAfter(limits.NextWait());
-        return _wait;
-    }
-
-    private void StopWait()
-    {
-        if (!_disposed)
-        {
-            _wait.CancelAfter(Timeout.InfiniteTimeSpan);
-        }
     }
 
     private Exception Translate(Exception exception, CancellationTokenSource wait, CancellationToken callerToken) =>

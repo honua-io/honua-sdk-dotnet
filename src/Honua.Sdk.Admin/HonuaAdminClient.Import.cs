@@ -217,12 +217,12 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
 
         if (response.StatusCode == HttpStatusCode.Accepted)
         {
-            var accepted = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.DatasetImportAcceptedJob, "Admin API response")
+            var accepted = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.DatasetImportAcceptedJob, "Admin API response")
                 ?? throw HonuaAdminOperationException.ForWrite("Server returned null background import response.", "ImportDataset");
             return new DatasetImportOutcome { IsBackgroundJob = true, AcceptedJob = accepted };
         }
 
-        var result = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.DatasetImportResult, "Admin API response")
+        var result = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.DatasetImportResult, "Admin API response")
             ?? throw HonuaAdminOperationException.ForWrite("Server returned null dataset import result.", "ImportDataset");
         return new DatasetImportOutcome { IsBackgroundJob = false, Result = result };
     }

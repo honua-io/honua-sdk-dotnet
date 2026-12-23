@@ -142,6 +142,17 @@ public sealed class PublishedFormSubmissionClientTests
     }
 
     [Fact]
+    public async Task SubmitAsync_RefusalWithoutAReceiptIsNotCommitted()
+    {
+        using var http = CreateHttp((_, _) => Task.FromResult(Response(HttpStatusCode.BadRequest, "Bad Request")));
+
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(new() { FormId = "bridge", RequestJson = Frozen }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, error.StatusCode);
+        Assert.False(error.WriteMayHaveCommitted);
+    }
+
+    [Fact]
     public async Task SubmitAsync_HttpFailurePreservesStatus()
     {
         using var http = CreateHttp((_, _) => Task.FromResult(Response(HttpStatusCode.Conflict, "{}")));

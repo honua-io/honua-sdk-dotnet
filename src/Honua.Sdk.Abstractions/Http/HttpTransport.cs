@@ -20,5 +20,7 @@ internal static class HttpTransport
         HonuaHttpFailure.FromTransport(exception, request));
 
     public static string Origin(HttpRequestMessage request) =>
-        request.RequestUri is { IsAbsoluteUri: true } uri ? uri.GetLeftPart(UriPartial.Authority) : "the server";
+        request.RequestUri is { IsAbsoluteUri: true } uri ? WithoutCredentials(uri, UriComponents.SchemeAndServer) : "the server";
+
+    public static string WithoutCredentials(Uri uri, UriComponents parts) => uri.GetComponents(parts, UriFormat.UriEscaped);
 }

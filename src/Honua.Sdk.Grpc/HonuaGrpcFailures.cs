@@ -47,7 +47,8 @@ internal static class HonuaGrpcFailures
     private static string Describe(RpcException exception, HonuaGrpcCall call)
     {
         var detail = exception.Status.Detail;
-        if (exception.StatusCode != StatusCode.DeadlineExceeded)
+        var endedByServer = call.IsStream && call.Options.TotalTimeout is null;
+        if (exception.StatusCode != StatusCode.DeadlineExceeded || endedByServer)
         {
             return string.IsNullOrWhiteSpace(detail) ? $"{call.Server} gave no explanation." : $"{detail} (server {call.Server})";
         }
