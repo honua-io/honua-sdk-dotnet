@@ -138,38 +138,4 @@ public sealed partial class HonuaFeatureServerClient
                 relationship,
                 "Feature spatial relationship is not supported by FeatureServer shared queries."),
         };
-
-    private static int? ParseWkid(string? crs)
-    {
-        if (string.IsNullOrWhiteSpace(crs))
-        {
-            return null;
-        }
-
-        var trimmed = crs.Trim();
-        if (IsCrs84(trimmed))
-        {
-            return 4326;
-        }
-
-        if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bareWkid))
-        {
-            return bareWkid;
-        }
-
-        var separatorIndex = Math.Max(trimmed.AsSpan().LastIndexOf(':'), trimmed.AsSpan().LastIndexOf('/'));
-        if (separatorIndex < 0)
-        {
-            return null;
-        }
-
-        return int.TryParse(trimmed[(separatorIndex + 1)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var wkid)
-            ? wkid
-            : null;
-    }
-
-    private static bool IsCrs84(string crs) =>
-        string.Equals(crs, "CRS84", StringComparison.OrdinalIgnoreCase) ||
-        crs.EndsWith("/CRS84", StringComparison.OrdinalIgnoreCase) ||
-        crs.EndsWith(":CRS84", StringComparison.OrdinalIgnoreCase);
 }

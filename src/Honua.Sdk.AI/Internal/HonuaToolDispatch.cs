@@ -101,10 +101,10 @@ internal static class HonuaToolDispatch
         var fields = HonuaToolArgParser.OptionalStringList(args, "fields", "out_fields");
         var limit = Math.Min(HonuaToolArgParser.OptionalPositiveInt(args, "limit", maxFeatures), maxFeatures);
         var outputCrs = HonuaToolArgParser.OptionalOutputCrs(args);
-        if (outputCrs.Crs is not null && outputCrs.Wkid is null)
+        if (outputCrs is { EpsgOrEsriCode: null } or { VcsWkid: not null })
         {
             throw new ArgumentException(
-                $"FeatureServer fallback does not support output_crs '{outputCrs.Crs}'; supply an EPSG WKID (for example 'EPSG:4326' or 4326).");
+                $"FeatureServer fallback does not support output_crs '{outputCrs.CrsText}'; supply an EPSG WKID (for example 'EPSG:4326' or 4326).");
         }
 
         return new FeatureServerQueryParams
@@ -114,7 +114,7 @@ internal static class HonuaToolDispatch
             ReturnGeometry = HonuaToolArgParser.OptionalBool(args, "include_geometry", "return_geometry") ?? false,
             ResultRecordCount = limit,
             ResultOffset = HonuaToolArgParser.OptionalNonNegativeInt(args, "offset"),
-            OutSR = outputCrs.Wkid,
+            OutSR = outputCrs?.EpsgOrEsriCode,
         };
     }
 

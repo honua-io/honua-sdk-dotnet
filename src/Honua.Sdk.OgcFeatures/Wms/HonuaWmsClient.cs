@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wms.Internal;
 using Microsoft.Extensions.DependencyInjection;
@@ -97,6 +98,9 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         };
     }
 
+    private static string? ToWmsCrs(string? crs, string version)
+        => IsWms111(version) ? CrsRequestText.ToLongitudeFirstShortCode(crs) : CrsRequestText.ToWms130Code(crs);
+
     private static List<(string Key, string? Value)> BuildGetMapQuery(WmsGetMapRequest request, string version)
     {
         var crsKey = IsWms111(version) ? "SRS" : "CRS";
@@ -108,7 +112,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("VERSION", version),
             ("LAYERS", string.Join(',', request.Layers)),
             ("STYLES", styles),
-            (crsKey, request.Crs),
+            (crsKey, ToWmsCrs(request.Crs, version)),
             ("BBOX", request.BoundingBox),
             ("WIDTH", request.Width.ToString(CultureInfo.InvariantCulture)),
             ("HEIGHT", request.Height.ToString(CultureInfo.InvariantCulture)),
@@ -143,7 +147,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("LAYERS", string.Join(',', request.Layers)),
             ("QUERY_LAYERS", string.Join(',', queryLayers)),
             ("STYLES", string.Empty),
-            (is111 ? "SRS" : "CRS", request.Crs),
+            (is111 ? "SRS" : "CRS", ToWmsCrs(request.Crs, version)),
             ("BBOX", request.BoundingBox),
             ("WIDTH", request.Width.ToString(CultureInfo.InvariantCulture)),
             ("HEIGHT", request.Height.ToString(CultureInfo.InvariantCulture)),

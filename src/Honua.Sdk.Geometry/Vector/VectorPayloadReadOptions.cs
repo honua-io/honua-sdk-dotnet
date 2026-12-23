@@ -12,4 +12,10 @@ public sealed record VectorPayloadReadOptions
 {
     /// <summary>Optional geometry factory used by JSON and GML readers.</summary>
     public GeometryFactory? GeometryFactory { get; init; }
+
+    /// <summary>Position of the first returned feature in the whole result, used to detect further pages.</summary>
+    public long? StartIndex { get; init; }
+
+    /// <summary>CRS that the server used for GeoJSON coordinates; a URN or URI of a latitude-first CRS means latitude comes first.</summary>
+    public string? CoordinateCrs { get; init; }
 }

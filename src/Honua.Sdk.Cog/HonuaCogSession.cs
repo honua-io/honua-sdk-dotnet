@@ -9,6 +9,7 @@ using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Internal;
 using Honua.Sdk.Cog.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Cog;
 
@@ -203,7 +204,7 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
             BandCount = metadata.BandCount,
             PixelType = metadata.PixelType,
             Bounds = request.Bounds,
-            Crs = metadata.Srid is { } srid ? $"EPSG:{srid}" : null,
+            Crs = HonuaSpatialReference.LabelFor(metadata.Srid),
             RawSamples = rawSamples,
             Transfer = _tracker.Snapshot(),
         };

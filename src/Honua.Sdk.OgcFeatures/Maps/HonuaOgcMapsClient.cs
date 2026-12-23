@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Maps.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -145,8 +146,8 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         var parts = new List<string>();
         OgcClassicClientHelpers.AddQueryParamIfValue(parts, "f", ResolveShortFormat(request.Format));
         OgcClassicClientHelpers.AddQueryParamIfValue(parts, "bbox", request.Bbox);
-        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "bbox-crs", request.BboxCrs);
-        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "crs", request.Crs);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "bbox-crs", CrsRequestText.ToOgcUri(request.BboxCrs));
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "crs", CrsRequestText.ToOgcUri(request.Crs));
         if (request.Width.HasValue)
         {
             parts.Add($"width={request.Width.Value.ToString(CultureInfo.InvariantCulture)}");

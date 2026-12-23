@@ -10,6 +10,7 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Internal;
 using Honua.Sdk.Cog.Models;
+using Honua.Sdk.Geometry;
 using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.Cog;
@@ -289,7 +290,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
         {
             Source = request.Source,
             DatasetId = request.Source.DatasetId ?? request.Source.RasterId ?? "cog",
-            SpatialReference = metadata.Srid is { } srid ? $"EPSG:{srid}" : null,
+            SpatialReference = HonuaSpatialReference.LabelFor(metadata.Srid),
             Extent = metadata.Bounds is { } b
                 ? new FeatureBoundingBox
                 {
@@ -297,7 +298,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
                     MinY = b.MinY,
                     MaxX = b.MaxX,
                     MaxY = b.MaxY,
-                    Crs = metadata.Srid is { } crsSrid ? $"EPSG:{crsSrid}" : null,
+                    Crs = HonuaSpatialReference.LabelFor(metadata.Srid),
                 }
                 : null,
             CellSizeX = metadata.GeoTransform is { } gx ? Math.Abs(gx.PixelWidth) : null,

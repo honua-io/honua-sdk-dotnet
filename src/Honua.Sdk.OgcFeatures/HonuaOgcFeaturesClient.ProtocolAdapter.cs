@@ -51,8 +51,8 @@ public sealed partial class HonuaOgcFeaturesClient
             Bbox = request.Bbox is null
                 ? null
                 : [request.Bbox.MinX, request.Bbox.MinY, request.Bbox.MaxX, request.Bbox.MaxY],
-            BboxCrs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.Bbox?.Crs),
-            Crs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.OutputCrs),
+            BboxCrs = CrsRequestText.ToLongitudeFirstOgcUri(request.Bbox?.Crs),
+            Crs = CrsRequestText.ToLongitudeFirstOgcUri(request.OutputCrs),
             Filter = request.Filter,
             FilterLang = !string.IsNullOrWhiteSpace(request.Filter) &&
                 request.FilterLanguage == FeatureFilterLanguage.Cql2Text

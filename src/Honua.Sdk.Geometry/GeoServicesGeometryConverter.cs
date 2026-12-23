@@ -124,37 +124,15 @@ public static class GeoServicesGeometryConverter
 
     private static GeometryFactory ResolveGeometryFactory(JsonElement geometry)
     {
-        var spatialReference = ReadSpatialReference(geometry);
-        return spatialReference?.Wkid is int wkid && wkid > 0
+        return ReadSpatialReference(geometry)?.Wkid is int wkid
             ? DefaultGeometryFactory.WithSRID(wkid)
             : DefaultGeometryFactory;
     }
 
     private static HonuaSpatialReference? ReadSpatialReference(JsonElement geometry)
-    {
-        if (!geometry.TryGetProperty("spatialReference", out var spatialReference) ||
-            spatialReference.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        if (TryReadNumber(spatialReference, "wkid", out var wkid))
-        {
-            var latestWkid = TryReadNumber(spatialReference, "latestWkid", out var latest)
-                ? (int?)checked((int)latest)
-                : null;
-            return HonuaSpatialReference.FromWkid(checked((int)wkid), latestWkid);
-        }
-
-        if (spatialReference.TryGetProperty("wkt", out var wktElement) &&
-            wktElement.ValueKind == JsonValueKind.String &&
-            !string.IsNullOrWhiteSpace(wktElement.GetString()))
-        {
-            return HonuaSpatialReference.FromWkt(wktElement.GetString()!);
-        }
-
-        return null;
-    }
+        => geometry.TryGetProperty("spatialReference", out var spatialReference)
+            ? GeoServicesSpatialReference.Read(spatialReference)
+            : null;
 
     private static MultiPoint ReadMultiPoint(
         JsonElement points,
@@ -444,32 +422,9 @@ public static class GeoServicesGeometryConverter
             return false;
         }
 
-        if (srid > 0)
-        {
-            return IsGeographicWkid(srid);
-        }
-
-        var spatialReference = ReadSpatialReference(geometry);
-        if (spatialReference?.Wkid is int wkid && wkid > 0)
-        {
-            return IsGeographicWkid(wkid);
-        }
-
-        if (!string.IsNullOrWhiteSpace(spatialReference?.Wkt))
-        {
-            var wkt = spatialReference.Wkt.TrimStart();
-            if (wkt.StartsWith("PROJCS", StringComparison.OrdinalIgnoreCase) ||
-                wkt.StartsWith("PROJCRS", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        var spatialReference = srid > 0 ? HonuaSpatialReference.FromWkid(srid) : ReadSpatialReference(geometry);
+        return spatialReference is null || spatialReference.IsGeographic;
     }
-
-    private static bool IsGeographicWkid(int wkid)
-        => wkid is 4326 or 4269 or 4267 or 4258 or 4979 or 4322 or 4167 or 4283 or 4612 or 4019;
 
     private static void WritePoint(Utf8JsonWriter writer, Point point)
     {

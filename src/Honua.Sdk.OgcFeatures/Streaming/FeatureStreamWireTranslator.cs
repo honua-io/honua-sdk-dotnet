@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 
 namespace Honua.Sdk.OgcFeatures.Streaming;
@@ -101,7 +102,7 @@ internal static class FeatureStreamWireTranslator
             Bbox = request.Bbox is null
                 ? null
                 : [request.Bbox.MinX, request.Bbox.MinY, request.Bbox.MaxX, request.Bbox.MaxY],
-            BboxCrs = string.IsNullOrWhiteSpace(request.Bbox?.Crs) ? null : request.Bbox.Crs.Trim(),
+            BboxCrs = CrsRequestText.ToShortCode(request.Bbox?.Crs),
             Filter = string.IsNullOrWhiteSpace(request.Filter) ? null : request.Filter.Trim(),
             FilterLang = filterLang,
             Datetime = FormatTimeFilter(request.TimeFilter),

@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
 
@@ -58,8 +59,8 @@ public sealed partial class HonuaFeatureServerClient
             ReturnIdsOnly = request.ReturnIdsOnly,
             ReturnExtentOnly = request.ReturnExtentOnly,
             SpatialFilter = BuildSpatialFilter(request.SpatialFilter, request.Bbox),
-            OutSR = ParseWkid(request.OutputCrs),
-            InSR = ParseWkid(request.SpatialFilter?.Crs ?? request.Bbox?.Crs),
+            OutSR = CrsRequestText.ToWkid(request.OutputCrs),
+            InSR = CrsRequestText.ToWkid(request.SpatialFilter?.Crs ?? request.Bbox?.Crs),
         };
 
         // GeoServices ignores the requested window in returnIdsOnly mode.

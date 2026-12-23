@@ -5,6 +5,7 @@ using Grpc.Core;
 using Grpc.Core.Interceptors;
 using Grpc.Net.Client;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Microsoft.Extensions.Options;
 using Proto = Geospatial.V1;
 
@@ -229,15 +230,11 @@ public sealed partial class HonuaGrpcClient :
             return null;
         }
 
-        if (spatialReference.Wkid > 0)
+        if (HonuaSpatialReference.LabelFor(spatialReference.Wkid, spatialReference.LatestWkid) is { } label)
         {
             return spatialReference.VcsWkid > 0
-                ? string.Create(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"EPSG:{spatialReference.Wkid}+{spatialReference.VcsWkid}")
-                : string.Create(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"EPSG:{spatialReference.Wkid}");
+                ? HonuaSpatialReference.Parse(label).WithVerticalWkid(spatialReference.VcsWkid).Identifier
+                : label;
         }
 
         return string.IsNullOrWhiteSpace(spatialReference.Wkt) ? null : spatialReference.Wkt;
