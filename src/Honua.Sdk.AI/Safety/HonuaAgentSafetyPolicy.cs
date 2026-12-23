@@ -125,7 +125,7 @@ public sealed partial class HonuaAgentSafetyPolicy
             {
                 ToolName = spec.Name,
                 Effect = spec.Effect,
-                Arguments = HonuaJsonSanitizer.SanitizeArguments(cleaned),
+                Arguments = HonuaJsonSanitizer.MaskArguments(cleaned),
                 ConfirmationToken = providedToken,
             };
             await VerifyConfirmationAsync(confirmationRequest, cancellationToken).ConfigureAwait(false);

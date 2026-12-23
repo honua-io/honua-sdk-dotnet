@@ -151,7 +151,7 @@ public sealed record HonuaConfirmationRequest
     /// <summary>Side-effect category of the tool.</summary>
     public required HonuaToolEffect Effect { get; init; }
 
-    /// <summary>Sanitized tool arguments with sensitive credential keys removed.</summary>
+    /// <summary>Every argument of the tool call, with the values of credentials masked.</summary>
     public required IReadOnlyDictionary<string, JsonElement> Arguments { get; init; }
 
     /// <summary>Optional host-issued confirmation token supplied with the call.</summary>
