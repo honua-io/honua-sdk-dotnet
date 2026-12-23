@@ -42,7 +42,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
         SupportsHistograms = false,
         SupportsMosaicRules = false,
         SupportsTimeSlices = false,
-        SupportsNoDataMasks = false,
+        SupportsNoDataMasks = true,
         SupportsWindowReads = true,
         NativeSurface = "cloud-cog",
     };
@@ -123,16 +123,10 @@ public sealed class HonuaCogClient : IHonuaCogClient
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Format != RasterWindowFormat.ProviderDefault)
-        {
-            throw new NotSupportedException(
-                $"COG Range sessions return raw decoded samples ({RasterWindowFormat.ProviderDefault}); " +
-                $"format '{request.Format}' is not supported by ReadWindowAsync. " +
-                "Use GetTileAsync for server-encoded PNG/JPEG/WebP tiles or promote to raster.resample.");
-        }
-
+        CogRasterRequestMapper.RejectUnsupportedOptions(request);
         var cogUri = ResolveCogUri(request.Source);
         using var session = OpenRangeSessionForAdapter(cogUri);
+        var metadata = await session.InspectAsync(cancellationToken).ConfigureAwait(false);
         var window = await session.ReadWindowAsync(
             new CogWindowRequest
             {
@@ -146,17 +140,20 @@ public sealed class HonuaCogClient : IHonuaCogClient
                 Width = request.Width,
                 Height = request.Height,
             },
+            CogRasterRequestMapper.ToSampling(request, metadata),
             cancellationToken).ConfigureAwait(false);
 
-        var stream = new MemoryStream(window.RawSamples.ToArray(), writable: false);
         return new RasterWindowReadResult(
-            stream,
+            new MemoryStream(window.RawSamples.ToArray(), writable: false),
             request.Source,
-            request.Extent,
+            string.IsNullOrWhiteSpace(request.Extent.Crs) ? request.Extent with { Crs = window.Crs } : request.Extent,
             window.Width,
             window.Height,
             "application/octet-stream",
-            window.RawSamples.Length);
+            window.RawSamples.Length)
+        {
+            ValidityMask = window.ValidityMask,
+        };
     }
 
     internal static Uri BuildTileRequestUri(long cloudRasterId, CogTileRequest request, string basePath)

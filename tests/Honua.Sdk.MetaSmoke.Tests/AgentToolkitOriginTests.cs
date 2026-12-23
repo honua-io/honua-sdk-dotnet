@@ -45,26 +45,63 @@ public sealed class AgentToolkitOriginTests
         Assert.Empty(server.RequestedOrigins);
     }
 
-    [Theory]
-    [InlineData("grpc")]
-    [InlineData("ogc-features")]
-    [InlineData("wfs")]
-    public async Task QueryClientOfEachProtocolIsCheckedAgainstItsRegisteredOrigin(string protocol)
+    [Fact]
+    public async Task GrpcQueryClientIsCheckedAgainstItsRegisteredOrigin()
     {
-        var origin = new Uri("https://10.0.0.5");
         var services = new ServiceCollection();
-        _ = protocol switch
-        {
-            "grpc" => services.AddHonuaGrpc(o => o.BaseAddress = origin),
-            "ogc-features" => services.AddHonuaOgcFeatures(o => o.BaseAddress = origin),
-            _ => services.AddHonuaWfs(o => o.BaseAddress = origin),
-        };
+        services.AddHonuaGrpc(o => o.BaseAddress = new Uri("https://10.0.0.5"));
         services.AddHonuaAI(o => o.TargetOrigin = new Uri("https://permitted.example.com"));
         await using var provider = services.BuildServiceProvider();
 
         var result = await QueryAsync(provider);
 
         Assert.Equal("agent.safety.ssrf_blocked", result.Error?.Code);
+    }
+
+    [Theory]
+    [InlineData("ogc-features")]
+    [InlineData("wfs")]
+    public async Task QueryClientThatCannotAddressALayerGivesNoLayerTool(string protocol)
+    {
+        var origin = new Uri("https://gis.example.com");
+        var services = new ServiceCollection();
+        _ = protocol == "wfs"
+            ? services.AddHonuaWfs(o => o.BaseAddress = origin)
+            : services.AddHonuaOgcFeatures(o => o.BaseAddress = origin);
+        services.AddHonuaAI();
+        await using var provider = services.BuildServiceProvider();
+
+        Assert.Empty(provider.GetRequiredService<HonuaAgentToolkit>().ListTools());
+        Assert.Equal("capability_not_configured", (await QueryAsync(provider)).Error?.Code);
+    }
+
+    [Fact]
+    public async Task DefaultSetupListsTheToolsOfItsClients()
+    {
+        var services = new ServiceCollection();
+        services.AddHonua(o => o.BaseAddress = new Uri("https://gis.example.com"));
+        services.AddHonuaAI();
+        await using var provider = services.BuildServiceProvider();
+
+        Assert.Equal(
+            ["honua_query_features", "honua_describe_layer", "honua_portal_search", "honua_gp_list_processes", "honua_admin_diagnostics"],
+            provider.GetRequiredService<HonuaAgentToolkit>().ListTools().Select(tool => tool.Name));
+    }
+
+    [Fact]
+    public async Task SetupWithoutALayerModuleListsNoLayerTool()
+    {
+        var services = new ServiceCollection();
+        services.AddHonua(o =>
+        {
+            o.BaseAddress = new Uri("https://gis.example.com");
+            o.UseGrpc = false;
+            o.UseAdmin = false;
+        });
+        services.AddHonuaAI();
+        await using var provider = services.BuildServiceProvider();
+
+        Assert.Equal(["honua_gp_list_processes"], provider.GetRequiredService<HonuaAgentToolkit>().ListTools().Select(tool => tool.Name));
     }
 
     private static ServiceProvider BuildLocalSetup(EmptyGrpcResponseHandler server, HonuaAgentSafetyPolicy policy)

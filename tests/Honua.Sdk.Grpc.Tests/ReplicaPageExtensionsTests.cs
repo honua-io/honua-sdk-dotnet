@@ -56,7 +56,7 @@ public sealed class ReplicaPageExtensionsTests
 
     [Fact]
     public Task DownloadReplicaPagesAsync_FromACheckpoint_ContinuesWithThePageTokenAlone()
-        => ExpectedFailure.WaitingOnAsync("backlog item NET-132", "Actual:   \"cp-0\"", async () =>
+        => ExpectedFailure.WaitingOnAsync("#811", "Actual:   \"cp-0\"", async () =>
         {
             var requests = new List<DownloadReplicaPageRequest>();
             var client = new StubReplicaClient(request =>

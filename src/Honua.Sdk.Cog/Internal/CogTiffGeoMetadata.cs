@@ -9,11 +9,13 @@ namespace Honua.Sdk.Cog.Internal;
 
 internal static class CogTiffGeoMetadata
 {
+    internal const int TagNewSubfileType = 254;
     internal const int TagImageWidth = 256;
     internal const int TagImageLength = 257;
     internal const int TagBitsPerSample = 258;
     internal const int TagCompression = 259;
     internal const int TagPhotometric = 262;
+    internal const int TagFillOrder = 266;
     internal const int TagSamplesPerPixel = 277;
     internal const int TagPlanarConfiguration = 284;
     internal const int TagPredictor = 317;
@@ -31,6 +33,16 @@ internal static class CogTiffGeoMetadata
     internal const int MaxImageDimension = 1 << 29;
     internal const int MaxTileDimension = 65_536;
     internal const int MaxBandCount = 4_096;
+
+    private const int KeyModelType = 1024;
+    private const int KeyRasterType = 1025;
+    private const int KeyGeographicCrs = 2048;
+    private const int KeyProjectedCrs = 3072;
+    private const int ProjectedModel = 1;
+    private const int PixelIsPoint = 2;
+    private const int UserDefined = 32767;
+    private const int ReducedImageFlag = 1;
+    private const int TransparencyMaskFlag = 4;
 
     internal static (int Bits, int SampleFormat, string PixelType) ResolvePixelType(
         TiffHeader header,
@@ -63,43 +75,54 @@ internal static class CogTiffGeoMetadata
         return (bits, sampleFormat, pixelType);
     }
 
-    internal static int? ParseSrid(Dictionary<int, TiffTagValue> tags)
+    internal static (int? Srid, bool IsCustom) ParseCrs(Dictionary<int, TiffTagValue> tags)
     {
-        if (!tags.TryGetValue(TagGeoKeyDirectory, out var val) || val.Integers is not { Length: >= 4 } keys)
+        var keys = ReadShortGeoKeys(tags);
+        var isProjected = keys.ContainsKey(KeyProjectedCrs) || keys.GetValueOrDefault(KeyModelType) == ProjectedModel;
+        if (!keys.TryGetValue(isProjected ? KeyProjectedCrs : KeyGeographicCrs, out var code))
         {
-            return null;
+            return (null, isProjected);
         }
 
-        int? projected = null;
-        int? geographic = null;
-        var count = (int)keys[3];
-        for (var i = 0; i < count; i++)
-        {
-            var idx = 4 + (i * 4);
-            if (idx + 3 >= keys.Length)
-            {
-                break;
-            }
-
-            if (keys[idx + 1] != 0 || keys[idx + 3] == 32767)
-            {
-                continue;
-            }
-
-            if (keys[idx] == 3072)
-            {
-                projected = (int)keys[idx + 3];
-            }
-            else if (keys[idx] == 2048)
-            {
-                geographic = (int)keys[idx + 3];
-            }
-        }
-
-        return projected ?? geographic;
+        return code is 0 or UserDefined ? (null, true) : (code, false);
     }
 
     internal static CogGeoTransform? ParseGeoTransform(Dictionary<int, TiffTagValue> tags)
+    {
+        var transform = ReadGeoTransform(tags);
+        return transform is not null && ReadShortGeoKeys(tags).GetValueOrDefault(KeyRasterType) == PixelIsPoint
+            ? MoveOriginFromPixelCentreToCorner(transform)
+            : transform;
+    }
+
+    private static Dictionary<int, int> ReadShortGeoKeys(Dictionary<int, TiffTagValue> tags)
+    {
+        const int headerLength = 4;
+        const int entryLength = 4;
+        var keys = new Dictionary<int, int>();
+        if (!tags.TryGetValue(TagGeoKeyDirectory, out var value) || value.Integers is not { Length: >= headerLength } directory)
+        {
+            return keys;
+        }
+
+        foreach (var entry in directory.Skip(headerLength).Chunk(entryLength).Take((int)Math.Clamp(directory[3], 0, int.MaxValue)))
+        {
+            if (entry is [var key, 0, _, var keyValue])
+            {
+                keys[(int)key] = (int)keyValue;
+            }
+        }
+
+        return keys;
+    }
+
+    private static CogGeoTransform MoveOriginFromPixelCentreToCorner(CogGeoTransform transform) => transform with
+    {
+        OriginX = transform.OriginX - (0.5 * (transform.PixelWidth + transform.RotationX)),
+        OriginY = transform.OriginY - (0.5 * (transform.RotationY + transform.PixelHeight)),
+    };
+
+    private static CogGeoTransform? ReadGeoTransform(Dictionary<int, TiffTagValue> tags)
     {
         if (tags.TryGetValue(TagModelTransformation, out var matrixVal) && matrixVal.Doubles is { Length: >= 16 } m)
         {
@@ -153,30 +176,47 @@ internal static class CogTiffGeoMetadata
     internal static CogOverviewLevel[] BuildOverviews(List<Dictionary<int, TiffTagValue>> ifds)
     {
         var levels = new List<CogOverviewLevel>(ifds.Count);
+        var masks = new List<CogMaskLevel>();
         for (var i = 0; i < ifds.Count; i++)
         {
             var tags = ifds[i];
-            var tw = ReadBoundedDimension(tags, TagTileWidth, MaxTileDimension);
-            var th = ReadBoundedDimension(tags, TagTileLength, MaxTileDimension);
-            if (tw <= 0 || th <= 0)
+            var layout = ReadTileLayout(i, tags);
+            var subfileType = FirstInt(tags, TagNewSubfileType, 0);
+            if ((subfileType & TransparencyMaskFlag) != 0)
             {
-                continue;
+                masks.Add(ReadMask(layout, tags));
             }
-
-            levels.Add(new CogOverviewLevel
+            else if ((i == 0 || (subfileType & ReducedImageFlag) != 0) && layout is { TileWidth: > 0, TileHeight: > 0 })
             {
-                Index = i,
-                Width = ReadBoundedDimension(tags, TagImageWidth, MaxImageDimension),
-                Height = ReadBoundedDimension(tags, TagImageLength, MaxImageDimension),
-                TileWidth = tw,
-                TileHeight = th,
-                TileOffsets = tags.TryGetValue(TagTileOffsets, out var off) && off.Integers is not null ? off.Integers : [],
-                TileByteCounts = tags.TryGetValue(TagTileByteCounts, out var cnt) && cnt.Integers is not null ? cnt.Integers : [],
-            });
+                levels.Add(layout);
+            }
         }
 
-        return [.. levels];
+        return [.. levels.Select(level => level with { Mask = masks.Find(mask => HaveSameSize(mask.Layout, level)) })];
     }
+
+    private static bool HaveSameSize(CogOverviewLevel first, CogOverviewLevel second)
+        => first.Width == second.Width && first.Height == second.Height;
+
+    private static CogOverviewLevel ReadTileLayout(int index, Dictionary<int, TiffTagValue> tags) => new()
+    {
+        Index = index,
+        Width = ReadBoundedDimension(tags, TagImageWidth, MaxImageDimension),
+        Height = ReadBoundedDimension(tags, TagImageLength, MaxImageDimension),
+        TileWidth = ReadBoundedDimension(tags, TagTileWidth, MaxTileDimension),
+        TileHeight = ReadBoundedDimension(tags, TagTileLength, MaxTileDimension),
+        TileOffsets = tags.TryGetValue(TagTileOffsets, out var offsets) && offsets.Integers is not null ? offsets.Integers : [],
+        TileByteCounts = tags.TryGetValue(TagTileByteCounts, out var counts) && counts.Integers is not null ? counts.Integers : [],
+    };
+
+    private static CogMaskLevel ReadMask(CogOverviewLevel layout, Dictionary<int, TiffTagValue> tags) => new()
+    {
+        Layout = layout,
+        Compression = MapCompressionName(FirstInt(tags, TagCompression, 1)),
+        BitsPerSample = FirstInt(tags, TagBitsPerSample, 1),
+        FillOrder = FirstInt(tags, TagFillOrder, 1),
+        Predictor = FirstInt(tags, TagPredictor, 1),
+    };
 
     internal static int ReadBoundedDimension(Dictionary<int, TiffTagValue> tags, int tag, int maxValue)
     {

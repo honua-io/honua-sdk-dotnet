@@ -17,12 +17,12 @@ public sealed class FormatCorpusVectorTests
 
     private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
     {
-        ["gml3-curve.gml"] = ("backlog item NET-056", "returned no geometry"),
-        ["gml3-curved-surface.gml"] = ("backlog item NET-056", "The curve runs 29.3 m away from the arc."),
-        ["curves.fgb"] = ("backlog item NET-056", "returned no geometry"),
-        ["custom-crs.parquet"] = ("backlog item NET-054", "CRS custom was read as EPSG:4326"),
-        ["undefined-crs.parquet"] = ("backlog item NET-054", "CRS undefined was read as EPSG:4326"),
-        ["decimal-integer.parquet"] = ("backlog item NET-054", "Actual:   12345"),
+        ["gml3-curve.gml"] = ("#809", "returned no geometry"),
+        ["gml3-curved-surface.gml"] = ("#809", "The curve runs 29.3 m away from the arc."),
+        ["curves.fgb"] = ("#809", "returned no geometry"),
+        ["custom-crs.parquet"] = ("#807", "CRS custom was read as EPSG:4326"),
+        ["undefined-crs.parquet"] = ("#807", "CRS undefined was read as EPSG:4326"),
+        ["decimal-integer.parquet"] = ("#807", "Actual:   12345"),
     };
 
     public static TheoryData<string> VectorFiles() => [.. CorpusFile.NamesWithExtension(".gml", ".fgb", ".parquet")];

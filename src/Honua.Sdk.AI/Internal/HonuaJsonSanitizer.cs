@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -38,7 +39,8 @@ internal static partial class HonuaJsonSanitizer
         return result;
     }
 
-    internal static string ScrubStringValue(string value)
+    [return: NotNullIfNotNull(nameof(value))]
+    internal static string? ScrubStringValue(string? value)
     {
         if (string.IsNullOrEmpty(value))
         {

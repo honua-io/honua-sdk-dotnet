@@ -65,8 +65,8 @@ public sealed record ZarrArrayMetadata
     /// <summary>Array fill value JSON token, when present.</summary>
     public JsonElement? FillValue { get; init; }
 
-    /// <summary>Named array dimensions, when declared.</summary>
-    public IReadOnlyList<string> DimensionNames { get; init; } = [];
+    /// <summary>Dimension names in axis order with null for an unnamed axis, or an empty list when none are declared.</summary>
+    public IReadOnlyList<string?> DimensionNames { get; init; } = [];
 
     /// <summary>Inline attributes embedded in Zarr v3 <c>zarr.json</c>, when present.</summary>
     public JsonElement? Attributes { get; init; }
