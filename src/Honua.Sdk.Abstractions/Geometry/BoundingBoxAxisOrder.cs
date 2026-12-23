@@ -5,16 +5,16 @@ using Honua.Sdk.Abstractions.Features;
 
 namespace Honua.Sdk.Geometry;
 
-// FeatureBoundingBox always holds longitude in X. OGC services write and read boxes in the order of the CRS name.
+// FeatureBoundingBox always holds longitude or easting in X. OGC services write and read boxes in the order of the CRS name.
 internal static class BoundingBoxAxisOrder
 {
     public static FeatureBoundingBox FromOgcOrder(this FeatureBoundingBox box)
-        => CrsName.TryParse(box.Crs, out var name) && name.IsLatitudeFirst ? box.WithSwappedAxes() : box;
+        => CrsName.TryParse(box.Crs, out var name) && name.IsNorthFirst ? box.WithSwappedAxes() : box;
 
     public static OgcBoundingBox ToOgcOrder(this FeatureBoundingBox box)
     {
         var crs = CrsRequestText.ToRasterOgcUri(box.Crs);
-        var ordered = CrsName.TryParse(crs, out var name) && name.IsLatitudeFirst ? box.WithSwappedAxes() : box;
+        var ordered = CrsName.TryParse(crs, out var name) && name.IsNorthFirst ? box.WithSwappedAxes() : box;
         return new OgcBoundingBox([ordered.MinX, ordered.MinY, ordered.MaxX, ordered.MaxY], crs);
     }
 

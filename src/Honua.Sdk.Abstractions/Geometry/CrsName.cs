@@ -31,12 +31,13 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
 
     public bool FollowsAuthorityAxisOrder { get; private init; }
 
-    public bool IsLatitudeFirst => FollowsAuthorityAxisOrder && HasLatitudeFirstAuthorityOrder;
+    // Latitude before longitude, or northing before easting.
+    public bool IsNorthFirst => FollowsAuthorityAxisOrder && HasNorthFirstAuthorityOrder;
 
-    public bool HasLatitudeFirstAuthorityOrder
+    public bool HasNorthFirstAuthorityOrder
         => EpsgAuthority.Equals(Reference.Authority, StringComparison.OrdinalIgnoreCase) &&
            Reference.Code is { } code &&
-           GeographicCrsCodes.IsLatitudeFirstInEpsg(code);
+           (GeographicCrsCodes.IsLatitudeFirstInEpsg(code) || NorthingFirstCrsCodes.Contains(code));
 
     public static CrsName Parse(string value)
         => TryParse(value, out var name)

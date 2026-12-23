@@ -43,6 +43,32 @@ public sealed class GmlVectorPayloadReaderTests
         Assert.Equal(4326, result.Features[0].Geometry!.SRID);
     }
 
+    [Theory]
+    [InlineData("urn:ogc:def:crs:EPSG::3006", 3006, true)]
+    [InlineData("http://www.opengis.net/def/crs/EPSG/0/3006", 3006, true)]
+    [InlineData("urn:ogc:def:crs:EPSG::3035", 3035, true)]
+    [InlineData("urn:ogc:def:crs:EPSG::31467", 31467, true)]
+    [InlineData("urn:ogc:def:crs:EPSG::2193", 2193, true)]
+    [InlineData("urn:ogc:def:crs:EPSG::32661", 32661, true)]
+    [InlineData("urn:ogc:def:crs:EPSG::5845", 5845, true)]
+    [InlineData("urn:ogc:def:crs:EPSG::32604", 32604, false)]
+    [InlineData("urn:ogc:def:crs:EPSG::25832", 25832, false)]
+    [InlineData("urn:ogc:def:crs:EPSG::5041", 5041, false)]
+    [InlineData("EPSG:3006", 3006, false)]
+    public async Task ProjectedSystems_AreReadInTheOrderTheirAuthorityDeclares(string crs, int srid, bool isNorthingFirst)
+    {
+        var (first, second) = isNorthingFirst ? (6580000, 674000) : (674000, 6580000);
+        var result = await ReadAsync($"""
+            <gml:boundedBy><gml:Envelope srsName="{crs}"><gml:lowerCorner>{first} {second}</gml:lowerCorner><gml:upperCorner>{first + 1} {second + 1}</gml:upperCorner></gml:Envelope></gml:boundedBy>
+            <wfs:member><app:Park gml:id="1"><app:shape><gml:Point srsName="{crs}"><gml:pos>{first} {second}</gml:pos></gml:Point></app:shape></app:Park></wfs:member>
+            """);
+
+        var geometry = Assert.Single(result.Features).Geometry!;
+        Assert.Equal(new Coordinate(674000, 6580000), geometry.Coordinate);
+        Assert.Equal(srid, geometry.SRID);
+        Assert.Equal(new Envelope(674000, 674001, 6580000, 6580001), result.Extent);
+    }
+
     [Fact]
     public async Task GeometryWithoutSrsName_InheritsTheOneOfItsCollectionEnvelope()
     {

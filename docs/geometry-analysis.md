@@ -48,14 +48,16 @@ exception that repeats the name, and no request is sent.
 The form of the name decides the axis order:
 
 - A URN or `/def/crs/` URI follows the authority. For EPSG:4326 and most other
-  geographic CRSs, latitude comes first.
-- A short code, `CRS84`, or WKT puts longitude first. WMS 1.3.0 is the exception:
+  geographic CRSs, latitude comes first. For some projected CRSs, such as
+  EPSG:3006 and EPSG:3035, northing comes first.
+- A short code, `CRS84`, or WKT puts longitude or easting first. WMS 1.3.0 is the exception:
   `EPSG:4326` there means latitude first, and `CRS:84` means longitude first.
 
-Geometries that the SDK returns always hold longitude in X and latitude in Y.
-Shared queries (`FeatureQueryRequest`) and raster windows also take longitude
-first, so EPSG:4326 is sent as CRS84 to OGC services. Another latitude-first CRS
-throws `NotSupportedException` there.
+Geometries that the SDK returns always hold longitude or easting in X and latitude or
+northing in Y. Shared queries (`FeatureQueryRequest`) and raster windows also take
+longitude or easting first, so EPSG:4326 is sent as CRS84 to OGC services. Raster
+windows are sent in the order of the CRS. In a shared query, any other CRS that puts
+latitude or northing first throws `NotSupportedException`.
 
 ## Planar analysis
 

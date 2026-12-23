@@ -80,7 +80,7 @@ internal static class GmlGeometryElements
         copy.DescendantsAndSelf().Attributes("srsName").Remove();
         DeclareDimensions(element, copy);
         var geometry = new GMLReader(factory).Read(new XDocument(copy));
-        if (crs?.IsLatitudeFirst == true)
+        if (crs?.IsNorthFirst == true)
         {
             geometry.Apply(SwapXyCoordinateFilter.Instance);
         }
@@ -97,7 +97,7 @@ internal static class GmlGeometryElements
             return null;
         }
 
-        return crs?.IsLatitudeFirst == true
+        return crs?.IsNorthFirst == true
             ? new Envelope(lower[1], upper[1], lower[0], upper[0])
             : new Envelope(lower[0], upper[0], lower[1], upper[1]);
     }
