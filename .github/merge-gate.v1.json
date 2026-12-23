@@ -5,18 +5,21 @@
     "codeql.yml": ["Analyze (csharp)"],
     "conformance.yml": ["Contract Conformance (pinned)"],
     "docs.yml": ["Build DocFX site"],
-    "native-aot.yml": ["NativeAOT Publish & Smoke Run"]
+    "native-aot.yml": ["NativeAOT Publish & Smoke Run"],
+    "sdk-conformance.yml": ["Live Reads, Writes and Offline Sync"]
   },
   "otherJobs": {
     "docs.yml": {
       "Deploy DocFX site": "Runs only on trunk, after the documentation is built."
+    },
+    "sdk-conformance.yml": {
+      "Shared SDK Scenarios": "Scenarios with open SDK issues still fail. It gates once every scenario passes or has a dated gap in the suite."
     }
   },
   "otherWorkflows": {
     "clean-code.yml": "Reads the pull request text, so it runs again on every edit. It is a required check of its own.",
     "close-external-prs.yml": "Closes pull requests from outside the organization. It tests nothing.",
     "repo-hygiene-check.yml": "Reads the pull request text and labels, so it runs again on every edit. It is a required check of its own.",
-    "sdk-conformance.yml": "Some shared scenarios fail because of the server or the suite, which a pull request here cannot fix.",
     "security.yml": "Reports advisories. A new advisory is dependency work and does not make a change wrong."
   }
 }

@@ -15,6 +15,7 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
     public async Task EveryScenario_IsRunAndRecorded()
     {
         using var environment = ConformanceEnvironment.Load(Variable(ConformanceEnvironment.PathVariable));
+        var packageVersion = SdkUnderTest.PackageVersionFor(environment.Tier, SdkUnderTest.PublishedVersion);
         var catalog = ScenarioCatalog.Load(environment.ScenariosPath);
         var cases = catalog.CasesFor(environment.Tier);
         var results = new List<ScenarioResult>(cases.Count);
@@ -25,7 +26,7 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
             results.Add(result);
         }
 
-        new ScenarioResults("dotnet", catalog.Version, results).Write(Variable(ResultsVariable));
+        new ScenarioResults("dotnet", catalog.Version, results) { PackageVersion = packageVersion }.Write(Variable(ResultsVariable));
         Assert.NotEmpty(results);
     }
 

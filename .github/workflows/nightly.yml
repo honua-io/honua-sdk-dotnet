@@ -1,9 +1,10 @@
 name: Nightly Live Suite
 
 # Runs the live suite from the source on trunk, against the pinned server and against the
-# newest one. The pinned result decides whether packages can be published and, after a day,
-# whether other pull requests can merge: see docs/release.md. The newest result is an early
-# warning about the pins.
+# newest one, every shared scenario, and one million generated histories of offline sync.
+# The pinned server, the live tests and the histories decide whether packages can be
+# published and, after a day, whether other pull requests can merge: see docs/release.md.
+# The newest server is an early warning about the pins.
 
 on:
   schedule:
@@ -27,9 +28,37 @@ jobs:
     with:
       mode: moving
 
+  shared-scenarios:
+    name: Shared scenarios
+    uses: ./.github/workflows/sdk-conformance.yml
+    with:
+      tier: nightly
+
+  offline-histories:
+    name: Offline Sync Histories
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HONUA_OFFLINE_HISTORIES: "1000000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET + NuGet
+        uses: ./.github/actions/setup-dotnet-and-nuget
+        with:
+          dotnet-version: "11.0.100"
+          github-actor: ${{ github.actor }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Play one million histories that no earlier night played
+        run: |
+          export HONUA_OFFLINE_HISTORY_SEED="$(( (GITHUB_RUN_NUMBER % 2000) * 1000000 + 1 ))"
+          scripts/run-tests.sh tests/Honua.Sdk.Offline.Tests/Honua.Sdk.Offline.Tests.csproj \
+            --configuration Release --filter "FullyQualifiedName~GeneratedHistoryTests"
+
   report:
     name: Nightly Report
-    needs: [pinned, newest]
+    needs: [pinned, newest, shared-scenarios, offline-histories]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -39,6 +68,8 @@ jobs:
     env:
       PINNED_RESULT: ${{ needs.pinned.result }}
       PINNED_EVIDENCE: ${{ needs.pinned.outputs.evidence }}
+      SCENARIOS_RESULT: ${{ needs.shared-scenarios.result }}
+      HISTORIES_RESULT: ${{ needs.offline-histories.result }}
       NEWEST_RESULT: ${{ needs.newest.result }}
       NEWEST_EVIDENCE: ${{ needs.newest.outputs.evidence }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

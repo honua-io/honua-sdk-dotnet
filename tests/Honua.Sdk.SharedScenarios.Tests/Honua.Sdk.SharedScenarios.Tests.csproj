@@ -17,7 +17,19 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
-  <ItemGroup>
+  <!-- HonuaSdkPackageVersion runs the scenarios on that published package instead of the source. -->
+  <PropertyGroup Condition="'$(HonuaSdkPackageVersion)' != ''">
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/obj/packages.published.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(HonuaSdkPackageVersion)' != ''">
+    <PackageReference Include="Honua.Sdk" VersionOverride="[$(HonuaSdkPackageVersion)]" />
+    <PackageReference Include="Honua.Sdk.AI" VersionOverride="[$(HonuaSdkPackageVersion)]" />
+    <PackageReference Include="Honua.Sdk.Arrow" VersionOverride="[$(HonuaSdkPackageVersion)]" />
+    <AssemblyMetadata Include="HonuaSdkPackageVersion" Value="$(HonuaSdkPackageVersion)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(HonuaSdkPackageVersion)' == ''">
     <ProjectReference Include="..\..\src\Honua.Sdk\Honua.Sdk.csproj" />
     <ProjectReference Include="..\..\src\Honua.Sdk.AI\Honua.Sdk.AI.csproj" />
     <ProjectReference Include="..\..\src\Honua.Sdk.Arrow\Honua.Sdk.Arrow.csproj" />

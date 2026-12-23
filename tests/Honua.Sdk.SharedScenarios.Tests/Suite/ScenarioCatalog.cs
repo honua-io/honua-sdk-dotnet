@@ -49,7 +49,9 @@ internal sealed class ScenarioCatalog(JsonElement scenarioList, JsonElement sdkL
 
             var supportedPaths = Strings(supported).ToHashSet(StringComparer.Ordinal);
             var due = Combinations(scenario).Where(parameters =>
-                IsSupported(parameters, supportedPaths) && IsDue(scenario, parameters, (transport, tier)));
+                IsSupported(parameters, supportedPaths)
+                && !Matches(scenario, "exceptions", (transport, parameters)).Any()
+                && IsDue(scenario, parameters, (transport, tier)));
             foreach (var parameters in due)
             {
                 yield return new ScenarioCase(scenario.GetProperty("id").GetString()!, transport, parameters)
@@ -70,18 +72,24 @@ internal sealed class ScenarioCatalog(JsonElement scenarioList, JsonElement sdkL
         IReadOnlyDictionary<string, JsonElement> parameters,
         (string Transport, string Tier) run)
     {
-        var caseTier = scenario.GetProperty("tier").GetString();
-        if (scenario.TryGetProperty("tierOverrides", out var overrides))
-        {
-            var match = overrides.EnumerateArray().FirstOrDefault(entry => entry.GetProperty("when").EnumerateObject()
-                .All(condition => condition.Value.ToString() == (condition.Name == "transport"
-                    ? run.Transport
-                    : parameters[condition.Name].ToString())));
-            caseTier = match.ValueKind == JsonValueKind.Object ? match.GetProperty("tier").GetString() : caseTier;
-        }
+        var caseTier = Matches(scenario, "tierOverrides", (run.Transport, parameters))
+            .Select(entry => entry.GetProperty("tier").GetString())
+            .FirstOrDefault(scenario.GetProperty("tier").GetString());
 
         return Array.IndexOf(Tiers, caseTier) <= Array.IndexOf(Tiers, run.Tier);
     }
+
+    /// <summary>The entries of the list whose conditions the combination meets.</summary>
+    private static IEnumerable<JsonElement> Matches(
+        JsonElement scenario,
+        string list,
+        (string Transport, IReadOnlyDictionary<string, JsonElement> Parameters) combination)
+        => scenario.TryGetProperty(list, out var entries)
+            ? entries.EnumerateArray().Where(entry => entry.GetProperty("when").EnumerateObject()
+                .All(condition => condition.Value.ToString() == (condition.Name == "transport"
+                    ? combination.Transport
+                    : combination.Parameters[condition.Name].ToString())))
+            : [];
 
     private static List<Dictionary<string, JsonElement>> Combinations(JsonElement scenario)
     {

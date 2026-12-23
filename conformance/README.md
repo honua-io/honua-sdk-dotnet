@@ -97,7 +97,8 @@ CONFORMANCE_IMAGE=image.binpb conformance/.fixtures/run.sh
 
 `tests/Honua.Sdk.SharedScenarios.Tests` runs the scenarios that every Honua SDK shares. The scenario list, the
 seeded data, the answer key and the checker live in honua-server under `tests/sdk-conformance/`.
-`.github/workflows/sdk-conformance.yml` pins them by commit.
+`.github/workflows/sdk-conformance.yml` pins them by commit. A pull request runs the tier `pr`, `nightly.yml` runs the
+tier `nightly`, and a release candidate runs the tier `candidate` on the published packages: see `docs/release.md`.
 
 The runner reads the list, runs every combination that applies to this SDK, and writes what a caller observed. The
 suite's checker decides from those observations what passes. A scenario that throws is recorded as failed with its
@@ -133,7 +134,7 @@ The tests in the `Live` folder of the same project use the same environment and 
 - Writes: each test imports and publishes its own layer, edits it over one protocol, reads it back over another and
   deletes the layer. An edit that a protocol cannot do must raise `NotSupportedException`.
 - Offline sync: generated histories of edits and faults, run by the offline engine against the server.
-  `tests/Honua.Sdk.Offline.Tests` plays 10,000 of them in memory. Set `HONUA_OFFLINE_HISTORIES` to play more and
+  `tests/Honua.Sdk.Offline.Tests` plays 10,000 of them in memory, and `nightly.yml` one million. Set `HONUA_OFFLINE_HISTORIES` to play more and
   `HONUA_OFFLINE_HISTORY_SEED` to start at another seed. A failure prints the smallest history that still fails.
 
 ```bash
