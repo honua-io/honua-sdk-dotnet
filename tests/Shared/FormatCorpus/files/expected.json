@@ -1,0 +1,1982 @@
+{
+  "gml2-short.gml": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "fid": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (-155.081 19.725)",
+        "attributes": {
+          "fid": "places.1",
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "gml3-short.gml": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (-155.081 19.725)",
+        "attributes": {
+          "gml_id": "places.1",
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "gml3-ogc-urn.gml": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (-155.081 19.725)",
+        "attributes": {
+          "gml_id": "places.1",
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "gml3-ogc-url.gml": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (-155.081 19.725)",
+        "attributes": {
+          "gml_id": "places.1",
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "gml3-application-members.gml": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (-155.081 19.725)",
+        "attributes": {
+          "gml_id": "places.1",
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "gml3-heights.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "LINESTRING Z (600000 2400000 5,600100 2400100 6.5)",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "gml3-curve.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "COMPOUNDCURVE (CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000))",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "gml3-curved-surface.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "CURVEPOLYGON (CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000,600100 2399900,600000 2400000))",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "gml3-nil.gml": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": null,
+          "count": null,
+          "height": null
+        }
+      }
+    ]
+  },
+  "points.fgb": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POINT (600100.5 2400100.25)",
+        "attributes": {
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      },
+      {
+        "wkt": "POINT (600000 2400000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "polygons.fgb": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POLYGON ((0 0,100 0,100 100,0 100,0 0),(10 10,10 20,20 20,20 10,10 10))",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "multipolygons.fgb": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "MULTIPOLYGON (((0 0,100 0,100 100,0 100,0 0)),((200 0,300 0,300 100,200 0)))",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "heights.fgb": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "LINESTRING Z (600000 2400000 5,600100 2400100 6.5)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "nulls.fgb": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POINT (600000 2400000)",
+        "attributes": {
+          "name": null,
+          "count": null,
+          "height": null
+        }
+      }
+    ]
+  },
+  "custom-crs.fgb": {
+    "crs": "custom",
+    "features": [
+      {
+        "wkt": "POINT (1000 2000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "curves.fgb": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "gzip.parquet": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POINT (600000 2400000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (600100.5 2400100.25)",
+        "attributes": {
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "snappy.parquet": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POINT (600000 2400000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (600100.5 2400100.25)",
+        "attributes": {
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "zstd.parquet": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POINT (600000 2400000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (600100.5 2400100.25)",
+        "attributes": {
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "none.parquet": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POINT (600000 2400000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "POINT (600100.5 2400100.25)",
+        "attributes": {
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "heights.parquet": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "LINESTRING Z (600000 2400000 5,600100 2400100 6.5)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "nulls.parquet": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POINT (600000 2400000)",
+        "attributes": {
+          "name": null,
+          "count": null,
+          "height": null
+        }
+      }
+    ]
+  },
+  "custom-crs.parquet": {
+    "crs": "custom",
+    "features": [
+      {
+        "wkt": "POINT (1000 2000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "undefined-crs.parquet": {
+    "crs": null,
+    "features": [
+      {
+        "wkt": "POINT (1000 2000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "decimal-integer.parquet": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "price": 123.45
+        }
+      }
+    ]
+  },
+  "decimal-fixed.parquet": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "price": 123.45
+        }
+      }
+    ]
+  },
+  "deflate.tif": {
+    "crs": "EPSG:32604",
+    "bounds": [
+      600000.0,
+      2397440.0,
+      602560.0,
+      2400000.0
+    ],
+    "nodata": null,
+    "overviews": 1,
+    "window": {
+      "bounds": [
+        601240.0,
+        2398920.0,
+        601320.0,
+        2399000.0
+      ],
+      "size": 8,
+      "bands": [
+        [
+          324,
+          325,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          344,
+          345
+        ]
+      ],
+      "valid": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "windowInDegrees": {
+      "bounds": [
+        -158.03,
+        21.69,
+        -158.02,
+        21.7
+      ],
+      "values": [
+        66,
+        78,
+        92,
+        104,
+        116,
+        130,
+        142,
+        156,
+        94,
+        106,
+        120,
+        132,
+        146,
+        158,
+        170,
+        184,
+        122,
+        134,
+        148,
+        160,
+        174,
+        186,
+        198,
+        212,
+        150,
+        162,
+        176,
+        188,
+        202,
+        214,
+        228,
+        240,
+        178,
+        190,
+        204,
+        216,
+        230,
+        242,
+        256,
+        268,
+        206,
+        218,
+        232,
+        244,
+        258,
+        270,
+        280,
+        292,
+        234,
+        246,
+        260,
+        272,
+        282,
+        294,
+        308,
+        320,
+        262,
+        274,
+        284,
+        296,
+        310,
+        322,
+        336,
+        348
+      ]
+    }
+  },
+  "default-compression.tif": {
+    "crs": "EPSG:32604",
+    "bounds": [
+      600000.0,
+      2397440.0,
+      602560.0,
+      2400000.0
+    ],
+    "nodata": null,
+    "overviews": 1,
+    "window": {
+      "bounds": [
+        601240.0,
+        2398920.0,
+        601320.0,
+        2399000.0
+      ],
+      "size": 8,
+      "bands": [
+        [
+          324,
+          325,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          344,
+          345
+        ]
+      ],
+      "valid": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "zstd.tif": {
+    "crs": "EPSG:32604",
+    "bounds": [
+      600000.0,
+      2397440.0,
+      602560.0,
+      2400000.0
+    ],
+    "nodata": null,
+    "overviews": 1,
+    "window": {
+      "bounds": [
+        601240.0,
+        2398920.0,
+        601320.0,
+        2399000.0
+      ],
+      "size": 8,
+      "bands": [
+        [
+          324,
+          325,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          344,
+          345
+        ]
+      ],
+      "valid": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "bands.tif": {
+    "crs": "EPSG:32604",
+    "bounds": [
+      600000.0,
+      2397440.0,
+      602560.0,
+      2400000.0
+    ],
+    "nodata": null,
+    "overviews": 0,
+    "window": {
+      "bounds": [
+        601240.0,
+        2398920.0,
+        601320.0,
+        2399000.0
+      ],
+      "size": 8,
+      "bands": [
+        [
+          324,
+          325,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          344,
+          345
+        ],
+        [
+          1324,
+          1325,
+          1326,
+          1327,
+          1328,
+          1329,
+          1330,
+          1331,
+          1326,
+          1327,
+          1328,
+          1329,
+          1330,
+          1331,
+          1332,
+          1333,
+          1328,
+          1329,
+          1330,
+          1331,
+          1332,
+          1333,
+          1334,
+          1335,
+          1330,
+          1331,
+          1332,
+          1333,
+          1334,
+          1335,
+          1336,
+          1337,
+          1332,
+          1333,
+          1334,
+          1335,
+          1336,
+          1337,
+          1338,
+          1339,
+          1334,
+          1335,
+          1336,
+          1337,
+          1338,
+          1339,
+          1340,
+          1341,
+          1336,
+          1337,
+          1338,
+          1339,
+          1340,
+          1341,
+          1342,
+          1343,
+          1338,
+          1339,
+          1340,
+          1341,
+          1342,
+          1343,
+          1344,
+          1345
+        ],
+        [
+          2324,
+          2325,
+          2326,
+          2327,
+          2328,
+          2329,
+          2330,
+          2331,
+          2326,
+          2327,
+          2328,
+          2329,
+          2330,
+          2331,
+          2332,
+          2333,
+          2328,
+          2329,
+          2330,
+          2331,
+          2332,
+          2333,
+          2334,
+          2335,
+          2330,
+          2331,
+          2332,
+          2333,
+          2334,
+          2335,
+          2336,
+          2337,
+          2332,
+          2333,
+          2334,
+          2335,
+          2336,
+          2337,
+          2338,
+          2339,
+          2334,
+          2335,
+          2336,
+          2337,
+          2338,
+          2339,
+          2340,
+          2341,
+          2336,
+          2337,
+          2338,
+          2339,
+          2340,
+          2341,
+          2342,
+          2343,
+          2338,
+          2339,
+          2340,
+          2341,
+          2342,
+          2343,
+          2344,
+          2345
+        ]
+      ],
+      "valid": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "custom-crs.tif": {
+    "crs": "custom",
+    "bounds": [
+      600000.0,
+      2397440.0,
+      602560.0,
+      2400000.0
+    ],
+    "nodata": null,
+    "overviews": 0,
+    "window": {
+      "bounds": [
+        601240.0,
+        2398920.0,
+        601320.0,
+        2399000.0
+      ],
+      "size": 8,
+      "bands": [
+        [
+          324,
+          325,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          344,
+          345
+        ]
+      ],
+      "valid": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "mask.tif": {
+    "crs": "EPSG:32604",
+    "bounds": [
+      600000.0,
+      2397440.0,
+      602560.0,
+      2400000.0
+    ],
+    "nodata": null,
+    "overviews": 0,
+    "window": {
+      "bounds": [
+        601240.0,
+        2398920.0,
+        601320.0,
+        2399000.0
+      ],
+      "size": 8,
+      "bands": [
+        [
+          324,
+          325,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          344,
+          345
+        ]
+      ],
+      "valid": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "pixel-is-point.tif": {
+    "crs": "EPSG:32604",
+    "bounds": [
+      600000.0,
+      2397440.0,
+      602560.0,
+      2400000.0
+    ],
+    "nodata": null,
+    "overviews": 0,
+    "window": {
+      "bounds": [
+        601240.0,
+        2398920.0,
+        601320.0,
+        2399000.0
+      ],
+      "size": 8,
+      "bands": [
+        [
+          324,
+          325,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          326,
+          327,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          328,
+          329,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          330,
+          331,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          332,
+          333,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          334,
+          335,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          336,
+          337,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          338,
+          339,
+          340,
+          341,
+          342,
+          343,
+          344,
+          345
+        ]
+      ],
+      "valid": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "sparse-nodata.tif": {
+    "crs": "EPSG:32604",
+    "bounds": [
+      600000.0,
+      2397440.0,
+      602560.0,
+      2400000.0
+    ],
+    "nodata": -9999.0,
+    "overviews": 0,
+    "window": {
+      "bounds": [
+        601240.0,
+        2398920.0,
+        601320.0,
+        2399000.0
+      ],
+      "size": 8,
+      "bands": [
+        [
+          -9999,
+          -9999,
+          -9999,
+          -9999,
+          328,
+          329,
+          330,
+          331,
+          -9999,
+          -9999,
+          -9999,
+          -9999,
+          330,
+          331,
+          332,
+          333,
+          -9999,
+          -9999,
+          -9999,
+          -9999,
+          332,
+          333,
+          334,
+          335,
+          -9999,
+          -9999,
+          -9999,
+          -9999,
+          334,
+          335,
+          336,
+          337,
+          -9999,
+          -9999,
+          -9999,
+          -9999,
+          336,
+          337,
+          338,
+          339,
+          -9999,
+          -9999,
+          -9999,
+          -9999,
+          338,
+          339,
+          340,
+          341,
+          -9999,
+          -9999,
+          -9999,
+          -9999,
+          340,
+          341,
+          342,
+          343,
+          -9999,
+          -9999,
+          -9999,
+          -9999,
+          342,
+          343,
+          344,
+          345
+        ]
+      ],
+      "valid": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "original.pmtiles": {
+    "tiles": {
+      "0/0/0": "1a3b0a06706c61636573120d120200001801220509f803901c120d120200001801220509ee31901c1a046e616d6522080a066265666f72652880207802",
+      "1/0/0": "1a2c0a06706c61636573120d120200001801220509f207a2381a046e616d6522080a066265666f72652880207802",
+      "1/1/0": "1a2c0a06706c61636573120d120200001801220509de23a2381a046e616d6522080a066265666f72652880207802"
+    }
+  },
+  "replaced.pmtiles": {
+    "tiles": {
+      "0/0/0": "1a530a06706c61636573120d120200001801220509f803901c120d120200001801220509ee31901c1a046e616d6522200a1e616674657220746865206172636869766520776173207265706c616365642880207802",
+      "1/0/0": "1a440a06706c61636573120d120200001801220509f207a2381a046e616d6522200a1e616674657220746865206172636869766520776173207265706c616365642880207802",
+      "1/1/0": "1a440a06706c61636573120d120200001801220509de23a2381a046e616d6522200a1e616674657220746865206172636869766520776173207265706c616365642880207802"
+    }
+  },
+  "v3-gzip.zarr": {
+    "array": "height",
+    "chunk": [
+      0,
+      1
+    ],
+    "values": [
+      12,
+      15,
+      18,
+      21,
+      36,
+      39,
+      42,
+      45,
+      60,
+      63,
+      66,
+      69,
+      84,
+      87,
+      90,
+      93
+    ]
+  },
+  "v3-zstd.zarr": {
+    "array": "height",
+    "chunk": [
+      0,
+      1
+    ],
+    "values": [
+      12,
+      15,
+      18,
+      21,
+      36,
+      39,
+      42,
+      45,
+      60,
+      63,
+      66,
+      69,
+      84,
+      87,
+      90,
+      93
+    ]
+  },
+  "v2-blosc.zarr": {
+    "array": "height",
+    "chunk": [
+      0,
+      1
+    ],
+    "values": [
+      12,
+      15,
+      18,
+      21,
+      36,
+      39,
+      42,
+      45,
+      60,
+      63,
+      66,
+      69,
+      84,
+      87,
+      90,
+      93
+    ]
+  },
+  "v2-zlib.zarr": {
+    "array": "height",
+    "chunk": [
+      0,
+      1
+    ],
+    "values": [
+      12,
+      15,
+      18,
+      21,
+      36,
+      39,
+      42,
+      45,
+      60,
+      63,
+      66,
+      69,
+      84,
+      87,
+      90,
+      93
+    ]
+  }
+}

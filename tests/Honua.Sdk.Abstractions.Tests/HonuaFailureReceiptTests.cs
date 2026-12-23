@@ -122,6 +122,28 @@ public sealed class HonuaFailureReceiptTests
     }
 
     [Fact]
+    public void FromHttpStatus_ClassifiesPreconditionFailedAsNonRetryableConflict()
+    {
+        var receipt = HonuaFailureReceiptFactory.FromHttpStatus(412);
+
+        Assert.Equal(HonuaFailureKind.Conflict, receipt.Kind);
+        Assert.Equal("resource_conflict", receipt.Code);
+        Assert.False(receipt.Retryable);
+    }
+
+    [Fact]
+    public void FromGrpc_ClassifiesResourceExhaustedAsRetryableThrottled()
+    {
+        const int resourceExhausted = 8;
+
+        var receipt = HonuaFailureReceiptFactory.FromGrpc(resourceExhausted, initialMetadata: null, trailingMetadata: null);
+
+        Assert.Equal(HonuaFailureKind.Throttled, receipt.Kind);
+        Assert.Equal("rate_limit_exceeded", receipt.Code);
+        Assert.True(receipt.Retryable);
+    }
+
+    [Fact]
     public void FromHttpResponse_ClassifiesHttp413AsNonRetryableValidation()
     {
         const string body = """{"title":"Payload Too Large","status":413,"detail":"Budget exceeded"}""";

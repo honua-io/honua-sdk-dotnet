@@ -139,8 +139,9 @@ internal static class HonuaOriginGuard
 
         return IsIpv4EmbeddedIPv6(b)
             || IsNat64IPv6(b)
-            || IsDiscardOrUniqueLocalIPv6(b)
-            || IsReserved2001Or6To4IPv6(b);
+            || IsDiscardDummyOrUniqueLocalIPv6(b)
+            || IsReserved2001Or6To4IPv6(b)
+            || IsDocumentationOrSegmentRoutingIPv6(b);
     }
 
     private static bool IsIpv4EmbeddedIPv6(ReadOnlySpan<byte> b)
@@ -168,14 +169,14 @@ internal static class HonuaOriginGuard
         return IsAllZero(b[4..12]) || (b[4] == 0x00 && b[5] == 0x01);
     }
 
-    private static bool IsDiscardOrUniqueLocalIPv6(ReadOnlySpan<byte> b)
+    private static bool IsDiscardDummyOrUniqueLocalIPv6(ReadOnlySpan<byte> b)
     {
         if ((b[0] & 0xfe) == 0xfc)
         {
             return true;
         }
 
-        return b[0] == 0x01 && b[1] == 0x00 && IsAllZero(b[2..8]);
+        return b[0] == 0x01 && b[1] == 0x00 && IsAllZero(b[2..7]) && b[7] <= 0x01;
     }
 
     private static bool IsReserved2001Or6To4IPv6(ReadOnlySpan<byte> b)
@@ -192,6 +193,10 @@ internal static class HonuaOriginGuard
 
         return (b[2] & 0xfe) == 0x00 || (b[2] == 0x0d && b[3] == 0xb8);
     }
+
+    private static bool IsDocumentationOrSegmentRoutingIPv6(ReadOnlySpan<byte> b)
+        => (b[0] == 0x3f && b[1] == 0xff && (b[2] & 0xf0) == 0x00)
+            || (b[0] == 0x5f && b[1] == 0x00);
 
     private static bool IsAllZero(ReadOnlySpan<byte> bytes)
         => bytes.IndexOfAnyExcept((byte)0) < 0;

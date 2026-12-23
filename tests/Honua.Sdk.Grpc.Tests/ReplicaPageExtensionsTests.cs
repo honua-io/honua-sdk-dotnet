@@ -4,6 +4,7 @@
 using Grpc.Core;
 using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.Processes.Models;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Grpc.Tests;
 
@@ -50,9 +51,26 @@ public sealed class ReplicaPageExtensionsTests
         Assert.Equal("cp-final", pages[1].Checkpoint);
         Assert.Null(requests[0].PageToken);
         Assert.Equal("page-2", requests[1].PageToken);
-        Assert.Equal("cp-0", requests[1].Checkpoint);
         Assert.Equal(100, requests[1].PageSize);
     }
+
+    [Fact]
+    public Task DownloadReplicaPagesAsync_FromACheckpoint_ContinuesWithThePageTokenAlone()
+        => ExpectedFailure.WaitingOnAsync("backlog item NET-132", "Actual:   \"cp-0\"", async () =>
+        {
+            var requests = new List<DownloadReplicaPageRequest>();
+            var client = new StubReplicaClient(request =>
+            {
+                requests.Add(request);
+                return new DownloadReplicaPageResponse { NextPageToken = requests.Count == 1 ? "page-2" : null };
+            });
+
+            var firstRequest = new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, Checkpoint = "cp-0" };
+            await client.DownloadReplicaPagesAsync(firstRequest).CountAsync();
+
+            Assert.Equal("page-2", requests[1].PageToken);
+            Assert.Null(requests[1].Checkpoint);
+        });
 
     [Fact]
     public async Task DownloadReplicaPagesAsync_ThrowsOnRepeatedPageToken()

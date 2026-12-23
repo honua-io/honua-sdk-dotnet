@@ -3,6 +3,7 @@
 
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Admin.Tests;
 
@@ -145,46 +146,48 @@ public sealed class AdminCatalogListTests
         Assert.Equal(0, calls);
     }
 
-    [Theory]
-    [InlineData("empty")]
-    [InlineData("short")]
-    [InlineData("full")]
-    public async Task ListServicesAsync_StopsWithoutReadingAnotherPage(string stop)
+    [Fact]
+    public async Task ListServicesAsync_FullPageHoldsTheTotal_StopsWithoutReadingAnotherPage()
     {
         var calls = 0;
-        var count = stop switch
-        {
-            "full" => 100,
-            "short" => 1,
-            "empty" => 0,
-            _ => throw new ArgumentOutOfRangeException(nameof(stop), stop, "Unknown walk stop.")
-        };
         var client = TestHelpers.CreateClient(_ =>
         {
             calls++;
-            if (calls > 1)
-                throw new InvalidOperationException("The walk requested another page.");
-
-            return Task.FromResult(TestHelpers.CreateJsonResponse(new
-            {
-                items = Enumerable.Range(0, count).Select(index => new
-                {
-                    serviceName = $"svc-{index}",
-                    layerCount = 1,
-                    enabledProtocols = Array.Empty<string>()
-                }).ToArray(),
-                page = 1,
-                pageSize = 100,
-                total = stop == "full" ? 100 : 50,
-                layerTotal = count
-            }));
+            return Task.FromResult(ServicePage(count: 100, total: 100));
         });
 
         var services = await client.ListServicesAsync();
 
         Assert.Equal(1, calls);
-        Assert.Equal(count, services.Count);
+        Assert.Equal(100, services.Count);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public Task ListServicesAsync_PagesEndBeforeTheTotal_Throws(int returned)
+        => ExpectedFailure.WaitingOnAsync("backlog item NET-051", "No exception was thrown", async () =>
+        {
+            var calls = 0;
+            var client = TestHelpers.CreateClient(_ => Task.FromResult(ServicePage(++calls == 1 ? returned : 0, total: 50)));
+
+            await Assert.ThrowsAnyAsync<Exception>(() => client.ListServicesAsync());
+        });
+
+    private static HttpResponseMessage ServicePage(int count, int total)
+        => TestHelpers.CreateJsonResponse(new
+        {
+            items = Enumerable.Range(0, count).Select(index => new
+            {
+                serviceName = $"svc-{index}",
+                layerCount = 1,
+                enabledProtocols = Array.Empty<string>()
+            }).ToArray(),
+            page = 1,
+            pageSize = 100,
+            total,
+            layerTotal = count
+        });
 
     [Fact]
     public async Task ListLayersAsync_ReadsTheNextPageAndKeepsTheServiceName()
