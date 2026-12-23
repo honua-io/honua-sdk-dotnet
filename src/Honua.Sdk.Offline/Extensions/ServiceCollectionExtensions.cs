@@ -69,7 +69,6 @@ public static class HonuaOfflineServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaReplicaSyncClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaReplicaSyncClientOptions>(
             sp.GetRequiredService<IOptions<HonuaReplicaSyncClientOptions>>().Value,

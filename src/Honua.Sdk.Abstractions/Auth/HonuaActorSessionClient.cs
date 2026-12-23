@@ -66,22 +66,13 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
     {
         var endpoint = ResolveAndValidateEndpoint(request);
         using var message = BuildRequest(endpoint, request);
-        using var timeoutCts = BoundedHttpContentReader.CreateReadTimeoutSource(_httpClient.Timeout, cancellationToken);
-        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
         try
         {
-            using var response = await _httpClient
-                .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
-                .ConfigureAwait(false);
-            return await ProcessResponseAsync(response, effectiveToken).ConfigureAwait(false);
+            using var response = await _httpClient.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
+            return await ProcessResponseAsync(response, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (HonuaHttpException failure)
         {
-            throw;
-        }
-        catch (Exception ex) when (ex is HonuaHttpException or HttpRequestException or IOException or OperationCanceledException)
-        {
-            var failure = AsHttpException(ex);
             return new HonuaActorSessionOutcome
             {
                 Status = HonuaActorSessionStatus.Unavailable,
@@ -91,10 +82,6 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
             };
         }
     }
-
-    private static HonuaHttpException AsHttpException(Exception exception) => exception is HonuaHttpException failed
-        ? failed
-        : new HonuaHttpException(exception.Message, HonuaHttpFailure.FromTransport(exception));
 
     private Uri ResolveAndValidateEndpoint(HonuaActorSessionRequest? request)
     {
@@ -165,6 +152,7 @@ public sealed class HonuaActorSessionClient : IHonuaActorSessionClient
             HttpStatus = (int)response.StatusCode,
             Message = $"Actor session request failed with HTTP {(int)response.StatusCode}.",
             FailureReceipt = receipt,
+            ResponseBody = body,
         };
     }
 

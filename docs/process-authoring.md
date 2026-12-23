@@ -263,7 +263,7 @@ For a previously submitted job, call
 `WaitForTerminalAsync(jobId, timeout, cancellationToken: cancellationToken)`.
 Only `successful` returns normally; `failed` and `dismissed` throw
 `HonuaProcessesException`. A local timeout also throws that exception with
-`StatusCode == RequestTimeout` and the observed `JobId`, while caller cancellation
+`FailureKind == HonuaFailureKind.Timeout` and the observed `JobId`, while caller cancellation
 remains `OperationCanceledException`. Neither operation dismisses the remote job
 on a local timeout or cancellation. Sync HTTP errors preserve server problem details;
 a synchronous response may not expose a job ID.

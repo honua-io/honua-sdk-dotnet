@@ -92,6 +92,8 @@ public sealed record HonuaActorSessionOutcome
     /// <summary>Normalized failure receipt when the server returned an error response.</summary>
     public HonuaFailureReceipt? FailureReceipt { get; init; }
 
+    internal string? ResponseBody { get; init; }
+
     /// <summary>Indicates whether the lookup produced a verified actor session.</summary>
     public bool IsVerified => Status == HonuaActorSessionStatus.Verified && Session is not null;
 }
@@ -121,6 +123,7 @@ public sealed class HonuaActorSessionApiException : HonuaHttpException
             ? null
             : (HttpStatusCode?)outcome.HttpStatus,
         Receipt = outcome.FailureReceipt ?? CreateFallbackReceipt(outcome),
+        ResponseBody = outcome.ResponseBody,
         InnerException = innerException,
     };
 

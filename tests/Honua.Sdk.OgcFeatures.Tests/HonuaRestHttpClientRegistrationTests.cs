@@ -171,46 +171,21 @@ public sealed class HonuaRestHttpClientRegistrationTests
         Assert.Equal(1, handler.Attempts);
     }
 
-    [Fact]
-    public async Task ConfigureHonuaRestHttpClient_EventStreamResponse_BypassesAttemptBodyDeadline()
+    [Theory]
+    [InlineData("text/event-stream")]
+    [InlineData("application/octet-stream")]
+    public async Task ConfigureHonuaRestHttpClient_BodyThatPausesForLessThanTheTimeout_IsReadInFull(string mediaType)
     {
         var options = new TestClientOptions
         {
             Timeout = TimeSpan.FromSeconds(1),
-            MaxRetryAttempts = 2,
-            PrimaryHttpMessageHandlerFactory = () => new DelayedStreamHandler(
-                "text/event-stream",
-                TimeSpan.FromMilliseconds(700)),
-        };
-
-        using var provider = BuildProvider(options, configureRetry: null);
-        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("https://example.test/apply"));
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
-        var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("data: first\n\ndata: second\n\n", body);
-    }
-
-    [Fact]
-    public async Task ConfigureHonuaRestHttpClient_ExplicitStreamingOptOutOption_BypassesAttemptBodyDeadline()
-    {
-        var options = new TestClientOptions
-        {
-            Timeout = TimeSpan.FromSeconds(1),
-            MaxRetryAttempts = 2,
-            PrimaryHttpMessageHandlerFactory = () => new DelayedStreamHandler(
-                "application/octet-stream",
-                TimeSpan.FromMilliseconds(700)),
+            PrimaryHttpMessageHandlerFactory = () => new DelayedStreamHandler(mediaType, TimeSpan.FromMilliseconds(700)),
         };
 
         using var provider = BuildProvider(options, configureRetry: null);
         var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("https://example.test/stream"));
-        request.Options.Set(HonuaRestHttpClientRegistration.BypassAttemptResponseTimeoutKey, true);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
         var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
 
@@ -219,15 +194,12 @@ public sealed class HonuaRestHttpClientRegistrationTests
     }
 
     [Fact]
-    public async Task ConfigureHonuaRestHttpClient_NonEventStreamWithoutOptOut_EnforcesAttemptBodyDeadline()
+    public async Task ConfigureHonuaRestHttpClient_BodyThatPausesForLongerThanTheTimeout_FailsWithTimeoutKind()
     {
         var options = new TestClientOptions
         {
-            Timeout = TimeSpan.FromSeconds(1),
-            MaxRetryAttempts = 2,
-            PrimaryHttpMessageHandlerFactory = () => new DelayedStreamHandler(
-                "application/json",
-                TimeSpan.FromMilliseconds(900)),
+            Timeout = TimeSpan.FromMilliseconds(200),
+            PrimaryHttpMessageHandlerFactory = () => new DelayedStreamHandler("text/event-stream", TimeSpan.FromSeconds(5)),
         };
 
         using var provider = BuildProvider(options, configureRetry: null);
@@ -236,12 +208,38 @@ public sealed class HonuaRestHttpClientRegistrationTests
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("https://example.test/slow"));
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             response.Content.ReadAsStringAsync(CancellationToken.None));
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Contains("https://example.test sent no data for 200 ms", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task AttemptDeadlineStream_SynchronousRead_ReadsDataDirectly()
+    public async Task ConfigureHonuaRestHttpClient_OpenCircuit_FailsWithTransportKindWithoutSending()
+    {
+        var handler = new CountingHandler(failuresBeforeSuccess: int.MaxValue);
+        var options = new TestClientOptions { PrimaryHttpMessageHandlerFactory = () => handler };
+        using var provider = BuildProvider(options, configureRetry: null);
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+        var endpoint = new Uri("https://example.test/edits");
+
+        HonuaHttpException? failure = null;
+        for (var request = 0; request < 200 && failure is null; request++)
+        {
+            failure = await Record.ExceptionAsync(async () =>
+            {
+                using var response = await client.PostAsync(endpoint, content: null, CancellationToken.None);
+            }) as HonuaHttpException;
+        }
+
+        Assert.NotNull(failure);
+        Assert.Equal(HonuaFailureKind.Transport, failure.FailureKind);
+        Assert.False(failure.FailureReceipt.WriteMayHaveCommitted);
+        Assert.Contains("https://example.test are paused", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ResponseStream_SynchronousRead_ReadsDataDirectly()
     {
         var options = new TestClientOptions
         {
@@ -265,7 +263,7 @@ public sealed class HonuaRestHttpClientRegistrationTests
     }
 
     [Fact]
-    public async Task AttemptDeadlineStream_SynchronousRead_UnblocksAndThrowsWhenDeadlineElapses()
+    public async Task ResponseStream_SynchronousRead_UnblocksAndThrowsWhenDeadlineElapses()
     {
         var options = new TestClientOptions
         {
@@ -283,7 +281,9 @@ public sealed class HonuaRestHttpClientRegistrationTests
             CancellationToken.None);
         using var stream = await response.Content.ReadAsStreamAsync(CancellationToken.None);
 
-        Assert.ThrowsAny<OperationCanceledException>(() => stream.Read(new byte[16], 0, 16));
+        Assert.Equal(
+            HonuaFailureKind.Timeout,
+            Assert.Throws<HonuaHttpException>(() => stream.Read(new byte[16], 0, 16)).FailureKind);
     }
 
     [Fact]

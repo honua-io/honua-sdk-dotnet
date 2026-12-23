@@ -111,7 +111,7 @@ public sealed partial class HonuaGrpcClient
         }
     }
 
-    private static async Task<Proto.FeaturePage?> MoveNextStreamPageAsync(
+    private async Task<Proto.FeaturePage?> MoveNextStreamPageAsync(
         AsyncServerStreamingCall<Proto.FeaturePage> call,
         CancellationToken cancellationToken)
     {
@@ -123,7 +123,7 @@ public sealed partial class HonuaGrpcClient
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcException.TranslateAsync(ex, call.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, new("QueryFeaturesStream", _options), call.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 }

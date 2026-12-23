@@ -140,9 +140,6 @@ public static class ServiceCollectionExtensions
     private static void ConfigureClientFromOptions(HttpClient client, HonuaAdminClientOptions options)
     {
         client.BaseAddress = options.BaseAddress;
-        client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(
-            options.Timeout,
-            options.EnableRetry);
     }
 
     private static void ValidateOptions(HonuaAdminClientOptions options)

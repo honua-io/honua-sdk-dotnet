@@ -4,6 +4,7 @@
 using System.Net;
 using System.Reflection;
 using System.Text;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.Admin.Geocoding;
@@ -23,7 +24,7 @@ public sealed class ClientOptionsTests
     }
 
     [Fact]
-    public void AddHonuaAdmin_ConfiguresHttpClientTimeout()
+    public void AddHonuaAdmin_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(42);
         var services = new ServiceCollection();
@@ -37,14 +38,14 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaAdminClient>();
 
-        Assert.Equal(timeout, GetHttpClient(client, "_http").Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client, "_http").Timeout);
         Assert.IsAssignableFrom<IHonuaAdminExportClient>(client);
         Assert.IsAssignableFrom<IHonuaAdminImportClient>(client);
         Assert.IsAssignableFrom<IHonuaAdminApiKeysClient>(client);
     }
 
     [Fact]
-    public void AddHonuaGeocoding_ConfiguresHttpClientTimeout()
+    public void AddHonuaGeocoding_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(37);
         var services = new ServiceCollection();
@@ -58,7 +59,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaGeocodingClient>();
 
-        Assert.Equal(timeout, GetHttpClient(client, "_http").Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client, "_http").Timeout);
     }
 
     [Fact]
@@ -78,7 +79,7 @@ public sealed class ClientOptionsTests
     }
 
     [Fact]
-    public void AddHonuaCatalog_ConfiguresHttpClientTimeout()
+    public void AddHonuaCatalog_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(39);
         var services = new ServiceCollection();
@@ -92,7 +93,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaCatalogClient>();
 
-        Assert.Equal(timeout, GetHttpClient(client, "_http").Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client, "_http").Timeout);
     }
 
     [Fact]
@@ -141,20 +142,52 @@ public sealed class ClientOptionsTests
         services.AddHonuaGeocoding(o => ConfigureSiblingOptions(o, new SiblingRegistration("https://geocoding.honua.example", "geocoding-key", 22, key => geocodingApiKey = key, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"candidates":[]}""", Encoding.UTF8, "application/json") })));
 
         await using var provider = services.BuildServiceProvider();
-        var admin = provider.GetRequiredService<IHonuaAdminClient>();
+        Assert.NotNull(provider.GetRequiredService<IHonuaAdminClient>());
         var catalog = provider.GetRequiredService<IHonuaCatalogClient>();
         var geocoding = provider.GetRequiredService<IHonuaGeocodingClient>();
 
-        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(admin, "_http").Timeout);
-        Assert.Equal(TimeSpan.FromSeconds(15), GetHttpClient(catalog, "_http").Timeout);
         Assert.Equal(new Uri("https://catalog.honua.example"), GetHttpClient(catalog, "_http").BaseAddress);
-        Assert.Equal(TimeSpan.FromSeconds(22), GetHttpClient(geocoding, "_http").Timeout);
         Assert.Equal(new Uri("https://geocoding.honua.example"), GetHttpClient(geocoding, "_http").BaseAddress);
 
         await catalog.ListServicesAsync();
         await geocoding.ForwardGeocodeAsync("123 Main St");
         Assert.Equal("catalog-key", catalogApiKey);
         Assert.Equal("geocoding-key", geocodingApiKey);
+    }
+
+    [Fact]
+    public async Task SiblingRegistrations_EachClientUsesItsOwnTimeout()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaCatalog(options => ConfigureSilentServer(options, 60));
+        services.AddHonuaGeocoding(options => ConfigureSilentServer(options, 90));
+        await using var provider = services.BuildServiceProvider();
+
+        var catalog = await Assert.ThrowsAnyAsync<HonuaHttpException>(() =>
+            provider.GetRequiredService<IHonuaCatalogClient>().ListServicesAsync());
+        var geocoding = await Assert.ThrowsAnyAsync<HonuaHttpException>(() =>
+            provider.GetRequiredService<IHonuaGeocodingClient>().ForwardGeocodeAsync("123 Main St"));
+
+        Assert.Contains("Timeout (60 ms)", catalog.Message, StringComparison.Ordinal);
+        Assert.Contains("Timeout (90 ms)", geocoding.Message, StringComparison.Ordinal);
+    }
+
+    private static void ConfigureSilentServer(HonuaAdminClientOptions options, int timeoutMilliseconds)
+    {
+        options.BaseAddress = new Uri("https://honua.example");
+        options.EnableRetry = false;
+        options.Timeout = TimeSpan.FromMilliseconds(timeoutMilliseconds);
+        options.PrimaryHttpMessageHandlerFactory = () => new SilentHandler();
+    }
+
+    private sealed class SilentHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
     }
 
     private sealed record SiblingRegistration(

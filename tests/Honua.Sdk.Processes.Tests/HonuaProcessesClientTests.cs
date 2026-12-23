@@ -222,7 +222,7 @@ public sealed class HonuaProcessesClientTests
     }
 
     [Fact]
-    public void AddHonuaProcesses_ConfiguresHttpClientTimeoutAndOptions()
+    public void AddHonuaProcesses_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(42);
         var services = new ServiceCollection();
@@ -236,7 +236,7 @@ public sealed class HonuaProcessesClientTests
         using var provider = services.BuildServiceProvider();
         var client = Assert.IsType<HonuaProcessesClient>(provider.GetRequiredService<IHonuaProcessesClient>());
 
-        Assert.Equal(timeout, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
     }
 
     [Fact]

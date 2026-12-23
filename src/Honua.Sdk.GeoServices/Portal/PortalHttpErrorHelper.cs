@@ -18,15 +18,9 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // When retries are disabled, HonuaAttemptResponseTimeoutHandler is absent and HttpClient.Timeout stops
-        // once headers arrive under ResponseHeadersRead. Link a timeout budget across both send and body read.
-        using var timeoutCts = CreateUnretriedTimeoutScope(cancellationToken);
-        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
-
-        using var response = await _httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            effectiveToken).ConfigureAwait(false);
+        using var response = await _httpClient
+            .SendWithinAsync(request, new RequestLimits(request, _options.Timeout), cancellationToken)
+            .ConfigureAwait(false);
 
         string body;
         try
@@ -34,7 +28,7 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
             body = await GeoServicesHttp.ReadStringWithLimitAsync(
                 response,
                 _options.MaxResponseBytes,
-                effectiveToken).ConfigureAwait(false);
+                cancellationToken).ConfigureAwait(false);
         }
         catch (HonuaFeatureServerResponseTooLargeException ex)
         {
@@ -67,20 +61,6 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
             Expires = wire.Expires.Value,
             Ssl = wire.Ssl ?? true,
         };
-    }
-
-    private CancellationTokenSource? CreateUnretriedTimeoutScope(CancellationToken cancellationToken)
-    {
-        if (_options.EnableRetry ||
-            _options.Timeout <= TimeSpan.Zero ||
-            _options.Timeout == Timeout.InfiniteTimeSpan)
-        {
-            return null;
-        }
-
-        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(_options.Timeout);
-        return linked;
     }
 
     private static void EnsurePortalSuccess(HttpResponseMessage response, string body)

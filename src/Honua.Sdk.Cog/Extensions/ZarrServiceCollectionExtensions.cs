@@ -27,7 +27,6 @@ public static class ZarrServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaZarrClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaZarrClientOptions>(
             sp.GetRequiredService<IOptions<HonuaZarrClientOptions>>().Value,

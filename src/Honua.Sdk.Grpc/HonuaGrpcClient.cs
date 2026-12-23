@@ -159,7 +159,7 @@ public sealed partial class HonuaGrpcClient :
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcException.TranslateAsync(ex, call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, new(spec.MethodName, _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\PacedContent.cs" Link="Shared\PacedContent.cs" />
     <Compile Include="..\Shared\MockHttpHandler.cs" Link="Fixtures\MockHttpHandler.cs" />
   </ItemGroup>
 

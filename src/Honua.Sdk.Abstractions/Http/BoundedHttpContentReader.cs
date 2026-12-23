@@ -172,18 +172,6 @@ internal static class BoundedHttpContentReader
         }
     }
 
-    public static CancellationTokenSource? CreateReadTimeoutSource(TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        if (timeout <= TimeSpan.Zero || timeout == Timeout.InfiniteTimeSpan)
-        {
-            return null;
-        }
-
-        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(timeout);
-        return linked;
-    }
-
     private static string DecodeString(MemoryStream buffer, string? charSet)
     {
         if (string.IsNullOrWhiteSpace(charSet))

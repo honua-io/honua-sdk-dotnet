@@ -214,13 +214,9 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
 
     private async Task<JsonDocument> SendAsync(HttpRequestMessage request, string url, CancellationToken cancellationToken)
     {
-        using var timeoutCts = BoundedHttpContentReader.CreateReadTimeoutSource(_httpClient.Timeout, cancellationToken);
-        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
-        using var response = await _httpClient
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
-            .ConfigureAwait(false);
+        using var response = await _httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
 
-        using var buffered = await ReadBoundedResponseAsync(response, url, effectiveToken).ConfigureAwait(false);
+        using var buffered = await ReadBoundedResponseAsync(response, url, cancellationToken).ConfigureAwait(false);
         var bytes = buffered.GetBuffer().AsMemory(0, (int)buffered.Length);
         if (!response.IsSuccessStatusCode)
         {

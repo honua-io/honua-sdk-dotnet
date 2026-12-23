@@ -20,12 +20,7 @@ public interface IHonuaClientOptions
     /// </summary>
     Uri? BaseAddress { get; set; }
 
-    /// <summary>
-    /// Overall request budget per call, including retry attempts.
-    /// Must be in the range (10 ms, 24 h). When retry is enabled, each attempt
-    /// is limited to about 45% of this budget, and that limit covers response
-    /// headers and the response body, including streaming reads.
-    /// </summary>
+    /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     TimeSpan Timeout { get; set; }
 
     /// <summary>

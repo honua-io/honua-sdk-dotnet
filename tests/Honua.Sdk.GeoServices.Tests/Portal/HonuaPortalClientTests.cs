@@ -302,7 +302,9 @@ public sealed class HonuaPortalClientTests
             Timeout = TimeSpan.FromMilliseconds(50),
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetInfoAsync());
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetInfoAsync());
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Contains("client option Timeout (50 ms)", failure.Message, StringComparison.Ordinal);
     }
 
     private sealed class StalledBodyHttpContent : HttpContent

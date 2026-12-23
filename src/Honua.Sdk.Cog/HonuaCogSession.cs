@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http.Headers;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Internal;
@@ -252,40 +253,16 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
 
         var meta = _tracker.PrepareRange(range.Purpose, range.Offset, range.Length);
         using var request = BuildRangeRequest(_cogUri, meta, _headers);
-        using var timeoutCts = CreateRequestTimeoutSource(cancellationToken);
-        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
-        try
-        {
-            using var response = await _httpClient
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
-                .ConfigureAwait(false);
-            await _tracker.ValidateResponseHeadAsync(meta, response, effectiveToken).ConfigureAwait(false);
-            var bytes = await ReadBoundedStreamAsync(meta, response, effectiveToken).ConfigureAwait(false);
-            return _tracker.RecordResponseBody(meta, response, bytes);
-        }
-        catch (OperationCanceledException ex) when (timeoutCts is not null && !cancellationToken.IsCancellationRequested)
-        {
-            throw new HonuaHttpException(
-                "COG Range request timed out.",
-                HonuaHttpFailure.FromClient(HonuaFailureKind.Timeout, "timeout") with { InnerException = ex });
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new HonuaHttpException("COG Range request failed.", HonuaHttpFailure.FromTransport(ex));
-        }
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        await _tracker.ValidateResponseHeadAsync(meta, response, cancellationToken).ConfigureAwait(false);
+        var bytes = await ReadBoundedStreamAsync(meta, response, cancellationToken).ConfigureAwait(false);
+        return _tracker.RecordResponseBody(meta, response, bytes);
     }
 
-    private CancellationTokenSource? CreateRequestTimeoutSource(CancellationToken cancellationToken)
-    {
-        if (_timeout == Timeout.InfiniteTimeSpan || _timeout <= TimeSpan.Zero)
-        {
-            return null;
-        }
-
-        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(_timeout);
-        return linked;
-    }
+    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        _timeout == Timeout.InfiniteTimeSpan
+            ? _httpClient!.SendOrFailAsync(request, cancellationToken)
+            : _httpClient!.SendWithinAsync(request, new RequestLimits(request, _timeout), cancellationToken);
 
     private async Task<byte[]> ReadBoundedStreamAsync(
         CogRangeRequestMeta meta,

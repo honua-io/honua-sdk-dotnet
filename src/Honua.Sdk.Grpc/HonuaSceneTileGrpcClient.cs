@@ -100,7 +100,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcException.TranslateAsync(ex, call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, new("GetTile", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -135,7 +135,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         }
     }
 
-    private static async Task<bool> MoveNextTileAsync(
+    private async Task<bool> MoveNextTileAsync(
         AsyncServerStreamingCall<Proto.Tile> call,
         CancellationToken cancellationToken)
     {
@@ -145,7 +145,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcException.TranslateAsync(ex, call.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, new("StreamTiles", _options), call.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 

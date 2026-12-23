@@ -144,6 +144,17 @@ public sealed class HonuaExceptionFailureReceiptContractTests
             });
         }
 
+        if (type == typeof(HonuaCogException))
+        {
+            return new HonuaCogException("invalid-candidate", "not a COG");
+        }
+
+        if (type == typeof(HonuaCogUnsupportedCapabilityException))
+        {
+            return new HonuaCogUnsupportedCapabilityException(
+                "unsupported", "not served directly", new HonuaCogUnsupportedDetails { Disposition = default });
+        }
+
         if (type == typeof(HonuaCogBudgetException))
         {
             return new HonuaCogBudgetException(HttpStatusCode.RequestEntityTooLarge, "too large");

@@ -6,20 +6,14 @@ namespace Honua.Sdk.Abstractions.Http;
 internal static class HttpTransport
 {
     // For clients that an application builds on its own HttpClient, without the registered request pipeline.
-    public static async Task<HttpResponseMessage> SendOrFailAsync(
-        this HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            response.RequestMessage ??= request;
-            return response;
-        }
-        catch (HttpRequestException ex)
-        {
-            throw ConnectionFailed(ex, request);
-        }
-    }
+    public static Task<HttpResponseMessage> SendOrFailAsync(
+        this HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken) =>
+        http.SendWithinAsync(request, new RequestLimits(request, http.Timeout, "HttpClient.Timeout"), cancellationToken);
+
+    public static Task<HttpResponseMessage> SendWithinAsync(
+        this HttpClient http, HttpRequestMessage request, RequestLimits limits, CancellationToken cancellationToken) =>
+        limits.SendAsync(
+            token => http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token), cancellationToken);
 
     public static HonuaHttpException ConnectionFailed(Exception exception, HttpRequestMessage request) => new(
         $"The request to {Origin(request)} failed: {exception.Message}",

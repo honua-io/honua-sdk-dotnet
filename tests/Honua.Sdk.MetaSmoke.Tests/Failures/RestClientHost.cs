@@ -19,7 +19,7 @@ internal sealed class RestClientHost : IDisposable
     private readonly ServiceProvider _provider;
     private readonly ServiceCollection _services = new();
 
-    public RestClientHost(ServerReply reply, Action<IHonuaClientOptions>? configure = null)
+    public RestClientHost(ServerReply reply, TimeSpan? timeout = null, bool enableRetry = false)
     {
         foreach (var registration in Registrations)
         {
@@ -32,16 +32,20 @@ internal sealed class RestClientHost : IDisposable
         _provider = _services.BuildServiceProvider();
         HttpClient = new HttpClient(new MockHttpHandler((request, ct) => reply(request, ct))) { BaseAddress = BaseAddress };
 
+        HttpClient.Timeout = timeout ?? HttpClient.Timeout;
+
         void Configure(IHonuaClientOptions options)
         {
             options.BaseAddress = BaseAddress;
-            options.EnableRetry = false;
             options.PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler((request, ct) => reply(request, ct));
-            configure?.Invoke(options);
+            options.EnableRetry = enableRetry;
+            options.Timeout = timeout ?? options.Timeout;
         }
     }
 
     public HttpClient HttpClient { get; }
+
+    public CancellationToken Caller { get; init; }
 
     public T Client<T>()
         where T : class

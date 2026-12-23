@@ -275,7 +275,7 @@ public sealed class HonuaConsoleShareClientTests
     }
 
     [Fact]
-    public void AddHonuaConsoleShare_ConfiguresHttpClientTimeoutAndResolvesClient()
+    public void AddHonuaConsoleShare_ResolvesClient()
     {
         var timeout = TimeSpan.FromSeconds(42);
         var services = new ServiceCollection();

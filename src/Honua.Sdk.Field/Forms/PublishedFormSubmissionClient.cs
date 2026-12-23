@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 using System.Net;
 using System.Net.Http.Headers;
@@ -48,11 +49,19 @@ public sealed class PublishedFormSubmissionClient
             ? null
             : CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, cancellationToken);
         var requestToken = linkedCancellation?.Token ?? cancellationToken;
-        using var response = await _httpClient.SendOrFailAsync(request, requestToken).ConfigureAwait(false);
-        var receipt = await ReadReceiptAsync(response, requestToken).ConfigureAwait(false);
-        ValidateReceiptCorrelation(submission.FormId, envelope, receipt);
-
-        return receipt;
+        try
+        {
+            using var response = await _httpClient.SendOrFailAsync(request, requestToken).ConfigureAwait(false);
+            var receipt = await ReadReceiptAsync(response, requestToken).ConfigureAwait(false);
+            ValidateReceiptCorrelation(submission.FormId, envelope, receipt);
+            return receipt;
+        }
+        catch (OperationCanceledException ex) when (deadline is { IsCancellationRequested: true } && !cancellationToken.IsCancellationRequested)
+        {
+            throw new HonuaHttpException(
+                $"The upload to {HttpTransport.Origin(request)} did not finish within the deadline set by {nameof(submission.CreateUploadDeadline)}.",
+                HonuaHttpFailure.FromTimeout(ex, request));
+        }
     }
 
     private static async Task<PublishedFormSubmissionReceipt> ReadReceiptAsync(

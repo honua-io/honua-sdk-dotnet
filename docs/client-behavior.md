@@ -34,17 +34,22 @@ builder.Services.AddHonuaWfs(options =>
 });
 ```
 
-For HTTP clients, `Timeout` is the overall resilience-pipeline budget when
-automatic retry is enabled. The pipeline derives a shorter per-attempt budget
-of approximately 45% of `Timeout` and reserves time for retries. With the
-default `Timeout` of 100 seconds, that per-attempt budget is 45 seconds. It
-covers the complete response: headers and the body, including a streaming read
-started with `HttpCompletionOption.ResponseHeadersRead`. `HttpClient.Timeout`
-is infinite in this mode so it does not cut off a later retry that is still
-inside `Timeout`. With retry disabled, `Timeout` is applied directly to
-`HttpClient`, which bounds a buffered read. For gRPC, `Timeout` is converted
-to a per-call deadline. All public async methods also accept a
-`CancellationToken`; use it for caller-driven cancellation.
+`Timeout` limits how long a client waits for the server to answer, including
+retries. With retry enabled, one attempt may take about 45% of `Timeout`, so that
+a second attempt still fits. Once the answer has started, `Timeout` limits
+silence instead: a response body can take as long as it needs while data keeps
+arriving, and fails when no data arrives for `Timeout`.
+
+For a gRPC call, `Timeout` is the deadline of the call.
+
+A client that runs out of time throws `HonuaHttpException` or
+`HonuaGrpcException` with `FailureKind == HonuaFailureKind.Timeout`, and the
+message names the setting. The SDK sets `HttpClient.Timeout` to infinite on the
+clients it registers. A client that you build on your own `HttpClient` follows
+that client's `HttpClient.Timeout`.
+
+Every asynchronous method accepts a `CancellationToken`. Canceling it always
+throws `OperationCanceledException`, never a Honua exception.
 
 ## Retries
 

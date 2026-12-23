@@ -3,6 +3,7 @@
 
 using System.Net;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Internal.Http;
 using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.Extensions;
@@ -123,12 +124,17 @@ public sealed partial class HonuaPortalClient
 #pragma warning restore CA2000
 
             var usesDiResilience = options?.PrimaryHttpMessageHandlerFactory is null && _handlerFactory is not null;
+#pragma warning disable CA2000
+            if (!usesDiResilience)
+            {
+                pipelineHandler = new HonuaRequestGuardHandler(_options) { InnerHandler = pipelineHandler };
+            }
+#pragma warning restore CA2000
+
             var client = new HttpClient(pipelineHandler, disposeHandler: true)
             {
                 BaseAddress = resolution.ServiceRoot.RootAddress,
-                Timeout = usesDiResilience
-                    ? HonuaResilienceTimeouts.HttpClientTimeout(_options.Timeout, _options.EnableRetry)
-                    : _options.Timeout,
+                Timeout = Timeout.InfiniteTimeSpan,
             };
             pipelineHandler = null;
             return client;

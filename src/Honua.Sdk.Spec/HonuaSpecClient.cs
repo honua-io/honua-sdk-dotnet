@@ -60,7 +60,6 @@ public sealed class HonuaSpecClient : IHonuaSpecClient
 
         using var message = CreateJsonRequest($"{SpecPrefix}/apply", request, SpecJsonContext.Default.SpecDocumentRequest);
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
-        message.Options.Set(HonuaRestHttpClientRegistration.BypassAttemptResponseTimeoutKey, true);
 
         var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         var disposeResponse = true;

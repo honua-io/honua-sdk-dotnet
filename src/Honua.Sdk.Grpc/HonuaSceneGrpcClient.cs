@@ -99,7 +99,7 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcException.TranslateAsync(ex, call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, new("ListScenes", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -129,7 +129,7 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcException.TranslateAsync(ex, call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, new("GetScene", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -154,7 +154,7 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         }
         catch (RpcException ex)
         {
-            throw await HonuaGrpcException.TranslateAsync(ex, call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
+            throw await HonuaGrpcFailures.TranslateAsync(ex, new("ResolveScene", _options), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
         }
     }
 

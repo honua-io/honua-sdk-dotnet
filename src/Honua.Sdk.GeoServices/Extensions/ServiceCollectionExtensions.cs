@@ -182,7 +182,6 @@ public static class ServiceCollectionExtensions
             var options = sp.GetRequiredService<IOptions<HonuaPortalClientOptions>>().Value;
             var address = options.ValidateAndResolveAddress();
             client.BaseAddress = address.SharingRestAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp =>
         {
@@ -299,7 +298,6 @@ public static class ServiceCollectionExtensions
         {
             var options = GetNamedOptions(sp, name);
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaGeoServicesClientOptions>(GetNamedOptions(sp, name), "geoservices", HonuaGeoServicesClientOptions.ValidateBaseAddress));
 

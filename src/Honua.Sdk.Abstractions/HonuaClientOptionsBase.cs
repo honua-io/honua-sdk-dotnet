@@ -34,13 +34,7 @@ public abstract class HonuaClientOptionsBase : IHonuaClientOptions
     /// </summary>
     public bool EnableRetry { get; set; } = true;
 
-    /// <summary>
-    /// Overall timeout for each request, including retry attempts (default: 100 seconds).
-    /// Must be greater than 10 milliseconds and less than 24 hours. When retry is
-    /// enabled, each attempt is limited to about 45% of this value (45 seconds by
-    /// default). That per-attempt limit covers response headers and the full
-    /// response body, including streaming reads.
-    /// </summary>
+    /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
     /// <summary>Maximum number of total sends including the original call (default: 3, range [2, 5]); prefer <see cref="RetryCount"/> for retry-only semantics.</summary>

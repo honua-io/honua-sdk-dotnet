@@ -9,7 +9,6 @@ using Honua.Sdk.Processes.Exceptions;
 using Honua.Sdk.Processes.Extensions;
 using Honua.Sdk.Processes.Models;
 using Microsoft.Extensions.DependencyInjection;
-using Polly.Timeout;
 
 namespace Honua.Sdk.Processes.Tests;
 
@@ -466,13 +465,10 @@ public sealed class HonuaProcessesExecutionTests
         if (stage.EndsWith("body", StringComparison.Ordinal))
         {
             Assert.True(bodyStarted.Task.IsCompletedSuccessfully);
-            Assert.IsAssignableFrom<OperationCanceledException>(exception.InnerException);
         }
-        else
-        {
-            var transport = Assert.IsType<HonuaHttpException>(exception.InnerException);
-            Assert.IsType<TimeoutRejectedException>(transport.InnerException);
-        }
+
+        Assert.IsType<HonuaHttpException>(exception.InnerException);
+        Assert.Contains("client option Timeout", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
