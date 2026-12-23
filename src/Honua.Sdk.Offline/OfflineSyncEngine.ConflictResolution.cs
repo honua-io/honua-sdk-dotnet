@@ -87,12 +87,14 @@ public sealed partial class OfflineSyncEngine
             || exception.FailureKind == HonuaFailureKind.Conflict
             || GetEditErrorCode(exception) == UpdateConflictCode;
 
-    // An answer that could not be read, or a failure without a code, does not say whether the edit was applied.
+    // An answer that could not be read, a failure without a code, or a refusal after a lost reply does not say whether
+    // the edit was applied.
     private static bool IsCommitUnknown(HonuaException exception)
         => GetEditErrorCode(exception) is { } code
             ? code == CommitOutcomeUnknownCode
             : exception.HttpStatus is >= 200 and < 300
-                || exception is { WriteMayHaveCommitted: true, FailureKind: HonuaFailureKind.InvalidResponse };
+                || (exception.WriteMayHaveCommitted
+                    && (exception.FailureKind is HonuaFailureKind.InvalidResponse or HonuaFailureKind.Conflict || !IsRetryable(exception)));
 
     private static int? GetEditErrorCode(HonuaException exception)
         => exception is { HttpStatus: >= 200 and < 300, FailureReceipt.ProtocolCode: { } protocolCode }

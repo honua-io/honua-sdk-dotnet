@@ -142,6 +142,32 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Empty(journal.Conflicts);
     }
 
+    [Theory]
+    [InlineData(HonuaFailureKind.Conflict, OfflineEditOperationKind.Update, OfflineConflictStrategy.ServerWins)]
+    [InlineData(HonuaFailureKind.Conflict, OfflineEditOperationKind.Delete, OfflineConflictStrategy.ClientWins)]
+    [InlineData(HonuaFailureKind.Authorization, OfflineEditOperationKind.Add, OfflineConflictStrategy.ManualReview)]
+    [InlineData(HonuaFailureKind.Validation, OfflineEditOperationKind.Update, OfflineConflictStrategy.ManualReview)]
+    public async Task PushAsync_KeyedEditIsRefusedAfterALostReply_StaysQueuedUnderItsKey(
+        HonuaFailureKind kind, OfflineEditOperationKind operation, OfflineConflictStrategy strategy)
+    {
+        var journal = new RecordingUploadJournal(CreateOperation(operation));
+        var client = new FailingKeyedClient(new HonuaHttpException("The repeated edit is refused.", new HonuaHttpFailure
+        {
+            Receipt = new HonuaFailureReceipt { Kind = kind, WriteMayHaveCommitted = true },
+        }));
+        var engine = CreateEngine(
+            new FakeQueryClient(), client, new FakeOfflineStore(), journal,
+            options: new OfflineSyncEngineOptions { ConflictStrategy = strategy });
+
+        await engine.PushAsync(PackageId);
+
+        Assert.Single(client.Keys);
+        Assert.Single(journal.RetryCheckpoints);
+        Assert.Empty(journal.Conflicts);
+        Assert.Empty(journal.Failed);
+        Assert.Empty(journal.Succeeded);
+    }
+
     private sealed class FailingKeyedClient(Exception failure) : FakeEditClient, IHonuaIdempotentFeatureEditClient
     {
         public List<string> Keys { get; } = [];

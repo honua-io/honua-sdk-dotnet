@@ -95,6 +95,32 @@ public sealed class GrpcLostReplyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task KeyedEdit_ServerCannotTellTheOutcomeOfTheKey_MayHaveCommitted()
+    {
+        _store.AfterCommit.Enqueue(_ => throw new RpcException(new Status(StatusCode.Aborted, "An earlier attempt may have committed.")));
+        using var client = CreateClient();
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.ApplyIdempotentEditsAsync(Add, "edit-1"));
+
+        Assert.True(failure.WriteMayHaveCommitted);
+        Assert.Single(_store.ReceivedKeys);
+    }
+
+    [Fact]
+    public async Task KeyedEdit_ServerAsksForALongerWaitThanTheTimeout_IsNotSentAgain()
+    {
+        _store.AfterCommit.Enqueue(_ => throw new RpcException(
+            new Status(StatusCode.Unavailable, "Busy."), new Metadata { { "retry-after", "3600" } }));
+        using var client = CreateClient();
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(
+            () => client.ApplyIdempotentEditsAsync(Add, "edit-1").WaitAsync(TimeSpan.FromSeconds(20)));
+
+        Assert.Equal(StatusCode.Unavailable, failure.StatusCode);
+        Assert.Single(_store.ReceivedKeys);
+    }
+
+    [Fact]
     public async Task KeyedEdit_IsRefusedAtOnce_IsNotSentAgain()
     {
         _store.AfterCommit.Enqueue(_ => throw new RpcException(new Status(StatusCode.InvalidArgument, "The edit is not valid.")));

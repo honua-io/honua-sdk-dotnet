@@ -214,13 +214,13 @@ public sealed partial class OfflineSyncEngine
         {
             throw;
         }
-        catch (HonuaException ex) when (IsConflict(ex) && !IsKeyedAdd(upload))
-        {
-            return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
-        }
         catch (HonuaException ex) when (IsCommitUnknown(ex))
         {
             return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
+        }
+        catch (HonuaException ex) when (IsConflict(ex) && !IsKeyedAdd(upload))
+        {
+            return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
         }
         catch (Exception ex) when (IsUnkeyedAdd(upload) && IsRetryableSyncException(ex) && !EditDelivery.WasNotApplied(ex))
         {
