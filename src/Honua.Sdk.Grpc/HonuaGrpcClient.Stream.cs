@@ -43,9 +43,13 @@ public sealed partial class HonuaGrpcClient
         }
     }
 
-    // The server rejects a stream limit above its record maximum, so a limit larger than one page is counted here.
+    // The server rejects a stream limit above its record maximum, so a larger limit is counted here.
+    // The row after the limit shows whether more rows match.
     private static Models.QueryFeaturesRequest BuildStreamQuery(FeatureQueryRequest request)
-        => BuildGrpcQuery(request) with { Limit = request.Limit > request.PageSize ? null : request.Limit };
+    {
+        var isCountedHere = request.Limit > request.PageSize || request.Limit >= ServerMaximumRecordCount;
+        return BuildGrpcQuery(request) with { Limit = isCountedHere ? null : request.Limit + 1 };
+    }
 
     private async IAsyncEnumerable<FeatureQueryResult> QueryIdPagesAsync(
         FeatureQueryRequest request,

@@ -29,8 +29,8 @@ public partial class HonuaGrpcClientTests
     [Theory]
     [InlineData(3, null, null)]
     [InlineData(3, 7, null)]
-    [InlineData(10, 7, 7L)]
-    [InlineData(null, 7, 7L)]
+    [InlineData(10, 7, 8L)]
+    [InlineData(null, 7, 8L)]
     public async Task QueryPagesAsync_StreamsUpToTheTotalLimit(int? pageSize, int? limit, long? sentLimit)
     {
         var requests = new List<Proto.QueryFeaturesRequest>();
@@ -47,6 +47,66 @@ public partial class HonuaGrpcClientTests
         Assert.Equal(limit ?? 9, pages.Sum(page => page.Features.Count));
         Assert.Equal(limit.HasValue, pages[^1].HasMoreResults);
         Assert.Equal(sentLimit ?? 0, Assert.Single(requests).ResultRecordCountLong);
+    }
+
+    [Theory]
+    [InlineData(1999, 2000L)]
+    [InlineData(2000, null)]
+    [InlineData(5000, null)]
+    public async Task QueryPagesAsync_LimitAtTheServerMaximum_IsCountedByTheClient(int limit, long? sentLimit)
+    {
+        var requests = new List<Proto.QueryFeaturesRequest>();
+        var client = CreateStreamingClient([CreatePage(Enumerable.Range(1, 6000), isLastPage: true)], requests);
+
+        var pages = await ReadPagesAsync(client, FirstRows(limit));
+
+        Assert.Equal(limit, pages.Sum(page => page.Features.Count));
+        Assert.True(pages[^1].HasMoreResults);
+        Assert.Equal(sentLimit ?? 0, Assert.Single(requests).ResultRecordCountLong);
+    }
+
+    [Theory]
+    [InlineData(5000, 5000, true)]
+    [InlineData(6000, 6000, false)]
+    [InlineData(7000, 6000, false)]
+    public async Task QueryAsync_LimitAboveTheServerMaximum_CollectsTheStream(int limit, int expectedRows, bool hasMore)
+    {
+        var requests = new List<Proto.QueryFeaturesRequest>();
+        var client = CreateStreamingClient(
+            [CreatePage(Enumerable.Range(1, 2000), isLastPage: false), CreatePage(Enumerable.Range(2001, 4000), isLastPage: true)],
+            requests);
+
+        var result = await client.QueryAsync(FirstRows(limit) with { Offset = 10, OrderBy = "OBJECTID" });
+
+        Assert.Equal(Enumerable.Range(1, expectedRows).Select(id => $"{id}"), result.Features.Select(feature => feature.Id));
+        Assert.Equal(expectedRows, result.NumberReturned);
+        Assert.Equal(hasMore, result.HasMoreResults);
+        Assert.Equal("OBJECTID", result.ObjectIdFieldName);
+        var request = Assert.Single(requests);
+        Assert.Equal(10, request.ResultOffsetLong);
+        Assert.Equal(0, request.ResultRecordCountLong);
+    }
+
+    [Fact]
+    public async Task QueryAsync_IdsOnlyLimitAboveTheServerMaximum_IsCountedByTheClient()
+    {
+        long? sentLimit = null;
+        var client = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        client.Setup(c => c.QueryFeaturesAsync(
+            It.IsAny<Proto.QueryFeaturesRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns((Proto.QueryFeaturesRequest request, Metadata _, DateTime? _, CancellationToken _) =>
+            {
+                sentLimit = request.ResultRecordCountLong;
+                var response = new Proto.QueryFeaturesResponse();
+                response.ObjectIds.AddRange(Enumerable.Range(1, 6000).Select(id => (long)id));
+                return CreateAsyncUnaryCall(response);
+            });
+
+        var result = await new HonuaGrpcClient(client.Object).QueryAsync(FirstRows(5000) with { ReturnIdsOnly = true });
+
+        Assert.Equal(0, sentLimit);
+        Assert.Equal(5000, result.ObjectIds.Count);
+        Assert.True(result.HasMoreResults);
     }
 
     [Fact]
@@ -89,6 +149,9 @@ public partial class HonuaGrpcClientTests
         Assert.Equal([0L, 1L, 2L, 3L, 4L], pages.SelectMany(page => page.ObjectIds));
         Assert.Equal([2L, 2L, 2L], pageSizes);
     }
+
+    private static FeatureQueryRequest FirstRows(int limit)
+        => new() { Source = new FeatureSource { ServiceId = "svc", LayerId = 0 }, Limit = limit };
 
     private static Proto.FeaturePage CreatePage(IEnumerable<int> ids, bool isLastPage)
     {

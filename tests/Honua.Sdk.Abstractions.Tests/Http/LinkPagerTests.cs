@@ -20,6 +20,10 @@ public sealed class LinkPagerTests
         => await Assert.ThrowsAsync<InvalidOperationException>(
             () => ReadAsync(page => new(page, page == 0 ? 1 : 0, $"{page + 1}")));
 
+    [Fact]
+    public async Task ReadPagesAsync_EmptyPageThatMayBeEmpty_Continues()
+        => Assert.Equal([0, 1, 2], await ReadAsync(page => new(page, page == 1 ? 0 : 1, page < 2 ? $"{page + 1}" : null) { MayBeEmpty = true }));
+
     [Theory]
     [InlineData("0")]
     [InlineData("1")]
@@ -86,10 +90,12 @@ public sealed class LinkPagerTests
     }
 
     private static LinkedPage<int, string> ToLinkedPage(TestPage page)
-        => new(page.Number, page.RowCount, page.Next is null ? null : () => page.Next) { ExpectedRows = page.ExpectedRows };
+        => new(page.Number, page.RowCount, page.Next is null ? null : () => page.Next) { ExpectedRows = page.ExpectedRows, MayBeEmpty = page.MayBeEmpty };
 
     private sealed record TestPage(int Number, int RowCount, string? Next)
     {
         public long? ExpectedRows { get; init; }
+
+        public bool MayBeEmpty { get; init; }
     }
 }

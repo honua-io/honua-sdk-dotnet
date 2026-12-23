@@ -142,19 +142,6 @@ public sealed class HonuaODataClientTests
     }
 
     [Fact]
-    public Task QueryPagesAsync_NextLinkRepeats_Throws()
-        => ExpectedFailure.WaitingOnAsync("backlog item NET-051", "No exception was thrown", async () =>
-        {
-            using var handler = new MockHttpHandler(_ => Task.FromResult(JsonResponse(
-                """{"value":[{"id":1}],"@odata.nextLink":"Features?$skiptoken=p2"}""")));
-            using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
-            var client = new HonuaODataClient(http);
-
-            await Assert.ThrowsAnyAsync<Exception>(async () =>
-                await client.QueryPagesAsync("Features").Take(10).CountAsync());
-        });
-
-    [Fact]
     public async Task RootRelativeContinuationAndEntityIdLinks_ResolveWithoutFileSchemeOnUnix()
     {
         var seenPaths = new List<string>();

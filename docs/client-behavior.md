@@ -140,6 +140,8 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | WFS | `GetFeaturesAsyncEnumerable` advances `STARTINDEX`; shared queries advance `FeatureQueryRequest.Offset`. Paging stops when `numberMatched` is reached or, when the total is unknown, at the first empty page. |
 | GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` while the server reports `exceededTransferLimit`, and throws when a source repeats object IDs. |
 | GeoServices Portal facade | `SearchPagesAsync` advances `start` using the server's 1-based `nextStart` until `-1`, guarding against non-advancing offsets and enforcing a 100-page safety limit. |
+| GeoServices FeatureServer, Arrow | `QueryArrowBatchesAsync` advances `resultOffset` until a page is empty, because an Arrow page does not report whether more rows match. It throws when a page with every field repeats. |
+| OData | `QueryPagesAsync` follows same-origin `@odata.nextLink` links and throws when a link repeats. When `Top` or `MaxAutoPages` ends the read while rows remain, the last page reports `HasMoreResults`. |
 | OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and throws when a resolved URI repeats. |
 | STAC | `GetItemsPagesAsync` and `SearchPagesAsync` follow same-origin `rel=next` links. Cross-origin next links are rejected. GET search supports numeric `offset` and opaque `next` tokens. |
 | gRPC | `QueryPagesAsync` streams features until `IsLastPage` and throws a retryable `HonuaGrpcException` when the stream closes before it. Count, extent and ID queries use unary calls. ID pages advance by the number of IDs returned and reject duplicates. |
@@ -150,10 +152,11 @@ For ordered or bounded ID queries, the source API fetches feature pages without
 geometry and reads the server's object ID field. This transfers all attributes,
 even when callers select fewer fields. The source returns only the IDs.
 
-For gRPC feature streams, omit `Limit` to read all matches. Honua Server rejects
-a requested limit above its configured maximum record count with `InvalidArgument`.
-To read more rows than that maximum, set `PageSize` as well: a `Limit` larger than
-`PageSize` is counted by the client and not sent to the server.
+For gRPC feature queries, omit `Limit` to read all matches. A `Limit` of 2,000 or
+more is counted by the client and not sent, because Honua Server rejects a larger
+limit than its maximum record count with `InvalidArgument`. For a server with a
+lower maximum, set `PageSize` as well: a `Limit` larger than `PageSize` is also
+counted by the client.
 
 ## Observability
 
