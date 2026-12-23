@@ -55,6 +55,7 @@ public sealed class HonuaRoutingClientTests
         Assert.Equal("json", form["f"]);
         Assert.Equal("true", form["returnDirections"]);
         Assert.Equal("false", form["findBestSequence"]);
+        Assert.Equal("esriNAUMeters", form["directionsLengthUnits"]);
 
         using var stops = JsonDocument.Parse(form["stops"]);
         var features = stops.RootElement.GetProperty("features").EnumerateArray().ToArray();
@@ -93,6 +94,7 @@ public sealed class HonuaRoutingClientTests
 
         Assert.NotNull(form);
         Assert.Equal("true", form["findBestSequence"]);
+        Assert.Equal("esriNAUMeters", form["directionsLengthUnits"]);
         Assert.Equal("true", form["preserveFirstStop"]);
         Assert.Equal("false", form["preserveLastStop"]);
     }
