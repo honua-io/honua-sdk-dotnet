@@ -69,6 +69,23 @@ public sealed class GmlVectorPayloadReaderTests
         Assert.Equal(new Envelope(674000, 674001, 6580000, 6580001), result.Extent);
     }
 
+    [Theory]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::5773", "21.3 -157.8 12.5", 4326)]
+    [InlineData("urn:ogc:def:crs,crs:EPSG:6.12:4326,crs:EPSG:6.12:5773", "21.3 -157.8 12.5", 4326)]
+    [InlineData("http://www.opengis.net/def/crs-compound?1=http://www.opengis.net/def/crs/EPSG/0/4326&amp;2=http://www.opengis.net/def/crs/EPSG/0/5773", "21.3 -157.8 12.5", 4326)]
+    [InlineData("urn:ogc:def:crs,crs:OGC:1.3:CRS84,crs:EPSG::5773", "-157.8 21.3 12.5", 4326)]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::3006,crs:EPSG::5613", "21.3 -157.8 12.5", 3006)]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::32604,crs:EPSG::5773", "-157.8 21.3 12.5", 32604)]
+    public async Task CompoundNames_AreReadByTheirHorizontalPart(string crs, string position, int srid)
+    {
+        var result = await ReadAsync(
+            $"<wfs:member><app:Well gml:id=\"1\"><app:shape><gml:Point srsName=\"{crs}\"><gml:pos>{position}</gml:pos></gml:Point></app:shape></app:Well></wfs:member>");
+
+        var geometry = Assert.Single(result.Features).Geometry!;
+        Assert.Equal((-157.8, 21.3, 12.5), (geometry.Coordinate.X, geometry.Coordinate.Y, geometry.Coordinate.Z));
+        Assert.Equal(srid, geometry.SRID);
+    }
+
     [Fact]
     public async Task GeometryWithoutSrsName_InheritsTheOneOfItsCollectionEnvelope()
     {

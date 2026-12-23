@@ -45,7 +45,9 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
             : throw new FormatException(DescribeUnknown(value));
 
     public static string DescribeUnknown(string value)
-        => $"'{value}' is not a recognized CRS name. Use an EPSG code such as 'EPSG:4326', an OGC CRS URN or URI, or WKT.";
+        => CompoundUrnPattern().IsMatch(value.Trim()) || CompoundUriPattern().IsMatch(value.Trim())
+            ? $"'{value}' is a compound CRS name that cannot be read. A compound name holds exactly one horizontal CRS and one vertical CRS with an EPSG code."
+            : $"'{value}' is not a recognized CRS name. Use an EPSG code such as 'EPSG:4326', an OGC CRS URN or URI, or WKT.";
 
     public static bool TryParse(string? value, [NotNullWhen(true)] out CrsName? name)
     {
@@ -60,6 +62,7 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
             ?? ParseCompoundCode(text)
             ?? ParseShortForm(text)
             ?? ParseAuthorityForm(text)
+            ?? ParseCompoundForm(text)
             ?? ParseWkt(text);
         return name is not null;
     }
@@ -101,6 +104,29 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
 
         var name = FromAuthority(match.Groups["authority"].Value, match.Groups["code"].Value);
         return name is null ? null : name with { FollowsAuthorityAxisOrder = name.OgcLongitudeFirstUri is null };
+    }
+
+    private static CrsName? ParseCompoundForm(string text)
+        => ReadComponentNames(text) is [var horizontalName, var verticalName] &&
+           ParseAuthorityForm(horizontalName) is { } horizontal &&
+           ParseAuthorityForm(verticalName)?.Reference.Wkid is { } vertical
+            ? new CrsName(horizontal.Reference.WithVerticalWkid(vertical)) { FollowsAuthorityAxisOrder = horizontal.FollowsAuthorityAxisOrder }
+            : null;
+
+    private static string[] ReadComponentNames(string text)
+    {
+        if (CompoundUrnPattern().Match(text) is { Success: true } urn)
+        {
+            return [.. urn.Groups["components"].Value.Split(',').Select(component => $"urn:ogc:def:{component}")];
+        }
+
+        return CompoundUriPattern().Match(text) is { Success: true } uri
+            ? [.. uri.Groups["components"].Value.Split('&')
+                .Select(component => component.Split('=', 2))
+                .Where(component => component.Length == 2)
+                .OrderBy(component => component[0], StringComparer.Ordinal)
+                .Select(component => Uri.UnescapeDataString(component[1]))]
+            : [];
     }
 
     private static CrsName? FromAuthority(string authority, string code)
@@ -151,6 +177,14 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
         "^https?://[^/]+/(?:[^?#]*/)?def/crs/(?<authority>[^/]+)/[^/]+/(?<code>[0-9a-z]+)/?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DefinitionUriPattern();
+
+    [GeneratedRegex("^urn:(?:x-)?ogc:def:crs,(?<components>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CompoundUrnPattern();
+
+    [GeneratedRegex(
+        "^https?://[^/]+/(?:[^?#]*/)?def/crs-compound/?\\?(?<components>.+)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CompoundUriPattern();
 
     [GeneratedRegex(
         "^(?:GEOGCS|PROJCS|GEOCCS|COMPD_CS|LOCAL_CS|VERT_CS|FITTED_CS|(?:GEOD|GEODETIC|GEOG|GEOGRAPHIC|PROJ|PROJECTED|DERIVEDPROJ|COMPOUND|BOUND|ENG|ENGINEERING|VERT|VERTICAL)CRS)\\s*[\\[(].*[\\])]$",

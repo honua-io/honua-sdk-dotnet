@@ -41,6 +41,28 @@ public sealed class CrsNameTests
     }
 
     [Theory]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::3006,crs:EPSG::5613", "EPSG:3006+5613")]
+    [InlineData("urn:ogc:def:crs,crs:OGC:1.3:CRS84,crs:EPSG::5773", "EPSG:4326+5773")]
+    [InlineData("http://www.opengis.net/def/crs-compound?2=http%3A%2F%2Fwww.opengis.net%2Fdef%2Fcrs%2FEPSG%2F0%2F5773&1=http%3A%2F%2Fwww.opengis.net%2Fdef%2Fcrs%2FEPSG%2F0%2F4326", "EPSG:4326+5773")]
+    public void Parse_ReadsCompoundUrnsAndUris(string name, string identifier)
+        => Assert.Equal(identifier, HonuaSpatialReference.Parse(name).Identifier);
+
+    [Theory]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::4326")]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::5773,crs:EPSG::9999")]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::4326,cs:EPSG::6500")]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:LOCAL::7")]
+    [InlineData("http://www.opengis.net/def/crs-compound?1=http://www.opengis.net/def/crs/EPSG/0/4326")]
+    public void Parse_CompoundNameItCannotRead_SaysWhichFormIsRead(string name)
+    {
+        var refusal = Assert.Throws<FormatException>(() => HonuaSpatialReference.Parse(name));
+
+        Assert.Contains(name, refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("compound", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("vertical", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("CRS84h", 4979)]
     [InlineData("OGC:CRS83", 4269)]
     [InlineData("urn:ogc:def:crs:OGC:1.3:CRS27", 4267)]
