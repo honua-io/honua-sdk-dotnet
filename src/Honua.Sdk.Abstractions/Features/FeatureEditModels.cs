@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Honua.Sdk.Abstractions.Features;
 
@@ -100,7 +101,7 @@ public sealed record FeatureEditFeature
     public IReadOnlyDictionary<string, JsonElement> Attributes { get; init; } =
         new Dictionary<string, JsonElement>();
 
-    /// <summary>Feature geometry as a provider-native JSON object. In an update, a JSON null clears the geometry and a missing value keeps it.</summary>
+    /// <summary>Feature geometry as a provider-native JSON object. In an update, a missing value keeps the geometry, and a JSON null clears it or raises NotSupportedException.</summary>
     public JsonElement? Geometry { get; init; }
 }
 
@@ -150,8 +151,34 @@ public sealed record FeatureEditResult
     /// <summary>Whether the individual edit operation succeeded.</summary>
     public bool Succeeded { get; init; }
 
+    /// <summary>What is known about the edit: applied, rejected, sent without a readable answer, or never sent.</summary>
+    [JsonIgnore]
+    public FeatureEditOutcome Outcome => this switch
+    {
+        { Succeeded: true } => FeatureEditOutcome.Succeeded,
+        { Error.NotSent: true } => FeatureEditOutcome.NotSent,
+        { Error.CommitUnknown: true } => FeatureEditOutcome.Unknown,
+        _ => FeatureEditOutcome.Rejected,
+    };
+
     /// <summary>Error details when the individual edit operation failed.</summary>
     public FeatureEditError? Error { get; init; }
+}
+
+/// <summary>What is known about one edit after the call returns.</summary>
+public enum FeatureEditOutcome
+{
+    /// <summary>The edit was sent, but no answer shows whether the server applied it.</summary>
+    Unknown,
+
+    /// <summary>The server applied the edit.</summary>
+    Succeeded,
+
+    /// <summary>The server refused the edit.</summary>
+    Rejected,
+
+    /// <summary>The edit never reached the server, so it is safe to send again.</summary>
+    NotSent,
 }
 
 /// <summary>
@@ -161,6 +188,9 @@ public sealed record FeatureEditError
 {
     /// <summary>Whether the provider could not confirm if the edit committed.</summary>
     public bool CommitUnknown { get; init; }
+
+    /// <summary>Whether the edit never reached the server, so it is safe to send again.</summary>
+    public bool NotSent { get; init; }
 
     /// <summary>Provider-specific error code, when available.</summary>
     public int? Code { get; init; }

@@ -742,7 +742,7 @@ public class HonuaOgcFeaturesClientTests
         Assert.False(result.Succeeded);
         Assert.Equal("updated-1", result.Id);
         Assert.Equal((int)HttpStatusCode.OK, result.Error?.Code);
-        Assert.Contains("deserialize patched", result.Error?.Message);
+        Assert.Contains("deserialize the edited", result.Error?.Message);
     }
 
     [Fact]

@@ -74,7 +74,8 @@ public sealed partial class OfflineSyncEngine
         => error?.Code is 409 or 412 or UpdateConflictCode;
 
     private static bool IsRetryable(FeatureEditError? error)
-        => error?.Code is 408 or HttpLocked or 429 or 500 or 502 or 503 or 504 or FeatureLockedCode;
+        => error is { NotSent: true }
+            || error?.Code is 408 or HttpLocked or 429 or 500 or 502 or 503 or 504 or FeatureLockedCode;
 
     private static bool IsCommitUnknown(FeatureEditError? error)
         => error is { CommitUnknown: true } or { Code: CommitOutcomeUnknownCode };

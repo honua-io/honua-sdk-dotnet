@@ -16,6 +16,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         ArgumentNullException.ThrowIfNull(request);
         request.ThrowIfValidateOnly("GeoServices FeatureServer edits");
+        ThrowIfUpdateClearsGeometry(request);
         var (serviceId, layerId) = GetEditSource(request);
         var objectIdField = await ResolveObjectIdFieldAsync(serviceId, layerId, request, cancellationToken).ConfigureAwait(false);
         var response = await ApplyEditsAsync(
@@ -25,6 +26,15 @@ public sealed partial class HonuaFeatureServerClient
             cancellationToken).ConfigureAwait(false);
 
         return ToFeatureEditResponse(response);
+    }
+
+    // The server accepts a null geometry in applyEdits, reports success and keeps the stored geometry.
+    private static void ThrowIfUpdateClearsGeometry(FeatureEditRequest request)
+    {
+        if (request.Updates.Any(update => update.Geometry is { ValueKind: JsonValueKind.Null }))
+        {
+            throw new NotSupportedException("GeoServices FeatureServer updates cannot clear a geometry.");
+        }
     }
 
     private static (string ServiceId, int LayerId) GetEditSource(FeatureEditRequest request)

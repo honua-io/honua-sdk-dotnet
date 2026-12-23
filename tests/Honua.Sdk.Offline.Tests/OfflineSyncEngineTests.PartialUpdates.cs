@@ -72,6 +72,25 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal((HttpMethod.Patch, """{"properties":{"name":"Ala Moana"}}"""), Assert.Single(sent));
     }
 
+    [Theory]
+    [InlineData(OfflineEditOperationKind.Add, HttpRequestError.ResponseEnded, 1, 0)]
+    [InlineData(OfflineEditOperationKind.Update, HttpRequestError.ResponseEnded, 0, 1)]
+    [InlineData(OfflineEditOperationKind.Add, HttpRequestError.ConnectionError, 0, 1)]
+    public async Task PushAsync_OgcConnectionLost_ReviewsOnlyAnAddThatMayHaveBeenApplied(
+        OfflineEditOperationKind kind, HttpRequestError failure, int expectedConflicts, int expectedRetries)
+    {
+        using var http = new HttpClient(new MockHttpHandler(_ => throw new HttpRequestException(failure, "lost")))
+        {
+            BaseAddress = new Uri("https://honua.test"),
+        };
+        var journal = new FakeChangeJournal([CreateOperation(kind)]);
+        var engine = CreateEngine(new FakeQueryClient(), new HonuaOgcFeaturesClient(http), new FakeOfflineStore(), journal);
+
+        var result = await engine.PushAsync("field-area-1");
+
+        Assert.Equal((expectedConflicts, expectedRetries), (result.Conflicts, result.RetryableFailures));
+    }
+
     private static OfflineChangeJournalEntry UpdateClearingTheName()
         => CreateOperation(OfflineEditOperationKind.Update) with
         {

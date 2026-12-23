@@ -38,6 +38,31 @@ public sealed class FeatureUpdateProtocolIntegrationTests(ProtocolIntegrationFix
     public Task WfsUpdateOfOneField_LeavesTheRestUnchanged()
         => AssertUpdateChangesOneFieldAsync((IHonuaFeatureEditClient)_fixture.WfsClient, FeatureType);
 
+    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    public Task OgcFeaturesUpdateWithNullGeometry_ClearsTheStoredGeometry()
+        => AssertUpdateClearsGeometryAsync((IHonuaFeatureEditClient)_fixture.OgcFeaturesClient, Collection);
+
+    [ProtocolIntegrationFact(true, ProtocolIntegrationRequiredFixture.FeatureServerEditEntitlement)]
+    public Task WfsUpdateWithNullGeometry_ClearsTheStoredGeometry()
+        => AssertUpdateClearsGeometryAsync((IHonuaFeatureEditClient)_fixture.WfsClient, FeatureType);
+
+    private Task AssertUpdateClearsGeometryAsync(IHonuaFeatureEditClient client, FeatureSource source)
+        => WithTemporaryFeatureAsync(async (objectId, cancellationToken) =>
+        {
+            var before = await ReadAsync(objectId, cancellationToken);
+            Assert.Equal(JsonValueKind.Object, before.Geometry?.ValueKind);
+
+            await UpdateAsync(
+                client,
+                source,
+                new FeatureEditFeature { ObjectId = objectId, Geometry = JsonElement.Parse("null") },
+                cancellationToken);
+
+            var after = await ReadAsync(objectId, cancellationToken);
+            Assert.True(after.Geometry is null or { ValueKind: JsonValueKind.Null });
+            Assert.Equal(before.Attributes, after.Attributes);
+        });
+
     private Task AssertUpdateChangesOneFieldAsync(IHonuaFeatureEditClient client, FeatureSource source)
         => WithTemporaryFeatureAsync(async (objectId, cancellationToken) =>
         {

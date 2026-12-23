@@ -49,6 +49,15 @@ the result count for each operation with the corresponding request count.
 For deletes, check that any returned IDs match the requested IDs, including
 duplicates.
 
+`FeatureEditResult.Outcome` says what is known about each edit:
+
+| Outcome | Meaning | Safe to send again |
+| --- | --- | --- |
+| `Succeeded` | The server applied the edit. | Not needed |
+| `Rejected` | The server refused the edit. | After correcting it |
+| `Unknown` | The edit was sent, but no answer shows whether it was applied. `Error.CommitUnknown` is set. | Check the server first |
+| `NotSent` | The edit never reached the server. `Error.NotSent` is set. | Yes |
+
 The WFS adapter confirms edits from matching operation receipts, matching
 inserted feature IDs or an exact transaction summary count. Missing evidence,
 duplicate operation handles and explicit unknown commit states set
@@ -61,8 +70,9 @@ An entry in `FeatureEditRequest.Updates` changes the attributes it lists, and th
 else on the feature stays as it is. The rule is the same over gRPC, GeoServices REST, OGC API Features and WFS.
 
 - An attribute that is not in `Attributes` keeps its value. An attribute set to JSON null is cleared.
-- `Geometry` left unset keeps the geometry. `Geometry` set to JSON null clears it. gRPC has no way to clear a geometry,
-  so that update raises `NotSupportedException` before the call.
+- `Geometry` left unset keeps the geometry. `Geometry` set to JSON null clears it over OGC API Features and WFS.
+  gRPC and GeoServices REST have no way to clear a geometry, so that update raises `NotSupportedException` before the
+  call.
 - OGC API Features receives an RFC 7396 JSON Merge Patch. When an attribute value is itself a JSON object, the server
   merges it into the stored object: members you leave out stay, and members set to null are removed. The other
   protocols store the object exactly as sent. Arrays are always stored as sent.
@@ -200,3 +210,14 @@ The OGC API Features shared adapter maps:
 OGC API Features writes are item-level operations, not server-side edit
 batches. Multi-operation shared edit requests must set
 `RollbackOnFailure = false`; rollback-on-failure batches are rejected locally.
+
+The adapter sends the items one at a time. An HTTP error is recorded for its
+item and the next item is sent; 502 and 504 are recorded as `Unknown`. When the
+connection is lost, the item in flight is `Unknown`, the items after it are
+`NotSent`, and the call returns the results. If the connection cannot be opened
+for the first item, nothing was sent and the call raises the error. Cancelling
+the call raises `OperationCanceledException`.
+
+A new feature gets its ID from the response body, or from the `Location` header
+when the body has none. If the server sends neither, the outcome is `Unknown`,
+because the feature exists but its ID is not known.

@@ -24,10 +24,9 @@ public sealed partial class HonuaOgcFeaturesClient
         return (body, response.RequestMessage?.RequestUri ?? requestUri);
     }
 
-    private async Task<OgcFeature> SendFeatureAsync(
-        HttpMethod method, string url, OgcFeature feature, CancellationToken cancellationToken)
+    private async Task<OgcFeature> SendReplacementAsync(string url, OgcFeature feature, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, CreateRequestUri(url))
+        using var request = new HttpRequestMessage(HttpMethod.Put, CreateRequestUri(url))
         {
             Content = CreateGeoJsonContent(feature)
         };
@@ -35,14 +34,17 @@ public sealed partial class HonuaOgcFeaturesClient
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
 
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return feature;
-        }
-
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize edited feature.", body);
+        return string.IsNullOrWhiteSpace(body) ? feature : DeserializeFeature(body);
     }
+
+    private static OgcFeature WithId(OgcFeature feature, string? id) => new()
+    {
+        Type = feature.Type,
+        Id = id is null ? null : JsonSerializer.SerializeToElement(id, OgcFeaturesJsonContext.Default.String),
+        Geometry = feature.Geometry,
+        Properties = feature.Properties,
+        Links = feature.Links,
+    };
 
     private async Task<OgcFeature> SendMergePatchAsync(
         string url, string featureId, JsonElement patch, CancellationToken cancellationToken)
@@ -57,7 +59,7 @@ public sealed partial class HonuaOgcFeaturesClient
             };
         }
 
-        return DeserializePatchedFeature(body);
+        return DeserializeFeature(body);
     }
 
     private async Task<string> SendMergePatchBodyAsync(string url, JsonElement patch, CancellationToken cancellationToken)
@@ -72,18 +74,18 @@ public sealed partial class HonuaOgcFeaturesClient
         return body;
     }
 
-    private static OgcFeature DeserializePatchedFeature(string body)
+    private static OgcFeature DeserializeFeature(string body)
     {
         try
         {
             return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
-                ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize patched feature.", body);
+                ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize the edited feature.", body);
         }
         catch (JsonException ex)
         {
             throw new HonuaOgcFeaturesException(
                 HttpStatusCode.OK,
-                "Failed to deserialize patched feature.",
+                "Failed to deserialize the edited feature.",
                 body,
                 ex);
         }
