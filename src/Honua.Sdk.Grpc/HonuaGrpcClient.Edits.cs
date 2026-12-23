@@ -28,7 +28,8 @@ public sealed partial class HonuaGrpcClient
 
     private static void EnsureHasEdits(Models.ApplyEditsRequest request)
     {
-        if (request is { Adds: not { Count: > 0 }, Updates: not { Count: > 0 }, Deletes: not { Count: > 0 } })
+        var hasDeletes = request.Deletes is { Count: > 0 } || request.DeleteGlobalIds is { Count: > 0 };
+        if (!hasDeletes && request is { Adds: not { Count: > 0 }, Updates: not { Count: > 0 } })
         {
             throw new ArgumentException("At least one add, update, or delete edit is required.", nameof(request));
         }

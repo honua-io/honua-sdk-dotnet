@@ -88,7 +88,8 @@ internal sealed class HonuaSourceFactory(IServiceProvider serviceProvider) : IHo
 
     private static Uri? AbsoluteUrl(string? url, string defaultScheme)
     {
-        var withScheme = url?.StartsWith("//", StringComparison.Ordinal) is true ? $"{defaultScheme}:{url}" : url;
+        var trimmed = url?.Trim();
+        var withScheme = trimmed?.StartsWith("//", StringComparison.Ordinal) is true ? $"{defaultScheme}:{trimmed}" : trimmed;
         return Uri.TryCreate(withScheme, UriKind.Absolute, out var absolute)
             && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)
                 ? absolute

@@ -36,9 +36,9 @@ internal sealed class ArrowPageReader(IHonuaFeatureServerClient client, string s
         }
     }
 
-    // Rows are only known to differ from each other when every field, and so the object ID, is present.
+    // Rows are only known to differ from each other when every field is present.
     private bool RepeatsAPage(IReadOnlyList<RecordBatch> batches, FeatureServerQueryParams query)
-        => query is { OutFields: null or "*", ReturnDistinctValues: not true } && !_readPages.Add(Fingerprint(batches));
+        => query.OutFields is null or "*" && !_readPages.Add(Fingerprint(batches));
 
     private static string Fingerprint(IReadOnlyList<RecordBatch> batches)
     {

@@ -49,14 +49,15 @@ public sealed partial class FeatureServerArrowPagingTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("*")]
-    public async Task QueryArrowBatchesAsync_SourceIgnoresTheOffset_Throws(string? outFields)
+    [InlineData(null, null)]
+    [InlineData("*", null)]
+    [InlineData("*", true)]
+    public async Task QueryArrowBatchesAsync_SourceIgnoresTheOffset_Throws(string? outFields, bool? distinct)
     {
         using var layer = new ArrowLayer(rowCount: 10, pageSize: 4) { IgnoresOffset = true };
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => ReadIdsAsync(layer, new FeatureServerQueryParams { OutFields = outFields }));
+            () => ReadIdsAsync(layer, new FeatureServerQueryParams { OutFields = outFields, ReturnDistinctValues = distinct, MaxPages = 5 }));
         Assert.Equal(2, layer.Offsets.Count);
     }
 

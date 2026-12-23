@@ -120,8 +120,8 @@ On `SourceQuery` and `FeatureQueryRequest`, for every protocol:
 - `MaxPages` stops after that many pages. Without it, paging has no page limit.
   When more rows remain, the last page reports `HasMoreResults`.
 
-An empty `Ids` or `FeatureIds` list selects no rows. Leave both null to read every
-row. The same holds for the native ID lists of the FeatureServer, gRPC and OGC API
+An empty `Ids` or `FeatureIds` list selects no rows, unless the other list has
+IDs. Leave both null to read every row. The same holds for the native ID lists of the FeatureServer, gRPC and OGC API
 Features clients. Raw, stream and vector item requests of the OGC API Features
 client throw `ArgumentException` for an empty list, because there is no payload to
 return.

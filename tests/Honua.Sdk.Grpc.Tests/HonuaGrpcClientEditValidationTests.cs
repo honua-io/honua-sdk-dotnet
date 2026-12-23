@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Grpc.Core;
 using Honua.Sdk.Abstractions.Features;
 using Moq;
 using Proto = Geospatial.V1;
@@ -35,6 +36,22 @@ public sealed class HonuaGrpcClientEditValidationTests
             ? client.ApplyEditsAsync(request)
             : client.ApplyIdempotentEditsAsync(request, replayKey));
         mockClient.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_OnlyGlobalIdDeletes_AreSent()
+    {
+        Proto.ApplyEditsRequest? sent = null;
+        var mockClient = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        mockClient.Setup(client => client.ApplyEditsAsync(
+            It.IsAny<Proto.ApplyEditsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Callback((Proto.ApplyEditsRequest request, Metadata _, DateTime? _, CancellationToken _) => sent = request)
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "The recorder has no server.")));
+
+        await Assert.ThrowsAsync<HonuaGrpcException>(() => new HonuaGrpcClient(mockClient.Object).ApplyEditsAsync(
+            new Models.ApplyEditsRequest { ServiceId = "parks", LayerId = 0, UseGlobalIds = true, DeleteGlobalIds = ["park-1"] }));
+
+        Assert.Equal(["park-1"], sent?.DeleteGlobalIds);
     }
 
     [Theory]

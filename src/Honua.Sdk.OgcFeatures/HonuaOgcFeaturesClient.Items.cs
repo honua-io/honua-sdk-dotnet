@@ -49,6 +49,7 @@ public sealed partial class HonuaOgcFeaturesClient
         ArgumentNullException.ThrowIfNull(collectionId);
         if (query?.Ids is { Count: 0 })
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new[] { NoItems() }.ToAsyncEnumerable();
         }
 
