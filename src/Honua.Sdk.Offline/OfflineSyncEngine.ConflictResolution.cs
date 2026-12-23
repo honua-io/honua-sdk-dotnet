@@ -55,6 +55,7 @@ public sealed partial class OfflineSyncEngine
             PackageId = operation.PackageId,
             SourceId = operation.SourceId,
             LocalOperation = operation,
+            ServerFeature = upload.ServerFeature,
             Error = upload.Error,
             Reason = reason,
         };
@@ -161,6 +162,8 @@ public sealed partial class OfflineSyncEngine
         UploadEvaluationOutcome Outcome, string? Reason, FeatureEditError? Error)
     {
         public FeatureEditResponse? Response { get; init; }
+
+        public FeatureRecord? ServerFeature { get; init; }
 
         public static UploadEvaluation Success(FeatureEditResponse response) =>
             new(UploadEvaluationOutcome.Success, null, null) { Response = response };

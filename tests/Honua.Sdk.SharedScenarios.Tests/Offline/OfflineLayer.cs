@@ -74,14 +74,19 @@ internal sealed class OfflineLayer(ClientSet clients, int layer, OfflineSettings
     public Task QueueStatusAsync(long objectId, string status, CancellationToken cancellationToken)
         => QueueAsync(OfflineEditOperationKind.Update, entry => entry with
         {
-            Feature = new FeatureEditFeature { ObjectId = objectId, Attributes = Json.Fields(("status", status)) }
+            Feature = new FeatureEditFeature { ObjectId = objectId, Attributes = Json.Fields(("status", status)) },
+            BaseFeatures = Local.Snapshot(objectId)
         }, cancellationToken);
 
     public Task QueueAddAsync(FeatureEditFeature feature, CancellationToken cancellationToken)
         => QueueAsync(OfflineEditOperationKind.Add, entry => entry with { Feature = feature }, cancellationToken);
 
     public Task QueueDeleteAsync(IReadOnlyList<long> objectIds, CancellationToken cancellationToken)
-        => QueueAsync(OfflineEditOperationKind.Delete, entry => entry with { DeleteObjectIds = objectIds }, cancellationToken);
+        => QueueAsync(OfflineEditOperationKind.Delete, entry => entry with
+        {
+            DeleteObjectIds = objectIds,
+            BaseFeatures = Local.Snapshot(objectIds)
+        }, cancellationToken);
 
     /// <summary>Releases the edits in conflict and synchronizes again with the given winner.</summary>
     public async Task ResolveAsync(OfflineConflictStrategy winner, CancellationToken cancellationToken)

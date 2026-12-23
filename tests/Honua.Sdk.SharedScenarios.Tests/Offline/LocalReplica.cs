@@ -27,6 +27,16 @@ internal sealed class LocalReplica : IOfflineFeatureStore, IOfflineSyncCheckpoin
     public string? Status(long objectId)
         => _rows.TryGetValue(objectId, out var row) ? row["status"].GetString() : null;
 
+    /// <summary>The rows with these ids as they are now.</summary>
+    public FeatureRecord[] Snapshot(params IEnumerable<long> objectIds) => objectIds
+        .Where(_rows.ContainsKey)
+        .Select(id => new FeatureRecord
+        {
+            Id = id.ToString(CultureInfo.InvariantCulture),
+            Attributes = new Dictionary<string, JsonElement>(_rows[id])
+        })
+        .ToArray();
+
     public void SetStatus(long objectId, string status) => _rows[objectId]["status"] = Json.From(status);
 
     public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default)

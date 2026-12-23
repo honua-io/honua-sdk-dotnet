@@ -53,7 +53,7 @@ public sealed partial class OfflineSyncEngine
         run.Claim(claimed);
         // Reading after the claim shows earlier edits that another run has claimed in the meantime.
         var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
-        EnsureEditClients(unsent.Concat(claimed).Select(run.WithProtocol));
+        EnsureClients(unsent.Concat(claimed).Select(run.WithProtocol).ToArray());
         run.StartBatch(unsent);
         foreach (var claimedEdit in claimed)
         {
@@ -67,11 +67,17 @@ public sealed partial class OfflineSyncEngine
         return run.MayHaveMore(claimed, claimSize);
     }
 
-    private void EnsureEditClients(IEnumerable<OfflineChangeJournalEntry> edits)
+    private void EnsureClients(OfflineChangeJournalEntry[] edits)
     {
         foreach (var source in edits.Select(edit => edit.Source).Distinct())
         {
             GetEditClient(source);
+        }
+
+        var checkedEdits = edits.Where(edit => edit.BaseFeatures.Count > 0 && MustCheckServer(edit));
+        foreach (var source in checkedEdits.Select(edit => edit.Source).Distinct())
+        {
+            _queryClients.GetFor(source);
         }
     }
 
@@ -132,7 +138,8 @@ public sealed partial class OfflineSyncEngine
             return UploadApplicationResult.FatalFailure(ToFatalFailure(operation, MaxAttemptsReason));
         }
 
-        var upload = await UploadOperationAsync(operation, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
+        var upload = await CheckServerAsync(operation, cancellationToken).ConfigureAwait(false)
+            ?? await UploadOperationAsync(operation, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
         return await ApplyUploadOutcomeAsync(operation, upload, cancellationToken).ConfigureAwait(false);
     }
 

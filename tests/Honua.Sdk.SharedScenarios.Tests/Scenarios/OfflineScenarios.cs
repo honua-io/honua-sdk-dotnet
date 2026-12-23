@@ -148,8 +148,8 @@ internal static class OfflineScenarios
     {
         foreach (var id in ids)
         {
-            offline.Local.SetStatus(id, status);
             await offline.QueueStatusAsync(id, status, cancellationToken).ConfigureAwait(false);
+            offline.Local.SetStatus(id, status);
         }
     }
 }

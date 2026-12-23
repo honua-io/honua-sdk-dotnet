@@ -201,9 +201,10 @@ not timestamp-driven. See [docs/offline-sync-core.md](offline-sync-core.md).
 
 ### Conflict envelopes look empty
 
-The planner only emits conflict envelopes when both sides modified the same row's tracked
-fields since the last checkpoint. Pure-server or pure-client edits with no overlap are not
-conflicts.
+The engine finds a change on the server only for edits that were queued with
+`BaseFeatures`; it logs a warning when it sends an edit without them. Both sides must have
+changed the same attribute or geometry. See
+[Changes on the server](offline-sync-core.md#changes-on-the-server).
 
 ---
 
