@@ -176,10 +176,10 @@ internal static class EditScenarios
     private static async Task<string> AddFromQueueAsync(ScenarioRun run, FeatureEditFeature edit, CancellationToken cancellationToken)
     {
         var isKeyed = run.Case.Text("key") == "supplied";
-        var offline = new OfflineLayer(run.Clients, PublishedLayer.Editable, new OfflineSettings
+        using var offline = new OfflineLayer(run.Clients, PublishedLayer.Editable, new OfflineSettings
         {
             SendsIdempotencyKeys = isKeyed,
-            Engine = new OfflineSyncEngineOptions { RetryDelay = TimeSpan.Zero, RequireIdempotentEdits = isKeyed }
+            Engine = new OfflineSyncEngineOptions { RequireIdempotentEdits = isKeyed }
         });
         await offline.QueueAddAsync(edit, cancellationToken).ConfigureAwait(false);
         await offline.DrainUntilEmptyAsync(cancellationToken).ConfigureAwait(false);

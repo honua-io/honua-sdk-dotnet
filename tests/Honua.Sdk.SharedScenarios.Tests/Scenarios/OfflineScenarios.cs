@@ -16,7 +16,7 @@ internal static class OfflineScenarios
         => run.StepAsync("drain", async () =>
         {
             var id = run.Environment.Expected("layers.editable.firstRow.id").GetInt64();
-            var offline = Open(run, PublishedLayer.Editable);
+            using var offline = Open(run, PublishedLayer.Editable);
             await offline.QueueStatusAsync(id, "first", cancellationToken).ConfigureAwait(false);
             await offline.QueueStatusAsync(id, "second", cancellationToken).ConfigureAwait(false);
             await run.Traffic.ArmAsync(
@@ -33,7 +33,7 @@ internal static class OfflineScenarios
         {
             long[] updated = [726000001, 726000002, 726000003, 726000004, 726999999];
             long[] deleted = [726000010, 726000011, 726000012];
-            var offline = Open(run, PublishedLayer.Editable);
+            using var offline = Open(run, PublishedLayer.Editable);
             foreach (var id in updated)
             {
                 await offline.QueueStatusAsync(id, "queued", cancellationToken).ConfigureAwait(false);
@@ -54,7 +54,7 @@ internal static class OfflineScenarios
     public static Task FollowServerDeletesAsync(ScenarioRun run, CancellationToken cancellationToken)
         => run.StepAsync("round trip", async () =>
         {
-            var offline = Open(run, PublishedLayer.Replica);
+            using var offline = Open(run, PublishedLayer.Replica);
             await offline.DownloadAsync(cancellationToken).ConfigureAwait(false);
             run.Observations["downloadedCount"] = offline.Local.Ids.Count;
             run.Observations["downloadedIdsSha256"] = IdHash.OfNumbers(offline.Local.Ids);
@@ -70,11 +70,11 @@ internal static class OfflineScenarios
         {
             const string edited = "local-edit";
             var ids = Enumerable.Range(0, 60).Select(position => 727000101L + position).ToArray();
-            var offline = Open(run, PublishedLayer.Replica);
+            using var offline = Open(run, PublishedLayer.Replica);
             await offline.DownloadAsync(cancellationToken).ConfigureAwait(false);
             await EditLocallyAsync(offline, ids, edited, cancellationToken).ConfigureAwait(false);
             var (reads, olderValues) = (0, 0);
-            offline.Queue.BatchSent = offline.Local.PageStored = () =>
+            offline.Progressed = () =>
             {
                 reads += ids.Length;
                 olderValues += ids.Count(id => offline.Local.Status(id) != edited);
@@ -97,7 +97,7 @@ internal static class OfflineScenarios
         {
             const string edited = "outage-edit";
             var ids = Enumerable.Range(0, 10).Select(position => 727000201L + position).ToArray();
-            var offline = new OfflineLayer(run.Clients, PublishedLayer.Replica, new OfflineSettings { Engine = new OfflineSyncEngineOptions() });
+            using var offline = new OfflineLayer(run.Clients, PublishedLayer.Replica, new OfflineSettings());
             await offline.DownloadAsync(cancellationToken).ConfigureAwait(false);
             await EditLocallyAsync(offline, ids, edited, cancellationToken).ConfigureAwait(false);
             await run.Traffic.ArmAsync(new { kind = "refuse", times = "until-cleared" }, cancellationToken).ConfigureAwait(false);
@@ -111,14 +111,14 @@ internal static class OfflineScenarios
             run.Observations["unreportedFailureCount"] = ids.Length - offline.Queue.UnsentCount - serverRows - offline.Queue.Rejected.Count;
             run.Observations["backgroundRunCount"] = 0;
             throw new MissingSdkCapabilityException(
-                "The SDK does not synchronize on its own and takes no clock, so nothing is sent until the application calls it.");
+                "The SDK does not synchronize on its own, so nothing is sent until the application calls it.");
         });
 
     public static Task ResolveConflictAsync(ScenarioRun run, CancellationToken cancellationToken)
         => run.StepAsync("conflict", async () =>
         {
             const long id = 727000001;
-            var offline = Open(run, PublishedLayer.Replica);
+            using var offline = Open(run, PublishedLayer.Replica);
             await offline.DownloadAsync(cancellationToken).ConfigureAwait(false);
             await EditLocallyAsync(offline, [id], "client-edited", cancellationToken).ConfigureAwait(false);
             await run.Environment.EditOnServerAsync(cancellationToken).ConfigureAwait(false);

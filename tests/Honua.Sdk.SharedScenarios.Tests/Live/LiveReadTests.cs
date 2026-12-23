@@ -110,7 +110,7 @@ public sealed class LiveReadTests(LiveServer server)
     public async Task OfflinePull_StoresEveryFeature(string protocol)
     {
         using var timeout = LiveServer.CreateTimeout();
-        var offline = new OfflineLayer(
+        using var offline = new OfflineLayer(
             server.Clients, Layer, new OfflineSettings { EditTransport = protocol, PageSize = SmallPage });
 
         await offline.DownloadAsync(timeout.Token);

@@ -103,6 +103,10 @@ The runner reads the list, runs every combination that applies to this SDK, and 
 suite's checker decides from those observations what passes. A scenario that throws is recorded as failed with its
 message, and the run continues. One combination is one entry in the results file.
 
+The offline scenarios keep rows and queued edits in files and open them again for every synchronization, as an
+application does after a restart. They use a clock that only the scenario moves. A scenario that needs something the
+SDK does not offer fails with that reason, and a scenario without a runner fails the test.
+
 To run it locally, start the environment from a honua-server checkout at the pinned commit:
 
 ```bash

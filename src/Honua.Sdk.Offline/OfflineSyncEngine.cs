@@ -114,7 +114,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         {
             PackageId = packageId,
             SourceId = sourceId,
-            LastStartedAtUtc = DateTimeOffset.UtcNow,
+            LastStartedAtUtc = _options.Clock.GetUtcNow(),
         };
         if (_stateStore is null)
         {
@@ -141,8 +141,8 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         return entered;
     }
 
-    private static OfflineSyncState ToCompleted(OfflineSyncState state)
-        => state with { Phase = OfflineSyncPhase.Completed, LastSucceededAtUtc = DateTimeOffset.UtcNow };
+    private OfflineSyncState ToCompleted(OfflineSyncState state)
+        => state with { Phase = OfflineSyncPhase.Completed, LastSucceededAtUtc = _options.Clock.GetUtcNow() };
 
     private static OfflineSyncState ToFailed(OfflineSyncState state, string error)
         => state with { Phase = OfflineSyncPhase.Failed, LastError = error };

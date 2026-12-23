@@ -362,7 +362,7 @@ public sealed partial class OfflineSyncEngine
             PackageId = operation.PackageId,
             SourceId = operation.SourceId,
             AttemptCount = operation.AttemptCount + 1,
-            RetryAfterUtc = DateTimeOffset.UtcNow + _options.RetryDelay,
+            RetryAfterUtc = _options.Clock.GetUtcNow() + _options.RetryDelay,
             Reason = reason,
         }, cancellationToken).ConfigureAwait(false);
     }

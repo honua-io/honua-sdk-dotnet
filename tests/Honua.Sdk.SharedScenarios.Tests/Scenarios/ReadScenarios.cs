@@ -100,7 +100,7 @@ internal static class ReadScenarios
     private static async Task<IReadOnlyList<long>> DownloadIdsAsync(
         ScenarioRun run, int pageSize, CancellationToken cancellationToken)
     {
-        var offline = new OfflineLayer(run.Clients, PublishedLayer.Replica, new OfflineSettings { PageSize = pageSize });
+        using var offline = new OfflineLayer(run.Clients, PublishedLayer.Replica, new OfflineSettings { PageSize = pageSize });
         await offline.DownloadAsync(cancellationToken).ConfigureAwait(false);
         return offline.Local.Ids.ToArray();
     }
