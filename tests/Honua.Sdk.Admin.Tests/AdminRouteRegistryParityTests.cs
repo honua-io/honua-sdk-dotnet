@@ -157,11 +157,11 @@ public sealed partial class AdminRouteRegistryParityTests
 
     private static string MatchHttpMethod(string window)
     {
-        if (ContainsAny(window, "HttpMethod.Delete", "DeleteEnvelopeAsync", "_http.DeleteAsync")) return "DELETE";
+        if (ContainsAny(window, "HttpMethod.Delete", "DeleteEnvelopeAsync", "_http.DeleteOrFailAsync")) return "DELETE";
         if (ContainsAny(window, "HttpMethod.Patch", "PatchAsync")) return "PATCH";
         if (ContainsAny(window, "HttpMethod.Put", "PutAsync", "_http.PutAsync")) return "PUT";
-        if (ContainsAny(window, "HttpMethod.Post", "PostAsync", "PostRawAsync", "_http.PostAsync", "PostMultipartImportAsync", "PostObservabilityAlertLifecycleAsync")) return "POST";
-        if (ContainsAny(window, "HttpMethod.Get", "GetAsync", "GetRawAsync", "GetRawTextAsync", "_http.GetAsync", "GetLayerPublishJobByUrlAsync", "GetImportJobStatusByUrlAsync", "GetExportJobStatusByUrlAsync", "ResolveImportStatusUrl", "ResolveLayerPublishStatusUrl", "BuildExportUrl", "ResolveExportStatusUrl", "GetExportOperationStatusAsync")) return "GET";
+        if (ContainsAny(window, "HttpMethod.Post", "PostAsync", "PostRawAsync", "_http.PostOrFailAsync", "PostMultipartImportAsync", "PostObservabilityAlertLifecycleAsync")) return "POST";
+        if (ContainsAny(window, "HttpMethod.Get", "GetAsync", "GetRawAsync", "GetRawTextAsync", "_http.GetOrFailAsync", "GetLayerPublishJobByUrlAsync", "GetImportJobStatusByUrlAsync", "GetExportJobStatusByUrlAsync", "ResolveImportStatusUrl", "ResolveLayerPublishStatusUrl", "BuildExportUrl", "ResolveExportStatusUrl", "GetExportOperationStatusAsync")) return "GET";
         return "UNKNOWN";
     }
 

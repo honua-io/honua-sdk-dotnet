@@ -9,6 +9,7 @@ using Honua.Sdk.Processes.Extensions;
 using Honua.Sdk.Processes.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Processes.Tests;
 
@@ -236,7 +237,7 @@ public sealed class HonuaProcessesClientTests
         using var provider = services.BuildServiceProvider();
         var client = Assert.IsType<HonuaProcessesClient>(provider.GetRequiredService<IHonuaProcessesClient>());
 
-        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, ClientInternals.HttpClientOf(client).Timeout);
     }
 
     [Fact]
@@ -313,15 +314,6 @@ public sealed class HonuaProcessesClientTests
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
         return Task.FromResult(response);
-    }
-
-    private static HttpClient GetHttpClient(object client)
-    {
-        var field = client.GetType().GetField("_http", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        Assert.NotNull(field);
-
-        var value = field!.GetValue(client);
-        return Assert.IsType<HttpClient>(value);
     }
 
     private const string ProcessListJson = """

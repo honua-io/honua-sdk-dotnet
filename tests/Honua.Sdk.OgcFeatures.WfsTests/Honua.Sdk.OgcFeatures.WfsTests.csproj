@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\ClientInternals.cs" Link="Fixtures\ClientInternals.cs" />
     <Compile Include="..\Shared\CrsSpellingTable.cs" Link="Fixtures\CrsSpellingTable.cs" />
     <Compile Include="..\Shared\MockHttpHandler.cs" Link="Fixtures\MockHttpHandler.cs" />
     <Using Include="Honua.Sdk.Testing" />

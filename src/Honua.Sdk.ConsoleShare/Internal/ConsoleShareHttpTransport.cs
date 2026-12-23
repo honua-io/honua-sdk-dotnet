@@ -28,7 +28,7 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
     {
         request.Message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        using HttpResponseMessage response = await http.SendAsync(request.Message, cancellationToken).ConfigureAwait(false);
+        using HttpResponseMessage response = await http.SendOrFailAsync(request.Message, cancellationToken).ConfigureAwait(false);
         string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         HttpProblemResponse.EnsureSuccess(response, body, defaultErrorMessage);
@@ -38,7 +38,7 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
 
     public async Task SendForNoContentAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        using HttpResponseMessage response = await http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);

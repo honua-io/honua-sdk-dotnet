@@ -63,7 +63,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
             throw await CogErrorParser.CreateHttpExceptionAsync(response, cancellationToken).ConfigureAwait(false);
         }
 
-        var content = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var content = await BoundedHttpContentReader.ReadSuccessBytesAsync(response, cancellationToken).ConfigureAwait(false);
         var contentType = response.Content.Headers.ContentType?.MediaType ?? MapMediaType(request.OutputFormat);
         return new CogTileResponse
         {

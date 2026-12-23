@@ -180,7 +180,7 @@ public sealed class HonuaGeometryServerClientTests
         Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
         Assert.Equal(HonuaFailureKind.Server, exception.FailureKind);
         Assert.Equal(500, exception.GeoServicesErrorCode);
-        Assert.Equal("Projection failed: Unsupported transformation.", exception.Message);
+        Assert.Equal("Projection failed. Unsupported transformation.", exception.Message);
         Assert.Equal(["Unsupported transformation."], exception.Details!);
     }
 

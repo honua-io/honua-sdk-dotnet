@@ -26,7 +26,7 @@ public sealed class SlowResponseTests
     [InlineData(false)]
     public async Task StreamAndDownloadLongerThanTheTimeout_CompleteWhileDataArrives(bool enableRetry)
     {
-        using var host = new RestClientHost(ReplySlowly, OneSecond, enableRetry);
+        using var host = new RestClientHost(ReplySlowly, new() { Timeout = OneSecond, EnableRetry = enableRetry });
         var client = host.Client<HonuaSpecClient>();
 
         var events = ReadEventsAsync(client);
@@ -39,7 +39,7 @@ public sealed class SlowResponseTests
     [Fact]
     public async Task TotalTimeout_EndsAStreamAndADownloadThatStillSendData()
     {
-        using var host = new RestClientHost(ReplySlowly, OneSecond, totalTimeout: TimeSpan.FromMilliseconds(500));
+        using var host = new RestClientHost(ReplySlowly, new() { Timeout = OneSecond, TotalTimeout = TimeSpan.FromMilliseconds(500) });
         var client = host.Client<HonuaSpecClient>();
 
         AssertTotalTimeout(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => ReadEventsAsync(client)));

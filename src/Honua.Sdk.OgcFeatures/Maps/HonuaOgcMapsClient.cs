@@ -79,9 +79,7 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
             HttpMethod.Get,
             new Uri(endpoint.Path.Length == 0 ? "/" : endpoint.Path, UriKind.Relative));
         httpRequest.Headers.Accept.ParseAdd("application/json");
-        using var response = await _http
-            .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         var body = await ReadTextAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
 
@@ -99,9 +97,7 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         var accept = ResolveAcceptMediaType(request.Format);
         httpRequest.Headers.Accept.ParseAdd(accept);
 
-        using var response = await _http
-            .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await ReadTextAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);

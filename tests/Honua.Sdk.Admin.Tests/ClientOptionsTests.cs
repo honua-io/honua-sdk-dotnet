@@ -10,6 +10,7 @@ using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.Admin.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Admin.Tests;
 
@@ -38,7 +39,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaAdminClient>();
 
-        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client, "_http").Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, ClientInternals.HttpClientOf(client).Timeout);
         Assert.IsAssignableFrom<IHonuaAdminExportClient>(client);
         Assert.IsAssignableFrom<IHonuaAdminImportClient>(client);
         Assert.IsAssignableFrom<IHonuaAdminApiKeysClient>(client);
@@ -59,7 +60,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaGeocodingClient>();
 
-        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client, "_http").Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, ClientInternals.HttpClientOf(client).Timeout);
     }
 
     [Fact]
@@ -93,7 +94,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaCatalogClient>();
 
-        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client, "_http").Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, ClientInternals.HttpClientOf(client).Timeout);
     }
 
     [Fact]
@@ -146,8 +147,8 @@ public sealed class ClientOptionsTests
         var catalog = provider.GetRequiredService<IHonuaCatalogClient>();
         var geocoding = provider.GetRequiredService<IHonuaGeocodingClient>();
 
-        Assert.Equal(new Uri("https://catalog.honua.example"), GetHttpClient(catalog, "_http").BaseAddress);
-        Assert.Equal(new Uri("https://geocoding.honua.example"), GetHttpClient(geocoding, "_http").BaseAddress);
+        Assert.Equal(new Uri("https://catalog.honua.example"), ClientInternals.HttpClientOf(catalog).BaseAddress);
+        Assert.Equal(new Uri("https://geocoding.honua.example"), ClientInternals.HttpClientOf(geocoding).BaseAddress);
 
         await catalog.ListServicesAsync();
         await geocoding.ForwardGeocodeAsync("123 Main St");
@@ -208,15 +209,6 @@ public sealed class ClientOptionsTests
             cfg.OnApiKey(req.Headers.TryGetValues("X-API-Key", out var values) ? values.FirstOrDefault() : null);
             return Task.FromResult(cfg.ResponseFactory());
         });
-    }
-
-    private static HttpClient GetHttpClient(object client, string fieldName)
-    {
-        var field = client.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-
-        var value = field!.GetValue(client);
-        return Assert.IsType<HttpClient>(value);
     }
 
     private sealed class DelegateHandler : HttpMessageHandler

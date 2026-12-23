@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Grpc;
 
@@ -111,8 +112,14 @@ public sealed class HonuaSdkOptions
     /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
-    /// <summary>Longest that a whole call may take, including retries and reading the complete response; null, the default, sets no limit.</summary>
-    public TimeSpan? TotalTimeout { get; set; }
+    /// <summary>Longest that a whole call may take, including retries and reading the complete response; at most 49 days; null, the default, sets no limit.</summary>
+    public TimeSpan? TotalTimeout
+    {
+        get => _totalTimeout;
+        set => _totalTimeout = HonuaClientOptionsValidation.RequireTotalTimeout(value);
+    }
+
+    private TimeSpan? _totalTimeout;
 
     /// <summary>
     /// When <c>true</c>, registers the gRPC FeatureService client

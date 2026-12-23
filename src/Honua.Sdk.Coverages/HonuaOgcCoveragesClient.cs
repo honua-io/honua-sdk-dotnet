@@ -34,7 +34,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
         NativeSurface = "OGC API Coverages",
     };
 
-    private readonly HttpClient _http;
+    private readonly HonuaRestTransport _rest;
     private readonly HonuaCoveragesClientOptions _options;
 
     /// <summary>Initializes a new instance of <see cref="HonuaOgcCoveragesClient"/> using DI options.</summary>
@@ -47,7 +47,8 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
     /// <summary>Initializes a new instance of <see cref="HonuaOgcCoveragesClient"/> with explicit options.</summary>
     public HonuaOgcCoveragesClient(HttpClient httpClient, HonuaCoveragesClientOptions options)
     {
-        _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        ArgumentNullException.ThrowIfNull(httpClient);
+        _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
@@ -60,21 +61,21 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
     /// <summary>Gets the OGC API Coverages landing page.</summary>
     public async Task<OgcCoveragesLandingPage> GetLandingPageAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath()}?f=json", cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync($"{BasePath()}?f=json", cancellationToken).ConfigureAwait(false);
         return Deserialize(body, CoveragesJsonContext.Default.OgcCoveragesLandingPage, "landing page");
     }
 
     /// <summary>Gets the OGC API Coverages conformance declaration.</summary>
     public async Task<OgcCoveragesConformance> GetConformanceAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath()}/conformance?f=json", cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync($"{BasePath()}/conformance?f=json", cancellationToken).ConfigureAwait(false);
         return Deserialize(body, CoveragesJsonContext.Default.OgcCoveragesConformance, "conformance declaration");
     }
 
     /// <summary>Lists accessible raster coverage collections.</summary>
     public async Task<IReadOnlyList<OgcCoverageCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath()}/collections?f=json", cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync($"{BasePath()}/collections?f=json", cancellationToken).ConfigureAwait(false);
         var response = Deserialize(body, CoveragesJsonContext.Default.OgcCoverageCollectionsResponse, "coverage collections");
         return response.Collections ?? [];
     }
@@ -85,7 +86,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
         CancellationToken cancellationToken = default)
     {
         var escaped = EscapeCollectionId(collectionId);
-        var body = await GetStringAsync($"{BasePath()}/collections/{escaped}?f=json", cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync($"{BasePath()}/collections/{escaped}?f=json", cancellationToken).ConfigureAwait(false);
         return Deserialize(body, CoveragesJsonContext.Default.OgcCoverageCollection, "coverage collection");
     }
 
@@ -95,7 +96,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
         CancellationToken cancellationToken = default)
     {
         var escaped = EscapeCollectionId(collectionId);
-        var body = await GetStringAsync($"{BasePath()}/collections/{escaped}/schema?f=json", cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync($"{BasePath()}/collections/{escaped}/schema?f=json", cancellationToken).ConfigureAwait(false);
         return Deserialize(body, CoveragesJsonContext.Default.OgcCoverageSchema, "coverage schema");
     }
 
@@ -112,20 +113,8 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
         var escaped = EscapeCollectionId(collectionId);
         var url = $"{BasePath()}/collections/{escaped}/coverage{OgcCoverageQueryBuilder.Build(request)}";
 
-        var response = await _http.GetAsync(
-            CreateRequestUri(url),
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            using (response)
-            {
-                var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-                ThrowForFailure(response, body);
-            }
-        }
-
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(url, UriKind.Relative));
+        var response = await _rest.OpenAsync(message, cancellationToken).ConfigureAwait(false);
         try
         {
             var rawStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -158,25 +147,13 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
         return withLeadingSlash.TrimEnd('/');
     }
 
-    private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
-    {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            ThrowForFailure(response, body);
-        }
-
-        return body;
-    }
-
     private static T Deserialize<T>(
         string body,
         System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo,
         string resourceName)
         => HonuaResponseReader.Default.Read(body, typeInfo, $"OGC API Coverages {resourceName}");
 
-    private static void ThrowForFailure(HttpResponseMessage response, string body)
+    private static void EnsureSuccess(HttpResponseMessage response, string body)
     {
         if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode, body))
         {
@@ -195,8 +172,6 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
 
         return HonuaPathSegment.Escape(collectionId.Trim(), nameof(collectionId));
     }
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 
     private static HonuaCoveragesClientOptions GetOptionsValue(IOptions<HonuaCoveragesClientOptions> options)
         => options?.Value ?? throw new ArgumentNullException(nameof(options));

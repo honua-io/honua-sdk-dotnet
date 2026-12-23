@@ -41,15 +41,21 @@ internal static class BoundedHttpContentReader
         CancellationToken cancellationToken)
     {
         var read = await TryReadStringAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            var detail = read.DeclaredContentLength is { } declared
-                ? $"HTTP response body ({declared} bytes) exceeded the maximum allowed size of {maxBytes} bytes."
-                : $"HTTP response body exceeded the maximum allowed size of {maxBytes} bytes.";
-            throw new HonuaHttpException(detail, HonuaHttpFailure.ResponseTooLarge(response));
-        }
+        return read.Exceeded ? throw TooLarge(response, read.DeclaredContentLength, maxBytes) : read.Text!;
+    }
 
-        return read.Text!;
+    public static async Task<byte[]> ReadSuccessBytesAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var read = await TryReadBytesAsync(response.Content, DefaultMaxResponseBytes, cancellationToken).ConfigureAwait(false);
+        using var buffer = read.Buffer;
+        return buffer?.ToArray() ?? throw TooLarge(response, read.DeclaredContentLength, DefaultMaxResponseBytes);
+    }
+
+    private static HonuaHttpException TooLarge(HttpResponseMessage response, long? declaredLength, long maxBytes)
+    {
+        var size = declaredLength is { } declared ? $" ({declared} bytes)" : string.Empty;
+        return new HonuaHttpException(
+            $"HTTP response body{size} exceeded the maximum allowed size of {maxBytes} bytes.", HonuaHttpFailure.ResponseTooLarge(response));
     }
 
     public static async Task<string> ReadBoundedErrorStringAsync(

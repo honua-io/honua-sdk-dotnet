@@ -1,9 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
@@ -71,11 +71,11 @@ public sealed class GetFeaturesTests
             DeleteIds = ["parks.1"],
         };
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetCapabilitiesAsync());
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.DescribeFeatureTypeAsync("honua:parks"));
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "honua:parks" }));
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetFeatureCountAsync("honua:parks"));
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.ApplyEditsAsync(delete));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetCapabilitiesAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.DescribeFeatureTypeAsync("honua:parks"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "honua:parks" }));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetFeatureCountAsync("honua:parks"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.ApplyEditsAsync(delete));
 
         Assert.Equal(5, paths.Count);
         Assert.All(paths, path => Assert.Equal(expectedPath, path));

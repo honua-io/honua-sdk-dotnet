@@ -50,7 +50,7 @@ public sealed class RestClientTimeoutTests
         foreach (var reply in new[] { NoAnswer, SilentBody })
         {
             using var caller = new CancellationTokenSource(ShortTimeout);
-            using var host = new RestClientHost(reply, enableRetry: true) { Caller = caller.Token };
+            using var host = new RestClientHost(reply, new() { EnableRetry = true }) { Caller = caller.Token };
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RestClientCalls.Reads[client](host));
         }
@@ -82,7 +82,7 @@ public sealed class RestClientTimeoutTests
 
     private static async Task<HonuaHttpException> FailureOf(string client, ServerReply reply, bool enableRetry)
     {
-        using var host = new RestClientHost(reply, ShortTimeout, enableRetry);
+        using var host = new RestClientHost(reply, new() { Timeout = ShortTimeout, EnableRetry = enableRetry });
         return await Assert.ThrowsAnyAsync<HonuaHttpException>(() =>
             RestClientCalls.Reads[client](host).WaitAsync(TimeSpan.FromSeconds(10)));
     }

@@ -41,15 +41,13 @@ public sealed partial class HonuaWfsClient
         string xml,
         CancellationToken cancellationToken)
     {
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(endpoint))
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, UriKind.Relative))
         {
             Content = new StringContent(xml, Encoding.UTF8, "application/xml"),
         };
         httpRequest.Headers.Accept.ParseAdd("application/xml");
 
-        using var response = await _httpClient
-            .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _rest.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         var read = await BoundedHttpContentReader
             .TryReadStringAsync(response.Content, MaxTransactionResponseBytes, cancellationToken)
             .ConfigureAwait(false);
@@ -61,7 +59,7 @@ public sealed partial class HonuaWfsClient
         }
 
         var body = read.Text ?? string.Empty;
-        await EnsureSuccessAsync(response, body).ConfigureAwait(false);
+        EnsureSuccess(response, body);
 
         return OwsFailures.Reader.AnswerTo(httpRequest)
             .Interpret(body, "WFS-T transaction response", () => WfsTransactionResponseParser.Parse(body));

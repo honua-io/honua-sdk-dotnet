@@ -54,11 +54,7 @@ public sealed partial class HonuaOgcFeaturesClient
         OgcFeaturesFormat? format,
         CancellationToken cancellationToken)
     {
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            EnsureSuccess(response, errorBody);
-        }
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (format is OgcFeaturesFormat requested && !IsExpectedColumnarContentType(requested, mediaType))
@@ -68,6 +64,17 @@ public sealed partial class HonuaOgcFeaturesClient
             throw HonuaResponseReader.Default.Invalid(
                 $"Expected {expectedLabel} Content-Type for OGC Features format '{requested}', but received '{mediaType ?? "(none)"}'.",
                 snippet);
+        }
+    }
+
+    internal static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = response.IsSuccessStatusCode
+            ? await HonuaGeoServicesEnvelopeInspector.TryPeekErrorDocumentAsync(response, cancellationToken).ConfigureAwait(false)
+            : await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        if (body is not null)
+        {
+            EnsureSuccess(response, body);
         }
     }
 

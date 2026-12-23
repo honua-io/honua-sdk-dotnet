@@ -22,7 +22,7 @@ public sealed partial class HonuaAdminClient
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
 
         using var form = BuildRasterImportForm(request);
-        using var response = await _http.PostAsync(
+        using var response = await _http.PostOrFailAsync(
             CreateRequestUri($"{ApiPrefix}/import/raster/"), form, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
