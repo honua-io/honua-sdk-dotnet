@@ -33,16 +33,20 @@ internal static class CogWindowReader
         }
     }
 
-    internal static CogWindowPlan PlanWindowRead(CogMetadata metadata, CogWindowRequest request)
+    internal static CogWindowPlan PlanWindowRead(
+        CogMetadata metadata,
+        CogWindowRequest request,
+        CogWindowSampling sampling)
     {
-        var (overview, geoTransform) = SelectOverview(metadata, request);
+        var (overview, geoTransform) = SelectOverview(metadata, MeasureOutputPixel(request, sampling.ToRasterCrs));
         overview.Mask?.RequireSupported();
         var plan = new CogWindowPlan
         {
             Overview = overview,
             OutputWidth = request.Width,
             OutputHeight = request.Height,
-            Locate = CreateLocator(request, geoTransform),
+            Locate = CreateLocator(request, geoTransform, sampling.ToRasterCrs),
+            Sampling = sampling,
             Tiles = [],
             MaskTiles = [],
         };
@@ -63,7 +67,7 @@ internal static class CogWindowReader
         }
 
         Int128 elemBytes = CogTileCodec.PixelByteWidth(metadata.PixelType);
-        Int128 validityBytes = (Int128)plan.OutputWidth * plan.OutputHeight * metadata.BandCount;
+        Int128 validityBytes = (Int128)plan.OutputWidth * plan.OutputHeight * plan.Sampling.OutputBandCount(metadata.BandCount);
         Int128 outputBytes = validityBytes * elemBytes;
         Int128 tileBytes = (Int128)plan.Overview.TileWidth * plan.Overview.TileHeight * metadata.BandCount * elemBytes;
         Int128 maskTileBytes = plan.Overview.Mask?.TileBytes ?? 0;
@@ -76,18 +80,44 @@ internal static class CogWindowReader
         }
     }
 
-    private static CogPixelLocator CreateLocator(CogWindowRequest request, CogGeoTransform geoTransform)
+    private static CogPixelLocator CreateLocator(
+        CogWindowRequest request,
+        CogGeoTransform geoTransform,
+        Func<double, double, (double X, double Y)>? toRasterCrs)
     {
         var bounds = request.Bounds;
-        var firstColumn = (bounds.MinX - geoTransform.OriginX) / geoTransform.PixelWidth;
-        var lastColumn = (bounds.MaxX - geoTransform.OriginX) / geoTransform.PixelWidth;
-        var firstRow = (bounds.MaxY - geoTransform.OriginY) / geoTransform.PixelHeight;
-        var lastRow = (bounds.MinY - geoTransform.OriginY) / geoTransform.PixelHeight;
-        var columnStep = (lastColumn - firstColumn) / request.Width;
-        var rowStep = (lastRow - firstRow) / request.Height;
+        var pixelWidth = (bounds.MaxX - bounds.MinX) / request.Width;
+        var pixelHeight = (bounds.MaxY - bounds.MinY) / request.Height;
         return (outputColumn, outputRow) =>
-            (firstColumn + ((outputColumn + 0.5) * columnStep), firstRow + ((outputRow + 0.5) * rowStep));
+        {
+            var x = bounds.MinX + ((outputColumn + 0.5) * pixelWidth);
+            var y = bounds.MaxY - ((outputRow + 0.5) * pixelHeight);
+            var (rasterX, rasterY) = toRasterCrs is null ? (x, y) : toRasterCrs(x, y);
+            return (
+                (rasterX - geoTransform.OriginX) / geoTransform.PixelWidth,
+                (rasterY - geoTransform.OriginY) / geoTransform.PixelHeight);
+        };
     }
+
+    private static (double Width, double Height) MeasureOutputPixel(
+        CogWindowRequest request,
+        Func<double, double, (double X, double Y)>? toRasterCrs)
+    {
+        var bounds = request.Bounds;
+        var width = (bounds.MaxX - bounds.MinX) / request.Width;
+        var height = (bounds.MaxY - bounds.MinY) / request.Height;
+        if (toRasterCrs is null)
+        {
+            return (width, height);
+        }
+
+        var (x, y) = ((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2);
+        var centre = toRasterCrs(x, y);
+        return (DistanceBetween(centre, toRasterCrs(x + width, y)), DistanceBetween(centre, toRasterCrs(x, y + height)));
+    }
+
+    private static double DistanceBetween((double X, double Y) first, (double X, double Y) second)
+        => double.Hypot(first.X - second.X, first.Y - second.Y);
 
     private static CogTileSliceTarget[] CollectSampledTiles(CogOverviewLevel layout, CogWindowPlan plan)
     {
@@ -97,16 +127,20 @@ internal static class CogWindowReader
         {
             for (var x = 0; x < plan.OutputWidth; x++)
             {
-                if (!layout.TryGetPixel(plan.Locate(x, y), out var pixel))
+                var position = plan.Locate(x, y);
+                for (var neighbour = 0; neighbour < plan.Sampling.NeighbourCount; neighbour++)
                 {
-                    continue;
-                }
+                    if (!layout.TryGetPixel(plan.Sampling.NeighbourOf(position, neighbour), out var pixel))
+                    {
+                        continue;
+                    }
 
-                var tile = (Row: pixel.Row / layout.TileHeight, Column: pixel.Column / layout.TileWidth);
-                if (tile != previous)
-                {
-                    tiles.Add(tile);
-                    previous = tile;
+                    var tile = (Row: pixel.Row / layout.TileHeight, Column: pixel.Column / layout.TileWidth);
+                    if (tile != previous)
+                    {
+                        tiles.Add(tile);
+                        previous = tile;
+                    }
                 }
             }
         }
@@ -134,7 +168,7 @@ internal static class CogWindowReader
 
     private static (CogOverviewLevel Overview, CogGeoTransform GeoTransform) SelectOverview(
         CogMetadata metadata,
-        CogWindowRequest request)
+        (double Width, double Height) outputPixel)
     {
         if (metadata.GeoTransform is not { } gt || metadata.Overviews.Count == 0)
         {
@@ -150,8 +184,6 @@ internal static class CogWindowReader
             throw new HonuaCogException("unsupported-extent", "Rotated or degenerate COG geotransforms are not supported.");
         }
 
-        var targetPxX = (request.Bounds.MaxX - request.Bounds.MinX) / request.Width;
-        var targetPxY = (request.Bounds.MaxY - request.Bounds.MinY) / request.Height;
         var chosen = metadata.Overviews[0];
         var chosenGt = gt;
 
@@ -165,7 +197,7 @@ internal static class CogWindowReader
 
             var scaleX = (double)metadata.Width / level.Width;
             var scaleY = (double)metadata.Height / level.Height;
-            if (Math.Abs(gt.PixelWidth * scaleX) <= targetPxX && Math.Abs(gt.PixelHeight * scaleY) <= targetPxY)
+            if (Math.Abs(gt.PixelWidth * scaleX) <= outputPixel.Width && Math.Abs(gt.PixelHeight * scaleY) <= outputPixel.Height)
             {
                 chosen = level;
                 chosenGt = gt with { PixelWidth = gt.PixelWidth * scaleX, PixelHeight = gt.PixelHeight * scaleY };

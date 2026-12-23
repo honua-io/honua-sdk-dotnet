@@ -310,7 +310,7 @@ public sealed record CogWindowRequest
     public required int Height { get; init; }
 }
 
-/// <summary>Decoded band-major raster window and Range transfer evidence returned by <see cref="HonuaCogSession.ReadWindowAsync"/>.</summary>
+/// <summary>Decoded band-major raster window and Range transfer evidence returned by <see cref="HonuaCogSession.ReadWindowAsync(CogWindowRequest, CancellationToken)"/>.</summary>
 public sealed record CogWindowData
 {
     /// <summary>Output width in pixels.</summary>

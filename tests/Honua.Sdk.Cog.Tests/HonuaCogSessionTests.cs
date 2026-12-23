@@ -327,6 +327,7 @@ public sealed class HonuaCogSessionTests
             OutputWidth = 65_536,
             OutputHeight = 65_536,
             Locate = (column, row) => (column + 0.5, row + 0.5),
+            Sampling = Internal.CogWindowSampling.Default,
             MaskTiles = [],
             Tiles = Enumerable.Range(0, 64)
                 .Select(i => new Internal.CogTileSliceTarget { TileCol = i, TileRow = 0, Offset = 0, Length = 1 })

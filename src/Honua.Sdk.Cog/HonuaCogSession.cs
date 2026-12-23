@@ -176,13 +176,22 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Reads a bounded spatial window via minimal tile HTTP Range requests.</summary>
-    public async Task<CogWindowData> ReadWindowAsync(
+    public Task<CogWindowData> ReadWindowAsync(
         CogWindowRequest request,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        return ReadWindowAsync(request, CogWindowSampling.Default, cancellationToken);
+    }
+
+    internal async Task<CogWindowData> ReadWindowAsync(
+        CogWindowRequest request,
+        CogWindowSampling sampling,
+        CancellationToken cancellationToken)
+    {
         CogWindowReader.ValidateWindowRequest(request, _tracker.Limits);
         var metadata = await InspectAsync(cancellationToken).ConfigureAwait(false);
-        var plan = CogWindowReader.PlanWindowRead(metadata, request);
+        var plan = CogWindowReader.PlanWindowRead(metadata, request, sampling);
         CogWindowReader.ValidateDecodedBudget(plan, metadata, _tracker.Limits);
 
         var decodedTiles = await ReadTilesAsync(plan, metadata, cancellationToken).ConfigureAwait(false);
@@ -191,7 +200,7 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
         {
             Width = request.Width,
             Height = request.Height,
-            BandCount = metadata.BandCount,
+            BandCount = sampling.OutputBandCount(metadata.BandCount),
             PixelType = metadata.PixelType,
             Bounds = request.Bounds,
             Crs = HonuaSpatialReference.LabelFor(metadata.Srid),

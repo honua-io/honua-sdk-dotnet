@@ -3,10 +3,12 @@
 
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Models;
 using Honua.Sdk.Testing;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Honua.Sdk.Cog.Tests;
@@ -37,6 +39,59 @@ public sealed class FormatCorpusCogTests
 
         var expected = RecordedValidity(file.Expected.GetProperty("window")).Select(valid => valid && shiftEast == 0);
         Assert.Equal(expected, ReportedValidity(window));
+    }
+
+    [Fact]
+    public async Task RasterClient_SecondBandSelected_ReturnsTheSecondBand()
+    {
+        var file = CorpusFile.Get("bands.tif");
+
+        var samples = await ReadThroughRasterClientAsync(
+            file, WindowReadRequest(file.Expected.GetProperty("window"), file.Crs) with { BandIndexes = [2] });
+
+        Assert.Equal(RecordedBand(file, 1), samples);
+    }
+
+    [Theory]
+    [InlineData("deflate.tif")]
+    [InlineData("web-mercator.tif")]
+    public async Task RasterClient_ExtentInDegrees_IsConvertedOrRefused(string name)
+    {
+        var file = CorpusFile.Get(name);
+        var recorded = file.Expected.GetProperty("windowInDegrees");
+
+        short[] samples;
+        try
+        {
+            samples = await ReadThroughRasterClientAsync(file, WindowReadRequest(recorded, "EPSG:4326"));
+        }
+        catch (NotSupportedException) when (name == "deflate.tif")
+        {
+            return;
+        }
+
+        const int oneRowAndOneColumn = 3;
+        var expected = RecordedValues(recorded);
+        Assert.Equal(expected.Length, samples.Length);
+        for (var index = 0; index < samples.Length; index++)
+        {
+            Assert.True(
+                Math.Abs(samples[index] - expected[index]) <= oneRowAndOneColumn,
+                $"Sample {index} was read as {samples[index]} instead of {expected[index]}.");
+        }
+    }
+
+    [Fact]
+    public async Task RasterClient_BilinearResamplingAcrossEmptyPixels_ReturnsTheRecordedSamples()
+    {
+        var file = CorpusFile.Get("sparse-nodata.tif");
+        var recorded = file.Expected.GetProperty("bilinearWindow");
+
+        var samples = await ReadThroughRasterClientAsync(
+            file,
+            WindowReadRequest(recorded, file.Crs) with { ResamplingMethod = RasterResamplingMethod.Bilinear });
+
+        Assert.Equal(RecordedValues(recorded), samples);
     }
 
     [Fact]
@@ -108,6 +163,25 @@ public sealed class FormatCorpusCogTests
         using var session = HonuaCogSession.Open(AssetUri, new HonuaCogSessionOptions { HttpClient = http });
         return await session.ReadWindowAsync(WindowRequest(file, bounds));
     }
+
+    private static async Task<short[]> ReadThroughRasterClientAsync(CorpusFile file, RasterWindowReadRequest request)
+    {
+        using var http = new HttpClient(new RangeCogHttpHandler(file.ReadBytes()));
+        var options = new HonuaCogClientOptions { BaseAddress = new Uri("https://honua.example.com") };
+        var client = new HonuaCogClient(http, Options.Create(options));
+        await using var result = await client.ReadWindowAsync(request);
+        using var content = new MemoryStream();
+        await result.Content.CopyToAsync(content);
+        return MemoryMarshal.Cast<byte, short>(content.ToArray()).ToArray();
+    }
+
+    private static RasterWindowReadRequest WindowReadRequest(JsonElement recorded, string? crs) => new()
+    {
+        Source = new SpatialDataSource { DatasetId = AssetUri.ToString() },
+        Extent = ExtentOf(recorded, crs),
+        Width = recorded.GetProperty("size").GetInt32(),
+        Height = recorded.GetProperty("size").GetInt32(),
+    };
 
     private static CogWindowRequest WindowRequest(CorpusFile file, CogBounds bounds)
     {

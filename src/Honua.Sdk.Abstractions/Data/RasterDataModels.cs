@@ -458,6 +458,9 @@ public sealed class RasterWindowReadResult : IDisposable, IAsyncDisposable
     /// <summary>Response content length, when reported by the provider.</summary>
     public long? ContentLength { get; }
 
+    /// <summary>One byte per sample in the order of the content, 1 when valid and 0 when empty, or null when the provider reports no validity.</summary>
+    public ReadOnlyMemory<byte>? ValidityMask { get; init; }
+
     /// <inheritdoc />
     public void Dispose() => _content.Dispose();
 

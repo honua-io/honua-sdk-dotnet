@@ -29,6 +29,8 @@ internal sealed record CogWindowPlan
 
     public required CogPixelLocator Locate { get; init; }
 
+    public required CogWindowSampling Sampling { get; init; }
+
     public required IReadOnlyList<CogTileSliceTarget> Tiles { get; init; }
 
     public required IReadOnlyList<CogTileSliceTarget> MaskTiles { get; init; }
