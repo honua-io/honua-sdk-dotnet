@@ -180,7 +180,12 @@ internal sealed class ODataReader(ClientSet clients) : LayerReader
                 outcomes.Add(new FeatureEditResult
                 {
                     ObjectId = idOf(edit),
-                    Error = new FeatureEditError { Code = (int?)exception.StatusCode, Message = exception.Message }
+                    Error = new FeatureEditError
+                    {
+                        Code = (int?)exception.StatusCode,
+                        Message = exception.Message,
+                        CommitUnknown = exception.WriteMayHaveCommitted
+                    }
                 });
             }
         }

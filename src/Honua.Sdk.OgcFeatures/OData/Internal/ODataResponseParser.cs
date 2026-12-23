@@ -79,14 +79,14 @@ internal static class ODataResponseParser
         };
     }
 
-    public static JsonElement? ParseOptionalEntity(string body)
+    public static JsonElement? ParseOptionalEntity(HttpRequestMessage request, string body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
             return null;
         }
 
-        using var document = Reader.ReadDocument(body, "OData entity");
+        using var document = Reader.AnswerTo(request).ReadDocument(body, "OData entity");
         return document.RootElement.Clone();
     }
 

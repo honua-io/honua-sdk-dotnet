@@ -284,7 +284,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
             Location = ResponseLocation.Read(response) ?? ResponseLocation.ReadHeader(response, "OData-EntityId"),
             Entity = response.StatusCode == HttpStatusCode.NoContent
                 ? null
-                : ODataResponseParser.ParseOptionalEntity(body),
+                : ODataResponseParser.ParseOptionalEntity(request, body),
         };
     }
 

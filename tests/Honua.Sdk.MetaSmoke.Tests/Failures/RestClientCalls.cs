@@ -38,6 +38,7 @@ using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Maps;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.OData;
+using Honua.Sdk.OgcFeatures.OData.Models;
 using Honua.Sdk.OgcFeatures.Styles;
 using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.OgcFeatures.Tiles;
@@ -122,9 +123,12 @@ internal static class RestClientCalls
         ["Admin"] = host => host.Client<HonuaAdminClient>().CreateRoleAsync(new CreateRoleRequest { Name = "editor" }, cancellationToken: host.Caller),
         ["ConsoleShare"] = host => host.Client<HonuaConsoleShareClient>().CreatePublicLinkAsync("share", new HonuaPublicLinkRequest(), cancellationToken: host.Caller),
         ["FeatureServer"] = host => host.Client<HonuaFeatureServerClient>().ApplyEditsAsync("parcels", 0, new FeatureServerEditRequest { Deletes = [1] }, cancellationToken: host.Caller),
+        ["OData"] = host => host.Client<HonuaODataClient>().CreateEntityAsync("Features", new ODataEntityWriteRequest { Payload = JsonElement.Parse("{}") }, host.Caller),
         ["OgcFeatures"] = host => host.Client<HonuaOgcFeaturesClient>().CreateItemAsync("parcels", new OgcFeature(), cancellationToken: host.Caller),
         ["ReplicaSync"] = host => host.Client<ReplicaSyncClient>().CreateReplicaAsync("parcels", "field", cancellationToken: host.Caller),
         ["Spec"] = host => host.Client<HonuaSpecClient>().CancelAsync("token", cancellationToken: host.Caller),
+        ["VersionManagement"] = host => host.Client<HonuaVersionManagementClient>().DeleteVersionAsync("parcels", "7b0c1b52-6f0e-4d6b-8c35-3b5d5a0c8f11", host.Caller),
+        ["Wfs"] = host => host.Client<HonuaWfsClient>().SendRawTransactionAsync("<Transaction/>", cancellationToken: host.Caller),
     };
 
     public static readonly IReadOnlyDictionary<string, Func<RestClientHost, Task>> Reads =
