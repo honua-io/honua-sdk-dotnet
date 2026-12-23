@@ -70,6 +70,11 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
             return new OperationCanceledException("The caller canceled the request.", exception, callerToken);
         }
 
+        if (request.IsSigningIn())
+        {
+            return SignInFailed(exception);
+        }
+
         return exception is OperationCanceledException or TimeoutException
             ? Expired(exception)
             : HttpTransport.ConnectionFailed(exception, request);
@@ -79,17 +84,25 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
         _totalEndsFirst && waited is null ? DescribeTotal() : DescribeSilence(waited ?? _silence),
         HonuaHttpFailure.FromTimeout(exception, request));
 
+    private HonuaHttpException SignInFailed(Exception exception)
+    {
+        var limit = _totalEndsFirst ? DescribeTotal() : $"Nothing arrived within {Format(_silence)}. {SilenceLimit}";
+        var reason = exception is OperationCanceledException or TimeoutException ? limit : exception.Message;
+        return new($"The sign-in for {HttpTransport.Origin(request)} failed: {reason}", HonuaHttpFailure.FromSignIn(exception, request));
+    }
+
     private string DescribeTotal() =>
         $"The call to {HttpTransport.Origin(request)} did not finish within {Format(timeouts.Total!.Value)}. " +
         $"The client option {nameof(IHonuaClientOptions.TotalTimeout)} sets this limit.";
 
+    private string SilenceLimit => $"The {timeouts.SilenceSetting} ({Format(_silence)}) sets this limit.";
+
     private string DescribeSilence(TimeSpan waited)
     {
         var origin = HttpTransport.Origin(request);
-        var source = $"The {timeouts.SilenceSetting} ({Format(_silence)}) sets this limit.";
         return _answered
-            ? $"{origin} sent no data for {Format(waited)}. {source}"
-            : $"No answer from {origin} within {Format(waited)}. {source}";
+            ? $"{origin} sent no data for {Format(waited)}. {SilenceLimit}"
+            : $"No answer from {origin} within {Format(waited)}. {SilenceLimit}";
     }
 
     public HonuaHttpException Paused(Exception exception) =>

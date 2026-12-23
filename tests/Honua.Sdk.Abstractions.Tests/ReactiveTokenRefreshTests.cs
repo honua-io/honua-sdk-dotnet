@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text;
 using Honua.Sdk.Abstractions.Authentication;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Abstractions.Tests;
 
@@ -148,6 +149,96 @@ public sealed class ReactiveTokenRefreshTests
     }
 
     [Fact]
+    public async Task OAuthClientCredentialsProvider_TokenRequestGetsNoAnswer_IsASignInFailure()
+    {
+        Func<CancellationToken, Task<HttpResponseMessage>>[] replies =
+        [
+            async token =>
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            },
+            _ => throw new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused"),
+        ];
+
+        foreach (var reply in replies)
+        {
+            using var tokenHttp = new HttpClient(new StubHandler((_, token) => reply(token))) { Timeout = TimeSpan.FromMilliseconds(50) };
+            var provider = new HonuaOAuthClientCredentialsTokenProvider(tokenHttp, new()
+            {
+                TokenEndpoint = new Uri("https://auth.example.test/oauth/token"),
+                ClientId = "client-1",
+            });
+
+            var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => provider.GetAccessTokenAsync(
+                new() { Transport = HonuaAuthenticationTransport.Http, ServiceName = "geoservices" }).AsTask());
+
+            AssertSignInFailure(failure);
+            Assert.Contains("The sign-in for https://auth.example.test failed", failure.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("GET", false)]
+    [InlineData("POST", false)]
+    [InlineData("GET", true)]
+    [InlineData("POST", true)]
+    public async Task RequestThatStillWaitsForAToken_IsASignInFailureAndNothingIsWritten(string method, bool afterARefusal)
+    {
+        var firstTokens = new Queue<string>(afterARefusal ? ["stale-token"] : []);
+        var requests = 0;
+        using var handler = new TestAuthHandler(new TestOptions { BearerTokenProvider = NextTokenAsync })
+        {
+            InnerHandler = new StubHandler((_, _) =>
+            {
+                requests++;
+                return Task.FromResult(JsonResponse(HttpStatusCode.Unauthorized, "{}"));
+            }),
+        };
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(200) };
+        using var request = new HttpRequestMessage(new HttpMethod(method), "https://example.test/edits");
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.SendOrFailAsync(request, CancellationToken.None));
+
+        AssertSignInFailure(failure);
+        Assert.Equal(afterARefusal ? 1 : 0, requests);
+
+        async Task<string?> NextTokenAsync(CancellationToken cancellationToken)
+        {
+            if (firstTokens.TryDequeue(out var token))
+            {
+                return token;
+            }
+
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return null;
+        }
+    }
+
+    [Fact]
+    public async Task WriteSentAgainAfterALostReply_StillMayHaveCommittedWhenItsSignInFails()
+    {
+        var tokens = 0;
+        using var handler = new TestAuthHandler(new TestOptions { BearerTokenProvider = NextTokenAsync })
+        {
+            InnerHandler = new StubHandler((_, _) => throw new HttpRequestException(HttpRequestError.ResponseEnded, "The reply was lost.")),
+        };
+        using var client = new HttpClient(new SendTwiceHandler { InnerHandler = handler });
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://example.test/edits");
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.SendOrFailAsync(request, CancellationToken.None));
+
+        Assert.Equal((HonuaFailureKind.Authentication, true), (failure.FailureKind, failure.WriteMayHaveCommitted));
+
+        Task<string?> NextTokenAsync(CancellationToken cancellationToken) =>
+            tokens++ == 0 ? Task.FromResult<string?>("token-1") : throw new HttpRequestException("The identity provider is down.");
+    }
+
+    private static void AssertSignInFailure(HonuaHttpException failure) => Assert.Equal(
+        (HonuaFailureKind.Authentication, "sign_in_failed", true, false),
+        (failure.FailureKind, failure.MachineCode, failure.Retryable, failure.WriteMayHaveCommitted));
+
+    [Fact]
     public async Task OAuthClientCredentialsProvider_ForceRefreshEvictsCachedToken()
     {
         var calls = 0;
@@ -270,6 +361,21 @@ public sealed class ReactiveTokenRefreshTests
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => _handler(request, cancellationToken);
+    }
+
+    private sealed class SendTwiceHandler : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+            catch (HttpRequestException)
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+        }
     }
 
     private sealed class TrackingDisposableResponse(HttpStatusCode status, Action onDispose) : HttpResponseMessage(status)

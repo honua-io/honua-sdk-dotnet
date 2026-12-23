@@ -455,6 +455,7 @@ internal static class HonuaOAuthTokenEndpoint
             Content = new FormUrlEncodedContent(parameters)
         };
         request.MarkRead();
+        request.StartSignIn(sentBefore: false);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using var response = await httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
