@@ -25,7 +25,7 @@ internal sealed class ArrowPageReader(IHonuaFeatureServerClient client, string s
             if (rowCount > 0 && RepeatsAPage(batches, query))
             {
                 HonuaArrowStreamReader.DisposeAll(batches);
-                throw new InvalidOperationException(
+                throw HonuaResponseReader.Default.Invalid(
                     $"The source returned a page it already returned at resultOffset {query.ResultOffset}, so it ignores resultOffset. " +
                     "The result is incomplete.");
             }

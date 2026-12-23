@@ -43,21 +43,8 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
     private static HashSet<FeatureIdentity> Create(string sourceId, string? typeName, IEnumerable<string?> ids)
         => ids
             .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Select(id => new FeatureIdentity(sourceId, NormalizeObjectId(RemoveTypePrefix(id!, typeName))))
+            .Select(id => new FeatureIdentity(sourceId, NormalizeObjectId(WfsResourceId.RemoveTypePrefix(id!, typeName))))
             .ToHashSet();
-
-    // WFS resource identifiers are "<namespace prefix>.<type>.<object ID>", or "<type>.<object ID>" on some servers.
-    private static string RemoveTypePrefix(string id, string? typeName)
-    {
-        if (string.IsNullOrEmpty(typeName))
-        {
-            return id;
-        }
-
-        string[] prefixes = [$"{typeName.Replace(':', '.')}.", $"{typeName.Split(':')[^1]}."];
-        var prefix = prefixes.FirstOrDefault(candidate => id.StartsWith(candidate, StringComparison.Ordinal));
-        return prefix is null ? id : id[prefix.Length..];
-    }
 
     private static string? FormatObjectId(long? objectId) => objectId?.ToString(CultureInfo.InvariantCulture);
 }

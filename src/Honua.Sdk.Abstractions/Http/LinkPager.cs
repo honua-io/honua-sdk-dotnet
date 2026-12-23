@@ -45,7 +45,7 @@ internal static class LinkPager
                 }
 
                 throw isUnexpectedlyEmpty
-                    ? new InvalidOperationException(
+                    ? HonuaResponseReader.Default.Invalid(
                         $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete.")
                     : AlreadyRead($"Page {pageNumber} points");
             }
@@ -54,8 +54,8 @@ internal static class LinkPager
         }
     }
 
-    private static InvalidOperationException AlreadyRead(string linkedFrom)
-        => new($"{linkedFrom} to a page that was already read. The result is incomplete.");
+    private static HonuaHttpException AlreadyRead(string linkedFrom)
+        => HonuaResponseReader.Default.Invalid($"{linkedFrom} to a page that was already read. The result is incomplete.");
 }
 
 internal sealed record LinkedPage<TPage, TRequest>(TPage Page, int RowCount, Func<TRequest>? CreateNextRequest)
