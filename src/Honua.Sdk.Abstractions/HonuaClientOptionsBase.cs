@@ -14,6 +14,9 @@ namespace Honua.Sdk.Abstractions;
 /// </summary>
 public abstract class HonuaClientOptionsBase : IHonuaClientOptions
 {
+    // The longest wait a .NET timer accepts is a little over 49 days.
+    private static readonly TimeSpan LongestTotalTimeout = TimeSpan.FromDays(49);
+
     private int _maxRetryAttempts = 3;
     private TimeSpan? _totalTimeout;
 
@@ -38,15 +41,16 @@ public abstract class HonuaClientOptionsBase : IHonuaClientOptions
     /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
-    /// <summary>Longest that a whole call may take, including retries and reading the complete response; null, the default, sets no limit.</summary>
+    /// <summary>Longest that a whole call may take, including retries and reading the complete response; at most 49 days; null, the default, sets no limit.</summary>
     public TimeSpan? TotalTimeout
     {
         get => _totalTimeout;
         set
         {
-            if (value <= TimeSpan.Zero)
+            if (value <= TimeSpan.Zero || value > LongestTotalTimeout)
             {
-                throw new ArgumentOutOfRangeException(nameof(value), value, "TotalTimeout must be positive, or null for no limit.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(value), value, "TotalTimeout must be positive and at most 49 days, or null for no limit.");
             }
 
             _totalTimeout = value;

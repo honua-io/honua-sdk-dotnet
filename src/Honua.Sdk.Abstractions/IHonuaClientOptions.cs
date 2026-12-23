@@ -23,7 +23,7 @@ public interface IHonuaClientOptions
     /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     TimeSpan Timeout { get; set; }
 
-    /// <summary>Longest that a whole call may take, including retries and reading the complete response; null, the default, sets no limit.</summary>
+    /// <summary>Longest that a whole call may take, including retries and reading the complete response; at most 49 days; null, the default, sets no limit.</summary>
     TimeSpan? TotalTimeout { get; set; }
 
     /// <summary>
