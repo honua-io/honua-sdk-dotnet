@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
 using Honua.Sdk.Testing;
@@ -162,17 +163,28 @@ public sealed class AdminCatalogListTests
         Assert.Equal(100, services.Count);
     }
 
+    [Fact]
+    public async Task ListServicesAsync_CompletePageWithoutAPageNumber_ReturnsEveryRow()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateJsonResponse(new
+        {
+            items = new[] { new { serviceName = "roads", layerCount = 1, enabledProtocols = Array.Empty<string>() } },
+            total = 1,
+        })));
+
+        Assert.Single(await client.ListServicesAsync());
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public Task ListServicesAsync_PagesEndBeforeTheTotal_Throws(int returned)
-        => ExpectedFailure.WaitingOnAsync("#806", "No exception was thrown", async () =>
-        {
-            var calls = 0;
-            var client = TestHelpers.CreateClient(_ => Task.FromResult(ServicePage(++calls == 1 ? returned : 0, total: 50)));
+    public async Task ListServicesAsync_PagesEndBeforeTheTotal_Throws(int returned)
+    {
+        var calls = 0;
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(ServicePage(++calls == 1 ? returned : 0, total: 50)));
 
-            await Assert.ThrowsAnyAsync<Exception>(() => client.ListServicesAsync());
-        });
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListServicesAsync());
+    }
 
     private static HttpResponseMessage ServicePage(int count, int total)
         => TestHelpers.CreateJsonResponse(new
@@ -244,28 +256,9 @@ public sealed class AdminCatalogListTests
             }));
         });
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListServicesAsync());
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListServicesAsync());
 
         Assert.Equal(1, calls);
         Assert.Contains("did not advance", ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task AdminCatalogWalker_ThrowsWhenMaxPageLimitExceeded()
-    {
-        var calls = 0;
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            AdminCatalogWalker.ReadAllAsync(
-                (page, _) =>
-                {
-                    calls++;
-                    return Task.FromResult(new AdminCatalogWalker.Slice<int>([page], page, PageSize: 1, Total: 100));
-                },
-                CancellationToken.None,
-                maxPages: 3));
-
-        Assert.Equal(3, calls);
-        Assert.Contains("safety limit", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Google.Protobuf;
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Grpc.Conversion;
 using Honua.Sdk.Grpc.Models;
@@ -516,6 +517,45 @@ public class GrpcV1RpcsTests
         {
             Parent = new AttachmentParent { ServiceId = "parks", LayerId = 0, ObjectId = 1, GlobalId = "gid" },
         }));
+    }
+
+    [Fact]
+    public async Task SharedAttachmentClient_HundredAndFiftyPages_ReturnsEveryAttachment()
+    {
+        var calls = 0;
+        var transport = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        transport.Setup(c => c.ListAttachmentsAsync(It.IsAny<Proto.ListAttachmentsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                calls++;
+                return CreateUnary(new Proto.ListAttachmentsResponse
+                {
+                    Attachments = { new Proto.AttachmentDescriptor { AttachmentId = calls } },
+                    NextPageToken = calls < 150 ? $"{calls}" : string.Empty,
+                });
+            });
+        IHonuaFeatureAttachmentClient client = new HonuaGrpcClient(transport.Object);
+
+        var attachments = await client.ListAttachmentsAsync(
+            new FeatureAttachmentListRequest { Source = new FeatureSource { ServiceId = "parks", LayerId = 0 }, ObjectId = 10 });
+
+        Assert.Equal(150, attachments.Count);
+    }
+
+    [Fact]
+    public async Task SharedAttachmentClient_PageTokenRepeats_Throws()
+    {
+        const int mostCalls = 10;
+        var calls = 0;
+        var transport = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        transport.Setup(c => c.ListAttachmentsAsync(It.IsAny<Proto.ListAttachmentsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(() => CreateUnary(new Proto.ListAttachmentsResponse { NextPageToken = ++calls < mostCalls ? "again" : string.Empty }));
+        IHonuaFeatureAttachmentClient client = new HonuaGrpcClient(transport.Object);
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.ListAttachmentsAsync(
+            new FeatureAttachmentListRequest { Source = new FeatureSource { ServiceId = "parks", LayerId = 0 }, ObjectId = 10 }));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
     }
 
     [Fact]

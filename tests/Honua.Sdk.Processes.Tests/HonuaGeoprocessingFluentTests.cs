@@ -39,6 +39,18 @@ public sealed class HonuaGeoprocessingFluentTests
     }
 
     [Fact]
+    public void LayerReference_EmptyObjectIdList_SelectsNoRows()
+    {
+        var selection = new HonuaLayerSelection { Where = "status = 'open'", ObjectIds = [] };
+        var layer = HonuaLayerReference.FromCatalogLayer(7, selection) with { Where = "status = 'closed'" };
+
+        var inputs = layer.ToInputs();
+
+        Assert.Equal("1=0", inputs["where"].GetString());
+        Assert.False(inputs.ContainsKey("objectIds"));
+    }
+
+    [Fact]
     public void LayerReference_FactoriesProjectCanonicalWireInputs()
     {
         var catalog = HonuaLayerReference.FromCatalogLayer(

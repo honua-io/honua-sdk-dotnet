@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Grpc.Conversion;
 using Proto = Geospatial.V1;
 
@@ -142,28 +143,23 @@ public sealed partial class HonuaGrpcClient
         ArgumentNullException.ThrowIfNull(request);
         var parent = BuildAttachmentParent(request.Source, request.ObjectId);
         var items = new List<FeatureAttachmentInfo>();
-        var pageToken = string.Empty;
+        await foreach (var page in LinkPager.ReadPagesAsync<Models.ListAttachmentsResponse, PageToken>(
+            new PageToken(string.Empty), ReadPageAsync, maxPages: null, cancellationToken).ConfigureAwait(false))
+        {
+            items.AddRange(page.Attachments.Select(attachment => ToFeatureAttachmentInfo(request.Source, request.ObjectId, attachment)));
+        }
 
-        while (true)
+        return items;
+
+        async Task<LinkedPage<Models.ListAttachmentsResponse, PageToken>> ReadPageAsync(PageToken pageToken, CancellationToken token)
         {
             var page = await ListAttachmentsAsync(
-                new Models.ListAttachmentsRequest
-                {
-                    Parent = parent,
-                    PageToken = pageToken,
-                },
-                cancellationToken).ConfigureAwait(false);
-            foreach (var attachment in page.Attachments)
+                new Models.ListAttachmentsRequest { Parent = parent, PageToken = pageToken.Value! }, token).ConfigureAwait(false);
+            return new(page, page.Attachments.Count, PageToken.Following(page.NextPageToken))
             {
-                items.Add(ToFeatureAttachmentInfo(request.Source, request.ObjectId, attachment));
-            }
-
-            if (string.IsNullOrEmpty(page.NextPageToken))
-            {
-                return items;
-            }
-
-            pageToken = page.NextPageToken;
+                MayBeEmpty = true,
+                CreateIncompleteFailure = HonuaGrpcFailures.IncompletePages,
+            };
         }
     }
 

@@ -33,9 +33,9 @@ public sealed partial class HonuaODataClient
     {
         var pagesRead = 0;
         ODataEntityPage? unreturned = null;
-        for (var index = 0; index < parts.Count; index++)
+        foreach (var (index, part) in parts.Index())
         {
-            await foreach (var page in ReadPagesAsync(entitySet, parts[index], maxPages: null, cancellationToken).ConfigureAwait(false))
+            await foreach (var page in ReadPagesAsync(entitySet, part, maxPages: null, cancellationToken).ConfigureAwait(false))
             {
                 if (unreturned is not null && page.Entities.Count > 0)
                 {

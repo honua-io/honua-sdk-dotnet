@@ -25,7 +25,7 @@ internal static class LinkPager
             rowsRead += page.RowCount;
             if (page.ServedBy is { } servedBy && !servedBy.Equals(request) && !requested.Add(servedBy))
             {
-                throw AlreadyRead($"Page {pageNumber} was redirected");
+                throw page.CreateIncompleteFailure(AlreadyRead($"Page {pageNumber} was redirected"));
             }
 
             yield return page.Page;
@@ -44,18 +44,17 @@ internal static class LinkPager
                     yield break;
                 }
 
-                throw isUnexpectedlyEmpty
-                    ? HonuaResponseReader.Default.Invalid(
-                        $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete.")
-                    : AlreadyRead($"Page {pageNumber} points");
+                throw page.CreateIncompleteFailure(isUnexpectedlyEmpty
+                    ? $"The server returned an empty page {pageNumber} but reported more results. The result is incomplete."
+                    : AlreadyRead($"Page {pageNumber} points"));
             }
 
             request = next;
         }
     }
 
-    private static HonuaHttpException AlreadyRead(string linkedFrom)
-        => HonuaResponseReader.Default.Invalid($"{linkedFrom} to a page that was already read. The result is incomplete.");
+    private static string AlreadyRead(string linkedFrom)
+        => $"{linkedFrom} to a page that was already read. The result is incomplete.";
 }
 
 internal sealed record LinkedPage<TPage, TRequest>(TPage Page, int RowCount, Func<TRequest>? CreateNextRequest)
@@ -66,4 +65,6 @@ internal sealed record LinkedPage<TPage, TRequest>(TPage Page, int RowCount, Fun
     public TRequest? ServedBy { get; init; }
 
     public bool MayBeEmpty { get; init; }
+
+    public Func<string, HonuaException> CreateIncompleteFailure { get; init; } = static message => HonuaResponseReader.Default.Invalid(message);
 }

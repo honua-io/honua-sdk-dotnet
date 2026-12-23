@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.Processes.Models;
 using Honua.Sdk.Testing;
@@ -55,6 +57,35 @@ public sealed class ReplicaPageExtensionsTests
     }
 
     [Fact]
+    public async Task DownloadReplicaPagesAsync_ReadTwice_CountsThePagesOfEachRead()
+    {
+        var client = new StubReplicaClient(request => new DownloadReplicaPageResponse { NextPageToken = request.PageToken is null ? "page-2" : null });
+        var pages = client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 2 });
+
+        Assert.Equal(2, await pages.CountAsync());
+        Assert.Equal(2, await pages.CountAsync());
+    }
+
+    [Fact]
+    public async Task DownloadReplicaPagesAsync_HundredAndFiftyPages_ReturnsEveryRow()
+    {
+        var client = new StubReplicaClient(request =>
+        {
+            var page = request.PageToken is { } token ? int.Parse(token, CultureInfo.InvariantCulture) : 1;
+            return new DownloadReplicaPageResponse
+            {
+                Upserts = [new Feature { Id = page }],
+                NextPageToken = page < 150 ? $"{page + 1}" : null,
+            };
+        });
+
+        var ids = await client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0 })
+            .SelectMany(page => page.Upserts).Select(row => row.Id).ToListAsync();
+
+        Assert.Equal(Enumerable.Range(1, 150).Select(id => (long)id), ids);
+    }
+
+    [Fact]
     public Task DownloadReplicaPagesAsync_FromACheckpoint_ContinuesWithThePageTokenAlone()
         => ExpectedFailure.WaitingOnAsync("#811", "Actual:   \"cp-0\"", async () =>
         {
@@ -81,7 +112,7 @@ public sealed class ReplicaPageExtensionsTests
         });
 
         var count = 0;
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(async () =>
         {
             await foreach (var _ in client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest
             {
@@ -93,6 +124,7 @@ public sealed class ReplicaPageExtensionsTests
             }
         });
 
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
         Assert.Equal(2, count);
     }
 

@@ -5,7 +5,6 @@ using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
@@ -20,8 +19,6 @@ namespace Honua.Sdk.GeoServices.Portal;
 /// <summary>HTTP client implementation for repointing workflows to a Honua <c>/sharing/rest</c> Portal facade.</summary>
 public sealed partial class HonuaPortalClient : IHonuaPortalClient
 {
-    private const int MaxAutoPages = 100;
-
     private readonly HonuaPortalClientOptions _options;
     private readonly PortalHttpTransport _transport;
     private readonly IHttpMessageHandlerFactory? _handlerFactory;
@@ -140,38 +137,25 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
     }
 
     /// <summary>Iterates paged <c>GET /sharing/rest/search</c> responses until the server signals <c>nextStart = -1</c>.</summary>
-    public async IAsyncEnumerable<PortalSearchResponse> SearchPagesAsync(
+    public IAsyncEnumerable<PortalSearchResponse> SearchPagesAsync(
         PortalSearchRequest? request = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
-        var baseRequest = request ?? new PortalSearchRequest();
-        ValidateSearchRequest(baseRequest);
+        var firstPage = request ?? new PortalSearchRequest();
+        ValidateSearchRequest(firstPage);
+        return LinkPager.ReadPagesAsync<PortalSearchResponse, PortalSearchRequest>(
+            firstPage, ReadLinkedPageAsync, maxPages: null, cancellationToken);
 
-        var currentStart = baseRequest.Start;
-        var pageCount = 0;
-
-        while (pageCount < MaxAutoPages)
+        async Task<LinkedPage<PortalSearchResponse, PortalSearchRequest>> ReadLinkedPageAsync(PortalSearchRequest search, CancellationToken token)
         {
-            var page = await SearchAsync(baseRequest with { Start = currentStart }, cancellationToken).ConfigureAwait(false);
-            pageCount++;
-            yield return page;
-
-            if (!page.HasMore)
+            var page = await SearchAsync(search, token).ConfigureAwait(false);
+            // A server that points backwards asks for a page that was already read.
+            return new(page, page.Results.Count, page.HasMore ? () => search with { Start = Math.Max(search.Start, page.NextStart) } : null)
             {
-                yield break;
-            }
-
-            if (page.NextStart <= currentStart)
-            {
-                throw new InvalidOperationException(
-                    $"Portal search returned a non-advancing nextStart ({page.NextStart}) for start {currentStart}.");
-            }
-
-            currentStart = page.NextStart;
+                MayBeEmpty = true,
+                ExpectedRows = page.Total > 0 ? page.Total - firstPage.Start + 1 : null,
+            };
         }
-
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). Use manual paging with SearchAsync for larger result sets.");
     }
 
     /// <summary>Fetches a single sharing entry by identifier from <c>GET /sharing/rest/content/items/{id}</c>.</summary>
