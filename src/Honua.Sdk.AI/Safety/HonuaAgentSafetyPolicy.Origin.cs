@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
 using Honua.Sdk.AI.Internal;
@@ -33,58 +34,110 @@ public sealed partial class HonuaAgentSafetyPolicy
         return origin;
     }
 
-    /// <summary>Validates a target URI against origin, SSRF, and optional DNS-resolved IP address rules.</summary>
+    /// <summary>Validates a target URI against origin rules and the addresses its host resolves to.</summary>
     public async ValueTask<string> ValidateOriginAsync(
         Uri targetUri,
         string toolName = "",
         CancellationToken cancellationToken = default)
     {
         var origin = ValidateOrigin(targetUri, toolName);
-        if (AllowPrivateNetworks || HostAddressResolver is null || targetUri.HostNameType != UriHostNameType.Dns)
+        if (targetUri.HostNameType != UriHostNameType.Dns
+            || AllowPrivateNetworks
+            || IsAllowedPrivateHost(targetUri.IdnHost, targetUri.Port))
         {
             return origin;
         }
 
-        await ValidateResolvedAddressesAsync(targetUri.IdnHost, toolName, cancellationToken).ConfigureAwait(false);
+        var addresses = await TryResolveAsync(targetUri.IdnHost, cancellationToken).ConfigureAwait(false);
+        var clientCannotResolveEither = addresses is null && HostAddressResolver is null;
+        if (!clientCannotResolveEither)
+        {
+            RequirePublicAddresses(targetUri.IdnHost, addresses, toolName);
+        }
+
         return origin;
     }
 
-    private async ValueTask ValidateResolvedAddressesAsync(
-        string host,
-        string toolName,
+    [SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "The returned stream owns the socket, and a failed connection disposes it.")]
+    private async ValueTask<Stream> ConnectToPublicAddressAsync(
+        SocketsHttpConnectionContext context,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<IPAddress> addresses;
+        var endPoint = context.DnsEndPoint;
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         try
         {
-            addresses = await HostAddressResolver!(host, cancellationToken).ConfigureAwait(false);
+            if (IsAllowedPrivateHost(endPoint.Host, endPoint.Port))
+            {
+                await socket.ConnectAsync(endPoint, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var resolved = await TryResolveAsync(endPoint.Host, cancellationToken).ConfigureAwait(false);
+                var addresses = RequirePublicAddresses(endPoint.Host, resolved, toolName: string.Empty);
+                await socket.ConnectAsync([.. addresses], endPoint.Port, cancellationToken).ConfigureAwait(false);
+            }
+
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
+    private bool IsAllowedPrivateHost(string host, int port)
+        => HonuaOriginGuard.IsPrivateOrReservedHost(host)
+            && AllowedOriginUris().Any(allowed => allowed.Port == port
+                && string.Equals(allowed.IdnHost, host, StringComparison.OrdinalIgnoreCase));
+
+    private async ValueTask<IReadOnlyList<IPAddress>?> TryResolveAsync(string host, CancellationToken cancellationToken)
+    {
+        if (IPAddress.TryParse(host, out var literal))
+        {
+            return [literal];
+        }
+
+        if (HostAddressResolver is null && OperatingSystem.IsBrowser())
+        {
+            return null;
+        }
+
+        try
+        {
+            return HostAddressResolver is { } resolve
+                ? await resolve(host, cancellationToken).ConfigureAwait(false) ?? []
+                : await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
         }
         catch (SocketException)
         {
-            throw SsrfViolation(
-                toolName,
-                $"DNS resolution failed for host '{host}'.",
-                "Verify DNS resolution for the Honua origin and configure HttpClients with AllowAutoRedirect = false.");
+            return null;
         }
+    }
 
+    private static IReadOnlyList<IPAddress> RequirePublicAddresses(string host, IReadOnlyList<IPAddress>? addresses, string toolName)
+    {
         if (addresses is null || addresses.Count == 0)
         {
             throw SsrfViolation(
                 toolName,
                 $"Host '{host}' did not resolve to any IP addresses.",
-                "Verify DNS resolution for the Honua origin and configure HttpClients with AllowAutoRedirect = false.");
+                "Verify DNS resolution for the Honua origin.");
         }
 
-        foreach (var address in addresses)
+        if (addresses.Any(static address => address is null || HonuaOriginGuard.IsPrivateOrReservedIp(address)))
         {
-            if (address is null || HonuaOriginGuard.IsPrivateOrReservedIp(address))
-            {
-                throw SsrfViolation(
-                    toolName,
-                    $"Host '{host}' resolved to a private, loopback, or reserved IP address.",
-                    "Ensure the Honua server resolves only to public IP addresses and configure HttpClients with AllowAutoRedirect = false.");
-            }
+            throw SsrfViolation(
+                toolName,
+                $"Host '{host}' resolved to a private, loopback, or reserved IP address.",
+                "Use an origin that resolves only to public addresses, or set AllowPrivateNetworks = true and list the permitted origins in AllowedOrigins.");
         }
+
+        return addresses;
     }
 
     private static HonuaAgentSafetyViolation SsrfViolation(string toolName, string message, string guidance)
@@ -123,17 +176,15 @@ public sealed partial class HonuaAgentSafetyPolicy
 
     private HashSet<string>? NormalizeAllowedOrigins()
     {
-        if (AllowedOrigins is null)
-        {
-            return null;
-        }
-
-        var normalized = AllowedOrigins
-            .Select(static raw => Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri) ? HonuaOriginGuard.NormalizeOrigin(uri) : null)
-            .Where(static origin => origin is not null)
-            .Select(static origin => origin!);
-        return new HashSet<string>(normalized, StringComparer.OrdinalIgnoreCase);
+        return AllowedOrigins is null
+            ? null
+            : new HashSet<string>(AllowedOriginUris().Select(HonuaOriginGuard.NormalizeOrigin), StringComparer.OrdinalIgnoreCase);
     }
+
+    private IEnumerable<Uri> AllowedOriginUris()
+        => (AllowedOrigins ?? new HashSet<string>())
+            .Select(static raw => Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri) ? uri : null)
+            .OfType<Uri>();
 
     private void CheckSchemeAndNetwork(OriginValidationContext ctx)
     {

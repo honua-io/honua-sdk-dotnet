@@ -21,7 +21,7 @@ namespace Honua.Sdk.AI;
 /// <summary>Honua SDK client dependencies supplied to <see cref="HonuaAgentToolkit"/>.</summary>
 public sealed record HonuaAgentClients
 {
-    /// <summary>Optional target server origin validated against <see cref="HonuaAgentSafetyPolicy"/> SSRF and allowlist rules.</summary>
+    /// <summary>Origin that hand-built clients connect to; clients registered with an <c>AddHonua*</c> method use their own origin instead.</summary>
     public Uri? TargetOrigin { get; init; }
 
     /// <summary>Optional protocol-neutral source factory powering gRPC-first <c>honua_query_features</c> and <c>honua_describe_layer</c>.</summary>
@@ -53,6 +53,8 @@ public sealed record HonuaAgentClients
 
     /// <summary>Optional read-only Admin Observability client powering <c>honua_admin_diagnostics</c>.</summary>
     public IHonuaAdminObservabilityClient? AdminObservabilityClient { get; init; }
+
+    internal HonuaAgentClientOrigins Origins { get; init; } = new();
 }
 
 /// <summary>Configuration options for <see cref="HonuaAgentToolkit"/>.</summary>
@@ -64,7 +66,7 @@ public sealed class HonuaAgentToolkitOptions
     /// <summary>Optional custom tool registry; defaults to <see cref="HonuaAgentToolRegistry.CreateDefault"/>.</summary>
     public HonuaAgentToolRegistry? Registry { get; set; }
 
-    /// <summary>Optional target Honua origin validated before each tool call.</summary>
+    /// <summary>Origin that clients without a registered origin connect to; it never replaces the origin of a registered client.</summary>
     public Uri? TargetOrigin { get; set; }
 }
 
@@ -76,11 +78,11 @@ public sealed class HonuaAgentToolkit
     /// <summary>Initializes a new <see cref="HonuaAgentToolkit"/> with Honua clients and optional safety/registry options.</summary>
     public HonuaAgentToolkit(HonuaAgentClients clients, HonuaAgentToolkitOptions? options = null)
     {
-        _clients = clients ?? throw new ArgumentNullException(nameof(clients));
+        ArgumentNullException.ThrowIfNull(clients);
         var cfg = options ?? new HonuaAgentToolkitOptions();
+        _clients = clients with { TargetOrigin = clients.TargetOrigin ?? cfg.TargetOrigin };
         Policy = cfg.Policy ?? new HonuaAgentSafetyPolicy();
         Registry = cfg.Registry ?? HonuaAgentToolRegistry.CreateDefault();
-        TargetOrigin = clients.TargetOrigin ?? cfg.TargetOrigin;
     }
 
     /// <summary>Active safety policy enforced on every tool call.</summary>
@@ -89,8 +91,8 @@ public sealed class HonuaAgentToolkit
     /// <summary>Active tool specification registry.</summary>
     public HonuaAgentToolRegistry Registry { get; }
 
-    /// <summary>Optional target Honua origin validated before tool execution.</summary>
-    public Uri? TargetOrigin { get; }
+    /// <summary>Declared origin of the clients that have no registered origin of their own.</summary>
+    public Uri? TargetOrigin => _clients.TargetOrigin;
 
     /// <summary>Returns all registered tools permitted by <see cref="Policy"/>.</summary>
     public IReadOnlyList<HonuaToolSpec> ListTools() => Registry.ListTools(Policy);
@@ -140,8 +142,8 @@ public sealed class HonuaAgentToolkit
         CancellationToken cancellationToken)
     {
         var spec = Registry.Get(toolName);
-        var targetOrigin = RequireTargetOrigin(toolName);
-        await Policy.ValidateOriginAsync(targetOrigin, toolName, cancellationToken).ConfigureAwait(false);
+        var origin = HonuaToolOrigin.Require(_clients, toolName);
+        await Policy.ValidateOriginAsync(origin, toolName, cancellationToken).ConfigureAwait(false);
 
         var boundedArgs = await Policy
             .AuthorizeAsync(spec, arguments ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal), cancellationToken)
@@ -164,13 +166,4 @@ public sealed class HonuaAgentToolkit
             },
         };
     }
-
-    private Uri RequireTargetOrigin(string toolName)
-        => TargetOrigin ?? throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-        {
-            ViolationCode = HonuaSafetyViolationCode.OriginNotAllowed,
-            ToolName = toolName,
-            Message = "TargetOrigin is required by HonuaAgentSafetyPolicy before invoking tools.",
-            Guidance = "Set TargetOrigin on HonuaAgentClients or HonuaAgentToolkitOptions (or register a single-origin Honua client in DI) and ensure AllowAutoRedirect = false.",
-        });
 }

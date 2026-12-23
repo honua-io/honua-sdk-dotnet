@@ -70,7 +70,7 @@ public sealed partial class HonuaAgentSafetyPolicy
     /// <summary>Permits private, loopback, or HTTP origins for local development when true; defaults to false.</summary>
     public bool AllowPrivateNetworks { get; init; }
 
-    /// <summary>Optional DNS resolver hook used to validate resolved IP addresses against SSRF rules.</summary>
+    /// <summary>Resolves host names when their addresses are checked; defaults to the system resolver.</summary>
     public HonuaHostAddressResolver? HostAddressResolver { get; init; }
 
     /// <summary>Returns whether a tool specification is eligible to be advertised under this policy.</summary>
@@ -158,9 +158,18 @@ public sealed partial class HonuaAgentSafetyPolicy
     /// <summary>Recursively strips sensitive credential keys and scrubs embedded secrets from JSON string values.</summary>
     public static JsonElement SanitizeJsonElement(JsonElement value) => HonuaJsonSanitizer.SanitizeElement(value);
 
-    /// <summary>Creates a platform-safe primary HTTP handler with automatic redirects disabled for agent clients.</summary>
-    public static HttpMessageHandler CreateNoRedirectHttpHandler()
-        => HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+    /// <summary>Creates a primary HTTP handler that follows no redirects and connects only to addresses this policy permits.</summary>
+    public HttpMessageHandler CreateHttpHandler()
+    {
+        var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        if (!AllowPrivateNetworks && handler is SocketsHttpHandler socketsHandler)
+        {
+            socketsHandler.UseProxy = false;
+            socketsHandler.ConnectCallback = ConnectToPublicAddressAsync;
+        }
+
+        return handler;
+    }
 
     private static bool IsMutating(HonuaToolSpec spec)
         => spec.IsMutating || spec.Effect != HonuaToolEffect.Read;

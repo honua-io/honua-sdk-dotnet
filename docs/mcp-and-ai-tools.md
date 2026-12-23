@@ -142,6 +142,33 @@ builder.Services.AddHonuaAI(options =>
 });
 ```
 
+Before a tool runs, the policy validates the origin of the client that serves it. Each client registered
+with an `AddHonua*` method carries its own origin, so separate HTTP and gRPC addresses need no extra
+settings. For a local server, permit private addresses:
+
+```csharp
+builder.Services.AddHonuaAI(options =>
+{
+    options.Policy = new HonuaAgentSafetyPolicy { AllowPrivateNetworks = true };
+});
+```
+
+`TargetOrigin` is only for clients you build by hand; it never replaces the origin of a registered client.
+
+The policy checks the addresses a host name resolves to before the call. To check them again on every
+new connection, use the policy's handler for the clients the agent shares. It connects directly, without
+a proxy:
+
+```csharp
+var policy = new HonuaAgentSafetyPolicy { MaxFeatures = 100 };
+builder.Services.AddHonua(options =>
+{
+    options.BaseAddress = new Uri("https://honua.example.com");
+    options.PrimaryHttpMessageHandlerFactory = policy.CreateHttpHandler;
+});
+builder.Services.AddHonuaAI(options => options.Policy = policy);
+```
+
 ## Runnable Sample
 
 Run the self-contained MCP + `AsAIFunctionsAsync` walkthrough in
