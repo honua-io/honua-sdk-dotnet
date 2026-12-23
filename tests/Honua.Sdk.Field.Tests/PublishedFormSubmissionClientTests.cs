@@ -161,12 +161,27 @@ public sealed class PublishedFormSubmissionClientTests
         Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
     }
 
-    [Fact]
-    public async Task SubmitAsync_RequiresSavedKeyBeforeSending()
+    [Theory]
+    [InlineData("not json", "RequestJson")]
+    [InlineData("""{"formVersion":3,"idempotencyKey":"\ud800"}""", "RequestJson")]
+    [InlineData("[]", "formVersion")]
+    [InlineData("""{"idempotencyKey":"k-1"}""", "formVersion")]
+    [InlineData("""{"formVersion":0,"idempotencyKey":"k-1"}""", "formVersion")]
+    [InlineData("""{"formVersion":"3","idempotencyKey":"k-1"}""", "formVersion")]
+    [InlineData("""{"formVersion":3}""", "idempotencyKey")]
+    [InlineData("""{"formVersion":3,"idempotencyKey":" "}""", "idempotencyKey")]
+    [InlineData("""{"formVersion":3,"idempotencyKey":7}""", "idempotencyKey")]
+    public async Task SubmitAsync_InvalidSavedSubmission_NamesTheFieldBeforeSending(string requestJson, string field)
     {
         using var http = CreateHttp((_, _) => throw new InvalidOperationException("Unexpected send."));
-        await Assert.ThrowsAsync<JsonException>(() =>
-            new PublishedFormSubmissionClient(http).SubmitAsync(new() { FormId = "bridge", RequestJson = """{"formVersion":3}""" }));
+
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() =>
+            new PublishedFormSubmissionClient(http).SubmitAsync(new() { FormId = "bridge", RequestJson = requestJson }));
+
+        Assert.Equal(HonuaFailureKind.Validation, error.FailureKind);
+        Assert.Equal(field, Assert.Single(error.FieldErrors).FieldId);
+        Assert.Contains(field, error.Message, StringComparison.Ordinal);
+        Assert.False(error.WriteMayHaveCommitted);
     }
 
     private static HttpClient CreateHttp(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
