@@ -24,8 +24,20 @@ Field expressions can read a field with `$fieldId` or `${fieldId}`. The evaluato
 accepts numbers, single- or double-quoted strings, booleans and null. It supports
 arithmetic, comparisons, logical operators and functions such as `selected()`.
 A malformed expression, unknown function or type mismatch returns null with a
-diagnostic. The date helpers `today()` and `now()` read the current clock.
-Supply a fixed date as a field value when a repeatable result is required.
+diagnostic, and `FormValidator` reports a rule it cannot evaluate as a
+validation error. Rules in a repeat row can also read the answers of the record.
+
+`today()` returns the calendar date and `now()` the current instant. Dates and
+times compare as moments, whatever their text form. By default the system clock
+and its local time zone apply. Pass `ExpressionEvaluationOptions` to choose both:
+
+```csharp
+var options = new ExpressionEvaluationOptions
+{
+    TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Honolulu"),
+};
+var result = FormValidator.Validate(form, record, options);
+```
 
 ## Server commands
 
