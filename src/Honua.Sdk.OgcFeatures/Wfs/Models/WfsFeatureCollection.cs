@@ -19,6 +19,9 @@ public sealed class WfsFeatureCollection
     /// <summary>Number of features returned in this response page.</summary>
     public int NumberReturned { get; init; }
 
+    /// <summary>Coordinate reference system of the feature geometry, or null when the server did not state one.</summary>
+    public string? Crs { get; internal set; }
+
     internal int StartIndex { get; set; }
 
     /// <summary>Whether features remain after this page. True after a non-empty page when the total is unknown.</summary>

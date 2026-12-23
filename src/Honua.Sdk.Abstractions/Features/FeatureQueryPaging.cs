@@ -38,6 +38,31 @@ internal static class FeatureQueryPaging
         }
     }
 
+    public static async Task<FeatureQueryResult> CollectRowsAsync(
+        this IAsyncEnumerable<FeatureQueryResult> pages, string providerName, CancellationToken cancellationToken)
+    {
+        var features = new List<FeatureRecord>();
+        var objectIds = new List<long>();
+        var result = new FeatureQueryResult { ProviderName = providerName, Features = features, ObjectIds = objectIds };
+        await foreach (var page in pages.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            features.AddRange(page.Features);
+            objectIds.AddRange(page.ObjectIds);
+            result = result with
+            {
+                ProviderName = page.ProviderName,
+                NumberMatched = result.NumberMatched ?? page.NumberMatched,
+                NumberReturned = features.Count,
+                ObjectIdFieldName = result.ObjectIdFieldName ?? page.ObjectIdFieldName,
+                Extent = result.Extent ?? page.Extent,
+                Crs = result.Crs ?? page.Crs,
+                HasMoreResults = page.HasMoreResults
+            };
+        }
+
+        return result;
+    }
+
     public static FeatureQueryResult TrimTo(this FeatureQueryResult page, int limit)
     {
         if (page.Features.Count <= limit && page.ObjectIds.Count <= limit)

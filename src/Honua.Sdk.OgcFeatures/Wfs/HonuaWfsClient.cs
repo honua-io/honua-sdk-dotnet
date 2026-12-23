@@ -101,6 +101,7 @@ public sealed partial class HonuaWfsClient :
         using var stream = await EnsureGetFeatureSuccessAndGetStreamAsync(response, DefaultGeoJsonHandler.MediaType, cancellationToken).ConfigureAwait(false);
         var result = await DefaultGeoJsonHandler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
         result.StartIndex = request.StartIndex ?? 0;
+        result.Crs ??= StatedCrs.FromUnnamedGeoJson(request.SrsName);
         return result;
     }
 

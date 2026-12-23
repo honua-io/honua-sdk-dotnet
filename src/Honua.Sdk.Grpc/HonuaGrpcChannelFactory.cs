@@ -53,18 +53,18 @@ internal static class HonuaGrpcChannelFactory
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "Each wrapping handler disposes its inner handler; the channel disposes SDK-created handlers (DisposeHttpClient).")]
-    private static HttpMessageHandler? CreateHttpHandler(HonuaGrpcClientOptions options, Uri address)
+    private static HttpMessageHandler CreateHttpHandler(HonuaGrpcClientOptions options, Uri address)
     {
-        var handler = options.PrimaryHttpMessageHandlerFactory?.Invoke();
+        var handler = options.PrimaryHttpMessageHandlerFactory?.Invoke() ?? CreateDefaultInnerHandler();
         if (ResolveTransport(options.Transport, address) is HonuaGrpcTransport.GrpcWeb)
         {
-            handler = new GrpcWebHandler(GrpcWebMode.GrpcWeb) { InnerHandler = handler ?? CreateDefaultInnerHandler() };
+            handler = new GrpcWebHandler(GrpcWebMode.GrpcWeb) { InnerHandler = handler };
         }
 
         var basePath = address.AbsolutePath.TrimEnd('/');
         return basePath.Length == 0
             ? handler
-            : new GrpcBasePathHandler(basePath) { InnerHandler = handler ?? CreateDefaultInnerHandler() };
+            : new GrpcBasePathHandler(basePath) { InnerHandler = handler };
     }
 
     private static HttpMessageHandler CreateDefaultInnerHandler()

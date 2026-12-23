@@ -152,7 +152,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         FeatureServerFormat.GeoJson => "geojson",
         FeatureServerFormat.Pbf => "pbf",
-        FeatureServerFormat.FlatGeobuf => "flatgeobuf",
+        FeatureServerFormat.FlatGeobuf => "fgb",
         FeatureServerFormat.Parquet => "parquet",
         FeatureServerFormat.Arrow => "arrow",
         _ => "json",

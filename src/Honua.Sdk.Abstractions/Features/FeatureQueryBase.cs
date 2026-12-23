@@ -76,6 +76,6 @@ public abstract record FeatureQueryBase
     /// <summary>Optional explicit geometry spatial filter.</summary>
     public FeatureSpatialFilter? SpatialFilter { get; init; }
 
-    /// <summary>Optional output coordinate reference system identifier.</summary>
+    /// <summary>Optional output coordinate reference system identifier. <see cref="FeatureQueryResult.Crs"/> states what the server returned.</summary>
     public string? OutputCrs { get; init; }
 }

@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -47,19 +49,74 @@ public class HonuaOgcFeaturesClientAxisOrderTests
         Assert.Equal(21.3, coordinates[1].GetDouble());
     }
 
-    [Fact]
-    public async Task GetItemsAsync_SharedAbstraction_OtherLatitudeFirstCrsThrowsBeforeRequest()
+    [Theory]
+    [InlineData("EPSG:3851", "3851")]
+    [InlineData("urn:ogc:def:crs:EPSG::3851", "3851")]
+    [InlineData("http://www.opengis.net/def/crs/EPSG/0/3851", "3851")]
+    [InlineData("EPSG:4269", "4269")]
+    public async Task Query_NorthFirstOutputCrs_ReturnsEastingFirst(string requested, string code)
     {
-        var client = TestHelpers.CreateOgcFeaturesClient(_ => throw new InvalidOperationException("HTTP should not be called."));
+        const string rows = """
+            {"type":"FeatureCollection","features":[
+            {"type":"Feature","id":1,"geometry":{"type":"Point","coordinates":[5400000.25,1800000.5,7]},"properties":{}},
+            {"type":"Feature","id":2,"geometry":{"type":"GeometryCollection","bbox":[1,2,3,4],"geometries":[
+              {"type":"Polygon","coordinates":[[[1,2],[3,2],[3,4],[1,2]]]}]},"properties":{}},
+            {"type":"Feature","id":3,"geometry":{"type":"Point","bbox":[1,2,3,4,5,6],"coordinates":[]},"properties":{}},
+            {"type":"Feature","id":4,"geometry":null,"properties":{}}]}
+            """;
+        string? address = null;
+        var client = TestHelpers.CreateOgcFeaturesClient(request =>
+        {
+            address = WebUtility.UrlDecode(request.RequestUri!.Query);
+            return Task.FromResult(Reply(rows, $"<http://www.opengis.net/def/crs/EPSG/0/{code}>"));
+        });
+        var query = new FeatureQueryRequest { Source = new FeatureSource { CollectionId = "0" }, OutputCrs = requested };
 
-        var ex = await Assert.ThrowsAsync<NotSupportedException>(
-            () => ((IHonuaFeatureQueryClient)client).QueryAsync(new FeatureQueryRequest
-            {
-                Source = new FeatureSource { CollectionId = "0" },
-                OutputCrs = "EPSG:4269",
-            }));
+        var result = await client.QueryAsync(query);
+        var page = await client.QueryPagesAsync(query).SingleAsync();
 
-        Assert.Contains("EPSG:4269", ex.Message, StringComparison.Ordinal);
+        Assert.Contains($"crs=http://www.opengis.net/def/crs/EPSG/0/{code}", address, StringComparison.Ordinal);
+        Assert.Equal($"EPSG:{code}", result.Crs);
+        Assert.Equal(
+            [
+                """{"type":"Point","coordinates":[1800000.5,5400000.25,7]}""",
+                """{"type":"GeometryCollection","bbox":[2,1,4,3],"geometries":[{"type":"Polygon","coordinates":[[[2,1],[2,3],[4,3],[2,1]]]}]}""",
+                """{"type":"Point","bbox":[2,1,3,5,4,6],"coordinates":[]}""",
+                null,
+            ],
+            result.Features.Select(row => row.Geometry is { ValueKind: JsonValueKind.Object } geometry ? geometry.GetRawText() : null));
+        Assert.Equal(result.Features.Select(RawGeometry), page.Features.Select(RawGeometry));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("<https://example.test/crs/site>")]
+    public async Task Query_NorthFirstOutputCrs_ServerDoesNotNameAKnownSystem_Throws(string? contentCrs)
+    {
+        const string rows = """{"type":"FeatureCollection","features":[{"type":"Feature","id":1,"geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]}""";
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(Reply(rows, contentCrs)));
+
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => client.QueryAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { CollectionId = "0" },
+            OutputCrs = "EPSG:3851",
+        }));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, error.FailureKind);
+        Assert.Contains("EPSG:3851", error.Message, StringComparison.Ordinal);
+    }
+
+    private static string? RawGeometry(FeatureRecord row) => row.Geometry?.GetRawText();
+
+    private static HttpResponseMessage Reply(string rows, string? contentCrs)
+    {
+        var response = TestHelpers.CreateRawJsonResponse(rows);
+        if (contentCrs is not null)
+        {
+            response.Headers.Add("Content-Crs", contentCrs);
+        }
+
+        return response;
     }
 
     [Fact]

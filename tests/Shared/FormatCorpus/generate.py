@@ -10,7 +10,7 @@ import gzip
 import json
 import struct
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -49,6 +49,9 @@ def crs_name(reference):
 
 def field_value(feature, index):
     value = feature.GetField(index)
+    if feature.GetFieldDefnRef(index).GetType() == ogr.OFTDateTime and value:
+        seconds, _, fraction = feature.GetFieldAsISO8601DateTime(index).removesuffix("Z").partition(".")
+        return f"{seconds}.{fraction}".rstrip("0").rstrip(".") + "Z" if fraction else f"{seconds}Z"
     is_date = feature.GetFieldDefnRef(index).GetType() == ogr.OFTDate
     return value.replace("/", "-") if is_date and value else value
 
@@ -237,6 +240,47 @@ def write_geoparquet(corpus):
     write_arrow_geoparquet(corpus, "decimal-fixed.parquet", prices, use_dictionary=False, store_decimal_as_integer=False)
     days = [date(2024, 2, 29), date(1969, 12, 31), None, date(1, 1, 1), date(9999, 12, 31)]
     write_arrow_geoparquet(corpus, "dates.parquet", {"inspected": pyarrow.array(days, pyarrow.date32())})
+    write_page_encodings(corpus)
+    write_visits(corpus)
+
+
+def write_visits(corpus):
+    """Writes times whose text does not sort like the times, and columns inside groups, in both page versions."""
+    midnight = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    seconds = [0.5, 0, 0.25, 0.2, 5 * 3600]
+    whole_group = pyarrow.struct([pyarrow.field("floor", pyarrow.int32(), nullable=False)])
+    columns = {
+        "visit": pyarrow.array(range(1, 6), pyarrow.int32()),
+        "seen": pyarrow.array([midnight + timedelta(seconds=value) for value in seconds], pyarrow.timestamp("ms", tz="UTC")),
+        "extent": pyarrow.array([{"xmin": -157.0}, None, {"xmin": -159.0}, {"xmin": None}, {"xmin": -161.0}]),
+        "place": pyarrow.array([{"floor": 5}, {"floor": 4}, None, {"floor": 2}, {"floor": 1}], whole_group),
+        "entry": pyarrow.array([{"floor": row} for row in range(5)], whole_group),
+    }
+    for page_version in ("1.0", "2.0"):
+        write_arrow_geoparquet(
+            corpus, f"visits-pages-{page_version[0]}.parquet", columns, data_page_version=page_version)
+
+
+def write_page_encodings(corpus):
+    """Writes every page encoding besides the plain and dictionary ones, with more rows than one block holds."""
+    rows = range(135)
+    large = [2**63 - 1 - row if row % 2 else row - 2**63 for row in rows]
+    small = [2**31 - 1 - row if row % 2 else row * row - 2**31 for row in rows]
+    texts = [None if row % 7 == 3 else f"grupo-{row // 10}-\u00e9{row}" for row in rows]
+    columns = {
+        "delta_large": (pyarrow.array(large, pyarrow.int64()), "DELTA_BINARY_PACKED"),
+        "delta_small": (pyarrow.array(small, pyarrow.int32()), "DELTA_BINARY_PACKED"),
+        "delta_steps": (pyarrow.array([row * 5 for row in rows], pyarrow.int64()), "DELTA_BINARY_PACKED"),
+        "length_text": (pyarrow.array(texts), "DELTA_LENGTH_BYTE_ARRAY"),
+        "prefix_text": (pyarrow.array(texts), "DELTA_BYTE_ARRAY"),
+        "split_double": (pyarrow.array([row * 1.25 - 7 for row in rows], pyarrow.float64()), "BYTE_STREAM_SPLIT"),
+        "split_float": (pyarrow.array([row * 0.5 for row in rows], pyarrow.float32()), "BYTE_STREAM_SPLIT"),
+        "split_large": (pyarrow.array(large, pyarrow.int64()), "BYTE_STREAM_SPLIT"),
+        "run_flag": (pyarrow.array([None if row % 7 == 3 else row // 20 % 2 == 0 or row % 5 == 0 for row in rows]), "RLE"),
+    }
+    write_arrow_geoparquet(
+        corpus, "page-encodings.parquet", {name: values for name, (values, _) in columns.items()},
+        use_dictionary=False, column_encoding={name: encoding for name, (_, encoding) in columns.items()})
 
 
 def write_arrow_geoparquet(corpus, name, columns, **options):
