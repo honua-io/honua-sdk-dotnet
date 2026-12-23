@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -84,6 +85,7 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         {
             Content = new FormUrlEncodedContent(BuildTokenFormPairs(request)),
         };
+        httpRequest.MarkRead();
         httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
@@ -100,10 +102,10 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        return PortalHttpTransport.DeserializeOrThrow(
+        return PortalHttpTransport.Json.Read(
             body,
             PortalJsonContext.Default.PortalInfo,
-            "Failed to deserialize Portal info response.");
+            "Portal info response");
     }
 
     /// <summary>Fetches Portal identity and caller details from <c>GET /sharing/rest/portals/self</c>.</summary>
@@ -113,10 +115,10 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        return PortalHttpTransport.DeserializeOrThrow(
+        return PortalHttpTransport.Json.Read(
             body,
             PortalJsonContext.Default.PortalSelf,
-            "Failed to deserialize Portal self response.");
+            "Portal self response");
     }
 
     /// <summary>Fetches a single page of sharing entries from <c>GET /sharing/rest/search</c>.</summary>
@@ -131,10 +133,10 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, effective.Token, cancellationToken).ConfigureAwait(false);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        return PortalHttpTransport.DeserializeOrThrow(
+        return PortalHttpTransport.Json.Read(
             body,
             PortalJsonContext.Default.PortalSearchResponse,
-            "Failed to deserialize Portal search response.");
+            "Portal search response");
     }
 
     /// <summary>Iterates paged <c>GET /sharing/rest/search</c> responses until the server signals <c>nextStart = -1</c>.</summary>
@@ -183,10 +185,10 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        return PortalHttpTransport.DeserializeOrThrow(
+        return PortalHttpTransport.Json.Read(
             body,
             PortalJsonContext.Default.PortalSharingItem,
-            "Failed to deserialize Portal sharing entry.");
+            "Portal sharing entry");
     }
 
     /// <summary>Fetches the raw JSON data document from <c>GET /sharing/rest/content/items/{id}/data</c>; the caller owns and must dispose the returned document.</summary>
@@ -200,14 +202,7 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return JsonDocument.Parse(body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaPortalException(HttpStatusCode.OK, "Failed to parse Portal sharing data JSON.", ex);
-        }
+        return PortalHttpTransport.Json.ReadDocument(body, "Portal sharing data response");
     }
 
     private async Task<HttpRequestMessage> CreateAuthenticatedGetAsync(

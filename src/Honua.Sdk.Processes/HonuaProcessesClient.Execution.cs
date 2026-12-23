@@ -7,7 +7,6 @@ using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Processes.Exceptions;
 using Honua.Sdk.Processes.Models;
-using Polly.Timeout;
 using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Processes;
@@ -42,6 +41,7 @@ public sealed partial class HonuaProcessesClient
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
         string? jobId = null;
+        var submitting = false;
         try
         {
             var description = await GetProcessAsync(processId, deadline.Token).ConfigureAwait(false);
@@ -49,7 +49,7 @@ public sealed partial class HonuaProcessesClient
             var supportsAsync = description.JobControlOptions?.Contains("async-execute", StringComparer.Ordinal) == true;
             if (!supportsSync && !supportsAsync)
             {
-                throw new HonuaProcessesException(HttpStatusCode.BadGateway,
+                throw Json.Invalid(
                     "Process description does not advertise a supported execution mode (sync-execute or async-execute).");
             }
 
@@ -65,6 +65,7 @@ public sealed partial class HonuaProcessesClient
 
             ApplyIdempotencyKey(message, request.IdempotencyKey);
 
+            submitting = true;
             using var response = await _http.SendAsync(message, deadline.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.OK)
             {
@@ -79,13 +80,13 @@ public sealed partial class HonuaProcessesClient
 
             if (response.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.Accepted))
             {
-                throw new HonuaProcessesException(response.StatusCode, "Unexpected process execution response status.");
+                throw Json.AnswerTo(message).Invalid($"Process execution answered with unexpected HTTP status {(int)response.StatusCode}.");
             }
 
             var submitted = await ReadAsync(response, ProcessesJsonContext.Default.HonuaProcessJobStatus, deadline.Token).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(submitted.JobId))
             {
-                throw new HonuaProcessesException(response.StatusCode, "Process execution returned a job without a jobID.");
+                throw Json.AnswerTo(message).Invalid("Process execution returned a job without a jobID.");
             }
 
             jobId = submitted.JobId;
@@ -94,23 +95,15 @@ public sealed partial class HonuaProcessesClient
                 CreateRequestUri($"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}/results"), deadline.Token).ConfigureAwait(false);
             return await ReadExecutionResultAsync(resultsResponse, request.Response, terminal, deadline.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
-        {
-            throw CreateWaitTimeout(jobId, ex);
-        }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw CreateRequestTimeout(jobId, ex);
-        }
-        catch (HonuaTransportException ex) when (IsRequestTimeout(ex))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            throw deadline.IsCancellationRequested ? CreateWaitTimeout(jobId, ex) : CreateRequestTimeout(jobId, ex);
-        }
         catch (HonuaProcessesException ex)
         {
             ex.JobId ??= jobId;
             throw;
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or HonuaHttpException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw DescribeFailure(ex, new WaitState(jobId, deadline.IsCancellationRequested, submitting));
         }
     }
 
@@ -126,23 +119,15 @@ public sealed partial class HonuaProcessesClient
         {
             return await WaitForTerminalCoreAsync(jobId, null, interval, deadline.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
+        catch (HonuaProcessesException ex)
         {
-            throw CreateWaitTimeout(jobId, ex);
+            ex.JobId ??= jobId;
+            throw;
         }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw CreateRequestTimeout(jobId, ex);
-        }
-        catch (HonuaTransportException ex) when (IsRequestTimeout(ex))
+        catch (Exception ex) when (ex is OperationCanceledException or HonuaHttpException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw deadline.IsCancellationRequested ? CreateWaitTimeout(jobId, ex) : CreateRequestTimeout(jobId, ex);
-        }
-        catch (HonuaProcessesException ex) when (ex.JobId is null)
-        {
-            ex.JobId = jobId;
-            throw;
+            throw DescribeFailure(ex, new WaitState(jobId, deadline.IsCancellationRequested, Submitted: false));
         }
     }
 
@@ -155,7 +140,7 @@ public sealed partial class HonuaProcessesClient
             cancellationToken.ThrowIfCancellationRequested();
             if (!string.Equals(status.JobId, jobId, StringComparison.Ordinal))
             {
-                throw new HonuaProcessesException(HttpStatusCode.BadGateway, "Job status returned a missing or mismatched jobID.") { JobId = jobId };
+                throw Json.Invalid("Job status returned a missing or mismatched jobID.");
             }
 
             switch (status.Status)
@@ -164,14 +149,12 @@ public sealed partial class HonuaProcessesClient
                     return status;
                 case "failed":
                 case "dismissed":
-                    throw new HonuaProcessesException(HttpStatusCode.UnprocessableEntity,
-                        $"Process job '{jobId}' {status.Status}: {status.Message}") { JobId = jobId };
+                    throw CreateJobFailure(status);
                 case "accepted":
                 case "running":
                     break;
                 default:
-                    throw new HonuaProcessesException(HttpStatusCode.BadGateway,
-                        $"Process job '{jobId}' returned an unknown status '{status.Status}'.") { JobId = jobId };
+                    throw Json.Invalid($"Process job '{jobId}' returned an unknown status '{status.Status}'.");
             }
 
             await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
@@ -190,7 +173,8 @@ public sealed partial class HonuaProcessesClient
 
         if (response.StatusCode != HttpStatusCode.OK)
         {
-            throw new HonuaProcessesException(response.StatusCode, "Unexpected process results response status.") { JobId = job?.JobId };
+            throw Json.AnswerTo(response.RequestMessage)
+                .Invalid($"Process results answered with unexpected HTTP status {(int)response.StatusCode}.");
         }
 
         var mediaType = response.Content.Headers.ContentType?.ToString();
@@ -223,14 +207,46 @@ public sealed partial class HonuaProcessesClient
         return interval;
     }
 
-    private static HonuaProcessesException CreateWaitTimeout(string? jobId, Exception innerException)
-        => new(HttpStatusCode.RequestTimeout,
-            "Process execution exceeded the elapsed timeout. The server job may still be running.", null, innerException) { JobId = jobId };
+    internal static HonuaProcessesException CreateJobFailure(HonuaProcessJobStatus job)
+    {
+        var dismissed = job.Status == "dismissed";
+        return new HonuaProcessesException(
+            $"Process job '{job.JobId}' {job.Status}: {job.Message}",
+            HonuaHttpFailure.FromClient(
+                dismissed ? HonuaFailureKind.Conflict : HonuaFailureKind.Server,
+                dismissed ? "job_dismissed" : "job_failed"))
+        {
+            JobId = job.JobId,
+        };
+    }
 
-    private static bool IsRequestTimeout(HonuaTransportException exception)
-        => exception.InnerException is TimeoutRejectedException or TimeoutException or OperationCanceledException;
+    private readonly record struct WaitState(string? JobId, bool DeadlinePassed, bool Submitted);
 
-    private static HonuaProcessesException CreateRequestTimeout(string? jobId, Exception innerException)
-        => new(HttpStatusCode.RequestTimeout,
-            "A process HTTP request timed out. The server job may still be running.", null, innerException) { JobId = jobId };
+    private static HonuaProcessesException DescribeFailure(Exception exception, WaitState wait)
+    {
+        var failed = exception as HonuaHttpException;
+        var timedOut = failed is null || failed.FailureKind == HonuaFailureKind.Timeout;
+        var failure = timedOut && (wait.DeadlinePassed || failed is null)
+            ? HonuaHttpFailure.FromClient(HonuaFailureKind.Timeout, "timeout") with { InnerException = exception }
+            : HonuaHttpFailure.FromException(failed!);
+        var jobMayRun = timedOut && (wait.Submitted || wait.JobId is not null);
+        var submissionIsUnsettled = wait.Submitted && (wait.JobId is not null || failure.Receipt!.WriteMayHaveCommitted);
+        return new HonuaProcessesException(
+            timedOut ? DescribeTimeout(exception, wait) : exception.Message,
+            failure with
+            {
+                Receipt = failure.Receipt! with
+                {
+                    WriteMayHaveCommitted = jobMayRun || submissionIsUnsettled,
+                },
+            })
+        {
+            JobId = wait.JobId,
+        };
+    }
+
+    private static string DescribeTimeout(Exception exception, WaitState wait) =>
+        wait.DeadlinePassed
+            ? "Process execution exceeded the elapsed timeout passed as 'timeout'. The server job may still be running."
+            : $"A process HTTP request timed out: {exception.Message} The server job may still be running.";
 }

@@ -92,6 +92,6 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
             _receivedIds.Add(string.IsNullOrWhiteSpace(feature.Id) ? identities.First().Value : feature.Id);
     }
 
-    private HonuaTransportException Incomplete(string reason)
-        => new($"The pull of source '{source.SourceId}' is incomplete: {reason}.");
+    private HonuaHttpException Incomplete(string reason)
+        => new($"The pull of source '{source.SourceId}' is incomplete: {reason}.", HonuaHttpFailure.InvalidResponse());
 }

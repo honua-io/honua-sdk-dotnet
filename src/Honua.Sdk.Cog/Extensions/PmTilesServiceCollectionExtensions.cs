@@ -27,7 +27,6 @@ public static class PmTilesServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaPmTilesClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaPmTilesClientOptions>(
             sp.GetRequiredService<IOptions<HonuaPmTilesClientOptions>>().Value,

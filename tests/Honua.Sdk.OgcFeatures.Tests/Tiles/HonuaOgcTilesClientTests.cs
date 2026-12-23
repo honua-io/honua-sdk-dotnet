@@ -1,9 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Tiles.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -130,7 +130,7 @@ public class HonuaOgcTilesClientTests
             Task.FromResult(TestHelpers.CreateProblemDetailsResponse(
                 HttpStatusCode.NotFound, "Not Found", "Collection 'missing' not found.")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetTileAsync("missing", "WebMercatorQuad", 0, 0, 0));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);

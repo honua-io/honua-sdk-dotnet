@@ -3,6 +3,7 @@
 
 using System.Net;
 using Honua.Sdk.Cog.Exceptions;
+using Honua.Sdk.Cog.Internal;
 
 namespace Honua.Sdk.Cog.PmTiles.Internal;
 
@@ -10,6 +11,7 @@ namespace Honua.Sdk.Cog.PmTiles.Internal;
 internal sealed class PmTilesArchive
 {
     internal const string ChangedErrorCode = "asset-changed";
+    internal const string InvalidErrorCode = "PMTILES_ARCHIVE_INVALID";
 
     private readonly PmTilesRangeReader _reader;
 
@@ -27,6 +29,11 @@ internal sealed class PmTilesArchive
 
     private bool IsFromCache { get; init; }
 
+    internal static HonuaCogException Invalid(string message) => new(InvalidErrorCode, message);
+
+    internal static T Interpret<T>(Func<T> read)
+        => CogDocumentReader.Interpret(read, InvalidErrorCode, "The PMTiles archive is not readable");
+
     internal static PmTilesArchive FromCache(PmTilesRangeReader reader, PmTilesArchiveStart start)
         => new(reader, start) { IsFromCache = true, IsConfirmed = false };
 
@@ -40,7 +47,7 @@ internal sealed class PmTilesArchive
             new PmTilesRange(0, PmTilesBinaryCodec.InitialHeaderFetchBytes, maxBytes, PmTilesRangeReadMode.AllowShort),
             response => version = PmTilesArchiveVersion.Of(response),
             cancellationToken).ConfigureAwait(false);
-        var start = new PmTilesArchiveStart(PmTilesBinaryCodec.ParseHeader(initialChunk), initialChunk, version);
+        var start = new PmTilesArchiveStart(Interpret(() => PmTilesBinaryCodec.ParseHeader(initialChunk)), initialChunk, version);
         return new PmTilesArchive(reader, start);
     }
 

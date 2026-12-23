@@ -1,8 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
-using Honua.Sdk.Catalogs.Records.Exceptions;
 using Honua.Sdk.Catalogs.Records.Models;
 using Honua.Sdk.Catalogs.RecordsTests.Fixtures;
 
@@ -338,14 +338,15 @@ public sealed class HonuaOgcRecordsClientTests
         var client = TestHelpers.CreateOgcRecordsClient(_ =>
             Task.FromResult(TestHelpers.CreateRawJsonResponse(json)));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcRecordsException>(async () =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var _ in client.GetRecordsPagesAsync("default"))
             {
             }
         });
 
-        Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Contains("different origin", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -400,13 +401,13 @@ public sealed class HonuaOgcRecordsClientTests
                 Content = new StringContent(json)
             }));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcRecordsException>(() =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             client.GetRecordsAsync("default", new OgcRecordsQuery { Bbox = [1, 2, 3, 4] }));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
-        Assert.Equal("https://honua.example.test/problems/invalid-records-query", ex.ProblemType);
-        Assert.Equal("Invalid Records query", ex.ProblemTitle);
-        Assert.Equal("The bbox parameter is invalid.", ex.ProblemDetail);
+        Assert.Equal("https://honua.example.test/problems/invalid-records-query", ex.ProblemDetails?.Type);
+        Assert.Equal("Invalid Records query", ex.ProblemDetails?.Title);
+        Assert.Equal("The bbox parameter is invalid.", ex.ProblemDetails?.Detail);
         Assert.Contains("bbox parameter", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(json, ex.ResponseBody);
     }

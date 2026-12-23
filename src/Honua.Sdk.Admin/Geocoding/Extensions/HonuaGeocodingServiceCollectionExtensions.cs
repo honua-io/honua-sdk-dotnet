@@ -33,7 +33,6 @@ public static class HonuaGeocodingServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaGeocodingClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaGeocodingClientOptions>(
             sp.GetRequiredService<IOptions<HonuaGeocodingClientOptions>>().Value,

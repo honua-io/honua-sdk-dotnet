@@ -1,9 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Extensions;
 using Honua.Sdk.ConsoleShare;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,9 +98,9 @@ public sealed class HonuaConsoleSharePathAndRegistrationTests
         var exportClient = provider.GetRequiredService<IHonuaConsoleShareExportClient>();
         var openDataClient = provider.GetRequiredService<IHonuaConsoleShareOpenDataClient>();
 
-        await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => shareClient.GetShareAsync("share-1"));
-        await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => exportClient.GetExportDefinitionAsync("export-1"));
-        await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => openDataClient.GetPublicDatasetAsync("item-1"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => shareClient.GetShareAsync("share-1"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => exportClient.GetExportDefinitionAsync("export-1"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => openDataClient.GetPublicDatasetAsync("item-1"));
 
         Assert.Equal("share.example", share.Uri!.Host);
         Assert.Equal("share-key", share.ApiKey);

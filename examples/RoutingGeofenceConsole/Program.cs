@@ -26,7 +26,7 @@ try
 }
 catch (HonuaFeatureServerException ex)
 {
-    Console.Error.WriteLine($"Routing request failed: {(int)ex.StatusCode} {ex.Message}");
+    Console.Error.WriteLine($"Routing request failed: {ex.FailureKind} {ex.Message}");
     return 3;
 }
 

@@ -83,14 +83,16 @@ public sealed partial class HonuaGrpcClient
 
         var protoRequest = ProtoAdapter.ToProtoRequest(request);
         var metadata = await BuildMetadataAsync("QueryFeaturesStream", cancellationToken).ConfigureAwait(false);
+        var context = Call("QueryFeaturesStream");
         using var call = await HonuaGrpcClientSupport.OpenStreamAsync(
-            () => _client.QueryFeaturesStream(protoRequest, metadata, CreateDeadline(), cancellationToken),
+            () => _client.QueryFeaturesStream(protoRequest, metadata, HonuaGrpcClientSupport.CreateStreamDeadline(_options), cancellationToken),
+            context,
             cancellationToken).ConfigureAwait(false);
         IReadOnlyList<Proto.FieldDefinition>? streamFields = null;
         Proto.CoordinateTransform? streamTransform = null;
         HonuaSpatialReference? streamSpatialReference = null;
 
-        while (await MoveNextStreamPageAsync(call, cancellationToken).ConfigureAwait(false) is { } protoPage)
+        while (await HonuaGrpcStream.ReadNextAsync(call, context, cancellationToken).ConfigureAwait(false) is { } protoPage)
         {
             if (protoPage.Fields.Count > 0)
             {
@@ -107,8 +109,8 @@ public sealed partial class HonuaGrpcClient
                 streamSpatialReference = GrpcGeometryConverter.ReadSpatialReference(protoPage.SpatialReference);
             }
 
-            var context = new ProtoAdapter.FeatureDecodeContext(streamFields, streamTransform, streamSpatialReference);
-            yield return ProtoAdapter.FromProtoPage(protoPage, context);
+            var decoding = new ProtoAdapter.FeatureDecodeContext(streamFields, streamTransform, streamSpatialReference);
+            yield return ProtoAdapter.FromProtoPage(protoPage, decoding);
             if (protoPage.IsLastPage)
             {
                 yield break;
@@ -117,21 +119,5 @@ public sealed partial class HonuaGrpcClient
 
         throw new HonuaGrpcException(
             StatusCode.Unavailable, "The feature stream closed before its last page. The result is incomplete.");
-    }
-
-    private static async Task<Proto.FeaturePage?> MoveNextStreamPageAsync(
-        AsyncServerStreamingCall<Proto.FeaturePage> call,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await call.ResponseStream.MoveNext(cancellationToken).ConfigureAwait(false)
-                ? call.ResponseStream.Current
-                : null;
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcException.TranslateAsync(ex, call.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-        }
     }
 }

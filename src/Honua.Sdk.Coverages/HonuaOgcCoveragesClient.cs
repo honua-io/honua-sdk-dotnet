@@ -174,23 +174,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
         string body,
         System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo,
         string resourceName)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(body, typeInfo)
-                ?? throw new HonuaCoveragesException(
-                    HttpStatusCode.OK,
-                    $"Failed to deserialize OGC API Coverages {resourceName}.",
-                    new HonuaCoveragesErrorDetails { ResponseBody = body });
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaCoveragesException(
-                HttpStatusCode.OK,
-                $"OGC API Coverages {resourceName} response contained invalid JSON.",
-                new HonuaCoveragesErrorDetails { ResponseBody = body, InnerException = ex });
-        }
-    }
+        => HonuaResponseReader.Default.Read(body, typeInfo, $"OGC API Coverages {resourceName}");
 
     private static void ThrowForFailure(HttpResponseMessage response, string body)
     {
@@ -199,8 +183,7 @@ public sealed partial class HonuaOgcCoveragesClient : IHonuaOgcCoveragesClient, 
             throw CoverageErrorHelper.CreateBudgetException(response, body);
         }
 
-        CoverageErrorHelper.EnsureSuccess(
-            response, body, $"OGC API Coverages request failed with status {(int)response.StatusCode}.");
+        HttpProblemResponse.EnsureSuccess(response, body, "OGC API Coverages request failed");
     }
 
     private static string EscapeCollectionId(string collectionId)

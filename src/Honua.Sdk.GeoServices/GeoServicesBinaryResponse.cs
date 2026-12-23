@@ -2,9 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
-using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 
 namespace Honua.Sdk.GeoServices;
 
@@ -49,8 +47,7 @@ internal static class GeoServicesBinaryResponse
         }
 
         var body = await EnsureBodyReportsNoErrorAsync(response, policy, cancellationToken).ConfigureAwait(false);
-        throw CreateUnexpectedResponse(
-            response,
+        throw GeoServicesHttp.Json.Invalid(
             $"Expected binary content, but received '{response.Content.Headers.ContentType?.MediaType}'.",
             body);
     }
@@ -68,7 +65,8 @@ internal static class GeoServicesBinaryResponse
 
         if (response.StatusCode != HttpStatusCode.OK)
         {
-            throw CreateUnexpectedResponse(response, "The server did not return the stored file.", body: null);
+            throw GeoServicesHttp.Json.Invalid(
+                $"Expected the stored file with HTTP 200, but received HTTP {(int)response.StatusCode}.");
         }
     }
 
@@ -100,19 +98,4 @@ internal static class GeoServicesBinaryResponse
     private static bool NamesFile(HttpResponseMessage response)
         => response.Content.Headers.ContentDisposition is { } disposition
             && !string.IsNullOrWhiteSpace(disposition.FileNameStar ?? disposition.FileName);
-
-    private static HonuaFeatureServerException CreateUnexpectedResponse(
-        HttpResponseMessage response,
-        string message,
-        string? body)
-        => new(
-            response.StatusCode,
-            message,
-            body,
-            null,
-            null,
-            HonuaFailureReceiptFactory.FromHttpResponse(response, body))
-        {
-            RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
-        };
 }

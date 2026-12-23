@@ -5,7 +5,6 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Tiles.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -44,8 +43,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         request.Headers.Accept.ParseAdd("application/json");
 
         var (body, _) = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcTilesJsonContext.Default.OgcTileSetsList)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize tileset list.", body);
+        return HonuaResponseReader.Default.Read(body, OgcTilesJsonContext.Default.OgcTileSetsList, "tileset list");
     }
 
     /// <inheritdoc />
@@ -86,11 +84,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         if (!response.IsSuccessStatusCode)
         {
             var body = Encoding.UTF8.GetString(bytes);
-            var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
-                body, response.ReasonPhrase ?? "OGC API Tiles request failed", out var problem);
-            throw new HonuaOgcFeaturesException(
-                response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw HttpProblemResponse.CreateException(response, body, "OGC API Tiles request failed");
         }
 
         return new OgcTile
@@ -108,11 +102,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
-                body, response.ReasonPhrase ?? "OGC API Tiles request failed", out var problem);
-            throw new HonuaOgcFeaturesException(
-                response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw HttpProblemResponse.CreateException(response, body, "OGC API Tiles request failed");
         }
 
         return (body, response.Content.Headers.ContentType?.MediaType);

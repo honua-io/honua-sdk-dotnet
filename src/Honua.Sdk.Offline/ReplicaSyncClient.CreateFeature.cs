@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -78,7 +79,7 @@ public sealed partial class ReplicaSyncClient
         {
             await UnRegisterReplicaAsync(serviceId, replicaId, cleanup.Token).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is ReplicaSyncException or HttpRequestException or IOException or JsonException or OperationCanceledException)
+        catch (Exception ex) when (ex is HonuaException or HttpRequestException or IOException or OperationCanceledException)
         {
             // Preserve the original malformed snapshot error if registration cleanup fails.
         }
@@ -91,7 +92,7 @@ public sealed partial class ReplicaSyncClient
             ReadNumber(root, "serverGen") is not long generation || generation < 0 ||
             !root.TryGetProperty("layers", out var layers) || layers.ValueKind != JsonValueKind.Array || layers.GetArrayLength() != 1)
         {
-            throw new ReplicaSyncException("Registration did not return the requested replica snapshot.");
+            throw WriteAnswers.Invalid("Registration did not return the requested replica snapshot.");
         }
 
         var layer = layers[0];
@@ -99,7 +100,7 @@ public sealed partial class ReplicaSyncClient
             (layer.TryGetProperty("serverGen", out _) && ReadNumber(layer, "serverGen") != generation) ||
             !layer.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Array || features.GetArrayLength() > 1)
         {
-            throw new ReplicaSyncException("Registration did not return a snapshot scoped to the requested layer and feature.");
+            throw WriteAnswers.Invalid("Registration did not return a snapshot scoped to the requested layer and feature.");
         }
 
         string? featureJson = null;
@@ -108,7 +109,7 @@ public sealed partial class ReplicaSyncClient
             var feature = features[0];
             if (!HasUniqueProperties(feature) || !feature.TryGetProperty("attributes", out var attributes) || !HasUniqueProperties(attributes))
             {
-                throw new ReplicaSyncException("Registration returned a feature without a valid attribute set.");
+                throw WriteAnswers.Invalid("Registration returned a feature without a valid attribute set.");
             }
 
             var ids = attributes.EnumerateObject().Where(property =>
@@ -116,7 +117,7 @@ public sealed partial class ReplicaSyncClient
             if (ids.Length != 1 || ids[0].Value.ValueKind != JsonValueKind.Number || !ids[0].Value.TryGetInt64(out var objectId) ||
                 objectId != request.ObjectId)
             {
-                throw new ReplicaSyncException("Registration returned a feature with an unexpected object ID.");
+                throw WriteAnswers.Invalid("Registration returned a feature with an unexpected object ID.");
             }
 
             featureJson = feature.GetRawText();
@@ -138,6 +139,6 @@ public sealed partial class ReplicaSyncClient
         {
             JsonValueKind.True => true,
             JsonValueKind.False => false,
-            _ => throw new ReplicaSyncException("Registration returned an invalid transfer-limit flag."),
+            _ => throw WriteAnswers.Invalid("Registration returned an invalid transfer-limit flag."),
         };
 }

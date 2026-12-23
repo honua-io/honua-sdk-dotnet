@@ -43,12 +43,17 @@ public sealed partial class ReplicaSyncClient
             !Matches(metadata.RootElement, "syncModel", "perReplica") ||
             ReadNumber(metadata.RootElement, "replicaServerGen") is not long generation || generation < 0)
         {
-            throw new ReplicaSyncException("Replica registration did not confirm its identity, sync model and generation.");
+            throw Answers.Invalid("Replica registration did not confirm its identity, sync model and generation.");
         }
 
         if (generation != request.BaseGeneration)
         {
-            throw new ReplicaSyncException("The registered generation differs from the queued edit generation.") { IsBaselineMismatch = true };
+            throw new ReplicaSyncException(
+                "The registered generation differs from the queued edit generation.",
+                HonuaHttpFailure.FromClient(HonuaFailureKind.Conflict, "replica_generation_mismatch"))
+            {
+                IsBaselineMismatch = true,
+            };
         }
 
         using var response = await PostAsync($"{featureServer}/synchronizeReplica", parameters, cancellationToken).ConfigureAwait(false);
@@ -151,7 +156,7 @@ public sealed partial class ReplicaSyncClient
             !root.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True ||
             ReadNumber(root, "appliedUpdates") is not long applied)
         {
-            throw new ReplicaSyncException("Replica upload did not confirm the update outcome.");
+            throw WriteAnswers.Invalid("Replica upload did not confirm the update outcome.");
         }
 
         root.TryGetProperty("conflicts", out var conflicts);
@@ -176,7 +181,7 @@ public sealed partial class ReplicaSyncClient
             }
         }
 
-        throw new ReplicaSyncException("Replica upload did not confirm a single applied update or a durable withheld conflict for the submitted feature.");
+        throw WriteAnswers.Invalid("Replica upload did not confirm a single applied update or a durable withheld conflict for the submitted feature.");
     }
 
     private static bool Matches(JsonElement root, string name, string expected) =>

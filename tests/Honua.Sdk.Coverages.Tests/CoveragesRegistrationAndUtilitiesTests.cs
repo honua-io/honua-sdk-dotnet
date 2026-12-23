@@ -100,25 +100,25 @@ public sealed class CoveragesRegistrationAndUtilitiesTests
     {
         var inner = new InvalidOperationException("inner");
 
-        var covDefault = new HonuaCoveragesException();
-        var covMsg = new HonuaCoveragesException("msg");
-        var covInner = new HonuaCoveragesException("msg", inner);
-        Assert.Equal(HttpStatusCode.InternalServerError, covDefault.StatusCode);
+        var covDefault = new HonuaHttpException();
+        var covMsg = new HonuaHttpException("msg");
+        var covInner = new HonuaHttpException("msg", inner);
+        Assert.Null(covDefault.StatusCode);
         Assert.Equal("msg", covMsg.Message);
         Assert.Same(inner, covInner.InnerException);
 
         var budgetDefault = new HonuaRasterBudgetException();
         var budgetMsg = new HonuaRasterBudgetException("too large");
         var budgetInner = new HonuaRasterBudgetException("too large", inner);
-        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, budgetDefault.StatusCode);
-        Assert.Equal(413, budgetMsg.HttpStatus);
+        Assert.Null(budgetDefault.StatusCode);
+        Assert.Equal("too large", budgetMsg.Message);
         Assert.Same(inner, budgetInner.InnerException);
 
-        var wcsDefault = new HonuaWcsException();
-        var wcsMsg = new HonuaWcsException("wcs err");
-        var wcsInner = new HonuaWcsException("wcs err", inner);
-        Assert.Equal(HttpStatusCode.InternalServerError, wcsDefault.StatusCode);
-        Assert.Equal("wcs err", wcsMsg.ProblemDetails!.Detail);
+        var wcsDefault = new HonuaOwsException();
+        var wcsMsg = new HonuaOwsException("wcs err");
+        var wcsInner = new HonuaOwsException("wcs err", inner);
+        Assert.Null(wcsDefault.StatusCode);
+        Assert.Equal("wcs err", wcsMsg.Message);
         Assert.Same(inner, wcsInner.InnerException);
     }
 

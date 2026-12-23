@@ -93,25 +93,24 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
         var v3 = await TryFetchJsonAsync(BuildItemUri(storeUrl, arrayPath, "zarr.json"), cancellationToken).ConfigureAwait(false);
         if (v3.HasValue)
         {
-            return ZarrMetadataParser.ParseV3(v3.Value);
+            return Interpret(() => ZarrMetadataParser.ParseV3(v3.Value));
         }
 
         var v2Array = await TryFetchJsonAsync(BuildItemUri(storeUrl, arrayPath, ".zarray"), cancellationToken).ConfigureAwait(false);
         if (v2Array.HasValue)
         {
-            return ZarrMetadataParser.ParseV2Array(v2Array.Value);
+            return Interpret(() => ZarrMetadataParser.ParseV2Array(v2Array.Value));
         }
 
         var v2Group = await TryFetchJsonAsync(BuildItemUri(storeUrl, arrayPath, ".zgroup"), cancellationToken).ConfigureAwait(false);
         if (v2Group.HasValue)
         {
-            return ZarrMetadataParser.ParseV2Group(v2Group.Value);
+            return Interpret(() => ZarrMetadataParser.ParseV2Group(v2Group.Value));
         }
 
         throw new HonuaCogException(
             "ZARR_METADATA_NOT_FOUND",
-            "Zarr metadata was not found (checked zarr.json, .zarray, and .zgroup).",
-            new HonuaCogErrorDetails { StatusCode = HttpStatusCode.NotFound });
+            "Zarr metadata was not found (checked zarr.json, .zarray, and .zgroup).");
     }
 
     private async Task<JsonElement> ReadAttributesCoreAsync(
@@ -165,13 +164,12 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
         {
             throw new HonuaCogException(
                 "ZARR_CHUNK_TOO_LARGE",
-                $"Zarr chunk '{chunkKey}' exceeded maximum allowed size of {_options.MaxChunkBytes} bytes.",
-                new HonuaCogErrorDetails { StatusCode = response.StatusCode });
+                $"Zarr chunk '{chunkKey}' exceeded maximum allowed size of {_options.MaxChunkBytes} bytes.");
         }
 
         var rawBytes = read.Bytes!;
         var result = request.Decompress
-            ? ZarrMetadataParser.TryDecompressChunk(rawBytes, metadata.Compressor, _options.MaxChunkBytes)
+            ? Interpret(() => ZarrMetadataParser.TryDecompressChunk(rawBytes, metadata.Compressor, _options.MaxChunkBytes))
             : (Payload: rawBytes, Decompressed: false);
 
         return new ZarrChunkResponse
@@ -183,6 +181,9 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
             IsDecompressed = result.Decompressed,
         };
     }
+
+    private static T Interpret<T>(Func<T> read)
+        => CogDocumentReader.Interpret(read, "ZARR_DATA_INVALID", "The Zarr store holds data that is not readable");
 
     private async Task<JsonElement?> TryFetchJsonAsync(Uri uri, CancellationToken cancellationToken)
     {
@@ -206,12 +207,14 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
         {
             throw new HonuaCogException(
                 "ZARR_METADATA_TOO_LARGE",
-                $"Zarr metadata document exceeded maximum allowed size of {_options.MaxMetadataBytes} bytes.",
-                new HonuaCogErrorDetails { StatusCode = response.StatusCode });
+                $"Zarr metadata document exceeded maximum allowed size of {_options.MaxMetadataBytes} bytes.");
         }
 
-        using var document = JsonDocument.Parse(read.Bytes!);
-        return document.RootElement.Clone();
+        return Interpret(() =>
+        {
+            using var document = JsonDocument.Parse(read.Bytes!);
+            return document.RootElement.Clone();
+        });
     }
 
     private Uri RequireBaseAddress()

@@ -18,20 +18,14 @@ public sealed class HonuaResilienceTimeoutsTests
 
     [Theory]
     [MemberData(nameof(BudgetCases))]
-    public void DerivedTimeouts_SatisfyStandardResilienceValidatorConstraints(TimeSpan budget)
+    public void DerivedTimeouts_LeaveRoomForASecondAttempt(TimeSpan budget)
     {
         var attempt = HonuaResilienceTimeouts.AttemptTimeout(budget);
         var sampling = HonuaResilienceTimeouts.SamplingDuration(budget);
-        var total = HonuaResilienceTimeouts.TotalRequestTimeout(budget);
 
-        // The standard resilience handler validates:
-        //   1. TotalRequestTimeout > AttemptTimeout
-        //   2. CircuitBreaker.SamplingDuration >= 2 * AttemptTimeout
-        //   3. TotalRequestTimeout > CircuitBreaker.SamplingDuration
         Assert.True(attempt > TimeSpan.Zero);
-        Assert.True(total > attempt, $"total {total} must exceed attempt {attempt}");
+        Assert.True(attempt + attempt < budget, $"two attempts of {attempt} must fit in {budget}");
         Assert.True(sampling >= attempt + attempt, $"sampling {sampling} must be >= 2x attempt {attempt}");
-        Assert.True(total > sampling, $"total {total} must exceed sampling {sampling}");
     }
 
     [Fact]
@@ -50,10 +44,15 @@ public sealed class HonuaResilienceTimeoutsTests
         Assert.True(attemptDay > attempt100, "per-attempt timeout must keep scaling for large budgets");
     }
 
-    [Fact]
-    public void TotalRequestTimeout_EqualsConfiguredBudget()
+    [Theory]
+    [InlineData(11)]
+    [InlineData(100)]
+    [InlineData(500)]
+    public void ShortTimeouts_StayWithinWhatTheResiliencePipelineAccepts(int milliseconds)
     {
-        var budget = TimeSpan.FromSeconds(73);
-        Assert.Equal(budget, HonuaResilienceTimeouts.TotalRequestTimeout(budget));
+        var budget = TimeSpan.FromMilliseconds(milliseconds);
+
+        Assert.True(HonuaResilienceTimeouts.AttemptTimeout(budget) >= TimeSpan.FromMilliseconds(10));
+        Assert.True(HonuaResilienceTimeouts.SamplingDuration(budget) >= TimeSpan.FromMilliseconds(500));
     }
 }

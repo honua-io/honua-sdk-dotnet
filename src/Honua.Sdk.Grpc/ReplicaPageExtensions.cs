@@ -3,6 +3,7 @@
 
 using System.Runtime.CompilerServices;
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.Processes.Models;
 
@@ -132,7 +133,8 @@ public static class ReplicaPageExtensions
         => new(
             StatusCode.DeadlineExceeded,
             $"Process job '{jobId}' exceeded the elapsed timeout. The server job may still be running.",
-            innerException);
+            innerException,
+            HonuaFailureReceiptFactory.FromGrpc((int)StatusCode.DeadlineExceeded, null, null) with { WriteMayHaveCommitted = true });
 
     private static async Task<HonuaProcessJobStatus> PollUntilTerminalAsync(
         IHonuaProcessGrpcClient client,

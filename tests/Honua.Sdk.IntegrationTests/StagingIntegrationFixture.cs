@@ -1,3 +1,4 @@
+using Honua.Sdk.Abstractions;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -8,7 +9,6 @@ using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.Grpc.Extensions;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Extensions;
 using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
 using Honua.Sdk.OgcFeatures.Wfs.Extensions;
@@ -279,10 +279,7 @@ public sealed class StagingIntegrationFixture : IAsyncLifetime, IDisposable
     private static HttpStatusCode? GetHttpStatusCode(Exception exception)
         => exception switch
         {
-            HonuaAdminApiException adminException => adminException.StatusCode,
-            HonuaFeatureServerException featureServerException => featureServerException.StatusCode,
-            HonuaOgcFeaturesException ogcException => ogcException.StatusCode,
-            HonuaWfsException wfsException => wfsException.StatusCode,
+            HonuaHttpException httpException => httpException.StatusCode,
             System.Net.Http.HttpRequestException { StatusCode: { } statusCode } => statusCode,
             _ => null
         };
@@ -290,10 +287,7 @@ public sealed class StagingIntegrationFixture : IAsyncLifetime, IDisposable
     private static string? GetResponseBody(Exception exception)
         => exception switch
         {
-            HonuaAdminApiException adminException => adminException.ResponseBody,
-            HonuaFeatureServerException featureServerException => featureServerException.ResponseBody,
-            HonuaOgcFeaturesException ogcException => ogcException.ResponseBody,
-            HonuaWfsException wfsException => wfsException.ResponseBody,
+            HonuaHttpException httpException => httpException.ResponseBody,
             _ => null
         };
 
@@ -317,26 +311,22 @@ public sealed class StagingIntegrationFixture : IAsyncLifetime, IDisposable
                 }
 
                 break;
-            case HonuaOgcFeaturesException ogcException:
-                if (!string.IsNullOrWhiteSpace(ogcException.ProblemType))
-                {
-                    parts.Add($"problemType={Summarize(ogcException.ProblemType)}");
-                }
-
-                if (!string.IsNullOrWhiteSpace(ogcException.ProblemTitle))
-                {
-                    parts.Add($"problemTitle={Summarize(ogcException.ProblemTitle)}");
-                }
-
-                if (!string.IsNullOrWhiteSpace(ogcException.ProblemDetail))
-                {
-                    parts.Add($"problemDetail={Summarize(ogcException.ProblemDetail)}");
-                }
-
+            case HonuaOwsException owsException when !string.IsNullOrWhiteSpace(owsException.ExceptionCode):
+                parts.Add($"exceptionCode={owsException.ExceptionCode}");
                 break;
-            case HonuaWfsException wfsException when !string.IsNullOrWhiteSpace(wfsException.ExceptionCode):
-                parts.Add($"exceptionCode={wfsException.ExceptionCode}");
+            case HonuaHttpException { ProblemDetails: { } problem }:
+                AddProblemPart(parts, "problemType", problem.Type);
+                AddProblemPart(parts, "problemTitle", problem.Title);
+                AddProblemPart(parts, "problemDetail", problem.Detail);
                 break;
+        }
+    }
+
+    private static void AddProblemPart(List<string> parts, string name, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            parts.Add($"{name}={Summarize(value)}");
         }
     }
 

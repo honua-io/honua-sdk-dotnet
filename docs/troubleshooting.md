@@ -98,12 +98,12 @@ Both work. `BaseAddress` (`Uri`) is preferred for parity with the REST SDK clien
 
 ## Retry, timeout, and resilience
 
-### Calls return immediately with `OperationCanceledException` even though the server is healthy
+### A call fails with `FailureKind == Timeout` even though the server is healthy
 
-Your `Options.Timeout` is shorter than the request actually needs. The total pipeline budget is
-`Timeout`; each attempt, including the response body, is limited to about 45% of that value
-(45 seconds when `Timeout` is left at its default of 100 seconds). Raise `Timeout`, or disable
-retries with `EnableRetry = false` while you isolate the slow call.
+The server took longer to answer than `Options.Timeout` allows. With retry enabled, one attempt
+may take about 45% of `Timeout` (45 seconds at the default of 100 seconds). Raise `Timeout`, or
+disable retries with `EnableRetry = false` while you isolate the slow call. The message names the
+server, the time waited and the setting.
 
 ### Setting `MaxRetryAttempts` throws `ArgumentOutOfRangeException`
 

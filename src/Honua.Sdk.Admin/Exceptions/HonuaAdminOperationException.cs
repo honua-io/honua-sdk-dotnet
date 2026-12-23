@@ -1,72 +1,65 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
+
 namespace Honua.Sdk.Admin.Exceptions;
 
-/// <summary>
-/// Exception thrown when a Honua Admin operation fails at the application level.
-/// </summary>
-public sealed class HonuaAdminOperationException : Honua.Sdk.Abstractions.HonuaException
+/// <summary>An Admin operation that the server answered without a usable result.</summary>
+public sealed class HonuaAdminOperationException : HonuaHttpException
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class.
-    /// </summary>
+    /// <summary>Creates an exception with a default message.</summary>
     public HonuaAdminOperationException()
-        : this("Honua Admin operation failed.", operation: null)
+        : this("Honua Admin operation failed.")
     {
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class.
-    /// </summary>
+    /// <summary>Creates an exception with a message.</summary>
     public HonuaAdminOperationException(string message)
-        : this(message, operation: null)
+        : this(message, HonuaHttpFailure.InvalidResponse())
     {
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class with an inner exception.
-    /// </summary>
+    /// <summary>Creates an exception with a message and its cause.</summary>
     public HonuaAdminOperationException(string message, Exception innerException)
-        : this(message, operation: null, innerException: innerException)
+        : this(message, HonuaHttpFailure.InvalidResponse(innerException: innerException))
     {
     }
 
-    /// <summary>
-    /// The operation that failed.
-    /// </summary>
-    public string? Operation { get; }
+    /// <summary>Creates an exception with a message and everything known about the failed request.</summary>
+    public HonuaAdminOperationException(string message, HonuaHttpFailure failure)
+        : base(message, failure)
+    {
+    }
 
-    /// <summary>Normalized failure receipt describing this admin operation failure.</summary>
-    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt { get; }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class.
-    /// </summary>
-    public HonuaAdminOperationException(string message, string? operation = null)
-        : base(message)
+    /// <summary>Creates an exception for an operation whose answer was not usable.</summary>
+    public HonuaAdminOperationException(string message, string operation)
+        : this(message, HonuaHttpFailure.InvalidResponse())
     {
         Operation = operation;
-        FailureReceipt = BuildReceipt(operation);
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaAdminOperationException"/> class with an inner exception.
-    /// </summary>
-    public HonuaAdminOperationException(string message, string? operation, Exception innerException)
-        : base(message, innerException)
+    /// <summary>Creates an exception for an operation whose answer was not usable, with its cause.</summary>
+    public HonuaAdminOperationException(string message, string operation, Exception innerException)
+        : this(message, innerException)
     {
         Operation = operation;
-        FailureReceipt = BuildReceipt(operation);
     }
 
-    private static Honua.Sdk.Abstractions.HonuaFailureReceipt BuildReceipt(string? operation) =>
-        new()
-        {
-            ProtocolCode = string.IsNullOrWhiteSpace(operation) ? null : operation.Trim(),
-            Kind = Honua.Sdk.Abstractions.HonuaFailureKind.Unknown,
-            Code = "admin_operation_failed",
-            Retryable = false,
-            ProtocolMetadata = new Honua.Sdk.Abstractions.HonuaProtocolMetadata()
-        };
+    /// <summary>Name of the operation that failed.</summary>
+    public string? Operation { get; init; }
+
+    internal static HonuaAdminOperationException ForWrite(string message, string operation) =>
+        new(message, HonuaHttpFailure.InvalidResponse().WithUnknownWriteOutcome()) { Operation = operation };
+
+    internal static HonuaAdminOperationException Failed(string message, string operation) =>
+        new(message, HonuaHttpFailure.FromClient(HonuaFailureKind.Server, "job_failed")) { Operation = operation };
+
+    internal static HonuaAdminOperationException Cancelled(string message, string operation) =>
+        new(message, HonuaHttpFailure.FromClient(HonuaFailureKind.Conflict, "job_cancelled")) { Operation = operation };
+
+    internal static HonuaAdminOperationException WaitExpired(string message, Exception innerException) =>
+        new(
+            $"{message} The server job may still be running.",
+            HonuaHttpFailure.JobMayStillRun(innerException));
 }

@@ -13,8 +13,8 @@ public sealed partial class HonuaAdminClient
     {
         using var response = await _http.GetAsync(CreateRequestUri($"{ApiPrefix}/config"), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 
-        return JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.JsonElement);
+        return AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.JsonElement, "Admin API response");
     }
 }

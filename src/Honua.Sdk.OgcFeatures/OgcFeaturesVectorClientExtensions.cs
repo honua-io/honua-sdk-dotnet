@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.Abstractions.Http;
@@ -38,7 +39,7 @@ public static class OgcFeaturesVectorClientExtensions
             cancellationToken).ConfigureAwait(false);
 
         // Route failures through the package error mapper so a non-Honua client surfaces the same
-        // HonuaOgcFeaturesException (with RFC 7807 Problem Details) as the concrete client, instead
+        // HonuaHttpException (with RFC 7807 Problem Details) as the concrete client, instead
         // of a generic HttpRequestException that would escape a catch(HonuaException) handler.
         if (!response.IsSuccessStatusCode)
         {

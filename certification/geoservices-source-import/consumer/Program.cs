@@ -843,8 +843,8 @@ internal sealed class SourceImportCertification
             catch (HonuaFeatureServerException exception)
             {
                 return exception.GeoServicesErrorCode is 499 or 401 or 403 || exception.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
-                    ? $"HonuaFeatureServerException http={(int)exception.StatusCode} geoServicesCode={exception.GeoServicesErrorCode}"
-                    : throw new CellFailure($"unexpected rejection http={(int)exception.StatusCode} geoServicesCode={exception.GeoServicesErrorCode}");
+                    ? $"HonuaFeatureServerException http={exception.HttpStatus} geoServicesCode={exception.GeoServicesErrorCode}"
+                    : throw new CellFailure($"unexpected rejection http={exception.HttpStatus} geoServicesCode={exception.GeoServicesErrorCode}");
             }
         }
     }
@@ -910,7 +910,7 @@ internal sealed class SourceImportCertification
             }
             catch (HonuaFeatureServerException exception) when (exception.GeoServicesErrorCode == 498)
             {
-                return $"HonuaFeatureServerException http={(int)exception.StatusCode} geoServicesCode=498 details={exception.Details?.Count ?? 0}";
+                return $"HonuaFeatureServerException http={exception.HttpStatus} geoServicesCode=498 details={exception.Details?.Count ?? 0}";
             }
         }
     }
@@ -947,7 +947,7 @@ internal sealed class SourceImportCertification
             }
             catch (HonuaFeatureServerException exception) when (exception.GeoServicesErrorCode == 404 && exception.Details is { Count: > 0 })
             {
-                return $"HonuaFeatureServerException http={(int)exception.StatusCode} geoServicesCode=404 details={exception.Details.Count}";
+                return $"HonuaFeatureServerException http={exception.HttpStatus} geoServicesCode=404 details={exception.Details.Count}";
             }
         }
     }
@@ -965,7 +965,7 @@ internal sealed class SourceImportCertification
             }
             catch (HonuaFeatureServerException exception) when (exception.GeoServicesErrorCode == 400)
             {
-                return $"HonuaFeatureServerException http={(int)exception.StatusCode} geoServicesCode=400 details={exception.Details?.Count ?? 0}";
+                return $"HonuaFeatureServerException http={exception.HttpStatus} geoServicesCode=400 details={exception.Details?.Count ?? 0}";
             }
         }
     }

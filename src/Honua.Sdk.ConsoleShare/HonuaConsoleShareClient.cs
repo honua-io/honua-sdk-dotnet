@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,7 +9,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Console.Share;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Models;
 
 namespace Honua.Sdk.ConsoleShare;
@@ -70,6 +70,7 @@ public sealed class HonuaConsoleShareClient : IHonuaConsoleShareClient
         {
             Content = JsonContent(update, ConsoleShareJsonContext.Default.HonuaShareAccessUpdate)
         };
+        message.MarkRead();
         return await SendForJsonAsync(
             message,
             ConsoleShareJsonContext.Default.HonuaShareDependencyClosure,

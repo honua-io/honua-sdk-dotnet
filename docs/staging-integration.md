@@ -144,9 +144,9 @@ The JSON evidence includes:
   issue surfaced by the admin client, including unsupported server baselines.
 - `HonuaGrpcException` on the bounded query usually means the configured
   service/layer pair is wrong or the gRPC endpoint is unavailable.
-- `HonuaWfsException` usually means WFS is disabled, the configured type name is
+- `HonuaOwsException` usually means WFS is disabled, the configured type name is
   wrong, or the server is returning a WFS exception report.
-- `HonuaFeatureServerException` and `HonuaOgcFeaturesException` usually mean the
+- `HonuaFeatureServerException` and `HonuaHttpException` usually mean the
   configured FeatureServer or OGC API fixture identifiers are wrong, or those
   protocol surfaces are disabled on staging.
 - xUnit assertion failures with messages such as "expected 1 to 3 rows" usually

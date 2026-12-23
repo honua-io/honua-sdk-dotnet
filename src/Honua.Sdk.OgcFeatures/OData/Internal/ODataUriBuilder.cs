@@ -37,8 +37,7 @@ internal static class ODataUriBuilder
         var original = continuationLink.OriginalString.Trim();
         if (IsAmbiguousOrBackslashPath(original))
         {
-            throw new HonuaODataException(
-                HttpStatusCode.BadGateway,
+            throw ODataResponseParser.Reader.Invalid(
                 $"Rejected cross-origin OData continuation link '{original}'.");
         }
 
@@ -67,8 +66,7 @@ internal static class ODataUriBuilder
             && baseAddress.Port == continuationLink.Port;
         if (!sameOrigin)
         {
-            throw new HonuaODataException(
-                HttpStatusCode.BadGateway,
+            throw ODataResponseParser.Reader.Invalid(
                 $"Rejected cross-origin OData continuation link '{continuationLink.GetLeftPart(UriPartial.Authority)}'.");
         }
 

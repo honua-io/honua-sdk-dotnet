@@ -6,7 +6,6 @@ using System.Runtime.CompilerServices;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
-using Honua.Sdk.OgcFeatures.Exceptions;
 
 namespace Honua.Sdk.Offline.Tests;
 
@@ -66,7 +65,7 @@ public sealed partial class OfflineSyncEngineTests
     public async Task PushAsync_ServerUnavailable_RecordsTheRetryTimeFromTheGivenClock()
     {
         var journal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Update)]);
-        var edits = new FakeEditClient { ApplyError = new HonuaTransportException("unavailable") };
+        var edits = new FakeEditClient { ApplyError = new HonuaHttpException("unavailable") };
         var options = new OfflineSyncEngineOptions { Clock = new StoppedClock(), RetryDelay = TimeSpan.FromMinutes(5) };
 
         await CreateEngine(new FakeQueryClient(), edits, new FakeOfflineStore(), journal, options: options).PushAsync(PackageId);
@@ -217,7 +216,8 @@ public sealed partial class OfflineSyncEngineTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PullAsync(CreateManifest(), cancellation.Token));
     }
 
-    private static HonuaOgcFeaturesException HttpFailure(HttpStatusCode status) => new(status, "request failed");
+    private static HonuaHttpException HttpFailure(HttpStatusCode status) =>
+        new("request failed", new HonuaHttpFailure { StatusCode = status });
 
     private static OfflineSourceDescriptor ForCollection(OfflinePackageManifest manifest, string collectionId)
     {

@@ -16,7 +16,7 @@ public sealed partial class OfflineSyncEngineTests
         new HttpRequestException(HttpRequestError.ResponseEnded, "The reply was lost."),
         new HttpRequestException("The connection was reset."),
         new TimeoutException("The reply did not arrive."),
-        new HonuaTransportException("The reply was lost.", new HttpRequestException("The connection was reset.")),
+        new HonuaHttpException("The reply was lost.", new HttpRequestException("The connection was reset.")),
         HttpFailure(HttpStatusCode.BadGateway),
         HttpFailure(HttpStatusCode.GatewayTimeout),
     ];
@@ -40,7 +40,7 @@ public sealed partial class OfflineSyncEngineTests
         new HttpRequestException(HttpRequestError.ConnectionError, "The server refused the connection."),
         new HttpRequestException(HttpRequestError.NameResolutionError, "The host is unknown."),
         new HttpRequestException("No connection.", new SocketException((int)SocketError.ConnectionRefused)),
-        new HonuaTransportException("No connection.", new HttpRequestException(HttpRequestError.ConnectionError, "No connection.")),
+        new HonuaHttpException("No connection.", new HttpRequestException(HttpRequestError.ConnectionError, "No connection.")),
         HttpFailure(HttpStatusCode.Unauthorized),
         HttpFailure(HttpStatusCode.TooManyRequests),
         HttpFailure(HttpStatusCode.ServiceUnavailable),

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.Admin.Tests.Fixtures;
@@ -163,7 +164,8 @@ public sealed class HonuaGeocodingClientTests
         var ex = await Assert.ThrowsAsync<HonuaAdminApiException>(
             () => client.ForwardGeocodeAsync("bad input"));
 
-        Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.Validation, ex.FailureKind);
         Assert.Equal("Unable to find address", ex.Message);
     }
 

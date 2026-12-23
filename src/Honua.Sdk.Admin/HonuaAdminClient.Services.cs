@@ -54,7 +54,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateProtocolsRequest,
             HonuaAdminJsonContext.Default.ApiResponseServiceSettingsResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateProtocols");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "UpdateProtocols");
     }
 
     /// <summary>Updates MapServer settings for a service.</summary>
@@ -66,7 +66,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateMapServerSettingsRequest,
             HonuaAdminJsonContext.Default.ApiResponseServiceSettingsResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateMapServerSettings");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "UpdateMapServerSettings");
     }
 
     /// <summary>Updates the access policy for a service.</summary>
@@ -78,7 +78,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateAccessPolicyRequest,
             HonuaAdminJsonContext.Default.ApiResponseServiceSettingsResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateAccessPolicy");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "UpdateAccessPolicy");
     }
 
     /// <summary>Updates time-info settings for a service.</summary>
@@ -90,7 +90,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateTimeInfoRequest,
             HonuaAdminJsonContext.Default.ApiResponseServiceSettingsResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateTimeInfo");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "UpdateTimeInfo");
     }
 
     /// <summary>Updates metadata for the layer at a service layer index.</summary>
@@ -102,6 +102,6 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateLayerMetadataRequest,
             HonuaAdminJsonContext.Default.ApiResponseLayerMetadataResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateLayerMetadata");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "UpdateLayerMetadata");
     }
 }

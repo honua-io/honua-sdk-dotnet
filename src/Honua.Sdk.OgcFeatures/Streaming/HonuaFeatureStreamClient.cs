@@ -4,6 +4,7 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 using Microsoft.Extensions.Options;
@@ -309,7 +310,8 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         {
             socket?.Dispose();
             throw new HonuaFeatureStreamException(
-                $"Timed out connecting to feature stream at '{wsUri.GetLeftPart(UriPartial.Path)}'.",
+                $"The feature stream at '{HttpTransport.WithoutCredentials(wsUri, UriComponents.SchemeAndServer | UriComponents.Path)}' did not open within {RequestLimits.Format(_options.Timeout)}. " +
+                $"The client option {nameof(_options.Timeout)} sets this limit.",
                 "connect-timeout");
         }
         catch (Exception ex) when (ex is WebSocketException or IOException)

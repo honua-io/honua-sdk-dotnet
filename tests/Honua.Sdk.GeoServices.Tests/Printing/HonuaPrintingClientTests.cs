@@ -191,7 +191,7 @@ public sealed class HonuaPrintingClientTests
                 Format = PrintOutputFormat.Pdf,
             }));
 
-        Assert.Equal(HttpStatusCode.PaymentRequired, ex.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
         Assert.Equal(402, ex.GeoServicesErrorCode);
     }
 
@@ -268,7 +268,9 @@ public sealed class HonuaPrintingClientTests
                     MaxPolls = 2,
                 }));
 
-        Assert.Equal(HttpStatusCode.RequestTimeout, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
+        Assert.True(ex.WriteMayHaveCommitted);
     }
 
     [Fact]
@@ -286,7 +288,9 @@ public sealed class HonuaPrintingClientTests
                     Timeout = TimeSpan.FromMilliseconds(40),
                 }));
 
-        Assert.Equal(HttpStatusCode.RequestTimeout, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
+        Assert.True(ex.WriteMayHaveCommitted);
     }
 
     private sealed class SlowStatusHandler : HttpMessageHandler

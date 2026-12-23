@@ -25,7 +25,17 @@ public enum HonuaFailureKind
     /// <summary>Capacity is temporarily exhausted.</summary>
     Throttled,
     /// <summary>A remote dependency or service is temporarily unavailable.</summary>
-    Unavailable
+    Unavailable,
+    /// <summary>No answer arrived within the configured or server-side time limit.</summary>
+    Timeout,
+    /// <summary>The connection failed before a complete answer arrived.</summary>
+    Transport,
+    /// <summary>The server failed while handling the request.</summary>
+    Server,
+    /// <summary>The server answered with something the client cannot read or that breaks the contract.</summary>
+    InvalidResponse,
+    /// <summary>The client is configured with missing or invalid settings.</summary>
+    Configuration
 }
 
 /// <summary>One field- or item-addressable server failure.</summary>
@@ -62,7 +72,7 @@ public sealed class HonuaProtocolMetadata
 }
 
 /// <summary>A protocol-preserving, machine-actionable terminal failure receipt.</summary>
-public sealed class HonuaFailureReceipt
+public sealed record HonuaFailureReceipt
 {
     /// <summary>HTTP transport status, independent from any body-level protocol code.</summary>
     public int? TransportStatus { get; init; }
@@ -74,6 +84,8 @@ public sealed class HonuaFailureReceipt
     public string? Code { get; init; }
     /// <summary>Whether the terminal receipt permits a later retry.</summary>
     public bool Retryable { get; init; }
+    /// <summary>Whether the failed request was a write that the server may still have applied.</summary>
+    public bool WriteMayHaveCommitted { get; init; }
     /// <summary>Server-declared retry delay, when known.</summary>
     public TimeSpan? RetryAfter { get; init; }
     /// <summary>Server correlation/request identity.</summary>
@@ -328,6 +340,11 @@ public static partial class HonuaFailureReceiptFactory
         "conflict" => HonuaFailureKind.Conflict,
         "throttled" => HonuaFailureKind.Throttled,
         "unavailable" => HonuaFailureKind.Unavailable,
+        "timeout" => HonuaFailureKind.Timeout,
+        "transport" => HonuaFailureKind.Transport,
+        "server" => HonuaFailureKind.Server,
+        "invalid-response" => HonuaFailureKind.InvalidResponse,
+        "configuration" => HonuaFailureKind.Configuration,
         "unknown" => HonuaFailureKind.Unknown,
         _ => null
     };
@@ -340,7 +357,11 @@ public static partial class HonuaFailureReceiptFactory
         400 or 413 or 422 => HonuaFailureKind.Validation,
         409 or 412 or 428 => HonuaFailureKind.Conflict,
         429 => HonuaFailureKind.Throttled,
-        _ when IsHttpRetryable(code) || transportStatus >= 500 => HonuaFailureKind.Unavailable,
+        408 or 504 => HonuaFailureKind.Timeout,
+        502 or 503 => HonuaFailureKind.Unavailable,
+        _ when transportStatus is 408 or 504 => HonuaFailureKind.Timeout,
+        _ when transportStatus is 502 or 503 => HonuaFailureKind.Unavailable,
+        _ when code >= 500 || transportStatus >= 500 => HonuaFailureKind.Server,
         _ => HonuaFailureKind.Unknown
     };
 
@@ -352,7 +373,9 @@ public static partial class HonuaFailureReceiptFactory
         3 => HonuaFailureKind.Validation,
         6 or 10 => HonuaFailureKind.Conflict,
         8 => HonuaFailureKind.Throttled,
-        _ when IsGrpcRetryable(code) => HonuaFailureKind.Unavailable,
+        4 => HonuaFailureKind.Timeout,
+        13 or 15 => HonuaFailureKind.Server,
+        14 => HonuaFailureKind.Unavailable,
         _ => HonuaFailureKind.Unknown
     };
 
@@ -368,6 +391,11 @@ public static partial class HonuaFailureReceiptFactory
         HonuaFailureKind.Conflict => "resource_conflict",
         HonuaFailureKind.Throttled => "rate_limit_exceeded",
         HonuaFailureKind.Unavailable => "service_unavailable",
+        HonuaFailureKind.Timeout => "timeout",
+        HonuaFailureKind.Transport => "transport_failure",
+        HonuaFailureKind.Server => "server_error",
+        HonuaFailureKind.InvalidResponse => "invalid_response",
+        HonuaFailureKind.Configuration => "invalid_configuration",
         _ => "unknown_failure"
     };
 }

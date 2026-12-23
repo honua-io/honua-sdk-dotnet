@@ -56,7 +56,7 @@ internal sealed class FaultyEditClient(IHonuaIdempotentFeatureEditClient server)
             case HistoryStepKind.LoseReply:
                 await SendAsync(request, idempotencyKey, cancellationToken).ConfigureAwait(false);
                 CountTransientFailure(edit);
-                throw new HonuaTransportException("The reply was lost.", new HttpRequestException("The connection was reset."));
+                throw new HonuaHttpException("The reply was lost.", new HttpRequestException("The connection was reset."));
             case HistoryStepKind.CancelSync:
                 await SendAsync(request, idempotencyKey, cancellationToken).ConfigureAwait(false);
                 await Cancellation.CancelAsync().ConfigureAwait(false);

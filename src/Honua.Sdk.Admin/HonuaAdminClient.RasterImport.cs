@@ -25,10 +25,10 @@ public sealed partial class HonuaAdminClient
         using var response = await _http.PostAsync(
             CreateRequestUri($"{ApiPrefix}/import/raster/"), form, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 
-        return JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.RasterImportResult)
-            ?? throw new HonuaAdminOperationException("Server returned null raster import result.", "ImportRaster");
+        return AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.RasterImportResult, "Admin API response")
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned null raster import result.", "ImportRaster");
     }
 
     /// <summary>Gets the raster formats supported by the server for import.</summary>
