@@ -172,4 +172,10 @@ public sealed partial class OfflineSyncEngine
         string packageId,
         string sourceId,
         string operationId);
+
+    [LoggerMessage(
+        EventId = 1029,
+        Level = LogLevel.Error,
+        Message = "Offline push could not release operation {OperationId} of package {PackageId}; the journal still holds it as claimed.")]
+    private static partial void LogPushClaimNotReleased(ILogger logger, Exception exception, string packageId, string operationId);
 }

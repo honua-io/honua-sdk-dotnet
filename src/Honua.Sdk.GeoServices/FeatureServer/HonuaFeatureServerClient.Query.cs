@@ -182,7 +182,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         if (pageObjectIds?.Any(objectId => !returnedObjectIds.Add(objectId)) is true)
         {
-            throw new InvalidOperationException(
+            throw GeoServicesHttp.Json.Invalid(
                 $"The source re-served records already returned at resultOffset {query.ResultOffset ?? 0}; it ignores or repeats " +
                 "resultOffset, so offset paging cannot complete without duplicates. " +
                 "Use QueryAllFeaturesByObjectIdBatchesAsync for sources without reliable pagination.");

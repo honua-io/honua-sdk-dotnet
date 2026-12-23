@@ -8,18 +8,20 @@ using Polly.Timeout;
 
 namespace Honua.Sdk.OgcFeatures.Internal;
 
-// Sends edits one at a time and, once one gets no answer, reports the rest as not sent.
+// Sends edits one at a time and, once one gets no answer or the caller cancels, reports the rest as not sent.
 internal sealed class EditSequence(CancellationToken cancellationToken)
 {
     private int _answered;
-    private bool _stopped;
+    private string? _stopReason;
+
+    internal bool WasCanceled { get; private set; }
 
     internal async Task<List<FeatureEditResult>> SendAsync(IEnumerable<PendingEdit> edits)
     {
         var results = new List<FeatureEditResult>();
         foreach (var edit in edits)
         {
-            results.Add(_stopped ? NotSent(edit, "An earlier edit got no answer.") : await SendAsync(edit).ConfigureAwait(false));
+            results.Add(await SendAsync(edit).ConfigureAwait(false));
         }
 
         return results;
@@ -27,24 +29,51 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
 
     private async Task<FeatureEditResult> SendAsync(PendingEdit edit)
     {
+        if (_stopReason is null && cancellationToken.IsCancellationRequested)
+        {
+            StopForCancellation();
+        }
+
+        if (_stopReason is { } reason)
+        {
+            return NotSent(edit, reason);
+        }
+
         try
         {
             var result = await edit.SendAsync(cancellationToken).ConfigureAwait(false);
             _answered++;
             return result;
         }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && CanReport(ex))
+        catch (Exception ex) when (CanReport(ex) || IsCancellation(ex))
         {
-            _stopped = true;
+            if (IsCancellation(ex))
+            {
+                StopForCancellation();
+            }
+            else
+            {
+                _stopReason = "An earlier edit got no answer.";
+            }
+
             return NeverSent(ex) ? NotSent(edit, ex.Message) : OutcomeUnknown(edit, ex.Message);
         }
     }
+
+    private void StopForCancellation()
+    {
+        WasCanceled = true;
+        _stopReason = "The caller canceled the edits.";
+    }
+
+    private bool IsCancellation(Exception exception)
+        => cancellationToken.IsCancellationRequested && LostAfterSending(exception);
 
     // Results already collected are never lost. With none, the original exception says more than a result would.
     private bool CanReport(Exception exception)
         => _answered > 0 || (LostAfterSending(exception) && !NeverSent(exception));
 
-    private static bool LostAfterSending(Exception exception)
+    internal static bool LostAfterSending(Exception exception)
         => exception is HttpRequestException or IOException or TimeoutException or TimeoutRejectedException or OperationCanceledException
             or HonuaHttpException { FailureKind: HonuaFailureKind.Transport or HonuaFailureKind.Timeout };
 

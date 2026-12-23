@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Models;
 
@@ -92,7 +93,7 @@ public sealed partial class HonuaODataPagingTests
         using var handler = new MockHttpHandler(_ => Task.FromResult(Json(
             """{"value":[{"id":1}],"@odata.nextLink":"Features?$skiptoken=p2"}""")));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ReadAsync(handler));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => ReadAsync(handler));
     }
 
     [Theory]
@@ -108,7 +109,7 @@ public sealed partial class HonuaODataPagingTests
             return Task.FromResult(Json($$"""{"value":[{"id":1}],"@odata.nextLink":"{{nextLink}}"}"""));
         });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ReadAsync(handler, new ODataQueryOptions { TrackChanges = true }));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => ReadAsync(handler, new ODataQueryOptions { TrackChanges = true }));
         Assert.Equal(1, requestCount);
     }
 

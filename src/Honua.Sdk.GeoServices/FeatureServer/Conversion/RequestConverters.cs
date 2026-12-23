@@ -70,63 +70,33 @@ public static class RequestConverters
         };
     }
 
-    private static JsonElement? ProjectGeometryForFeatureServer(JsonElement? geometry)
+    internal static JsonElement? ProjectGeometryForFeatureServer(JsonElement? geometry)
     {
-        if (!geometry.HasValue)
+        if (geometry is not { } value)
         {
             return null;
         }
 
-        var value = geometry.Value;
-        if (value.ValueKind != JsonValueKind.Object)
+        if (!IsGeoJson(value))
         {
-            return value.Clone();
-        }
-
-        if (!IsGeoJsonGeometry(value))
-        {
-            // Already FeatureServer-shaped (or an unknown object we should not mutate).
             return value.Clone();
         }
 
         try
         {
-            var nts = GeoJsonGeometryConverter.ReadGeometry(value);
-            return GeoServicesGeometryConverter.WriteGeometry(nts);
+            return GeoServicesGeometryConverter.WriteGeometry(GeoJsonGeometryConverter.ReadGeometry(value));
         }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            // GeoJSON shape we cannot translate (e.g., GeometryCollection or malformed payload).
-            // Fall back to the original payload so callers/servers can surface a precise error
-            // rather than this converter silently swallowing the geometry.
-            return value.Clone();
+            throw new ArgumentException($"The GeoJSON geometry is not valid: {ex.Message}", nameof(geometry), ex);
         }
     }
 
-    private static bool IsGeoJsonGeometry(JsonElement geometry)
-    {
-        if (geometry.ValueKind != JsonValueKind.Object)
-        {
-            return false;
-        }
-
-        if (!geometry.TryGetProperty("type", out var type) ||
-            type.ValueKind != JsonValueKind.String)
-        {
-            return false;
-        }
-
-        return type.GetString() switch
-        {
-            "Point" or
-            "MultiPoint" or
-            "LineString" or
-            "MultiLineString" or
-            "Polygon" or
-            "MultiPolygon" => true,
-            _ => false,
-        };
-    }
+    // GeoJSON names its geometry type. GeoServices JSON never does.
+    private static bool IsGeoJson(JsonElement geometry)
+        => geometry.ValueKind == JsonValueKind.Object &&
+            geometry.TryGetProperty("type", out var type) &&
+            type.ValueKind == JsonValueKind.String;
 
     /// <summary>Resolves the numeric object IDs to delete from a provider-neutral edit request.</summary>
     public static IReadOnlyList<long>? ToFeatureServerDeleteObjectIds(FeatureEditRequest request)
