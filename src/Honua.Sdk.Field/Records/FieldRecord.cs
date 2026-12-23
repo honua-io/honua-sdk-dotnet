@@ -17,7 +17,7 @@ public sealed class FieldRecord
     public required string FormId { get; init; }
 
     /// <summary>Captured field values keyed by form field identifier.</summary>
-    public Dictionary<string, object?> Values { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, object?> Values { get; init => field = FieldKeys.IgnoreCase(value); } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Portable media attachment metadata. Host-specific local paths stay outside the SDK contract.</summary>
     public Collection<FieldMediaAttachment> Media { get; init; } = [];
@@ -27,7 +27,7 @@ public sealed class FieldRecord
     /// Each section maps to its ordered list of <see cref="FieldRepeatInstance"/> rows, so repeat
     /// data is part of the portable contract rather than flattened into <see cref="Values"/>.
     /// </summary>
-    public Dictionary<string, IList<FieldRepeatInstance>> Repeats { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, IList<FieldRepeatInstance>> Repeats { get; init => field = FieldKeys.IgnoreCase(value); } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Capture location, when available.</summary>
     public FieldGeoPoint? Location { get; set; }
