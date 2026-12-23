@@ -107,6 +107,28 @@ public sealed class GrpcLostReplyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UnkeyedEdit_ServerCannotTellTheOutcome_MayHaveCommitted()
+    {
+        using var client = CreateClient();
+        Func<Task>[] edits =
+        [
+            () => client.ApplyEditsAsync(Add),
+            () => client.ApplyServiceEditsAsync(new Models.ApplyServiceEditsRequest { ServiceId = "parcels" }),
+        ];
+
+        foreach (var edit in edits)
+        {
+            _store.AfterCommit.Enqueue(_ => throw new RpcException(new Status(StatusCode.Aborted, "The commit outcome is unknown.")));
+
+            var failure = await Assert.ThrowsAsync<HonuaGrpcException>(edit);
+
+            Assert.True(failure.WriteMayHaveCommitted);
+        }
+
+        Assert.Equal(edits.Length, _store.ReceivedKeys.Count);
+    }
+
+    [Fact]
     public async Task KeyedEdit_ServerAsksForALongerWaitThanTheTimeout_IsNotSentAgain()
     {
         _store.AfterCommit.Enqueue(_ => throw new RpcException(
