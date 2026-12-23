@@ -11,10 +11,11 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
     private const string ResultsVariable = "SDK_CONFORMANCE_RESULTS";
     private static readonly TimeSpan LongestScenario = TimeSpan.FromMinutes(15);
 
-    [ConformanceEnvironmentFact]
+    [LiveFact]
     public async Task EveryScenario_IsRunAndRecorded()
     {
         using var environment = ConformanceEnvironment.Load(Variable(ConformanceEnvironment.PathVariable));
+        var packageVersion = SdkUnderTest.PackageVersionFor(environment.Tier, SdkUnderTest.PublishedVersion);
         var catalog = ScenarioCatalog.Load(environment.ScenariosPath);
         var cases = catalog.CasesFor(environment.Tier);
         var results = new List<ScenarioResult>(cases.Count);
@@ -25,7 +26,7 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
             results.Add(result);
         }
 
-        new ScenarioResults("dotnet", catalog.Version, results).Write(Variable(ResultsVariable));
+        new ScenarioResults("dotnet", catalog.Version, results) { PackageVersion = packageVersion }.Write(Variable(ResultsVariable));
         Assert.NotEmpty(results);
     }
 
@@ -54,17 +55,4 @@ public sealed class SharedScenarioTests(ITestOutputHelper output)
     private static string Variable(string name)
         => Environment.GetEnvironmentVariable(name)
             ?? throw new InvalidOperationException($"Set {name} to run the shared scenarios.");
-}
-
-/// <summary>A test that needs a running conformance environment.</summary>
-[AttributeUsage(AttributeTargets.Method)]
-internal sealed class ConformanceEnvironmentFactAttribute : FactAttribute
-{
-    public ConformanceEnvironmentFactAttribute()
-    {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ConformanceEnvironment.PathVariable)))
-        {
-            Skip = $"{ConformanceEnvironment.PathVariable} names no running conformance environment.";
-        }
-    }
 }

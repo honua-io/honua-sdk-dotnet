@@ -15,8 +15,10 @@ internal sealed class ConformanceEnvironment : IDisposable
         _settings = settings;
         _answerKey = ReadJson(Text("expectedPath"));
         Traffic = new TrafficRecorder(Address("proxyControlUrl"), Address("secondOriginControlUrl"));
-        Truth = new ServerTruth(Address("serverUrl"), ApiKey);
+        Truth = new ServerTruth(Server, ApiKey);
     }
+
+    public Uri Server => Address("serverUrl");
 
     public Uri Grpc => Address("grpcUrl");
 

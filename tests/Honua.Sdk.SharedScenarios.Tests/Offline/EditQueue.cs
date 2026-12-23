@@ -2,26 +2,41 @@ using Honua.Sdk.Offline.Abstractions;
 
 namespace Honua.Sdk.SharedScenarios.Tests.Offline;
 
-/// <summary>The edits an application has queued, in order, with their state.</summary>
+internal enum QueuedEditState
+{
+    Unsent,
+    InConflict,
+    Rejected,
+    Done
+}
+
+/// <summary>The edits an application has queued in a file on the device, in order, with their state.</summary>
 internal sealed class EditQueue : IOfflineChangeJournal, IOfflineConflictStore
 {
-    private readonly List<OfflineChangeJournalEntry> _unsent = [];
-    private readonly HashSet<string> _held = [];
-    private readonly Dictionary<string, DateTimeOffset> _retryAfter = [];
-    private readonly Dictionary<string, OfflineConflictEnvelope> _conflicts = [];
+    private readonly ChangeLog<QueuedEdit> _file;
+    private readonly TimeProvider _clock;
+    private readonly List<QueuedEdit> _edits = [];
+    private readonly HashSet<string> _claimed = [];
     private bool _hasOpenBatch;
+
+    public EditQueue(string path, TimeProvider clock)
+    {
+        _file = new ChangeLog<QueuedEdit>(path);
+        _clock = clock;
+        foreach (var edit in _file.ReadAll())
+        {
+            Apply(edit);
+        }
+    }
 
     public Action BatchSent { get; set; } = () => { };
 
-    public List<OfflineChangeJournalEntry> Rejected { get; } = [];
+    public IReadOnlyList<OfflineChangeJournalEntry> Rejected => EntriesOf(edit => edit.State == QueuedEditState.Rejected);
 
-    public int UnsentCount => _unsent.Count;
+    public int UnsentCount => _edits.Count(edit => edit.IsUnsent);
 
     public Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default)
-    {
-        _unsent.Add(entry);
-        return Task.CompletedTask;
-    }
+        => SaveAsync(new QueuedEdit(entry));
 
     public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetPendingAsync(
         string packageId, int maxCount, CancellationToken cancellationToken = default)
@@ -31,66 +46,85 @@ internal sealed class EditQueue : IOfflineChangeJournal, IOfflineConflictStore
             BatchSent();
         }
 
-        var ready = _unsent.Where(entry => !IsHeld(entry.OperationId)).Take(maxCount).ToArray();
-        _held.UnionWith(ready.Select(entry => entry.OperationId));
+        var ready = EntriesOf(IsReady).Take(maxCount).ToArray();
+        _claimed.UnionWith(ready.Select(entry => entry.OperationId));
         _hasOpenBatch = ready.Length > 0;
         return Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(ready);
     }
 
     public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
         string packageId, CancellationToken cancellationToken = default)
-        => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(_unsent.ToArray());
+        => Task.FromResult(EntriesOf(edit => edit.IsUnsent));
 
     public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
-        => RemoveAsync(operationId);
+        => ChangeAsync(operationId, edit => edit with { State = QueuedEditState.Done });
 
     public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
-    {
-        _held.Remove(operationId);
-        return Task.CompletedTask;
-    }
+        => ChangeAsync(operationId, edit => edit with { State = QueuedEditState.Unsent, Conflict = null });
 
     public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
-    {
-        var position = _unsent.FindIndex(entry => entry.OperationId == checkpoint.OperationId);
-        _unsent[position] = _unsent[position] with { AttemptCount = checkpoint.AttemptCount };
-        _retryAfter[checkpoint.OperationId] = checkpoint.RetryAfterUtc ?? DateTimeOffset.MinValue;
-        _held.Remove(checkpoint.OperationId);
-        return Task.CompletedTask;
-    }
+        => ChangeAsync(checkpoint.OperationId, edit => edit with
+        {
+            Entry = edit.Entry with { AttemptCount = checkpoint.AttemptCount },
+            RetryAfter = checkpoint.RetryAfterUtc
+        });
 
     public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
-    {
-        Rejected.Add(_unsent.Single(entry => entry.OperationId == operationId));
-        return RemoveAsync(operationId);
-    }
+        => ChangeAsync(operationId, edit => edit with { State = QueuedEditState.Rejected });
 
     public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         => SaveConflictAsync(conflict, cancellationToken);
 
     public Task SaveConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
-    {
-        _conflicts[conflict.OperationId] = conflict;
-        return Task.CompletedTask;
-    }
+        => ChangeAsync(conflict.OperationId, edit => edit with { State = QueuedEditState.InConflict, Conflict = conflict });
 
     public Task<IReadOnlyList<OfflineConflictEnvelope>> ListConflictsAsync(
         string packageId, CancellationToken cancellationToken = default)
-        => Task.FromResult<IReadOnlyList<OfflineConflictEnvelope>>(_conflicts.Values.ToArray());
+        => Task.FromResult<IReadOnlyList<OfflineConflictEnvelope>>(_edits.Select(edit => edit.Conflict).OfType<OfflineConflictEnvelope>().ToArray());
 
     public Task ResolveConflictAsync(string operationId, CancellationToken cancellationToken = default)
+        => MarkPendingAsync(operationId, cancellationToken);
+
+    private IReadOnlyList<OfflineChangeJournalEntry> EntriesOf(Func<QueuedEdit, bool> isWanted)
+        => _edits.Where(isWanted).Select(edit => edit.Entry).ToArray();
+
+    private bool IsReady(QueuedEdit edit)
+        => edit.State == QueuedEditState.Unsent
+            && !_claimed.Contains(edit.Entry.OperationId)
+            && !(edit.RetryAfter > _clock.GetUtcNow());
+
+    private Task ChangeAsync(string operationId, Func<QueuedEdit, QueuedEdit> change)
+        => SaveAsync(change(_edits.Single(edit => edit.Entry.OperationId == operationId)));
+
+    private Task SaveAsync(QueuedEdit edit)
     {
-        _conflicts.Remove(operationId);
+        _file.Append(edit);
+        Apply(edit);
         return Task.CompletedTask;
     }
 
-    private Task RemoveAsync(string operationId)
+    private void Apply(QueuedEdit edit)
     {
-        _unsent.RemoveAll(entry => entry.OperationId == operationId);
-        return Task.CompletedTask;
+        _claimed.Remove(edit.Entry.OperationId);
+        var position = _edits.FindIndex(existing => existing.Entry.OperationId == edit.Entry.OperationId);
+        if (position < 0)
+        {
+            _edits.Add(edit);
+        }
+        else
+        {
+            _edits[position] = edit;
+        }
     }
 
-    private bool IsHeld(string operationId)
-        => _held.Contains(operationId) || _conflicts.ContainsKey(operationId)
-            || (_retryAfter.TryGetValue(operationId, out var retryAfter) && retryAfter > DateTimeOffset.UtcNow);
+    private sealed record QueuedEdit(OfflineChangeJournalEntry Entry)
+    {
+        public QueuedEditState State { get; init; }
+
+        public DateTimeOffset? RetryAfter { get; init; }
+
+        public OfflineConflictEnvelope? Conflict { get; init; }
+
+        public bool IsUnsent => State is QueuedEditState.Unsent or QueuedEditState.InConflict;
+    }
 }

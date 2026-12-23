@@ -1,7 +1,9 @@
 name: Shared SDK Scenarios
 
 # Runs the scenarios that every Honua SDK shares against a seeded server, and lets the
-# suite decide from what this SDK observed. The suite, its server and its known gaps are
+# suite decide from what this SDK observed. Every pull request runs the tier pr and
+# nightly.yml runs the tier nightly. A release candidate is a manual run of the tier
+# candidate with a published package and a candidate server image. The suite, its server and its known gaps are
 # pinned together by the commit of the two honua-server actions below.
 
 on:
@@ -12,9 +14,40 @@ on:
         type: choice
         options: [pr, nightly, candidate]
         default: pr
+      server-image:
+        description: "Digest of the candidate server image. Only for the tier candidate, which requires it."
+        type: string
+        default: ""
+      package-version:
+        description: "Version of the Honua.Sdk packages on nuget.org to run instead of the source. The tier candidate requires it."
+        type: string
+        default: ""
+  workflow_call:
+    outputs:
+      live:
+        description: Result of the live tests.
+        value: ${{ jobs.live.outputs.result }}
+      scenarios:
+        description: Result of the shared scenarios.
+        value: ${{ jobs.scenarios.outputs.result }}
+    inputs:
+      tier:
+        description: "Scenario tier: pr, nightly or candidate."
+        type: string
+        default: pr
+      server-image:
+        description: "Digest of the candidate server image. Only for the tier candidate, which requires it."
+        type: string
+        default: ""
+      package-version:
+        description: "Version of the Honua.Sdk packages on nuget.org to run instead of the source. The tier candidate requires it."
+        type: string
+        default: ""
   pull_request:
     branches: [trunk]
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [trunk]
 
 permissions:
   contents: read
@@ -25,12 +58,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
 
 jobs:
-  scenarios:
-    name: Shared SDK Scenarios
+  live:
+    name: Live Reads, Writes and Offline Sync
     runs-on: ubuntu-latest
-    timeout-minutes: 75
-    env:
-      SDK_CONFORMANCE_RESULTS: ${{ github.workspace }}/artifacts/sdk-conformance/results.json
+    timeout-minutes: 60
+    outputs:
+      result: ${{ steps.live-tests.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,27 +76,72 @@ jobs:
           github-actor: ${{ github.actor }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build the scenarios from source
-        run: |
-          dotnet build tests/Honua.Sdk.SharedScenarios.Tests/Honua.Sdk.SharedScenarios.Tests.csproj \
-            --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+      - name: Build the live tests
+        env:
+          TIER: ${{ inputs.tier }}
+          PACKAGE_VERSION: ${{ inputs.package-version }}
+        run: scripts/build-shared-scenarios.sh "${PACKAGE_VERSION}"
 
       - name: Start the conformance environment
         id: environment
-        uses: honua-io/honua-server/.github/actions/sdk-conformance@2b56669a969661d03dccab047530be37d4ee76a3
+        uses: honua-io/honua-server/.github/actions/sdk-conformance@3db5a41aba1e67a76e60e493b26b2095a81db730
         with:
           tier: ${{ inputs.tier || 'pr' }}
+          server-image: ${{ inputs.server-image }}
+
+      - name: Run the live tests
+        id: live-tests
+        env:
+          SDK_CONFORMANCE_ENVIRONMENT: ${{ steps.environment.outputs.environment-path }}
+          SDK_CONFORMANCE_REQUIRED: "true"
+        run: |
+          scripts/run-tests.sh tests/Honua.Sdk.SharedScenarios.Tests/Honua.Sdk.SharedScenarios.Tests.csproj \
+            --configuration Release --no-build --filter "Category=Live" --logger "console;verbosity=normal"
+
+  scenarios:
+    name: Shared SDK Scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      SDK_CONFORMANCE_RESULTS: ${{ github.workspace }}/artifacts/sdk-conformance/results.json
+    outputs:
+      result: ${{ steps.verification.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET + NuGet
+        uses: ./.github/actions/setup-dotnet-and-nuget
+        with:
+          dotnet-version: "11.0.100"
+          github-actor: ${{ github.actor }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the scenarios
+        env:
+          TIER: ${{ inputs.tier }}
+          PACKAGE_VERSION: ${{ inputs.package-version }}
+        run: scripts/build-shared-scenarios.sh "${PACKAGE_VERSION}"
+
+      - name: Start the conformance environment
+        id: environment
+        uses: honua-io/honua-server/.github/actions/sdk-conformance@3db5a41aba1e67a76e60e493b26b2095a81db730
+        with:
+          tier: ${{ inputs.tier || 'pr' }}
+          server-image: ${{ inputs.server-image }}
 
       - name: Run the scenarios
         env:
           SDK_CONFORMANCE_ENVIRONMENT: ${{ steps.environment.outputs.environment-path }}
         run: |
           dotnet test tests/Honua.Sdk.SharedScenarios.Tests/Honua.Sdk.SharedScenarios.Tests.csproj \
-            --configuration Release --no-build --logger "console;verbosity=detailed"
+            --configuration Release --no-build --filter "Category!=Live" --logger "console;verbosity=detailed"
 
       - name: Verify the results
+        id: verification
         if: ${{ always() }}
-        uses: honua-io/honua-server/.github/actions/sdk-conformance/verify@2b56669a969661d03dccab047530be37d4ee76a3
+        uses: honua-io/honua-server/.github/actions/sdk-conformance/verify@3db5a41aba1e67a76e60e493b26b2095a81db730
         with:
           sdk: dotnet
           tier: ${{ steps.environment.outputs.tier || inputs.tier || 'pr' }}

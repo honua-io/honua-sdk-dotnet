@@ -27,7 +27,8 @@ class SharedScenarioWorkflowTests(unittest.TestCase):
     ACTIONS = re.findall(r"uses: honua-io/honua-server/\.github/actions/(\S+)@(\S+)", WORKFLOW)
 
     def test_suite_and_checker_come_from_one_commit(self):
-        self.assertEqual(["sdk-conformance", "sdk-conformance/verify"], [action for action, _ in self.ACTIONS])
+        self.assertEqual(
+            ["sdk-conformance", "sdk-conformance", "sdk-conformance/verify"], [action for action, _ in self.ACTIONS])
         self.assertEqual(1, len({commit for _, commit in self.ACTIONS}))
         self.assertRegex(self.ACTIONS[0][1], r"^[0-9a-f]{40}$")
 
@@ -37,6 +38,16 @@ class SharedScenarioWorkflowTests(unittest.TestCase):
         self.assertIn("if: ${{ always() }}", verify)
         self.assertNotIn("continue-on-error", self.WORKFLOW)
         self.assertNotIn("paths", self.WORKFLOW.split("  pull_request:\n", 1)[1].split("\npermissions:", 1)[0])
+
+    def test_live_tests_fail_without_a_server_instead_of_being_skipped(self):
+        live = step(self.WORKFLOW, "Run the live tests")
+        self.assertIn('SDK_CONFORMANCE_REQUIRED: "true"', live)
+        self.assertIn('--filter "Category=Live"', live)
+        self.assertNotIn("continue-on-error", self.WORKFLOW)
+
+    def test_writes_need_no_switch(self):
+        for path in (*WORKFLOWS.glob("*.yml"), *(ROOT / "tests").rglob("*.cs"), *(ROOT / "docs").rglob("*.md")):
+            self.assertNotIn("PROTOCOL_DESTRUCTIVE", path.read_text(encoding="utf-8"), str(path))
 
     def test_no_scenario_is_named_in_product_code(self):
         for path in (ROOT / "src").rglob("*.cs"):
@@ -81,7 +92,6 @@ class SharedServerTests(unittest.TestCase):
     def test_protocol_step_runs_the_whole_category_and_requires_at_least_43_tests(self):
         protocols = step(self.CONFORMANCE, "Run protocol integration")
         self.assertIn('--filter "Category=ProtocolIntegration" \\', protocols)
-        self.assertIn('HONUA_PROTOCOL_DESTRUCTIVE: "true"', protocols)
         self.assertIn('--minimum "${MINIMUM_PROTOCOL_TESTS}"', protocols)
         minimum = re.search(r'MINIMUM_PROTOCOL_TESTS: "(\d+)"', self.CONFORMANCE)
         self.assertGreaterEqual(int(minimum.group(1)), 43)

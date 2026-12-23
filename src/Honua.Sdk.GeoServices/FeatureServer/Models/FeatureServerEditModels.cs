@@ -27,6 +27,9 @@ public sealed record FeatureServerEditRequest
 
     /// <summary>Whether to use global IDs for edits on layers that advertise support.</summary>
     public bool UseGlobalIds { get; init; }
+
+    /// <summary>A key that makes the server apply this request at most once, so it can be sent again safely.</summary>
+    public string? IdempotencyKey { get; init; }
 }
 
 /// <summary>
