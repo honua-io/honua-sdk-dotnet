@@ -239,7 +239,7 @@ public sealed class WfsTransactionTests
         });
 
         Assert.False(response.Succeeded);
-        Assert.Equal(["parcels.1", "parcels.2"], response.UpdateResults.Select(result => result.Id));
+        Assert.Equal(["1", "2"], response.UpdateResults.Select(result => result.Id));
         Assert.Equal([3L, 4L, 5L], response.DeleteResults.Select(result => result.ObjectId));
         Assert.All(response.UpdateResults.Concat(response.DeleteResults), result =>
         {
