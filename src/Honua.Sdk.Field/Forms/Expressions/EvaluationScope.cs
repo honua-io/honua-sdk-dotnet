@@ -1,14 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
-
 namespace Honua.Sdk.Field.Forms.Expressions;
 
 internal sealed class EvaluationScope
 {
     private const double NumericEqualityTolerance = 1e-9;
-    private static readonly string[] TimeFormats = ["H:mm", "H:mm:ss.FFFFFFF"];
 
     private readonly IReadOnlyDictionary<string, object?> _values;
     private readonly TimeProvider _clock;
@@ -69,7 +66,7 @@ internal sealed class EvaluationScope
             return ToBoolean(canonicalLeft) == ToBoolean(canonicalRight);
         }
 
-        if (CompareDatesOrTimes(canonicalLeft, canonicalRight) is { } order)
+        if (DateOrTimeOrder.Compare(canonicalLeft, canonicalRight, _timeZone) is { } order)
         {
             return order == 0;
         }
@@ -87,7 +84,7 @@ internal sealed class EvaluationScope
             return null;
         }
 
-        if (CompareDatesOrTimes(canonicalLeft, canonicalRight) is { } order)
+        if (DateOrTimeOrder.Compare(canonicalLeft, canonicalRight, _timeZone) is { } order)
         {
             return order;
         }
@@ -124,26 +121,4 @@ internal sealed class EvaluationScope
         moment = default;
         return FieldValue.Canonical(value) is string text && FieldMoment.TryParse(text, _timeZone, out moment);
     }
-
-    private int? CompareDatesOrTimes(object left, object right)
-    {
-        if (left is not string leftText || right is not string rightText)
-        {
-            return null;
-        }
-
-        if ((FieldMoment.IsIso(leftText) || FieldMoment.IsIso(rightText))
-            && FieldMoment.TryParse(leftText, _timeZone, out var leftMoment)
-            && FieldMoment.TryParse(rightText, _timeZone, out var rightMoment))
-        {
-            return leftMoment.UtcTicks.CompareTo(rightMoment.UtcTicks);
-        }
-
-        return TryParseTime(leftText, out var leftTime) && TryParseTime(rightText, out var rightTime)
-            ? leftTime.CompareTo(rightTime)
-            : null;
-    }
-
-    private static bool TryParseTime(string text, out TimeOnly time)
-        => TimeOnly.TryParseExact(text, TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
 }

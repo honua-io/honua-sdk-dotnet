@@ -91,6 +91,27 @@ internal static class ExportValue
         return result;
     }
 
+    // Replaced characters can make two names equal, so a replaced name is numbered until it is distinct.
+    public static Dictionary<string, string> XmlNames(IEnumerable<string> names, Action<string, string> warn)
+    {
+        var safeNames = names.Distinct(StringComparer.Ordinal)
+            .Select(name => (Name: name, Safe: XmlSafe(name, message => warn(name, message))))
+            .ToList();
+        var used = safeNames.Where(entry => entry.Name == entry.Safe).Select(entry => entry.Name).ToHashSet(StringComparer.Ordinal);
+        return safeNames.ToDictionary(entry => entry.Name, entry => entry.Name == entry.Safe ? entry.Name : NumberUntilUnused(entry.Safe, used), StringComparer.Ordinal);
+    }
+
+    private static string NumberUntilUnused(string requested, HashSet<string> used)
+    {
+        var name = requested;
+        for (var number = 2; !used.Add(name); number++)
+        {
+            name = string.Create(CultureInfo.InvariantCulture, $"{requested}_{number}");
+        }
+
+        return name;
+    }
+
     // Cuts on a whole character, so a multi-unit character is never split.
     public static string CutToFit(string value, int limit, Func<Rune, int> sizeOf)
     {

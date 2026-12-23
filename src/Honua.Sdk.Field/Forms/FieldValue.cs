@@ -32,7 +32,7 @@ internal static class FieldValue
         Uri uri => uri.OriginalString,
         byte[] bytes => Convert.ToBase64String(bytes),
         _ when IsObject(value) => ObjectText(value),
-        IEnumerable items => items.Cast<object?>().Select(Canonical).ToArray(),
+        IEnumerable items => items.Cast<object?>().Select(item => Canonical(RequireReadable(item))).ToArray(),
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString(),
     };
@@ -82,7 +82,7 @@ internal static class FieldValue
             case JsonNode node:
                 WriteElement(writer, ParseNode(node));
                 return;
-            case IDictionary members:
+            case not null when MembersOf(value) is { } members:
                 WriteObject(writer, members);
                 return;
             case not null when ToElement(value) is { } structured:
@@ -92,7 +92,7 @@ internal static class FieldValue
                 writer.WriteStartArray();
                 foreach (var item in items)
                 {
-                    WriteJson(writer, item);
+                    WriteJson(writer, RequireReadable(item));
                 }
 
                 writer.WriteEndArray();
@@ -115,8 +115,21 @@ internal static class FieldValue
     };
 
     private static bool IsObject(object value)
-        => value is IDictionary
-            or FieldAddressValue or FieldRecordLinkValue or FieldBarcodeValue or FieldGeoPoint;
+        => value is FieldAddressValue or FieldRecordLinkValue or FieldBarcodeValue or FieldGeoPoint
+            || MembersOf(value) is not null;
+
+    private static IEnumerable<KeyValuePair<string, object?>>? MembersOf(object value) => value switch
+    {
+        IDictionary members => members.Keys.Cast<object>().Select(key => KeyValuePair.Create(Text(key), members[key])),
+        IEnumerable<KeyValuePair<string, object?>> members => members,
+        IEnumerable<KeyValuePair<string, string?>> members => members.Select(member => KeyValuePair.Create(member.Key, (object?)member.Value)),
+        _ => null,
+    };
+
+    private static object? RequireReadable(object? item)
+        => item?.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)
+            ? throw new NotSupportedException($"An answer holds entries of type {type}, which cannot be read. Hold the answer in a Dictionary<string, object?>.")
+            : item;
 
     private static JsonElement ParseNode(JsonNode node)
     {
@@ -145,13 +158,13 @@ internal static class FieldValue
         return json == "{}" ? string.Empty : json;
     }
 
-    private static void WriteObject(Utf8JsonWriter writer, IDictionary members)
+    private static void WriteObject(Utf8JsonWriter writer, IEnumerable<KeyValuePair<string, object?>> members)
     {
         writer.WriteStartObject();
-        foreach (var key in members.Keys.Cast<object>().Where(key => !IsNull(members[key])))
+        foreach (var (name, value) in members.Where(member => !IsNull(member.Value)))
         {
-            writer.WritePropertyName(JsonNamingPolicy.CamelCase.ConvertName(Text(key)));
-            WriteJson(writer, members[key]);
+            writer.WritePropertyName(JsonNamingPolicy.CamelCase.ConvertName(name));
+            WriteJson(writer, value);
         }
 
         writer.WriteEndObject();
