@@ -143,32 +143,26 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
             return null;
         }
 
-        // Build attributes from the raw address JSON by re-parsing the address object
-        var attributes = new Dictionary<string, string?>();
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.TryGetProperty("address", out var addrElement) &&
-                addrElement.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var prop in addrElement.EnumerateObject())
-                {
-                    attributes[prop.Name] = prop.Value.ValueKind == JsonValueKind.Null
-                        ? null
-                        : prop.Value.ToString();
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // If we cannot parse additional attributes, continue with empty dictionary
-        }
-
         return new ReverseGeocodeResult(
             Address: result.Address.MatchAddr,
             Latitude: result.Location.Y,
             Longitude: result.Location.X,
-            Attributes: attributes);
+            Attributes: ReadAddressAttributes(body));
+    }
+
+    private static Dictionary<string, string?> ReadAddressAttributes(string body)
+    {
+        var attributes = new Dictionary<string, string?>();
+        using var document = JsonDocument.Parse(body);
+        if (document.RootElement.TryGetProperty("address", out var address))
+        {
+            foreach (var property in address.EnumerateObject())
+            {
+                attributes[property.Name] = property.Value.ValueKind == JsonValueKind.Null ? null : property.Value.ToString();
+            }
+        }
+
+        return attributes;
     }
 
     /// <inheritdoc />
