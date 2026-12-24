@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Features;
+
 namespace Honua.Sdk.GeoServices.VersionManagement;
 
 internal readonly record struct VersionSessionContext(
@@ -107,6 +109,9 @@ public sealed class VersionEditSession : IAsyncDisposable
 
     /// <summary>Branch generation moment captured when editing started.</summary>
     public long Moment { get; }
+
+    /// <summary>The session to set as <see cref="FeatureEditRequest.Session"/>, so that edits go to this branch version.</summary>
+    public FeatureEditSession FeatureEdits => new() { SessionId = VersionGuid, VersionName = VersionGuid };
 
     /// <summary>Whether this edit session has been stopped or disposed.</summary>
     public bool IsClosed => _lifecycle.IsClosed;

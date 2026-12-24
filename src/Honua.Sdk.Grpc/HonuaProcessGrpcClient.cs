@@ -201,9 +201,18 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
         using (call)
         {
             var stream = Call("ExecutePlanStream");
+            var hasOutcome = false;
             while (await HonuaGrpcStream.ReadNextAsync(call, stream, cancellationToken).ConfigureAwait(false) is { } current)
             {
+                hasOutcome |= current.EventCase is Proto.ExecutionEvent.EventOneofCase.Result or Proto.ExecutionEvent.EventOneofCase.Error;
                 yield return ToExecutionEvent(current);
+            }
+
+            if (!hasOutcome)
+            {
+                throw new HonuaGrpcException(
+                    StatusCode.Unavailable, "The event stream closed before a result or an error. The outcome of the process is unknown.")
+                    .AfterPossibleCommit();
             }
         }
     }
@@ -510,7 +519,7 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
                 JobId = jobId,
                 Error = ToError(error)
             },
-            _ => new HonuaProcessExecutionOutcome { JobId = jobId }
+            _ => throw NoOutcome(jobId).AfterPossibleCommit()
         };
 
     private static HonuaProcessExecutionOutcome ToExecutionOutcome(
@@ -530,8 +539,11 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
                 JobId = jobId,
                 Error = ToError(error)
             },
-            _ => new HonuaProcessExecutionOutcome { JobId = jobId }
+            _ => throw NoOutcome(jobId)
         };
+
+    private static HonuaGrpcException NoOutcome(string jobId)
+        => HonuaGrpcFailures.IncompleteResponse($"The server returned neither a result nor an error for job '{jobId}'.");
 
     private static HonuaProcessExecutionEvent ToExecutionEvent(Proto.ExecutionEvent evt)
         => evt.EventCase switch

@@ -68,13 +68,24 @@ public sealed class XlsFormConverterTests
     [InlineData("relevant")]
     [InlineData("constraint")]
     [InlineData("calculation")]
-    public void Import_RejectsExpressionsWhoseEvaluationTreeExceedsRuntimeDepth(string column)
+    public void Import_RejectsExpressionsNestedBeyondTheRuntimeDepth(string column)
     {
         var result = XlsFormConverter.Import(Workbook(Row(2,
             ("type", column == "calculation" ? "calculate" : "text"), ("name", "answer"),
-            (column, string.Join(" and ", Enumerable.Repeat("true", 70))))));
+            (column, new string('(', 70) + "true" + new string(')', 70)))));
         Assert.Null(result.Value);
         Assert.Contains(result.Diagnostics, d => d.RowNumber == 2 && d.Column == column && d.Message.Contains("deep", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Import_HidesAFollowUpOfAnUnansweredQuestion()
+    {
+        var form = XlsFormConverter.Import(Workbook(
+            Row(2, ("type", "text"), ("name", "crew")),
+            Row(3, ("type", "text"), ("name", "phone"), ("required", "yes"), ("relevant", "${crew} != ''")))).Value!;
+
+        Assert.Empty(FormValidator.Validate(form, FormRuleTestSupport.Record()).Errors);
+        Assert.Equal("phone", Assert.Single(FormValidator.Validate(form, FormRuleTestSupport.Record(("crew", "North"))).Errors).FieldId);
     }
 
     [Fact]

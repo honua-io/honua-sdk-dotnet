@@ -180,6 +180,7 @@ class StartTests(unittest.TestCase):
         self.assertEqual("Enabled", configuration["Licensing__Mode"])
         self.assertEqual("false", configuration["Geocoding__Providers__Nominatim__Enabled"])
         self.assertEqual("true", configuration["Capabilities__Experimental__realtime.feature-streams__Enabled"])
+        self.assertEqual("true", configuration["Capabilities__Experimental__versioning.branch__Enabled"])
         self.assertEqual("local", configuration["Routing__Provider"])
 
 

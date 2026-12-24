@@ -111,6 +111,7 @@ public sealed partial class HonuaOgcFeaturesClient
     private static void EnsureSupportedEditRequest(FeatureEditRequest request)
     {
         request.ThrowIfValidateOnly("OGC API Features edits");
+        request.ThrowIfSession("OGC API Features edits");
         if (request.ForceWrite)
         {
             throw new NotSupportedException("OGC API Features edits do not support ForceWrite.");

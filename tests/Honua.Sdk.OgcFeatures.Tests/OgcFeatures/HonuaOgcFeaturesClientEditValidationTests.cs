@@ -24,4 +24,18 @@ public sealed class HonuaOgcFeaturesClientEditValidationTests
 
         await Assert.ThrowsAsync<NotSupportedException>(() => client.ApplyEditsAsync(request));
     }
+
+    [Fact]
+    public async Task ApplyEditsAsync_EditSession_IsRefusedBeforeWrites()
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => throw new InvalidOperationException("Unexpected HTTP request."));
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { CollectionId = "buildings" },
+            RollbackOnFailure = false,
+            Session = new FeatureEditSession { SessionId = "s", VersionName = "sprint" },
+            DeleteObjectIds = [42],
+        }));
+    }
 }

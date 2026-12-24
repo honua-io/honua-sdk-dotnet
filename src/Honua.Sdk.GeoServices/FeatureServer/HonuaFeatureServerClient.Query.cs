@@ -56,12 +56,14 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
-        var parameters = BuildQueryParams(query with { Format = FeatureServerFormat.Json });
-        parameters.Add(("returnIdsOnly", "true"));
+        var idQuery = query with { ReturnIdsOnly = true, MaxPages = query.ResultRecordCount is null ? null : 1 };
+        var objectIds = new List<long>();
+        await foreach (var page in ReadPagesAsync(serviceId, layerId, idQuery, cancellationToken).ConfigureAwait(false))
+        {
+            objectIds.AddRange(page.ObjectIds ?? []);
+        }
 
-        var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
-        var response = DeserializeQueryResponse(body);
-        return response.ObjectIds ?? [];
+        return objectIds;
     }
 
     /// <summary>Queries the bounding extent of matching features for the specified FeatureServer layer.</summary>
@@ -184,7 +186,9 @@ public sealed partial class HonuaFeatureServerClient
             throw GeoServicesHttp.Json.Invalid(
                 $"The source re-served records already returned at resultOffset {query.ResultOffset ?? 0}; it ignores or repeats " +
                 "resultOffset, so offset paging cannot complete without duplicates. " +
-                "Use QueryAllFeaturesByObjectIdBatchesAsync for sources without reliable pagination.");
+                (query.ReturnIdsOnly is true
+                    ? "Narrow the Where clause so that all object IDs fit in one answer."
+                    : "Use QueryAllFeaturesByObjectIdBatchesAsync for sources without reliable pagination."));
         }
     }
 }

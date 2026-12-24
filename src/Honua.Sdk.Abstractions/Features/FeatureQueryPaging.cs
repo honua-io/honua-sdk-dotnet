@@ -63,6 +63,21 @@ internal static class FeatureQueryPaging
         return result;
     }
 
+    public static IEnumerable<FeatureQueryResult> SplitInto(this FeatureQueryResult page, int? pageSize)
+    {
+        if (pageSize is not { } size || page.Features.Count <= size)
+        {
+            return [page];
+        }
+
+        return page.Features.Chunk(size).Select((features, index) => page with
+        {
+            Features = features,
+            NumberReturned = features.Length,
+            HasMoreResults = page.HasMoreResults || (index + 1) * size < page.Features.Count,
+        });
+    }
+
     public static FeatureQueryResult TrimTo(this FeatureQueryResult page, int limit)
     {
         if (page.Features.Count <= limit && page.ObjectIds.Count <= limit)

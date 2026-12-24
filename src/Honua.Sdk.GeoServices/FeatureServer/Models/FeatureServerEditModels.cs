@@ -30,6 +30,9 @@ public sealed record FeatureServerEditRequest
 
     /// <summary>A key that makes the server apply this request at most once, so it can be sent again safely.</summary>
     public string? IdempotencyKey { get; init; }
+
+    /// <summary>The name or GUID of the branch version to edit; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
 }
 
 /// <summary>

@@ -52,7 +52,10 @@ public sealed partial class HonuaGrpcClient
         {
             var result = ToFeatureQueryResult(page);
             streamCrs = result.Crs ?? streamCrs;
-            yield return result with { Crs = streamCrs };
+            foreach (var part in (result with { Crs = streamCrs }).SplitInto(request.PageSize))
+            {
+                yield return part;
+            }
         }
     }
 
@@ -74,12 +77,12 @@ public sealed partial class HonuaGrpcClient
             var page = await QueryAsync(pageRequest, token).ConfigureAwait(false);
             if (page.ObjectIds.Any(id => !seenIds.Add(id)))
             {
-                throw HonuaGrpcFailures.IncompletePages("The server returned an object ID twice. The result is incomplete.");
+                throw HonuaGrpcFailures.IncompleteResponse("The server returned an object ID twice. The result is incomplete.");
             }
 
             return new(page, page.ObjectIds.Count, page.HasMoreResults ? NextPage : null)
             {
-                CreateIncompleteFailure = HonuaGrpcFailures.IncompletePages,
+                CreateIncompleteFailure = HonuaGrpcFailures.IncompleteResponse,
             };
 
             FeatureQueryRequest NextPage() => pageRequest with { Offset = checked((pageRequest.Offset ?? 0) + page.ObjectIds.Count) };
