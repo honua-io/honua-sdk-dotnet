@@ -23,5 +23,13 @@ public sealed record VectorPayloadReadOptions
     public string? CoordinateCrs { get; init; }
 
     /// <summary>Largest GeoParquet payload to read, 64 MiB by default. A higher limit also allows a decompressed page larger than 64 MiB.</summary>
-    public long MaxPayloadBytes { get; init; } = GeoParquetVectorPayloadReader.DefaultMaxPayloadBytes;
+    public long MaxPayloadBytes
+    {
+        get;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            field = value;
+        }
+    } = GeoParquetVectorPayloadReader.DefaultMaxPayloadBytes;
 }

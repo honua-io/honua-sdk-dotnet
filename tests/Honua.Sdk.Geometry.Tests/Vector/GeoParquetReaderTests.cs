@@ -180,6 +180,12 @@ public sealed class GeoParquetReaderTests
     public async Task GeoParquet_TimestampDeclaredByLogicalType_KeepsItsUnitAndZone(short unit, bool isUtc, long stored, string expected)
         => Assert.Equal(expected, (await ReadTimestampAsync(stored, writer => WriteTimestampLogicalType(writer, unit, isUtc))).GetString());
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void MaxPayloadBytes_ThatIsNotPositive_IsRefused(long limit)
+        => Assert.Throws<ArgumentOutOfRangeException>(() => new VectorPayloadReadOptions { MaxPayloadBytes = limit });
+
     [Fact]
     public async Task GeoParquet_TimestampAfterYear9999_NamesTheColumn()
     {
