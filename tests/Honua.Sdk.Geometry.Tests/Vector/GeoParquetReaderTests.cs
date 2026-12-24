@@ -208,7 +208,6 @@ public sealed class GeoParquetReaderTests
     [Theory]
     [InlineData("seen = '12:30:45'", 1)]
     [InlineData("seen > '09:00'", 1)]
-    [InlineData("seen < '01:30:45.12345678 PM'", 1)]
     [InlineData("seen BETWEEN '13:00' AND '14:00'", 0)]
     public async Task GeoParquet_TimeOfDay_IsComparedAsATime(string where, int rows)
     {
@@ -229,6 +228,21 @@ public sealed class GeoParquetReaderTests
             file, VectorPayloadFormat.GeoParquet, new VectorPayloadReadOptions { Query = new() { Where = "seen > '23:00'" } });
 
         Assert.Equal("23:59:59.999999999", Assert.Single(set.Features).Attributes["seen"].GetString());
+    }
+
+    [Theory]
+    [InlineData("24:00")]
+    [InlineData("2024-01-01T09:00:00")]
+    [InlineData("09:00 PM")]
+    public async Task GeoParquet_TimeOfDayComparedWithOtherText_IsRefused(string text)
+    {
+        using var file = SeenFile(physicalType: 1, Plain(1, 45_045_000), writer => writer.WriteFieldInt32(6, 7));
+        var options = new VectorPayloadReadOptions { Query = new() { Where = $"seen < '{text}'" } };
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(
+            () => VectorPayloadReaders.ReadAsync(file, VectorPayloadFormat.GeoParquet, options));
+
+        Assert.Contains(text, error.Message, StringComparison.Ordinal);
     }
 
     [Theory]

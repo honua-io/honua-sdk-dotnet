@@ -21,6 +21,7 @@ internal static partial class ColumnValue
 
     // A decimal keeps 28 decimal places, so a smaller number would lose digits.
     private const double SmallestExactDecimal = 1e-10;
+    private static readonly string[] TimeOfDayFormats = ["HH:mm", "HH:mm:ss", "HH:mm:ss.FFFFFFF"];
 
     public static object ReadNumber(string text)
     {
@@ -53,8 +54,10 @@ internal static partial class ColumnValue
     public static TimeOnly ReadTimeOfDay(object value) => value switch
     {
         TimeOnly time => time,
-        string text when TimeOnly.TryParse(DigitsTooSmallForATime().Replace(text, string.Empty), CultureInfo.InvariantCulture, out var time) => time,
-        _ => throw new ArgumentException($"The value '{value}' is not a time of day such as '12:30:45'."),
+        // TimeOnly reads "24:00" as the start of the day.
+        string text when !text.StartsWith("24", StringComparison.Ordinal) && TimeOnly.TryParseExact(
+            DigitsTooSmallForATime().Replace(text, string.Empty), TimeOfDayFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) => time,
+        _ => throw new ArgumentException($"The value '{value}' is not a time of day from '00:00' to '23:59:59.9999999'."),
     };
 
     // TimeOnly holds seven digits of a second, and would round more digits up to the next day.
