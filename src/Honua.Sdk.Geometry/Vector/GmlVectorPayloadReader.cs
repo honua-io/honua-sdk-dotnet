@@ -51,9 +51,10 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
 
         var root = document.Root ?? throw new XmlException("GML vector payload has no root element.");
         RequireBoundedNesting(root);
-        var features = GmlFeatureElements.Find(root)
-            .Select(element => ReadFeature(element, options?.GeometryFactory))
-            .ToList();
+        var elements = GmlFeatureElements.Find(root).ToList();
+        var textColumns = GmlFeatureElements.FindTextColumns(elements);
+        var features = elements
+            .ConvertAll(element => ReadFeature(element, options?.GeometryFactory, textColumns));
         var numberReturned = TryReadInt(root.Attribute("numberReturned")?.Value) ?? features.Count;
         if (features.Count == 0 && numberReturned > 0)
         {
@@ -95,7 +96,7 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
         => !string.IsNullOrWhiteSpace(root.Attribute("next")?.Value) ||
            (root.Attribute("previous") is null && endOfPage < numberMatched);
 
-    private static VectorPayloadFeature ReadFeature(XElement element, GeometryFactory? geometryFactory)
+    private static VectorPayloadFeature ReadFeature(XElement element, GeometryFactory? geometryFactory, IReadOnlySet<string> textColumns)
     {
         if (GmlGeometryElements.IsGeometry(element))
         {
@@ -111,7 +112,7 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
         return new VectorPayloadFeature
         {
             Id = GmlFeatureElements.ReadId(element),
-            Attributes = GmlFeatureElements.ReadAttributes(element, geometryElement),
+            Attributes = GmlFeatureElements.ReadAttributes(element, geometryElement, textColumns),
             Geometry = geometryElement is null ? null : GmlGeometryElements.Read(geometryElement, geometryFactory),
             NativeTypeName = element.Name.LocalName,
             Crs = geometryElement is null ? null : GmlGeometryElements.ReadSrsName(geometryElement)

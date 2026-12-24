@@ -456,6 +456,52 @@ public sealed class GmlVectorPayloadReaderTests
 
     private static string Segment(string positions) => $"<gml:LineStringSegment><gml:posList>{positions}</gml:posList></gml:LineStringSegment>";
 
+    [Fact]
+    public async Task ExtentOfTheFirstFeature_IsNotTheExtentOfTheCollection()
+    {
+        var result = await ReadAsync("""
+            <wfs:member><app:Park gml:id="1"><gml:boundedBy><gml:Envelope srsName="EPSG:3857">
+              <gml:lowerCorner>0 0</gml:lowerCorner><gml:upperCorner>1 1</gml:upperCorner>
+            </gml:Envelope></gml:boundedBy></app:Park></wfs:member>
+            <wfs:member><app:Park gml:id="2"/></wfs:member>
+            """);
+
+        Assert.Null(result.Extent);
+    }
+
+    [Fact]
+    public async Task ExtentAcrossTheAntimeridian_StaysNarrow()
+    {
+        var result = await ReadAsync($"""
+            <gml:boundedBy><gml:Envelope srsName="{LatitudeFirst}"><gml:lowerCorner>-20 177</gml:lowerCorner><gml:upperCorner>-16 -178</gml:upperCorner></gml:Envelope></gml:boundedBy>
+            <wfs:member><app:Park gml:id="1"/></wfs:member>
+            """);
+
+        Assert.Equal(new Envelope(177, 182, -20, -16), result.Extent);
+    }
+
+    [Fact]
+    public async Task ColumnThatHoldsTextInOneFeature_IsTextInAll()
+    {
+        var result = await ReadAsync(
+            """
+            <wfs:member><app:Park gml:id="1"><app:lot>12A</app:lot><app:area>5</app:area></app:Park></wfs:member>
+            <wfs:member><app:Park gml:id="2"><app:lot>123</app:lot><app:area/></app:Park></wfs:member>
+            <wfs:member><app:Park gml:id="3"><app:lot>007</app:lot><app:area>7.5</app:area></app:Park></wfs:member>
+            <wfs:member><app:Tree gml:id="4"><app:lot>9</app:lot></app:Tree></wfs:member>
+            """,
+            options: new VectorPayloadReadOptions { Query = new VectorPayloadQuery { Where = "lot = '123'" } });
+        var all = await ReadAsync("""
+            <wfs:member><app:Park gml:id="1"><app:lot>12A</app:lot><app:area>5</app:area></app:Park></wfs:member>
+            <wfs:member><app:Park gml:id="2"><app:lot>123</app:lot><app:area/></app:Park></wfs:member>
+            <wfs:member><app:Tree gml:id="3"><app:lot>9</app:lot></app:Tree></wfs:member>
+            """);
+
+        Assert.Equal("2", Assert.Single(result.Features).Id);
+        Assert.Equal(["\"12A\"", "\"123\"", "\"9\""], all.Features.Select(feature => feature.Attributes["lot"].GetRawText()));
+        Assert.Equal(JsonValueKind.Number, all.Features[0].Attributes["area"].ValueKind);
+    }
+
     private static async Task<VectorPayloadFeature> ReadShapeAsync(string geometryXml)
         => Assert.Single((await ReadAsync(
             $"<wfs:member><app:Park gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Park></wfs:member>")).Features);

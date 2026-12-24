@@ -11,6 +11,8 @@ using Apache.Arrow.Types;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
+using Honua.Sdk.OgcFeatures;
+using Honua.Sdk.OgcFeatures.Models;
 using Xunit;
 
 namespace Honua.Sdk.Arrow.Tests;
@@ -91,6 +93,49 @@ public sealed partial class FeatureServerArrowPagingTests
         Assert.Equal(8, rowCount);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(10, 0)]
+    [InlineData(10, 3)]
+    public async Task GetItemsArrowBatchesAsync_ReadsEveryPage(int rowCount, int offset)
+    {
+        using var layer = new ArrowLayer(rowCount, pageSize: 4);
+
+        Assert.Equal(Ids(offset, rowCount - offset), await ReadItemIdsAsync(layer, new OgcItemsParams { Offset = offset }));
+    }
+
+    [Fact]
+    public async Task GetItemsArrowBatchesAsync_MaxPages_StopsThere()
+    {
+        using var layer = new ArrowLayer(rowCount: 10, pageSize: 4);
+
+        Assert.Equal(Ids(0, 8), await ReadItemIdsAsync(layer, new OgcItemsParams { Offset = 0, MaxPages = 2 }));
+    }
+
+    [Fact]
+    public async Task GetItemsArrowBatchesAsync_SourceIgnoresTheOffset_Throws()
+    {
+        using var layer = new ArrowLayer(rowCount: 10, pageSize: 4) { IgnoresOffset = true };
+
+        await Assert.ThrowsAsync<HonuaHttpException>(() => ReadItemIdsAsync(layer, new OgcItemsParams { Offset = 0, MaxPages = 5 }));
+        Assert.Equal(2, layer.Offsets.Count);
+    }
+
+    private static async Task<List<long>> ReadItemIdsAsync(ArrowLayer layer, OgcItemsParams query)
+    {
+        using var http = new HttpClient(layer, disposeHandler: false) { BaseAddress = new Uri("https://example.test") };
+        var ids = new List<long>();
+        await foreach (var batch in new HonuaOgcFeaturesClient(http).GetItemsArrowBatchesAsync("parcels", query))
+        {
+            using (batch)
+            {
+                ids.AddRange(((Int64Array)batch.Column(0)).Values.ToArray());
+            }
+        }
+
+        return ids;
+    }
+
     private static IEnumerable<long> Ids(int first, int count) => Enumerable.Range(first, count).Select(id => (long)id);
 
     private static async Task<List<long>> ReadIdsAsync(ArrowLayer layer, FeatureServerQueryParams? query = null)
@@ -125,7 +170,7 @@ public sealed partial class FeatureServerArrowPagingTests
         {
             var query = request.RequestUri!.Query;
             var offset = Read(OffsetPattern(), query)
-                ?? throw new InvalidOperationException("A result larger than one page needs a resultOffset.");
+                ?? throw new InvalidOperationException("A result larger than one page needs an offset.");
             Offsets.Add(offset);
             var first = IgnoresOffset ? 0 : offset;
             var count = Math.Clamp(rowCount - first, 0, Math.Min(pageSize, Read(CountPattern(), query) ?? pageSize));
@@ -175,7 +220,7 @@ public sealed partial class FeatureServerArrowPagingTests
         private static int? Read(Regex pattern, string query)
             => pattern.Match(query) is { Success: true } match ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) : null;
 
-        [GeneratedRegex(@"resultOffset=(\d+)")]
+        [GeneratedRegex(@"(?:resultO|[?&]o)ffset=(\d+)")]
         private static partial Regex OffsetPattern();
 
         [GeneratedRegex(@"resultRecordCount=(\d+)")]

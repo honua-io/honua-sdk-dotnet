@@ -10,6 +10,7 @@ namespace Honua.Sdk.Geometry.Vector.Internal;
 internal static class FlatGeobufBinaryDecoder
 {
     private const int PackedRTreeNodeSizeBytes = 40;
+    private const int PartOffsetSizeBytes = 4;
     private static ReadOnlySpan<byte> MagicPrefix => [0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62];
 
     internal static void ValidateMagic(ReadOnlySpan<byte> magic)
@@ -79,7 +80,7 @@ internal static class FlatGeobufBinaryDecoder
         NtsGeometry? geometry = null;
         if (table.TryReadTable(0, out var geomTable))
         {
-            geometry = DecodeGeometry(geomTable, header.GeometryType, new PartContext(factory));
+            geometry = DecodeGeometry(geomTable, header.GeometryType, new PartContext(factory, new PartBudget(buffer.Length / PartOffsetSizeBytes)));
         }
 
         var propertiesBytes = table.ReadByteVector(1);
@@ -255,7 +256,7 @@ internal static class FlatGeobufBinaryDecoder
 
     private static MultiPolygon BuildMultiPolygon(FlatBufferTableReader geomTable, GeometryFactory factory)
     {
-        if (!geomTable.TryGetTableVector(7, out var dataPos, out var count))
+        if (!TryGetParts(geomTable, out var dataPos, out var count))
         {
             return factory.CreateMultiPolygon();
         }
@@ -276,16 +277,25 @@ internal static class FlatGeobufBinaryDecoder
         return context.Factory.CreatePolygon(rings.FirstOrDefault(), [.. rings.Skip(1)]);
     }
 
+    private static bool TryGetParts(FlatBufferTableReader geomTable, out int dataPos, out int count)
+    {
+        var hasParts = geomTable.TryGetTableVector(7, out dataPos, out count);
+        return hasParts || geomTable.ReadDoubleVector(1).Length == 0
+            ? hasParts
+            : throw new InvalidDataException("A FlatGeobuf geometry of several parts holds positions but no parts.");
+    }
+
     private static List<T> DecodeParts<T>(FlatBufferTableReader geomTable, PartContext context)
         where T : NtsGeometry
     {
         var parts = new List<T>();
-        if (!geomTable.TryGetTableVector(7, out var dataPos, out var count))
+        if (!TryGetParts(geomTable, out var dataPos, out var count))
         {
             return parts;
         }
 
         var inner = context.Nest();
+        context.Budget.Take(count);
         for (var i = 0; i < count; i++)
         {
             var part = DecodeGeometry(geomTable.ReadTableVectorElement(dataPos, i), FlatGeobufGeometryType.Unknown, inner);
@@ -340,12 +350,27 @@ internal static class FlatGeobufBinaryDecoder
     }
 
     // The parts are decoded recursively, and a stack overflow cannot be caught.
-    private readonly record struct PartContext(GeometryFactory Factory, int Depth = 0)
+    private readonly record struct PartContext(GeometryFactory Factory, PartBudget Budget, int Depth = 0)
     {
         private const int DeepestNesting = 64;
 
         public PartContext Nest() => Depth < DeepestNesting
             ? this with { Depth = Depth + 1 }
             : throw new NotSupportedException($"The FlatGeobuf geometry nests parts deeper than {DeepestNesting} levels.");
+    }
+
+    // Each part takes an offset in the message. A message that yields more parts reads the same ones again.
+    private sealed class PartBudget(int partsLeft)
+    {
+        private int _partsLeft = partsLeft;
+
+        public void Take(int count)
+        {
+            _partsLeft -= count;
+            if (_partsLeft < 0)
+            {
+                throw new InvalidDataException("The FlatGeobuf geometry refers to the same parts more than once.");
+            }
+        }
     }
 }

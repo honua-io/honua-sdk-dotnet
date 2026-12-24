@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Geometry;
+
 namespace Honua.Sdk.Coverages.Wcs.Models;
 
 /// <summary>Optional parameters for a WCS 2.0 <c>GetCapabilities</c> request.</summary>
@@ -116,14 +118,23 @@ public sealed record WcsCoverageDescription
     public IReadOnlyList<WcsRangeField> RangeFields { get; init; } = [];
 
     /// <summary>Derived raster width in cells from <see cref="GridLow"/> and <see cref="GridHigh"/>.</summary>
-    public int? Width => GridLow.Count >= 1 && GridHigh.Count >= 1
-        ? GridHigh[0] - GridLow[0] + 1
-        : null;
+    public int? Width => CountCells(ColumnAxis);
 
     /// <summary>Derived raster height in cells from <see cref="GridLow"/> and <see cref="GridHigh"/>.</summary>
-    public int? Height => GridLow.Count >= 2 && GridHigh.Count >= 2
-        ? GridHigh[1] - GridLow[1] + 1
-        : null;
+    public int? Height => CountCells(1 - ColumnAxis);
+
+    /// <summary>Index of the grid axis that runs along longitude or easting. A grid may name its rows first.</summary>
+    internal int ColumnAxis
+    {
+        get
+        {
+            var x = CrsName.TryParse(BoundedBy?.Crs, out var crs) && crs.IsNorthFirst ? 1 : 0;
+            return OffsetVectors is [{ Count: >= 2 } first, { Count: >= 2 } second, ..] && Math.Abs(first[x]) < Math.Abs(second[x]) ? 1 : 0;
+        }
+    }
+
+    private int? CountCells(int axis)
+        => axis < GridLow.Count && axis < GridHigh.Count ? GridHigh[axis] - GridLow[axis] + 1 : null;
 }
 
 /// <summary>Range band descriptor from <c>swe:DataRecord/swe:field</c>.</summary>

@@ -60,14 +60,18 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
         var isSelected = VectorPayloadSelection.Filter(query, ColumnsOf(header));
         var rowsToSkip = query.Offset;
         var rowsToReturn = query.Limit ?? int.MaxValue;
+        var rowsRead = 0UL;
         while (rowsToReturn > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var featureBytes = await ReadSizePrefixedMessageAsync(stream, DefaultMaxMessageBytes, cancellationToken).ConfigureAwait(false);
             if (featureBytes is null)
             {
+                RequireEveryFeature(header, rowsRead);
                 yield break;
             }
+
+            rowsRead++;
 
             var feature = FlatGeobufBinaryDecoder.DecodeFeature(featureBytes, header, factory);
             if (!isSelected(feature) || rowsToSkip-- > 0)
@@ -109,6 +113,7 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
             features.Add(FlatGeobufBinaryDecoder.DecodeFeature(featureBytes, header, factory));
         }
 
+        RequireEveryFeature(header, (ulong)features.Count);
         return new VectorPayloadFeatureSet
         {
             Format = VectorPayloadFormat.FlatGeobuf,
@@ -120,6 +125,15 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
             Extent = header.Envelope,
             Crs = header.Crs,
         }.ApplyQuery(options?.Query, ColumnsOf(header));
+    }
+
+    // A count of zero means that the writer did not know it.
+    private static void RequireEveryFeature(FlatGeobufHeaderMetadata header, ulong featuresRead)
+    {
+        if (featuresRead < header.FeaturesCount)
+        {
+            throw new InvalidDataException($"The FlatGeobuf file ends after {featuresRead} of {header.FeaturesCount} features.");
+        }
     }
 
     private static FileColumns ColumnsOf(FlatGeobufHeaderMetadata header) => new(header.Columns.Select(

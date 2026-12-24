@@ -53,17 +53,22 @@ internal static class GmlFeatureElements
             .SelectMany(property => property.DescendantsAndSelf())
             .FirstOrDefault(GmlGeometryElements.IsGeometry);
 
-    public static Dictionary<string, JsonElement> ReadAttributes(XElement feature, XElement? geometryElement)
+    public static Dictionary<string, JsonElement> ReadAttributes(
+        XElement feature, XElement? geometryElement, IReadOnlySet<string> textColumns)
     {
         var attributes = XmlPropertyValues.ReadAll(feature.Elements()
-            .Where(property => IsApplicationProperty(property) && !property.DescendantsAndSelf().Contains(geometryElement)));
-        foreach (var (name, value) in XmlPropertyValues.ReadAll(feature.Elements().Where(IsStandardText)))
+            .Where(property => IsApplicationProperty(property) && !property.DescendantsAndSelf().Contains(geometryElement)), textColumns);
+        foreach (var (name, value) in XmlPropertyValues.ReadAll(feature.Elements().Where(IsStandardText), textColumns))
         {
             attributes.TryAdd(name, value);
         }
 
         return attributes;
     }
+
+    public static IReadOnlySet<string> FindTextColumns(IEnumerable<XElement> features)
+        => XmlPropertyValues.FindTextNames(
+            features.Elements().Where(static property => IsApplicationProperty(property) || IsStandardText(property)));
 
     private static bool IsApplicationProperty(XElement element)
         => GmlGeometryElements.IsGeometry(element) || !IsFramework(element);

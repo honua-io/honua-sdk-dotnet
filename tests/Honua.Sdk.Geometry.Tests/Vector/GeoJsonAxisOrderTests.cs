@@ -36,6 +36,13 @@ public sealed class GeoJsonAxisOrderTests
         Assert.Equal(new Envelope(-158, -157, 21, 22), result.Extent);
     }
 
+    [Theory]
+    [InlineData("[177, -20, -178, -16]", null)]
+    [InlineData("[177, -20, 0, -178, -16, 100]", null)]
+    [InlineData("[-20, 177, -16, -178]", "http://www.opengis.net/def/crs/EPSG/0/4326")]
+    public async Task BboxAcrossTheAntimeridian_StaysNarrow(string bbox, string? crs)
+        => Assert.Equal(new Envelope(177, 182, -20, -16), (await ReadAsync(bbox, "[178, -18]", crs)).Extent);
+
     private static async Task<VectorPayloadFeatureSet> ReadAsync(string bbox, string coordinates, string? crs)
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes($$"""

@@ -13,10 +13,31 @@ internal static partial class XmlPropertyValues
 {
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
 
-    public static Dictionary<string, JsonElement> ReadAll(IEnumerable<XElement> properties)
+    private enum ValueKind
+    {
+        Text,
+        Number,
+        Boolean,
+    }
+
+    public static Dictionary<string, JsonElement> ReadAll(IEnumerable<XElement> properties, IReadOnlySet<string> textNames)
         => properties
             .GroupBy(ReadName, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => ToJsonElement(ToNode(group)), StringComparer.Ordinal);
+            .ToDictionary(
+                group => group.Key,
+                group => ToJsonElement(ToNode(group, textNames.Contains(group.Key) ? ToText : ToTypedValue)),
+                StringComparer.Ordinal);
+
+    // XML does not state a type, so a property that holds "12A" in one record and "123" in another is text in both.
+    public static IReadOnlySet<string> FindTextNames(IEnumerable<XElement> propertiesOfEveryRecord)
+        => propertiesOfEveryRecord
+            .Where(static property => !property.HasElements && !string.IsNullOrWhiteSpace(property.Value))
+            .Select(static property => (Name: ReadName(property), Kind: KindOf(property.Value)))
+            .Distinct()
+            .GroupBy(static column => column.Name, StringComparer.Ordinal)
+            .Where(static kinds => kinds.Count() > 1)
+            .Select(static kinds => kinds.Key)
+            .ToHashSet(StringComparer.Ordinal);
 
     // OGC API Features responses name generic properties in an attribute: <property name="zip">.
     private static string ReadName(XElement property)
@@ -24,13 +45,13 @@ internal static partial class XmlPropertyValues
             ? name
             : property.Name.LocalName;
 
-    private static JsonNode? ToNode(IEnumerable<XElement> sameName)
+    private static JsonNode? ToNode(IEnumerable<XElement> sameName, Func<string, JsonNode?> readText)
     {
-        var values = sameName.Select(ToNode).ToArray();
+        var values = sameName.Select(property => ToNode(property, readText)).ToArray();
         return values.Length == 1 ? values[0] : new JsonArray(values);
     }
 
-    private static JsonNode? ToNode(XElement property)
+    private static JsonNode? ToNode(XElement property, Func<string, JsonNode?> readText)
     {
         if (property.Attribute(Xsi + "nil")?.Value.Trim() is "true" or "1")
         {
@@ -40,20 +61,24 @@ internal static partial class XmlPropertyValues
         return property.HasElements
             ? new JsonObject(property.Elements()
                 .GroupBy(ReadName, StringComparer.Ordinal)
-                .Select(group => KeyValuePair.Create(group.Key, ToNode(group))))
-            : ToTextNode(property.Value);
+                .Select(group => KeyValuePair.Create(group.Key, ToNode(group, ToTypedValue))))
+            : readText(property.Value);
     }
+
+    private static JsonValue? ToText(string text) => JsonValue.Create(text);
+
+    private static JsonNode? ToTypedValue(string text) => KindOf(text) switch
+    {
+        ValueKind.Boolean => JsonValue.Create(bool.Parse(text)),
+        ValueKind.Number => JsonNode.Parse(text),
+        _ => ToText(text),
+    };
 
     // Codes such as 01234 are not JSON numbers and stay text.
-    private static JsonNode? ToTextNode(string text)
-    {
-        if (bool.TryParse(text, out var boolean))
-        {
-            return JsonValue.Create(boolean);
-        }
-
-        return JsonNumberPattern().IsMatch(text) ? JsonNode.Parse(text) : JsonValue.Create(text);
-    }
+    private static ValueKind KindOf(string text)
+        => bool.TryParse(text, out _) ? ValueKind.Boolean
+            : JsonNumberPattern().IsMatch(text) ? ValueKind.Number
+            : ValueKind.Text;
 
     private static JsonElement ToJsonElement(JsonNode? node)
     {
