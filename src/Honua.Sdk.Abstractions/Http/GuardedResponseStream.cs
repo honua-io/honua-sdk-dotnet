@@ -76,7 +76,7 @@ internal sealed class GuardedResponseStream(Stream inner, RequestLimits limits) 
         base.Dispose(disposing);
     }
 
-    private Exception Translate(Exception exception, CancellationTokenSource wait, CancellationToken callerToken) =>
+    private Exception Translate(Exception exception, RequestWait wait, CancellationToken callerToken) =>
         wait.IsCancellationRequested && !callerToken.IsCancellationRequested
             ? limits.Expired(exception)
             : limits.Translate(exception, callerToken);
