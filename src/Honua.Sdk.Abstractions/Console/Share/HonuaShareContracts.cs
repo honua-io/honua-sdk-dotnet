@@ -169,7 +169,7 @@ public sealed record HonuaPublicLink
     [JsonPropertyName("createdById")]
     public string? CreatedById { get; init; }
 
-    /// <summary>Whether the link no longer works, because it expired or was revoked.</summary>
+    /// <summary>Whether the link has expired or was revoked.</summary>
     [JsonPropertyName("isExpired")]
     public bool IsExpired { get; init; }
 }
@@ -229,7 +229,7 @@ public sealed record HonuaEmbedToken
     [JsonPropertyName("createdById")]
     public string? CreatedById { get; init; }
 
-    /// <summary>Whether the token no longer works, because it expired or was revoked.</summary>
+    /// <summary>Whether the token has expired or was revoked.</summary>
     [JsonPropertyName("isExpired")]
     public bool IsExpired { get; init; }
 }

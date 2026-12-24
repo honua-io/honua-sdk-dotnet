@@ -15,7 +15,7 @@ public sealed class HonuaStringEnumConverter<TEnum> : JsonConverter<TEnum>
     private readonly JsonConverter<TEnum> _names =
         (JsonConverter<TEnum>)new JsonStringEnumConverter<TEnum>().CreateConverter(typeof(TEnum), new JsonSerializerOptions());
 
-    /// <inheritdoc />
+    /// <summary>Reads a name or a number.</summary>
     public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.Number))
@@ -34,7 +34,7 @@ public sealed class HonuaStringEnumConverter<TEnum> : JsonConverter<TEnum>
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Writes the name.</summary>
     public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
         _names.Write(writer, value, options);
 }

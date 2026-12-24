@@ -65,7 +65,7 @@ public sealed class HonuaConsoleShareClient : IHonuaConsoleShareClient
         return list.Links;
     }
 
-    /// <inheritdoc />
+    /// <summary>Creates a public link, whose token is only in this reply.</summary>
     public async Task<HonuaPublicLink> CreatePublicLinkAsync(string itemId, HonuaPublicLinkRequest? request = null, CancellationToken cancellationToken = default)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, SharePath(itemId, "/link"))

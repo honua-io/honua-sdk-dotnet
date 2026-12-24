@@ -46,10 +46,7 @@ public enum HonuaConsoleContentKind
     Dataset,
 }
 
-/// <summary>
-/// Who can reach Console content.
-/// Mirrors the server <c>consoleShareAccessTier</c> contract.
-/// </summary>
+/// <summary>Who can reach Console content.</summary>
 [JsonConverter(typeof(HonuaStringEnumConverter<HonuaConsoleShareAccessTier>))]
 public enum HonuaConsoleShareAccessTier
 {
