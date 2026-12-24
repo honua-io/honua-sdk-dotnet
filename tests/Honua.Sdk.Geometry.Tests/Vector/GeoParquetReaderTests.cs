@@ -320,6 +320,11 @@ public sealed class GeoParquetReaderTests
         Assert.Contains("'seen'", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public Task GeoParquet_FixedLengthDecimalWithoutALength_IsRefused()
+        => Assert.ThrowsAsync<InvalidDataException>(
+            () => ReadSeenAsync(physicalType: 7, Plain(1, 5), writer => DeclareDecimal(writer, scale: 2)));
+
     private static void DeclareDecimal(MiniThriftCompactWriter writer, int scale)
     {
         const int decimalConvertedType = 5;

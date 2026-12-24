@@ -175,7 +175,8 @@ internal static class ParquetPageDecoder
         return (input.Header.Encoding, width) switch
         {
             (ParquetThriftFooterParser.EncodingDeltaBinaryPacked, > 0)
-                when input.Context.Chunk.PhysicalType is ParquetThriftFooterParser.TypeInt32 or ParquetThriftFooterParser.TypeInt64 => ParquetPlainValues.FromDeltaIntegers(data, count, width),
+                when input.Context.Chunk.PhysicalType is ParquetThriftFooterParser.TypeInt32 or ParquetThriftFooterParser.TypeInt64 =>
+                ParquetPlainValues.FromDeltaIntegers(data, count, width),
             (ParquetThriftFooterParser.EncodingByteStreamSplit, > 0) => ParquetPlainValues.FromByteStreamSplit(data, count, width),
             (ParquetThriftFooterParser.EncodingDeltaLengthByteArray, 0) =>
                 ParquetPlainValues.FromDeltaLengthByteArrays(data, count, maxBytes),
@@ -234,6 +235,8 @@ internal static class ParquetPageDecoder
         {
             _ when scale < 0 => throw new NotSupportedException(
                 $"The decimals of column '{ctx.Chunk.ColumnName}' have the negative scale {scale}, which is not supported."),
+            ParquetThriftFooterParser.TypeFixedLengthByteArray when ctx.FixedLength <= 0 => throw new InvalidDataException(
+                $"The decimals of column '{ctx.Chunk.ColumnName}' have a fixed length that the file does not give."),
             ParquetThriftFooterParser.TypeInt32 =>
                 ReadFixedWidth(data, count, 4, s => new ParquetDecimal(BinaryPrimitives.ReadInt32LittleEndian(s), scale)),
             ParquetThriftFooterParser.TypeInt64 =>

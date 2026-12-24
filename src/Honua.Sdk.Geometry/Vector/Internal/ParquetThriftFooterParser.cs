@@ -127,56 +127,62 @@ internal static partial class ParquetThriftFooterParser
         var groups = new ParquetSchemaGroups();
         for (var i = 0; i < count; i++)
         {
-            var childCount = 0;
-            int? physicalType = null;
-            int? repetitionType = null;
-            string? name = null;
-            int? convertedType = null;
-            string? logicalType = null;
-            ParquetDecimalType? logicalDecimal = null;
-            var fixedLength = 0;
-            var scale = 0;
-            var precision = 0;
-            short last = 0;
-            while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
-            {
-                switch (fid)
-                {
-                    case 1: physicalType = reader.ReadInt32(); break;
-                    case 2: fixedLength = reader.ReadInt32(); break;
-                    case 3: repetitionType = reader.ReadInt32(); break;
-                    case 4: name = reader.ReadString(); break;
-                    case 5: childCount = reader.ReadInt32(); break;
-                    case 6: convertedType = reader.ReadInt32(); break;
-                    case 7: scale = reader.ReadInt32(); break;
-                    case 8: precision = reader.ReadInt32(); break;
-                    case 10: (logicalType, logicalDecimal) = ReadLogicalType(ref reader); break;
-                    default: reader.SkipValue(ft); break;
-                }
-            }
-
+            var element = ReadSchemaElement(ref reader);
             if (i == 0)
             {
-                groups.EnterRoot(childCount);
+                groups.EnterRoot(element.ChildCount);
                 continue;
             }
 
-            var path = groups.Enter(name ?? string.Empty, repetitionType, childCount);
-            if (physicalType.HasValue && !string.IsNullOrWhiteSpace(name))
+            var path = groups.Enter(element.Name ?? string.Empty, element.RepetitionType, element.ChildCount);
+            if (element.PhysicalType is { } physicalType && !string.IsNullOrWhiteSpace(element.Name))
             {
-                var typeName = logicalType ?? MapConvertedTypeName(convertedType);
                 columns.Add(new ParquetSchemaColumn
                 {
                     Name = path.Name,
-                    PhysicalType = MapPhysicalTypeName(physicalType.Value),
-                    ConvertedType = typeName,
-                    IsOptional = repetitionType == 1,
+                    PhysicalType = MapPhysicalTypeName(physicalType),
+                    ConvertedType = element.TypeName,
+                    IsOptional = element.RepetitionType == 1,
                     Path = path,
-                    FixedLength = fixedLength,
-                    Decimal = typeName == DecimalTypeName ? logicalDecimal ?? new ParquetDecimalType(precision, scale) : null,
+                    FixedLength = element.FixedLength,
+                    Decimal = element.Decimal,
                 });
             }
         }
+    }
+
+    private static SchemaElement ReadSchemaElement(ref ThriftCompactReader reader)
+    {
+        var element = default(SchemaElement);
+        int? convertedType = null;
+        string? logicalType = null;
+        ParquetDecimalType? logicalDecimal = null;
+        var scale = 0;
+        var precision = 0;
+        short last = 0;
+        while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
+        {
+            switch (fid)
+            {
+                case 1: element = element with { PhysicalType = reader.ReadInt32() }; break;
+                case 2: element = element with { FixedLength = reader.ReadInt32() }; break;
+                case 3: element = element with { RepetitionType = reader.ReadInt32() }; break;
+                case 4: element = element with { Name = reader.ReadString() }; break;
+                case 5: element = element with { ChildCount = reader.ReadInt32() }; break;
+                case 6: convertedType = reader.ReadInt32(); break;
+                case 7: scale = reader.ReadInt32(); break;
+                case 8: precision = reader.ReadInt32(); break;
+                case 10: (logicalType, logicalDecimal) = ReadLogicalType(ref reader); break;
+                default: reader.SkipValue(ft); break;
+            }
+        }
+
+        var typeName = logicalType ?? MapConvertedTypeName(convertedType);
+        return element with
+        {
+            TypeName = typeName,
+            Decimal = typeName == DecimalTypeName ? logicalDecimal ?? new ParquetDecimalType(precision, scale) : null,
+        };
     }
 
     private static (string? TypeName, ParquetDecimalType? Decimal) ReadLogicalType(ref ThriftCompactReader reader)
@@ -426,4 +432,13 @@ internal static partial class ParquetThriftFooterParser
             }
         }
     }
+
+    private readonly record struct SchemaElement(
+        string? Name,
+        int? PhysicalType,
+        int FixedLength,
+        int? RepetitionType,
+        int ChildCount,
+        string? TypeName,
+        ParquetDecimalType? Decimal);
 }

@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm AS zarr
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS zarr
 COPY zarr-requirements.txt /zarr-requirements.txt
 RUN pip install --no-cache-dir --only-binary :all: --require-hashes --target /zarr -r /zarr-requirements.txt
 

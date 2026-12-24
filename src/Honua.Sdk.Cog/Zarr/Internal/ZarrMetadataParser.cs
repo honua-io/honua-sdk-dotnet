@@ -19,7 +19,7 @@ internal static class ZarrMetadataParser
             && transformers.ValueKind == JsonValueKind.Array
             && transformers.GetArrayLength() > 0)
         {
-            throw new NotSupportedException($"The Zarr storage transformer '{ReadCodecName(transformers[0], "name")}' is not supported.");
+            throw new NotSupportedException($"The Zarr storage transformer '{ReadExtensionName(transformers[0], "name")}' is not supported.");
         }
 
         var nodeTypeRaw = ReadString(root, "node_type") ?? "array";
@@ -115,13 +115,13 @@ internal static class ZarrMetadataParser
 
     private static (string Separator, string Prefix) ParseV3ChunkKeyEncoding(JsonElement root)
     {
-        if (!root.TryGetProperty("chunk_key_encoding", out var encoding) || encoding.ValueKind != JsonValueKind.Object)
+        if (!root.TryGetProperty("chunk_key_encoding", out var encoding))
         {
             return ("/", "c");
         }
 
-        var name = ReadString(encoding, "name") ?? "default";
-        var configSeparator = encoding.TryGetProperty("configuration", out var cfg) && cfg.ValueKind == JsonValueKind.Object
+        var name = ReadExtensionName(encoding, "name");
+        var configSeparator = encoding.ValueKind == JsonValueKind.Object && encoding.TryGetProperty("configuration", out var cfg) && cfg.ValueKind == JsonValueKind.Object
             ? ReadString(cfg, "separator")
             : null;
 
@@ -143,21 +143,22 @@ internal static class ZarrMetadataParser
         }
 
         string[] names = codecs.ValueKind == JsonValueKind.Array
-            ? [.. codecs.EnumerateArray().Select(static codec => ReadCodecName(codec, "name"))]
+            ? [.. codecs.EnumerateArray().Select(static codec => ReadExtensionName(codec, "name"))]
             : throw new InvalidDataException("Zarr v3 'codecs' must be a JSON array.");
         return (names, names.LastOrDefault(static name => name is not ("bytes" or "transpose" or "crc32c")));
     }
 
-    private static string ReadCodecName(JsonElement codec, string property)
+    // An extension without a configuration may be written as its name alone.
+    private static string ReadExtensionName(JsonElement extension, string property)
     {
-        var name = codec.ValueKind switch
+        var name = extension.ValueKind switch
         {
-            JsonValueKind.String => codec.GetString(),
-            JsonValueKind.Object => ReadString(codec, property),
+            JsonValueKind.String => extension.GetString(),
+            JsonValueKind.Object => ReadString(extension, property),
             _ => null,
         };
         return string.IsNullOrWhiteSpace(name)
-            ? throw new InvalidDataException($"The Zarr metadata lists a codec without a '{property}'.")
+            ? throw new InvalidDataException($"The Zarr metadata has a codec or a chunk key encoding without a '{property}'.")
             : name;
     }
 
@@ -178,7 +179,7 @@ internal static class ZarrMetadataParser
 
     private static string? ReadV2Compressor(JsonElement root)
         => root.TryGetProperty("compressor", out var compressor) && compressor.ValueKind != JsonValueKind.Null
-            ? ReadCodecName(compressor, "id")
+            ? ReadExtensionName(compressor, "id")
             : null;
 
     private static string[] ReadV2Filters(JsonElement root)
@@ -189,7 +190,7 @@ internal static class ZarrMetadataParser
         }
 
         return filters.ValueKind == JsonValueKind.Array
-            ? [.. filters.EnumerateArray().Select(static filter => ReadCodecName(filter, "id"))]
+            ? [.. filters.EnumerateArray().Select(static filter => ReadExtensionName(filter, "id"))]
             : throw new InvalidDataException("Zarr v2 'filters' must be a JSON array or null.");
     }
 

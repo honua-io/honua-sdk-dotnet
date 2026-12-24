@@ -111,7 +111,9 @@ that the metadata declares (`metadata.DataType`, `metadata.Order`). Zarr v3 elem
 needs anything else, such as `blosc`, a v2 filter, a changed axis order, big-endian v3 data or sharding, throws
 `HonuaCogException` with the error code `ZARR_CODEC_UNSUPPORTED` and the name of the codec. `zstd` is refused in a
 browser. A chunk that decodes to a size other than its shape and data type need throws the error code
-`ZARR_DATA_INVALID`. Set `ZarrChunkRequest.Decompress = false` to get the stored bytes of any chunk and decode them yourself.
+`ZARR_DATA_INVALID`, and so does an array with a storage transformer or an unknown chunk key encoding. The size is
+not checked when the client does not know the data type. Set `ZarrChunkRequest.Decompress = false` to get the stored
+bytes of a chunk and decode them yourself.
 
 ## FlatGeobuf (`FlatGeobufVectorPayloadReader`)
 
@@ -168,7 +170,8 @@ returned as `12:30:45.25`, and `Where` compares them with 24-hour text such as `
 to 100 nanoseconds.
 
 Decimal columns are returned as JSON numbers with every digit of the file. `JsonElement.GetDecimal` rounds a
-number with more than 28 digits, and `GetRawText` does not.
+number with more digits than `decimal` holds and throws when the number is out of its range. `GetRawText` returns
+the digits as they are.
 
 A file without a `crs` entry holds longitude and latitude, and its geometries have the SRID 4326. When the file says
 that its CRS is undefined, or defines one without an authority code, the geometries have the SRID 0. `Crs` of the
@@ -209,9 +212,9 @@ var largeParks = await VectorPayloadReaders.ReadAsync(
 
 `Where` takes the comparisons, `IN`, `BETWEEN`, `LIKE`, `IS NULL`, `AND`, `OR` and `NOT` of SQL, on
 columns and literal values. Large integers and decimals are compared exactly. The exception is a GeoParquet
-decimal column declared with more than 28 digits: a query on it throws `NotSupportedException`. GeoParquet and FlatGeobuf declare which columns hold times, and those are compared as
-times, to 100 nanoseconds. GeoServices JSON holds times as milliseconds since 1970, which compare as numbers and
-cannot be used as `TimeField`. Other formats hold times as text. A time without a zone counts as UTC. A nested
+decimal column declared with more than 28 digits: a query on it throws `NotSupportedException`. GeoParquet and
+FlatGeobuf declare which columns hold times, and those are compared as times, to 100 nanoseconds. GeoServices JSON
+holds times as milliseconds since 1970, which compare as numbers and cannot be used as `TimeField`. Other formats hold times as text. A time without a zone counts as UTC. A nested
 GeoParquet column has the name of its group in front, as in `bbox.xmin`. A condition that cannot be
 applied, such as one that names an unknown column or calls a function, throws `ArgumentException`.
 `Bounds` uses the coordinate system of the file, and both times are inclusive.

@@ -30,7 +30,7 @@ internal static class ZarrChunkDecoder
     // The stream decoders end without an error when their input is cut short.
     private static void RequireWholeChunk(ZarrArrayMetadata metadata, int length)
     {
-        if (metadata.Chunks.Count == 0 || ZarrDataType.ElementSize(metadata) is not { } elementSize)
+        if (!HasKnownShape(metadata) || ZarrDataType.ElementSize(metadata) is not { } elementSize)
         {
             return;
         }
@@ -42,6 +42,14 @@ internal static class ZarrChunkDecoder
         }
     }
 
+    // An array without dimensions has one chunk that holds one element.
+    private static bool HasKnownShape(ZarrArrayMetadata metadata)
+        => metadata.Chunks.Count > 0
+            || (metadata.RawMetadata.ValueKind == JsonValueKind.Object
+                && metadata.RawMetadata.TryGetProperty("shape", out var shape)
+                && shape.ValueKind == JsonValueKind.Array
+                && shape.GetArrayLength() == 0);
+
     // Metadata that a caller builds may name only the compressor.
     private static IReadOnlyList<string> CodecsOf(ZarrArrayMetadata metadata)
         => metadata.Compressor is not { } compressor || metadata.Codecs.Contains(compressor)
@@ -52,7 +60,7 @@ internal static class ZarrChunkDecoder
     {
         var obstacle = metadata.Format == ZarrFormatVersion.V2
             ? ObstacleInVersion2(codec)
-            : ObstacleInVersion3(codec, ConfigurationOf(metadata, index));
+            : ObstacleInVersion3(codec, ConfigurationOf(metadata, index), ZarrDataType.ElementSize(metadata) == 1);
         if (obstacle is not null)
         {
             throw new HonuaCogException(
@@ -69,11 +77,11 @@ internal static class ZarrChunkDecoder
         _ => $"the codec '{codec}'",
     };
 
-    private static string? ObstacleInVersion3(string codec, JsonElement configuration) => codec switch
+    private static string? ObstacleInVersion3(string codec, JsonElement configuration, bool hasSingleByteElements) => codec switch
     {
         "gzip" or "zlib" or "crc32c" => null,
         "zstd" => ZstandardObstacle(),
-        "bytes" => IsBigEndian(configuration) ? "the codec 'bytes' with big-endian order" : null,
+        "bytes" => IsBigEndian(configuration) && !hasSingleByteElements ? "the codec 'bytes' with big-endian order" : null,
         "transpose" => KeepsAxisOrder(configuration) ? null : "the codec 'transpose'",
         _ => $"the codec '{codec}'",
     };

@@ -108,6 +108,7 @@ public sealed class ZarrClientEdgeCaseTests
     [InlineData("""{"zarr_format":3,"node_type":"array","codecs":"gzip"}""")]
     [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[],"storage_transformers":[{"name":"encryption"}]}""")]
     [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[],"chunk_key_encoding":{"name":"fanout"}}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[],"chunk_key_encoding":"fanout"}""")]
     public async Task GetMetadataAsync_LayoutTheClientCannotRead_IsRefused(string metadata)
     {
         using var handler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse(metadata)));
@@ -245,6 +246,79 @@ public sealed class ZarrClientEdgeCaseTests
             Enumerable.Range(0, 6).Select(i => concurrentClient.ReadChunkAsync(new ZarrChunkRequest { ChunkCoordinates = [i], Metadata = concurrentMeta })));
         Assert.Equal(6, results.Length);
         Assert.All(results, r => Assert.NotNull(r));
+    }
+
+    [Theory]
+    [InlineData("\"v2\"", "0.1")]
+    [InlineData("\"default\"", "c/0/1")]
+    public async Task ReadChunkAsync_ChunkKeyEncodingGivenByName_UsesItsKeys(string encoding, string key)
+    {
+        var chunk = await ReadChunkAsync(
+            $$"""{"zarr_format":3,"node_type":"array","shape":[1,2],"data_type":"uint8","chunk_key_encoding":{{encoding}},"chunk_grid":{"name":"regular","configuration":{"chunk_shape":[1,1]} },"codecs":["bytes"]}""",
+            [0, 1],
+            size: 1);
+
+        Assert.Equal(key, chunk.ChunkKey);
+    }
+
+    [Theory]
+    [InlineData("\"<U5\"", "[2]", 40)]
+    [InlineData("\"<M8[ns]\"", "[1]", 8)]
+    [InlineData("\"|b1\"", "[1]", 1)]
+    [InlineData("\"|S3\"", "[1]", 3)]
+    [InlineData("\">f8\"", "[2,3]", 48)]
+    [InlineData("\"<f8\"", "[]", 8)]
+    [InlineData("""[["a","<i4"],["b","<f8",[2]],["c",[["d","|u1"]]]]""", "[2]", 42)]
+    public Task ReadChunkAsync_Version2Chunk_MustFillItsShape(string dataType, string shape, int size)
+        => AssertOnlyAWholeChunkIsReadAsync(
+            $$"""{"zarr_format":2,"shape":{{shape}},"chunks":{{shape}},"dtype":{{dataType}},"compressor":null,"filters":null}""", shape, size);
+
+    [Theory]
+    [InlineData("\"bool\"", "[3]", 3)]
+    [InlineData("\"bfloat16\"", "[3]", 6)]
+    [InlineData("\"complex64\"", "[3]", 24)]
+    [InlineData("\"complex_float32\"", "[3]", 24)]
+    [InlineData("\"complex128\"", "[3]", 48)]
+    [InlineData("\"r24\"", "[3]", 9)]
+    [InlineData("\"int64\"", "[]", 8)]
+    [InlineData("""{"name":"numpy.datetime64","configuration":{"unit":"s","scale_factor":1}}""", "[3]", 24)]
+    [InlineData("""{"name":"fixed_length_utf32","configuration":{"length_bytes":20}}""", "[3]", 60)]
+    public Task ReadChunkAsync_Version3Chunk_MustFillItsShape(string dataType, string shape, int size)
+        => AssertOnlyAWholeChunkIsReadAsync(Version3Array(dataType, shape), shape, size);
+
+    [Fact]
+    public async Task ReadChunkAsync_DataTypeTheClientDoesNotKnow_IsNotMeasured()
+        => Assert.Equal(5, (await ReadChunkAsync(Version3Array("\"posit32\"", "[3]"), [0], size: 5)).Data.Length);
+
+    [Fact]
+    public async Task ReadChunkAsync_BigEndianSingleBytes_AreRead()
+        => Assert.Equal(3, (await ReadChunkAsync(
+            Version3Array("\"uint8\"", "[3]", """{"name":"bytes","configuration":{"endian":"big"}}"""), [0], size: 3)).Data.Length);
+
+    private static string Version3Array(string dataType, string shape, string codec = "\"bytes\"")
+        => $$"""{"zarr_format":3,"node_type":"array","shape":{{shape}},"data_type":{{dataType}},"chunk_grid":{"name":"regular","configuration":{"chunk_shape":{{shape}}} },"codecs":[{{codec}}]}""";
+
+    private static async Task AssertOnlyAWholeChunkIsReadAsync(string metadata, string shape, int size)
+    {
+        int[] coordinates = [.. JsonSerializer.Deserialize<int[]>(shape)!.Select(_ => 0)];
+
+        Assert.Equal(size, (await ReadChunkAsync(metadata, coordinates, size)).Data.Length);
+        await AssertInvalidResponseAsync(() => ReadChunkAsync(metadata, coordinates, size - 1));
+    }
+
+    private static async Task<ZarrChunkResponse> ReadChunkAsync(string metadata, int[] coordinates, int size)
+    {
+        var document = metadata.Contains("\"zarr_format\":3", StringComparison.Ordinal) ? "/zarr.json" : "/.zarray";
+        using var handler = new CogTestHttpHandler(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            var path when path.EndsWith(document, StringComparison.Ordinal) => JsonResponse(metadata),
+            var path when path.Contains("/.z", StringComparison.Ordinal) || path.EndsWith("/zarr.json", StringComparison.Ordinal) =>
+                new HttpResponseMessage(HttpStatusCode.NotFound),
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[size]) },
+        }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        return (await new HonuaZarrClient(http).ReadChunkAsync(new ZarrChunkRequest { ChunkCoordinates = coordinates }))!;
     }
 
     private static HttpResponseMessage JsonResponse(string json) => new(HttpStatusCode.OK)
