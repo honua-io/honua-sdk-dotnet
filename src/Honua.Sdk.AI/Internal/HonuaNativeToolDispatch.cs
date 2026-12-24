@@ -81,10 +81,9 @@ internal static class HonuaNativeToolDispatch
             Id = item.Id,
             Title = item.Name,
             Type = item.Kind.ToString(),
-            Owner = item.Owner ?? string.Empty,
+            Owner = string.Empty,
             Access = "catalog",
             Snippet = item.Description,
-            Tags = item.Tags,
         }).ToArray();
 
         var payload = new PortalSearchPayload

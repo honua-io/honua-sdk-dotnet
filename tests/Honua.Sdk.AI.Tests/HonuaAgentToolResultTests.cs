@@ -168,7 +168,7 @@ public sealed class HonuaAgentToolResultTests
     public async Task AdminDiagnostics_AreReturnedWithoutCredentials()
     {
         var observability = new Mock<IHonuaAdminObservabilityClient>();
-        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([new RecentError { CorrelationId = "1", Path = "/rest/info?token=abc123", StatusCode = 500 }]);
 
         var data = await InvokeAsync(new() { AdminObservabilityClient = observability.Object }, "honua_admin_diagnostics", "{}");

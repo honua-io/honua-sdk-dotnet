@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.ConsoleShare.Models;
 
 namespace Honua.Sdk.ConsoleShare.Internal;
 
@@ -26,29 +27,44 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
         CancellationToken cancellationToken)
         where T : class
     {
-        request.Message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using HttpResponseMessage response = await http.SendOrFailAsync(request.Message, cancellationToken).ConfigureAwait(false);
-        string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-
-        HttpProblemResponse.EnsureSuccess(response, body, defaultErrorMessage);
+        string body = await SendForBodyAsync(request.Message, cancellationToken).ConfigureAwait(false);
         return HonuaResponseReader.Default.AnswerTo(request.Message)
             .Read(body, request.TypeInfo, $"{request.Operation} {request.PayloadLabel}");
     }
 
-    public async Task SendForNoContentAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    public async Task<T> SendForEnvelopeAsync<T>(
+        ConsoleShareJsonRequest<ApiResponseEnvelope<T>> request,
+        CancellationToken cancellationToken)
+        where T : class
     {
-        using HttpResponseMessage response = await http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            throw HttpProblemResponse.CreateException(response, body, defaultErrorMessage);
-        }
+        string body = await SendForBodyAsync(request.Message, cancellationToken).ConfigureAwait(false);
+        HonuaResponseReader json = HonuaResponseReader.Default.AnswerTo(request.Message);
+        string answer = $"{request.Operation} {request.PayloadLabel}";
+        return json.Read(body, request.TypeInfo, answer).Data ?? throw json.Invalid($"The {answer} has no data.", body);
     }
+
+    public Task SendForNoContentAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+        => SendForBodyAsync(message, cancellationToken);
 
     public static StringContent JsonContent<T>(T value, JsonTypeInfo<T> typeInfo)
     {
         string json = JsonSerializer.Serialize(value, typeInfo);
         return new StringContent(json, Encoding.UTF8, "application/json");
+    }
+
+    private async Task<string> SendForBodyAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    {
+        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        using HttpResponseMessage response = await http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
+        string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+
+        HttpProblemResponse.EnsureSuccess(response, body, defaultErrorMessage);
+        if (HttpProblemResponse.ReportsFailure(body))
+        {
+            throw HttpProblemResponse.CreateException(response, body, defaultErrorMessage);
+        }
+
+        return body;
     }
 }

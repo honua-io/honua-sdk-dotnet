@@ -191,7 +191,7 @@ public sealed class HonuaAgentToolkitTests
             .ReturnsAsync(new OpsFindingsListResponse { Findings = [new OpsFindingResponse { Id = "f-1", Rule = "db.pool", Severity = "Warning", Title = "Pool warm" }] });
 
         var adminObs = new Mock<IHonuaAdminObservabilityClient>();
-        adminObs.Setup(c => c.GetRecentErrorsAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+        adminObs.Setup(c => c.GetRecentErrorsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([new RecentError { CorrelationId = "corr-1", Path = "/api/v1/test", StatusCode = 500 }]);
 
         return new HonuaAgentToolkit(

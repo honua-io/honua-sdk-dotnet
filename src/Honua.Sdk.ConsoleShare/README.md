@@ -26,9 +26,9 @@ builder.Services.AddHonuaConsoleShare(o =>
 });
 ```
 
-Use `IHonuaConsoleShareClient` to read a share detail, update access, validate a
-dependency closure before a visibility change, and manage the public-link and
-embed-token lifecycle. Use `IHonuaConsoleShareExportClient` (register with
+Use `IHonuaConsoleShareClient` to read how an item is shared, change its access
+tier, check which dependencies would block a wider tier, create and revoke public
+links, and turn on embedding and issue embed tokens. Use `IHonuaConsoleShareExportClient` (register with
 `AddHonuaConsoleShareExport`) to manage scheduled Share export definitions and
 runs and to read Share traffic projections. Use `IHonuaConsoleShareOpenDataClient`
 (register with `AddHonuaConsoleShareOpenData`) to author open-data pages, evaluate
@@ -39,17 +39,22 @@ contracts live in `Honua.Sdk.Abstractions` (namespace
 
 ## REST surface
 
-The client targets the Console Share surface under `/api/v1/console/shares`.
+The client targets the share routes of one dataset, map or app, under
+`/api/v1/console/content/{id}/share`.
 
 | SDK method | HTTP contract |
 |---|---|
-| `GetShareAsync` | `GET /api/v1/console/shares/{shareId}` |
-| `UpdateAccessAsync` | `PUT /api/v1/console/shares/{shareId}/access` |
-| `ValidateDependencyClosureAsync` | `POST /api/v1/console/shares/{shareId}/access/validate` |
-| `CreatePublicLinkAsync` | `PUT /api/v1/console/shares/{shareId}/public-link` |
-| `RevokePublicLinkAsync` | `DELETE /api/v1/console/shares/{shareId}/public-link` |
-| `CreateEmbedTokenAsync` | `PUT /api/v1/console/shares/{shareId}/embed-token` |
-| `RevokeEmbedTokenAsync` | `DELETE /api/v1/console/shares/{shareId}/embed-token` |
+| `GetShareAsync` | `GET /api/v1/console/content/{id}/share` |
+| `UpdateAccessAsync` | `PUT /api/v1/console/content/{id}/share/access` |
+| `GetDependencyClosureAsync` | `GET /api/v1/console/content/{id}/share/dependencies` |
+| `ListPublicLinksAsync` | `GET /api/v1/console/content/{id}/share/link` |
+| `CreatePublicLinkAsync` | `POST /api/v1/console/content/{id}/share/link` |
+| `RevokePublicLinkAsync` | `DELETE /api/v1/console/content/{id}/share/link/{tokenId}` |
+| `UpdateEmbedAsync` | `PUT /api/v1/console/content/{id}/share/embed` |
+| `CreateEmbedTokenAsync` | `POST /api/v1/console/content/{id}/share/embed` |
+
+The server cannot revoke one embed token: a token ends when its lifetime does, or
+when `UpdateEmbedAsync` turns embedding off.
 
 `IHonuaConsoleShareExportClient` targets the Share export and traffic admin
 surface under `/api/v1/admin/share`.
@@ -96,45 +101,32 @@ inside the server's `{ "success", "data", ... }` envelope; the client unwraps th
 `data` payload. The anonymous data.json, Schema.org, and STAC reads return
 standards-shaped documents directly.
 
-`GetShareAsync` returns `HonuaShareItemDetail` (the share summary plus grants and
-any active public link / embed token) deserialized from the **unwrapped** server
-JSON. All request and response bodies resolve through a source-generated JSON
-context, so serialization is trimming/AOT-safe.
+The share routes use the same envelope. All request and response bodies resolve
+through a source-generated JSON context, so serialization is trimming/AOT-safe.
 
 ```csharp
-var detail = await share.GetShareAsync(shareId, cancellationToken);
-
-if (detail.Item.Visibility != HonuaShareVisibility.Public)
+var detail = await share.GetShareAsync(itemId, cancellationToken);
+if (detail.AccessTier != HonuaConsoleShareAccessTier.PublicIndexed)
 {
-    var closure = await share.ValidateDependencyClosureAsync(
-        shareId,
-        new HonuaShareAccessUpdate { Visibility = HonuaShareVisibility.Public },
-        cancellationToken);
-
-    if (closure.Valid)
+    var closure = await share.GetDependencyClosureAsync(itemId, HonuaConsoleShareAccessTier.PublicIndexed, cancellationToken);
+    if (closure.IsCompatible)
     {
         await share.UpdateAccessAsync(
-            shareId,
-            new HonuaShareAccessUpdate { Visibility = HonuaShareVisibility.Public },
-            cancellationToken);
-
-        var link = await share.CreatePublicLinkAsync(
-            shareId,
-            new HonuaPublicLinkRequest { Enabled = true },
-            cancellationToken);
-
-        Console.WriteLine(link.Url);
+            itemId, new HonuaShareAccessUpdate { AccessTier = HonuaConsoleShareAccessTier.PublicIndexed }, cancellationToken);
     }
 }
+
+var link = await share.CreatePublicLinkAsync(itemId, cancellationToken: cancellationToken);
+Console.WriteLine(link.Token); // The server returns the token only once.
 ```
 
 ## Errors
 
 Non-success HTTP statuses throw `HonuaHttpException` (preserving
 `StatusCode`, `ProblemDetails`, and the raw `ResponseBody`) — including
-anonymous/forbidden states surfaced as `401`/`403` problem documents. Successful
-responses whose body does not satisfy the share contract throw
-it with the `InvalidResponse` kind.
+anonymous/forbidden states surfaced as `401`/`403` problem documents. A reply that
+reports `success: false` throws it too, and a successful reply whose body does
+not satisfy the contract throws it with the `InvalidResponse` kind.
 
 ## Scope
 
