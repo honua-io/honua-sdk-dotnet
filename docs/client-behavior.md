@@ -173,7 +173,7 @@ On `SourceQuery` and `FeatureQueryRequest`, for every protocol:
   of zero avoids the request. A trimmed page keeps its metadata and reports
   `HasMoreResults`.
 - `PageSize` is the number of rows to request in one page.
-- `MaxPages` stops after that many pages. Without it, paging has no page limit.
+- `MaxPages` stops after that many pages. Without it, paging continues to the last row, within the limits stated below the table.
   When more rows remain, the last page reports `HasMoreResults`.
 
 An empty `Ids` or `FeatureIds` list selects no rows, unless the other list has
@@ -182,7 +182,10 @@ Features clients. Raw, stream and vector item requests of the OGC API Features
 client throw `ArgumentException` for an empty list, because there is no payload to
 return. In the OGC API Records and STAC clients an empty `Ids` or `ExternalIds`
 list selects nothing, whatever the other list has: the typed methods return an
-empty page, and the JSON and raw methods throw. A process whose layer selection has an empty `ObjectIds` list runs on no rows.
+empty page, and the JSON and raw methods throw. A process whose layer selection has an empty `ObjectIds` list runs on no rows,
+except zonal statistics, which needs a zone and throws `ArgumentException`.
+Inline GeoJSON and artifact layers take no other selection and no field list: a built-in process throws
+`ArgumentException` for one, because the server would run on every row.
 
 `GetItemsPagesAsync`, `GetFeaturePagesAsync` and the native `QueryPagesAsync`
 also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameters
@@ -208,11 +211,21 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | GeoServices FeatureServer, Arrow | `QueryArrowBatchesAsync` advances `resultOffset` until a page is empty, because an Arrow page does not report whether more rows match. It throws when a page with every field, or a page of distinct rows, repeats. |
 | OData | `QueryPagesAsync` follows same-origin `@odata.nextLink` links and throws when a link repeats. When `Top` or `MaxAutoPages` ends the read while rows remain, the last page reports `HasMoreResults`. |
 | OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and throws when a resolved URI repeats. |
-| STAC, OGC API Records | The page methods follow same-origin `rel=next` links and reject cross-origin links. There is no page limit. An empty page in the middle is skipped, and a link that repeats throws unless every match was returned. STAC GET search supports numeric `offset` and opaque `next` tokens. |
+| STAC, OGC API Records | The page methods follow same-origin `rel=next` links and reject cross-origin links. An empty page in the middle is skipped, and a link that repeats throws unless every match was returned. STAC GET search supports numeric `offset` and opaque `next` tokens. |
 | Admin catalog lists | `ListServicesAsync` and `ListLayersAsync` read pages until the reported total. They throw when the pages end early or do not advance. |
-| Admin alert streams, gRPC attachments, MCP tool list | Each follows the server's cursor and throws when a cursor repeats. The MCP tool list also throws when a page is empty but names another page. |
+| Admin alert streams, gRPC attachments, MCP tool list | Each follows the server's cursor and throws when a cursor repeats. |
 | gRPC | `QueryPagesAsync` streams features until `IsLastPage` and throws a retryable `HonuaGrpcException` when the stream closes before it. Count, extent and ID queries use unary calls. ID pages advance by the number of IDs returned and reject duplicates. |
 | OGC API Processes | `ListJobsAsync` accepts an optional server-side `limit`. The client does not auto-page jobs because the current OGC Processes job list contract does not expose a shared continuation token. |
+
+A read throws after 1,000 empty pages in a row, because the server keeps naming a next page. It also throws after
+1,000,000 pages, unless the server reports a total and rows remain, or the native call sets `MaxPages`.
+
+`DownloadReplicaPagesAsync` (gRPC) also stops after `MaxPages`. When pages remain, the last page reports `HasMoreResults`.
+
+`QueryNextPageAsync` (OData) reads one page from a link. Pass the options of the first page, so that it also refuses a
+page that is not in `OutputCrs`.
+
+FeatureServer paging accepts object IDs that are text. A request for object IDs alone needs numeric ones, and throws otherwise.
 
 Honua Server ignores paging parameters on native GeoServices `returnIdsOnly` requests.
 For ordered or bounded ID queries, the source API fetches feature pages without

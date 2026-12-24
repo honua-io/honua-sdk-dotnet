@@ -8,7 +8,7 @@ namespace Honua.Sdk.MetaSmoke.Tests.Failures;
 
 public sealed class PagedClientContractTests
 {
-    private const int MostRequests = 1000;
+    private const int MostRequests = 1100;
 
     public static TheoryData<string> Clients => [.. PagedClients.All.Keys];
 
@@ -30,6 +30,16 @@ public sealed class PagedClientContractTests
     [MemberData(nameof(Clients))]
     public Task EarlyEmptyPage_ReturnsEveryRowOrThrows(string client)
         => AssertCompleteOrThrowsAsync(client, [1], page => new ScriptedPage(page == 1 ? [] : [1], page == 1 ? 2 : null, TotalRows: 1));
+
+    [Theory]
+    [MemberData(nameof(Clients))]
+    public async Task EmptyPagesWithoutAnEnd_Throw(string client)
+        => AssertIncompleteRead(await Record.ExceptionAsync(() => ReadRowsAsync(client, page => new ScriptedPage([], page + 1, TotalRows: 10))));
+
+    [Fact]
+    public async Task EmptyToolPage_IsSkipped()
+        => Assert.Equal([1, 2], await ReadRowsAsync(
+            "McpTools", page => new ScriptedPage(page == 2 ? [] : [(page + 1) / 2], page < 3 ? page + 1 : null, TotalRows: 2)));
 
     [Theory]
     [MemberData(nameof(Clients))]

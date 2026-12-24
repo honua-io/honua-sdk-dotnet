@@ -41,6 +41,6 @@ public sealed record GetFeaturesRequest
     /// <summary>Comma-separated list of property names to return.</summary>
     public string? PropertyName { get; init; }
 
-    /// <summary>Coordinate reference system URI for the response geometry.</summary>
+    /// <summary>Coordinate reference system of the response geometry; name one that puts latitude or northing first by its URN or URI, because a GML response then keeps that order.</summary>
     public string? SrsName { get; init; }
 }

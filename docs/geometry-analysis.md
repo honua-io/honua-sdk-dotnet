@@ -43,7 +43,7 @@ Every client reads CRS names through `HonuaSpatialReference.Parse`, which accept
 `4326`, `EPSG:4326`, `urn:ogc:def:crs:EPSG::4326`,
 `http://www.opengis.net/def/crs/EPSG/0/4326`, `CRS84`, and WKT. A compound URN
 or URI, such as `urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::5773`, is read as its
-horizontal CRS and its vertical code. Web Mercator aliases such as `102100` mean
+horizontal CRS and its vertical code. The second part must be a vertical CRS. Web Mercator aliases such as `102100` mean
 EPSG:3857. A name it cannot read throws an exception that repeats the name, and no
 request is sent.
 
@@ -61,9 +61,12 @@ parts name different CRSs or axis orders throws `FormatException`.
 Geometries that the SDK returns always hold longitude or easting in X and latitude or
 northing in Y. Shared queries (`FeatureQueryRequest`) and raster windows also take
 longitude or easting first, so EPSG:4326 is sent as CRS84 to OGC services. Raster
-windows are sent in the order of the CRS. An OGC API Features query may ask for any
-other `OutputCrs` that puts latitude or northing first, and returns longitude or easting
-first. A bounding box in such a CRS, and a WFS query, throw `NotSupportedException`.
+windows and WFS bounding boxes are sent in the order of the CRS. State the `Crs` of a WFS box: without
+one, the server reads the numbers in the order of the layer's own CRS. An OGC API Features or
+WFS query may ask for any other `OutputCrs` that puts latitude or northing first, and
+returns longitude or easting first. The native `GetFeaturesRequest.SrsName` takes such a CRS only as a URN or URI,
+because a GML response keeps its order. An OGC API Features bounding box and a WFS edit in
+such a CRS throw `NotSupportedException`.
 
 ## Planar analysis
 

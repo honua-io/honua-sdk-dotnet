@@ -36,6 +36,7 @@ public sealed class FeatureServerQueryResponse
 
     /// <summary>Array of object IDs (when returnIdsOnly is true).</summary>
     [JsonPropertyName("objectIds")]
+    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public IReadOnlyList<long>? ObjectIds { get; init; }
 
     /// <summary>Extent of matching features (when returnExtentOnly is true).</summary>

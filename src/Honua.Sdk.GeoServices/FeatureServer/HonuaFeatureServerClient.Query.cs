@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -84,7 +85,7 @@ public sealed partial class HonuaFeatureServerClient
         string serviceId, int layerId, FeatureServerQueryParams query,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var returnedObjectIds = new HashSet<long>();
+        var returnedObjectIds = new HashSet<string>(StringComparer.Ordinal);
         var pages = LinkPager.ReadPagesAsync<FeatureServerQueryResponse, FeatureServerQueryParams>(
             query, ReadPageAsync, query.MaxPages, cancellationToken);
         await foreach (var page in pages.ConfigureAwait(false))
@@ -149,11 +150,11 @@ public sealed partial class HonuaFeatureServerClient
             ? page.ObjectIds?.Count ?? 0
             : page.Features?.Count ?? 0;
 
-    private static IReadOnlyList<long>? ReadPageObjectIds(FeatureServerQueryResponse page, FeatureServerQueryParams query)
+    private static List<string>? ReadPageObjectIds(FeatureServerQueryResponse page, FeatureServerQueryParams query)
     {
         if (query.ReturnIdsOnly is true)
         {
-            return page.ObjectIds;
+            return page.ObjectIds?.Select(static objectId => objectId.ToString(CultureInfo.InvariantCulture)).ToList();
         }
 
         if (string.IsNullOrEmpty(page.ObjectIdFieldName) || page.Features is null)
@@ -161,24 +162,12 @@ public sealed partial class HonuaFeatureServerClient
             return null;
         }
 
-        var objectIds = new List<long>(page.Features.Count);
-        foreach (var feature in page.Features)
-        {
-            if (feature.Attributes is null
-                || !feature.Attributes.TryGetValue(page.ObjectIdFieldName, out var value)
-                || !value.TryGetInt64(out var objectId))
-            {
-                return null;
-            }
-
-            objectIds.Add(objectId);
-        }
-
-        return objectIds;
+        var objectIds = page.Features.Select(feature => TryGetFeatureId(feature, page.ObjectIdFieldName)).OfType<string>().ToList();
+        return objectIds.Count == page.Features.Count ? objectIds : null;
     }
 
     private static void RecordObjectIdsOrThrow(
-        IReadOnlyList<long>? pageObjectIds, FeatureServerQueryParams query, HashSet<long> returnedObjectIds)
+        List<string>? pageObjectIds, FeatureServerQueryParams query, HashSet<string> returnedObjectIds)
     {
         if (pageObjectIds?.Any(objectId => !returnedObjectIds.Add(objectId)) is true)
         {

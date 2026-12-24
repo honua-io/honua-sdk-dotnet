@@ -53,8 +53,9 @@ internal static class SceneRefusal
     private static string WriteExplanation(JsonElement refusal)
     {
         // Another member can repeat the correlation ID, which stays readable for a support request.
-        var correlationId = refusal.TryGetProperty(CorrelationId, out var id) ? id.ToString() : null;
-        var credentials = new SceneCredentialMask(LeftOutValues(refusal).Where(leftOut => leftOut.NamesCredential || leftOut.Value != correlationId));
+        var correlationIds = CorrelationIdsIn(refusal).ToHashSet(StringComparer.Ordinal);
+        var credentials = new SceneCredentialMask(
+            LeftOutValues(refusal).Where(leftOut => leftOut.NamesCredential || !correlationIds.Contains(leftOut.Value)));
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream, ReadableText))
         {
@@ -96,6 +97,14 @@ internal static class SceneRefusal
                 break;
         }
     }
+
+    private static IEnumerable<string> CorrelationIdsIn(JsonElement kept) => kept.ValueKind switch
+    {
+        JsonValueKind.Object => kept.EnumerateObject().Where(Explains).SelectMany(static member =>
+            member.Name == CorrelationId ? [member.Value.ToString()] : CorrelationIdsIn(member.Value)),
+        JsonValueKind.Array => kept.EnumerateArray().SelectMany(CorrelationIdsIn),
+        _ => [],
+    };
 
     private static bool Explains(JsonProperty member) => ExplainingContainers.Contains(member.Name)
         || (ExplainingValues.Contains(member.Name) && member.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array));

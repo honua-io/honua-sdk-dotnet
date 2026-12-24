@@ -20,8 +20,11 @@ public interface IHonuaODataClient
         ODataQueryOptions? query = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI.</summary>
-    Task<ODataEntityPage> QueryNextPageAsync(Uri nextLink, CancellationToken cancellationToken = default);
+    /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI. The page must have the <c>OutputCrs</c> of <paramref name="query"/>, the options of the first page.</summary>
+    Task<ODataEntityPage> QueryNextPageAsync(
+        Uri nextLink,
+        ODataQueryOptions? query = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Streams all entity pages for a query by following same-origin <c>@odata.nextLink</c> cursors.</summary>
     IAsyncEnumerable<ODataEntityPage> QueryPagesAsync(

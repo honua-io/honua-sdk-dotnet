@@ -358,6 +358,8 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("The session quota is used up, accesscode=482913")]
     [InlineData("The session quota is used up, /callback?code=482913")]
     [InlineData("The session quota is used up, psk=hunter22")]
+    [InlineData("The session quota is used up, hunter22$hunter33")]
+    [InlineData("The session quota is used up, token\\X3Dhunter22")]
     [InlineData("The session quota is used up, https://svc:hunter22@tiles.example.test/a")]
     [InlineData("The session quota is used up, Bearer hun;ter2zz")]
     [InlineData("The session quota is used up, password=hun%26ter2zz")]
@@ -428,14 +430,24 @@ public sealed class HonuaSceneAssetSessionTests
         }
     }
 
-    [Fact]
-    public async Task RefusedSession_CorrelationIdThatAnotherMemberRepeats_StaysReadable()
+    [Theory]
+    [InlineData("""{"detail":"No session.","correlationId":"ID","traceId":"ID"}""")]
+    [InlineData("""{"error":{"message":"No session.","correlationId":"ID"},"traceId":"ID"}""")]
+    public async Task RefusedSession_CorrelationIdThatAnotherMemberRepeats_StaysReadable(string refusal)
     {
         const string id = "0b6c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
 
-        var failure = await RefusalOfSessionAsync($$"""{"detail":"No session.","correlationId":"{{id}}","traceId":"{{id}}"}""");
+        var failure = await RefusalOfSessionAsync(refusal.Replace("ID\"", $"{id}\"", StringComparison.Ordinal));
 
         Assert.Contains(id, failure.ResponseBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefusedSession_PathOfTheRefusedMember_StaysReadable()
+    {
+        var failure = await RefusalOfSessionAsync("""{"errors":[{"message":"No session.","path":"$.assetScopes[0].pathPrefix"}]}""");
+
+        Assert.Contains("$.assetScopes[0].pathPrefix", failure.ResponseBody, StringComparison.Ordinal);
     }
 
     [Theory]

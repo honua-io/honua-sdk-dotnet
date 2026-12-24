@@ -34,6 +34,7 @@ public sealed class CrsNameTests
         var compound = HonuaSpatialReference.Parse("EPSG:4326+5773");
         Assert.Equal((4326, 5773), (compound.Wkid, compound.VcsWkid));
         Assert.Equal("EPSG:4326+5773", compound.Identifier);
+        Assert.Equal(105700, HonuaSpatialReference.Parse("EPSG:4326+105700").VcsWkid);
 
         Assert.Equal("ESRI:102008", HonuaSpatialReference.Parse("102008").Identifier);
         Assert.Equal(102008, HonuaSpatialReference.Parse("ESRI:102008").Wkid);
@@ -51,6 +52,11 @@ public sealed class CrsNameTests
     [InlineData("urn:ogc:def:crs,crs:EPSG::4326")]
     [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::5773,crs:EPSG::9999")]
     [InlineData("urn:ogc:def:crs,crs:EPSG::4326,cs:EPSG::6500")]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::3857")]
+    [InlineData("urn:ogc:def:crs,crs:EPSG::5773,crs:EPSG::4326")]
+    [InlineData("http://www.opengis.net/def/crs-compound?1=http://www.opengis.net/def/crs/EPSG/0/4326&2=http://www.opengis.net/def/crs/EPSG/0/32604")]
+    [InlineData("EPSG:4326+3857")]
+    [InlineData("EPSG:4326+EPSG:26904")]
     [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:LOCAL::7")]
     [InlineData("urn:ogc:def:crs,crs:EPSG::4326,crs:OGC:1.3:CRS84")]
     [InlineData("http://www.opengis.net/def/crs-compound?1=http://www.opengis.net/def/crs/EPSG/0/4326&1=http://www.opengis.net/def/crs/EPSG/0/5773")]

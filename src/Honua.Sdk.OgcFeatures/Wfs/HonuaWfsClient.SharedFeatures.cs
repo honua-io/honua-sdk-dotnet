@@ -258,11 +258,11 @@ public sealed partial class HonuaWfsClient
                     MinY = request.Bbox.MinY,
                     MaxX = request.Bbox.MaxX,
                     MaxY = request.Bbox.MaxY,
-                    Crs = CrsRequestText.ToLongitudeFirstOgcUri(request.Bbox.Crs)
+                    Crs = request.Bbox.Crs
                 },
             ResourceId = ResourceIds(request) is { Length: > 0 } ids ? string.Join(",", ids) : null,
             PropertyName = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
-            SrsName = CrsRequestText.ToLongitudeFirstOgcUri(request.OutputCrs),
+            SrsName = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs),
         };
     }
 

@@ -63,7 +63,7 @@ internal static class CredentialScenarios
         var origin = run.Environment.SecondOrigin;
         if (run.Case.Transport == "odata")
         {
-            return run.Clients.OData.QueryNextPageAsync(new Uri(origin, $"/odata/Features?$filter=LayerId eq {Layer}"), cancellationToken);
+            return run.Clients.OData.QueryNextPageAsync(new Uri(origin, $"/odata/Features?$filter=LayerId eq {Layer}"), cancellationToken: cancellationToken);
         }
 
         var isCollection = run.Case.Transport == "ogc-features";

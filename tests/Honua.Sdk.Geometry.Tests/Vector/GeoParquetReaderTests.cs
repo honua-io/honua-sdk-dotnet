@@ -178,7 +178,106 @@ public sealed class GeoParquetReaderTests
     [InlineData(2, false, 1_709_209_845_250_001L, "2024-02-29T12:30:45.250001")]
     [InlineData(3, false, -1L, "1969-12-31T23:59:59.999999999")]
     public async Task GeoParquet_TimestampDeclaredByLogicalType_KeepsItsUnitAndZone(short unit, bool isUtc, long stored, string expected)
-        => Assert.Equal(expected, (await ReadTimestampAsync(stored, writer => WriteTimestampLogicalType(writer, unit, isUtc))).GetString());
+        => Assert.Equal(expected, (await ReadTimestampAsync(stored, writer => WriteTimeLogicalType(writer, 8, unit, isUtc))).GetString());
+
+    [Theory]
+    [InlineData(1, 1, 45_045_250, "12:30:45.25")]
+    [InlineData(1, 1, 0, "00:00:00")]
+    [InlineData(2, 2, 86_399_999_999, "23:59:59.999999")]
+    [InlineData(2, 3, 45_045_000_000_001, "12:30:45.000000001")]
+    public async Task GeoParquet_TimeOfDayDeclaredByLogicalType_IsReadAsATime(int physicalType, short unit, long stored, string expected)
+        => Assert.Equal(expected, (await ReadSeenAsync(physicalType, Plain(physicalType, stored), writer => WriteTimeLogicalType(writer, 7, unit, isUtc: true))).GetString());
+
+    [Theory]
+    [InlineData(1, 7, 45_045_250, "12:30:45.25")]
+    [InlineData(2, 8, 45_045_250_001, "12:30:45.250001")]
+    public async Task GeoParquet_TimeOfDayDeclaredByConvertedType_IsReadAsATime(int physicalType, int convertedType, long stored, string expected)
+        => Assert.Equal(expected, (await ReadSeenAsync(physicalType, Plain(physicalType, stored), writer => writer.WriteFieldInt32(6, convertedType))).GetString());
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(86_400_000)]
+    public async Task GeoParquet_TimeOfDayOutsideTheDay_NamesTheColumn(int stored)
+    {
+        var error = await Assert.ThrowsAsync<InvalidDataException>(
+            () => ReadSeenAsync(physicalType: 1, Plain(1, stored), writer => writer.WriteFieldInt32(6, 7)));
+
+        Assert.Contains("'seen'", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("seen = '12:30:45'", 1)]
+    [InlineData("seen > '09:00'", 1)]
+    [InlineData("seen BETWEEN '13:00' AND '14:00'", 0)]
+    public async Task GeoParquet_TimeOfDay_IsComparedAsATime(string where, int rows)
+    {
+        using var file = SeenFile(physicalType: 1, Plain(1, 45_045_000), writer => writer.WriteFieldInt32(6, 7));
+
+        var set = await VectorPayloadReaders.ReadAsync(
+            file, VectorPayloadFormat.GeoParquet, new VectorPayloadReadOptions { Query = new() { Where = where } });
+
+        Assert.Equal(rows, set.Features.Count);
+    }
+
+    [Fact]
+    public async Task GeoParquet_LastNanosecondOfTheDay_IsComparedAsATime()
+    {
+        using var file = SeenFile(physicalType: 2, Plain(2, 86_399_999_999_999), writer => WriteTimeLogicalType(writer, 7, unit: 3, isUtc: true));
+
+        var set = await VectorPayloadReaders.ReadAsync(
+            file, VectorPayloadFormat.GeoParquet, new VectorPayloadReadOptions { Query = new() { Where = "seen > '23:00'" } });
+
+        Assert.Equal("23:59:59.999999999", Assert.Single(set.Features).Attributes["seen"].GetString());
+    }
+
+    [Theory]
+    [InlineData("24:00")]
+    [InlineData("2024-01-01T09:00:00")]
+    [InlineData("09:00 PM")]
+    public async Task GeoParquet_TimeOfDayComparedWithOtherText_IsRefused(string text)
+    {
+        using var file = SeenFile(physicalType: 1, Plain(1, 45_045_000), writer => writer.WriteFieldInt32(6, 7));
+        var options = new VectorPayloadReadOptions { Query = new() { Where = $"seen < '{text}'" } };
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(
+            () => VectorPayloadReaders.ReadAsync(file, VectorPayloadFormat.GeoParquet, options));
+
+        Assert.Contains(text, error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(2_440_588, 0, "1970-01-01T00:00:00")]
+    [InlineData(2_460_370, 45_045_250_000_001, "2024-02-29T12:30:45.250000001")]
+    [InlineData(2_440_587, 86_399_000_000_000, "1969-12-31T23:59:59")]
+    public async Task GeoParquet_Int96_IsReadAsATimestampWithoutAZone(int julianDay, long nanosecondsOfDay, string expected)
+    {
+        using var file = SeenFile(physicalType: 3, Int96(julianDay, nanosecondsOfDay), static _ => { });
+
+        var set = await VectorPayloadReaders.ReadAsync(
+            file, VectorPayloadFormat.GeoParquet, new VectorPayloadReadOptions { Query = new() { Where = $"seen = '{expected}Z'" } });
+
+        Assert.Equal(expected, Assert.Single(set.Features).Attributes["seen"].GetString());
+    }
+
+    [Fact]
+    public async Task GeoParquet_Int96OutsideTheCalendar_NamesTheColumn()
+    {
+        var error = await Assert.ThrowsAsync<InvalidDataException>(
+            () => ReadSeenAsync(physicalType: 3, Int96(int.MaxValue, 0), static _ => { }));
+
+        Assert.Contains("'seen'", error.Message, StringComparison.Ordinal);
+    }
+
+    private static byte[] Int96(int julianDay, long nanosecondsOfDay)
+    {
+        var plain = new byte[12];
+        BinaryPrimitives.WriteInt64LittleEndian(plain, nanosecondsOfDay);
+        BinaryPrimitives.WriteInt32LittleEndian(plain.AsSpan(8), julianDay);
+        return plain;
+    }
+
+    private static byte[] Plain(int physicalType, long stored)
+        => physicalType == 1 ? BitConverter.GetBytes((int)stored) : BitConverter.GetBytes(stored);
 
     [Theory]
     [InlineData(0)]
@@ -195,10 +294,10 @@ public sealed class GeoParquetReaderTests
         Assert.Contains("'seen'", error.Message, StringComparison.Ordinal);
     }
 
-    private static void WriteTimestampLogicalType(MiniThriftCompactWriter writer, short unit, bool isUtc)
+    private static void WriteTimeLogicalType(MiniThriftCompactWriter writer, short type, short unit, bool isUtc)
     {
         writer.WriteFieldStructBegin(10);
-        writer.WriteFieldStructBegin(8);
+        writer.WriteFieldStructBegin(type);
         writer.WriteFieldBoolean(1, isUtc);
         writer.WriteFieldStructBegin(2);
         writer.WriteFieldStructBegin(unit);
@@ -208,15 +307,23 @@ public sealed class GeoParquetReaderTests
         writer.WriteStructEnd();
     }
 
-    private static async Task<JsonElement> ReadTimestampAsync(long stored, Action<MiniThriftCompactWriter> declareType)
+    private static Task<JsonElement> ReadTimestampAsync(long stored, Action<MiniThriftCompactWriter> declareType)
+        => ReadSeenAsync(physicalType: 2, Plain(2, stored), declareType);
+
+    private static async Task<JsonElement> ReadSeenAsync(int physicalType, byte[] plain, Action<MiniThriftCompactWriter> declareType)
     {
-        var plain = new byte[8];
-        BinaryPrimitives.WriteInt64LittleEndian(plain, stored);
-        using var file = new MemoryStream();
+        using var file = SeenFile(physicalType, plain, declareType);
+        var set = await VectorPayloadReaders.ReadAsync(file, VectorPayloadFormat.GeoParquet);
+        return set.Features[0].Attributes["seen"];
+    }
+
+    private static MemoryStream SeenFile(int physicalType, byte[] plain, Action<MiniThriftCompactWriter> declareType)
+    {
+        var file = new MemoryStream();
         file.Write("PAR1"u8);
         var (offset, size) = WriteUncompressedDataPageV2(file, plain, numValues: 1);
 
-        (string, int, long, long, int?)[] columns = [("seen", 2, offset, size, null)];
+        (string, int, long, long, int?)[] columns = [("seen", physicalType, offset, size, null)];
         using var footer = new MemoryStream();
         var writer = new MiniThriftCompactWriter(footer);
         writer.WriteFieldInt32(1, 2);
@@ -231,8 +338,7 @@ public sealed class GeoParquetReaderTests
         file.Write(footerLength);
         file.Write("PAR1"u8);
         file.Position = 0;
-        var set = await VectorPayloadReaders.ReadAsync(file, VectorPayloadFormat.GeoParquet);
-        return set.Features[0].Attributes["seen"];
+        return file;
     }
 
     private static byte[] BuildExtendedGeoParquet(uint uid = uint.MaxValue, int uidConvertedType = UnsignedInt32)

@@ -23,10 +23,7 @@ public sealed record HonuaProcessWaitOptions
 /// <summary>Streaming replica pagination and bounded process job wait helpers for gRPC clients.</summary>
 public static class ReplicaPageExtensions
 {
-    /// <summary>Default maximum number of pages streamed by <see cref="DownloadReplicaPagesAsync"/>.</summary>
-    public const int DefaultMaxPages = 10_000;
-
-    /// <summary>Streams replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, up to <see cref="DownloadReplicaPageRequest.MaxPages"/> or <see cref="DefaultMaxPages"/>.</summary>
+    /// <summary>Streams replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, up to <see cref="DownloadReplicaPageRequest.MaxPages"/>.</summary>
     public static IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesAsync(
         this IFeatureReplicaPageClient client,
         DownloadReplicaPageRequest request,
@@ -34,36 +31,15 @@ public static class ReplicaPageExtensions
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
-        var maxPages = request.MaxPages ?? DefaultMaxPages;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxPages, 0, nameof(request));
-        return ReadPagesAsync(client, request, maxPages, cancellationToken);
-    }
-
-    private static async IAsyncEnumerable<DownloadReplicaPageResponse> ReadPagesAsync(
-        IFeatureReplicaPageClient client,
-        DownloadReplicaPageRequest request,
-        int maxPages,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var pagesRead = 0;
-        var pages = LinkPager.ReadPagesAsync<DownloadReplicaPageResponse, PageToken>(
-            new PageToken(request.PageToken), ReadPageAsync, maxPages: null, cancellationToken);
-        await foreach (var page in pages.ConfigureAwait(false))
-        {
-            yield return page;
-        }
+        var firstPage = new PageToken(request.PageToken);
+        PagingArguments.RequirePositive(request.MaxPages, nameof(request));
+        return LinkPager.ReadPagesAsync<DownloadReplicaPageResponse, PageToken>(firstPage, ReadPageAsync, request.MaxPages, cancellationToken);
 
         async Task<LinkedPage<DownloadReplicaPageResponse, PageToken>> ReadPageAsync(PageToken pageToken, CancellationToken token)
         {
-            if (pagesRead >= maxPages)
-            {
-                throw new InvalidOperationException($"Replica page pagination exceeded the maximum page limit of {maxPages}.");
-            }
-
-            var pageRequest = pagesRead == 0 ? request : CreateNextPageRequest(request, pageToken.Value!);
+            var pageRequest = pageToken == firstPage ? request : CreateNextPageRequest(request, pageToken.Value!);
             var page = await client.DownloadReplicaPageAsync(pageRequest, token).ConfigureAwait(false);
-            pagesRead++;
-            return new(page, page.Upserts.Count, PageToken.Following(page.NextPageToken))
+            return new(page, page.Upserts.Count + page.DeletedObjectIds.Count, PageToken.Following(page.NextPageToken))
             {
                 MayBeEmpty = true,
                 CreateIncompleteFailure = HonuaGrpcFailures.IncompletePages,

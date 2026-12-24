@@ -156,6 +156,9 @@ foreach (var feature in featureSet.Features)
 
 Date columns are returned as ISO 8601 text such as `2024-02-29`. Timestamp columns are
 returned as `2024-02-29T12:30:45.25Z`, or without the `Z` when the column holds local time.
+The older INT96 timestamps have no zone in the file, so they have no `Z` either. Columns with a time of day are
+returned as `12:30:45.25`, and `Where` compares them with 24-hour text such as `'09:00'`,
+to 100 nanoseconds.
 
 If a GeoParquet file uses a compression codec that requires an external native decompressor (such as
 Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable

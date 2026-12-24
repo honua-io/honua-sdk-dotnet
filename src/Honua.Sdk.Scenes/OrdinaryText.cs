@@ -35,8 +35,9 @@ internal static partial class OrdinaryText
 
     private static bool IsAddress(string piece) => piece is ['/', ..] || piece.Contains("://", StringComparison.Ordinal);
 
+    // The path of a member starts with "$.".
     private static bool IsReadable(string text) =>
-        Time().IsMatch(text) || Units().Matches(text).All(static unit => Word().IsMatch(unit.Value) || Number().IsMatch(unit.Value));
+        Time().IsMatch(text) || Units().Matches(text is ['$', '.', ..] ? text[1..] : text).All(static unit => Word().IsMatch(unit.Value) || Number().IsMatch(unit.Value));
 
     // A full stop, a colon or an exclamation mark at the end belongs to the sentence.
     [GeneratedRegex(@"[^\s=,;&?#""'<>()\[\]{}@.:!]+(?:[.:!]+[^\s=,;&?#""'<>()\[\]{}@.:!]+)*", RegexOptions.CultureInvariant)]

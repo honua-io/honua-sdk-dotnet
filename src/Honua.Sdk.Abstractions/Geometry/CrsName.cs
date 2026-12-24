@@ -45,8 +45,8 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
             : throw new FormatException(DescribeUnknown(value));
 
     public static string DescribeUnknown(string value)
-        => CompoundUrnPattern().IsMatch(value.Trim()) || CompoundUriPattern().IsMatch(value.Trim())
-            ? $"'{value}' is a compound CRS name that cannot be read. A compound name holds exactly one horizontal CRS and one vertical CRS with an EPSG code."
+        => CompoundCodePattern().IsMatch(value.Trim()) || CompoundUrnPattern().IsMatch(value.Trim()) || CompoundUriPattern().IsMatch(value.Trim())
+            ? $"'{value}' is a compound CRS name that cannot be read. A compound name holds exactly one horizontal CRS and then one vertical CRS with an EPSG code."
             : $"'{value}' is not a recognized CRS name. Use an EPSG code such as 'EPSG:4326', an OGC CRS URN or URI, or WKT.";
 
     public static bool TryParse(string? value, [NotNullWhen(true)] out CrsName? name)
@@ -76,7 +76,8 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
     private static CrsName? ParseCompoundCode(string text)
         => CompoundCodePattern().Match(text) is { Success: true } match &&
            TryParseCode(match.Groups["horizontal"].Value, out var horizontal) &&
-           TryParseCode(match.Groups["vertical"].Value, out var vertical)
+           TryParseCode(match.Groups["vertical"].Value, out var vertical) &&
+           VerticalCrsCodes.Contains(vertical)
             ? new CrsName(HonuaSpatialReference.FromCrsCode(horizontal).WithVerticalWkid(vertical))
             : null;
 
@@ -109,7 +110,8 @@ internal sealed partial record CrsName(HonuaSpatialReference Reference)
     private static CrsName? ParseCompoundForm(string text)
         => ReadComponentNames(text) is [var horizontalName, var verticalName] &&
            ParseAuthorityForm(horizontalName) is { } horizontal &&
-           ParseAuthorityForm(verticalName)?.Reference is { Wkid: { } vertical, IsGeographic: false }
+           ParseAuthorityForm(verticalName)?.Reference is { Wkid: { } vertical } &&
+           VerticalCrsCodes.Contains(vertical)
             ? new CrsName(horizontal.Reference.WithVerticalWkid(vertical)) { FollowsAuthorityAxisOrder = horizontal.FollowsAuthorityAxisOrder }
             : null;
 

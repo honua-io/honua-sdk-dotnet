@@ -78,9 +78,16 @@ public sealed partial class HonuaODataClient : IHonuaODataClient
         return page;
     }
 
-    /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI.</summary>
-    public Task<ODataEntityPage> QueryNextPageAsync(Uri nextLink, CancellationToken cancellationToken = default)
-        => ReadPageAsync(NextPageUri(nextLink), cancellationToken);
+    /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI. The page must have the <c>OutputCrs</c> of <paramref name="query"/>, the options of the first page.</summary>
+    public async Task<ODataEntityPage> QueryNextPageAsync(
+        Uri nextLink,
+        ODataQueryOptions? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var page = await ReadPageAsync(NextPageUri(nextLink), cancellationToken).ConfigureAwait(false);
+        ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+        return page;
+    }
 
     private async IAsyncEnumerable<ODataEntityPage> ReadPagesAsync(
         string entitySet, ODataQueryOptions? query, int? maxPages, [EnumeratorCancellation] CancellationToken cancellationToken)
