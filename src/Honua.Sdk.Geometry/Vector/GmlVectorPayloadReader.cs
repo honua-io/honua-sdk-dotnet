@@ -14,6 +14,8 @@ namespace Honua.Sdk.Geometry.Vector;
 /// </summary>
 public sealed class GmlVectorPayloadReader : IVectorPayloadReader
 {
+    private const int DeepestNesting = 256;
+
     /// <summary>Shared stateless reader instance.</summary>
     public static GmlVectorPayloadReader Instance { get; } = new();
 
@@ -48,6 +50,7 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
         ArgumentNullException.ThrowIfNull(document);
 
         var root = document.Root ?? throw new XmlException("GML vector payload has no root element.");
+        RequireBoundedNesting(root);
         var features = GmlFeatureElements.Find(root)
             .Select(element => ReadFeature(element, options?.GeometryFactory))
             .ToList();
@@ -71,6 +74,20 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
                 .Select(element => element.Attribute("srsName")?.Value)
                 .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
         }.ApplyQuery(options?.Query);
+    }
+
+    // The elements are read recursively, and a stack overflow cannot be caught.
+    private static void RequireBoundedNesting(XElement element, int depth = 0)
+    {
+        if (depth > DeepestNesting)
+        {
+            throw new NotSupportedException($"The GML document nests elements deeper than {DeepestNesting} levels.");
+        }
+
+        foreach (var child in element.Elements())
+        {
+            RequireBoundedNesting(child, depth + 1);
+        }
     }
 
     // A server that writes page links ends them with a page that has no next link.

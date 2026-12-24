@@ -79,7 +79,7 @@ internal static class FlatGeobufBinaryDecoder
         NtsGeometry? geometry = null;
         if (table.TryReadTable(0, out var geomTable))
         {
-            geometry = DecodeGeometry(geomTable, header.GeometryType, factory);
+            geometry = DecodeGeometry(geomTable, header.GeometryType, new PartContext(factory));
         }
 
         var propertiesBytes = table.ReadByteVector(1);
@@ -143,8 +143,9 @@ internal static class FlatGeobufBinaryDecoder
     private static NtsGeometry? DecodeGeometry(
         FlatBufferTableReader geomTable,
         FlatGeobufGeometryType headerType,
-        GeometryFactory factory)
+        PartContext context)
     {
+        var factory = context.Factory;
         var type = (FlatGeobufGeometryType)geomTable.ReadByte(6);
         if (type == FlatGeobufGeometryType.Unknown)
         {
@@ -162,16 +163,16 @@ internal static class FlatGeobufBinaryDecoder
             FlatGeobufGeometryType.MultiPoint => factory.CreateMultiPointFromCoords(coords),
             FlatGeobufGeometryType.MultiLineString => BuildMultiLineString(coords, ends, factory),
             FlatGeobufGeometryType.MultiPolygon or FlatGeobufGeometryType.PolyhedralSurface => BuildMultiPolygon(geomTable, factory),
-            FlatGeobufGeometryType.GeometryCollection => factory.CreateGeometryCollection([.. DecodeParts(geomTable, factory)]),
+            FlatGeobufGeometryType.GeometryCollection => factory.CreateGeometryCollection([.. DecodeParts<NtsGeometry>(geomTable, context)]),
             FlatGeobufGeometryType.CircularString => factory.CreateLineString(CurvePositions.FromArcs(coords)),
             FlatGeobufGeometryType.CompoundCurve => factory.CreateLineString(
-                CurvePositions.Join(DecodeParts(geomTable, factory).Select(static part => part.Coordinates))),
-            FlatGeobufGeometryType.CurvePolygon => BuildCurvePolygon(geomTable, factory),
-            FlatGeobufGeometryType.MultiCurve => factory.CreateMultiLineString([.. DecodeParts(geomTable, factory).Cast<LineString>()]),
-            FlatGeobufGeometryType.MultiSurface => factory.CreateMultiPolygon([.. DecodeParts(geomTable, factory).Cast<Polygon>()]),
+                CurvePositions.Join(DecodeParts<LineString>(geomTable, context).Select(static part => part.Coordinates))),
+            FlatGeobufGeometryType.CurvePolygon => BuildCurvePolygon(geomTable, context),
+            FlatGeobufGeometryType.MultiCurve => factory.CreateMultiLineString([.. DecodeParts<LineString>(geomTable, context)]),
+            FlatGeobufGeometryType.MultiSurface => factory.CreateMultiPolygon([.. DecodeParts<Polygon>(geomTable, context)]),
             FlatGeobufGeometryType.Tin => factory.CreateMultiPolygon(
-                [.. SliceRanges(coords, ends).Select(triangle => factory.CreatePolygon(EnsureClosedRing(triangle)))]),
-            FlatGeobufGeometryType.Unknown when coords.Length <= 1 => coords.Length == 1 ? factory.CreatePoint(coords[0]) : null,
+                [.. RingsOf(coords, ends).Select(triangle => factory.CreatePolygon(EnsureClosedRing(triangle)))]),
+            FlatGeobufGeometryType.Unknown when coords.Length <= 1 && !geomTable.TryGetTableVector(7, out _, out _) => coords.Length == 1 ? factory.CreatePoint(coords[0]) : null,
             _ => throw new NotSupportedException($"The FlatGeobuf geometry type '{type}' is not supported."),
         };
     }
@@ -269,31 +270,37 @@ internal static class FlatGeobufBinaryDecoder
         return factory.CreateMultiPolygon(polygons);
     }
 
-    private static Polygon BuildCurvePolygon(FlatBufferTableReader geomTable, GeometryFactory factory)
+    private static Polygon BuildCurvePolygon(FlatBufferTableReader geomTable, PartContext context)
     {
-        LinearRing[] rings = [.. DecodeParts(geomTable, factory).Select(ring => factory.CreateLinearRing(ring.Coordinates))];
-        return factory.CreatePolygon(rings.FirstOrDefault(), [.. rings.Skip(1)]);
+        LinearRing[] rings = [.. DecodeParts<LineString>(geomTable, context).Select(ring => context.Factory.CreateLinearRing(ring.Coordinates))];
+        return context.Factory.CreatePolygon(rings.FirstOrDefault(), [.. rings.Skip(1)]);
     }
 
-    private static List<NtsGeometry> DecodeParts(FlatBufferTableReader geomTable, GeometryFactory factory)
+    private static List<T> DecodeParts<T>(FlatBufferTableReader geomTable, PartContext context)
+        where T : NtsGeometry
     {
-        var parts = new List<NtsGeometry>();
+        var parts = new List<T>();
         if (!geomTable.TryGetTableVector(7, out var dataPos, out var count))
         {
             return parts;
         }
 
+        var inner = context.Nest();
         for (var i = 0; i < count; i++)
         {
-            var partTable = geomTable.ReadTableVectorElement(dataPos, i);
-            if (DecodeGeometry(partTable, FlatGeobufGeometryType.Unknown, factory) is { } parsed)
+            var part = DecodeGeometry(geomTable.ReadTableVectorElement(dataPos, i), FlatGeobufGeometryType.Unknown, inner);
+            if (part is not null)
             {
-                parts.Add(parsed);
+                parts.Add(part as T ?? throw new InvalidDataException($"A FlatGeobuf geometry holds a {part.GeometryType} where a {typeof(T).Name} belongs."));
             }
         }
 
         return parts;
     }
+
+    // Writers leave out the ends of a single ring.
+    private static List<Coordinate[]> RingsOf(Coordinate[] coords, uint[] ends)
+        => ends.Length == 0 && coords.Length > 0 ? [coords] : SliceRanges(coords, ends);
 
     private static List<Coordinate[]> SliceRanges(Coordinate[] coords, uint[] ends)
     {
@@ -330,5 +337,15 @@ internal static class FlatGeobufBinaryDecoder
         Array.Copy(ring, closed, ring.Length);
         closed[^1] = ring[0].Copy();
         return closed;
+    }
+
+    // The parts are decoded recursively, and a stack overflow cannot be caught.
+    private readonly record struct PartContext(GeometryFactory Factory, int Depth = 0)
+    {
+        private const int DeepestNesting = 64;
+
+        public PartContext Nest() => Depth < DeepestNesting
+            ? this with { Depth = Depth + 1 }
+            : throw new NotSupportedException($"The FlatGeobuf geometry nests parts deeper than {DeepestNesting} levels.");
     }
 }

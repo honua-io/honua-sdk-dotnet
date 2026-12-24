@@ -293,7 +293,8 @@ def write_flatgeobuf(corpus):
         f"GEOMETRYCOLLECTION ({arc},POINT (600100 2400000))"])
     corpus.vector("surfaces.fgb", "FlatGeobuf", [
         "POLYHEDRALSURFACE Z (((0 0 0,1 0 0,1 1 5,0 0 0)),((1 0 0,2 0 0,1 1 5,1 0 0)))",
-        "TIN Z (((0 0 0,1 0 0,1 1 5,0 0 0)),((1 0 0,2 0 0,1 1 5,1 0 0)))", "TRIANGLE Z ((0 0 0,1 0 0,1 1 5,0 0 0))"])
+        "TIN Z (((0 0 0,1 0 0,1 1 5,0 0 0)),((1 0 0,2 0 0,1 1 5,1 0 0)))", "TRIANGLE Z ((0 0 0,1 0 0,1 1 5,0 0 0))",
+        "TIN Z (((0 0 0,1 0 0,1 1 5,0 0 0)))"])
 
 
 def write_geoparquet(corpus):

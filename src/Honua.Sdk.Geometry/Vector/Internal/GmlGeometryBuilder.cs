@@ -3,12 +3,10 @@
 
 using System.Xml.Linq;
 using NetTopologySuite.Geometries;
-using NetTopologySuite.IO.GML2;
 using NtsGeometry = NetTopologySuite.Geometries.Geometry;
 
 namespace Honua.Sdk.Geometry.Vector.Internal;
 
-// Builds a geometry from GML elements. The coordinate reader reads points and lines, and the other geometries are composed of them.
 internal sealed class GmlGeometryBuilder(GeometryFactory factory)
 {
     private static readonly XNamespace XLink = "http://www.w3.org/1999/xlink";
@@ -16,7 +14,7 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
     public NtsGeometry Build(XElement element) => element.Name.LocalName switch
     {
         "MultiGeometry" or "GeometryCollection" => factory.CreateGeometryCollection([.. MembersOf(element).Select(Build)]),
-        "MultiPoint" => factory.CreateMultiPoint([.. MembersOf(element).Select(Read).Cast<Point>()]),
+        "MultiPoint" => factory.CreateMultiPoint([.. MembersOf(element).Select(BuildPoint)]),
         "MultiCurve" or "MultiLineString" => factory.CreateMultiLineString([.. MembersOf(element).Select(BuildLine)]),
         "MultiSurface" or "MultiPolygon" => factory.CreateMultiPolygon([.. MembersOf(element).SelectMany(BuildPolygons)]),
         "Curve" or "CompositeCurve" => BuildLine(element),
@@ -24,7 +22,7 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
         "Surface" or "CompositeSurface" or "PolyhedralSurface" or "TriangulatedSurface" or "Tin" => BuildSurface(element),
         "LineString" => BuildLine(element),
         "LinearRing" => BuildRing(element),
-        "Point" or "Envelope" => Read(element),
+        "Point" => BuildPoint(element),
         _ => throw Unsupported(element),
     };
 
@@ -38,7 +36,7 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
         => element.Name.LocalName.EndsWith("Member", StringComparison.Ordinal) ||
            element.Name.LocalName.EndsWith("Members", StringComparison.Ordinal);
 
-    private static IEnumerable<XElement> ContentOf(XElement property)
+    public static IEnumerable<XElement> ContentOf(XElement property)
         => property.Attribute(XLink + "href") is { } reference && !property.HasElements
             ? throw new NotSupportedException(
                 $"The GML element '{property.Name.LocalName}' refers to '{reference.Value}' instead of holding the geometry.")
@@ -88,8 +86,23 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
 
     private LinearRing BuildRing(XElement element) => factory.CreateLinearRing(ReadLine(element));
 
-    private Coordinate[] ReadPositions(XElement element)
-        => Read(new XElement(element.Name.Namespace + "LineString", element.Attributes(), element.Nodes())).Coordinates;
+    private Point BuildPoint(XElement element)
+        => element.Name.LocalName != "Point" ? throw Unsupported(element)
+            : ReadPositions(element) switch
+            {
+                [] => factory.CreatePoint(),
+                [var position] => factory.CreatePoint(position),
+                var positions => throw new FormatException($"A GML Point holds {positions.Length} positions."),
+            };
 
-    private NtsGeometry Read(XElement element) => new GMLReader(factory).Read(new XDocument(new XElement(element)));
+    private Coordinate[] ReadPositions(XElement element)
+    {
+        var positions = GmlPositions.Read(element);
+        foreach (var position in positions)
+        {
+            factory.PrecisionModel.MakePrecise(position);
+        }
+
+        return positions;
+    }
 }

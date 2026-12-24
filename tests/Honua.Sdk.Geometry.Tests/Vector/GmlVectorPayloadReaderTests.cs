@@ -318,6 +318,7 @@ public sealed class GmlVectorPayloadReaderTests
 
     [Theory]
     [InlineData("<gml:Solid/>", "'Solid'")]
+    [InlineData("<gml:Envelope><gml:pos>0 0</gml:pos><gml:pos>1 1</gml:pos></gml:Envelope>", "'Envelope'")]
     [InlineData("<gml:MultiGeometry><gml:geometryMember><gml:OrientableCurve/></gml:geometryMember></gml:MultiGeometry>", "'OrientableCurve'")]
     [InlineData("<gml:Curve><gml:segments><gml:Clothoid/></gml:segments></gml:Curve>", "'Clothoid'")]
     [InlineData("<gml:Surface><gml:patches><gml:Cone/></gml:patches></gml:Surface>", "'Cone'")]
@@ -325,6 +326,42 @@ public sealed class GmlVectorPayloadReaderTests
     public async Task GeometryThatCannotBeRead_IsRefusedByName(string geometry, string name)
         => Assert.Contains(
             name, (await Assert.ThrowsAsync<NotSupportedException>(() => ReadShapeAsync(geometry))).Message, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("<gml:posList>0 0 1E1\n1e1\t20 20</gml:posList>")]
+    [InlineData("<gml:pos>0\n0</gml:pos><gml:pos>1E1 10</gml:pos><gml:pos>20 20</gml:pos>")]
+    [InlineData("<gml:coordinates>0,0 1E1,10\n20,20</gml:coordinates>")]
+    [InlineData("<gml:coordinates decimal=\",\" cs=\" \" ts=\";\">0,0 0; 10 10,0;20 20</gml:coordinates>")]
+    [InlineData("<gml:coord><gml:X>0</gml:X><gml:Y>0</gml:Y></gml:coord><gml:coord><gml:X>10</gml:X><gml:Y>10</gml:Y></gml:coord><gml:coord><gml:X>20</gml:X><gml:Y>20</gml:Y></gml:coord>")]
+    [InlineData("<gml:pointProperty><gml:Point><gml:pos>0 0</gml:pos></gml:Point></gml:pointProperty><gml:pos>10 10</gml:pos><gml:pos>20 20</gml:pos>")]
+    public async Task PositionsInEveryNotation_AreAllRead(string positions)
+        => Assert.Equal(
+            [new(0, 0), new(10, 10), new(20, 20)],
+            (await ReadShapeAsync($"<gml:LineString>{positions}</gml:LineString>")).Geometry!.Coordinates);
+
+    [Theory]
+    [InlineData("<gml:posList>0 0 1 x</gml:posList>")]
+    [InlineData("<gml:coordinates>0,0 1</gml:coordinates>")]
+    [InlineData("<gml:coord><gml:X>0</gml:X></gml:coord>")]
+    public Task PositionThatIsNotNumbers_IsRefused(string positions)
+        => Assert.ThrowsAsync<FormatException>(() => ReadShapeAsync($"<gml:LineString>{positions}</gml:LineString>"));
+
+    [Fact]
+    public async Task Gml2GeometryAsTheDocument_IsRead()
+    {
+        var result = await ReadDocumentAsync("""
+            <gml:Point xmlns:gml="http://www.opengis.net/gml"><gml:coord><gml:X>1</gml:X><gml:Y>2</gml:Y><gml:Z>3</gml:Z></gml:coord></gml:Point>
+            """);
+
+        var position = Assert.Single(result.Features).Geometry!.Coordinate;
+        Assert.Equal((1.0, 2.0, 3.0), (position.X, position.Y, position.Z));
+    }
+
+    [Fact]
+    public Task DocumentNestedTooDeep_IsRefused()
+        => Assert.ThrowsAsync<NotSupportedException>(() => ReadShapeAsync(
+            string.Concat(Enumerable.Repeat("<gml:MultiGeometry><gml:geometryMember>", 5000)) +
+            string.Concat(Enumerable.Repeat("</gml:geometryMember></gml:MultiGeometry>", 5000))));
 
     [Fact]
     public async Task CurveOfSeveralParts_IsOneLine()

@@ -245,6 +245,8 @@ public sealed class HonuaImageServerRasterDataClientTests
     [Theory]
     [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]]}""", "EPSG:3857", "esriGeometryPolygon", 3857)]
     [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]],"spatialReference":{"wkid":26904}}""", "EPSG:3857", "esriGeometryPolygon", 26904)]
+    [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]],"spatialReference":null}""", "EPSG:3857", "esriGeometryPolygon", 3857)]
+    [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]],"spatialReference":{}}""", "EPSG:3857", "esriGeometryPolygon", 3857)]
     [InlineData("""{"xmin":0,"ymin":0,"xmax":10,"ymax":10}""", null, "esriGeometryEnvelope", null)]
     public async Task GetCoverageStatisticsAsync_AreaOfInterest_IsSent(string area, string? crs, string geometryType, int? wkid)
     {

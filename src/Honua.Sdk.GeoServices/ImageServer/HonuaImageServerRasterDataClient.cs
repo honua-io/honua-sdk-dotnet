@@ -261,7 +261,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
     // The CRS that the geometry states itself applies before the one beside it.
     private static string BuildStatisticsArea(FeatureSpatialFilter area)
     {
-        if (CrsRequestText.ToWkid(area.Crs) is not { } wkid || area.Geometry.TryGetProperty("spatialReference", out _))
+        if (CrsRequestText.ToWkid(area.Crs) is not { } wkid || StatesSpatialReference(area.Geometry))
         {
             return area.Geometry.GetRawText();
         }
@@ -270,6 +270,10 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         geometry["spatialReference"] = new JsonObject { ["wkid"] = wkid };
         return geometry.ToJsonString();
     }
+
+    private static bool StatesSpatialReference(JsonElement geometry)
+        => geometry.TryGetProperty("spatialReference", out var reference) && reference.ValueKind == JsonValueKind.Object &&
+           reference.EnumerateObject().Any(static member => member.Value.ValueKind != JsonValueKind.Null);
 
     private static List<RasterBandStatistics> ParseBandStatistics(
         JsonElement root, int[]? bandIds)

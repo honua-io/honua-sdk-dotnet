@@ -80,6 +80,59 @@ public sealed class FlatGeobufReaderTests
         Assert.Equal([1, 2], rows.Features.Select(row => row.Attributes["id"].GetInt32()));
     }
 
+    [Theory]
+    [InlineData(64)]
+    [InlineData(10)]
+    public async Task ReadAsync_CollectionsInsideCollections_AreRead(int depth)
+    {
+        var geometry = await ReadGeometryAsync(builder => NestCollections(builder, depth));
+
+        Assert.Equal(new Coordinate(1, 2), Assert.Single(geometry!.Coordinates));
+    }
+
+    [Fact]
+    public async Task ReadAsync_CollectionsNestedTooDeep_AreRefused()
+        => await Assert.ThrowsAsync<NotSupportedException>(() => ReadGeometryAsync(static builder => NestCollections(builder, 70)));
+
+    [Fact]
+    public async Task ReadAsync_PartOfAnotherType_IsInvalid()
+        => await Assert.ThrowsAsync<InvalidDataException>(() => ReadGeometryAsync(
+            static builder => CreateParent(builder, FlatGeobufGeometryType.MultiCurve, CreatePoint(builder))));
+
+    [Fact]
+    public async Task ReadAsync_PartsOfAnUnknownType_AreRefused()
+        => await Assert.ThrowsAsync<NotSupportedException>(() => ReadGeometryAsync(
+            static builder => CreateParent(builder, (FlatGeobufGeometryType)200, CreatePoint(builder))));
+
+    private static async Task<NetTopologySuite.Geometries.Geometry?> ReadGeometryAsync(Func<BackwardFlatBufferBuilder, int> createGeometry)
+    {
+        var builder = new BackwardFlatBufferBuilder();
+        var feature = builder.Finish(builder.CreateTable(2, [Field.Offset(0, createGeometry(builder))]));
+        using var file = new MemoryStream();
+        file.Write([0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62, 0x00]);
+        WriteLengthPrefixed(file, BuildFlatGeobufHeaderMessage(indexNodeSize: 0));
+        WriteLengthPrefixed(file, feature);
+        file.Position = 0;
+        return Assert.Single((await FlatGeobufVectorPayloadReader.Instance.ReadAsync(file)).Features).Geometry;
+    }
+
+    private static int NestCollections(BackwardFlatBufferBuilder builder, int depth)
+    {
+        var geometry = CreatePoint(builder);
+        for (var level = 0; level < depth; level++)
+        {
+            geometry = CreateParent(builder, FlatGeobufGeometryType.GeometryCollection, geometry);
+        }
+
+        return geometry;
+    }
+
+    private static int CreatePoint(BackwardFlatBufferBuilder builder)
+        => builder.CreateTable(8, [Field.Offset(1, builder.CreateDoubleVector([1, 2])), Field.Byte(6, (byte)FlatGeobufGeometryType.Point)]);
+
+    private static int CreateParent(BackwardFlatBufferBuilder builder, FlatGeobufGeometryType type, int part)
+        => builder.CreateTable(8, [Field.Offset(7, builder.CreateOffsetVector([part])), Field.Byte(6, (byte)type)]);
+
     private static byte[] BuildSyntheticFlatGeobuf()
     {
         using var output = new MemoryStream();

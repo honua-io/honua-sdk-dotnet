@@ -1,0 +1,98 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Globalization;
+using System.Xml.Linq;
+using NetTopologySuite.Geometries;
+
+namespace Honua.Sdk.Geometry.Vector.Internal;
+
+internal static class GmlPositions
+{
+    public static Coordinate[] Read(XElement geometry) => [.. geometry.Elements().SelectMany(ReadChild)];
+
+    public static string[] SplitValues(XElement element) => SplitAtWhitespace(element.Value);
+
+    private static IEnumerable<Coordinate> ReadChild(XElement child) => child.Name.LocalName switch
+    {
+        "pos" => [ReadPosition(child)],
+        "posList" => ReadList(child),
+        "coordinates" => ReadTuples(child),
+        "coord" => [ReadParts(child)],
+        "pointProperty" or "pointRep" => GmlGeometryBuilder.ContentOf(child).SelectMany(Read),
+        _ => [],
+    };
+
+    private static Coordinate ReadPosition(XElement position)
+        => SplitValues(position) is { Length: 2 or 3 } values
+            ? ToCoordinate(values)
+            : throw new FormatException($"GML position '{position.Value.Trim()}' does not hold two or three values.");
+
+    private static Coordinate ReadParts(XElement coord)
+    {
+        var values = coord.Elements().Where(part => part.Name.LocalName is "X" or "Y" or "Z").Select(static part => part.Value).ToArray();
+        return values.Length is 2 or 3
+            ? ToCoordinate(values)
+            : throw new FormatException($"A GML coord holds {values.Length} values instead of two or three.");
+    }
+
+    private static IEnumerable<Coordinate> ReadList(XElement positions)
+    {
+        var values = SplitValues(positions);
+        return values.Chunk(ResolveListDimension(positions, values.Length)).Select(ToCoordinate);
+    }
+
+    private static int ResolveListDimension(XElement positions, int count)
+    {
+        var dimension = DeclaredDimension(positions) ?? DimensionFromPositionCount(positions, count) ?? (count % 2 != 0 && count % 3 == 0 ? 3 : 2);
+        return dimension is 2 or 3 && count % dimension == 0
+            ? dimension
+            : throw new FormatException(
+                $"A GML posList holds {count} values, which does not match {dimension} values for each position.");
+    }
+
+    private static int? DimensionFromPositionCount(XElement positions, int valueCount)
+        => int.TryParse(positions.Attribute("count")?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var positionCount) &&
+           positionCount > 0 && valueCount % positionCount == 0
+            ? valueCount / positionCount
+            : null;
+
+    private static int? DeclaredDimension(XElement element)
+        => element.AncestorsAndSelf()
+            .Select(candidate => candidate.Attribute("srsDimension")?.Value)
+            .FirstOrDefault(value => value is not null) is { } declared
+                ? int.Parse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture)
+                : null;
+
+    // GML 2 lets the element choose its separators: "1,2 3,4" by default.
+    private static IEnumerable<Coordinate> ReadTuples(XElement coordinates)
+    {
+        var tupleSeparator = Separator(coordinates, "ts", " ");
+        var valueSeparator = Separator(coordinates, "cs", ",");
+        var decimalSeparator = Separator(coordinates, "decimal", ".");
+        var tuples = string.IsNullOrWhiteSpace(tupleSeparator)
+            ? SplitAtWhitespace(coordinates.Value)
+            : coordinates.Value.Split(tupleSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return tuples.Select(tuple =>
+        {
+            var values = string.IsNullOrWhiteSpace(valueSeparator)
+                ? SplitAtWhitespace(tuple)
+                : tuple.Split(valueSeparator, StringSplitOptions.TrimEntries);
+            return values.Length is 2 or 3
+                ? ToCoordinate(Array.ConvertAll(values, value => value.Replace(decimalSeparator, ".", StringComparison.Ordinal)))
+                : throw new FormatException($"GML coordinate '{tuple}' does not hold two or three values.");
+        });
+    }
+
+    private static string Separator(XElement coordinates, string name, string standard)
+        => coordinates.Attribute(name)?.Value is { Length: > 0 } declared ? declared : standard;
+
+    private static string[] SplitAtWhitespace(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    private static Coordinate ToCoordinate(string[] values)
+        => values.Length == 3
+            ? new CoordinateZ(Parse(values[0]), Parse(values[1]), Parse(values[2]))
+            : new Coordinate(Parse(values[0]), Parse(values[1]));
+
+    private static double Parse(string value) => double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
+}
