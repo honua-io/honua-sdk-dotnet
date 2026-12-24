@@ -109,7 +109,10 @@ public sealed class SourceQueryContractTests
 
         var ids = await source.QueryObjectIdsAsync(new SourceQuery
         {
-            Offset = 1, Limit = 3, Fields = ["name"], OrderBy = "OBJECTID ASC"
+            Offset = 1,
+            Limit = 3,
+            Fields = ["name"],
+            OrderBy = "OBJECTID ASC"
         });
 
         Assert.Equal(["5", "6", "7"], ids);

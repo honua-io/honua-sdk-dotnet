@@ -149,14 +149,17 @@ public sealed class AdminAlertsWebhooksSchedulesTests
         var scheduledOnly = await schedules.ListScheduledWorkflowPublicationsAsync();
         var published = await schedules.PublishScheduledWorkflowAsync(new PublishWorkflowScheduleRequest
         {
-            PackageId = "pkg-etl", PackageVersion = 2, PublicationId = "pub-nightly",
+            PackageId = "pkg-etl",
+            PackageVersion = 2,
+            PublicationId = "pub-nightly",
             Schedule = new WorkflowSchedule { CronExpression = "0 2 * * *", TimeZone = "UTC", Enabled = true },
         });
         var paused = await schedules.PauseWorkflowPublicationAsync("pub-nightly");
         var resumed = await schedules.ResumeWorkflowPublicationAsync("pub-nightly");
         var run = await schedules.RunWorkflowPublicationAsync("pub-nightly", new RunWorkflowPublicationRequest
         {
-            IdempotencyKey = "run-key-1", Parameters = new Dictionary<string, string> { ["region"] = "west" },
+            IdempotencyKey = "run-key-1",
+            Parameters = new Dictionary<string, string> { ["region"] = "west" },
         });
         var deleted = await schedules.DeleteWorkflowPublicationAsync("pub-nightly");
 

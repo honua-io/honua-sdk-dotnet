@@ -107,11 +107,15 @@ public sealed class HonuaVersionManagementClientTests
         var target = new VersionTarget("parcels", VersionGuidBraced);
         var created = await client.CreateVersionAsync("parcels", new CreateVersionRequest
         {
-            VersionName = "sprint1", AccessPermission = VersionAccessLevel.Protected, Description = "Field edits",
+            VersionName = "sprint1",
+            AccessPermission = VersionAccessLevel.Protected,
+            Description = "Field edits",
         });
         var altered = await client.AlterVersionAsync(target, new AlterVersionRequest
         {
-            VersionName = "sprint1-renamed", AccessPermission = VersionAccessLevel.Public, Description = "Updated",
+            VersionName = "sprint1-renamed",
+            AccessPermission = VersionAccessLevel.Public,
+            Description = "Updated",
         });
         var deletedByGuid = await client.DeleteVersionAsync("parcels", VersionGuidBraced);
         var deletedByName = await client.DeleteVersionByNameAsync("parcels", "alice.sprint1-renamed");

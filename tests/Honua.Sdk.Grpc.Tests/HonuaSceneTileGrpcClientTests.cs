@@ -176,24 +176,24 @@ public sealed class HonuaSceneTileGrpcClientTests
         string sceneId,
         HonuaGrpcTransport profile,
         Uri targetUri) => new()
-    {
-        TargetUri = targetUri,
-        Authority = targetUri.IsDefaultPort ? targetUri.Host : $"{targetUri.Host}:{targetUri.Port}",
-        TransportProfile = profile,
-        TlsRequired = string.Equals(targetUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase),
-        ServiceName = "geospatial.v1.TileService",
-        SceneId = sceneId,
-        GetTile = new HonuaSceneGrpcOperation
         {
-            FullMethodName = "geospatial.v1.TileService/GetTile",
-            CallShape = HonuaSceneGrpcCallShape.Unary,
-        },
-        StreamTiles = new HonuaSceneGrpcOperation
-        {
-            FullMethodName = "geospatial.v1.TileService/StreamTiles",
-            CallShape = HonuaSceneGrpcCallShape.ServerStreaming,
-        },
-    };
+            TargetUri = targetUri,
+            Authority = targetUri.IsDefaultPort ? targetUri.Host : $"{targetUri.Host}:{targetUri.Port}",
+            TransportProfile = profile,
+            TlsRequired = string.Equals(targetUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase),
+            ServiceName = "geospatial.v1.TileService",
+            SceneId = sceneId,
+            GetTile = new HonuaSceneGrpcOperation
+            {
+                FullMethodName = "geospatial.v1.TileService/GetTile",
+                CallShape = HonuaSceneGrpcCallShape.Unary,
+            },
+            StreamTiles = new HonuaSceneGrpcOperation
+            {
+                FullMethodName = "geospatial.v1.TileService/StreamTiles",
+                CallShape = HonuaSceneGrpcCallShape.ServerStreaming,
+            },
+        };
 
     private static AsyncUnaryCall<T> CreateAsyncUnaryCall<T>(T response)
         => new(

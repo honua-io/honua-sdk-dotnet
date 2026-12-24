@@ -221,7 +221,10 @@ public sealed class OfflineOutageTests : IDisposable
         var operationId = Assert.Single(await _journal.GetUnsentAsync(Package)).OperationId;
         await _journal.MarkRetryAsync(new OfflineRetryCheckpoint
         {
-            OperationId = operationId, PackageId = Package, SourceId = "parks", AttemptCount = new OfflineSyncEngineOptions().MaxAttempts,
+            OperationId = operationId,
+            PackageId = Package,
+            SourceId = "parks",
+            AttemptCount = new OfflineSyncEngineOptions().MaxAttempts,
         });
         var engine = CreateEngine();
         await engine.SyncAsync(ManifestFor(FeatureProtocolIds.GeoServicesFeatureService));

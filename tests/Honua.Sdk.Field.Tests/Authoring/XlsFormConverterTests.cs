@@ -303,6 +303,7 @@ public sealed class XlsFormConverterTests
 
     private static XlsFormRow Row(int number, params (string Key, string Value)[] cells) => new()
     {
-        RowNumber = number, Cells = cells.ToDictionary(c => c.Key, c => c.Value, StringComparer.Ordinal)
+        RowNumber = number,
+        Cells = cells.ToDictionary(c => c.Key, c => c.Value, StringComparer.Ordinal)
     };
 }

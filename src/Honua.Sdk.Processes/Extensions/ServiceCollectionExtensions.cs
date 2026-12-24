@@ -23,9 +23,12 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaProcessesClientOptions.ValidateBaseAddress(o.BaseAddress);
-        HonuaProcessesClientOptions.ValidateTimeout(o.Timeout);
-        HonuaProcessesClientOptions.ValidateSizeLimits(o); });
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o =>
+        {
+            HonuaProcessesClientOptions.ValidateBaseAddress(o.BaseAddress);
+            HonuaProcessesClientOptions.ValidateTimeout(o.Timeout);
+            HonuaProcessesClientOptions.ValidateSizeLimits(o);
+        });
         HonuaOptionsRegistration.RegisterOrigin<HonuaProcessesClientOptions>(services, nameof(IHonuaProcessesClient));
         var httpBuilder = services.AddHttpClient<IHonuaProcessesClient, HonuaProcessesClient>((sp, client) =>
         {

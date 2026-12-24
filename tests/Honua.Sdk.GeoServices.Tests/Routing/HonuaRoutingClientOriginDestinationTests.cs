@@ -193,11 +193,11 @@ public sealed class HonuaRoutingClientOriginDestinationTests
     private static OriginDestinationCostMatrixRequest CreateRequestWithOptions(
         RoutingLocation point,
         OriginDestinationCostMatrixOptions options) => new()
-    {
-        Origins = [point],
-        Destinations = [point],
-        Options = options
-    };
+        {
+            Origins = [point],
+            Destinations = [point],
+            Options = options
+        };
 
     private static HonuaRoutingClient CreateClient(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
     {

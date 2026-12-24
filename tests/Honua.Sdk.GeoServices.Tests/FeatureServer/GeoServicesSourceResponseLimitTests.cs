@@ -179,7 +179,11 @@ public sealed class GeoServicesSourceResponseLimitTests
 
         var failure = await Assert.ThrowsAsync<ArgumentException>(() => client.AddAttachmentAsync(new FeatureAttachmentAddRequest
         {
-            Source = new FeatureSource { ServiceId = "Hydrants", LayerId = 0 }, ObjectId = 1, Content = upload, Name = "a.png", ContentType = "png",
+            Source = new FeatureSource { ServiceId = "Hydrants", LayerId = 0 },
+            ObjectId = 1,
+            Content = upload,
+            Name = "a.png",
+            ContentType = "png",
         }));
 
         Assert.Contains("'png'", failure.Message, StringComparison.Ordinal);

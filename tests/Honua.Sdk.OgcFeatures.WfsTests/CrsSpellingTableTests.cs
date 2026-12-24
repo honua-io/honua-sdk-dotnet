@@ -34,10 +34,10 @@ public sealed class CrsSpellingTableTests
         "WFS features CRS" => CrsSpellingTable.SentParameterAsync(
             "SRSNAME", http => new HonuaWfsClient(http).GetFeaturesAsync(new GetFeaturesRequest { TypeNames = "parcels", SrsName = crs })),
         "WFS features box CRS" => SentBoxCrsAsync(http => new HonuaWfsClient(http).GetFeaturesAsync(new GetFeaturesRequest
-            {
-                TypeNames = "parcels",
-                Bbox = new WfsBoundingBox { MinX = 1, MinY = 2, MaxX = 3, MaxY = 4, Crs = crs },
-            })),
+        {
+            TypeNames = "parcels",
+            Bbox = new WfsBoundingBox { MinX = 1, MinY = 2, MaxX = 3, MaxY = 4, Crs = crs },
+        })),
         _ => throw new InvalidOperationException($"No request is defined for {request}."),
     };
 

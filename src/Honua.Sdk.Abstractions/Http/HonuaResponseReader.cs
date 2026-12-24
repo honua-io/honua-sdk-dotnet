@@ -30,7 +30,7 @@ internal sealed class HonuaResponseReader(Func<string, HonuaHttpFailure, HonuaHt
         => Interpret(body, answer, () => JsonSerializer.Deserialize(body, typeInfo));
 
     public JsonDocument ReadDocument(string body, string answer)
-            {
+    {
         var document = Interpret(body, answer, () => JsonDocument.Parse(body));
         if (document.RootElement.ValueKind != JsonValueKind.Null)
         {

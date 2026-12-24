@@ -72,7 +72,8 @@ public sealed class HonuaOgcFeaturesClientPagingTests
             return Task.FromResult(TestHelpers.CreateRawJsonResponse("""
                 {"type":"FeatureCollection","features":[{"type":"Feature","id":"1","properties":{}}],"links":[{"href":"?offset=10","rel":"next"}]}
                 """));
-        })) { BaseAddress = new Uri("http://localhost:5000") };
+        }))
+        { BaseAddress = new Uri("http://localhost:5000") };
         var client = new HonuaOgcFeaturesClient(http);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>

@@ -156,7 +156,8 @@ public sealed class RasterExtentAxisOrderTests
             return Task.FromResult(isCoverage
                 ? RecordingHttpMessageHandler.BinaryResponse(RecordingHttpMessageHandler.MinimalGeoTiffBytes(), "image/tiff")
                 : metadata);
-        })) { BaseAddress = new Uri("http://localhost:5000") };
+        }))
+        { BaseAddress = new Uri("http://localhost:5000") };
         return (create(http), sent);
     }
 

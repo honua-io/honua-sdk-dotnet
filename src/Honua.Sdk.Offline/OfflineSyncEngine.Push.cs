@@ -329,7 +329,10 @@ public sealed partial class OfflineSyncEngine
         {
             return IncompleteReceipt(upload, new FeatureEditError
             {
-                Code = EditDelivery.ReadCode(ex), Message = ex.Message, CommitUnknown = true, Unanswered = !EditDelivery.IsAnswered(ex),
+                Code = EditDelivery.ReadCode(ex),
+                Message = ex.Message,
+                CommitUnknown = true,
+                Unanswered = !EditDelivery.IsAnswered(ex),
             });
         }
         catch (HonuaException ex) when (IsConflict(ex) && !MayStillRun(upload, ex))

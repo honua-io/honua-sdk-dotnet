@@ -126,7 +126,12 @@ public sealed class LayerPublishQueueTests
     private static HttpResponseMessage Job(string status, int? storageLayerId = null, string? errorMessage = null)
         => TestHelpers.CreateJsonResponse(new
         {
-            jobId = "job-1", status, rowsMaterialized = 10_000, rowsTotal = 25_000, storageLayerId, errorMessage,
+            jobId = "job-1",
+            status,
+            rowsMaterialized = 10_000,
+            rowsTotal = 25_000,
+            storageLayerId,
+            errorMessage,
         });
 
     private static HttpResponseMessage LayerPage(params object[] layers)

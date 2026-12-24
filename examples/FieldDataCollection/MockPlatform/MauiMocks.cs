@@ -74,7 +74,8 @@ namespace Microsoft.Maui.Controls
 namespace Microsoft.Maui.Controls.Maps
 {
     public class Map : Microsoft.Maui.Controls.ContentView { }
-    public class Pin {
+    public class Pin
+    {
         public Location? Location { get; set; }
         public string? Label { get; set; }
         public string? Address { get; set; }

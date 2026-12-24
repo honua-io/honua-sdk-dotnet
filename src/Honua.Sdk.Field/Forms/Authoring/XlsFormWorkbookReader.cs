@@ -44,7 +44,8 @@ internal sealed class XlsFormWorkbookReader(ZipArchive zip)
             Diagnostics = _errors,
             Value = _errors.Count > 0 ? null : new XlsFormWorkbook
             {
-                Survey = survey, Choices = sheets.GetValueOrDefault("choices") ?? [],
+                Survey = survey,
+                Choices = sheets.GetValueOrDefault("choices") ?? [],
                 Settings = sheets.GetValueOrDefault("settings") ?? []
             }
         };

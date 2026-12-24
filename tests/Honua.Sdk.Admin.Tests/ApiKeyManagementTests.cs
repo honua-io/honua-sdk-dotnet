@@ -54,8 +54,11 @@ public sealed class ApiKeyManagementTests
 
         var result = await client.CreateApiKeyAsync(new CreateAdminApiKeyRequest
         {
-            Name = "operator", Permissions = ["admin"], ExpiresAt = expiresAt,
-            AllowedReferrers = ["https://maps.example/*"], AllowedIpRanges = ["192.0.2.0/24"]
+            Name = "operator",
+            Permissions = ["admin"],
+            ExpiresAt = expiresAt,
+            AllowedReferrers = ["https://maps.example/*"],
+            AllowedIpRanges = ["192.0.2.0/24"]
         });
 
         Assert.Equal(KeyId, result.ApiKey.Id);
@@ -148,7 +151,12 @@ public sealed class ApiKeyManagementTests
             Assert.Equal($"/api/v1/admin/api-keys/{KeyId:D}/effective-permissions", request.RequestUri!.AbsolutePath);
             return Task.FromResult(TestHelpers.CreateJsonResponse(new
             {
-                id = KeyId, name = "agent", status = "revoked", kind = "agent", permissions = new[] { "agent" }, canAuthenticate = false
+                id = KeyId,
+                name = "agent",
+                status = "revoked",
+                kind = "agent",
+                permissions = new[] { "agent" },
+                canAuthenticate = false
             }));
         });
 
@@ -215,9 +223,16 @@ public sealed class ApiKeyManagementTests
 
     private static object Metadata(string status = "active", string kind = "standard") => new
     {
-        id = KeyId, name = "operator", keyPrefix = "test-prefix", kind, permissions = new[] { "admin" }, status,
-        createdAt = "2026-11-01T00:00:00Z", updatedAt = "2026-11-02T00:00:00Z",
-        allowedReferrers = new[] { "https://maps.example/*" }, allowedIpRanges = new[] { "192.0.2.0/24" }
+        id = KeyId,
+        name = "operator",
+        keyPrefix = "test-prefix",
+        kind,
+        permissions = new[] { "admin" },
+        status,
+        createdAt = "2026-11-01T00:00:00Z",
+        updatedAt = "2026-11-02T00:00:00Z",
+        allowedReferrers = new[] { "https://maps.example/*" },
+        allowedIpRanges = new[] { "192.0.2.0/24" }
     };
 
     private sealed class CancellationHandler : HttpMessageHandler

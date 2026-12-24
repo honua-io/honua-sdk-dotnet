@@ -112,7 +112,8 @@ internal static class CrsSpellingTable
             var query = HttpUtility.ParseQueryString(request.RequestUri!.Query);
             var form = HttpUtility.ParseQueryString(request.Content is null ? "" : await request.Content.ReadAsStringAsync());
             sent = query[parameter] ?? form[parameter];
-        })) { BaseAddress = new Uri("http://localhost:5000") };
+        }))
+        { BaseAddress = new Uri("http://localhost:5000") };
 
         try
         {

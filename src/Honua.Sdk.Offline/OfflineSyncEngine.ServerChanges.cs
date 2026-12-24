@@ -133,7 +133,8 @@ public sealed partial class OfflineSyncEngine
                 if (changes.Count > 0)
                 {
                     return UploadEvaluation.Conflict($"The server changed {string.Join(", ", changes)} of feature '{current.Id}' since this edit was made.", null)
-                        with { ServerFeature = current };
+                        with
+                    { ServerFeature = current };
                 }
             }
         }
