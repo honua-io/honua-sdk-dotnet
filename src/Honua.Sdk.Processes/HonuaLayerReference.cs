@@ -181,7 +181,7 @@ public sealed record HonuaLayerReference
         }
     }
 
-    private bool SelectsNoRows => Selection?.ObjectIds is { Count: 0 };
+    internal bool SelectsNoRows => Selection?.ObjectIds is { Count: 0 };
 
     private bool HoldsItsOwnFeatures => Kind is HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef;
 

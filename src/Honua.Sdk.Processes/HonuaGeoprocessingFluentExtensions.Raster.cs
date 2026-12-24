@@ -141,6 +141,11 @@ public static partial class HonuaGeoprocessingFluentExtensions
                 nameof(request));
         }
 
+        if (request.Zones.SelectsNoRows)
+        {
+            throw new ArgumentException("Zonal statistics requires at least one zone, and the object ID list of the zones is empty.", nameof(request));
+        }
+
         var inputs = new Dictionary<string, JsonElement>(source.ToInputs(), StringComparer.Ordinal)
         {
             ["zones"] = HonuaLayerDestination.SerializeString(

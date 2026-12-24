@@ -182,7 +182,8 @@ Features clients. Raw, stream and vector item requests of the OGC API Features
 client throw `ArgumentException` for an empty list, because there is no payload to
 return. In the OGC API Records and STAC clients an empty `Ids` or `ExternalIds`
 list selects nothing, whatever the other list has: the typed methods return an
-empty page, and the JSON and raw methods throw. A process whose layer selection has an empty `ObjectIds` list runs on no rows.
+empty page, and the JSON and raw methods throw. A process whose layer selection has an empty `ObjectIds` list runs on no rows,
+except zonal statistics, which needs a zone and throws `ArgumentException`.
 Inline GeoJSON and artifact layers take no other selection and no field list: a built-in process throws
 `ArgumentException` for one, because the server would run on every row.
 

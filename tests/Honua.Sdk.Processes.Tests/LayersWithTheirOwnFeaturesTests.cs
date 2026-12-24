@@ -45,16 +45,16 @@ public sealed class LayersWithTheirOwnFeaturesTests
     }
 
     [Fact]
-    public async Task EmptyObjectIdList_OnInlineZones_RunsOnNoZones()
+    public async Task EmptyObjectIdList_OnInlineZones_IsRefusedBecauseZonesAreRequired()
     {
-        var inputs = await SentZoneInputsAsync(new HonuaLayerSelection { ObjectIds = [] });
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => RunZonalStatisticsAsync(new HonuaLayerSelection { ObjectIds = [] }));
 
-        AssertNoFeatures(Encoding.UTF8.GetString(Convert.FromBase64String(inputs.GetProperty("zones").GetString()!)));
+        Assert.Contains("at least one zone", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task OtherSelection_OnInlineZones_IsRefused()
-        => await Assert.ThrowsAsync<ArgumentException>(() => SentZoneInputsAsync(new HonuaLayerSelection { Where = "status = 'open'" }));
+        => await Assert.ThrowsAsync<ArgumentException>(() => RunZonalStatisticsAsync(new HonuaLayerSelection { Where = "status = 'open'" }));
 
     [Theory]
     [MemberData(nameof(LayersThatHoldTheirOwnFeatures))]
@@ -74,13 +74,11 @@ public sealed class LayersWithTheirOwnFeaturesTests
         Assert.Equal("""{"type":"FeatureCollection","features":[]}""", json);
     }
 
-    private static async Task<JsonElement> SentZoneInputsAsync(HonuaLayerSelection selection)
+    private static Task RunZonalStatisticsAsync(HonuaLayerSelection selection)
     {
-        var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
         var zones = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[{"type":"Feature","geometry":null,"properties":{}}]}""") with { Selection = selection };
-        _ = await CreateRecordingClient(calls).ZonalStatisticsAsync(
+        return CreateRecordingClient([]).ZonalStatisticsAsync(
             HonuaRasterReference.FromCatalogLayer(1), new HonuaZonalStatisticsRequest { Zones = zones });
-        return Assert.Single(calls).Inputs;
     }
 
     private static async Task<JsonElement> SentInputsAsync(HonuaLayerReference layer)
