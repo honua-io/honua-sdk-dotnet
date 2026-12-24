@@ -316,6 +316,48 @@ public sealed class GmlVectorPayloadReaderTests
         Assert.Equal(expected, result.HasMoreResults);
     }
 
+    [Theory]
+    [InlineData("<gml:Solid/>", "'Solid'")]
+    [InlineData("<gml:MultiGeometry><gml:geometryMember><gml:OrientableCurve/></gml:geometryMember></gml:MultiGeometry>", "'OrientableCurve'")]
+    [InlineData("<gml:Curve><gml:segments><gml:Clothoid/></gml:segments></gml:Curve>", "'Clothoid'")]
+    [InlineData("<gml:Surface><gml:patches><gml:Cone/></gml:patches></gml:Surface>", "'Cone'")]
+    [InlineData("""<gml:MultiCurve><gml:curveMember xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#c1"/></gml:MultiCurve>""", "'#c1'")]
+    public async Task GeometryThatCannotBeRead_IsRefusedByName(string geometry, string name)
+        => Assert.Contains(
+            name, (await Assert.ThrowsAsync<NotSupportedException>(() => ReadShapeAsync(geometry))).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public async Task CurveOfSeveralParts_IsOneLine()
+    {
+        var line = await ReadShapeAsync($"""
+            <gml:CompositeCurve>
+              <gml:curveMember><gml:Curve><gml:segments>{Segment("0 0 1 0")}{Segment("1 0 2 0 2 1")}</gml:segments></gml:Curve></gml:curveMember>
+              <gml:curveMember><gml:LineString><gml:posList>2 1 5 5</gml:posList></gml:LineString></gml:curveMember>
+            </gml:CompositeCurve>
+            """);
+
+        Assert.Equal([new(0, 0), new(1, 0), new(2, 0), new(2, 1), new(5, 5)], Assert.IsType<LineString>(line.Geometry).Coordinates);
+    }
+
+    [Fact]
+    public Task CurveWithAGapBetweenItsSegments_IsRefused()
+        => Assert.ThrowsAsync<FormatException>(
+            () => ReadShapeAsync($"<gml:Curve><gml:segments>{Segment("0 0 1 0")}{Segment("3 0 4 0")}</gml:segments></gml:Curve>"));
+
+    [Fact]
+    public async Task PluralMemberElement_KeepsEveryMember()
+    {
+        var points = await ReadShapeAsync("""
+            <gml:MultiGeometry><gml:geometryMembers>
+              <gml:Point><gml:pos>1 2</gml:pos></gml:Point><gml:Point><gml:pos>3 4</gml:pos></gml:Point>
+            </gml:geometryMembers></gml:MultiGeometry>
+            """);
+
+        Assert.Equal([new(1, 2), new(3, 4)], points.Geometry!.Coordinates);
+    }
+
+    private static string Segment(string positions) => $"<gml:LineStringSegment><gml:posList>{positions}</gml:posList></gml:LineStringSegment>";
+
     private static async Task<VectorPayloadFeature> ReadShapeAsync(string geometryXml)
         => Assert.Single((await ReadAsync(
             $"<wfs:member><app:Park gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Park></wfs:member>")).Features);

@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Xml.Linq;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
-using NetTopologySuite.IO.GML2;
 using NtsGeometry = NetTopologySuite.Geometries.Geometry;
 
 namespace Honua.Sdk.Geometry.Vector.Internal;
@@ -15,19 +14,18 @@ internal static class GmlGeometryElements
     private static readonly GeometryFactory DefaultGeometryFactory =
         NtsGeometryServices.Instance.CreateGeometryFactory();
 
-    public static bool IsGeometry(XElement element)
-        => GmlNamespaces.IsGml(element) && element.Name.LocalName is
-            "Point" or
-            "LineString" or
-            "LinearRing" or
-            "Polygon" or
-            "MultiPoint" or
-            "MultiLineString" or
-            "MultiCurve" or
-            "MultiPolygon" or
-            "MultiSurface" or
-            "GeometryCollection" or
-            "Envelope";
+    private static readonly HashSet<string> GeometryNames =
+    [
+        "Point", "MultiPoint",
+        "LineString", "LinearRing", "Curve", "CompositeCurve", "OrientableCurve", "MultiLineString", "MultiCurve",
+        "Polygon", "Surface", "CompositeSurface", "OrientableSurface", "PolyhedralSurface", "TriangulatedSurface", "Tin",
+        "MultiPolygon", "MultiSurface",
+        "Solid", "CompositeSolid", "MultiSolid",
+        "MultiGeometry", "GeometryCollection", "GeometricComplex",
+        "Envelope",
+    ];
+
+    public static bool IsGeometry(XElement element) => GmlNamespaces.IsGml(element) && GeometryNames.Contains(element.Name.LocalName);
 
     public static NtsGeometry Read(XElement element, GeometryFactory? geometryFactory)
     {
@@ -129,7 +127,7 @@ internal static class GmlGeometryElements
         var copy = new XElement(element);
         copy.DescendantsAndSelf().Attributes("srsName").Remove();
         DeclareDimensions(element, copy);
-        var geometry = new GMLReader(factory).Read(new XDocument(copy));
+        var geometry = new GmlGeometryBuilder(factory).Build(copy);
         if (crs?.IsNorthFirst == true)
         {
             geometry.Apply(SwapXyCoordinateFilter.Instance);

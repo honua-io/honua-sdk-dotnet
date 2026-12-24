@@ -6,6 +6,7 @@ using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Wfs;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
+using NetTopologySuite.Geometries;
 
 namespace Honua.Sdk.ProtocolIntegration.Tests;
 
@@ -53,6 +54,30 @@ public sealed class FeatureFormatProtocolIntegrationTests(ProtocolIntegrationFix
 
         Assert.NotEmpty(geoJson.Features);
         Assert.Equal(geoJson.Features.Select(PresentAttributes), gml.Features.Select(PresentAttributes));
+    }
+
+    [ProtocolIntegrationFact]
+    public async Task OgcGmlGeometries_OfEveryType_EqualTheGeoJsonGeometries()
+    {
+        const string mixedGeometryCollectionId = "1";
+        using var timeout = _fixture.CreateTimeoutScope();
+        var query = new OgcItemsParams { Limit = 100 };
+        var geoJson = await _fixture.OgcFeaturesClient.GetItemsVectorAsync(
+            mixedGeometryCollectionId, query, VectorPayloadFormat.GeoJson, timeout.Token).ConfigureAwait(false);
+
+        var gml = await _fixture.OgcFeaturesClient.GetItemsVectorAsync(
+            mixedGeometryCollectionId, query, VectorPayloadFormat.Gml, timeout.Token).ConfigureAwait(false);
+
+        Assert.Contains(geoJson.Features, feature => feature.Geometry is LineString);
+        Assert.Equal(geoJson.Features.Count, gml.Features.Count);
+        foreach (var (expected, actual) in geoJson.Features.Zip(gml.Features))
+        {
+            Assert.Equal(ObjectId(expected), ObjectId(actual));
+            Assert.Equal(expected.Geometry is null, actual.Geometry is null);
+            Assert.True(
+                expected.Geometry is null || expected.Geometry.EqualsExact(actual.Geometry, DegreeTolerance),
+                $"{expected.Geometry} was read as {actual.Geometry}.");
+        }
     }
 
     [ProtocolIntegrationFact]

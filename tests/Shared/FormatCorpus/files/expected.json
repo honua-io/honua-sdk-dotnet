@@ -170,6 +170,144 @@
       }
     ]
   },
+  "gml3-collections.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "GEOMETRYCOLLECTION (POINT (600001 2400002),LINESTRING (600003 2400004,600005 2400006),POLYGON ((600000 2400000,600010 2400000,600010 2400010,600000 2400000)),MULTIPOINT ((600007 2400008),(600009 2400010)))",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "GEOMETRYCOLLECTION (POINT (600001 2400002),POINT (600003 2400004),GEOMETRYCOLLECTION (POINT (600005 2400006),LINESTRING (600007 2400008,600009 2400010)))",
+        "attributes": {
+          "gml_id": "places.1",
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "gml2-collections.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "GEOMETRYCOLLECTION (POINT (600001 2400002),LINESTRING (600003 2400004,600005 2400006),POLYGON ((600000 2400000,600010 2400000,600010 2400010,600000 2400000)),MULTIPOINT ((600007 2400008),(600009 2400010)))",
+        "attributes": {
+          "fid": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "GEOMETRYCOLLECTION (POINT (600001 2400002),POINT (600003 2400004),GEOMETRYCOLLECTION (POINT (600005 2400006),LINESTRING (600007 2400008,600009 2400010)))",
+        "attributes": {
+          "fid": "places.1",
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      }
+    ]
+  },
+  "gml3-compound-curve.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "COMPOUNDCURVE ((600000 2399900,600000 2400000),CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000))",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "gml3-multi-curve.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "MULTICURVE (CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000),(600300 2400000,600400 2400000))",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "gml3-multi-surface.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "MULTISURFACE (CURVEPOLYGON (CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000,600100 2399900,600000 2400000)))",
+        "attributes": {
+          "gml_id": "places.0",
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "gml3-line-as-curve.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "LINESTRING (600000 2400000,600100 2400100,600200 2400000)",
+        "attributes": {
+          "gml_id": "place.0"
+        }
+      }
+    ]
+  },
+  "gml3-line-as-curve-heights.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "LINESTRING Z (600000 2400000 5,600100 2400100 6.5)",
+        "attributes": {
+          "gml_id": "place.0"
+        }
+      }
+    ]
+  },
+  "gml3-polyhedral-surface.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "MULTIPOLYGON Z (((600000 2400000 0,600010 2400000 0,600010 2400010 5,600000 2400000 0)),((600010 2400000 0,600020 2400000 0,600010 2400010 5,600010 2400000 0)))",
+        "attributes": {
+          "gml_id": "place.0"
+        }
+      }
+    ]
+  },
+  "gml3-surface.gml": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POLYGON Z ((600000 2400000 1,600100 2400000 2,600100 2400100 3,600000 2400100 4,600000 2400000 1),(600010 2400010 1,600010 2400020 1,600020 2400020 1,600010 2400010 1))",
+        "attributes": {
+          "gml_id": "place.0"
+        }
+      },
+      {
+        "wkt": "MULTIPOLYGON (((600000 2400000,600100 2400000,600100 2400100,600000 2400000)),((600100 2400000,600200 2400000,600200 2400100,600100 2400000)))",
+        "attributes": {
+          "gml_id": "place.1"
+        }
+      }
+    ]
+  },
   "points.fgb": {
     "crs": "EPSG:32604",
     "features": [
@@ -265,6 +403,80 @@
           "name": "place-1",
           "count": 1,
           "height": 10.25
+        }
+      }
+    ]
+  },
+  "curved-geometries.fgb": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "MULTICURVE (CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000),(600300 2400000,600400 2400000))",
+        "attributes": {
+          "name": "place-3",
+          "count": 3,
+          "height": 12.25
+        }
+      },
+      {
+        "wkt": "GEOMETRYCOLLECTION (CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000),POINT (600100 2400000))",
+        "attributes": {
+          "name": "place-5",
+          "count": 5,
+          "height": 14.25
+        }
+      },
+      {
+        "wkt": "COMPOUNDCURVE ((600000 2399900,600000 2400000),CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000))",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "CURVEPOLYGON (CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000,600100 2399900,600000 2400000))",
+        "attributes": {
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
+        }
+      },
+      {
+        "wkt": "MULTISURFACE (CURVEPOLYGON (CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000,600100 2399900,600000 2400000)))",
+        "attributes": {
+          "name": "place-4",
+          "count": 4,
+          "height": 13.25
+        }
+      }
+    ]
+  },
+  "surfaces.fgb": {
+    "crs": "EPSG:32604",
+    "features": [
+      {
+        "wkt": "POLYGON ((0 0,1 0,1 1,0 0))",
+        "attributes": {
+          "name": "place-3",
+          "count": 3,
+          "height": 12.25
+        }
+      },
+      {
+        "wkt": "MULTIPOLYGON (((0 0,1 0,1 1,0 0)),((1 0,2 0,1 1,1 0)))",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      },
+      {
+        "wkt": "MULTIPOLYGON (((0 0,1 0,1 1,0 0)),((1 0,2 0,1 1,1 0)))",
+        "attributes": {
+          "name": "place-2",
+          "count": 2,
+          "height": 11.25
         }
       }
     ]

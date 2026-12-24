@@ -47,6 +47,15 @@ def crs_name(reference):
     return f"{authority}:{code}" if code else "custom"
 
 
+def without_surface_types(geometry):
+    """WKT readers without surface types get a multi polygon with the same rings."""
+    if geometry.GetGeometryType() in (ogr.wkbPolyhedralSurface, ogr.wkbPolyhedralSurfaceZ, ogr.wkbTIN, ogr.wkbTINZ):
+        return ogr.ForceToMultiPolygon(geometry.Clone())
+    if geometry.GetGeometryType() in (ogr.wkbTriangle, ogr.wkbTriangleZ):
+        return ogr.ForceToPolygon(geometry.Clone())
+    return geometry
+
+
 def field_value(feature, index):
     value = feature.GetField(index)
     if feature.GetFieldDefnRef(index).GetType() == ogr.OFTDateTime and value:
@@ -93,6 +102,18 @@ class Corpus:
         path = self.directory / name
         path.write_text(path.read_text(encoding="utf-8").replace("ogr:featureMember", "gml:featureMember"), encoding="utf-8")
 
+    def gml(self, name, geometries, srid=32604):
+        """Writes geometry elements that the GML driver does not choose itself, and records what GDAL reads from them."""
+        members = "".join(
+            f'<gml:featureMember><app:place gml:id="place.{index}"><app:shape>{geometry}</app:shape></app:place></gml:featureMember>'
+            for index, geometry in enumerate(geometries))
+        (self.directory / name).write_text(
+            '<gml:FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:app="http://example.com/app" '
+            f'gml:id="places"><gml:boundedBy><gml:Envelope srsName="urn:ogc:def:crs:EPSG::{srid}">'
+            "<gml:lowerCorner>600000 2400000</gml:lowerCorner><gml:upperCorner>600200 2400100</gml:upperCorner>"
+            f"</gml:Envelope></gml:boundedBy>{members}</gml:FeatureCollection>\n", encoding="utf-8")
+        self.record_vector(name)
+
     def record_vector(self, name):
         dataset = ogr.Open(self.path(name))
         layer = dataset.GetLayer(0)
@@ -101,7 +122,7 @@ class Corpus:
         for feature in layer:
             geometry = feature.GetGeometryRef()
             features.append({
-                "wkt": geometry.ExportToIsoWkt() if geometry else None,
+                "wkt": without_surface_types(geometry).ExportToIsoWkt() if geometry else None,
                 "attributes": {
                     definition.GetFieldDefn(i).GetName(): field_value(feature, i) for i in range(definition.GetFieldCount())
                 },
@@ -178,6 +199,20 @@ class Corpus:
         }
 
 
+SURFACE = (
+    '<gml:Surface gml:id="s.0"><gml:patches><gml:PolygonPatch interpolation="planar"><gml:exterior><gml:LinearRing>'
+    '<gml:posList srsDimension="3">600000 2400000 1 600100 2400000 2 600100 2400100 3 600000 2400100 4 600000 2400000 1</gml:posList>'
+    "</gml:LinearRing></gml:exterior><gml:interior><gml:LinearRing>"
+    '<gml:posList srsDimension="3">600010 2400010 1 600010 2400020 1 600020 2400020 1 600010 2400010 1</gml:posList>'
+    "</gml:LinearRing></gml:interior></gml:PolygonPatch></gml:patches></gml:Surface>")
+SURFACE_OF_TWO_PATCHES = (
+    '<gml:Surface gml:id="s.1"><gml:patches><gml:PolygonPatch><gml:exterior><gml:LinearRing>'
+    "<gml:posList>600000 2400000 600100 2400000 600100 2400100 600000 2400000</gml:posList>"
+    "</gml:LinearRing></gml:exterior></gml:PolygonPatch><gml:PolygonPatch><gml:exterior><gml:LinearRing>"
+    "<gml:posList>600100 2400000 600200 2400000 600200 2400100 600100 2400000</gml:posList>"
+    "</gml:LinearRing></gml:exterior></gml:PolygonPatch></gml:patches></gml:Surface>")
+
+
 def write_gml(corpus):
     honolulu, hilo = "POINT (-157.819 21.267)", "POINT (-155.081 19.725)"
     corpus.vector("gml2-short.gml", "GML", [honolulu, hilo], "EPSG:4326", ogr.wkbPoint, ["FORMAT=GML2"])
@@ -202,6 +237,35 @@ def write_gml(corpus):
     corpus.vector(
         "gml3-nil.gml", "GML", [honolulu], "EPSG:4326", ogr.wkbPoint,
         ["FORMAT=GML3.2", "SRSNAME_FORMAT=OGC_URN"], [(None, None, None)])
+    collections = [
+        "GEOMETRYCOLLECTION (POINT (600001 2400002),LINESTRING (600003 2400004,600005 2400006),"
+        "POLYGON ((600000 2400000,600010 2400000,600010 2400010,600000 2400000)),MULTIPOINT ((600007 2400008),(600009 2400010)))",
+        "GEOMETRYCOLLECTION (POINT (600001 2400002),POINT (600003 2400004),"
+        "GEOMETRYCOLLECTION (POINT (600005 2400006),LINESTRING (600007 2400008,600009 2400010)))"]
+    corpus.vector("gml3-collections.gml", "GML", collections, "EPSG:32604", ogr.wkbGeometryCollection, ["FORMAT=GML3.2"])
+    corpus.vector("gml2-collections.gml", "GML", collections, "EPSG:32604", ogr.wkbGeometryCollection, ["FORMAT=GML2"])
+    arc = "CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000)"
+    circle = "CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000,600100 2399900,600000 2400000)"
+    corpus.vector(
+        "gml3-compound-curve.gml", "GML", [f"COMPOUNDCURVE ((600000 2399900,600000 2400000),{arc})"], "EPSG:32604",
+        ogr.wkbCompoundCurve, ["FORMAT=GML3.2"])
+    corpus.vector(
+        "gml3-multi-curve.gml", "GML", [f"MULTICURVE ({arc},(600300 2400000,600400 2400000))"], "EPSG:32604",
+        ogr.wkbMultiCurve, ["FORMAT=GML3.2"])
+    corpus.vector(
+        "gml3-multi-surface.gml", "GML", [f"MULTISURFACE (CURVEPOLYGON ({circle}))"], "EPSG:32604",
+        ogr.wkbMultiSurface, ["FORMAT=GML3.2"])
+    for name, line in (
+            ("gml3-line-as-curve.gml", "LINESTRING (600000 2400000,600100 2400100,600200 2400000)"),
+            ("gml3-line-as-curve-heights.gml", "LINESTRING Z (600000 2400000 5,600100 2400100 6.5)")):
+        corpus.gml(name, [ogr.CreateGeometryFromWkt(line).ExportToGML(
+            ["FORMAT=GML32", "GMLID=line.0", "GML3_LINESTRING_ELEMENT=curve"])])
+    corpus.gml("gml3-polyhedral-surface.gml", [
+        ogr.CreateGeometryFromWkt(
+            "POLYHEDRALSURFACE Z (((600000 2400000 0,600010 2400000 0,600010 2400010 5,600000 2400000 0)),"
+            "((600010 2400000 0,600020 2400000 0,600010 2400010 5,600010 2400000 0)))")
+        .ExportToGML(["FORMAT=GML32", "GMLID=surface.0"])])
+    corpus.gml("gml3-surface.gml", [SURFACE, SURFACE_OF_TWO_PATCHES])
     for path in corpus.directory.glob("*.xsd"):
         path.unlink()
 
@@ -221,6 +285,15 @@ def write_flatgeobuf(corpus):
     corpus.vector("custom-crs.fgb", "FlatGeobuf", ["POINT (1000 2000)"], ALBERS, ogr.wkbPoint)
     corpus.vector("curves.fgb", "FlatGeobuf", ["CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000)"],
                   layer_type=ogr.wkbCircularString)
+    arc = "CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000)"
+    circle = "CIRCULARSTRING (600000 2400000,600100 2400100,600200 2400000,600100 2399900,600000 2400000)"
+    corpus.vector("curved-geometries.fgb", "FlatGeobuf", [
+        f"COMPOUNDCURVE ((600000 2399900,600000 2400000),{arc})", f"CURVEPOLYGON ({circle})",
+        f"MULTICURVE ({arc},(600300 2400000,600400 2400000))", f"MULTISURFACE (CURVEPOLYGON ({circle}))",
+        f"GEOMETRYCOLLECTION ({arc},POINT (600100 2400000))"])
+    corpus.vector("surfaces.fgb", "FlatGeobuf", [
+        "POLYHEDRALSURFACE Z (((0 0 0,1 0 0,1 1 5,0 0 0)),((1 0 0,2 0 0,1 1 5,1 0 0)))",
+        "TIN Z (((0 0 0,1 0 0,1 1 5,0 0 0)),((1 0 0,2 0 0,1 1 5,1 0 0)))", "TRIANGLE Z ((0 0 0,1 0 0,1 1 5,0 0 0))"])
 
 
 def write_geoparquet(corpus):

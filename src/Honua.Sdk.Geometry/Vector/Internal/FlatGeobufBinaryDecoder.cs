@@ -158,12 +158,21 @@ internal static class FlatGeobufBinaryDecoder
         {
             FlatGeobufGeometryType.Point => coords.Length > 0 ? factory.CreatePoint(coords[0]) : factory.CreatePoint(),
             FlatGeobufGeometryType.LineString => factory.CreateLineString(coords),
-            FlatGeobufGeometryType.Polygon => BuildPolygon(coords, ends, factory),
+            FlatGeobufGeometryType.Polygon or FlatGeobufGeometryType.Triangle => BuildPolygon(coords, ends, factory),
             FlatGeobufGeometryType.MultiPoint => factory.CreateMultiPointFromCoords(coords),
             FlatGeobufGeometryType.MultiLineString => BuildMultiLineString(coords, ends, factory),
-            FlatGeobufGeometryType.MultiPolygon => BuildMultiPolygon(geomTable, factory),
-            FlatGeobufGeometryType.GeometryCollection => BuildGeometryCollection(geomTable, factory),
-            _ => coords.Length == 1 ? factory.CreatePoint(coords[0]) : null,
+            FlatGeobufGeometryType.MultiPolygon or FlatGeobufGeometryType.PolyhedralSurface => BuildMultiPolygon(geomTable, factory),
+            FlatGeobufGeometryType.GeometryCollection => factory.CreateGeometryCollection([.. DecodeParts(geomTable, factory)]),
+            FlatGeobufGeometryType.CircularString => factory.CreateLineString(CurvePositions.FromArcs(coords)),
+            FlatGeobufGeometryType.CompoundCurve => factory.CreateLineString(
+                CurvePositions.Join(DecodeParts(geomTable, factory).Select(static part => part.Coordinates))),
+            FlatGeobufGeometryType.CurvePolygon => BuildCurvePolygon(geomTable, factory),
+            FlatGeobufGeometryType.MultiCurve => factory.CreateMultiLineString([.. DecodeParts(geomTable, factory).Cast<LineString>()]),
+            FlatGeobufGeometryType.MultiSurface => factory.CreateMultiPolygon([.. DecodeParts(geomTable, factory).Cast<Polygon>()]),
+            FlatGeobufGeometryType.Tin => factory.CreateMultiPolygon(
+                [.. SliceRanges(coords, ends).Select(triangle => factory.CreatePolygon(EnsureClosedRing(triangle)))]),
+            FlatGeobufGeometryType.Unknown when coords.Length <= 1 => coords.Length == 1 ? factory.CreatePoint(coords[0]) : null,
+            _ => throw new NotSupportedException($"The FlatGeobuf geometry type '{type}' is not supported."),
         };
     }
 
@@ -260,14 +269,20 @@ internal static class FlatGeobufBinaryDecoder
         return factory.CreateMultiPolygon(polygons);
     }
 
-    private static GeometryCollection BuildGeometryCollection(FlatBufferTableReader geomTable, GeometryFactory factory)
+    private static Polygon BuildCurvePolygon(FlatBufferTableReader geomTable, GeometryFactory factory)
     {
+        LinearRing[] rings = [.. DecodeParts(geomTable, factory).Select(ring => factory.CreateLinearRing(ring.Coordinates))];
+        return factory.CreatePolygon(rings.FirstOrDefault(), [.. rings.Skip(1)]);
+    }
+
+    private static List<NtsGeometry> DecodeParts(FlatBufferTableReader geomTable, GeometryFactory factory)
+    {
+        var parts = new List<NtsGeometry>();
         if (!geomTable.TryGetTableVector(7, out var dataPos, out var count))
         {
-            return factory.CreateGeometryCollection();
+            return parts;
         }
 
-        var parts = new List<NtsGeometry>(count);
         for (var i = 0; i < count; i++)
         {
             var partTable = geomTable.ReadTableVectorElement(dataPos, i);
@@ -277,7 +292,7 @@ internal static class FlatGeobufBinaryDecoder
             }
         }
 
-        return factory.CreateGeometryCollection([.. parts]);
+        return parts;
     }
 
     private static List<Coordinate[]> SliceRanges(Coordinate[] coords, uint[] ends)

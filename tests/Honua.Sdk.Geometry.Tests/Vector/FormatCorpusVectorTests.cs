@@ -15,21 +15,12 @@ public sealed class FormatCorpusVectorTests
 
     private static readonly string[] FilesThatMayBeRefused = ["snappy.parquet", "zstd.parquet"];
 
-    private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
-    {
-        ["gml3-curve.gml"] = ("#809", "returned no geometry"),
-        ["gml3-curved-surface.gml"] = ("#809", "The curve runs 29.3 m away from the arc."),
-        ["curves.fgb"] = ("#809", "returned no geometry"),
-    };
-
     public static TheoryData<string> VectorFiles() => [.. CorpusFile.NamesWithExtension(".gml", ".fgb", ".parquet")];
 
     [Theory]
     [MemberData(nameof(VectorFiles))]
     public Task ReadAsync_FileWrittenByAnotherTool_ReturnsTheRecordedFeatures(string name)
-        => KnownGaps.TryGetValue(name, out var gap)
-            ? ExpectedFailure.WaitingOnAsync(gap.Issue, gap.Symptom, () => AssertReadsRecordedFeaturesAsync(CorpusFile.Get(name)))
-            : AssertReadsRecordedFeaturesAsync(CorpusFile.Get(name));
+        => AssertReadsRecordedFeaturesAsync(CorpusFile.Get(name));
 
     [Theory]
     [InlineData("undefined-crs.parquet", null)]
@@ -90,7 +81,7 @@ public sealed class FormatCorpusVectorTests
 
     private static void AssertFollowsArc(string recordedWkt, NetTopologySuite.Geometries.Geometry actual)
     {
-        var isSurface = recordedWkt.StartsWith("CURVEPOLYGON", StringComparison.Ordinal);
+        var isSurface = recordedWkt.Contains("CURVEPOLYGON", StringComparison.Ordinal);
         Assert.Equal(isSurface ? Dimension.Surface : Dimension.Curve, actual.Dimension);
 
         const double toleranceInMetres = 0.5;
