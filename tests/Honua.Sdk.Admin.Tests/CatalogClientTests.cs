@@ -331,4 +331,44 @@ public sealed class CatalogClientTests
         total = items.Length,
         layerTotal = 0
     };
+
+    [Fact]
+    public async Task GetLayerAsync_MissingLayerReportedWithHttp200_ReturnsNull()
+    {
+        var client = ClientForFeatureServerReply("/rest/services/parks/FeatureServer/9?f=json", GeoServicesError(404));
+
+        Assert.Null(await client.GetLayerAsync("parks", 9));
+    }
+
+    [Theory]
+    [InlineData(499, HonuaFailureKind.Authentication)]
+    [InlineData(500, HonuaFailureKind.Server)]
+    public async Task ErrorReportedWithHttp200_IsThrown(int code, HonuaFailureKind kind)
+    {
+        var layers = ClientForFeatureServerReply("/rest/services/parks/FeatureServer/0?f=json", GeoServicesError(code));
+        var services = ClientForFeatureServerReply("/rest/services/parks/FeatureServer?f=json", GeoServicesError(code));
+
+        Assert.Equal(kind, (await Assert.ThrowsAsync<HonuaAdminApiException>(() => layers.GetLayerAsync("parks", 0))).FailureKind);
+        Assert.Equal(kind, (await Assert.ThrowsAsync<HonuaAdminApiException>(() => services.ListServicesAsync())).FailureKind);
+    }
+
+    [Fact]
+    public async Task GetLayerAsync_ReplyWithoutALayerId_IsAnInvalidResponse()
+    {
+        var client = ClientForFeatureServerReply("/rest/services/parks/FeatureServer/0?f=json", new { name = "Trails" });
+
+        var exception = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => client.GetLayerAsync("parks", 0));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, exception.FailureKind);
+    }
+
+    private static object GeoServicesError(int code) => new { error = new { code, message = "The request failed.", details = Array.Empty<string>() } };
+
+    private static HonuaCatalogClient ClientForFeatureServerReply(string path, object reply) => CreateCatalogClient(request =>
+        Task.FromResult(request.RequestUri!.PathAndQuery switch
+        {
+            var sent when sent == path => TestHelpers.CreateRawJsonResponse(reply),
+            "/rest/services/parks/FeatureServer?f=json" => TestHelpers.CreateRawJsonResponse(new { layers = new[] { new { id = 0, name = "Trails" } } }),
+            _ => TestHelpers.CreateJsonResponse(ServicePage(new { serviceName = "parks", enabledProtocols = new[] { "FeatureServer" } })),
+        }));
 }

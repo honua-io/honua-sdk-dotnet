@@ -25,6 +25,7 @@ internal sealed class CatalogFeatureServerServiceInfo
 
 internal sealed class CatalogFeatureServerLayerSummary
 {
+    [JsonRequired]
     [JsonPropertyName("id")]
     public int Id { get; set; }
 
@@ -34,6 +35,7 @@ internal sealed class CatalogFeatureServerLayerSummary
 
 internal sealed class CatalogFeatureServerLayerInfo
 {
+    [JsonRequired]
     [JsonPropertyName("id")]
     public int Id { get; set; }
 

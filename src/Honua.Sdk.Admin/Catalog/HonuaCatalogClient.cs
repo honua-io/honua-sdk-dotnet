@@ -15,12 +15,15 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     private const string FeatureServerProtocol = "FeatureServer";
 
     private readonly HonuaRestTransport _admin;
+    private readonly HonuaRestTransport _featureServer;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaCatalogClient"/> class.</summary>
     public HonuaCatalogClient(HttpClient httpClient)
     {
         _admin = new HonuaRestTransport(
             httpClient, static (response, body) => AdminHttpHelper.EnsureSuccess(response, body, "Catalog request failed"));
+        _featureServer = new HonuaRestTransport(
+            httpClient, static (response, body) => AdminHttpHelper.EnsureGeoServicesSuccess(response, body, "Catalog request failed"));
     }
 
     /// <inheritdoc />
@@ -118,7 +121,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
     {
-        var body = await _admin.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await _featureServer.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         return AdminHttpHelper.Json.Read(body, typeInfo, "catalog response");
     }
 }
