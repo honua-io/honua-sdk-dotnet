@@ -782,6 +782,48 @@ public sealed class HonuaGeocodingClientTests
     }
 
     [Fact]
+    public async Task BatchGeocode_ResultsNumberedByTheSentId_BelongToTheirAddress()
+    {
+        var results = await BatchOf(["first", "second"], BatchLocation(2, 20), BatchLocation(1, 10));
+
+        Assert.Equal([("first", 10d), ("second", 20d)], results.Select(result => (result.InputAddress, result.Result!.Latitude)));
+    }
+
+    [Fact]
+    public async Task BatchGeocode_ResultsNumberedFromZero_AreRejected()
+    {
+        var exception = await Assert.ThrowsAsync<HonuaAdminApiException>(
+            () => BatchOf(["first", "second"], BatchLocation(0, 10), BatchLocation(1, 20)));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, exception.FailureKind);
+        Assert.Contains("record 0", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"ResultID":3}""", "record 3")]
+    [InlineData("""{"ResultID":"x"}""", "not a number")]
+    [InlineData("""{"ResultID":1,"SingleLine":"second"}""", "another address")]
+    public async Task BatchGeocode_ResultOfAnotherRecord_IsRejected(string attributes, string reason)
+    {
+        var location = $$"""{"address":"a","location":{"x":1,"y":2},"score":99,"attributes":{{attributes}}}""";
+
+        var exception = await Assert.ThrowsAsync<HonuaAdminApiException>(() => BatchOf(["first", "second"], location));
+
+        Assert.Contains(reason, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BatchGeocode_TwoResultsForOneRecord_AreRejected()
+        => await Assert.ThrowsAsync<HonuaAdminApiException>(() => BatchOf(["first", "second"], BatchLocation(1, 10), BatchLocation(1, 20)));
+
+    private static string BatchLocation(int resultId, double latitude) =>
+        $$$"""{"address":"a","location":{"x":1,"y":{{{latitude}}}},"score":99,"attributes":{"ResultID":{{{resultId}}}}}""";
+
+    private static Task<IReadOnlyList<BatchGeocodeResult>> BatchOf(string[] addresses, params string[] locations) =>
+        CreateGeocodingClient(_ => Task.FromResult(CreateGeoJsonResponse($$"""{"locations":[{{string.Join(',', locations)}}]}""")))
+            .BatchGeocodeDetailedAsync(addresses);
+
+    [Fact]
     public async Task BatchGeocode_EmptyInputs_ReturnsEmptyList()
     {
         var client = CreateGeocodingClient(_ => Task.FromResult(CreateGeoJsonResponse("{}")));

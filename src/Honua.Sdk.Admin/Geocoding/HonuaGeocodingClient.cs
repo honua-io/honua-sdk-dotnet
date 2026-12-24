@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
@@ -276,12 +275,12 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         var (body, _) = await _rest.SendForDocumentAsync(request, cancellationToken).ConfigureAwait(false);
 
         var result = AdminHttpHelper.Json.Read(body, GeocodingJsonContext.Default.GeoServicesBatchGeocodeResponse, "geocoding response");
-        return MapBatchResults(addresses, result);
+        return new BatchGeocodeReply(addresses, body).Read(result?.Locations ?? []);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────
 
-    private static Dictionary<string, string?> FlattenAttributes(Dictionary<string, object?>? attributes)
+    internal static Dictionary<string, string?> FlattenAttributes(Dictionary<string, object?>? attributes)
     {
         if (attributes is null or { Count: 0 })
         {
@@ -407,87 +406,6 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
         return request;
     }
-
-    private static ReadOnlyCollection<BatchGeocodeResult> MapBatchResults(
-        IReadOnlyList<string> addresses,
-        GeoServicesBatchGeocodeResponse? response)
-    {
-        var byInputId = new Dictionary<int, BatchGeocodeResult>();
-        if (response?.Locations is not null)
-        {
-            foreach (var location in response.Locations)
-            {
-                var attributes = FlattenAttributes(location.Attributes);
-                var inputId = ReadInputId(attributes) ?? byInputId.Count + 1;
-                var status = attributes.TryGetValue("Status", out var statusValue) ? statusValue : null;
-                var inputAddress = inputId > 0 && inputId <= addresses.Count ? addresses[inputId - 1] : string.Empty;
-                var result = CreateGeocodeResult(location, attributes, status);
-                byInputId[inputId] = new BatchGeocodeResult(
-                    inputId,
-                    inputAddress,
-                    status,
-                    result,
-                    result is null ? CreateBatchFailureMessage(status) : null,
-                    attributes);
-            }
-        }
-
-        var results = new List<BatchGeocodeResult>(addresses.Count);
-        for (var index = 0; index < addresses.Count; index++)
-        {
-            var inputId = index + 1;
-            if (byInputId.TryGetValue(inputId, out var batchResult))
-            {
-                results.Add(batchResult);
-                continue;
-            }
-
-            results.Add(new BatchGeocodeResult(
-                inputId,
-                addresses[index],
-                Status: null,
-                Result: null,
-                ErrorMessage: "No candidate returned for this input address.",
-                Attributes: new Dictionary<string, string?>()));
-        }
-
-        return results.AsReadOnly();
-    }
-
-    private static GeocodeResult? CreateGeocodeResult(
-        GeoServicesBatchLocation location,
-        Dictionary<string, string?> attributes,
-        string? status)
-    {
-        if (location.Location is null ||
-            string.Equals(status, "U", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        return new GeocodeResult(
-            Address: location.Address,
-            Latitude: location.Location.Y,
-            Longitude: location.Location.X,
-            Score: location.Score,
-            Attributes: attributes);
-    }
-
-    private static int? ReadInputId(Dictionary<string, string?> attributes)
-    {
-        if (attributes.TryGetValue("ResultID", out var resultId) &&
-            int.TryParse(resultId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
-        {
-            return parsed;
-        }
-
-        return null;
-    }
-
-    private static string CreateBatchFailureMessage(string? status)
-        => string.IsNullOrWhiteSpace(status)
-            ? "No candidate returned for this input address."
-            : $"Geocoding service returned status '{status}' for this input address.";
 
     private static string BuildQuery(params ReadOnlySpan<(string Key, string? Value)> parameters)
         => AdminQueryString.Format(parameters);
