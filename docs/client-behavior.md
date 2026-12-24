@@ -220,7 +220,7 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 A read throws after 1,000 empty pages in a row, because the server keeps naming a next page. It also throws after
 1,000,000 pages, unless the server reports a total and rows remain, or the native call sets `MaxPages`.
 
-`DownloadReplicaPagesAsync` (gRPC) also stops after `MaxPages`. When pages remain, the last page reports `HasMoreResults`.
+`DownloadReplicaPagesAsync` (gRPC) also stops after `MaxPages`. When pages remain, the last page reports `HasMoreResults`. The server sends at most 500 changes in one page, so a larger `PageSize` is read in pages of 500.
 
 `QueryNextPageAsync` (OData) reads one page from a link. Pass the options of the first page, so that it also refuses a
 page that is not in `OutputCrs`.
