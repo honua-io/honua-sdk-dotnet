@@ -64,7 +64,7 @@ public sealed class GeometryProtocolIntegrationTests(ProtocolIntegrationFixture 
             LengthUnit = "esriSRUnit_Meter",
         }, timeout.Token).ConfigureAwait(false);
 
-        Assert.Equal(5, Assert.Single(result.Lengths), precision: 6);
+        Assert.Equal(5, Assert.Single(result.Lengths)!.Value, precision: 6);
     }
 
     [ProtocolIntegrationFact]
@@ -83,7 +83,7 @@ public sealed class GeometryProtocolIntegrationTests(ProtocolIntegrationFixture 
             AreaUnit = "esriSquareMeters",
         }, timeout.Token).ConfigureAwait(false);
 
-        Assert.Equal(100, Assert.Single(result.Areas), precision: 6);
-        Assert.Equal(40, Assert.Single(result.Lengths), precision: 6);
+        Assert.Equal(100, Assert.Single(result.Areas)!.Value, precision: 6);
+        Assert.Equal(40, Assert.Single(result.Lengths)!.Value, precision: 6);
     }
 }

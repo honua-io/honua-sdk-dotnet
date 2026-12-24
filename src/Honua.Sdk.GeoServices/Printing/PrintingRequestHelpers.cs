@@ -85,24 +85,6 @@ internal static class PrintingRequestHelpers
         }
     }
 
-    internal static string EscapeServicePath(string serviceId)
-    {
-        if (string.IsNullOrWhiteSpace(serviceId))
-        {
-            throw new ArgumentException("Printing service id is required.", nameof(serviceId));
-        }
-
-        var segments = serviceId.Trim().Trim('/').Split('/');
-        if (!HonuaFeatureServerClient.AreValidServiceIdSegments(segments))
-        {
-            throw new ArgumentException(
-                "A service id must be one or more non-empty folder/name segments without '.' or '..'.",
-                nameof(serviceId));
-        }
-
-        return string.Join('/', segments.Select(Uri.EscapeDataString));
-    }
-
     internal static string? ExtractFileName(HttpResponseMessage response)
     {
         var disposition = response.Content.Headers.ContentDisposition;

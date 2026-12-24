@@ -303,8 +303,24 @@ public sealed record RasterBandStatistics
     /// <summary>Percentile values keyed by requested percentile label.</summary>
     public IReadOnlyDictionary<string, double>? Percentiles { get; init; }
 
+    /// <summary>Counts of the cell values, when the provider returned them.</summary>
+    public RasterHistogram? Histogram { get; init; }
+
     /// <summary>Additional provider statistics.</summary>
     public IReadOnlyDictionary<string, JsonElement>? AdditionalStatistics { get; init; }
+}
+
+/// <summary>Counts of cell values in bins of equal width.</summary>
+public sealed record RasterHistogram
+{
+    /// <summary>Lower edge of the first bin.</summary>
+    public required double Minimum { get; init; }
+
+    /// <summary>Upper edge of the last bin.</summary>
+    public required double Maximum { get; init; }
+
+    /// <summary>Count of the cells in each bin, lowest values first.</summary>
+    public required IReadOnlyList<long> Counts { get; init; }
 }
 
 /// <summary>

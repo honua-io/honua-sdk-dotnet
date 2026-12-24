@@ -98,10 +98,12 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         httpRequest.Headers.Accept.ParseAdd(accept);
 
         using var response = await _http.SendOrFailAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? accept;
+        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessage(contentType))
         {
             var errorBody = await ReadTextAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
             EnsureSuccess(response, errorBody);
+            throw HonuaResponseReader.Default.Invalid(BinaryMediaType.Explain(contentType, errorBody), errorBody);
         }
 
         var read = await BoundedHttpContentReader
@@ -118,7 +120,7 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         return new OgcMapImage
         {
             Data = buffer.ToArray(),
-            ContentType = response.Content.Headers.ContentType?.MediaType ?? accept,
+            ContentType = contentType,
             Width = request.Width,
             Height = request.Height,
         };
