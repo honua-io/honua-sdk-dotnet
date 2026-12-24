@@ -183,6 +183,7 @@ public sealed class HonuaAgentToolResultTests
             [
                 new McpContentBlock { Type = "text", Text = "Layer 9 not found at https://gis.example.com/a?token=abc123" },
                 new McpContentBlock { Type = "resource", Resource = JsonElement.Parse("""{"uri":"https://gis.example.com/a?token=abc123"}""") },
+                new McpContentBlock { Type = "resource_link", Uri = "https://gis.example.com/a?token=abc123", Name = "https://gis.example.com/a?token=abc123", Title = "https://gis.example.com/a?token=abc123", Description = "https://gis.example.com/a?token=abc123" },
             ],
             StructuredContent = JsonElement.Parse("""{"reason":"Layer 9 not found","request":"/a?token=abc123"}"""),
         });
