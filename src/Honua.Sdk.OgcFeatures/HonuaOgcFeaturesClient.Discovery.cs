@@ -69,18 +69,33 @@ public sealed partial class HonuaOgcFeaturesClient
 
         var collection = await GetCollectionAsync(descriptor.Locator.CollectionId, cancellationToken).ConfigureAwait(false);
         var queryables = await TryGetQueryablesAsync(descriptor.Locator.CollectionId, cancellationToken).ConfigureAwait(false);
+        var edits = await DeclaresTransactionsAsync(cancellationToken).ConfigureAwait(false) ? OgcEditCapabilities : UndeclaredEditCapabilities;
         return descriptor with
         {
-            Capabilities = BuildDiscoveredCapabilities(),
-            Schema = BuildSourceSchema(collection, queryables),
+            Capabilities = BuildDiscoveredCapabilities(edits),
+            Schema = BuildSourceSchema(collection, queryables) with
+            {
+                EditCapabilities = edits,
+            },
         };
     }
 
-    private async Task<OgcQueryables?> TryGetQueryablesAsync(string collectionId, CancellationToken cancellationToken)
+    private Task<OgcQueryables?> TryGetQueryablesAsync(string collectionId, CancellationToken cancellationToken)
+        => ReadWhenPublishedAsync(GetQueryablesAsync(collectionId, cancellationToken));
+
+    private async Task<bool> DeclaresTransactionsAsync(CancellationToken cancellationToken)
+    {
+        var conformance = await ReadWhenPublishedAsync(GetConformanceAsync(cancellationToken)).ConfigureAwait(false);
+        return conformance?.ConformsTo?.Any(
+            conformanceClass => conformanceClass.EndsWith("/conf/create-replace-delete", StringComparison.Ordinal)) is true;
+    }
+
+    private static async Task<T?> ReadWhenPublishedAsync<T>(Task<T> read)
+        where T : class
     {
         try
         {
-            return await GetQueryablesAsync(collectionId, cancellationToken).ConfigureAwait(false);
+            return await read.ConfigureAwait(false);
         }
         catch (HonuaHttpException ex) when (
             ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NotImplemented)
@@ -89,19 +104,11 @@ public sealed partial class HonuaOgcFeaturesClient
         }
     }
 
-    private static List<string> BuildDiscoveredCapabilities()
-    {
-        var capabilities = new HashSet<string>(
-            FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.OgcFeatures),
-            StringComparer.Ordinal);
-
-        if (OgcEditCapabilities.SupportsAdds || OgcEditCapabilities.SupportsUpdates || OgcEditCapabilities.SupportsDeletes)
-        {
-            capabilities.Add(FeatureCapabilities.ApplyEdits);
-        }
-
-        return FeatureCapabilities.All.Where(capabilities.Contains).ToList();
-    }
+    private static List<string> BuildDiscoveredCapabilities(FeatureEditCapabilities edits)
+        => FeatureCapabilities.All
+            .Where(FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.OgcFeatures).Contains)
+            .Where(capability => edits.SupportsAdds || capability != FeatureCapabilities.ApplyEdits)
+            .ToList();
 
     private static SourceSchema BuildSourceSchema(OgcCollection collection, OgcQueryables? queryables)
     {
@@ -120,7 +127,6 @@ public sealed partial class HonuaOgcFeaturesClient
             GeometryType = FeatureSpatialGeometryType.Unspecified,
             Extent = ToFeatureBoundingBox(collection.Extent?.Spatial, spatialReference),
             SpatialReference = spatialReference,
-            EditCapabilities = OgcEditCapabilities,
             AttachmentCapabilities = OgcAttachmentCapabilities,
         };
     }
