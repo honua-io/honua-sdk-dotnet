@@ -63,7 +63,7 @@ public class HonuaCogException : HonuaHttpException
     {
         "invalid-metadata" or "invalid-range-response" or "whole-file-disallowed" or "redirect-disallowed"
             or "asset-changed" or "unsupported-format"
-            or "ZARR_DATA_INVALID" or "ZARR_METADATA_TOO_LARGE" or "ZARR_CHUNK_TOO_LARGE"
+            or "ZARR_DATA_INVALID" or "ZARR_CODEC_UNSUPPORTED" or "ZARR_METADATA_TOO_LARGE" or "ZARR_CHUNK_TOO_LARGE"
             or "PMTILES_ARCHIVE_INVALID" or "PMTILES_RANGE_TOO_LARGE" => HonuaFailureKind.InvalidResponse,
         "ZARR_METADATA_NOT_FOUND" => HonuaFailureKind.NotFound,
         _ => HonuaFailureKind.Validation,

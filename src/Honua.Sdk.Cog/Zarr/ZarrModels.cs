@@ -56,10 +56,10 @@ public sealed record ZarrArrayMetadata
     /// <summary>Chunk key prefix (<c>c</c> for Zarr v3 default encoding, empty for v2).</summary>
     public string ChunkKeyPrefix { get; init; } = string.Empty;
 
-    /// <summary>Primary compressor identifier (for example <c>gzip</c>, <c>zlib</c>, <c>blosc</c>, <c>zstd</c>), when declared.</summary>
+    /// <summary>Identifier of the last codec that is not <c>bytes</c>, <c>transpose</c> or <c>crc32c</c> (for example <c>gzip</c> or <c>zstd</c>), when declared.</summary>
     public string? Compressor { get; init; }
 
-    /// <summary>Ordered Zarr v3 codec names (or v2 filter/compressor ids).</summary>
+    /// <summary>Zarr v3 codec names, or the v2 filter ids followed by the compressor id, in the order the writer applied them.</summary>
     public IReadOnlyList<string> Codecs { get; init; } = [];
 
     /// <summary>Array fill value JSON token, when present.</summary>
@@ -87,14 +87,14 @@ public sealed record ZarrChunkRequest
     /// <summary>Optional pre-fetched metadata to avoid an extra metadata round-trip.</summary>
     public ZarrArrayMetadata? Metadata { get; init; }
 
-    /// <summary>Whether to decompress gzip/zlib chunk payloads automatically (defaults to <c>true</c>).</summary>
+    /// <summary>Whether to undo every codec and filter of the chunk (the default) and refuse one that cannot be undone, or to return the stored bytes.</summary>
     public bool Decompress { get; init; } = true;
 }
 
 /// <summary>A single chunk retrieved from a Zarr v2 or v3 store.</summary>
 public sealed record ZarrChunkResponse
 {
-    /// <summary>Chunk payload bytes.</summary>
+    /// <summary>Array elements in the declared data type and order, or the stored bytes when <see cref="ZarrChunkRequest.Decompress"/> is <c>false</c>.</summary>
     [SuppressMessage("Performance", "CA1819:Properties should not return arrays", Justification = "Matches SDK binary payload conventions across Cog and OgcTiles.")]
     public required byte[] Data { get; init; }
 
@@ -107,6 +107,6 @@ public sealed record ZarrChunkResponse
     /// <summary>HTTP Content-Type returned by the store, when available.</summary>
     public string? ContentType { get; init; }
 
-    /// <summary>Whether <see cref="Data"/> was decompressed by the client.</summary>
+    /// <summary>Whether the client undid a codec, so <see cref="Data"/> differs from the stored bytes.</summary>
     public required bool IsDecompressed { get; init; }
 }

@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.IO.Compression;
 using System.Text.Json;
 
 namespace Honua.Sdk.Cog.Zarr.Internal;
@@ -14,6 +13,13 @@ internal static class ZarrMetadataParser
         if (root.ValueKind != JsonValueKind.Object)
         {
             throw new InvalidDataException("Zarr v3 metadata document must be a JSON object.");
+        }
+
+        if (root.TryGetProperty("storage_transformers", out var transformers)
+            && transformers.ValueKind == JsonValueKind.Array
+            && transformers.GetArrayLength() > 0)
+        {
+            throw new NotSupportedException($"The Zarr storage transformer '{ReadCodecName(transformers[0], "name")}' is not supported.");
         }
 
         var nodeTypeRaw = ReadString(root, "node_type") ?? "array";
@@ -50,7 +56,7 @@ internal static class ZarrMetadataParser
         }
 
         var compressor = ReadV2Compressor(root);
-        var codecs = compressor is null ? Array.Empty<string>() : new[] { compressor };
+        string[] codecs = compressor is null ? ReadV2Filters(root) : [.. ReadV2Filters(root), compressor];
         var separator = ReadString(root, "dimension_separator") ?? ".";
 
         return new ZarrArrayMetadata
@@ -107,29 +113,6 @@ internal static class ZarrMetadataParser
             : $"{metadata.ChunkKeyPrefix}{separator}{joined}";
     }
 
-    internal static (byte[] Payload, bool Decompressed) TryDecompressChunk(
-        byte[] raw,
-        string? compressor,
-        int maxBytes)
-    {
-        if (string.IsNullOrWhiteSpace(compressor))
-        {
-            return (raw, false);
-        }
-
-        if (string.Equals(compressor, "gzip", StringComparison.OrdinalIgnoreCase))
-        {
-            return (DecompressStream(raw, maxBytes, static s => new GZipStream(s, CompressionMode.Decompress)), true);
-        }
-
-        if (string.Equals(compressor, "zlib", StringComparison.OrdinalIgnoreCase))
-        {
-            return (DecompressStream(raw, maxBytes, static s => new ZLibStream(s, CompressionMode.Decompress)), true);
-        }
-
-        return (raw, false);
-    }
-
     private static (string Separator, string Prefix) ParseV3ChunkKeyEncoding(JsonElement root)
     {
         if (!root.TryGetProperty("chunk_key_encoding", out var encoding) || encoding.ValueKind != JsonValueKind.Object)
@@ -147,35 +130,35 @@ internal static class ZarrMetadataParser
             return (configSeparator ?? ".", string.Empty);
         }
 
-        return (configSeparator ?? "/", "c");
+        return string.Equals(name, "default", StringComparison.OrdinalIgnoreCase)
+            ? (configSeparator ?? "/", "c")
+            : throw new NotSupportedException($"The Zarr chunk key encoding '{name}' is not supported.");
     }
 
     private static (string[] Codecs, string? Compressor) ParseV3Codecs(JsonElement root)
     {
-        if (!root.TryGetProperty("codecs", out var codecsElement) || codecsElement.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty("codecs", out var codecs))
         {
             return ([], null);
         }
 
-        var names = new List<string>();
-        string? compressor = null;
-        foreach (var item in codecsElement.EnumerateArray())
+        string[] names = codecs.ValueKind == JsonValueKind.Array
+            ? [.. codecs.EnumerateArray().Select(static codec => ReadCodecName(codec, "name"))]
+            : throw new InvalidDataException("Zarr v3 'codecs' must be a JSON array.");
+        return (names, names.LastOrDefault(static name => name is not ("bytes" or "transpose" or "crc32c")));
+    }
+
+    private static string ReadCodecName(JsonElement codec, string property)
+    {
+        var name = codec.ValueKind switch
         {
-            var name = ReadString(item, "name");
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-
-            names.Add(name);
-            if (!string.Equals(name, "bytes", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(name, "transpose", StringComparison.OrdinalIgnoreCase))
-            {
-                compressor = name;
-            }
-        }
-
-        return ([.. names], compressor);
+            JsonValueKind.String => codec.GetString(),
+            JsonValueKind.Object => ReadString(codec, property),
+            _ => null,
+        };
+        return string.IsNullOrWhiteSpace(name)
+            ? throw new InvalidDataException($"The Zarr metadata lists a codec without a '{property}'.")
+            : name;
     }
 
     private static int[] ReadV3ChunkShape(JsonElement root)
@@ -194,13 +177,20 @@ internal static class ZarrMetadataParser
     }
 
     private static string? ReadV2Compressor(JsonElement root)
+        => root.TryGetProperty("compressor", out var compressor) && compressor.ValueKind != JsonValueKind.Null
+            ? ReadCodecName(compressor, "id")
+            : null;
+
+    private static string[] ReadV2Filters(JsonElement root)
     {
-        if (!root.TryGetProperty("compressor", out var comp) || comp.ValueKind != JsonValueKind.Object)
+        if (!root.TryGetProperty("filters", out var filters) || filters.ValueKind == JsonValueKind.Null)
         {
-            return null;
+            return [];
         }
 
-        return ReadString(comp, "id");
+        return filters.ValueKind == JsonValueKind.Array
+            ? [.. filters.EnumerateArray().Select(static filter => ReadCodecName(filter, "id"))]
+            : throw new InvalidDataException("Zarr v2 'filters' must be a JSON array or null.");
     }
 
     private static long[] ReadInt64Array(JsonElement root, string name)
@@ -253,26 +243,4 @@ internal static class ZarrMetadataParser
 
     private static JsonElement? TryCloneProperty(JsonElement root, string name)
         => root.TryGetProperty(name, out var element) ? element.Clone() : null;
-
-    private static byte[] DecompressStream(byte[] data, int maxBytes, Func<Stream, Stream> createStream)
-    {
-        using var input = new MemoryStream(data, writable: false);
-        using var codec = createStream(input);
-        using var output = new MemoryStream();
-        var buffer = new byte[8192];
-        var total = 0;
-        int read;
-        while ((read = codec.Read(buffer, 0, buffer.Length)) > 0)
-        {
-            if (read > maxBytes - total)
-            {
-                throw new InvalidDataException($"Decompressed Zarr chunk exceeds maximum allowed size of {maxBytes} bytes.");
-            }
-
-            total += read;
-            output.Write(buffer, 0, read);
-        }
-
-        return output.ToArray();
-    }
 }

@@ -103,6 +103,34 @@ public sealed class ZarrClientEdgeCaseTests
         Assert.Equal(zlibPayload, rawOnly.Data);
     }
 
+    [Theory]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[{"configuration":{}}]}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":"gzip"}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[],"storage_transformers":[{"name":"encryption"}]}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[],"chunk_key_encoding":{"name":"fanout"}}""")]
+    public async Task GetMetadataAsync_LayoutTheClientCannotRead_IsRefused(string metadata)
+    {
+        using var handler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse(metadata)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        await AssertInvalidResponseAsync(() => new HonuaZarrClient(http).GetMetadataAsync());
+    }
+
+    [Theory]
+    [InlineData("""{"zarr_format":2,"compressor":{"level":1}}""")]
+    [InlineData("""{"zarr_format":2,"compressor":null,"filters":[{"elementsize":4}]}""")]
+    [InlineData("""{"zarr_format":2,"compressor":null,"filters":{"id":"delta"}}""")]
+    public async Task GetMetadataAsync_Version2CodecWithoutAName_IsRefused(string metadata)
+    {
+        using var handler = new CogTestHttpHandler(request => Task.FromResult(
+            request.RequestUri!.AbsolutePath.EndsWith(".zarray", StringComparison.Ordinal)
+                ? JsonResponse(metadata)
+                : new HttpResponseMessage(HttpStatusCode.NotFound)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        await AssertInvalidResponseAsync(() => new HonuaZarrClient(http).GetMetadataAsync());
+    }
+
     [Fact]
     public async Task ReadChunkAsync_RejectsCorruptAndOversizedChunks()
     {
