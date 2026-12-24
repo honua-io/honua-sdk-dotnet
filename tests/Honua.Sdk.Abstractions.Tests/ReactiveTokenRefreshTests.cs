@@ -216,6 +216,23 @@ public sealed class ReactiveTokenRefreshTests
     }
 
     [Fact]
+    public async Task TokenProviderThatThrowsAnyError_IsASignInFailure()
+    {
+        var defect = new InvalidOperationException("The token store is locked.");
+        using var handler = new TestAuthHandler(new TestOptions { BearerTokenProvider = _ => throw defect })
+        {
+            InnerHandler = new StubHandler((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, "{}"))),
+        };
+        using var client = new HttpClient(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://example.test/edits");
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.SendOrFailAsync(request, CancellationToken.None));
+
+        AssertSignInFailure(failure);
+        Assert.Same(defect, failure.InnerException);
+    }
+
+    [Fact]
     public async Task WriteSentAgainAfterALostReply_StillMayHaveCommittedWhenItsSignInFails()
     {
         var tokens = 0;

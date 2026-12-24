@@ -15,6 +15,9 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
     private readonly HashSet<string> _openClaims = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _consecutiveOutages = new(StringComparer.Ordinal);
     private readonly List<OfflineSyncFailure> _failures = [];
+    private readonly HashSet<string> _postponed = new(StringComparer.Ordinal);
+    private readonly HashSet<FeatureIdentity> _postponedFeatures = [];
+    private bool _sendsPostponed;
     private UnsentEditOrder _order = new([]);
     private AssignedFeatureIds _assignedIds = new();
     private int _repeatedEdits;
@@ -26,7 +29,8 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
     public Dictionary<FeatureSource, string?> ObjectIdFields { get; } = [];
 
     // A journal can return deferred edits again, so they must not use up the batch.
-    public int ClaimSize => (int)Math.Min(int.MaxValue, (long)batchSize + _repeatedEdits);
+    public int ClaimSize => (int)Math.Min(
+        int.MaxValue, (long)batchSize + (_sendsPostponed ? _seen.Count + _postponed.Count : _repeatedEdits));
 
     public IReadOnlyCollection<string> OpenClaims => _openClaims;
 
@@ -52,13 +56,55 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
 
     public bool TryStart(OfflineChangeJournalEntry edit)
     {
-        if (!_seen.Add(edit.OperationId))
+        if (_seen.Contains(edit.OperationId) || (!_sendsPostponed && _postponed.Contains(edit.OperationId)))
         {
             _repeatedEdits++;
             return false;
         }
 
+        if (MustBePostponed(edit))
+        {
+            _postponed.Add(edit.OperationId);
+            return false;
+        }
+
+        _seen.Add(edit.OperationId);
         return !IsUnavailable(edit.SourceId) && !_order.MustWait(edit);
+    }
+
+    // A later edit of the same feature must not overtake a postponed one.
+    private bool MustBePostponed(OfflineChangeJournalEntry edit)
+    {
+        var features = FeatureIdentity.Of(edit);
+        if (_sendsPostponed || (edit.Delivery.LastUnansweredUtc is null && !_postponedFeatures.Overlaps(features)))
+        {
+            return false;
+        }
+
+        _postponedFeatures.UnionWith(features);
+        return true;
+    }
+
+    public bool TryStartPostponed() => _sendsPostponed = _postponed.Count > 0;
+
+    public static IEnumerable<OfflineChangeJournalEntry> OrderByLastTry(IReadOnlyList<OfflineChangeJournalEntry> edits)
+    {
+        var lastTries = new Dictionary<FeatureIdentity, DateTimeOffset>();
+        var turns = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        foreach (var edit in edits)
+        {
+            var features = FeatureIdentity.Of(edit);
+            var turn = features.Select(feature => lastTries.GetValueOrDefault(feature))
+                .Append(edit.Delivery.LastUnansweredUtc ?? default)
+                .Max();
+            turns[edit.OperationId] = turn;
+            foreach (var feature in features)
+            {
+                lastTries[feature] = turn;
+            }
+        }
+
+        return edits.OrderBy(edit => turns[edit.OperationId]).ToArray();
     }
 
     public bool MayHaveMore(IReadOnlyList<OfflineChangeJournalEntry> claimed, int claimSize)

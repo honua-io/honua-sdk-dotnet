@@ -168,11 +168,10 @@ public sealed partial class OfflineSyncEngineTests
         var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 43, "second"), UpdateName("op-c", 44, "third")])
         {
             UnreleasableEdit = "op-b",
+            AfterFirstUpload = () => throw new InvalidOperationException("journal defect"),
         };
-        var server = new RecordingFeatureServer();
-        server.FailOnce("op-a", new InvalidOperationException("client defect"));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => PushAsync(server, journal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => PushAsync(new RecordingFeatureServer(), journal));
 
         Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-c"));
     }

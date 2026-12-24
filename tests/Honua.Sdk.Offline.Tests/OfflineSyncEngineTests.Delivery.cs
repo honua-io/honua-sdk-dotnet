@@ -32,6 +32,59 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal((50, MoreEditsThanAnOutageStops), (result.RetryableFailures, result.PendingChangeCount));
     }
 
+    [Fact]
+    public async Task PushAsync_ManyEditsThatNeverGetAnAnswer_DoNotKeepTheOthersFromBeingSent()
+    {
+        const int silent = 120;
+        var journal = new ClaimingChangeJournal(
+            Enumerable.Range(1, silent + 30).Select(id => UpdateName($"op-{id}", id, "local")));
+        var server = new RecordingFeatureServer();
+
+        for (var push = 0; push < 5; push++)
+        {
+            foreach (var id in Enumerable.Range(1, silent))
+            {
+                server.FailOnce($"op-{id}", new TimeoutException("No answer."));
+            }
+
+            await PushAsync(server, journal, batchSize: 40);
+            journal.ReleaseHeldEdits();
+        }
+
+        Assert.All(Enumerable.Range(silent + 1, 30), id =>
+            Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf($"op-{id}")));
+    }
+
+    [Fact]
+    public async Task PushAsync_EditThatGotNoAnswer_IsStillSentBeforeLaterEditsOfItsFeature()
+    {
+        var journal = new ClaimingChangeJournal(
+            [UpdateName("op-a", 42, "first"), UpdateName("op-b", 42, "second"), UpdateName("op-c", 43, "other")]);
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new TimeoutException("No answer."));
+        await PushAsync(server, journal);
+        journal.ReleaseHeldEdits();
+
+        var result = await PushAsync(server, journal);
+
+        Assert.Equal((2, 0), (result.Succeeded, result.PendingChangeCount));
+        Assert.Equal("second", server.Names["42"]);
+    }
+
+    [Fact]
+    public async Task PushAsync_UnexpectedClientFailure_HoldsThatEditAndSendsTheOthers()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 43, "second")]);
+        var server = new RecordingFeatureServer();
+        server.FailOnce("op-a", new InvalidOperationException("The token store is locked."));
+
+        var result = await PushAsync(server, journal);
+
+        Assert.Contains("The token store is locked.", Assert.Single(result.Failures).Reason);
+        Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
+        Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf("op-b"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

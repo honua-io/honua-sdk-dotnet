@@ -132,6 +132,10 @@ the remaining edits of that source to pending without counting an attempt, and g
 with the other sources. An edit held because of an answer about its feature, such as a
 lock or a missing permission, does not count towards those 50.
 
+The next push sends the edits that got no answer after all others, the ones tried
+longest ago first, so a group of edits that never gets an answer cannot keep the rest
+from being sent. Edits of one feature always keep their order.
+
 `PullAsync` reads every feature of a source, or `MaxFeatureCount` features when it
 is set. `PageSize` only sets the size of one request. The engine counts the
 features it receives and reports the source as failed when the server has more,
@@ -199,7 +203,8 @@ report one, as with OGC API Features and WFS. An add can hold its local identifi
   identifiers out of the other `Attributes`.
 - Store the value given to `StoreDeliveryAsync` as the `Delivery` of the edit, before the
   method returns, and change it nowhere else. Without it, a server can answer a retried
-  edit with its earlier refusal, and an add can be stored twice.
+  edit with its earlier refusal, an add can be stored twice, and edits that never get an
+  answer can keep later ones from being sent.
 - Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
   unchanged in `MarkPendingAsync`.
 - Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host
@@ -283,7 +288,9 @@ stored it: the reply was lost, timed out or could not be read, the caller cancel
 while the add was on its way, or the server answered 408 or any 5xx except 501 and 503.
 It stays queued when the connection was never made or the server refused the request.
 
-One rejected edit or failed source does not stop the others. When the caller
+One rejected edit or failed source does not stop the others. An edit whose client
+throws any other exception is held for retry, or goes to review when it is an add
+without an idempotency key. When the caller
 cancels, the engine returns claimed edits to pending and throws
 `OperationCanceledException`, also over gRPC. When the journal cannot release one
 of those claims, the engine logs the error with event ID 1029 and releases the

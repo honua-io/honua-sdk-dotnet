@@ -3,7 +3,9 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
@@ -84,8 +86,9 @@ public sealed partial class HonuaFeatureServerClient
         var layer = await GetLayerInfoAsync(serviceId, layerId, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(layer.ObjectIdField))
         {
-            throw new InvalidOperationException(
-                "FeatureServer layer metadata does not expose an object ID field required for shared updates.");
+            throw new HonuaFeatureServerException(
+                "FeatureServer layer metadata does not expose an object ID field required for shared updates.",
+                HonuaHttpFailure.FromClient(HonuaFailureKind.Configuration, "object_id_field_missing"));
         }
 
         _objectIdFieldCache.TryAdd(key, layer.ObjectIdField);

@@ -37,6 +37,8 @@ public sealed partial class OfflineSyncEngine
                 mayHaveMore = await PushBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
             }
             while (mayHaveMore);
+
+            await PushPostponedAsync(run, packageId, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -56,12 +58,41 @@ public sealed partial class OfflineSyncEngine
     private async Task<bool> PushBatchAsync(OfflinePushRun run, string packageId, CancellationToken cancellationToken)
     {
         var claimSize = run.ClaimSize;
-        var claimed = await _changeJournal.GetPendingAsync(packageId, claimSize, cancellationToken).ConfigureAwait(false);
+        var claimed = await ClaimBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
+        await SendInOrderAsync(run, claimed, cancellationToken).ConfigureAwait(false);
+        return run.MayHaveMore(claimed, claimSize);
+    }
+
+    // Edits that got no answer in an earlier push are sent last, the ones tried longest ago first,
+    // so that they cannot use up every push before the other edits are reached.
+    private async Task PushPostponedAsync(OfflinePushRun run, string packageId, CancellationToken cancellationToken)
+    {
+        if (!run.TryStartPostponed())
+        {
+            return;
+        }
+
+        // Claiming the edits again reads the identifiers that the journal has replaced since.
+        (await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false))?.Throw();
+        var claimed = await ClaimBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
+        await SendInOrderAsync(run, OfflinePushRun.OrderByLastTry(claimed), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<OfflineChangeJournalEntry>> ClaimBatchAsync(
+        OfflinePushRun run, string packageId, CancellationToken cancellationToken)
+    {
+        var claimed = await _changeJournal.GetPendingAsync(packageId, run.ClaimSize, cancellationToken).ConfigureAwait(false);
         run.Claim(claimed);
         // Reading after the claim shows earlier edits that another run has claimed in the meantime.
         var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
         EnsureClients(unsent.Concat(claimed).Select(run.WithProtocol).ToArray());
         run.StartBatch(unsent);
+        return claimed;
+    }
+
+    private async Task SendInOrderAsync(
+        OfflinePushRun run, IEnumerable<OfflineChangeJournalEntry> claimed, CancellationToken cancellationToken)
+    {
         foreach (var claimedEdit in claimed)
         {
             var edit = run.WithServerIds(run.WithProtocol(claimedEdit));
@@ -70,8 +101,6 @@ public sealed partial class OfflineSyncEngine
                 run.Record(edit, await ProcessPendingOperationAsync(run, edit, cancellationToken).ConfigureAwait(false));
             }
         }
-
-        return run.MayHaveMore(claimed, claimSize);
     }
 
     private void EnsureClients(OfflineChangeJournalEntry[] edits)
@@ -199,6 +228,12 @@ public sealed partial class OfflineSyncEngine
             var attempted = upload.Outcome == UploadEvaluationOutcome.Unanswered
                 ? operation
                 : operation with { AttemptCount = operation.AttemptCount + 1 };
+            if (upload.SuggestsOutage)
+            {
+                await StoreDeliveryAsync(
+                    operation, (upload.Delivery ?? operation.Delivery) with { LastUnansweredUtc = _options.Clock.GetUtcNow() }).ConfigureAwait(false);
+            }
+
             await MarkRetryAsync(attempted, reason, cancellationToken).ConfigureAwait(false);
             return UploadApplicationResult.RetryableFailure(ToRetryableFailure(operation, reason)) with
             {
@@ -301,6 +336,15 @@ public sealed partial class OfflineSyncEngine
         catch (NotSupportedException ex)
         {
             return request.ForceWrite ? UploadEvaluation.Conflict(ex.Message, null) : UploadEvaluation.Fatal(ex.Message);
+        }
+        catch (Exception ex) when (IsUnkeyedAdd(upload))
+        {
+            return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
+            return UploadEvaluation.Retryable(ex);
         }
 
         return EvaluateEditReceipt(upload, response);

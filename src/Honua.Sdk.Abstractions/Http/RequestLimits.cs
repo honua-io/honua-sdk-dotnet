@@ -29,6 +29,9 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
     public static bool IsRequestFailure(Exception exception) =>
         exception is OperationCanceledException or HttpRequestException or IOException or TimeoutException;
 
+    // A credential provider of the application can fail in any way. An SDK exception already describes its failure.
+    private bool IsSignInFailure(Exception exception) => exception is not HonuaException && request.IsSigningIn();
+
     public HttpResponseMessage Send(Func<CancellationToken, HttpResponseMessage> send, CancellationToken callerToken)
     {
         using var wait = StartWait(callerToken);
@@ -36,7 +39,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
         {
             return Guard(send(wait.Token));
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (IsRequestFailure(ex) || IsSignInFailure(ex))
         {
             throw Translate(ex, callerToken);
         }
@@ -50,7 +53,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
         {
             return Guard(await send(wait.Token).ConfigureAwait(false));
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (IsRequestFailure(ex) || IsSignInFailure(ex))
         {
             throw Translate(ex, callerToken);
         }

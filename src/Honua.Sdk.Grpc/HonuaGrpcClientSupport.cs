@@ -67,7 +67,7 @@ internal static class HonuaGrpcClientSupport
             var context = HonuaAuthenticationSupport.CreateGrpcRequest(options, providerName, methodName);
             return await SignInAsync(options, context, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception failure) when (RequestLimits.IsRequestFailure(failure) && !cancellationToken.IsCancellationRequested)
+        catch (Exception failure) when (failure is not HonuaException && !cancellationToken.IsCancellationRequested)
         {
             throw new HonuaHttpException($"The sign-in for the gRPC call {methodName} failed: {failure.Message}", HonuaHttpFailure.FromSignIn(failure));
         }
