@@ -39,10 +39,7 @@ internal sealed class AssignedFeatureIds
             .ToArray();
         return edit with
         {
-            Feature = edit.Feature is { } feature
-                && Find(edit, FeatureIdentity.FindObjectIdAttribute(edit) ?? feature.Id, feature.ObjectId) is { } updated
-                ? feature with { Id = updated.Id, ObjectId = updated.ObjectId }
-                : edit.Feature,
+            Feature = AssignTo(edit),
             BaseFeatures = edit.BaseFeatures
                 .Select(version => Find(edit, version.Id) is { } assignedTo ? version with { Id = ToText(assignedTo) } : version)
                 .ToArray(),
@@ -57,6 +54,31 @@ internal sealed class AssignedFeatureIds
                 .. deletes.Where(assigned => assigned.Id is null).Select(assigned => assigned.ObjectId).OfType<long>(),
             ],
         };
+    }
+
+    private FeatureEditFeature? AssignTo(OfflineChangeJournalEntry edit)
+    {
+        if (edit.Feature is not { } feature)
+        {
+            return null;
+        }
+
+        if (FeatureIdentity.FindObjectIdAttributes(edit) is [var localId])
+        {
+            // The attribute holds the local ID, which would contradict the assigned one.
+            return Find(edit, localId) is { } assigned
+                ? feature with
+                {
+                    Id = assigned.Id,
+                    ObjectId = assigned.ObjectId,
+                    Attributes = feature.Attributes.Where(attribute => !FeatureIdentity.IsObjectIdField(attribute.Key)).ToDictionary(),
+                }
+                : feature;
+        }
+
+        return Find(edit, feature.Id, feature.ObjectId) is { } updated
+            ? feature with { Id = updated.Id, ObjectId = updated.ObjectId }
+            : feature;
     }
 
     private static string? ToText(FeatureEditResult assigned)

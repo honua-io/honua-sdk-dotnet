@@ -20,7 +20,7 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
         [
             edit.Feature?.Id,
             FormatObjectId(edit.Feature?.ObjectId),
-            FindObjectIdAttribute(edit, objectIdField),
+            .. FindObjectIdAttributes(edit, objectIdField),
             .. edit.DeleteIds,
             .. edit.DeleteObjectIds.Select(id => FormatObjectId(id)),
         ];
@@ -41,14 +41,28 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
     public static HashSet<FeatureIdentity> Of(OfflineSourceDescriptor source, OfflineFeatureKey stored)
         => Create(source.SourceId, source.Source.Locator.TypeName, [stored.Id, FormatObjectId(stored.ObjectId)]);
 
+    public static bool IsObjectIdField(string attribute) => ObjectIdFields.Contains(attribute);
+
     // A GeoServices REST update can name its feature by the object ID attribute alone. In an add, the attribute can be a copy.
-    public static string? FindObjectIdAttribute(OfflineChangeJournalEntry edit, string? objectIdField = null)
-        => edit is { OperationKind: OfflineEditOperationKind.Update, Feature: { ObjectId: null } feature } && string.IsNullOrWhiteSpace(feature.Id)
-            ? feature.Attributes
-                .Where(attribute => ObjectIdFields.Contains(attribute.Key) || string.Equals(attribute.Key, objectIdField, StringComparison.OrdinalIgnoreCase))
-                .Select(static attribute => attribute.Value.ToString())
-                .FirstOrDefault()
-            : null;
+    // Without the name of the object ID field, two attributes can disagree. The caller then gets both values.
+    public static string[] FindObjectIdAttributes(OfflineChangeJournalEntry edit, string? objectIdField = null)
+    {
+        if (edit is not { OperationKind: OfflineEditOperationKind.Update, Feature: { ObjectId: null } feature } || !string.IsNullOrWhiteSpace(feature.Id))
+        {
+            return [];
+        }
+
+        var named = ReadIds(feature, field => string.Equals(field, objectIdField, StringComparison.OrdinalIgnoreCase));
+        return named.Length > 0 ? named : ReadIds(feature, IsObjectIdField);
+    }
+
+    private static string[] ReadIds(FeatureEditFeature feature, Func<string, bool> isObjectIdField)
+        => feature.Attributes
+            .Where(attribute => isObjectIdField(attribute.Key))
+            .Select(static attribute => NormalizeObjectId(attribute.Value.ToString()))
+            .Where(static id => !string.IsNullOrWhiteSpace(id))
+            .Distinct()
+            .ToArray();
 
     public static string NormalizeObjectId(string id)
         => long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var objectId)

@@ -120,7 +120,7 @@ public sealed class GeofenceMonitor : IDisposable
                 IsInside = pair.Value.IsInside,
                 EnteredAt = pair.Value.EnteredAt,
                 DwellEmitted = pair.Value.DwellEmitted,
-                LastEvaluatedAt = pair.Value.LastEvaluatedAt,
+                LastEvaluatedAt = pair.Value.LastSample.Timestamp,
             }).ToArray();
         }
     }

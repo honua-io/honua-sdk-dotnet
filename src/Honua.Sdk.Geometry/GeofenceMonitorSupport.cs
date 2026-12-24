@@ -71,8 +71,7 @@ internal static class GeofenceMonitorSupport
         var retentionGeometry = zone.PreparedExitGeometry ?? zone.PreparedActiveGeometry;
         if (retentionGeometry.Covers(sample.ProjectedPoint))
         {
-            state.LastEvaluatedAt = sample.Timestamp;
-            state.LastLocation = sample.OriginalLocation;
+            state.LastSample = sample;
             return TryCreateDwellEvent(zone, sample.TrackId, new GeofenceDwellCheck(state, sample.Timestamp));
         }
 
@@ -81,8 +80,7 @@ internal static class GeofenceMonitorSupport
         state.IsInside = false;
         state.EnteredAt = null;
         state.DwellEmitted = false;
-        state.LastEvaluatedAt = sample.Timestamp;
-        state.LastLocation = sample.OriginalLocation;
+        state.LastSample = sample;
         return BuildEvent(zone, sample, new GeofenceEventTransition(GeofenceEventKind.Exit, distance, elapsed));
     }
 
@@ -96,8 +94,7 @@ internal static class GeofenceMonitorSupport
             return new MutableTrackState
             {
                 IsInside = false,
-                LastEvaluatedAt = sample.Timestamp,
-                LastLocation = sample.OriginalLocation,
+                LastSample = sample,
             };
         }
 
@@ -105,8 +102,7 @@ internal static class GeofenceMonitorSupport
         {
             IsInside = true,
             EnteredAt = sample.Timestamp,
-            LastEvaluatedAt = sample.Timestamp,
-            LastLocation = sample.OriginalLocation,
+            LastSample = sample,
         };
         events.Add(BuildEvent(zone, sample, new GeofenceEventTransition(GeofenceEventKind.Enter, 0, null)));
         if (TryCreateDwellEvent(zone, sample.TrackId, new GeofenceDwellCheck(state, sample.Timestamp)) is { } dwell)
@@ -140,9 +136,9 @@ internal static class GeofenceMonitorSupport
             TrackId = trackId,
             Kind = GeofenceEventKind.Dwell,
             Timestamp = check.AsOf,
-            Location = check.State.LastLocation,
+            Location = check.State.LastSample.OriginalLocation,
             Distance = 0,
-            IsDistanceInDegrees = zone.IsInDegrees,
+            IsDistanceInDegrees = zone.IsInDegrees || check.State.LastSample.IsInDegrees,
             DwellDuration = elapsed,
             Metadata = zone.Metadata,
         };
@@ -370,8 +366,7 @@ internal sealed class MutableTrackState
     public bool IsInside { get; set; }
     public DateTimeOffset? EnteredAt { get; set; }
     public bool DwellEmitted { get; set; }
-    public DateTimeOffset LastEvaluatedAt { get; set; }
-    public required Point LastLocation { get; set; }
+    public required EvaluatedGeofenceSample LastSample { get; set; }
 }
 
 internal sealed class EvaluatedGeofenceSample

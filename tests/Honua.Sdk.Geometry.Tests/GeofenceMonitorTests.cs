@@ -325,6 +325,18 @@ public sealed class GeofenceMonitorTests
         Assert.Equal((2, isInDegrees), (evaluation.Distance, evaluation.IsDistanceInDegrees));
     }
 
+    [Fact]
+    public void EventsOfAnUnlabelledFence_StateTheUnitOfThePosition()
+    {
+        var zone = CreateSquareZone("yard", dwell: TimeSpan.Zero);
+        zone.Geometry.SRID = 0;
+        using var monitor = new GeofenceMonitor([zone]);
+
+        var events = monitor.ProcessPosition(InDegrees(5, 5));
+
+        Assert.Equal([(GeofenceEventKind.Enter, true), (GeofenceEventKind.Dwell, true)], events.Select(e => (e.Kind, e.IsDistanceInDegrees)));
+    }
+
     private static HonuaGeofencePosition InDegrees(double x, double y) => new() { Location = new Point(x, y) { SRID = 4326 } };
 
     private static GeofenceZone CreateSquareZone(string zoneId, double? hysteresis = null, TimeSpan? dwell = null) => new()

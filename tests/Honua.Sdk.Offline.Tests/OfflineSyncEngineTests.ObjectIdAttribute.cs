@@ -1,9 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-// Copyright (c) Honua. All rights reserved.
-// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
-
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -51,7 +48,9 @@ public sealed partial class OfflineSyncEngineTests
 
         await PushAsync(client, new FakeChangeJournal([add, UpdateNameByAttribute("op-update", "OBJECTID", -1)]));
 
-        Assert.Equal(42, Assert.Single(client.Requests[1].Updates).ObjectId);
+        var sent = Assert.Single(client.Requests[1].Updates);
+        Assert.Equal(42, sent.ObjectId);
+        Assert.DoesNotContain("OBJECTID", sent.Attributes.Keys);
     }
 
     [Fact]
@@ -65,6 +64,46 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Empty(server.Names);
         Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
         Assert.Contains("ObjectId", Assert.Single(result.Failures).Reason, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"FID":900,"OBJECTID":42}""")]
+    [InlineData("""{"OBJECTID":42,"FID":900}""")]
+    public async Task PushAsync_UpdateWithTwoDifferentObjectIdAttributes_IsRefused(string ids)
+    {
+        var journal = new ClaimingChangeJournal([UpdateNameByAttributes("op-a", ids)]);
+        var server = new RecordingFeatureServer();
+
+        var result = await PushAsync(server, journal);
+
+        Assert.Empty(server.Names);
+        Assert.Contains("set ObjectId", Assert.Single(result.Failures).Reason, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"FID":null,"OBJECTID":42}""")]
+    [InlineData("""{"FID":"42","OBJECTID":42}""")]
+    public async Task PushAsync_UpdateWithOneObjectIdInItsAttributes_IsSent(string ids)
+    {
+        var journal = new ClaimingChangeJournal([UpdateNameByAttributes("op-a", ids)]);
+
+        await PushAsync(new RecordingFeatureServer(), journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf("op-a"));
+    }
+
+    [Theory]
+    [InlineData("""{"OBJECTID":7,"parcel_no":2}""", "parcel_no")]
+    [InlineData("""{"FID":900,"OBJECTID":2}""", "OBJECTID")]
+    [InlineData("""{"FID":900,"OBJECTID":2}""", null)]
+    public async Task PullAsync_UnsentUpdateWithTwoIdAttributes_KeepsTheLocalValue(string ids, string? pageField)
+    {
+        var local = new LocalNameStore([]);
+        local.Names["2"] = "local 2";
+
+        await PullNamesAsync(local, [UpdateNameByAttributes("op-a", ids)], ServerPage([2]) with { ObjectIdFieldName = pageField });
+
+        Assert.Equal("local 2", local.Names["2"]);
     }
 
     [Theory]
@@ -82,9 +121,14 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     private static OfflineChangeJournalEntry UpdateNameByAttribute(string operationId, string field, long objectId)
+        => UpdateNameByAttributes(operationId, $$"""{"{{field}}":{{objectId}}}""");
+
+    private static OfflineChangeJournalEntry UpdateNameByAttributes(string operationId, string ids)
     {
-        var update = UpdateName(operationId, objectId, "by attribute");
-        var attributes = new Dictionary<string, JsonElement>(update.Feature!.Attributes) { [field] = JsonSerializer.SerializeToElement(objectId) };
+        var update = UpdateName(operationId, objectId: 0, "by attribute");
+        var attributes = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(ids)!
+            .Concat(update.Feature!.Attributes)
+            .ToDictionary();
         return update with { Feature = new FeatureEditFeature { Attributes = attributes } };
     }
 }
