@@ -224,7 +224,7 @@ internal static class HonuaGeoServicesEnvelopeInspector
             return new GeoServicesEnvelope(
                 code.Value,
                 TryGetBoolean(error.Value, "retryable"),
-                TryGetRetryAfterSeconds(error.Value));
+                RetryAfterSeconds.Read(error.Value));
         }
         catch (JsonException)
         {
@@ -270,20 +270,6 @@ internal static class HonuaGeoServicesEnvelopeInspector
             JsonValueKind.False => false,
             _ => null
         };
-    }
-
-    private static TimeSpan? TryGetRetryAfterSeconds(JsonElement error)
-    {
-        if (!error.TryGetProperty("retryAfterSeconds", out var prop) ||
-            prop.ValueKind != JsonValueKind.Number ||
-            !prop.TryGetDouble(out var seconds) ||
-            !double.IsFinite(seconds) ||
-            seconds < 0)
-        {
-            return null;
-        }
-
-        return TimeSpan.FromSeconds(seconds);
     }
 
     private static HttpContent CreateReplayableContent(

@@ -201,11 +201,12 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(spec.Content);
         ArgumentException.ThrowIfNullOrWhiteSpace(spec.Name);
         ArgumentException.ThrowIfNullOrWhiteSpace(spec.ContentType);
+        var contentType = MultipartFileType.Parse(spec.ContentType, nameof(spec.ContentType));
 
         using var form = BuildAttachmentMultipartForm(spec);
         using var uploadStream = new NonDisposingStream(spec.Content);
         using var attachment = new StreamContent(uploadStream);
-        attachment.Headers.ContentType = MediaTypeHeaderValue.Parse(spec.ContentType);
+        attachment.Headers.ContentType = contentType;
         form.Add(attachment, "attachment", spec.Name);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(spec.Path)) { Content = form };

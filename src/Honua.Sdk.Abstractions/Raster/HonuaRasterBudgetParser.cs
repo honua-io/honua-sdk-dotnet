@@ -125,7 +125,7 @@ internal static partial class HonuaRasterBudgetParser
         JsonElement root)
     {
         HonuaRasterPromotionHint? promotion = input.Promotion ?? ParsePromotionElement(root);
-        TimeSpan? retryAfter = input.RetryAfter ?? TryGetRetryAfterSeconds(root);
+        TimeSpan? retryAfter = input.RetryAfter ?? RetryAfterSeconds.Read(root);
         string code = input.Code
             ?? GetOptionalString(root, "code")
             ?? DefaultBudgetCode(statusCode);
@@ -277,18 +277,6 @@ internal static partial class HonuaRasterBudgetParser
         }
 
         return null;
-    }
-
-    private static TimeSpan? TryGetRetryAfterSeconds(JsonElement obj)
-    {
-        if (!obj.TryGetProperty("retryAfterSeconds", out JsonElement prop) || prop.ValueKind != JsonValueKind.Number)
-        {
-            return null;
-        }
-
-        return prop.TryGetDouble(out double seconds) && double.IsFinite(seconds) && seconds >= 0
-            ? TimeSpan.FromSeconds(seconds)
-            : null;
     }
 
     [GeneratedRegex(@"dimension=([^;\s]+);\s*requested=(\d+);\s*limit=(\d+)", RegexOptions.CultureInvariant)]

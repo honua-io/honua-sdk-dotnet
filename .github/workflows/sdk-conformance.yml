@@ -84,7 +84,7 @@ jobs:
 
       - name: Start the conformance environment
         id: environment
-        uses: honua-io/honua-server/.github/actions/sdk-conformance@020082b257f7eec4b5d87ed24b9511d9cc719439
+        uses: honua-io/honua-server/.github/actions/sdk-conformance@879ceadcb87668cab4af67f68f873e774bfb09ac
         with:
           tier: ${{ inputs.tier || 'pr' }}
           server-image: ${{ inputs.server-image }}
@@ -126,7 +126,7 @@ jobs:
 
       - name: Start the conformance environment
         id: environment
-        uses: honua-io/honua-server/.github/actions/sdk-conformance@020082b257f7eec4b5d87ed24b9511d9cc719439
+        uses: honua-io/honua-server/.github/actions/sdk-conformance@879ceadcb87668cab4af67f68f873e774bfb09ac
         with:
           tier: ${{ inputs.tier || 'pr' }}
           server-image: ${{ inputs.server-image }}
@@ -141,7 +141,7 @@ jobs:
       - name: Verify the results
         id: verification
         if: ${{ always() }}
-        uses: honua-io/honua-server/.github/actions/sdk-conformance/verify@020082b257f7eec4b5d87ed24b9511d9cc719439
+        uses: honua-io/honua-server/.github/actions/sdk-conformance/verify@879ceadcb87668cab4af67f68f873e774bfb09ac
         with:
           sdk: dotnet
           tier: ${{ steps.environment.outputs.tier || inputs.tier || 'pr' }}

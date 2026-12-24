@@ -56,7 +56,9 @@ A client that reads a whole answer into memory limits its size. It fails with th
 `InvalidResponse` kind and the code `response_too_large`, in most clients at 64 MiB. Raise the limit of a download with
 `MaxArtifactBytes` and `MaxEventLength` (Spec), `MaxRawResultBytes` (Processes), or
 `MaxTileBytes` (OGC API Tiles, COG), and of a page of features with `MaxResponseBytes`
-(OGC API Features, WFS) or `FeatureServerMaxResponseBytes` (FeatureServer). A GeoParquet page always stops at 64 MiB. Calls that return a stream have no size limit,
+(OGC API Features, WFS) or `FeatureServerMaxResponseBytes` (FeatureServer). A file that you read yourself with
+`GeoParquetVectorPayloadReader` has the limit `VectorPayloadReadOptions.MaxPayloadBytes`. Whatever you set, a client
+holds at most 2 GiB of a file and 1 GiB of text such as GeoJSON. Calls that return a stream have no size limit,
 because your code decides how much to read; only an Admin layer export stops, at its
 download limit.
 
@@ -89,6 +91,8 @@ shipped policy treats them as retryable. `MaxRetryAttempts` counts total sends,
 including the original call.
 Retrying writes should be an explicit application decision because a server may
 apply a mutation before returning a transient failure.
+
+A failure that asks for a wait of more than 49 days is reported at once, without a retry.
 
 Authentication failures, validation errors, unsupported operations, parser
 failures, and application-level protocol errors are not retried by the SDK.

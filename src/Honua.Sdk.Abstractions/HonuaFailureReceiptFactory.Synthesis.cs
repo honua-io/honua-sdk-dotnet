@@ -110,7 +110,7 @@ public static partial class HonuaFailureReceiptFactory
     }
 
     private static TimeSpan? ResolveHttpRetryAfter(JsonElement? source, HttpResponseMessage? response) =>
-        GetSeconds(source, "retryAfterSeconds")
+        (source is { } error ? RetryAfterSeconds.Read(error) : null)
             ?? (response is not null ? ParseRetryAfter(response.Headers.RetryAfter) : null);
 
     private static string? ResolveHttpCorrelationId(

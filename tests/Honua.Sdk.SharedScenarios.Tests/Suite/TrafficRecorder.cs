@@ -20,6 +20,17 @@ internal sealed class TrafficRecorder(Uri proxyControl, Uri secondOriginControl)
     public Task ClearFaultsAsync(CancellationToken cancellationToken)
         => DeleteAsync(new Uri(proxyControl, "/faults"), cancellationToken);
 
+    /// <summary>Counts the requests that the armed faults of one kind acted on.</summary>
+    public async Task<int> CountFaultsAsync(string kind, CancellationToken cancellationToken)
+    {
+        var faults = await Http
+            .GetFromJsonAsync<JsonElement>(new Uri(proxyControl, "/faults"), cancellationToken)
+            .ConfigureAwait(false);
+        return faults.EnumerateArray()
+            .Where(fault => fault.GetProperty("kind").GetString() == kind)
+            .Sum(fault => fault.GetProperty("fired").GetInt32());
+    }
+
     public async Task StartAfreshAsync(CancellationToken cancellationToken)
     {
         await ClearFaultsAsync(cancellationToken).ConfigureAwait(false);

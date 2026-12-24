@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Honua.Sdk.SharedScenarios.Tests.Live;
 using Honua.Sdk.SharedScenarios.Tests.Offline;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
@@ -35,6 +36,7 @@ internal static class ReadScenarios
     {
         var received = new Rows();
         var errorKind = "none";
+        var started = Stopwatch.GetTimestamp();
         try
         {
             await foreach (var page in (await StartLongReadAsync(run, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false))
@@ -48,6 +50,9 @@ internal static class ReadScenarios
             await run.StepAsync("read", () => Task.FromException(exception)).ConfigureAwait(false);
         }
 
+        var duration = Stopwatch.GetElapsedTime(started);
+        run.Observations["outlastedTimeout"] = duration > ShortTimeout
+            && await run.Traffic.CountFaultsAsync("delay", cancellationToken).ConfigureAwait(false) > 0;
         var finished = errorKind == "none" ? received : new Rows();
         run.Observations["errorKind"] = errorKind;
         run.Observations["rowCount"] = finished.Ids.Count;

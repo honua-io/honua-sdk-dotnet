@@ -109,7 +109,7 @@ public sealed partial class HonuaOgcFeaturesClient
         using var stream = await BoundedHttpContentReader
             .ReadSuccessStreamAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(
-            stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query), cancellationToken).ConfigureAwait(false);
+            stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query, MaxResponseBytes), cancellationToken).ConfigureAwait(false);
     }
 
     private static string? TryGetNextLinkHref(OgcFeatureCollection page)

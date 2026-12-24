@@ -53,6 +53,16 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
         Assert.Equal(first.AttachmentOutcomes, replay.AttachmentOutcomes);
     }
 
+    [Fact]
+    public async Task SubmitAsync_PartWithAnInvalidContentType_IsRefused()
+    {
+        var submission = PublishedFormSubmission.Create("bridge-inspection", CreateRepeatEnvelope("one", "two"),
+            [new PublishedFormPart("file0", "row1.png", "png", () => new MemoryStream(PhotoRowOne))]);
+        using var http = CreateHttp((_, _) => throw new InvalidOperationException("The form was sent."));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(submission));
+    }
+
     private static async Task AssertRepeatMultipartPayloadAsync(
         HttpRequestMessage request,
         (string HashOne, string HashTwo) hashes,

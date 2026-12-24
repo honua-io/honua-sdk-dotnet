@@ -25,7 +25,8 @@ internal static class HttpWriteOutcome
         && request.Method != HttpMethod.Head
         && request.Method != HttpMethod.Options
         && request.Method != HttpMethod.Trace
-        && !(request.Options.TryGetValue(ReadOnlyKey, out var readOnly) && readOnly);
+        && !(request.Options.TryGetValue(ReadOnlyKey, out var readOnly) && readOnly)
+        && (request.WasSent() || !request.IsSigningIn());
 
     public static bool MayHaveCommitted(HttpRequestMessage? request, int status) =>
         IsWrite(request) && LeavesOutcomeUnknown(status);

@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer;
@@ -30,6 +32,55 @@ public sealed class HonuaFeatureServerClientIdempotentEditTests
 
         Assert.True(response.Succeeded);
         Assert.Equal(["edit-1", "edit-1"], keys);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(HttpStatusCode.Conflict, true)]
+    [InlineData(HttpStatusCode.TooManyRequests, false)]
+    public async Task ApplyIdempotentEditsAsync_SignInFailsOnTheSecondAttempt_SaysWhetherTheFirstMayHaveCommitted(
+        HttpStatusCode? firstAnswer, bool mayHaveCommitted)
+    {
+        var (requests, tokens) = (0, 0);
+        await using var services = ServicesAnswering(
+            _ => ++requests > 1
+                ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                : firstAnswer is { } status
+                    ? new HttpResponseMessage(status)
+                    : throw new HttpRequestException(HttpRequestError.ResponseEnded, "The reply was lost."),
+            options => options.BearerTokenProvider = _ => ++tokens == 1
+                ? Task.FromResult<string?>("token-1")
+                : throw new HttpRequestException("The identity provider is down."));
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => KeyedClient(services).ApplyIdempotentEditsAsync(Add(), "edit-1"));
+
+        Assert.Equal(("sign_in_failed", mayHaveCommitted), (failure.MachineCode, failure.WriteMayHaveCommitted));
+        Assert.Equal(2, requests);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    public async Task ApplyIdempotentEditsAsync_TokenServerFailsAfterALostReply_StillMayHaveCommitted(HttpStatusCode? tokenServerAnswer)
+    {
+        var (requests, signIns) = (0, 0);
+        using var tokenHttp = new HttpClient(new MockHttpHandler(_ => ++signIns == 1
+            ? Task.FromResult(TestHelpers.CreateRawJsonResponse("""{"access_token":"token-1","token_type":"Bearer","expires_in":3600}"""))
+            : tokenServerAnswer is { } status
+                ? Task.FromResult(new HttpResponseMessage(status))
+                : throw new HttpRequestException(HttpRequestError.ConnectionError, "The identity provider is down.")));
+        var provider = new HonuaOAuthClientCredentialsTokenProvider(
+            tokenHttp, new() { TokenEndpoint = new Uri("https://auth.example.test/oauth/token"), ClientId = "client-1" });
+        await using var services = ServicesAnswering(
+            _ => ++requests > 1
+                ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                : throw new HttpRequestException(HttpRequestError.ResponseEnded, "The reply was lost."),
+            options => options.AccessTokenProvider = provider);
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => KeyedClient(services).ApplyIdempotentEditsAsync(Add(), "edit-1"));
+
+        Assert.True(failure.WriteMayHaveCommitted);
+        Assert.Equal((2, 2), (requests, signIns));
     }
 
     [Fact]
@@ -106,7 +157,8 @@ public sealed class HonuaFeatureServerClientIdempotentEditTests
     private static IHonuaIdempotentFeatureEditClient KeyedClient(ServiceProvider services)
         => Assert.IsAssignableFrom<IHonuaIdempotentFeatureEditClient>(services.GetRequiredService<HonuaFeatureServerClient>());
 
-    private static ServiceProvider ServicesAnswering(Func<HttpRequestMessage, HttpResponseMessage> respond)
+    private static ServiceProvider ServicesAnswering(
+        Func<HttpRequestMessage, HttpResponseMessage> respond, Action<HonuaGeoServicesClientOptions>? configure = null)
     {
         var services = new ServiceCollection();
         services.AddHonuaFeatureServer(options =>
@@ -114,6 +166,7 @@ public sealed class HonuaFeatureServerClientIdempotentEditTests
             options.BaseAddress = new Uri("https://honua.example/");
             options.EnableRetry = true;
             options.PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler(request => Task.FromResult(respond(request)));
+            configure?.Invoke(options);
         });
         return services.BuildServiceProvider();
     }

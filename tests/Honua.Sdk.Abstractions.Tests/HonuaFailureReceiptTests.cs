@@ -44,6 +44,19 @@ public sealed class HonuaFailureReceiptTests
     }
 
     [Theory]
+    [InlineData("1e300")]
+    [InlineData("922337203686")]
+    public void RetryDelayThatNoTimeSpanHolds_IsTheLongestOne(string seconds)
+    {
+        using var response = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
+        var http = HonuaFailureReceiptFactory.FromHttpResponse(response, $$"""{"title":"Busy","retryAfterSeconds":{{seconds}}}""");
+        var grpc = HonuaFailureReceiptFactory.FromGrpc(14, new Dictionary<string, IReadOnlyList<string>> { ["retry-after"] = [seconds] }, null);
+
+        Assert.Equal((TimeSpan.MaxValue, TimeSpan.MaxValue), (http.RetryAfter, grpc.RetryAfter));
+    }
+
+    [Theory]
     [InlineData(498, "Invalid Token")]
     [InlineData(499, "Token Required")]
     public void FromHttpResponse_ClassifiesGeoServicesTokenCodesAsAuthentication(int errorCode, string message)

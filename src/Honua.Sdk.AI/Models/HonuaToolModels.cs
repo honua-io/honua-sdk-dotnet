@@ -137,8 +137,11 @@ public sealed record HonuaToolResultMetadata
     /// <summary>True when the requested limit was lowered to <see cref="HonuaAgentSafetyPolicy.MaxFeatures"/>, or more rows exist than the caller asked for and got.</summary>
     public bool? Truncated { get; init; }
 
-    /// <summary>The row limit that was applied, when <see cref="Truncated"/> is true.</summary>
+    /// <summary>The row limit that was applied, when <see cref="Truncated"/> is true. For a tool with several lists it is the limit of the first list that was cut.</summary>
     public int? AppliedLimit { get; init; }
+
+    /// <summary>The limit of each list that was cut, by the name of the list, for a tool that returns several lists.</summary>
+    public IReadOnlyDictionary<string, int>? AppliedLimits { get; init; }
 }
 
 /// <summary>Deterministic JSON-serializable envelope returned by every <see cref="HonuaAgentToolkit"/> invocation.</summary>

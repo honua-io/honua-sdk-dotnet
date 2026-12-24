@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry.Vector.Internal;
 using NetTopologySuite;
 using NetTopologySuite.IO;
@@ -12,7 +13,10 @@ namespace Honua.Sdk.Geometry.Vector;
 /// <summary>Pure .NET, AOT-safe GeoParquet metadata inspector and feature reader.</summary>
 public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
 {
-    private const int DefaultMaxPayloadBytes = 64 * 1024 * 1024;
+    internal const long DefaultMaxPayloadBytes = BoundedHttpContentReader.DefaultMaxResponseBytes;
+
+    // A page is larger than its compressed form, so a small payload limit does not lower the limit of a page.
+    private const long MinPageLimit = 64L * 1024 * 1024;
 
     /// <summary>Shared singleton reader instance.</summary>
     public static GeoParquetVectorPayloadReader Instance { get; } = new();
@@ -21,12 +25,20 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
     public VectorPayloadFormat Format => VectorPayloadFormat.GeoParquet;
 
     /// <summary>Reads Parquet footer schema and GeoParquet <c>geo</c> metadata without decompressing row-group data pages.</summary>
+    public static Task<GeoParquetFileMetadata> ReadMetadataAsync(
+        Stream stream,
+        CancellationToken cancellationToken = default)
+        => ReadMetadataAsync(stream, new VectorPayloadReadOptions(), cancellationToken);
+
+    /// <summary>Reads the footer schema and <c>geo</c> metadata of a payload up to <see cref="VectorPayloadReadOptions.MaxPayloadBytes"/>.</summary>
     public static async Task<GeoParquetFileMetadata> ReadMetadataAsync(
         Stream stream,
+        VectorPayloadReadOptions options,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        var bytes = await ReadAllBoundedAsync(stream, DefaultMaxPayloadBytes, cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(options);
+        var bytes = await ReadAllBoundedAsync(stream, options.MaxPayloadBytes, cancellationToken).ConfigureAwait(false);
         return ParquetThriftFooterParser.ParseFooter(bytes).Metadata;
     }
 
@@ -37,7 +49,8 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        var bytes = await ReadAllBoundedAsync(stream, DefaultMaxPayloadBytes, cancellationToken).ConfigureAwait(false);
+        var maxBytes = BoundedHttpContentReader.InMemory(options?.MaxPayloadBytes ?? DefaultMaxPayloadBytes);
+        var bytes = await ReadAllBoundedAsync(stream, maxBytes, cancellationToken).ConfigureAwait(false);
         var parsed = ParquetThriftFooterParser.ParseFooter(bytes);
 
         var primaryColumnName = parsed.Metadata.Geo?.PrimaryColumn;
@@ -57,7 +70,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         var srid = primaryColumnMeta?.Srid ?? 4326;
         var wkbReader = new WKBReader(NtsGeometryServices.Instance);
         var features = new List<VectorPayloadFeature>();
-        var decodePlan = new RowGroupDecodePlan(schemaByName, primaryColumnName, primaryColumnMeta, srid, wkbReader);
+        var decodePlan = new RowGroupDecodePlan(schemaByName, primaryColumnName, primaryColumnMeta, srid, wkbReader, (int)Math.Max(maxBytes, MinPageLimit));
 
         foreach (var rowGroup in parsed.RowGroups)
         {
@@ -101,7 +114,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         foreach (var chunk in rowGroup.Columns)
         {
             plan.SchemaByName.TryGetValue(chunk.ColumnName, out var schemaCol);
-            var ctx = new ParquetColumnDecodeContext(chunk, rowCount, schemaCol, DefaultMaxPayloadBytes);
+            var ctx = new ParquetColumnDecodeContext(chunk, rowCount, schemaCol, plan.MaxPageBytes);
             decodedColumns[chunk.ColumnName] = ParquetPageDecoder.DecodeColumnChunk(fileBytes, ctx);
         }
 
@@ -180,24 +193,11 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         return doc.RootElement.Clone();
     }
 
-    private static async Task<byte[]> ReadAllBoundedAsync(Stream stream, int maxBytes, CancellationToken cancellationToken)
+    private static async Task<byte[]> ReadAllBoundedAsync(Stream stream, long maxBytes, CancellationToken cancellationToken)
     {
-        using var output = new MemoryStream();
-        var buffer = new byte[16384];
-        var total = 0;
-        int read;
-        while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            if (read > maxBytes - total)
-            {
-                throw new InvalidDataException($"GeoParquet payload exceeds maximum allowed size of {maxBytes} bytes.");
-            }
-
-            total += read;
-            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-        }
-
-        return output.ToArray();
+        using var payload = await BoundedHttpContentReader.TryCopyToMemoryAsync(stream, maxBytes, cancellationToken).ConfigureAwait(false);
+        return payload?.ToArray() ?? throw new InvalidDataException(
+            $"The GeoParquet payload is larger than the limit of {maxBytes} bytes. Raise {nameof(VectorPayloadReadOptions)}.{nameof(VectorPayloadReadOptions.MaxPayloadBytes)} to read it.");
     }
 
     private sealed record RowGroupDecodePlan(
@@ -205,5 +205,6 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         string? PrimaryColumnName,
         GeoParquetColumnMetadata? PrimaryColumnMeta,
         int Srid,
-        WKBReader WkbReader);
+        WKBReader WkbReader,
+        int MaxPageBytes);
 }

@@ -97,7 +97,13 @@ public sealed record HonuaHttpFailure
         return mayHaveCommitted ? failure.WithUnknownWriteOutcome() : failure;
     }
 
-    private static bool NeverReachedServer(Exception exception) => exception is HttpRequestException
+    internal static HonuaHttpFailure FromSignIn(Exception exception, HttpRequestMessage? request = null) => new HonuaHttpFailure
+    {
+        Receipt = HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Authentication, "sign_in_failed") with { Retryable = true },
+        InnerException = exception,
+    }.ForRequest(request);
+
+    internal static bool NeverReachedServer(Exception exception) => exception is HttpRequestException
     {
         HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
             or HttpRequestError.SecureConnectionError or HttpRequestError.ProxyTunnelError

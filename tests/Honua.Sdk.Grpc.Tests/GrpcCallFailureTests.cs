@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.IO.Pipelines;
 using System.Net;
+using System.Net.Http.Headers;
 using Grpc.Core;
 using Honua.Sdk.Abstractions;
 using Microsoft.Extensions.Options;
@@ -14,11 +16,12 @@ public sealed class GrpcCallFailureTests
 {
     private static readonly HttpRequestException Refused = new(HttpRequestError.ConnectionError, "Connection refused");
     private static readonly HttpRequestException CutOff = new(HttpRequestError.ResponseEnded, "The response ended prematurely.");
+    private static readonly TimeSpan ShortTimeout = TimeSpan.FromMilliseconds(100);
 
     [Fact]
     public async Task ServerThatDoesNotAnswer_FailsWithTimeoutKind()
     {
-        using var client = CreateClient(NoAnswerAsync);
+        using var client = CreateClient(NoAnswerAsync, ShortTimeout);
 
         var query = await Assert.ThrowsAsync<HonuaGrpcException>(() => QueryAsync(client));
         var edit = await Assert.ThrowsAsync<HonuaGrpcException>(() => EditAsync(client));
@@ -32,7 +35,11 @@ public sealed class GrpcCallFailureTests
     [Fact]
     public async Task UnreachableServer_FailsWithTransportKindAndNothingWritten()
     {
-        using var client = CreateClient((_, _) => throw Refused);
+        using var client = CreateClient(async (_, token) =>
+        {
+            await Task.Delay(3 * ShortTimeout, token);
+            throw Refused;
+        });
 
         var edit = await Assert.ThrowsAsync<HonuaGrpcException>(() => EditAsync(client));
 
@@ -49,6 +56,35 @@ public sealed class GrpcCallFailureTests
         var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => QueryAsync(client));
 
         Assert.Contains("https://wrong-host.example.test", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Stream_AnsweredWithAnErrorInJson_KeepsTheServersExplanation()
+    {
+        const string body = """{"error":{"code":500,"message":"The layer is being rebuilt."}}""";
+        using var client = CreateClient((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Version = HttpVersion.Version20,
+            Content = new StringContent(body, new MediaTypeHeaderValue("application/json")),
+        }));
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => CountPagesAsync(client));
+
+        Assert.Contains("The layer is being rebuilt.", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExplanationThatDoesNotArrive_LeavesTheStatus()
+    {
+        using var client = CreateClient((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        {
+            Version = HttpVersion.Version20,
+            Content = new StreamContent(new Pipe().Reader.AsStream()) { Headers = { ContentType = new("application/json") } },
+        }));
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => QueryAsync(client));
+
+        Assert.Equal(HonuaFailureKind.Authentication, failure.FailureKind);
     }
 
     [Fact]
@@ -89,7 +125,7 @@ public sealed class GrpcCallFailureTests
     [Fact]
     public async Task CanceledCaller_GetsOperationCanceled()
     {
-        using var client = CreateClient(NoAnswerAsync, TimeSpan.FromSeconds(30));
+        using var client = CreateClient(NoAnswerAsync);
         using var caller = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => QueryAsync(client, caller.Token));
@@ -172,12 +208,12 @@ public sealed class GrpcCallFailureTests
         new(Options.Create(new HonuaGrpcClientOptions
         {
             BaseAddress = new Uri(address),
-            Timeout = timeout ?? TimeSpan.FromMilliseconds(100),
+            Timeout = timeout ?? TimeSpan.FromSeconds(30),
             EnableRetry = false,
             PrimaryHttpMessageHandlerFactory = () => new ScriptedHandler(reply),
         }));
 
-    private sealed class ScriptedHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply) : HttpMessageHandler
+    internal sealed class ScriptedHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             reply(request, cancellationToken);

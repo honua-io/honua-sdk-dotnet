@@ -3,7 +3,6 @@
 
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
@@ -22,14 +21,17 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
 {
     private readonly X509Certificate2 _certificate = CreateLoopbackCertificate();
     private WebApplication? _app;
+    private ListenOptions? _grpcWeb;
+    private ListenOptions? _native;
+    private ListenOptions? _cleartextGrpcWeb;
 
     public FailingGrpcEndpoint Failing { get; } = new();
 
-    public Uri GrpcWebOnlyAddress { get; } = LoopbackAddress(Uri.UriSchemeHttps);
+    public Uri GrpcWebOnlyAddress => AddressOf(_grpcWeb, Uri.UriSchemeHttps);
 
-    public Uri NativeAddress { get; } = LoopbackAddress(Uri.UriSchemeHttp);
+    public Uri NativeAddress => AddressOf(_native, Uri.UriSchemeHttp);
 
-    public Uri CleartextGrpcWebOnlyAddress { get; } = LoopbackAddress(Uri.UriSchemeHttp);
+    public Uri CleartextGrpcWebOnlyAddress => AddressOf(_cleartextGrpcWeb, Uri.UriSchemeHttp);
 
     public ConcurrentQueue<Proto.ApplyEditsRequest> ReceivedEdits { get; } = new();
 
@@ -39,13 +41,22 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
-            kestrel.Listen(IPAddress.Loopback, GrpcWebOnlyAddress.Port, listen =>
+            kestrel.Listen(IPAddress.Loopback, 0, listen =>
             {
+                _grpcWeb = listen;
                 listen.Protocols = HttpProtocols.Http1;
                 listen.UseHttps(_certificate);
             });
-            kestrel.Listen(IPAddress.Loopback, NativeAddress.Port, listen => listen.Protocols = HttpProtocols.Http2);
-            kestrel.Listen(IPAddress.Loopback, CleartextGrpcWebOnlyAddress.Port, listen => listen.Protocols = HttpProtocols.Http1);
+            kestrel.Listen(IPAddress.Loopback, 0, listen =>
+            {
+                _native = listen;
+                listen.Protocols = HttpProtocols.Http2;
+            });
+            kestrel.Listen(IPAddress.Loopback, 0, listen =>
+            {
+                _cleartextGrpcWeb = listen;
+                listen.Protocols = HttpProtocols.Http1;
+            });
         });
         builder.Services.AddGrpc();
         builder.Services.AddSingleton(ReceivedEdits);
@@ -80,13 +91,9 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
         };
     }
 
-    private static Uri LoopbackAddress(string scheme)
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        return new Uri($"{scheme}://127.0.0.1:{port}");
-    }
+    private static Uri AddressOf(ListenOptions? listener, string scheme) => listener?.IPEndPoint is { Port: > 0 } bound
+        ? new Uri($"{scheme}://{bound}")
+        : throw new InvalidOperationException("The server has a port only after it has started.");
 
     private static X509Certificate2 CreateLoopbackCertificate()
     {

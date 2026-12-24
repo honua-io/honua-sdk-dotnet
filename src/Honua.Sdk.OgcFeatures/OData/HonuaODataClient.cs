@@ -279,7 +279,7 @@ public sealed partial class HonuaODataClient : IHonuaODataClient
     {
         using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBoundedStringAsync(response, cancellationToken).ConfigureAwait(false);
-        ODataResponseParser.EnsureSuccess(response, body);
+        ODataResponseParser.EnsureEntitySuccess(response, body);
 
         var entity = response.StatusCode == HttpStatusCode.NoContent
             ? null
@@ -313,7 +313,7 @@ public sealed partial class HonuaODataClient : IHonuaODataClient
         if (read.Exceeded)
         {
             throw new HonuaODataException(
-                $"OData response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.",
+                $"OData response exceeded maximum allowed size of {BoundedHttpContentReader.InText(_options.MaxResponseBytes)} bytes.",
                 HonuaHttpFailure.ResponseTooLarge(response));
         }
 

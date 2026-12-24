@@ -98,6 +98,45 @@ public sealed class ResponseSizeTests
         await FeaturePages[page](raised);
     }
 
+    [Theory]
+    [MemberData(nameof(DownloadNames))]
+    public async Task DownloadLargerThanMemoryHolds_IsRefusedWhateverTheLimit(string download)
+    {
+        using var host = new RestClientHost(
+            Download(() => Declaring(Array.MaxLength + 1L)), new() { Configure = options => SetLimits(options, long.MaxValue) });
+
+        var failure = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => Downloads[download](host));
+
+        AssertTooLarge(failure);
+        Assert.Contains($"{Array.MaxLength} bytes", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("OgcFeatures")]
+    [InlineData("FeatureServer")]
+    public async Task FeaturePageLargerThanAStringHolds_IsRefusedWhateverTheLimit(string page)
+    {
+        using var host = new RestClientHost(
+            (_, _) => Task.FromResult(Declaring(1L << 30, "application/geo+json")), new() { Configure = options => SetLimits(options, long.MaxValue) });
+
+        AssertTooLarge(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => FeaturePages[page](host)));
+    }
+
+    [Theory]
+    [InlineData("OgcFeatures")]
+    [InlineData("FeatureServer")]
+    public async Task GeoParquetPage_FollowsTheRaisedLimit(string client)
+    {
+        using var host = new RestClientHost(
+            (_, _) => Task.FromResult(Filled("application/vnd.apache.parquet", "PAR1")), new() { Configure = options => SetLimits(options, 2 * DefaultLimit) });
+
+        var failure = await Record.ExceptionAsync(() => client == "OgcFeatures"
+            ? host.Client<HonuaOgcFeaturesClient>().GetItemsVectorAsync("parcels", format: VectorPayloadFormat.GeoParquet)
+            : host.Client<HonuaFeatureServerClient>().QueryVectorAsync("parcels", 0, new FeatureServerQueryParams(), VectorPayloadFormat.GeoParquet));
+
+        Assert.Contains("footer", failure?.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void TilesClient_CanBeRegisteredByTheApplication()
     {
@@ -309,9 +348,9 @@ public sealed class ResponseSizeTests
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
 
-    private static HttpResponseMessage Declaring(long length)
+    private static HttpResponseMessage Declaring(long length, string mediaType = "application/octet-stream")
     {
-        var response = Reply("application/octet-stream", [[1]]);
+        var response = Reply(mediaType, [[1]]);
         response.Content.Headers.ContentLength = length;
         return response;
     }

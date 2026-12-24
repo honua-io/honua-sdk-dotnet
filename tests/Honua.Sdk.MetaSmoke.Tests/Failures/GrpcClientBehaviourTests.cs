@@ -80,6 +80,42 @@ public sealed class GrpcClientBehaviourTests
 
     [Theory]
     [MemberData(nameof(Clients))]
+    public async Task HttpAnswerInJson_KeepsTheServersExplanation(string client)
+    {
+        const string reason = "The catalogue is closed until 6 o’clock.";
+        (int Status, string MediaType, string Body)[] answers =
+        [
+            (200, "application/json", $$"""{ "error": { "code": 500, "message": "{{reason}}", "details": [] } }"""),
+            (400, "application/json", $$"""{ "message": "{{reason}}" }"""),
+            (401, "application/problem+json", $$"""{"title":"Unauthorized","detail":"{{reason}}" }"""),
+            (503, "application/problem+json", $$"""{"title":"Unavailable","detail":"{{reason}}" }"""),
+        ];
+
+        foreach (var (status, mediaType, body) in answers)
+        {
+            var failure = await FailureOf(client, (_, _) => Task.FromResult(Reply((HttpStatusCode)status, body, mediaType)));
+
+            Assert.Contains(reason, failure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(failure.FailureReceipt!.ProtocolMetadata.Initial.Keys, static name => name.Contains("explanation", StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Clients))]
+    public async Task HttpAnswerCutOffInItsBody_KeepsItsKind(string client)
+    {
+        var failure = await FailureOf(client, (_, _) =>
+        {
+            var reply = Reply(HttpStatusCode.Unauthorized, "", "application/json");
+            reply.Content = new StreamContent(new CutOffStream()) { Headers = { ContentType = reply.Content.Headers.ContentType } };
+            return Task.FromResult(reply);
+        });
+
+        Assert.Equal(HonuaFailureKind.Authentication, failure.FailureKind);
+    }
+
+    [Theory]
+    [MemberData(nameof(Clients))]
     public async Task CallBelowAPathPrefix_KeepsThePrefix(string client)
     {
         List<string> requested = [];
@@ -131,16 +167,20 @@ public sealed class GrpcClientBehaviourTests
         return response;
     }
 
-    private static HttpResponseMessage WebReply(HttpStatusCode status)
-    {
-        var response = new HttpResponseMessage(status) { Version = HttpVersion.Version20, Content = new StringContent("<html>Sign in</html>") };
-        response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/html");
-        return response;
-    }
+    private static HttpResponseMessage WebReply(HttpStatusCode status) => Reply(status, "<html>Sign in</html>", "text/html");
+
+    private static HttpResponseMessage Reply(HttpStatusCode status, string body, string mediaType)
+        => new(status) { Version = HttpVersion.Version20, Content = new StringContent(body, new MediaTypeHeaderValue(mediaType)) };
 
     private static async Task<HonuaException> FailureOf(string client, ServerReply reply)
     {
         using var host = new RestClientHost(reply, new() { Timeout = reply == NoAnswer ? ShortTimeout : null });
         return await Assert.ThrowsAnyAsync<HonuaException>(() => GrpcClientCalls.Reads[client](host).WaitAsync(TimeSpan.FromSeconds(30)));
+    }
+
+    private sealed class CutOffStream : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => throw new IOException("The connection was cut off.");
     }
 }

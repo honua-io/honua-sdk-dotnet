@@ -31,7 +31,7 @@ public sealed class AuthenticationTests
         var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => provider.GetAccessTokenAsync(
             new HonuaAuthenticationRequest { Transport = HonuaAuthenticationTransport.Http, ServiceName = "admin" }).AsTask());
 
-        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Equal(HonuaFailureKind.Authentication, failure.FailureKind);
         Assert.Contains("https://login.example.test", failure.Message, StringComparison.Ordinal);
         Assert.Contains("HttpClient.Timeout (100 ms)", failure.Message, StringComparison.Ordinal);
     }

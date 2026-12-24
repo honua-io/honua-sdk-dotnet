@@ -228,7 +228,8 @@ public sealed partial class HonuaFeatureServerClient :
             .ConfigureAwait(false);
         using var stream = await GeoServicesBinaryResponse
             .ReadBytesWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
-        return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await VectorPayloadReaders.ReadAsync(
+            stream, vectorFormat, new VectorPayloadReadOptions { MaxPayloadBytes = MaxResponseBytes }, cancellationToken).ConfigureAwait(false);
     }
 
     private string ServicePath(string serviceId)

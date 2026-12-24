@@ -185,6 +185,10 @@ If a provider throws or its cancellation token is canceled, the current SDK call
 fails before the transport request is sent. Authentication failures from the
 server, such as `401` or `403`, are not retried by the SDK retry policy.
 
+When the token endpoint does not answer, the call fails with the `Authentication` kind and the code
+`sign_in_failed`. `Retryable` is true. `WriteMayHaveCommitted` is false because the request itself was
+not sent, unless an earlier attempt of the same call was sent and its reply was lost.
+
 HTTP clients retry transient failures for safe methods. GeoServices also
 retries idempotent `PUT`/`DELETE` requests and the `POST` `/query` fallback.
 See [Client Behavior: Retries](client-behavior.md#retries) for the HTTP status

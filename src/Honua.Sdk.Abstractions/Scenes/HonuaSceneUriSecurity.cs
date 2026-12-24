@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Honua.Sdk.Abstractions;
 
 namespace Honua.Sdk.Scenes;
@@ -165,11 +166,11 @@ internal static class HonuaSceneUriSecurity
             return text;
         }
 
-        var scrubbed = text.Replace(secret, "[redacted]", StringComparison.Ordinal);
-        var escapedSecret = Uri.EscapeDataString(secret);
-        return string.Equals(escapedSecret, secret, StringComparison.Ordinal)
-            ? scrubbed
-            : scrubbed.Replace(escapedSecret, "[redacted]", StringComparison.OrdinalIgnoreCase);
+        var unescaped = UnescapedText.Of(text);
+        return unescaped.Hide(Find(unescaped.Text, UnescapedText.Of(secret).Text), Find(text, secret));
+
+        static MatchCollection Find(string text, string secret) =>
+            Regex.Matches(text, Regex.Escape(secret), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     public static HonuaFailureReceipt ScrubReceipt(HonuaFailureReceipt receipt, string? secret)

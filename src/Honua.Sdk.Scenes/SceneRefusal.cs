@@ -5,27 +5,21 @@ using System.Collections.Frozen;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Honua.Sdk.Scenes;
 
 // The body of a refused session can hold a credential under any name, so only the members that explain the refusal are kept,
-// and every value that is left out is also removed from their text.
-internal static partial class SceneRefusal
+// and every credential that is left out is also removed from their text.
+internal static class SceneRefusal
 {
-    private const string Redacted = "[redacted]";
-
     // Searching the kept text for every value left out takes time in proportion to the product of their lengths.
     private const int MaxLength = 8 * 1024;
-
-    // A shorter value is no credential, and removing it would only damage the explanation.
-    private const int MinCredentialLength = 4;
-    private const int MinCredentialPartLength = 8;
+    private const string CorrelationId = "correlationId";
 
     private static readonly FrozenSet<string> ExplainingValues = FrozenSet.Create(
         StringComparer.Ordinal,
         "title", "detail", "message", "description", "status", "code", "machineCode", "kind", "retryable", "retryAfterSeconds",
-        "correlationId", "severity", "path", "fieldId", "itemIndex");
+        CorrelationId, "severity", "path", "fieldId", "itemIndex");
 
     private static readonly FrozenSet<string> ExplainingContainers = FrozenSet.Create(StringComparer.Ordinal, "error", "errors", "details");
 
@@ -40,7 +34,7 @@ internal static partial class SceneRefusal
 
         if (body.Length > MaxLength)
         {
-            return Redacted;
+            return UnescapedText.Redacted;
         }
 
         try
@@ -48,54 +42,57 @@ internal static partial class SceneRefusal
             using var document = JsonDocument.Parse(body);
             return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.EnumerateObject().Any(Explains)
                 ? WriteExplanation(document.RootElement)
-                : Redacted;
+                : UnescapedText.Redacted;
         }
         catch (Exception unreadable) when (unreadable is JsonException or InvalidOperationException)
         {
-            return Redacted;
+            return UnescapedText.Redacted;
         }
     }
 
     private static string WriteExplanation(JsonElement refusal)
     {
-        var hidden = PatternOf(HiddenValues(refusal));
+        // Another member can repeat the correlation ID, which stays readable for a support request.
+        var correlationId = refusal.TryGetProperty(CorrelationId, out var id) ? id.ToString() : null;
+        var credentials = new SceneCredentialMask(LeftOutValues(refusal).Where(leftOut => leftOut.NamesCredential || leftOut.Value != correlationId));
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream, ReadableText))
         {
-            Write(writer, refusal, text => WordWithCredential().Replace(hidden?.Replace(text, Redacted) ?? text, HideCredential));
+            Write(writer, (string.Empty, refusal), credentials);
         }
 
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    private static void Write(Utf8JsonWriter writer, JsonElement kept, Func<string, string> scrub)
+    private static void Write(Utf8JsonWriter writer, (string Name, JsonElement Value) kept, SceneCredentialMask credentials)
     {
-        switch (kept.ValueKind)
+        switch (kept.Value.ValueKind)
         {
             case JsonValueKind.Object:
                 writer.WriteStartObject();
-                foreach (var member in kept.EnumerateObject().Where(Explains))
+                foreach (var member in kept.Value.EnumerateObject().Where(Explains))
                 {
                     writer.WritePropertyName(member.Name);
-                    Write(writer, member.Value, scrub);
+                    Write(writer, (member.Name, member.Value), credentials);
                 }
 
                 writer.WriteEndObject();
                 break;
             case JsonValueKind.Array:
                 writer.WriteStartArray();
-                foreach (var item in kept.EnumerateArray())
+                foreach (var item in kept.Value.EnumerateArray())
                 {
-                    Write(writer, item, scrub);
+                    Write(writer, (kept.Name, item), credentials);
                 }
 
                 writer.WriteEndArray();
                 break;
             case JsonValueKind.String:
-                writer.WriteStringValue(scrub(kept.GetString()!));
+                var text = kept.Value.GetString()!;
+                writer.WriteStringValue(kept.Name == CorrelationId ? credentials.HideInIdentifier(text) : credentials.Hide(text));
                 break;
             default:
-                kept.WriteTo(writer);
+                kept.Value.WriteTo(writer);
                 break;
         }
     }
@@ -103,44 +100,25 @@ internal static partial class SceneRefusal
     private static bool Explains(JsonProperty member) => ExplainingContainers.Contains(member.Name)
         || (ExplainingValues.Contains(member.Name) && member.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array));
 
-    private static IEnumerable<string> HiddenValues(JsonElement kept) => kept.ValueKind switch
+    private static IEnumerable<NamedValue> LeftOutValues(JsonElement kept) => kept.ValueKind switch
     {
-        JsonValueKind.Object => kept.EnumerateObject().SelectMany(static member => Explains(member) ? HiddenValues(member.Value) : AllValues(member.Value)),
-        JsonValueKind.Array => kept.EnumerateArray().SelectMany(HiddenValues),
+        JsonValueKind.Object => kept.EnumerateObject().SelectMany(static member =>
+            Explains(member) ? LeftOutValues(member.Value) : AllValues(member.Value, new NamedValue(member.Name, string.Empty))),
+        JsonValueKind.Array => kept.EnumerateArray().SelectMany(LeftOutValues),
         _ => [],
     };
 
-    private static IEnumerable<string> AllValues(JsonElement hidden) => hidden.ValueKind switch
+    // A value below a member that holds a credential is a credential, unless its own name says that it counts or describes something.
+    private static IEnumerable<NamedValue> AllValues(JsonElement leftOut, NamedValue parent) => leftOut.ValueKind switch
     {
-        JsonValueKind.Object => hidden.EnumerateObject().SelectMany(static member => AllValues(member.Value)),
-        JsonValueKind.Array => hidden.EnumerateArray().SelectMany(AllValues),
-        JsonValueKind.String => [hidden.GetString()!],
-        JsonValueKind.Number => [hidden.GetRawText()],
+        JsonValueKind.Object => leftOut.EnumerateObject().SelectMany(member =>
+        {
+            var named = new NamedValue(member.Name, string.Empty);
+            return AllValues(member.Value, parent.NamesCredential && !named.NamesMeasure ? parent : named);
+        }),
+        JsonValueKind.Array => leftOut.EnumerateArray().SelectMany(item => AllValues(item, parent)),
+        JsonValueKind.String => [parent with { Value = leftOut.GetString()! }],
+        JsonValueKind.Number => [parent with { Value = leftOut.GetRawText() }],
         _ => [],
     };
-
-    // One pass over the text, longest value first: a value that starts with another is removed whole, and no replacement is searched again.
-    private static Regex? PatternOf(IEnumerable<string> values)
-    {
-        var spellings = values
-            .SelectMany(Credentials)
-            .SelectMany(static value => new[] { value, Uri.EscapeDataString(value) })
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(static value => value.Length)
-            .Select(Regex.Escape)
-            .ToArray();
-        return spellings.Length == 0 ? null : new Regex(string.Join('|', spellings), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    }
-
-    // The text can repeat a credential without the scheme, the name or the attributes that stand around it in the hidden value.
-    private static IEnumerable<string> Credentials(string hiddenValue) => hiddenValue
-        .Split([' ', '\t', '\r', '\n', '=', ';', ',', '&', '?', '#', '"', '\''], StringSplitOptions.RemoveEmptyEntries)
-        .Where(static part => part.Length >= MinCredentialPartLength)
-        .Concat(new[] { hiddenValue.Trim() }.Where(static whole => whole.Length >= MinCredentialLength));
-
-    private static string HideCredential(Match word) =>
-        word.Groups["bearer"].Success || word.Value.Contains('=', StringComparison.Ordinal) ? Redacted : word.Value;
-
-    [GeneratedRegex(@"(?<bearer>\S*\bBearer\s+\S+)|\S+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex WordWithCredential();
 }

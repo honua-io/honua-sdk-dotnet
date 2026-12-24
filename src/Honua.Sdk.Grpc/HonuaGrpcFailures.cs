@@ -3,6 +3,7 @@
 
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Text;
 using Grpc.Core;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
@@ -34,7 +35,7 @@ internal static class HonuaGrpcFailures
         var receipt = HonuaFailureReceiptFactory.FromGrpc(
             (int)exception.StatusCode, CopyMetadata(headers), CopyMetadata(exception.Trailers));
         return new HonuaGrpcException(
-            exception.StatusCode, Describe(exception, call), exception, Classify(receipt, exception, call.Method));
+            exception.StatusCode, Describe(exception, call, HttpExplanation(headers)), exception, Classify(receipt, exception, call.Method));
     }
 
     public static HonuaGrpcException IncompletePages(string message) => new(
@@ -53,9 +54,12 @@ internal static class HonuaGrpcFailures
             WriteMayHaveCommitted = WriteMethods.Contains(call.Method),
         });
 
-    private static string Describe(RpcException exception, HonuaGrpcCall call)
+    private static string? HttpExplanation(Metadata? headers) =>
+        headers?.GetValueBytes(GrpcHttpErrorHandler.ExplanationHeader) is { } explanation ? Encoding.UTF8.GetString(explanation) : null;
+
+    private static string Describe(RpcException exception, HonuaGrpcCall call, string? httpExplanation)
     {
-        var detail = exception.Status.Detail;
+        var detail = $"{httpExplanation} {exception.Status.Detail}".Trim();
         var endedByServer = call.IsStream && call.Options.TotalTimeout is null;
         if (exception.StatusCode != StatusCode.DeadlineExceeded || endedByServer)
         {
@@ -112,7 +116,8 @@ internal static class HonuaGrpcFailures
     private static bool AnswerWasNotGrpc(Status status) => status.StatusCode == StatusCode.Cancelled
         && status.Detail.StartsWith("Bad gRPC response.", StringComparison.Ordinal);
 
-    private static bool OutcomeIsUnknown(StatusCode status) => status is StatusCode.DeadlineExceeded
+    // The server aborts an edit when it cannot tell whether the edit, or an earlier attempt with its key, committed.
+    private static bool OutcomeIsUnknown(StatusCode status) => status is StatusCode.Aborted or StatusCode.DeadlineExceeded
         or StatusCode.Unavailable or StatusCode.Cancelled or StatusCode.Unknown or StatusCode.Internal;
 
     private static Exception? FindConnectionFailure(RpcException exception)
@@ -142,7 +147,7 @@ internal static class HonuaGrpcFailures
             return new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         }
 
-        foreach (Metadata.Entry entry in metadata)
+        foreach (Metadata.Entry entry in metadata.Where(static entry => entry.Key != GrpcHttpErrorHandler.ExplanationHeader))
         {
             string value = entry.IsBinary
                 ? Convert.ToBase64String(entry.ValueBytes)

@@ -53,6 +53,14 @@ public class HonuaHttpException : HonuaException
             ? problem with { Status = problem.Status ?? HttpStatus }
             : StatusCode is null ? null : new HonuaProblemDetails { Status = HttpStatus, Detail = Message };
 
+    internal HonuaHttpException AfterPossibleCommit() => new(Message, new HonuaHttpFailure
+    {
+        StatusCode = StatusCode,
+        ResponseBody = ResponseBody,
+        Receipt = FailureReceipt with { WriteMayHaveCommitted = true },
+        InnerException = this,
+    });
+
     private static HonuaFailureReceipt CreateReceipt(HonuaHttpFailure failure) =>
         failure.StatusCode is { } status
             ? HonuaFailureReceiptFactory.FromHttpStatus((int)status, failure.ResponseBody)

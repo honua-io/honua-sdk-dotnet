@@ -4,6 +4,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Scenes.Extensions;
@@ -317,11 +318,174 @@ public sealed class HonuaSceneAssetSessionTests
     }
 
     [Theory]
+    [InlineData("SECRET\\\\/1", "SECRET/1")]
+    [InlineData("SECRET\\\\u002f1", "SECRET/1")]
+    [InlineData("SECRET%252F1", "SECRET/1")]
+    [InlineData("SECRET&#x2F;1", "SECRET/1")]
+    [InlineData("SECRET&amp;1", "SECRET&1")]
+    [InlineData("%53%45CRET", "SECRET")]
+    [InlineData("SECRET/1", "SECRET%2F1")]
+    public async Task RefusedSession_CredentialSpelledInAnotherWay_IsMasked(string spelled, string credential)
+    {
+        var refusal = $$"""{"detail":"No session for {{spelled}}.","token":"{{credential}}"}""".Replace("%53%45CRET", PercentEncodedSecret, StringComparison.Ordinal);
+
+        var failure = await RefusalOfSessionAsync(refusal);
+
+        Assert.Equal("No session for [redacted].", failure.Message);
+    }
+
+    [Theory]
+    [InlineData("The session quota is used up, token: SECRET")]
+    [InlineData("The session quota is used up, password: hunter")]
+    [InlineData("The session quota is used up for sig%3DSECRET")]
+    [InlineData("The session quota is used up for {'accessToken':'SECRET'}")]
+    [InlineData("The session quota is used up for Basic dXNlcjpwYXNzd29yZA==")]
+    [InlineData("The session quota is used up, Authorization: Bearer \"SECRET\"")]
+    [InlineData("The session quota is used up, Authorization: Token hunter")]
+    [InlineData("The session quota is used up, Authorization: Token SECRET")]
+    [InlineData("The session quota is used up, token=<SECRET>")]
+    [InlineData("The session quota is used up, token: [SECRET]")]
+    [InlineData("The session quota is used up, {\"tokens\":[\"SECRET\"]}")]
+    [InlineData("The session quota is used up, \"code\":\"9f8e7d6c5b4a3f2e\"")]
+    [InlineData("The session quota is used up, pass=hunter2")]
+    [InlineData("The session quota is used up, https://tiles.example.test/a?token=hunter22")]
+    [InlineData("The session quota is used up, /scenes/a?sceneId=1&token=hunter-demo")]
+    [InlineData("The session quota is used up, url: https://tiles.example.test/a?api_key=hunter-demo")]
+    [InlineData("The session quota is used up, bad request: {token=hunter22}")]
+    [InlineData("The session quota is used up, Cookie theme=dark;session=hunter")]
+    [InlineData("The session quota is used up, error_description=\"token=hunter22\"")]
+    [InlineData("The session quota is used up, sessionid=hunter22")]
+    [InlineData("The session quota is used up, accesscode=482913")]
+    [InlineData("The session quota is used up, /callback?code=482913")]
+    [InlineData("The session quota is used up, psk=hunter22")]
+    [InlineData("The session quota is used up, https://svc:hunter22@tiles.example.test/a")]
+    [InlineData("The session quota is used up, Bearer hun;ter2zz")]
+    [InlineData("The session quota is used up, password=hun%26ter2zz")]
+    [InlineData("The session quota is used up, password=hun%20ter2zz")]
+    [InlineData("The session quota is used up, password=hun,ter2zz")]
+    [InlineData("The session quota is used up, password='hun ter2zz'")]
+    [InlineData("The session quota is used up, token 9f8e7d6c5b4a3f2e has expired")]
+    [InlineData("The session quota is used up, the token '9f8e7d6c5b4a3f2e'")]
+    [InlineData("The session quota is used up, session id 9f8e7d6c5b4a3f2e")]
+    [InlineData("The session quota is used up, https://user:9f8e7d6c@tiles.example.test/a/9f8e7d6c5b4a3f2e/b")]
+    [InlineData("The session quota is used up for eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2ln")]
+    public async Task RefusedSession_CredentialOnlyInTheReason_IsMasked(string reason)
+    {
+        var failure = await RefusalOfSessionAsync(JsonSerializer.Serialize(new { detail = reason }));
+
+        Assert.StartsWith("The session quota is used up", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("[redacted]", failure.Message, StringComparison.Ordinal);
+        foreach (var credential in new[] { SecretToken, "hunter", "hun", "ter2zz", "9f8e7d6c", "482913", "dXNlcjpwYXNzd29yZA", "eyJhbGciOiJIUzI1NiJ9", "c2ln" })
+        {
+            Assert.DoesNotContain(credential, failure.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("Scene not found: downtown-2024")]
+    [InlineData("Try again at: 2026-12-23T10:00:00Z")]
+    [InlineData("Available again: 10:00:00")]
+    [InlineData("Contact: support@example.test")]
+    [InlineData("Password: too short.")]
+    [InlineData("Password: please reset it.")]
+    [InlineData("Your session expired, sign-in is required, with a limit of 1000 for EPSG:4326 and scene3d_v2.")]
+    [InlineData("Bearer access is disabled.")]
+    [InlineData("LiDAR-derived scenes need b3dm/pnts tiles or GeoJSONSeq, says Stewart McDougall of 2027.1.0-rc.3+build5 on iPhone15.")]
+    [InlineData("Scene campus-3dtiles-v2_1 on tiles-eu-west-1a.example.test is closed until 10:00:00Z, try in 30seconds.")]
+    [InlineData("The 1920x1080 view at 21.3069°N ended at 1709209845250.")]
+    [InlineData("Authentifizierungsfehler: MaximumConcurrentSessionsExceeded.")]
+    [InlineData("SceneNotFound: the tilesetJSON of layer12 uses 1.5MB and/or 80% of 2024-12-31.")]
+    [InlineData("A Bearer token is required.")]
+    [InlineData("Invalid token: expired.")]
+    [InlineData("Missing key: sceneId.")]
+    [InlineData("The Basic plan allows maxSessions=5.")]
+    [InlineData("The scene accepts sessions again tomorrow. See https://tiles.example.test/help/sessions.")]
+    public async Task RefusedSession_OrdinaryWords_StayReadable(string reason)
+    {
+        var refusal = JsonSerializer.Serialize(new
+        {
+            detail = reason,
+            hint = "Sessions are limited: the scene accepts one, tomorrow again.",
+            instance = "https://tiles.example.test/help/sessions",
+            tokenType = "Bearer",
+            token = "requ",
+            session = new { state = "expired", limit = 1000 },
+            auth = "required",
+        });
+
+        Assert.Equal(reason, (await RefusalOfSessionAsync(refusal)).Message);
+    }
+
+    [Fact]
+    public async Task RefusedSession_LongestReason_IsMaskedQuickly()
+    {
+        foreach (var filler in new[] { "-", "a", "a-", "A", "%25", "&amp;", "a=", ": ", "eyJ.", "token=", "token:", "pass=x;", "token=%2525" })
+        {
+            var reason = string.Concat(Enumerable.Repeat(filler, 7_800 / filler.Length)) + "!";
+
+            await RefusalOfSessionAsync(JsonSerializer.Serialize(new { detail = reason, note = reason[..100] })).WaitAsync(TimeSpan.FromSeconds(5));
+            await RefusalOfSessionAsync(JsonSerializer.Serialize(new { detail = "No session.", note = reason })).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [Fact]
+    public async Task RefusedSession_CorrelationIdThatAnotherMemberRepeats_StaysReadable()
+    {
+        const string id = "0b6c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"No session.","correlationId":"{{id}}","traceId":"{{id}}"}""");
+
+        Assert.Contains(id, failure.ResponseBody, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"detail":"No session for SECRET.","pass":"SECRET"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","csrf":"summer-demo"}""")]
+    [InlineData("""{"detail":"No session for dXNlcjpwYXNz.","header":"Basic dXNlcjpwYXNz"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","requestUrl":"https://tiles.example.test/a?token=summer-demo"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","header":"Bearer summer-demo"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","connectionString":"Host=db;Password=summer-demo"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","sessionid":"summer-demo"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","refreshTokenV2":"summer-demo"}""")]
+    [InlineData("""{"detail":"No session for 482913.","accessCode":"482913"}""")]
+    [InlineData("""{"detail":"No session for opensesame.","grant":"opensesame"}""")]
+    [InlineData("""{"detail":"No session for opensesame.","value":"opensesame"}""")]
+    [InlineData("""{"detail":"No session for hunter2.","headers":[{"name":"Authorization","value":"hunter2"}]}""")]
+    [InlineData("""{"detail":"No session for hunter2.","authorization":"Bearer hunter2"}""")]
+    [InlineData("""{"detail":"No session for 9f8e7d6c5b4a3f2e.","code":"9f8e7d6c5b4a3f2e"}""")]
+    public async Task RefusedSession_CredentialUnderAnyName_IsMasked(string refusal)
+    {
+        var failure = await RefusalOfSessionAsync(refusal);
+
+        Assert.Equal("No session for [redacted].", failure.Message);
+        Assert.DoesNotContain("9f8e7d6c5b4a3f2e", failure.ToString() + failure.ResponseBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefusedSession_KeepsTheCorrelationId()
+    {
+        const string id = "0b6cf3c1-52d4-4a52-9f0e-7a3f8f3f2f10";
+
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"No session.","correlationId":"{{id}}"}""");
+
+        Assert.Contains(id, failure.ResponseBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ScrubSecret_SecretThatLooksLikeAnEscape_IsRemoved()
+        => Assert.Equal("no session for '[redacted]'", HonuaSceneUriSecurity.ScrubSecret("no session for 'abcdefgh\\'", "abcdefgh\\"));
+
+    [Theory]
     [InlineData("no session for a/b")]
     [InlineData("no session for a%2Fb")]
     [InlineData("no session for a%2fb")]
+    [InlineData("no session for a%252Fb")]
+    [InlineData("no session for a\\/b")]
+    [InlineData("no session for a&#47;b")]
     public void ScrubSecret_RemovesEverySpellingOfTheSecret(string text)
         => Assert.Equal("no session for [redacted]", HonuaSceneUriSecurity.ScrubSecret(text, "a/b"));
+
+    private static string PercentEncodedSecret => string.Concat(SecretToken.Select(static letter => $"%{(int)letter:X2}"));
 
     private static Task<HonuaHttpException> RefusalOfSessionAsync(string refusal) => RefusalOfSessionAsync(() => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
     {

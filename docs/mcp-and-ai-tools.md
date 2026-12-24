@@ -126,6 +126,9 @@ missing or of the wrong type raises `HonuaAgentSafetyViolation` with the code `I
 names it and lists the valid arguments. When the policy lowers a limit, the result says so in
 `_meta.truncated` and `_meta.appliedLimit`.
 
+`honua_admin_diagnostics` returns two lists. When either is cut, `metadata.appliedLimits` holds the limit of each
+cut list: `findings` and `recentErrors`.
+
 The hints come from the server. For a server you do not control, list the tools you accept in
 `AllowedTools`. To guard functions from another MCP client or your own code, wrap each one:
 

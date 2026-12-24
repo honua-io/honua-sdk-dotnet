@@ -8,9 +8,6 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
-    // The server refuses to run a key again when it cannot tell whether an earlier attempt committed.
-    private const StatusCode OutcomeOfTheKeyIsUnknown = StatusCode.Aborted;
-
     // The server applies an edit with a key once and repeats its answer, so the client can send it again.
     private async Task<TResult> ExecuteEditAsync<TProtoResponse, TResult>(
         UnaryRpcSpec<TProtoResponse, TResult> spec, string? idempotencyKey, CancellationToken cancellationToken)
@@ -31,7 +28,7 @@ public sealed partial class HonuaGrpcClient
             }
             catch (HonuaGrpcException failure)
             {
-                mayHaveCommitted |= failure.WriteMayHaveCommitted || failure.StatusCode == OutcomeOfTheKeyIsUnknown;
+                mayHaveCommitted |= failure.WriteMayHaveCommitted;
                 var delay = failure.RetryAfter ?? HonuaGrpcClientSupport.RetryDelay(attempt);
                 if (attempt == attempts || !IsTransient(failure) || delay >= deadline - DateTime.UtcNow)
                 {
@@ -39,6 +36,10 @@ public sealed partial class HonuaGrpcClient
                 }
 
                 await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+            }
+            catch (HonuaHttpException signInFailure) when (mayHaveCommitted)
+            {
+                throw signInFailure.AfterPossibleCommit();
             }
         }
     }
