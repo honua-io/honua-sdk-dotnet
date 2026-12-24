@@ -325,10 +325,11 @@ public sealed partial class HonuaWfsClient
             throw StatedCrs.UnknownAxisOrder(request.OutputCrs);
         }
 
+        var records = response.Features.Select(ToFeatureRecord);
         return new FeatureQueryResult
         {
             ProviderName = ProviderName,
-            Features = response.Features.Select(ToFeatureRecord).ToList(),
+            Features = request.IncludeGeometry is false ? records.Select(record => record with { Geometry = null }).ToList() : records.ToList(),
             NumberMatched = response.NumberMatched,
             NumberReturned = response.NumberReturned,
             Crs = response.Crs,

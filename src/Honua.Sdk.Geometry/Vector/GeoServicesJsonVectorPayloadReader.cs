@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Honua.Sdk.Geometry.Vector.Internal;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
@@ -12,6 +13,8 @@ namespace Honua.Sdk.Geometry.Vector;
 /// <summary>Reads GeoServices JSON feature payloads into typed vector features.</summary>
 public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
 {
+    private static readonly string[] DimensionFlags = ["hasZ", "hasM"];
+
     private static readonly GeometryFactory DefaultGeometryFactory =
         NtsGeometryServices.Instance.CreateGeometryFactory();
 
@@ -41,6 +44,8 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             throw new JsonException("GeoServices JSON vector payload must be a JSON object.");
         }
 
+        ThrowIfError(root);
+
         var spatialReference = root.TryGetProperty("spatialReference", out var srElement)
             ? GeoServicesSpatialReference.Read(srElement)
             : null;
@@ -58,9 +63,35 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             HasMoreResults = TryGetBoolean(root, "exceededTransferLimit"),
             ObjectIdFieldName = objectIdFieldName,
             ObjectIds = ReadObjectIds(root),
-            Extent = ReadExtent(root, rootFactory),
+            Extent = ReadExtent(root),
             Crs = spatialReference?.CrsText
         }.ApplyQuery(options?.Query);
+    }
+
+    private static void ThrowIfError(JsonElement root)
+    {
+        if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object && !root.TryGetProperty("features", out _))
+        {
+            throw new JsonException($"The GeoServices payload is an error, not features: {error.GetRawText()}");
+        }
+    }
+
+    // A feature set may state hasZ and hasM once for all its geometries.
+    private static JsonElement StateDimensions(JsonElement geometry, JsonElement root)
+    {
+        string[] stated = [.. DimensionFlags.Where(name => TryGetBoolean(root, name) && !geometry.TryGetProperty(name, out _))];
+        if (stated.Length == 0)
+        {
+            return geometry;
+        }
+
+        var complete = JsonObject.Create(geometry)!;
+        foreach (var name in stated)
+        {
+            complete[name] = true;
+        }
+
+        return JsonElement.Parse(complete.ToJsonString());
     }
 
     private static IEnumerable<VectorPayloadFeature> ReadFeatures(
@@ -90,7 +121,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
                     ? geometryElement.Clone()
                     : (JsonElement?)null;
             var geometry = geometryJson.HasValue
-                ? ReadGeometry(geometryJson.Value, rootFactory)
+                ? ReadGeometry(StateDimensions(geometryJson.Value, root), rootFactory)
                 : null;
 
             yield return new VectorPayloadFeature
@@ -162,16 +193,15 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         var objectIds = new List<long>();
         foreach (var objectIdElement in objectIdsElement.EnumerateArray())
         {
-            if (objectIdElement.TryGetInt64(out var objectId))
-            {
-                objectIds.Add(objectId);
-            }
+            objectIds.Add(objectIdElement.ValueKind == JsonValueKind.Number && objectIdElement.TryGetInt64(out var objectId)
+                ? objectId
+                : throw new JsonException($"The object id {objectIdElement.GetRawText()} is not an integer."));
         }
 
         return objectIds;
     }
 
-    private static Envelope? ReadExtent(JsonElement root, GeometryFactory rootFactory)
+    private static Envelope? ReadExtent(JsonElement root)
     {
         if (!root.TryGetProperty("extent", out var extentElement) ||
             extentElement.ValueKind != JsonValueKind.Object ||
@@ -183,10 +213,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             return null;
         }
 
-        var envelope = new Envelope(minX, maxX, minY, maxY);
-        return rootFactory.SRID > 0
-            ? envelope.Copy()
-            : envelope;
+        return ExtentCorners.ToEnvelope(new Coordinate(minX, minY), new Coordinate(maxX, maxY));
     }
 
     private static string? JsonElementToString(JsonElement element)
@@ -210,7 +237,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         => element.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.True;
 
     private static long? TryGetInt64(JsonElement element, string name)
-        => element.TryGetProperty(name, out var property) && property.TryGetInt64(out var value)
+        => element.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.Number && property.TryGetInt64(out var value)
             ? value
             : null;
 
@@ -227,7 +254,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
 
     private static bool TryGetDouble(JsonElement element, string name, out double value)
     {
-        if (element.TryGetProperty(name, out var property) && property.TryGetDouble(out value))
+        if (element.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.Number && property.TryGetDouble(out value))
         {
             return true;
         }

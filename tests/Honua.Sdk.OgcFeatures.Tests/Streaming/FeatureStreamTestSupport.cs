@@ -94,13 +94,13 @@ internal static class FeatureStreamTestSupport
     internal static string ConnectedFrame(int? cursor)
         => $$"""{"type":"status","status":"connected","sessionId":"{{Guid.NewGuid()}}","timestamp":"2026-05-01T12:00:00Z","cursor":{{cursor?.ToString(CultureInfo.InvariantCulture) ?? "null"}}}""";
 
-    internal static HonuaFeatureStreamClient CreateClient(Func<FakeFeatureStreamWebSocket> nextSocket, int reconnectAttempts = 1, ManualClock? clock = null)
+    internal static HonuaFeatureStreamClient CreateClient(Func<FakeFeatureStreamWebSocket> nextSocket, int reconnectAttempts = 1, ManualClock? clock = null, TimeSpan reconnectDelay = default)
         => new(
             new HonuaFeatureStreamClientOptions
             {
                 BaseAddress = new Uri("https://maps.honua.test/"),
                 HeartbeatTimeout = HeartbeatTimeout,
-                ReconnectBaseDelay = TimeSpan.Zero,
+                ReconnectBaseDelay = reconnectDelay,
                 MaxReconnectAttempts = reconnectAttempts,
                 Clock = clock ?? new ManualClock(),
             },

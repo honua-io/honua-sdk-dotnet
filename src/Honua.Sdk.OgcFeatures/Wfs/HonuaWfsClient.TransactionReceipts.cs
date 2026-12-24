@@ -8,8 +8,11 @@ namespace Honua.Sdk.OgcFeatures.Wfs;
 
 public sealed partial class HonuaWfsClient
 {
+    private readonly record struct RequestedEdit(string Action, string? Id, string? TypeName);
+
     private readonly record struct TargetedEditGroup(
         string Action,
+        string? TypeName,
         List<string> TargetIds,
         int? CommittedCount)
     {
@@ -24,12 +27,12 @@ public sealed partial class HonuaWfsClient
         var receipts = response.OperationResults
             .Where(static receipt => !string.IsNullOrEmpty(receipt.Handle))
             .ToLookup(static receipt => receipt.Handle!, StringComparer.Ordinal);
-        var updates = new TargetedEditGroup("Update", plan.UpdateIds, response.ReportedUpdatedOrReplaced)
+        var updates = new TargetedEditGroup("Update", request.Source.TypeName, plan.UpdateIds, response.ReportedUpdatedOrReplaced)
         {
             ObjectIds = request.Updates.Zip(
                 plan.UpdateIds, (update, id) => update.ObjectId ?? WfsResourceId.ReadObjectId(id, request.Source.TypeName)).ToArray(),
         };
-        var deletes = new TargetedEditGroup("Delete", plan.DeleteIds, response.ReportedDeleted)
+        var deletes = new TargetedEditGroup("Delete", request.Source.TypeName, plan.DeleteIds, response.ReportedDeleted)
         {
             // The request serializes string IDs first, then numeric IDs as type-qualified resource IDs.
             ObjectIds = [.. request.DeleteIds.Select(_ => (long?)null), .. request.DeleteObjectIds],
@@ -65,7 +68,7 @@ public sealed partial class HonuaWfsClient
             }
 
             var id = positional ? response.InsertedFeatures[i].ResourceId : matches.SingleOrDefault()?.ResourceId;
-            var receipt = MapOperationReceipt(receipts[handle], "Insert", id);
+            var receipt = MapOperationReceipt(receipts[handle], new RequestedEdit("Insert", id, TypeName: null));
             if (receipt is not null)
             {
                 results.Add(receipt);
@@ -102,7 +105,7 @@ public sealed partial class HonuaWfsClient
         for (var i = 0; i < group.TargetIds.Count; i++)
         {
             var id = group.TargetIds[i];
-            var receipt = MapOperationReceipt(receipts[$"{prefix}{i}"], group.Action, id);
+            var receipt = MapOperationReceipt(receipts[$"{prefix}{i}"], new RequestedEdit(group.Action, id, group.TypeName));
             var result = receipt ?? (group.CommittedCount == group.TargetIds.Count
                 ? new FeatureEditResult { Id = id, Succeeded = true }
                 : UnknownCommit(id, $"WFS-T did not confirm the requested {group.Action} operations."));
@@ -113,10 +116,9 @@ public sealed partial class HonuaWfsClient
     }
 
     private static FeatureEditResult? MapOperationReceipt(
-        IEnumerable<WfsTransactionOperationReceipt> matches,
-        string action,
-        string? id)
+        IEnumerable<WfsTransactionOperationReceipt> matches, RequestedEdit edit)
     {
+        var id = edit.Id;
         using var enumerator = matches.GetEnumerator();
         if (!enumerator.MoveNext())
         {
@@ -129,8 +131,8 @@ public sealed partial class HonuaWfsClient
             return UnknownCommit(id, "WFS-T returned multiple receipts for the same operation handle.");
         }
 
-        if ((!string.IsNullOrEmpty(receipt.Action) && !string.Equals(receipt.Action, action, StringComparison.OrdinalIgnoreCase)) ||
-            (id is not null && receipt.ResourceId is not null && receipt.ResourceId != id))
+        if ((!string.IsNullOrEmpty(receipt.Action) && !string.Equals(receipt.Action, edit.Action, StringComparison.OrdinalIgnoreCase)) ||
+            (receipt.ResourceId is not null && !NamesSameFeature(receipt.ResourceId, edit)))
         {
             return UnknownCommit(id, "WFS-T returned a receipt for a different operation.");
         }
@@ -147,6 +149,10 @@ public sealed partial class HonuaWfsClient
             },
         };
     }
+
+    private static bool NamesSameFeature(string receiptId, RequestedEdit edit)
+        => edit.Id is null || receiptId == edit.Id ||
+            WfsResourceId.RemoveTypePrefix(receiptId, edit.TypeName) == WfsResourceId.RemoveTypePrefix(edit.Id, edit.TypeName);
 
     private static FeatureEditResult UnknownCommit(string? id, string reason) => new()
     {

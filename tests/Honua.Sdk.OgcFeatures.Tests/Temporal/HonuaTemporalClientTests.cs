@@ -99,6 +99,22 @@ public sealed class HonuaTemporalClientTests
         Assert.Equal(12.5, feature.Attributes?["acres"].GetDouble());
     }
 
+    [Theory]
+    [InlineData(2, 2, true)]
+    [InlineData(3, 2, false)]
+    [InlineData(null, 999, false)]
+    [InlineData(null, 1000, true)]
+    [InlineData(50_000, 10_000, true)]
+    public async Task QueryAsOfAsync_SaysWhetherTheLimitMayHaveCutTheResult(int? limit, int returned, bool mayBeIncomplete)
+    {
+        var features = string.Join(",", Enumerable.Range(1, returned).Select(id => $$"""{"objectId":{{id}}}"""));
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse($$"""{"features":[{{features}}]}""")));
+
+        var result = await client.QueryAsOfAsync("parcels", 3, new TemporalAsOfRequest { Limit = limit });
+
+        Assert.Equal((returned, mayBeIncomplete), (result.Features.Count, result.MayBeIncomplete));
+    }
+
     [Fact]
     public async Task DiffAsync_SerializesCheckpointsAndDeserializesClassifiedChanges()
     {

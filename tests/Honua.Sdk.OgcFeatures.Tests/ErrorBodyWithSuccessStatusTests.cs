@@ -5,9 +5,15 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.OgcFeatures.Maps;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Models;
+using Honua.Sdk.OgcFeatures.Temporal;
+using Honua.Sdk.OgcFeatures.Temporal.Models;
+using Honua.Sdk.OgcFeatures.Tiles;
+using Honua.Sdk.OgcFeatures.Wms;
+using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.OgcFeatures.Tests;
@@ -44,6 +50,20 @@ public sealed class ErrorBodyWithSuccessStatusTests
         AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsStreamAsync("parcels")), kind);
         AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsStreamAsync("parcels", OgcFeaturesFormat.Parquet)), kind);
         AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsVectorAsync("parcels")), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListCollectionsAsync()), kind);
+    }
+
+    [Theory]
+    [MemberData(nameof(ErrorBodies))]
+    public async Task Temporal_RaisesTheErrorOnEveryRead(string body, HonuaFailureKind kind)
+    {
+        var client = new HonuaTemporalClient(Server(body));
+        var diff = new TemporalDiffRequest { From = TemporalCheckpoint.ForGeneration(1) };
+
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.QueryAsOfAsync("parcels", 0)), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.DiffAsync("parcels", 0, diff)), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(
+            () => client.GetFeatureTimelineAsync("parcels", 0, new TemporalTimelineRequest { FeatureId = 1 })), kind);
     }
 
     [Theory]
@@ -101,6 +121,32 @@ public sealed class ErrorBodyWithSuccessStatusTests
         var client = new HonuaODataClient(Server(body, mediaType));
 
         AssertFailure(await Assert.ThrowsAsync<HonuaODataException>(() => client.GetEntityAsync(new ODataEntityKey("Pipes", "7"))), kind);
+    }
+
+    public static TheoryData<string, string, string> MessagesInsteadOfAnImage => new()
+    {
+        { Problem, "application/problem+json", Reason },
+        { "<html><body>Sign in</body></html>", "text/html", "Expected binary content, but received 'text/html'." },
+    };
+
+    [Theory]
+    [MemberData(nameof(MessagesInsteadOfAnImage))]
+    public async Task MapsAndTiles_MessageInsteadOfTheImage_IsRaised(string body, string mediaType, string message)
+    {
+        var http = Server(body, mediaType);
+        var map = new WmsGetMapRequest { Layers = ["parcels"], BoundingBox = "0,0,10,10" };
+        var tile = new WmtsGetTileRequest { Layer = "parcels", TileMatrixSet = "WebMercatorQuad", TileMatrix = "0", TileRow = 0, TileCol = 0 };
+
+        await AssertRaisedAsync(() => new HonuaWmsClient(http).GetMapAsync("parcels", map));
+        await AssertRaisedAsync(() => new HonuaWmtsClient(http).GetTileAsync("parcels", tile));
+        await AssertRaisedAsync(() => new HonuaOgcMapsClient(http).GetMapAsync());
+        await AssertRaisedAsync(() => new HonuaOgcTilesClient(http).GetTileAsync("parcels", "WebMercatorQuad", 0, 0, 0));
+
+        async Task AssertRaisedAsync(Func<Task> read)
+        {
+            var failure = await Assert.ThrowsAnyAsync<HonuaHttpException>(read);
+            Assert.Equal((message, body), (failure.Message, failure.ResponseBody));
+        }
     }
 
     private static void AssertFailure(HonuaHttpException failure, HonuaFailureKind kind)

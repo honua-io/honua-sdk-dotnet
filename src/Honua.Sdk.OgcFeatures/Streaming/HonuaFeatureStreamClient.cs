@@ -14,12 +14,6 @@ namespace Honua.Sdk.OgcFeatures.Streaming;
 /// <summary>Real-time feature stream client over WebSocket implementing <see cref="IHonuaFeatureStreamClient"/>.</summary>
 public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsyncDisposable, IDisposable
 {
-    private enum SessionAcquireMode
-    {
-        ReuseIfHealthy,
-        ReplaceExisting,
-    }
-
     private static readonly FeatureStreamCapabilities DefaultCapabilities = new()
     {
         SupportsConnect = true,
@@ -82,8 +76,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         _clientLabel = request.ClientId;
         _heartbeatInterval = request.HeartbeatInterval;
         _backpressure = request.Backpressure ?? new FeatureStreamBackpressureOptions();
-        var session = await AcquireSessionAsync(cursor: null, SessionAcquireMode.ReplaceExisting, cancellationToken).ConfigureAwait(false);
-        await AttachSubscriptionsAsync(session, request.Subscriptions.Select(SubscriptionStart.From), cancellationToken).ConfigureAwait(false);
+        var session = await ReplaceSessionAsync(request.Subscriptions.Select(SubscriptionStart.From), cancellationToken).ConfigureAwait(false);
         return session.ToConnectionSnapshot();
     }
 
@@ -98,9 +91,8 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
 
         _backpressure = request.Backpressure ?? _backpressure;
         var resumeCursor = FeatureStreamWireTranslator.ResolveResumeCursor(request.ResumeToken, request.LastSequenceNumber);
-        var session = await AcquireSessionAsync(resumeCursor, SessionAcquireMode.ReplaceExisting, cancellationToken).ConfigureAwait(false);
         var subscriptions = request.Subscriptions.Select(SubscriptionStart.From).Select(start => start with { Cursor = start.Cursor ?? resumeCursor });
-        await AttachSubscriptionsAsync(session, subscriptions, cancellationToken).ConfigureAwait(false);
+        var session = await ReplaceSessionAsync(subscriptions, cancellationToken).ConfigureAwait(false);
         return session.ToConnectionSnapshot() with
         {
             ResumeToken = session.LastResumeToken ?? resumeCursor,
@@ -140,7 +132,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
                         break;
                     }
 
-                    reconnectAttempt = 0;
+                    reconnectAttempt = ProvesTheStreamWorks(step.Event!) ? 0 : reconnectAttempt;
                     lastResumeCursor = AdvanceResumeCursor(step.Event!, lastResumeCursor);
                     yield return step.Event!;
                 }
@@ -152,6 +144,10 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             }
 
             reconnectAttempt = await HandleSubscribeFaultAsync(session, fault, reconnectAttempt, cancellationToken).ConfigureAwait(false);
+            if (fault is HonuaFeatureStreamException { ErrorCode: FeatureStreamConnectionSession.ReplacedErrorCode } && AnotherReaderTookOver(subscriptionId))
+            {
+                yield break;
+            }
         }
     }
 
@@ -220,7 +216,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         FeatureStreamConnectionSession session;
         try
         {
-            session = await EnsureSessionAsync(start.Cursor, cancellationToken).ConfigureAwait(false);
+            session = await EnsureSessionAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HonuaFeatureStreamException or WebSocketException or IOException)
         {
@@ -250,37 +246,32 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         return session;
     }
 
-    private Task<FeatureStreamConnectionSession> EnsureSessionAsync(
-        string? resumeCursor,
-        CancellationToken cancellationToken)
+    private Task<FeatureStreamConnectionSession> EnsureSessionAsync(CancellationToken cancellationToken)
     {
         var existing = _session;
         return existing is not null && existing.IsHealthy
             ? Task.FromResult(existing)
-            : AcquireSessionAsync(resumeCursor, SessionAcquireMode.ReuseIfHealthy, cancellationToken);
+            : AcquireSessionAsync(cancellationToken);
     }
 
-    private async Task<FeatureStreamConnectionSession> AcquireSessionAsync(
-        string? cursor,
-        SessionAcquireMode mode,
+    private async Task<FeatureStreamConnectionSession> ReplaceSessionAsync(
+        IEnumerable<SubscriptionStart> subscriptions,
         CancellationToken cancellationToken)
     {
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (mode == SessionAcquireMode.ReuseIfHealthy && _session is { IsHealthy: true } current)
+            var session = await OpenNextSessionAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                return current;
+                await AttachSubscriptionsAsync(session, subscriptions, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                // Published after the attached subscriptions, so that a running reader subscribes after them and its cursor wins.
+                _session = session;
             }
 
-            if (_session is { } previous)
-            {
-                _session = null;
-                await previous.DisposeAsync().ConfigureAwait(false);
-            }
-
-            var session = await ConnectAndHandshakeAsync(cursor, cancellationToken).ConfigureAwait(false);
-            _session = session;
             return session;
         }
         finally
@@ -289,12 +280,39 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         }
     }
 
-    private async Task<FeatureStreamConnectionSession> ConnectAndHandshakeAsync(
-        string? cursor,
-        CancellationToken cancellationToken)
+    private async Task<FeatureStreamConnectionSession> AcquireSessionAsync(CancellationToken cancellationToken)
+    {
+        await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_session is { IsHealthy: true } current)
+            {
+                return current;
+            }
+
+            return _session = await OpenNextSessionAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    private async Task<FeatureStreamConnectionSession> OpenNextSessionAsync(CancellationToken cancellationToken)
+    {
+        if (_session is { } previous)
+        {
+            _session = null;
+            await previous.ReplaceAsync().ConfigureAwait(false);
+        }
+
+        return await ConnectAndHandshakeAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<FeatureStreamConnectionSession> ConnectAndHandshakeAsync(CancellationToken cancellationToken)
     {
         var headers = await FeatureStreamAuthResolver.ResolveHeadersAsync(_options, cancellationToken).ConfigureAwait(false);
-        var wsUri = FeatureStreamWireTranslator.BuildWebSocketUri(_options.BaseAddress!, _clientLabel, cursor);
+        var wsUri = FeatureStreamWireTranslator.BuildWebSocketUri(_options.BaseAddress!, _clientLabel);
         using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         connectCts.CancelAfter(_options.Timeout);
 
@@ -413,6 +431,12 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
 
         await failedSession.DisposeAsync().ConfigureAwait(false);
     }
+
+    private bool AnotherReaderTookOver(string subscriptionId)
+        => !_attached.TryRemove(subscriptionId, out _) && _session?.HasReader(subscriptionId) == true;
+
+    private static bool ProvesTheStreamWorks(FeatureStreamEvent item)
+        => item.Kind is not (FeatureStreamEventKind.Subscribed or FeatureStreamEventKind.Error);
 
     private static bool IsRetryableStreamFault(Exception fault)
         => fault switch

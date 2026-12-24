@@ -196,6 +196,8 @@ Inline GeoJSON and artifact layers take no other selection and no field list: a 
 also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameters
 are page sizes, as the protocols define them.
 
+`ListCollectionsAsync` of OGC API Features, OGC API Records and STAC reads every page of collections.
+
 OGC API Features, WFS and GeoServices REST paging either returns every row or
 throws. It throws `HonuaHttpException` with `FailureKind` `InvalidResponse` when a page repeats an earlier page
 request, or is empty while the server reports more rows. GeoServices
@@ -214,6 +216,7 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` while the server reports `exceededTransferLimit`, and throws when a source repeats object IDs. |
 | GeoServices Portal facade | `SearchPagesAsync` advances `start` to the server's 1-based `nextStart` until it is `-1`. It throws when the server names a page that was already read before every match was returned. |
 | GeoServices FeatureServer, Arrow | `QueryArrowBatchesAsync` advances `resultOffset` until a page is empty, because an Arrow page does not report whether more rows match. It throws when a page with every field, or a page of distinct rows, repeats. |
+| OGC API Features, Arrow | `GetItemsArrowBatchesAsync` advances `offset` until a page is empty. It throws when a page repeats, because OGC API Features does not define `offset` and a server may ignore it. Set `MaxPages` to 1 for such a server. |
 | OData | `QueryPagesAsync` follows same-origin `@odata.nextLink` links and throws when a link repeats. When `Top` or `MaxAutoPages` ends the read while rows remain, the last page reports `HasMoreResults`. |
 | OGC API Features | `GetItemsPagesAsync` resolves each `rel=next` link against the current page's response URI, rejects cross-origin links and throws when a resolved URI repeats. |
 | STAC, OGC API Records | The page methods follow same-origin `rel=next` links and reject cross-origin links. An empty page in the middle is skipped, and a link that repeats throws unless every match was returned. STAC GET search supports numeric `offset` and opaque `next` tokens. |

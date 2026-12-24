@@ -58,6 +58,12 @@ The form of the name decides the axis order:
 In GML, positions are read by the nearest `srsName` around them. A geometry whose
 parts name different CRSs or axis orders throws `FormatException`.
 
+The extent of a feature set that crosses the antimeridian continues past 180 degrees, for example from 177 to 182.
+`VectorPayloadQuery.Bounds` accepts such bounds when the file states a geographic CRS, and for GeoJSON.
+
+GML does not state the type of a property. A property that holds text in one feature is text in every feature,
+also when it is nested in another property.
+
 The GML and FlatGeobuf readers return straight geometries. A curve becomes a line string, and a circular arc in it
 becomes straight lines of at most two degrees of the circle. A surface becomes a polygon, or a multi polygon when it
 has several patches. Solids, other kinds of curve segments and patches, and GML members that are only a reference

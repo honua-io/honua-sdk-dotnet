@@ -108,8 +108,15 @@ public sealed partial class HonuaOgcFeaturesClient
 
         using var stream = await BoundedHttpContentReader
             .ReadSuccessStreamAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
-        return await VectorPayloadReaders.ReadAsync(
-            stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query, MaxResponseBytes), cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await VectorPayloadReaders.ReadAsync(
+                stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query, MaxResponseBytes), cancellationToken).ConfigureAwait(false);
+        }
+        catch (JsonException ex)
+        {
+            throw HonuaResponseReader.Default.Invalid($"The items response is not readable: {ex.Message}", body: null, ex);
+        }
     }
 
     private static string? TryGetNextLinkHref(OgcFeatureCollection page)
@@ -168,7 +175,7 @@ public sealed partial class HonuaOgcFeaturesClient
             parameters.Add(("offset", query.Offset.Value.ToString(CultureInfo.InvariantCulture)));
 
         if (query.Bbox is { Count: > 0 })
-            parameters.Add(("bbox", FormatBbox(query.Bbox)));
+            parameters.Add(("bbox", OgcBbox.Format(query.Bbox)));
 
         if (CrsRequestText.ToOgcUri(query.BboxCrs) is { } bboxCrs)
             parameters.Add(("bbox-crs", bboxCrs));
@@ -228,56 +235,4 @@ public sealed partial class HonuaOgcFeaturesClient
         OgcFeaturesFormat.Arrow => "arrow",
         _ => "json",
     };
-
-    internal static string FormatBbox(IReadOnlyList<double> bbox)
-    {
-        ArgumentNullException.ThrowIfNull(bbox);
-        EnsureValidBboxDimensionsAndValues(bbox);
-        EnsureValidBboxOrder(bbox);
-        return string.Join(",", bbox.Select(static d => d.ToString(CultureInfo.InvariantCulture)));
-    }
-
-    private static void EnsureValidBboxDimensionsAndValues(IReadOnlyList<double> bbox)
-    {
-        if (bbox.Count is not (4 or 6))
-        {
-            throw new ArgumentException("Bounding box must contain 4 (2D) or 6 (3D) finite coordinates.", nameof(bbox));
-        }
-
-        for (var i = 0; i < bbox.Count; i++)
-        {
-            if (!double.IsFinite(bbox[i]))
-            {
-                throw new ArgumentException("Bounding box coordinates must be finite numbers.", nameof(bbox));
-            }
-        }
-    }
-
-    private static void EnsureValidBboxOrder(IReadOnlyList<double> bbox)
-    {
-        var is3D = bbox.Count == 6;
-        var minX = bbox[0];
-        var minY = bbox[1];
-        var maxX = is3D ? bbox[3] : bbox[2];
-        var maxY = is3D ? bbox[4] : bbox[3];
-
-        if (minY > maxY)
-        {
-            throw new ArgumentException("Bounding box minY must be less than or equal to maxY.", nameof(bbox));
-        }
-
-        if (is3D && bbox[2] > bbox[5])
-        {
-            throw new ArgumentException("Bounding box minZ must be less than or equal to maxZ.", nameof(bbox));
-        }
-
-        // OGC API Features allows antimeridian-crossing geographic bounding boxes where
-        // west > east within [-180, 180]. Reject inverted X bounds outside geographic longitude range.
-        if (minX > maxX && (minX is < -180.0 or > 180.0 || maxX is < -180.0 or > 180.0))
-        {
-            throw new ArgumentException(
-                "Bounding box minX must be less than or equal to maxX unless crossing the antimeridian within [-180, 180].",
-                nameof(bbox));
-        }
-    }
 }

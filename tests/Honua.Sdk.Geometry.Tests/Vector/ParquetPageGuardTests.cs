@@ -13,6 +13,24 @@ public sealed class ParquetPageGuardTests
     private static readonly byte[] OneDelta = [0x80, 0x01, 0x04, 0x01, 0x0E];
 
     [Fact]
+    public void ThriftStructs_NestedTooDeep_AreInvalid()
+    {
+        const byte structInFieldOne = 0x1C;
+
+        Assert.Equal(20, SkipStructs([.. Enumerable.Repeat(structInFieldOne, 9), .. new byte[11]]));
+        Assert.Throws<InvalidDataException>(() => SkipStructs([.. Enumerable.Repeat(structInFieldOne, 400_000)]));
+
+        static int SkipStructs(byte[] metadata)
+        {
+            const byte structType = 12;
+            var reader = new ThriftCompactReader(metadata);
+            reader.SkipValue(structType);
+            reader.SkipValue(structType);
+            return reader.Position;
+        }
+    }
+
+    [Fact]
     public void DeltaPage_ThatIsWhole_IsRead()
         => Assert.Equal([7, 0, 0, 0], ParquetPlainValues.FromDeltaIntegers(OneDelta, 1, sizeof(int)));
 

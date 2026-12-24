@@ -95,6 +95,46 @@ public sealed class FlatGeobufReaderTests
         => await Assert.ThrowsAsync<NotSupportedException>(() => ReadGeometryAsync(static builder => NestCollections(builder, 70)));
 
     [Fact]
+    public async Task ReadAsync_PartsThatAreReadAgainAndAgain_AreInvalid()
+        => await Assert.ThrowsAsync<InvalidDataException>(() => ReadGeometryAsync(static builder =>
+        {
+            var geometry = CreatePoint(builder);
+            for (var level = 0; level < 40; level++)
+            {
+                var twice = builder.CreateOffsetVector([geometry, geometry]);
+                geometry = builder.CreateTable(8, [Field.Offset(7, twice), Field.Byte(6, (byte)FlatGeobufGeometryType.GeometryCollection)]);
+            }
+
+            return geometry;
+        }));
+
+    [Theory]
+    [InlineData(FlatGeobufGeometryType.MultiPolygon)]
+    [InlineData(FlatGeobufGeometryType.CurvePolygon)]
+    public async Task ReadAsync_PositionsWithoutTheParts_AreInvalid(FlatGeobufGeometryType type)
+        => await Assert.ThrowsAsync<InvalidDataException>(() => ReadGeometryAsync(builder => builder.CreateTable(
+            8, [Field.Offset(1, builder.CreateDoubleVector([0, 0, 1, 0, 1, 1, 0, 0])), Field.Byte(6, (byte)type)])));
+
+    [Fact]
+    public async Task FileCutBetweenFeatures_IsInvalid()
+    {
+        using var file = new MemoryStream();
+        file.Write([0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62, 0x00]);
+        WriteLengthPrefixed(file, BuildFlatGeobufHeaderMessage(indexNodeSize: 0));
+
+        file.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => FlatGeobufVectorPayloadReader.Instance.ReadAsync(file));
+        file.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(async () =>
+        {
+            await foreach (var feature in FlatGeobufVectorPayloadReader.ReadStreamingAsync(file))
+            {
+                Assert.Fail($"The file holds no feature, but {feature.Id} was read.");
+            }
+        });
+    }
+
+    [Fact]
     public async Task ReadAsync_PartOfAnotherType_IsInvalid()
         => await Assert.ThrowsAsync<InvalidDataException>(() => ReadGeometryAsync(
             static builder => CreateParent(builder, FlatGeobufGeometryType.MultiCurve, CreatePoint(builder))));

@@ -298,6 +298,35 @@ public sealed class HonuaImageServerRasterDataClientTests
         Assert.Equal(3, response.Bands.Count);
     }
 
+    [Fact]
+    public async Task GetCoverageStatisticsAsync_ReturnsTheHistogramOfTheSelectedBand()
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse(
+            """{"statistics":[{"mean":1},{"mean":2}],"histograms":[{"size":2,"min":0,"max":4,"counts":[9,9]},{"size":3,"min":-0.5,"max":2.5,"counts":[1,0,7]}]}""")));
+
+        var histogram = Assert.Single((await client.GetCoverageStatisticsAsync(SelectBands(2))).Bands).Histogram!;
+
+        Assert.Equal((-0.5, 2.5), (histogram.Minimum, histogram.Maximum));
+        Assert.Equal([1L, 0L, 7L], histogram.Counts);
+    }
+
+    [Fact]
+    public async Task ReadWindowAsync_ResamplingMethodTheServiceDoesNotHave_IsRefused()
+    {
+        var client = CreateClient((_, _) => throw new InvalidOperationException("No request expected."));
+
+        var refusal = await Assert.ThrowsAsync<NotSupportedException>(() => client.ReadWindowAsync(new RasterWindowReadRequest
+        {
+            Source = new SpatialDataSource { ServiceId = "Elevation" },
+            Extent = new FeatureBoundingBox { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 },
+            Width = 1,
+            Height = 1,
+            ResamplingMethod = RasterResamplingMethod.Average,
+        }));
+
+        Assert.Contains("Average", refusal.Message, StringComparison.Ordinal);
+    }
+
     private static RasterCoverageStatisticsRequest Statistics() => new() { Source = new SpatialDataSource { ServiceId = "Elevation" } };
 
     private static FeatureSpatialFilter AreaOf(string geometry) => new() { Geometry = JsonElement.Parse(geometry) };

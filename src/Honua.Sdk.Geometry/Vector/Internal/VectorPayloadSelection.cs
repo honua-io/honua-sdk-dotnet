@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using NetTopologySuite;
+using NetTopologySuite.Geometries;
 
 namespace Honua.Sdk.Geometry.Vector.Internal;
 
@@ -24,7 +25,7 @@ internal static class VectorPayloadSelection
         }
 
         var fileColumns = columns ?? FileColumns.Of(rows.Features);
-        var selected = Order(rows.Features.Where(Filter(query, fileColumns)).ToArray(), query.OrderBy, fileColumns);
+        var selected = Order(rows.Features.Where(Filter(query, fileColumns, CrsOf(rows))).ToArray(), query.OrderBy, fileColumns);
         var returned = selected.Skip(query.Offset).Take(query.Limit ?? int.MaxValue).ToArray();
         return rows with
         {
@@ -35,7 +36,7 @@ internal static class VectorPayloadSelection
         };
     }
 
-    public static Func<VectorPayloadFeature, bool> Filter(VectorPayloadQuery query, FileColumns columns)
+    public static Func<VectorPayloadFeature, bool> Filter(VectorPayloadQuery query, FileColumns columns, string? crs)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(query.Offset);
         ArgumentOutOfRangeException.ThrowIfNegative(query.Limit ?? 0, nameof(query.Limit));
@@ -49,8 +50,9 @@ internal static class VectorPayloadSelection
 
         if (query.Bounds is { } bounds)
         {
-            var area = NtsGeometryServices.Instance.CreateGeometryFactory().ToGeometry(bounds);
-            filters.Add(row => row.Geometry is { } shape && bounds.Intersects(shape.EnvelopeInternal) && area.Intersects(shape));
+            var areas = Turns(bounds, crs).Select(NtsGeometryServices.Instance.CreateGeometryFactory().ToGeometry).ToArray();
+            filters.Add(row => row.Geometry is { } shape &&
+                Array.Exists(areas, area => area.EnvelopeInternal.Intersects(shape.EnvelopeInternal) && area.Intersects(shape)));
         }
 
         if (query.TimeFrom is not null || query.TimeTo is not null)
@@ -59,6 +61,30 @@ internal static class VectorPayloadSelection
         }
 
         return row => filters.TrueForAll(accepts => accepts(row));
+    }
+
+    // GeoJSON without a CRS holds longitude and latitude.
+    private static string? CrsOf(VectorPayloadFeatureSet rows)
+        => rows.Crs ?? (rows.Format == VectorPayloadFormat.GeoJson ? CrsName.Crs84Uri : null);
+
+    // The extent of a set across the antimeridian continues past 180 degrees, but its positions do not.
+    private static IEnumerable<Envelope> Turns(Envelope bounds, string? crs)
+    {
+        yield return bounds;
+        if (!HonuaSpatialReference.TryParse(crs, out var reference) || !reference.IsGeographic)
+        {
+            yield break;
+        }
+
+        if (bounds.MaxX > 180)
+        {
+            yield return new Envelope(bounds.MinX - 360, bounds.MaxX - 360, bounds.MinY, bounds.MaxY);
+        }
+
+        if (bounds.MinX < -180)
+        {
+            yield return new Envelope(bounds.MinX + 360, bounds.MaxX + 360, bounds.MinY, bounds.MaxY);
+        }
     }
 
     private static Func<VectorPayloadFeature, bool> FilterByTime(VectorPayloadQuery query, FileColumns columns)

@@ -20,6 +20,9 @@ public sealed class HonuaZarrClientOptions : HonuaAuthenticatedClientOptionsBase
     /// <summary>Maximum allowed bytes for a single Zarr chunk read or decompression.</summary>
     public int MaxChunkBytes { get; set; } = DefaultMaxChunkBytes;
 
+    /// <summary>Whether HTTP 403 means that a chunk or metadata document does not exist, as in object storage that the caller may not list. The default is false.</summary>
+    public bool TreatForbiddenAsMissing { get; set; }
+
     internal static void Validate(HonuaZarrClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);

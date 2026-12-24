@@ -268,6 +268,17 @@ public sealed class GeoParquetReaderTests
         Assert.Contains("'seen'", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task BoundingBoxAcrossTheAntimeridian_StaysNarrow()
+    {
+        var file = Encoding.Latin1.GetString(BuildSyntheticGeoParquet(codec: 0))
+            .Replace("[-158.0,21.0,-157.0,22.0]", "[ 177.0,21.0,-178.0,22.0]", StringComparison.Ordinal);
+
+        var metadata = await GeoParquetVectorPayloadReader.ReadMetadataAsync(new MemoryStream(Encoding.Latin1.GetBytes(file)));
+
+        Assert.Equal(new Envelope(177, 182, 21, 22), metadata.Geo!.Columns["geometry"].BoundingBox);
+    }
+
     private static byte[] Int96(int julianDay, long nanosecondsOfDay)
     {
         var plain = new byte[12];
