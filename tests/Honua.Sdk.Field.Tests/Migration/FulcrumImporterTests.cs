@@ -132,7 +132,8 @@ public sealed class FulcrumImporterTests
         var result = FulcrumImporter.ImportGeoJsonRecords(form, GeoJsonExport);
 
         Assert.Equal(2, result.Records.Count);
-        Assert.Single(result.Skipped);
+        Assert.Equal(
+            ["_status (column not in the form)", "_created_at (column not in the form)", "feature #3 (no properties)"], result.Skipped);
 
         var first = result.Records[0];
         Assert.Equal("rec-1", first.RecordId);
