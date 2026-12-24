@@ -409,6 +409,35 @@ public sealed class HonuaFeatureStreamClientTests
     }
 
     [Fact]
+    public void AddHonuaFeatureStream_ReadsTheStreamSettingsOfAConfigurationSection()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Stream:BaseAddress"] = "https://maps.honua.test/",
+            ["Stream:AutoReconnect"] = "false",
+            ["Stream:MaxReconnectAttempts"] = "9",
+            ["Stream:ReconnectBaseDelay"] = "00:00:01",
+            ["Stream:ReconnectMaxDelay"] = "00:00:30",
+            ["Stream:HeartbeatTimeout"] = "00:01:00",
+            ["Stream:MaxMessageBytes"] = "2048",
+            ["Stream:ReceiveBufferBytes"] = "1024",
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddHonuaFeatureStream(configuration.GetSection("Stream"));
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<HonuaFeatureStreamClientOptions>>().Value;
+
+        Assert.False(options.AutoReconnect);
+        Assert.Equal(9, options.MaxReconnectAttempts);
+        Assert.Equal(TimeSpan.FromSeconds(1), options.ReconnectBaseDelay);
+        Assert.Equal(TimeSpan.FromSeconds(30), options.ReconnectMaxDelay);
+        Assert.Equal(TimeSpan.FromMinutes(1), options.HeartbeatTimeout);
+        Assert.Equal(2048, options.MaxMessageBytes);
+        Assert.Equal(1024, options.ReceiveBufferBytes);
+    }
+
+    [Fact]
     public async Task AddHonuaFeatureStream_RegistersSingletonAndDisposesWithContainer()
     {
         var services = new ServiceCollection();

@@ -92,15 +92,7 @@ public sealed partial class HonuaOgcFeaturesClient
     }
 
     internal static void EnsureSuccess(HttpResponseMessage response, string body)
-    {
-        const string whatFailed = "OGC Features request failed";
-        HttpProblemResponse.EnsureSuccess(response, body, whatFailed);
-        if (ErrorDocument.Find(response, body) is { } error)
-        {
-            throw new HonuaHttpException(
-                HttpProblemResponse.Explain(response, body, whatFailed), HonuaHttpFailure.FromResponse(response, body, error.Status));
-        }
-    }
+        => HttpProblemResponse.EnsureAnswer(response, body, "OGC Features request failed");
 
     private Uri ResolveNextLink(Uri currentUri, string nextUrl) => RequestAddress.LinkedFrom(currentUri, nextUrl, _http.BaseAddress);
 

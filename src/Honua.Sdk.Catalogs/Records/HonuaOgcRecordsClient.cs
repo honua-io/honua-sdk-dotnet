@@ -26,7 +26,7 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
     public HonuaOgcRecordsClient(HttpClient httpClient)
     {
         _rest = new HonuaRestTransport(
-            httpClient, static (response, body) => HttpProblemResponse.EnsureSuccess(response, body, "OGC Records request failed"));
+            httpClient, static (response, body) => HttpProblemResponse.EnsureAnswer(response, body, "OGC Records request failed"));
     }
 
     /// <inheritdoc />
@@ -46,9 +46,28 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
     /// <inheritdoc />
     public async Task<IReadOnlyList<OgcRecordsCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
-        var body = await _rest.GetStringAsync($"{BasePath}/collections?f=json", cancellationToken).ConfigureAwait(false);
-        var response = HonuaResponseReader.Default.Read(body, OgcRecordsJsonContext.Default.OgcRecordsCollectionsResponse, "Records collections");
-        return response.Collections?.AsReadOnly() ?? (IReadOnlyList<OgcRecordsCollection>)[];
+        var collections = new List<OgcRecordsCollection>();
+        var pages = LinkPager.ReadPagesAsync<List<OgcRecordsCollection>, Uri>(
+            new Uri($"{BasePath}/collections?f=json", UriKind.Relative), ReadCollectionsPageAsync, maxPages: null, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            collections.AddRange(page);
+        }
+
+        return collections.AsReadOnly();
+    }
+
+    private async Task<LinkedPage<List<OgcRecordsCollection>, Uri>> ReadCollectionsPageAsync(Uri request, CancellationToken cancellationToken)
+    {
+        var (body, address) = await _rest.GetDocumentAsync(request, cancellationToken).ConfigureAwait(false);
+        var page = HonuaResponseReader.Default.Read(body, OgcRecordsJsonContext.Default.OgcRecordsCollectionsResponse, "Records collections");
+        var collections = page.Collections ?? throw HonuaResponseReader.Default.Invalid("The Records collections response lists no collections.", body);
+        var next = page.Links?.FirstOrDefault(static link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase))?.Href;
+        return new(collections, collections.Count, string.IsNullOrWhiteSpace(next) ? null : () => _rest.FollowLink(address, next))
+        {
+            MayBeEmpty = true,
+            ServedBy = address,
+        };
     }
 
     /// <inheritdoc />
@@ -182,7 +201,9 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         var document = await _rest.GetDocumentAsync(page, cancellationToken).ConfigureAwait(false);
         var records = HonuaResponseReader.Default.Read(
             document.Body, OgcRecordsJsonContext.Default.OgcRecordCollection, "Records response");
-        return (records, document.Address);
+        return records.Records is null
+            ? throw HonuaResponseReader.Default.Invalid("The Records response has no features.", document.Body)
+            : (records, document.Address);
     }
 
     private static string RecordsPath(string collectionId, OgcRecordsQuery? query) =>
@@ -208,8 +229,8 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         if (query.Offset.HasValue)
             parameters.Add(("offset", query.Offset.Value.ToString(CultureInfo.InvariantCulture)));
 
-        if (query.Bbox is { Count: >= 4 })
-            parameters.Add(("bbox", string.Join(",", query.Bbox.Select(static d => d.ToString(CultureInfo.InvariantCulture)))));
+        if (query.Bbox is not null)
+            parameters.Add(("bbox", OgcBbox.Format(query.Bbox)));
 
         if (!string.IsNullOrWhiteSpace(query.Datetime))
             parameters.Add(("datetime", query.Datetime));

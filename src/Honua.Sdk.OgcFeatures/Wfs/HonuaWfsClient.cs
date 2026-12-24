@@ -118,7 +118,7 @@ public sealed partial class HonuaWfsClient :
 
         using var page = await EnsureGetFeatureSuccessAndGetStreamAsync(response, DefaultGeoJsonHandler.MediaType, cancellationToken).ConfigureAwait(false);
         using var stream = await BufferPageAsync(response, page, cancellationToken).ConfigureAwait(false);
-        var result = await DefaultGeoJsonHandler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
+        var result = await ReadPageAsync(DefaultGeoJsonHandler, stream, cancellationToken).ConfigureAwait(false);
         result.StartIndex = request.StartIndex ?? 0;
         result.Crs ??= StatedCrs.FromUnnamedGeoJson(request.SrsName);
         return result;
@@ -151,7 +151,9 @@ public sealed partial class HonuaWfsClient :
                 stream = new ResponseOwningStream(stream, response);
             }
 
-            var result = await handler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
+            var result = stream is MemoryStream buffered && handler is VectorPayloadFeatureSetHandler or GeoJsonFeatureCollectionHandler
+                ? await ReadPageAsync(handler, buffered, cancellationToken).ConfigureAwait(false)
+                : await handler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
 
             if (!handler.OwnsResponseStream)
             {

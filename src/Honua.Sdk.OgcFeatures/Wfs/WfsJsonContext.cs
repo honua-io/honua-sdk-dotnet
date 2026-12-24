@@ -40,8 +40,7 @@ internal sealed class WfsGeoJsonFeatureCollection
             _ => null,
         };
 
-        var features = Features?.Select(f => f.ToPublicModel()).ToList()
-            ?? new List<WfsFeature>();
+        var features = Features!.Select(f => f.ToPublicModel()).ToList();
 
         return new WfsFeatureCollection
         {

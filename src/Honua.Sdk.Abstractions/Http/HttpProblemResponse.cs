@@ -25,6 +25,15 @@ internal static class HttpProblemResponse
         }
     }
 
+    public static void EnsureAnswer(HttpResponseMessage response, string body, string whatFailed)
+    {
+        EnsureSuccess(response, body, whatFailed);
+        if (ErrorDocument.Find(response, body) is { } error)
+        {
+            throw new HonuaHttpException(Explain(response, body, whatFailed), HonuaHttpFailure.FromResponse(response, body, error.Status));
+        }
+    }
+
     private static string DescribeStatus(HttpResponseMessage response, string whatFailed)
     {
         var server = response.RequestMessage is { } request ? HttpTransport.Origin(request) : "The server";

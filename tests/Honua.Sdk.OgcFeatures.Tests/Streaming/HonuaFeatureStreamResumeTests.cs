@@ -135,6 +135,65 @@ public sealed class HonuaFeatureStreamResumeTests
         Assert.Equal("features:50", received[^1].ResumeToken);
     }
 
+    [Fact]
+    public async Task ServerThatAcceptsAndThenCloses_EndsTheReaderAfterTheLastReconnectAttempt()
+    {
+        var connections = 0;
+        await using var client = CreateClient(
+            () =>
+            {
+                connections++;
+                return SocketThatSends(self =>
+                {
+                    self.EnqueueText(SubscribedAt50);
+                    self.EnqueueClose(WebSocketCloseStatus.PolicyViolation, "quota");
+                });
+            },
+            reconnectAttempts: 3);
+
+        var failure = await Assert.ThrowsAsync<HonuaFeatureStreamException>(() => TakeAsync(client, 10));
+
+        Assert.Equal(WebSocketCloseStatus.PolicyViolation, failure.CloseStatus);
+        Assert.Equal(4, connections);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReaderThatRunsWhileTheStreamIsOpenedAgain_ContinuesAfterItsLastChange(bool attachAgain)
+    {
+        var replacement = SocketThatSends(self => self.EnqueueText(Change(cursor: 42, sequence: 1)));
+        var sockets = new Queue<FakeFeatureStreamWebSocket>([SocketThatSends(self => self.EnqueueText(Change(cursor: 41, sequence: 1))), replacement]);
+        await using var client = CreateClient(sockets.Dequeue);
+        var reader = new RunningReader(client, count: 2);
+        await UntilAsync(() => reader.Received.Count == 1);
+
+        await client.ReconnectAsync(new FeatureStreamReconnectRequest { ConnectionId = "previous", Subscriptions = attachAgain ? [Subscription] : [] });
+        await reader.Completion;
+
+        Assert.Equal([41, 42], reader.Received.Select(change => change.SequenceNumber));
+        Assert.Contains("\"cursor\":\"features:41\"", replacement.SentMessages.Last(IsSubscribe), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReaderWhoseSubscriptionAnotherReaderContinues_Ends()
+    {
+        var second = SocketThatSends(self => self.EnqueueText(Change(cursor: 42, sequence: 1)));
+        var sockets = new Queue<FakeFeatureStreamWebSocket>([SocketThatSends(self => self.EnqueueText(Change(cursor: 41, sequence: 1))), second]);
+        await using var client = CreateClient(sockets.Dequeue, reconnectDelay: TimeSpan.FromMilliseconds(200));
+        var first = new RunningReader(client, count: 10);
+        await UntilAsync(() => first.Received.Count == 1);
+
+        await OpenAsync(client, reconnect: true);
+        var next = new RunningReader(client, count: 2);
+        await first.Completion;
+        EnqueueChanges(second, 43, 1);
+        await next.Completion;
+
+        Assert.Equal([41], first.Received.Select(change => change.SequenceNumber));
+        Assert.Equal([42, 43], next.Received.Select(change => change.SequenceNumber));
+    }
+
     private static FakeFeatureStreamWebSocket SocketThatSends(Action<FakeFeatureStreamWebSocket> onSubscribe)
         => ConnectedSocket((message, self) =>
         {

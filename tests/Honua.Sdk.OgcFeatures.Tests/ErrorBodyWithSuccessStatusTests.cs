@@ -8,6 +8,8 @@ using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Models;
+using Honua.Sdk.OgcFeatures.Temporal;
+using Honua.Sdk.OgcFeatures.Temporal.Models;
 using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.OgcFeatures.Tests;
@@ -44,6 +46,20 @@ public sealed class ErrorBodyWithSuccessStatusTests
         AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsStreamAsync("parcels")), kind);
         AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsStreamAsync("parcels", OgcFeaturesFormat.Parquet)), kind);
         AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsVectorAsync("parcels")), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListCollectionsAsync()), kind);
+    }
+
+    [Theory]
+    [MemberData(nameof(ErrorBodies))]
+    public async Task Temporal_RaisesTheErrorOnEveryRead(string body, HonuaFailureKind kind)
+    {
+        var client = new HonuaTemporalClient(Server(body));
+        var diff = new TemporalDiffRequest { From = TemporalCheckpoint.ForGeneration(1) };
+
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.QueryAsOfAsync("parcels", 0)), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(() => client.DiffAsync("parcels", 0, diff)), kind);
+        AssertFailure(await Assert.ThrowsAsync<HonuaHttpException>(
+            () => client.GetFeatureTimelineAsync("parcels", 0, new TemporalTimelineRequest { FeatureId = 1 })), kind);
     }
 
     [Theory]

@@ -132,6 +132,7 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
         return services.AddHonuaFeatureStream(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            BindStreamSettings(configurationSection, options);
             configure?.Invoke(options);
         });
     }
@@ -225,5 +226,16 @@ public static class HonuaOgcFeaturesServiceCollectionExtensions
             HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaWmtsClientOptions.MaxCapabilitiesBytes), value => options.MaxCapabilitiesBytes = value);
             configure?.Invoke(options);
         });
+    }
+
+    private static void BindStreamSettings(IConfigurationSection section, HonuaFeatureStreamClientOptions options)
+    {
+        HonuaOptionsRegistration.TryReadInt(section, nameof(options.MaxMessageBytes), value => options.MaxMessageBytes = value);
+        HonuaOptionsRegistration.TryReadInt(section, nameof(options.ReceiveBufferBytes), value => options.ReceiveBufferBytes = value);
+        HonuaOptionsRegistration.TryReadBool(section, nameof(options.AutoReconnect), value => options.AutoReconnect = value);
+        HonuaOptionsRegistration.TryReadInt(section, nameof(options.MaxReconnectAttempts), value => options.MaxReconnectAttempts = value);
+        HonuaOptionsRegistration.TryReadTimeSpan(section, nameof(options.ReconnectBaseDelay), value => options.ReconnectBaseDelay = value);
+        HonuaOptionsRegistration.TryReadTimeSpan(section, nameof(options.ReconnectMaxDelay), value => options.ReconnectMaxDelay = value);
+        HonuaOptionsRegistration.TryReadTimeSpan(section, nameof(options.HeartbeatTimeout), value => options.HeartbeatTimeout = value);
     }
 }
