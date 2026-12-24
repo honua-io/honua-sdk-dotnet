@@ -1,4 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer.Models;
 
 namespace Honua.Sdk.ProtocolIntegration.Tests;
 
@@ -19,6 +22,31 @@ public sealed class ReadOnlyServiceProtocolIntegrationTests(ProtocolIntegrationF
 
         AssertQueryOnly(descriptor);
         Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities);
+    }
+
+    [ProtocolIntegrationFact]
+    public async Task GeoJsonQuery_ReturnsTheAttributesTheDatabaseHolds()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+        var pages = _fixture.FeatureServerClient.QueryPagesAsync(
+            _fixture.Options.ReadOnlyServiceName,
+            _fixture.Options.ReadOnlyLayerId,
+            new FeatureServerQueryParams
+            {
+                Where = "1=1",
+                OutFields = "*",
+                OrderByFields = "objectid",
+                ResultRecordCount = 2,
+                Format = FeatureServerFormat.GeoJson,
+            },
+            timeout.Token);
+
+        var rows = await pages.SelectMany(page => page.Features!).ToListAsync(timeout.Token).ConfigureAwait(false);
+
+        var expected = JsonNode.Parse(_fixture.Options.ReadOnlyRowsJson ?? throw new InvalidOperationException("The start script did not publish the read-only rows."));
+        var actual = JsonSerializer.SerializeToNode(rows.Select(row => row.Attributes));
+        Assert.True(JsonNode.DeepEquals(expected, actual), $"Expected {expected?.ToJsonString()} but read {actual?.ToJsonString()}.");
+        Assert.All(rows, row => Assert.Equal("Point", row.Geometry!.Value.GetProperty("type").GetString()));
     }
 
     private async Task<SourceDescriptor> DiscoverAsync(object client, string protocol)
