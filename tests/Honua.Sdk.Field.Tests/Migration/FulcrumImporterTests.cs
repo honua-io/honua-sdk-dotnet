@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
+using Honua.Sdk.Field.Export;
 using Honua.Sdk.Field.Forms;
 using Honua.Sdk.Field.Migration;
 
@@ -130,7 +132,8 @@ public sealed class FulcrumImporterTests
         var result = FulcrumImporter.ImportGeoJsonRecords(form, GeoJsonExport);
 
         Assert.Equal(2, result.Records.Count);
-        Assert.Single(result.Skipped);
+        Assert.Equal(
+            ["_status (column not in the form)", "_created_at (column not in the form)", "feature #3 (no properties)"], result.Skipped);
 
         var first = result.Records[0];
         Assert.Equal("rec-1", first.RecordId);
@@ -141,6 +144,61 @@ public sealed class FulcrumImporterTests
         Assert.NotNull(first.Location);
         Assert.Equal(21.31, first.Location!.Latitude, 5);
         Assert.Equal(-157.81, first.Location.Longitude, 5);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"LineString","coordinates":[[-157.8,21.3],[-157.9,21.4]]}""")]
+    [InlineData("""{"type":"MultiPoint","coordinates":[[-157.8,21.3],[-157.9,21.4]]}""")]
+    [InlineData("""{"type":"MultiLineString","coordinates":[[[0,0],[1,1]],[[2,2],[3,3]]]}""")]
+    [InlineData("""{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,0]]]}""")]
+    [InlineData("""{"type":"Polygon","coordinates":[[[0,0],[9,0],[9,9],[0,0]],[[3,1],[4,1],[4,2],[3,1]]]}""")]
+    [InlineData("""{"type":"MultiPolygon","coordinates":[[[[0,0],[4,0],[4,4],[0,0]]]]}""")]
+    [InlineData("""{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[1,2]}]}""")]
+    public void ImportGeoJsonRecords_keeps_each_geometry_through_export(string geometry)
+    {
+        var result = ImportGeometries(geometry);
+
+        Assert.Empty(result.Skipped);
+        var exported = RecordExporter.ToGeoJson(result.Form, result.Records).Content;
+        using var document = JsonDocument.Parse(exported);
+        Assert.Equal(geometry, JsonSerializer.Serialize(document.RootElement.GetProperty("features")[0].GetProperty("geometry")));
+        Assert.Contains(RecordExporter.ToCsv(result.Form, result.Records).Warnings, warning => warning.RecordId == "rec-0");
+    }
+
+    [Theory]
+    [InlineData("""{"type":"LineString","coordinates":[[1,2]]}""")]
+    [InlineData("""{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[1,1]]]}""")]
+    [InlineData("""{"type":"Point","coordinates":["x","y"]}""")]
+    [InlineData("""{"type":"Circle","coordinates":[1,2]}""")]
+    [InlineData("\"POINT (1 2)\"")]
+    public void ImportGeoJsonRecords_reports_an_unreadable_record_by_id_and_imports_the_rest(string geometry)
+    {
+        var result = ImportGeometries("""{"type":"Point","coordinates":[1,2]}""", geometry, "null");
+
+        Assert.Equal(["rec-0", "rec-2"], result.Records.Select(record => record.RecordId));
+        Assert.StartsWith("record rec-1 (", Assert.Single(result.Skipped), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImportGeoJsonRecords_rejects_a_document_that_is_not_an_object()
+        => Assert.Throws<MigrationImportException>(() => FulcrumImporter.ImportGeoJsonRecords(FulcrumImporter.ImportForm(AppSchema).Form, "[]"));
+
+    [Fact]
+    public void ImportCsvRecords_reports_a_row_with_unreadable_coordinates_by_id()
+    {
+        var result = FulcrumImporter.ImportCsvRecords(
+            FulcrumImporter.ImportForm(AppSchema).Form,
+            "fulcrum_id,asset_id,latitude,longitude\nrec-1,H-1,north,-157\nrec-2,H-2,,\nrec-3,H-3,21,-157\n");
+
+        Assert.Equal(["rec-2", "rec-3"], result.Records.Select(record => record.RecordId));
+        Assert.Contains("rec-1", Assert.Single(result.Skipped), StringComparison.Ordinal);
+    }
+
+    private static MigratedForm ImportGeometries(params string[] geometries)
+    {
+        var features = geometries.Select((geometry, index) => $$"""{"type":"Feature","properties":{"fulcrum_id":"rec-{{index}}"},"geometry":{{geometry}} }""");
+        return FulcrumImporter.ImportGeoJsonRecords(
+            FulcrumImporter.ImportForm(AppSchema).Form, $$"""{"type":"FeatureCollection","features":[{{string.Join(',', features)}}]}""");
     }
 
     [Fact]

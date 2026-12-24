@@ -16,12 +16,14 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
 
     private readonly HonuaRestTransport _admin;
     private readonly HonuaRestTransport _featureServer;
+    private readonly HonuaAdminClient _published;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaCatalogClient"/> class.</summary>
     public HonuaCatalogClient(HttpClient httpClient)
     {
         _admin = new HonuaRestTransport(
             httpClient, static (response, body) => AdminHttpHelper.EnsureSuccess(response, body, "Catalog request failed"));
+        _published = new HonuaAdminClient(httpClient);
         _featureServer = new HonuaRestTransport(
             httpClient, static (response, body) => AdminHttpHelper.EnsureGeoServicesSuccess(response, body, "Catalog request failed"));
     }
@@ -42,12 +44,12 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         var items = new List<CatalogItem>();
         if (IncludesKind(normalizedOptions, CatalogItemKind.Service))
         {
-            items.AddRange(services.Select(ToItem));
+            items.AddRange((await WithGeometryTypesAsync(services, normalizedOptions, cancellationToken).ConfigureAwait(false)).Select(ToItem));
         }
 
         if (IncludesKind(normalizedOptions, CatalogItemKind.Layer))
         {
-            var layers = await LoadLayersAsync(serviceLoad, cancellationToken).ConfigureAwait(false);
+            var layers = await LoadLayersAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false);
             items.AddRange(layers.Select(ToItem));
         }
 
@@ -61,6 +63,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     {
         var normalizedOptions = NormalizeOptions(options);
         var services = (await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false)).Services;
+        services = await WithGeometryTypesAsync(services, normalizedOptions, cancellationToken).ConfigureAwait(false);
         return ApplyDetailQuery(services, WithoutKindFilter(normalizedOptions), ToItem, static item => item.Service!);
     }
 
@@ -81,7 +84,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     {
         var normalizedOptions = NormalizeOptions(options);
         var serviceLoad = await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false);
-        var layers = await LoadLayersAsync(serviceLoad, cancellationToken).ConfigureAwait(false);
+        var layers = await LoadLayersAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false);
         return ApplyDetailQuery(layers, WithoutKindFilter(normalizedOptions), ToItem, static item => item.Layer!);
     }
 
@@ -98,9 +101,14 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         }
 
         var layer = await GetFeatureServerLayerInfoOrNullAsync(serviceName, layerId, cancellationToken).ConfigureAwait(false);
-        return layer is null
+        if (layer is not null)
+        {
+            return BuildCatalogLayer(service, layer);
+        }
+
+        return HasServiceType(service.ServiceTypes, FeatureServerProtocol)
             ? null
-            : BuildCatalogLayer(service, layer);
+            : (await ListPublishedLayersAsync(service, cancellationToken).ConfigureAwait(false)).FirstOrDefault(candidate => candidate.LayerId == layerId);
     }
 
     private async Task<T?> GetAdminEnvelopeAsync<T>(

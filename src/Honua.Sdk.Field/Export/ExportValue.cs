@@ -28,8 +28,7 @@ internal static class ExportValue
 
     public static IEnumerable<FieldMediaAttachment> MediaOf(CapturedAnswers answers, FormField field)
         => answers.Media.Where(media =>
-            string.IsNullOrWhiteSpace(media.FieldId)
-            || string.Equals(media.FieldId, field.FieldId, StringComparison.OrdinalIgnoreCase));
+            string.Equals(media.FieldId, field.FieldId, StringComparison.OrdinalIgnoreCase));
 
     public static string MediaName(FieldMediaAttachment media) => media.FileName ?? media.AttachmentId;
 

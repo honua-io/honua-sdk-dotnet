@@ -26,12 +26,9 @@ public static class FulcrumImporter
 
         var appName = app.Text("name") ?? "Fulcrum Import";
         var skipped = new List<string>();
-        var fields = new List<FormField>
-        {
-            new() { FieldId = "location", Label = "Location", Type = FormFieldType.Location },
-        };
-
+        var fields = new List<FormField>();
         MapElements(elements, fields, skipped);
+        MigratedFields.InsertGeometry(fields, FormFieldType.Location);
 
         var resolvedFormId = string.IsNullOrWhiteSpace(formId) ? Slug.From(appName) : formId;
         var form = new FormDefinition
@@ -54,10 +51,15 @@ public static class FulcrumImporter
         ArgumentNullException.ThrowIfNull(form);
         ArgumentException.ThrowIfNullOrWhiteSpace(geoJson);
 
-        var context = new ImportContext(form.FormId, FieldIds(form));
+        var columns = new ImportedColumns(form);
         var records = new List<FieldRecord>();
         var skipped = new List<string>();
         var root = ParseGeoJsonRoot(geoJson);
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new MigrationImportException("Fulcrum GeoJSON export is not a FeatureCollection or Feature.");
+        }
+
         var features = root.TryGetProperty("features", out var f) && f.ValueKind == JsonValueKind.Array
             ? f.EnumerateArray()
             : Single(root);
@@ -74,10 +76,27 @@ public static class FulcrumImporter
                 continue;
             }
 
-            records.Add(MapGeoJsonRecord(feature, props, context));
+            var record = new FieldRecord
+            {
+                RecordId = ExportedId(props) ?? Guid.NewGuid().ToString("n"),
+                FormId = form.FormId,
+                Status = RecordStatus.Submitted,
+            };
+            if (GeoJsonGeometryReader.TryRead(feature, record) is { } reason)
+            {
+                skipped.Add(ExportedId(props) is { } id ? $"record {id} ({reason})" : $"feature #{index} ({reason})");
+                continue;
+            }
+
+            foreach (var property in props.EnumerateObject().Where(property => columns.Holds(property.Name) || !IsPlacedElsewhere(property.Name, record)))
+            {
+                columns.Copy(record, property.Name, property.Value);
+            }
+
+            records.Add(record);
         }
 
-        return new MigratedForm(form, records, skipped);
+        return new MigratedForm(form, records, [.. columns.Dropped, .. skipped]);
     }
 
     /// <summary>Maps a Fulcrum CSV record export into field records keyed to a form.</summary>
@@ -93,11 +112,14 @@ public static class FulcrumImporter
         }
 
         var header = rows[0];
-        var fieldIds = FieldIds(form);
+        var columns = new ImportedColumns(form);
         var records = new List<FieldRecord>();
+        var skipped = new List<string>();
         var latIdx = IndexOf(header, "latitude", "lat", "_latitude");
         var lonIdx = IndexOf(header, "longitude", "lon", "lng", "_longitude");
         var idIdx = IndexOf(header, "fulcrum_id", "_record_id");
+        var hasCoordinates = latIdx >= 0 && lonIdx >= 0;
+        int[] placed = hasCoordinates ? [idIdx, latIdx, lonIdx] : [idIdx];
 
         for (var r = 1; r < rows.Count; r++)
         {
@@ -107,7 +129,7 @@ public static class FulcrumImporter
                 continue;
             }
 
-            var recordId = idIdx >= 0 && idIdx < cells.Count && !string.IsNullOrWhiteSpace(cells[idIdx])
+            var recordId = HasText(cells, idIdx)
                 ? cells[idIdx]
                 : Guid.NewGuid().ToString("n");
             var record = new FieldRecord
@@ -118,11 +140,21 @@ public static class FulcrumImporter
                 Location = ReadCsvPoint(cells, latIdx, lonIdx),
             };
 
-            CopyCsvValues(header, cells, new CsvRowTarget(fieldIds, record));
+            if (hasCoordinates && record.Location is null && (HasText(cells, latIdx) || HasText(cells, lonIdx)))
+            {
+                skipped.Add(HasText(cells, idIdx) ? $"record {recordId} (unreadable coordinates)" : $"row #{r} (unreadable coordinates)");
+                continue;
+            }
+
+            foreach (var (cell, column) in cells.Zip(header).Where((item, index) => columns.Holds(item.Second) || !placed.Contains(index)))
+            {
+                columns.Copy(record, column, cell);
+            }
+
             records.Add(record);
         }
 
-        return new MigratedForm(form, records, []);
+        return new MigratedForm(form, records, [.. columns.Dropped, .. skipped]);
     }
 
     private static JsonElement ParseAppSchema(string appSchemaJson)
@@ -151,53 +183,7 @@ public static class FulcrumImporter
         }
     }
 
-    private static FieldRecord MapGeoJsonRecord(JsonElement feature, JsonElement props, ImportContext context)
-    {
-        var recordId = props.Text("fulcrum_id")
-            ?? props.Text("_record_id")
-            ?? Guid.NewGuid().ToString("n");
-
-        var record = new FieldRecord
-        {
-            RecordId = recordId,
-            FormId = context.FormId,
-            Status = RecordStatus.Submitted,
-            Location = ReadPoint(feature),
-        };
-
-        foreach (var prop in props.EnumerateObject())
-        {
-            if (IsFulcrumSystemColumn(prop.Name) || !context.FieldIds.Contains(prop.Name))
-            {
-                continue;
-            }
-
-            record.Values[prop.Name] = JsonValueConverter.ToClrValue(prop.Value);
-        }
-
-        return record;
-    }
-
-    private static void CopyCsvValues(
-        IReadOnlyList<string> header,
-        IReadOnlyList<string> cells,
-        CsvRowTarget target)
-    {
-        for (var c = 0; c < header.Count && c < cells.Count; c++)
-        {
-            var column = header[c];
-            if (IsFulcrumSystemColumn(column) || !target.FieldIds.Contains(column))
-            {
-                continue;
-            }
-
-            var raw = cells[c];
-            if (!string.IsNullOrEmpty(raw))
-            {
-                target.Record.Values[column] = raw;
-            }
-        }
-    }
+    private static string? ExportedId(JsonElement props) => props.Text("fulcrum_id") ?? props.Text("_record_id");
 
     private static void MapElements(JsonElement elements, List<FormField> fields, List<string> skipped)
     {
@@ -238,17 +224,21 @@ public static class FulcrumImporter
                 continue;
             }
 
-            fields.Add(new FormField
+            var field = new FormField
             {
                 FieldId = dataName,
                 Label = element.Text("label") ?? dataName,
-                Type = fieldType,
+                Type = AllowsSeveral(element) && fieldType == FormFieldType.SingleChoice ? FormFieldType.MultipleChoice : fieldType,
                 SourceFieldName = dataName,
                 Required = element.TryGetProperty("required", out var req) && req.ValueKind == JsonValueKind.True,
                 Choices = ReadChoices(element),
-            });
+            };
+            MigratedFields.AddDistinct(fields, field, skipped);
         }
     }
+
+    private static bool AllowsSeveral(JsonElement element)
+        => element.TryGetProperty("multiple", out var multiple) && multiple.ValueKind == JsonValueKind.True;
 
     private static List<FieldChoice> ReadChoices(JsonElement element)
     {
@@ -311,35 +301,12 @@ public static class FulcrumImporter
         return root;
     }
 
-    private static HashSet<string> FieldIds(FormDefinition form)
-        => form.Sections.SelectMany(s => s.Fields).Select(f => f.FieldId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-    private static bool IsFulcrumSystemColumn(string name) => name.ToUpperInvariant() switch
+    private static bool IsPlacedElsewhere(string property, FieldRecord record) => property.ToUpperInvariant() switch
     {
-        "FULCRUM_ID" or "_RECORD_ID" or "_PROJECT" or "_ASSIGNED_TO" or "_STATUS"
-            or "_LATITUDE" or "_LONGITUDE" or "LATITUDE" or "LONGITUDE"
-            or "_CREATED_AT" or "_UPDATED_AT" or "_CREATED_BY" or "_UPDATED_BY"
-            or "_VERSION" or "_CHANGESET_ID" or "_GEOMETRY" or "GEOMETRY" => true,
+        "FULCRUM_ID" or "_RECORD_ID" => true,
+        "LATITUDE" or "LONGITUDE" or "_LATITUDE" or "_LONGITUDE" => record.Location is not null || record.Geometry is not null,
         _ => false,
     };
-
-    private static FieldGeoPoint? ReadPoint(JsonElement feature)
-    {
-        if (!feature.TryGetProperty("geometry", out var geometry) || geometry.ValueKind != JsonValueKind.Object
-            || !geometry.TryGetProperty("coordinates", out var coords) || coords.ValueKind != JsonValueKind.Array
-            || coords.GetArrayLength() < 2)
-        {
-            return null;
-        }
-
-        if (coords[0].TryGetDouble(out var lon) && coords[1].TryGetDouble(out var lat))
-        {
-            return new FieldGeoPoint(lat, lon);
-        }
-
-        return null;
-    }
 
     private static FieldGeoPoint? ReadCsvPoint(IReadOnlyList<string> cells, int latIdx, int lonIdx)
     {
@@ -349,13 +316,17 @@ public static class FulcrumImporter
         }
 
         if (double.TryParse(cells[latIdx], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)
-            && double.TryParse(cells[lonIdx], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon))
+            && double.TryParse(cells[lonIdx], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon)
+            && double.IsFinite(lat) && double.IsFinite(lon))
         {
             return new FieldGeoPoint(lat, lon);
         }
 
         return null;
     }
+
+    private static bool HasText(IReadOnlyList<string> cells, int index)
+        => index >= 0 && index < cells.Count && !string.IsNullOrWhiteSpace(cells[index]);
 
     private static int IndexOf(IReadOnlyList<string> header, params string[] candidates)
     {
@@ -374,8 +345,4 @@ public static class FulcrumImporter
     {
         yield return element;
     }
-
-    private sealed record ImportContext(string FormId, HashSet<string> FieldIds);
-
-    private sealed record CsvRowTarget(HashSet<string> FieldIds, FieldRecord Record);
 }

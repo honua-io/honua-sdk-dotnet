@@ -37,6 +37,12 @@ server version, changes the control-plane
 API major, changes the admin base path, or marks the advertised control-plane
 API as deprecated.
 
+Batch geocoding needs a server that answers each record by the `OBJECTID` it was
+sent with, as candidate `2026.1.0-rc.2` and every later server do. Earlier builds
+count their results from zero and report no version that tells them apart, so
+`HonuaGeocodingClient` refuses such a reply instead of returning the coordinates
+of another address.
+
 Release channels such as `nightly`, `dev`, `alpha`, `preview`, `beta`, `rc`,
 `stable`, and `lts` describe the server build. They are advisory: neither an
 unknown nor an empty channel rejects a server that satisfies the version and

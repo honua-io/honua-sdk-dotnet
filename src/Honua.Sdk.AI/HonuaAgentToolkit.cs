@@ -154,7 +154,7 @@ public sealed class HonuaAgentToolkit
             throw;
         }
         catch (Exception ex) when (ex is HonuaException or TimeoutException or KeyNotFoundException
-            or ArgumentException or InvalidOperationException or NotSupportedException or HttpRequestException)
+            or ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException or HttpRequestException)
         {
             return new HonuaToolResult
             {
@@ -205,16 +205,16 @@ public sealed class HonuaAgentToolkit
             .DispatchAsync(new DispatchContext(_clients, Policy.MaxFeatures), (toolName, boundedArgs), cancellationToken)
             .ConfigureAwait(false);
 
-        var isTruncated = outcome.Truncated || Policy.FindLoweredLimit(requested) is not null;
-        var responseBytes = Policy.EnforceResponseBudget(toolName, outcome.Data);
+        var isTruncated = outcome.Truncated || Policy.FindLoweredLimit(spec, requested) is not null;
+        var data = Policy.ReplaceOversizedAnswer(spec, outcome.Data) ?? outcome.Data;
         return new HonuaToolResult
         {
             Tool = toolName,
             Ok = true,
-            Data = outcome.Data,
+            Data = data,
             Metadata = new HonuaToolResultMetadata
             {
-                ResponseBytes = responseBytes,
+                ResponseBytes = HonuaJsonSanitizer.MeasureJsonBytes(data),
                 Truncated = isTruncated ? true : null,
                 AppliedLimit = isTruncated ? outcome.AppliedLimit : null,
                 AppliedLimits = outcome.AppliedLimits,

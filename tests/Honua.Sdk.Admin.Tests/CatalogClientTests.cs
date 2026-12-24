@@ -183,8 +183,8 @@ public sealed class CatalogClientTests
         Assert.Equal("Parks", layer.Layer!.Name);
         Assert.Equal("Point", layer.GeometryType);
         Assert.Contains("Attachments", layer.Capabilities);
-        Assert.Equal("parks", layer.Layer.SourceDescriptor.Locator.ServiceId);
-        Assert.Equal(0, layer.Layer.SourceDescriptor.Locator.LayerId);
+        Assert.Equal("parks", layer.Layer.SourceDescriptor!.Locator.ServiceId);
+        Assert.Equal(0, layer.Layer.SourceDescriptor!.Locator.LayerId);
 
         Assert.Equal(1, requests["/rest/services/parks/FeatureServer?f=json"]);
     }

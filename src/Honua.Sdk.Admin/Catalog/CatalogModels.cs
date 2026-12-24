@@ -63,7 +63,7 @@ public sealed record CatalogQueryOptions
     /// </summary>
     public IReadOnlyList<string>? ServiceTypes { get; init; }
 
-    /// <summary>Geometry type filters, such as Point, Polyline, Polygon, or esriGeometryPoint.</summary>
+    /// <summary>Geometry type filters, such as Point, Polyline, Polygon, or esriGeometryPoint; None selects tables.</summary>
     public IReadOnlyList<string>? GeometryTypes { get; init; }
 
     /// <summary>Capability filters, such as Query, Create, Update, Delete, Attachments, Statistics, or FeatureServer.</summary>
@@ -165,7 +165,10 @@ public sealed record CatalogService
     /// <summary>Service-level capabilities.</summary>
     public IReadOnlyList<string> Capabilities { get; init; } = [];
 
-    /// <summary>Geometry types discovered from layer details when available.</summary>
+    /// <summary>A connection its layers are published on; others can hold more of its layers.</summary>
+    public string? ConnectionId { get; init; }
+
+    /// <summary>Geometry types of its layers; for a service without a FeatureServer, only when the query filters by geometry type.</summary>
     public IReadOnlyList<string> GeometryTypes { get; init; } = [];
 
     /// <summary>Service extent when available.</summary>
@@ -204,10 +207,6 @@ public sealed record CatalogLayer
     /// <summary>Layer extent when known.</summary>
     public FeatureBoundingBox? Extent { get; init; }
 
-    /// <summary>SDK source descriptor for the FeatureServer-backed layer.</summary>
-    public SourceDescriptor SourceDescriptor { get; init; } = new()
-    {
-        Id = string.Empty,
-        Protocol = FeatureProtocolIds.GeoServicesFeatureService
-    };
+    /// <summary>The FeatureServer source of the layer, or null when its service has no FeatureServer.</summary>
+    public SourceDescriptor? SourceDescriptor { get; init; }
 }

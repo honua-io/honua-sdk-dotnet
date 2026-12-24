@@ -126,7 +126,8 @@ public sealed partial class HonuaAgentSafetyPolicy
             await VerifyConfirmationAsync(confirmationRequest, cancellationToken).ConfigureAwait(false);
         }
 
-        return ClampLimits(spec.Name, cleaned);
+        // A write runs with the arguments that were approved, and a number in them is not a row limit.
+        return IsMutating(spec) ? cleaned : ClampLimits(spec.Name, cleaned);
     }
 
     /// <summary>Verifies that a serialized JSON payload fits within <see cref="MaxResponseBytes"/> and returns its byte count.</summary>
@@ -152,6 +153,40 @@ public sealed partial class HonuaAgentSafetyPolicy
         return bytes;
     }
 
+    // A finished write is never reported as a failure, because an agent would repeat it.
+    internal JsonElement? ReplaceOversizedAnswer(HonuaToolSpec spec, JsonElement payload)
+    {
+        var bytes = HonuaJsonSanitizer.MeasureJsonBytes(payload);
+        if (!IsMutating(spec) || bytes <= MaxResponseBytes)
+        {
+            EnforceResponseBudget(spec.Name, payload);
+            return null;
+        }
+
+        var failed = payload.ValueKind == JsonValueKind.Object
+            && payload.TryGetProperty("isError", out var isError)
+            && isError.ValueKind == JsonValueKind.True;
+        var note = new OmittedResponsePayload
+        {
+            IsError = failed ? true : null,
+            ResponseOmitted = true,
+            Message = failed
+                ? $"The call failed, and its answer of {bytes} bytes is over the limit of {MaxResponseBytes} bytes."
+                : $"The call finished. Its answer of {bytes} bytes is over the limit of {MaxResponseBytes} bytes and was left out. Do not repeat the call.",
+            JobId = ShortText(payload, "jobId"),
+            Status = ShortText(payload, "status"),
+        };
+        return JsonSerializer.SerializeToElement(note, HonuaAgentJsonContext.Default.OmittedResponsePayload);
+    }
+
+    private static string? ShortText(JsonElement payload, string member)
+        => payload.ValueKind == JsonValueKind.Object
+            && payload.TryGetProperty(member, out var value)
+            && value.ValueKind == JsonValueKind.String
+            && value.GetString() is { Length: <= 200 } text
+                ? text
+                : null;
+
     /// <summary>Recursively strips sensitive credential keys and scrubs embedded secrets from JSON string values.</summary>
     public static JsonElement SanitizeJsonElement(JsonElement value) => HonuaJsonSanitizer.SanitizeElement(value);
 
@@ -168,8 +203,8 @@ public sealed partial class HonuaAgentSafetyPolicy
         return handler;
     }
 
-    internal int? FindLoweredLimit(IReadOnlyDictionary<string, JsonElement> requested)
-        => LimitKeys.Any(key => requested.TryGetValue(key, out var value)
+    internal int? FindLoweredLimit(HonuaToolSpec spec, IReadOnlyDictionary<string, JsonElement> requested)
+        => !IsMutating(spec) && LimitKeys.Any(key => requested.TryGetValue(key, out var value)
             && TryReadLimit(value, out var limit)
             && limit > MaxFeatures)
             ? MaxFeatures

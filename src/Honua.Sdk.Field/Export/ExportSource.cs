@@ -50,7 +50,7 @@ internal sealed class ExportSource
         RecordFields = form.Sections.Where(section => !section.Repeatable).SelectMany(section => section.Fields).ToList();
         RepeatSections = form.Sections.Where(section => section.Repeatable).ToList();
         _records = records.ToList();
-        Rows = _records.Select(record => new ExportRow(record, CapturedAnswers.OfRecord(record))).ToList();
+        Rows = _records.Select(record => new ExportRow(record, CapturedAnswers.OfRecord(record, RecordFields))).ToList();
     }
 
     public IReadOnlyList<FormField> RecordFields { get; }
@@ -72,6 +72,13 @@ internal sealed class ExportSource
 
     public IEnumerable<ExportRow> RowsOf(FormSection section)
         => _records.SelectMany(record => CapturedAnswers.OfRepeatRows(section, record).Select(answers => new ExportRow(record, answers)));
+
+    public List<ExportWarning> WarnForPointFormat()
+        => [
+            .. WarnAboutAnswersOutsideTheForm(),
+            .. _records.Where(record => record.Geometry is not null).Select(record => new ExportWarning(
+                record.RecordId, null, "This format holds only points, so the geometry was not exported.")),
+        ];
 
     public List<ExportWarning> WarnAboutAnswersOutsideTheForm()
     {

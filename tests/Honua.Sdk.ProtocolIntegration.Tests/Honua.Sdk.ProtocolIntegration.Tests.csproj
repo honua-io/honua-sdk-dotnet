@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Honua.Sdk.Admin\Honua.Sdk.Admin.csproj" />
+    <ProjectReference Include="..\..\src\Honua.Sdk.AI\Honua.Sdk.AI.csproj" />
     <ProjectReference Include="..\..\src\Honua.Sdk.Cli\Honua.Sdk.Cli.csproj" />
     <ProjectReference Include="..\..\src\Honua.Sdk.ConsoleShare\Honua.Sdk.ConsoleShare.csproj" />
     <ProjectReference Include="..\..\src\Honua.Sdk.GeoServices\Honua.Sdk.GeoServices.csproj" />

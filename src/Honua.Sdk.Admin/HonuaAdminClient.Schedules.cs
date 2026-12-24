@@ -21,7 +21,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminSchedulesClient
             $"{ConsolePrefix}/workflow-publications",
             HonuaAdminJsonContext.Default.ApiResponseWorkflowPublicationListResponse,
             cancellationToken).ConfigureAwait(false);
-        return data?.Items ?? [];
+        return data?.Items ?? throw new HonuaAdminOperationException("Server returned no data.", "ListWorkflowPublications");
     }
 
     /// <summary>Lists workflow publications whose target is <see cref="WorkflowPublicationTarget.Schedule"/>.</summary>

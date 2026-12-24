@@ -30,7 +30,7 @@ public static class FormValidator
         ArgumentNullException.ThrowIfNull(options);
 
         var errors = new List<FormValidationError>();
-        var recordAnswers = CapturedAnswers.OfRecord(record);
+        var recordAnswers = CapturedAnswers.OfRecord(record, form.Sections.Where(section => !section.Repeatable).SelectMany(section => section.Fields).ToList());
 
         foreach (var section in form.Sections)
         {
@@ -274,7 +274,6 @@ public static class FormValidator
         }
 
         return media.Count(item =>
-            string.IsNullOrWhiteSpace(item.FieldId) ||
             string.Equals(item.FieldId, field.FieldId, StringComparison.OrdinalIgnoreCase));
     }
 

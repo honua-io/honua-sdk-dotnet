@@ -24,7 +24,7 @@ public sealed partial class HonuaCatalogClient
         var page = await GetAdminEnvelopeAsync<ServiceListPage>(
             $"{ApiPrefix}/services/{AdminCatalogQuery.ForServices(new ServiceListQuery { Page = pageNumber, NameQuery = nameQuery })}",
             HonuaAdminJsonContext.Default.ApiResponseServiceListPage,
-            cancellationToken).ConfigureAwait(false) ?? new ServiceListPage();
+            cancellationToken).ConfigureAwait(false) ?? throw new HonuaAdminOperationException("Server returned no data.", "ListServices");
         return new AdminCatalogWalker.Slice<ServiceSummary>(page.Items, page.Page, page.Total);
     }
 
@@ -56,33 +56,37 @@ public sealed partial class HonuaCatalogClient
 
     private async Task<IReadOnlyList<CatalogLayer>> LoadLayersAsync(
         CatalogServiceLoadResult serviceLoad,
+        CatalogQueryOptions options,
         CancellationToken cancellationToken)
     {
         var layers = new List<CatalogLayer>();
-        foreach (var service in serviceLoad.Services)
+        foreach (var service in serviceLoad.Services.Where(service => MatchesAny(service.ServiceTypes, options.ServiceTypes)))
         {
-            if (!HasServiceType(service.ServiceTypes, FeatureServerProtocol))
-            {
-                continue;
-            }
-
-            var serviceInfo = serviceLoad.GetFeatureServerInfo(service);
-            if (serviceInfo?.Layers is not { Count: > 0 })
-            {
-                continue;
-            }
-
-            foreach (var layerSummary in serviceInfo.Layers)
-            {
-                var layer = await GetFeatureServerLayerInfoOrNullAsync(service.Name, layerSummary.Id, cancellationToken).ConfigureAwait(false);
-                if (layer is not null)
-                {
-                    layers.Add(BuildCatalogLayer(service, layer));
-                }
-            }
+            layers.AddRange(await LoadServiceLayersAsync(serviceLoad, service, cancellationToken).ConfigureAwait(false));
         }
 
         return layers.AsReadOnly();
+    }
+
+    private async Task<IReadOnlyList<CatalogLayer>> LoadServiceLayersAsync(
+        CatalogServiceLoadResult serviceLoad, CatalogService service, CancellationToken cancellationToken)
+    {
+        if (!HasServiceType(service.ServiceTypes, FeatureServerProtocol))
+        {
+            return await ListPublishedLayersAsync(service, cancellationToken).ConfigureAwait(false);
+        }
+
+        var layers = new List<CatalogLayer>();
+        foreach (var layerSummary in serviceLoad.GetFeatureServerInfo(service)?.LayersAndTables ?? [])
+        {
+            var layer = await GetFeatureServerLayerInfoOrNullAsync(service.Name, layerSummary.Id, cancellationToken).ConfigureAwait(false);
+            if (layer is not null)
+            {
+                layers.Add(BuildCatalogLayer(service, layer));
+            }
+        }
+
+        return layers;
     }
 
     private async Task<CatalogSearchResult> SearchLayerPageFromSummariesAsync(
@@ -102,24 +106,11 @@ public sealed partial class HonuaCatalogClient
                 continue;
             }
 
-            var serviceInfo = serviceLoad.GetFeatureServerInfo(service);
-            if (serviceInfo?.Layers is not { Count: > 0 })
+            foreach (var layer in await LoadServiceLayersAsync(serviceLoad, service, cancellationToken).ConfigureAwait(false))
             {
-                continue;
-            }
-
-            foreach (var layerSummary in serviceInfo.Layers)
-            {
-                var layer = await GetFeatureServerLayerInfoOrNullAsync(service.Name, layerSummary.Id, cancellationToken)
-                    .ConfigureAwait(false);
-                if (layer is null)
-                {
-                    continue;
-                }
-
                 if (totalCount >= offset && items.Count < limit)
                 {
-                    items.Add(ToItem(BuildCatalogLayer(service, layer)));
+                    items.Add(ToItem(layer));
                 }
 
                 totalCount++;

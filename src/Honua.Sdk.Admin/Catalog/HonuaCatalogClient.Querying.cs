@@ -7,6 +7,8 @@ namespace Honua.Sdk.Admin.Catalog;
 
 public sealed partial class HonuaCatalogClient
 {
+    private const string NoGeometry = "None";
+
     private static CatalogSearchResult ApplySearchQuery(
         IReadOnlyList<CatalogItem> items,
         CatalogQueryOptions options)
@@ -84,7 +86,7 @@ public sealed partial class HonuaCatalogClient
         }
 
         if (options.GeometryTypes is { Count: > 0 } &&
-            !ContainsValue(options.GeometryTypes.Select(NormalizeGeometryType), item.GeometryType))
+            !MatchesAny(GeometryTypesOf(item) is { Count: > 0 } known ? known : [NoGeometry], [.. options.GeometryTypes.Select(type => NormalizeGeometryType(type) ?? NoGeometry)]))
         {
             return false;
         }
@@ -104,9 +106,8 @@ public sealed partial class HonuaCatalogClient
             item.Id,
             item.Name,
             item.Description,
-            item.ServiceName,
-            item.GeometryType
-        }.Concat(item.ServiceTypes).Concat(item.Capabilities);
+            item.ServiceName
+        }.Concat(GeometryTypesOf(item)).Concat(item.ServiceTypes).Concat(item.Capabilities);
 
         return haystack.Any(value => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
     }
@@ -119,9 +120,8 @@ public sealed partial class HonuaCatalogClient
         => filters is null or { Count: 0 } ||
            filters.All(filter => actual.Any(value => string.Equals(value, filter, StringComparison.OrdinalIgnoreCase)));
 
-    private static bool ContainsValue(IEnumerable<string?> values, string? candidate)
-        => !string.IsNullOrWhiteSpace(candidate) &&
-           values.Any(value => string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase));
+    private static IReadOnlyList<string> GeometryTypesOf(CatalogItem item)
+        => item.Service?.GeometryTypes ?? (item.GeometryType is { } geometryType ? [geometryType] : []);
 
     private static bool IncludesKind(CatalogQueryOptions options, CatalogItemKind kind)
         => options.Kinds is null or { Count: 0 } || options.Kinds.Contains(kind);

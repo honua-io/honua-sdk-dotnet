@@ -25,7 +25,8 @@ public sealed partial class HonuaCatalogClient
             LayerCount = summary.LayerCount,
             ServiceTypes = serviceTypes,
             Capabilities = capabilities,
-            GeometryTypes = [],
+            GeometryTypes = NormalizeValues(serviceInfo?.Layers?.Select(layer => NormalizeGeometryType(layer.GeometryType)).OfType<string>()),
+            ConnectionId = summary.ConnectionId,
             Extent = ToBoundingBox(serviceInfo?.FullExtent ?? serviceInfo?.InitialExtent)
         };
     }
@@ -87,6 +88,7 @@ public sealed partial class HonuaCatalogClient
             ServiceName = service.Name,
             ServiceTypes = service.ServiceTypes,
             Capabilities = service.Capabilities,
+            GeometryType = service.GeometryTypes is [var only] ? only : null,
             Extent = service.Extent,
             Service = service
         };

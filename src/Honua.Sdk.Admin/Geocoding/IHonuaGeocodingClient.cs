@@ -16,9 +16,7 @@ public interface IHonuaGeocodingClient
         ForwardGeocodeOptions? options = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Reverse geocodes a latitude/longitude pair into a street address.
-    /// </summary>
+    /// <summary>Reverse geocodes a latitude/longitude pair into a street address, or null when the place has none.</summary>
     Task<ReverseGeocodeResult?> ReverseGeocodeAsync(
         double latitude,
         double longitude,
@@ -33,10 +31,8 @@ public interface IHonuaGeocodingClient
         SuggestOptions? options = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Geocodes multiple addresses in a single request.
-    /// </summary>
-    Task<IReadOnlyList<GeocodeResult>> BatchGeocodeAsync(
+    /// <summary>Geocodes multiple addresses in a single request and returns one entry for each, null where no place matched.</summary>
+    Task<IReadOnlyList<GeocodeResult?>> BatchGeocodeAsync(
         IReadOnlyList<string> addresses,
         BatchGeocodeOptions? options = null,
         CancellationToken cancellationToken = default);

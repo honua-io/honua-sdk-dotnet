@@ -2,10 +2,12 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Portal.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.AI.Internal;
 
@@ -26,6 +28,7 @@ internal static class HonuaToolDispatch
 {
     private const int DefaultErrorCount = 25;
     private const double DefaultGpTimeoutSeconds = 120.0;
+    private const double MaxGpTimeoutSeconds = 86400.0;
 
     internal static Task<DispatchOutcome> DispatchAsync(
         DispatchContext ctx,
@@ -160,7 +163,8 @@ internal static class HonuaToolDispatch
             Description = info.Description,
             GeometryType = info.GeometryType,
             ObjectIdField = info.ObjectIdField,
-            MaxRecordCount = info.MaxRecordCount,
+            MaxRecordCount = info.MaxRecordCount > 0 ? info.MaxRecordCount : null,
+            SpatialReference = LabelOf(info.SpatialReference ?? info.Extent?.SpatialReference),
             Capabilities = info.Capabilities,
             Fields = (info.Fields ?? []).Select(static f => new LayerFieldPayload
             {
@@ -172,6 +176,11 @@ internal static class HonuaToolDispatch
         };
         return new DispatchOutcome { Data = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.LayerInfoPayload) };
     }
+
+    private static string? LabelOf(FeatureServerSpatialReference? reference)
+        => reference is { Wkid: > 0 } or { LatestWkid: > 0 }
+            ? HonuaSpatialReference.LabelFor(reference.Wkid, reference.LatestWkid)
+            : reference?.LatestWkt ?? reference?.Wkt;
 
     private static async Task<DispatchOutcome> ListScenesAsync(
         DispatchContext ctx,
@@ -315,6 +324,10 @@ internal static class HonuaToolDispatch
         var processId = HonuaToolArgParser.RequireString(args, "process_id");
         var inputs = HonuaToolArgParser.RequireObjectMap(args, "inputs");
         var timeoutSeconds = HonuaToolArgParser.OptionalPositiveDouble(args, "timeout_seconds", DefaultGpTimeoutSeconds);
+        if (timeoutSeconds > MaxGpTimeoutSeconds)
+        {
+            throw new ArgumentException($"Argument 'timeout_seconds' must be at most {MaxGpTimeoutSeconds}.");
+        }
 
         var result = await client
             .ExecuteSyncAsync(processId, inputs, TimeSpan.FromSeconds(timeoutSeconds), null, cancellationToken)

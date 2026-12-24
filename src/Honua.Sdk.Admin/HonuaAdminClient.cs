@@ -56,7 +56,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
             HonuaAdminJsonContext.Default.LayerEnabledRequest,
             HonuaAdminJsonContext.Default.ApiResponsePublishedLayerSummaryArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned no data.", "SetServiceLayersEnabled");
     }
 
     /// <summary>

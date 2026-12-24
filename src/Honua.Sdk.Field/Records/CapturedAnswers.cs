@@ -16,8 +16,8 @@ internal sealed record CapturedAnswers(
 
     public string? RepeatRowId { get; private init; }
 
-    public static CapturedAnswers OfRecord(FieldRecord record)
-        => new(record.Values, record.Media.Where(media => string.IsNullOrWhiteSpace(media.RepeatFieldId)).ToArray());
+    public static CapturedAnswers OfRecord(FieldRecord record, IReadOnlyList<FormField> fields)
+        => new(record.Values, PlaceMedia(record.Media.Where(media => string.IsNullOrWhiteSpace(media.RepeatFieldId)), fields));
 
     public static IEnumerable<CapturedAnswers> OfRepeatRows(FormSection section, FieldRecord record)
     {
@@ -29,7 +29,7 @@ internal sealed record CapturedAnswers(
         return rows
             .Select((row, index) => (Row: row, Index: index))
             .Where(item => item.Row is not null)
-            .Select(item => new CapturedAnswers(item.Row.Values, MediaOf(item.Row, section, record))
+            .Select(item => new CapturedAnswers(item.Row.Values, PlaceMedia(MediaOf(item.Row, section, record), section.Fields))
             {
                 PathPrefix = $"{section.SectionId}[{item.Index}].",
                 RowIndex = item.Index,
@@ -52,6 +52,21 @@ internal sealed record CapturedAnswers(
         }
 
         return values;
+    }
+
+    // Media that names no field answers a question only when no other question could own it.
+    private static FieldMediaAttachment[] PlaceMedia(IEnumerable<FieldMediaAttachment> media, IReadOnlyList<FormField> fields)
+    {
+        var mediaFields = fields.Where(field => FormFieldTypes.IsMedia(field.Type)).ToList();
+        return media.Select(item => item with { FieldId = string.IsNullOrWhiteSpace(item.FieldId) ? FindOwner(item) : item.FieldId }).ToArray();
+
+        string? FindOwner(FieldMediaAttachment item)
+        {
+            var candidates = mediaFields.Count == 1
+                ? mediaFields
+                : mediaFields.FindAll(field => string.Equals(field.Type.ToString(), item.MediaType.ToString(), StringComparison.Ordinal));
+            return candidates is [var only] ? only.FieldId : null;
+        }
     }
 
     private static FieldMediaAttachment[] MediaOf(FieldRepeatInstance row, FormSection section, FieldRecord record)

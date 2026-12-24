@@ -62,14 +62,15 @@ public sealed partial class HonuaCatalogClient
             return null;
         }
 
-        return geometryType.Trim() switch
+        return geometryType.Trim().ToUpperInvariant() switch
         {
-            "esriGeometryPoint" => "Point",
-            "esriGeometryMultipoint" => "MultiPoint",
-            "esriGeometryPolyline" => "Polyline",
-            "esriGeometryPolygon" => "Polygon",
-            "esriGeometryEnvelope" => "Envelope",
-            var value => value
+            "ESRIGEOMETRYPOINT" or "POINT" => "Point",
+            "ESRIGEOMETRYMULTIPOINT" or "MULTIPOINT" => "MultiPoint",
+            "ESRIGEOMETRYPOLYLINE" or "POLYLINE" or "LINESTRING" or "MULTILINESTRING" => "Polyline",
+            "ESRIGEOMETRYPOLYGON" or "POLYGON" or "MULTIPOLYGON" => "Polygon",
+            "ESRIGEOMETRYENVELOPE" or "ENVELOPE" => "Envelope",
+            "NONE" => null,
+            _ => geometryType.Trim()
         };
     }
 
