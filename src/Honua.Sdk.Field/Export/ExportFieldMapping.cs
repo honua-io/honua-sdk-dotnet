@@ -8,6 +8,9 @@ public sealed record ExportColumn(string Source, string? Header = null)
 {
     /// <summary>The column header written for this column.</summary>
     public string ResolvedHeader => string.IsNullOrEmpty(Header) ? Source : Header;
+
+    /// <summary>Whether the source is always the record's own column, even when the form has a field of the same name.</summary>
+    public bool IsRecordColumn { get; init; }
 }
 
 /// <summary>Defines an ordered set of mapped columns for tabular record export.</summary>
