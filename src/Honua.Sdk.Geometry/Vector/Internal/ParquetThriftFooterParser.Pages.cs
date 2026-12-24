@@ -14,34 +14,29 @@ internal static partial class ParquetThriftFooterParser
             throw new InvalidDataException($"A Parquet page of {uncompressedSize} bytes is larger than the limit of {maxBytes} bytes. Raise {nameof(VectorPayloadReadOptions)}.{nameof(VectorPayloadReadOptions.MaxPayloadBytes)}, or MaxResponseBytes of the client that read the file.");
         }
 
-        if (codec == CodecUncompressed)
+        return codec switch
         {
-            return compressed.ToArray();
-        }
+            CodecUncompressed => compressed.Length == uncompressedSize
+                ? compressed.ToArray()
+                : throw new InvalidDataException($"A Parquet page holds {compressed.Length} bytes instead of {uncompressedSize}."),
+            CodecGzip => Decompress(compressed, uncompressedSize, static stream => new GZipStream(stream, CompressionMode.Decompress)),
+            CodecZstd when !OperatingSystem.IsBrowser() =>
+                Decompress(compressed, uncompressedSize, static stream => new ZstandardStream(stream, CompressionMode.Decompress)),
+            _ => throw new NotSupportedException(
+                $"GeoParquet row group uses Parquet compression codec '{MapCodecName(codec)}', which is not supported here. " +
+                "Use GeoParquetVectorPayloadReader.ReadMetadataAsync to inspect metadata or stream raw Parquet via QueryStreamAsync/GetItemsStreamAsync."),
+        };
+    }
 
-        if (codec == CodecGzip)
-        {
-            using var input = new MemoryStream(compressed.ToArray(), writable: false);
-            using var gzip = new GZipStream(input, CompressionMode.Decompress);
-            var output = new byte[uncompressedSize];
-            var total = 0;
-            while (total < uncompressedSize)
-            {
-                var read = gzip.Read(output, total, uncompressedSize - total);
-                if (read == 0)
-                {
-                    break;
-                }
-
-                total += read;
-            }
-
-            return total == uncompressedSize ? output : output[..total];
-        }
-
-        throw new NotSupportedException(
-            $"GeoParquet row group uses Parquet compression codec '{MapCodecName(codec)}', which requires a native codec. " +
-            "Use GeoParquetVectorPayloadReader.ReadMetadataAsync to inspect metadata or stream raw Parquet via QueryStreamAsync/GetItemsStreamAsync.");
+    private static byte[] Decompress(ReadOnlySpan<byte> compressed, int uncompressedSize, Func<Stream, Stream> createStream)
+    {
+        using var input = new MemoryStream(compressed.ToArray(), writable: false);
+        using var codec = createStream(input);
+        var output = new byte[uncompressedSize];
+        var total = codec.ReadAtLeast(output, uncompressedSize, throwOnEndOfStream: false);
+        return total == uncompressedSize
+            ? output
+            : throw new InvalidDataException($"A compressed Parquet page holds {total} bytes instead of the {uncompressedSize} bytes that its header states.");
     }
 
     internal static ParquetPageHeaderInfo ReadPageHeader(ReadOnlySpan<byte> pageSpan)

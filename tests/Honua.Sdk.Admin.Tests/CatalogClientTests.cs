@@ -36,15 +36,22 @@ public sealed class CatalogClientTests
             {
                 "/api/v1/admin/services/" => TestHelpers.CreateJsonResponse(ServicePage(new
                 {
-                    serviceName = "parks", description = "Park service", layerCount = 1, enabledProtocols = new[] { "FeatureServer" }
+                    serviceName = "parks",
+                    description = "Park service",
+                    layerCount = 1,
+                    enabledProtocols = new[] { "FeatureServer" }
                 })),
                 "/rest/services/parks/FeatureServer?f=json" => TestHelpers.CreateRawJsonResponse(new
                 {
-                    capabilities = "Query", layers = new[] { new { id = 0, name = "Parks" } }
+                    capabilities = "Query",
+                    layers = new[] { new { id = 0, name = "Parks" } }
                 }),
                 "/rest/services/parks/FeatureServer/0?f=json" => TestHelpers.CreateRawJsonResponse(new
                 {
-                    id = 0, name = "Parks", geometryType = "esriGeometryPoint", capabilities = "Query"
+                    id = 0,
+                    name = "Parks",
+                    geometryType = "esriGeometryPoint",
+                    capabilities = "Query"
                 }),
                 _ => TestHelpers.CreateErrorResponse(HttpStatusCode.NotFound, "route not served")
             });
@@ -53,7 +60,9 @@ public sealed class CatalogClientTests
         var search = await client.SearchAsync(new CatalogQueryOptions { Query = query });
         var layerSearch = await client.SearchAsync(new CatalogQueryOptions
         {
-            Kinds = [CatalogItemKind.Layer], ServiceTypes = ["FeatureServer"], Limit = 10
+            Kinds = [CatalogItemKind.Layer],
+            ServiceTypes = ["FeatureServer"],
+            Limit = 10
         });
         var layers = await client.ListLayersAsync(new CatalogQueryOptions { Query = query });
         var layer = await client.GetLayerAsync("parks", 0);

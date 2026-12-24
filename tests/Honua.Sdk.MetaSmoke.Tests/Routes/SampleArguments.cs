@@ -68,7 +68,7 @@ internal sealed class SampleArguments(string serviceId, bool setOptionalValues, 
         "bbox", "bounds", "content", "filePath", "filterLanguage", "filterXml", "forceWrite", "globalId", "path", "rawMapJson", "session", "sourceLayer", "spatialFilter", "timeFilter", "uploadId", "validateOnly",
 
         // Image service statistics take one area, and the server's operation has no parameter for the others.
-        "RasterCoverageStatisticsRequest.AreaOfInterest", "RasterCoverageStatisticsRequest.Filter",
+        "RasterCoverageStatisticsRequest.AreaOfInterest", "RasterCoverageStatisticsRequest.CellSize", "RasterCoverageStatisticsRequest.Filter",
         "RasterCoverageStatisticsRequest.Percentiles", "RasterCoverageStatisticsRequest.ResamplingMethod",
 
         // OGC API Coverages has no parameter for these, and WCS has one only for resampling.

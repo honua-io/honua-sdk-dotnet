@@ -7,10 +7,23 @@ namespace Honua.Sdk.Geometry.Vector.Internal;
 
 internal static class ExtentCorners
 {
-    // An envelope sorts its corners, so an extent that crosses the antimeridian continues past 180 degrees.
-    public static Envelope ToEnvelope(Coordinate southWest, Coordinate northEast)
+    // An envelope sorts its corners, so an extent that crosses the antimeridian continues past the end of the world.
+    // An extent whose west edge is east of its east edge has no known bounds in a CRS that does not repeat.
+    public static Envelope? ToEnvelope(Coordinate southWest, Coordinate northEast, HonuaSpatialReference? crs)
     {
-        var crossesAntimeridian = southWest.X > northEast.X && southWest.X <= 180 && northEast.X >= -180;
-        return new Envelope(southWest.X, crossesAntimeridian ? northEast.X + 360 : northEast.X, southWest.Y, northEast.Y);
+        if (southWest.X > northEast.X)
+        {
+            return ToWrappedEnvelope(southWest, northEast, crs);
+        }
+
+        return new Envelope(southWest, northEast);
+    }
+
+    private static Envelope? ToWrappedEnvelope(Coordinate southWest, Coordinate northEast, HonuaSpatialReference? crs)
+    {
+        return (crs is null ? WorldEdge.Degrees : WorldEdge.Of(crs)) is { } worldEdge
+            && southWest.X <= worldEdge && northEast.X >= -worldEdge
+            ? new Envelope(southWest.X, northEast.X + (2 * worldEdge), southWest.Y, northEast.Y)
+            : null;
     }
 }

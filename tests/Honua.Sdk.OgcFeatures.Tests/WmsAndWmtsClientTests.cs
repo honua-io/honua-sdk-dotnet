@@ -145,7 +145,12 @@ public sealed class WmsAndWmtsClientTests
 
         var tile = await new HonuaWmtsClient(http).GetTileAsync("basemap", new WmtsGetTileRequest
         {
-            Layer = "parcels", TileMatrixSet = "WebMercatorQuad", TileMatrix = "0", TileRow = 0, TileCol = 0, Format = "application/json;type=utfgrid",
+            Layer = "parcels",
+            TileMatrixSet = "WebMercatorQuad",
+            TileMatrix = "0",
+            TileRow = 0,
+            TileCol = 0,
+            Format = "application/json;type=utfgrid",
         });
 
         Assert.Equal("application/json", tile.ContentType);

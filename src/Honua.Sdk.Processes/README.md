@@ -162,7 +162,8 @@ the server has no input for throws before anything is submitted.
 - **Persisting.** `PersistLayerAsync` and `Persist` use `sink.honua-layer`. A server that offers it only
   inside workflows makes them throw `NotSupportedException` before any job runs.
 - **Failures.** `HonuaProcessesException.JobId` names the job, also when reading its results fails, and
-  `CompletedSteps` holds the finished steps of a failed chain.
+  `CompletedSteps` holds the finished steps of a failed chain. A chain that is canceled after a finished step
+  throws `HonuaChainCanceledException`, an `OperationCanceledException` with the same `CompletedSteps`.
 
 `ResponseMode = "raw"` returns a JSON result as it is and any other result base64-encoded in the
 `output` member; `GetRawJobResultsAsync` returns the bytes themselves.

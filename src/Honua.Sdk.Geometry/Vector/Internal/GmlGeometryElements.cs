@@ -31,8 +31,9 @@ internal static class GmlGeometryElements
     {
         var crs = ReadCrs(element);
         var factory = geometryFactory ?? DefaultGeometryFactory;
-        var geometry = IsEnvelope(element) && ReadEnvelope(element, crs) is { } envelope
-            ? factory.ToGeometry(envelope)
+        var geometry = IsEnvelope(element)
+            ? factory.ToGeometry(ReadEnvelope(element, crs) ?? throw new NotSupportedException(
+                "A GML element 'Envelope' needs a lowerCorner and an upperCorner east of it. Only a CRS of the whole world can cross the antimeridian."))
             : ReadCoordinates(element, crs, factory);
         if (crs?.Reference.EpsgOrEsriCode is { } srid)
         {
@@ -88,7 +89,7 @@ internal static class GmlGeometryElements
     private static string? FirstDeclaredName(XElement geometry)
         => geometry.DescendantsAndSelf().Select(SrsNameAttribute).FirstOrDefault(name => name is not null);
 
-    private static string? InheritedName(XElement geometry)
+    public static string? InheritedName(XElement geometry)
         => geometry.AncestorsAndSelf()
             .Select(ancestor => SrsNameAttribute(ancestor) ?? BoundingEnvelopeSrsName(ancestor))
             .FirstOrDefault(name => name is not null);
@@ -143,8 +144,8 @@ internal static class GmlGeometryElements
         }
 
         return crs?.IsNorthFirst == true
-            ? ExtentCorners.ToEnvelope(new Coordinate(lower[1], lower[0]), new Coordinate(upper[1], upper[0]))
-            : ExtentCorners.ToEnvelope(new Coordinate(lower[0], lower[1]), new Coordinate(upper[0], upper[1]));
+            ? ExtentCorners.ToEnvelope(new Coordinate(lower[1], lower[0]), new Coordinate(upper[1], upper[0]), crs.Reference)
+            : ExtentCorners.ToEnvelope(new Coordinate(lower[0], lower[1]), new Coordinate(upper[0], upper[1]), crs?.Reference);
     }
 
     private static double[]? ReadCorner(XElement envelope, string name)

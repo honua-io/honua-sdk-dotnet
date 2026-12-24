@@ -169,8 +169,12 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
         Assert.Equal(HonuaSceneAssetSessionStatus.Active, session.GetSnapshot().Status);
     }
 
-    [Fact]
-    public async Task CallbackThatThrowsOnANewTokenDueForRefresh_DoesNotAskForAnother()
+    public static TheoryData<Exception> CallbackErrors() =>
+        [new InvalidOperationException("The callback failed."), new OperationCanceledException("The callback failed.")];
+
+    [Theory]
+    [MemberData(nameof(CallbackErrors))]
+    public async Task CallbackThatThrowsOnANewToken_FailsTheWaitingCallAndKeepsTheToken(Exception error)
     {
         var time = new MutableTimeProvider(BaseNow);
         var failures = 0;
@@ -181,17 +185,19 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
             {
                 if (snapshot.Status == HonuaSceneAssetSessionStatus.Active && failures++ == 0)
                 {
-                    time.Advance(TimeSpan.FromMinutes(8));
-                    throw new InvalidOperationException("The callback failed.");
+                    throw error;
                 }
             },
         };
         using var session = await endpoint.CreateSessionAsync();
 
-        using var tile = await session.FetchAssetAsync(Tile).WaitAsync(Patience);
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync(Tile).WaitAsync(Patience));
+        using var tile = await session.EnsureAccessAsync().WaitAsync(Patience) is { Generation: 1 }
+            ? await session.FetchAssetAsync(Tile).WaitAsync(Patience)
+            : null;
 
-        Assert.Equal(HttpStatusCode.OK, tile.StatusCode);
-        Assert.Equal(1, failures);
+        Assert.Contains("The callback failed.", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, tile?.StatusCode);
         Assert.Equal(1, endpoint.Requests);
     }
 
@@ -210,6 +216,29 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
 
         Assert.Equal(1, (await patient.WaitAsync(Patience)).Generation);
         Assert.Equal(1, endpoint.Requests);
+    }
+
+    [Fact]
+    public async Task StalledAssetOnAnotherHost_NamesThatHost()
+    {
+        var cdn = new Uri("https://cdn.example.test/tile.b3dm");
+        var asked = 0;
+        var endpoint = new AccessEndpoint { Timeout = TimeSpan.FromMilliseconds(300), AllowOtherHosts = true };
+        endpoint.Asset = async cancellationToken =>
+        {
+            if (asked++ > 0)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+
+            return RedirectResponse(HttpStatusCode.Found, cdn);
+        };
+        using var session = await endpoint.CreateSessionAsync();
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync(Tile).WaitAsync(Patience));
+
+        Assert.Contains(cdn.Host, failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Tile.Host, failure.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -250,6 +279,8 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
 
         public bool Answers { get; set; } = true;
 
+        public bool AllowOtherHosts { get; init; }
+
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
         public int Requests;
@@ -273,6 +304,7 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
             return client.CreateAssetSession(resolution, resolution.Endpoints[0], new HonuaSceneAssetSessionOptions
             {
                 TimeProvider = Time,
+                AllowUnauthenticatedOutOfScopeRequests = AllowOtherHosts,
                 OnSnapshotChanged = OnSnapshotChanged,
                 AssetInnerHandler = new RecordingHandler((_, cancellationToken) => Asset(cancellationToken)),
             });

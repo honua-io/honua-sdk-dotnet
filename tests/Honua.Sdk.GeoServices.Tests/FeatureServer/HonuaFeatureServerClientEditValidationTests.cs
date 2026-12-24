@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
 
 namespace Honua.Sdk.GeoServices.Tests.FeatureServer;
@@ -67,6 +68,25 @@ public sealed class HonuaFeatureServerClientEditValidationTests
 
         var error = await Assert.ThrowsAsync<ArgumentException>(() => client.ApplyEditsAsync(request));
         Assert.Contains("ROW_ID", error.Message);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_LayerDescribesNoObjectIdField_ThrowsAnSdkExceptionAndSendsNothing()
+    {
+        var client = TestHelpers.CreateFeatureServerClient(req =>
+        {
+            Assert.Equal(HttpMethod.Get, req.Method);
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse("""{"id":0}"""));
+        });
+        var request = new FeatureEditRequest
+        {
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+            Updates = [new FeatureEditFeature { ObjectId = 42 }],
+        };
+
+        var error = await Assert.ThrowsAsync<HonuaFeatureServerException>(() => client.ApplyEditsAsync(request));
+
+        Assert.Equal(("object_id_field_missing", false), (error.MachineCode, error.Retryable));
     }
 
     [Fact]

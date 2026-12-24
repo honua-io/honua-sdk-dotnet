@@ -283,7 +283,12 @@ public sealed class LayerExportTests
         {
             return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
             {
-                jobId = "op 1", format = "csv", serviceName = "svc", serviceLayerIndex = 0, status = "Completed", downloadUrl = "/downloads/op1.csv",
+                jobId = "op 1",
+                format = "csv",
+                serviceName = "svc",
+                serviceLayerIndex = 0,
+                status = "Completed",
+                downloadUrl = "/downloads/op1.csv",
             }));
         }
 

@@ -218,6 +218,17 @@ public class GeoServicesGeometryConverterTests
         Assert.Equal(JsonValueKind.Null, json.GetProperty("y").ValueKind);
     }
 
+    [Theory]
+    [InlineData(3857, 19_900_000)]
+    [InlineData(32604, -19_900_000)]
+    public void ReadGeometry_ProjectedEnvelopeWithSwappedEdges_KeepsThemOnlyAcrossTheAntimeridian(int wkid, double firstX)
+    {
+        var geometry = GeoServicesGeometryConverter.ReadGeometry(JsonElement.Parse(
+            $$$"""{"xmin":19900000,"ymin":0,"xmax":-19900000,"ymax":1,"spatialReference":{"wkid":{{{wkid}}}}}"""));
+
+        Assert.Equal(firstX, geometry.Coordinate.X);
+    }
+
     [Fact]
     public void ReadGeometry_AntimeridianGeographicEnvelope_PreservesXminXmaxOrder()
     {

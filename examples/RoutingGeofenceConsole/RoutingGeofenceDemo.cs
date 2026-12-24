@@ -58,18 +58,18 @@ public static class RoutingGeofenceDemo
     public static RouteDirectionsRequest CreateDirectionsRequest(
         string? serviceId = null,
         string? routeLayerName = null) => new()
-    {
-        Origin = RoutingLocation.FromLongitudeLatitude(-157.8651, 21.3060, "Honolulu Harbor"),
-        Destination = RoutingLocation.FromLongitudeLatitude(-157.8460, 21.3193, "Dispatch Yard"),
-        Options = new RouteSolveOptions
         {
-            ServiceId = string.IsNullOrWhiteSpace(serviceId) ? "Routing" : serviceId,
-            RouteLayerName = string.IsNullOrWhiteSpace(routeLayerName) ? "Route" : routeLayerName,
-            ReturnDirections = true,
-            ReturnRoutes = true,
-            DirectionsLanguage = "en"
-        }
-    };
+            Origin = RoutingLocation.FromLongitudeLatitude(-157.8651, 21.3060, "Honolulu Harbor"),
+            Destination = RoutingLocation.FromLongitudeLatitude(-157.8460, 21.3193, "Dispatch Yard"),
+            Options = new RouteSolveOptions
+            {
+                ServiceId = string.IsNullOrWhiteSpace(serviceId) ? "Routing" : serviceId,
+                RouteLayerName = string.IsNullOrWhiteSpace(routeLayerName) ? "Route" : routeLayerName,
+                ReturnDirections = true,
+                ReturnRoutes = true,
+                DirectionsLanguage = "en"
+            }
+        };
 
     public static IReadOnlyList<HonuaGeofenceEvaluation> RunGeofenceFixture()
     {

@@ -208,7 +208,15 @@ public sealed partial class HonuaGeoprocessingChain
             error.CompletedSteps = completed;
             throw;
         }
-        catch (Exception error) when (completed.Count > 0 && error is not OperationCanceledException)
+        catch (OperationCanceledException error) when (completed.Count > 0)
+        {
+            throw new HonuaChainCanceledException(
+                $"The chain was canceled after {completed.Count} finished steps.", error, error.CancellationToken)
+            {
+                CompletedSteps = completed
+            };
+        }
+        catch (Exception error) when (completed.Count > 0)
         {
             var failure = error is HonuaException
                 ? HonuaHttpFailure.FromCause(error)

@@ -138,6 +138,39 @@ public sealed class GeoParquetReaderTests
         Assert.Equal(uint.MaxValue, set.Features[0].Attributes["uid"].GetUInt32());
     }
 
+    [Theory]
+    [InlineData(4, 4)]
+    [InlineData(12, 19)]
+    public async Task GeoParquet_TextThatIsAnEnumOrJson_IsReadAsText(short logicalType, int convertedType)
+    {
+        const int byteArray = 6;
+        byte[] stored = [2, 0, 0, 0, .. "{}"u8];
+
+        var logical = await ReadSeenAsync(byteArray, stored, writer =>
+        {
+            writer.WriteFieldStructBegin(10);
+            writer.WriteFieldStructBegin(logicalType);
+            writer.WriteStructEnd();
+            writer.WriteStructEnd();
+        });
+        var converted = await ReadSeenAsync(byteArray, stored, writer => writer.WriteFieldInt32(6, convertedType));
+
+        Assert.Equal(("{}", "{}"), (logical.GetString(), converted.GetString()));
+    }
+
+    [Theory]
+    [InlineData("4326", 4326)]
+    [InlineData("null", 3857)]
+    public async Task GeoParquet_SridInsideAGeometry_CountsOnlyWithoutAFileCrs(string code, int expected)
+    {
+        var crs = code == "null" ? "null" : $$$"""{"id":{"authority":"EPSG","code":{{{code}}}}}""";
+        using var file = new MemoryStream(BuildSyntheticGeoParquet(codec: 0, geometrySrid: 3857, crs: crs));
+
+        var set = await VectorPayloadReaders.ReadAsync(file, VectorPayloadFormat.GeoParquet);
+
+        Assert.Equal(expected, set.Features[0].Geometry!.SRID);
+    }
+
     [Fact]
     public async Task GeoParquet_DateDeclaredByConvertedTypeOnly_IsReadAsAnIsoDate()
     {
@@ -447,9 +480,11 @@ public sealed class GeoParquetReaderTests
         return (offset, hdrBytes.Length + plainPayload.Length);
     }
 
-    private static byte[] BuildSyntheticGeoParquet(int codec, string city = "Honolulu")
+    private static byte[] BuildSyntheticGeoParquet(
+        int codec, string city = "Honolulu", int geometrySrid = 0, string crs = """{"id":{"authority":"EPSG","code":4326}}""")
     {
-        var wkb = new WKBWriter().Write(new Point(-157.8583, 21.3069));
+        var wkb = new WKBWriter(ByteOrder.LittleEndian, handleSRID: geometrySrid > 0)
+            .Write(new Point(-157.8583, 21.3069) { SRID = geometrySrid });
         using var file = new MemoryStream();
         file.Write("PAR1"u8);
 
@@ -470,10 +505,12 @@ public sealed class GeoParquetReaderTests
 
         var footerBytes = BuildParquetFooterBytes(
             codec,
-            """
+            $$$"""
             {"version":"1.1.0","primary_column":"geometry","columns":{"geometry":{
              "encoding":"WKB","geometry_types":["Point"],"bbox":[-158.0,21.0,-157.0,22.0],
-             "crs":{"id":{"authority":"EPSG","code":4326}}}}}
+             "crs":{{{crs}}}
+            }}
+            }
             """,
             ("id", 2, idOffset, idCompSize, (int?)null),
             ("city", 6, cityOffset, cityCompSize, (int?)0),

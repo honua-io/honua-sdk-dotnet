@@ -792,7 +792,7 @@ public static class HonuaScenePackageManifestValidator
         }
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new ScenePackageFiles();
         var hasRequiredSceneMetadata = false;
 
         foreach (var asset in manifest.Assets)
@@ -828,7 +828,7 @@ public static class HonuaScenePackageManifestValidator
                 invalid = true;
             }
 
-            invalid |= AddPathIssue(asset, paths, issues);
+            invalid |= AddPathIssue(asset, files, issues);
 
             if (!asset.Bytes.HasValue || asset.Bytes <= 0)
             {
@@ -882,7 +882,7 @@ public static class HonuaScenePackageManifestValidator
 
     private static bool AddPathIssue(
         HonuaScenePackageAsset asset,
-        HashSet<string> paths,
+        ScenePackageFiles files,
         ICollection<HonuaScenePackageValidationIssue> issues)
     {
         if (ScenePackagePath.LocalFileOf(asset.Path) is not { } localFile)
@@ -895,7 +895,7 @@ public static class HonuaScenePackageManifestValidator
             return true;
         }
 
-        if (paths.Add(localFile))
+        if (files.TryAdd(localFile))
         {
             return false;
         }
@@ -904,7 +904,7 @@ public static class HonuaScenePackageManifestValidator
             issues,
             HonuaScenePackageValidationCodes.DuplicateAssetPath,
             asset,
-            "Scene package asset path is used by another asset.");
+            "Scene package asset path is used by another asset as a file or a folder.");
         return true;
     }
 

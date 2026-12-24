@@ -148,17 +148,17 @@ internal static class GeofenceMonitorSupport
         PreparedGeofenceZone zone,
         EvaluatedGeofenceSample sample,
         GeofenceEventTransition transition) => new()
-    {
-        ZoneId = zone.ZoneId,
-        TrackId = sample.TrackId,
-        Kind = transition.Kind,
-        Timestamp = sample.Timestamp,
-        Location = sample.OriginalLocation,
-        Distance = transition.Distance,
-        IsDistanceInDegrees = zone.IsInDegrees || sample.IsInDegrees,
-        DwellDuration = transition.DwellDuration,
-        Metadata = zone.Metadata,
-    };
+        {
+            ZoneId = zone.ZoneId,
+            TrackId = sample.TrackId,
+            Kind = transition.Kind,
+            Timestamp = sample.Timestamp,
+            Location = sample.OriginalLocation,
+            Distance = transition.Distance,
+            IsDistanceInDegrees = zone.IsInDegrees || sample.IsInDegrees,
+            DwellDuration = transition.DwellDuration,
+            Metadata = zone.Metadata,
+        };
 
     internal static TimeSpan ClampNonNegative(TimeSpan value) => value < TimeSpan.Zero ? TimeSpan.Zero : value;
 

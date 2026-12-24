@@ -63,7 +63,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             HasMoreResults = TryGetBoolean(root, "exceededTransferLimit"),
             ObjectIdFieldName = objectIdFieldName,
             ObjectIds = ReadObjectIds(root),
-            Extent = ReadExtent(root),
+            Extent = ReadExtent(root, spatialReference),
             Crs = spatialReference?.CrsText
         }.ApplyQuery(options?.Query);
     }
@@ -201,7 +201,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         return objectIds;
     }
 
-    private static Envelope? ReadExtent(JsonElement root)
+    private static Envelope? ReadExtent(JsonElement root, HonuaSpatialReference? rootReference)
     {
         if (!root.TryGetProperty("extent", out var extentElement) ||
             extentElement.ValueKind != JsonValueKind.Object ||
@@ -213,7 +213,10 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             return null;
         }
 
-        return ExtentCorners.ToEnvelope(new Coordinate(minX, minY), new Coordinate(maxX, maxY));
+        var reference = extentElement.TryGetProperty("spatialReference", out var ownReference)
+            ? GeoServicesSpatialReference.Read(ownReference) ?? rootReference
+            : rootReference;
+        return ExtentCorners.ToEnvelope(new Coordinate(minX, minY), new Coordinate(maxX, maxY), reference);
     }
 
     private static string? JsonElementToString(JsonElement element)

@@ -47,7 +47,7 @@ internal static class GmlPositions
 
     private static int ResolveListDimension(XElement positions, int count)
     {
-        var dimension = DeclaredDimension(positions) ?? DimensionFromPositionCount(positions, count) ?? (count % 2 != 0 && count % 3 == 0 ? 3 : 2);
+        var dimension = DeclaredDimension(positions) ?? DimensionFromPositionCount(positions, count) ?? ImpliedDimension(positions);
         return dimension is 2 or 3 && count % dimension == 0
             ? dimension
             : throw new FormatException(
@@ -59,6 +59,26 @@ internal static class GmlPositions
            positionCount > 0 && valueCount % positionCount == 0
             ? valueCount / positionCount
             : null;
+
+    // A list that states no dimension has the dimension of its CRS. Some files name a horizontal CRS for positions
+    // with a height, which shows in the count of values or in a ring that closes only in three dimensions.
+    private static int ImpliedDimension(XElement positions)
+    {
+        var values = SplitValues(positions);
+        var showsHeights = values.Length % 2 != 0 || HasThreeDimensionalCrs(positions) || ClosesOnlyWithHeights(positions, values);
+        return values.Length % 3 == 0 && showsHeights ? 3 : 2;
+    }
+
+    private static bool HasThreeDimensionalCrs(XElement positions)
+        => CrsName.TryParse(GmlGeometryElements.InheritedName(positions), out var name) &&
+           (name.Reference.VcsWkid is not null ||
+            (name.Reference.EpsgOrEsriCode is { } code && ThreeDimensionalCrsCodes.Contains(code)));
+
+    private static bool ClosesOnlyWithHeights(XElement positions, string[] values)
+        => positions.Parent?.Name.LocalName == "LinearRing" && !Closes(values, 2) && Closes(values, 3);
+
+    private static bool Closes(string[] values, int dimension)
+        => values.Length > dimension && values.AsSpan(0, dimension).SequenceEqual(values.AsSpan(values.Length - dimension));
 
     private static int? DeclaredDimension(XElement element)
         => element.AncestorsAndSelf()

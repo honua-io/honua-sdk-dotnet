@@ -47,7 +47,7 @@ public sealed partial class HonuaSceneAssetSession
             {
                 PauseReplacement();
             }
-            catch (HonuaHttpException) when (MustLookAgain(lookup, turn))
+            catch (HonuaHttpException) when (!refresh.IsCommitted && MustLookAgain(lookup, turn))
             {
                 // The next turn uses the current token or starts the newer refresh.
             }
@@ -134,10 +134,13 @@ public sealed partial class HonuaSceneAssetSession
             {
                 NotifySnapshot(snapshot);
             }
-            finally
+            catch (OperationCanceledException canceled)
             {
-                refresh.Complete(committed);
+                // A canceled task would look like an endpoint that did not answer.
+                throw new InvalidOperationException(canceled.Message, canceled);
             }
+
+            refresh.Complete(committed);
         }
     }
 
@@ -154,6 +157,7 @@ public sealed partial class HonuaSceneAssetSession
             }
 
             _refresh = null;
+            refresh.IsCommitted = true;
             _refreshCount++;
             _generation++;
             _nextReplacement = default;
@@ -175,7 +179,10 @@ public sealed partial class HonuaSceneAssetSession
         }
         finally
         {
-            refresh.Fail(SceneFailures.Scrub(error, refresh.PreviousToken, "Scene access envelope acquisition failed"));
+            var context = refresh.IsCommitted
+                ? "The snapshot callback failed after the scene access was renewed"
+                : "Scene access envelope acquisition failed";
+            refresh.Fail(SceneFailures.Scrub(error, refresh.PreviousToken, context));
         }
     }
 
@@ -260,6 +267,8 @@ public sealed partial class HonuaSceneAssetSession
         public HonuaSceneAssetSessionStatus StatusBefore => statusBefore;
 
         public int Waiting { get; set; }
+
+        public bool IsCommitted { get; set; }
 
         public Task<SceneAccessEnvelopeState> Outcome => _outcome.Task;
 

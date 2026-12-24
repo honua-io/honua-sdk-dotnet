@@ -73,7 +73,7 @@ internal static class HonuaGrpcClientSupport
         {
             throw new OperationCanceledException("The caller canceled the request.", canceled, cancellationToken);
         }
-        catch (Exception failure) when (RequestLimits.IsRequestFailure(failure))
+        catch (Exception failure) when (failure is not HonuaException)
         {
             var reason = wait.IsCancellationRequested ? "It did not finish within the time limit of the client options." : failure.Message;
             throw new HonuaHttpException($"The sign-in for the gRPC call {call.Method} failed: {reason}", HonuaHttpFailure.FromSignIn(failure));

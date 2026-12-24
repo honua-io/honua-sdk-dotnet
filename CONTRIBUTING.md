@@ -70,6 +70,7 @@ documentation lives in [docs/](docs/README.md).
 Before opening a PR, verify:
 
 - [ ] `dotnet build Honua.Sdk.sln --configuration Release /p:TreatWarningsAsErrors=true` is clean — zero warnings, zero errors.
+- [ ] `dotnet format whitespace . --folder --verify-no-changes` reports nothing.
 - [ ] `dotnet test Honua.Sdk.sln --configuration Release --no-build --filter "Category!=BrowserRuntime"` is green; integration tests under `tests/Honua.Sdk.IntegrationTests` / `tests/Honua.Sdk.ProtocolIntegration.Tests` may stay skipped (environment-gated) unless your change touches their fixtures.
 - [ ] Every new public type or member has a one-line `/// <summary>` (missing-doc warnings fail the build under `TreatWarningsAsErrors`), and nothing else in XML docs; internal members have none.
 - [ ] You added unit tests for new behavior. Code-coverage floors (75% line / 60% branch, see `.github/workflows/ci.yml`) are enforced solution-wide against the merged report; new packages should meet or exceed those numbers.

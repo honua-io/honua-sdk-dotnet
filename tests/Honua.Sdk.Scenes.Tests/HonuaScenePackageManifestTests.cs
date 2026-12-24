@@ -286,6 +286,19 @@ public sealed class HonuaScenePackageManifestTests
         Assert.Equal("asset-2", Assert.Single(result.Issues, issue => issue.Code == "duplicate-asset-path").AssetKey);
     }
 
+    [Theory]
+    [InlineData("tiles/a", "tiles/a/b.b3dm")]
+    [InlineData("tiles/a/b/c.b3dm", "Tiles/A")]
+    public void Validate_FileAtThePathOfAFolder_ReturnsInvalid(string first, string second)
+    {
+        var assets = AssetsWithPaths("metadata/scene.json", first, second);
+
+        var result = CreateManifest(assets: assets).Validate(FreshNow);
+
+        Assert.Equal(HonuaScenePackageState.Invalid, result.State);
+        Assert.Equal("asset-2", Assert.Single(result.Issues, issue => issue.Code == "duplicate-asset-path").AssetKey);
+    }
+
     [Fact]
     public void Validate_OrdinaryPaths_AreReady()
     {

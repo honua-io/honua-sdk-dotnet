@@ -91,6 +91,11 @@ public sealed partial class OfflineSyncEngine
         {
             return UploadEvaluation.Fatal(FormatException(ex));
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogPushOperationRetryableException(_logger, ex, edit.PackageId, edit.SourceId, edit.OperationId);
+            return UploadEvaluation.Unexpected(ex);
+        }
     }
 
     private static bool DeletesUnknownFeature(OfflineChangeJournalEntry edit, List<FeatureRecord> knownVersions)
@@ -128,7 +133,8 @@ public sealed partial class OfflineSyncEngine
                 if (changes.Count > 0)
                 {
                     return UploadEvaluation.Conflict($"The server changed {string.Join(", ", changes)} of feature '{current.Id}' since this edit was made.", null)
-                        with { ServerFeature = current };
+                        with
+                    { ServerFeature = current };
                 }
             }
         }

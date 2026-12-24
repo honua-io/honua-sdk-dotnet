@@ -78,6 +78,35 @@ public sealed class ProcessResultHandlingTests : IDisposable
     }
 
     [Fact]
+    public async Task CanceledChain_KeepsItsFinishedSteps()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var submitted = 0;
+        var client = Client(request =>
+        {
+            if (request.Method != HttpMethod.Post)
+            {
+                return JsonResponse(HttpStatusCode.OK, """{"out":{"type":"FeatureCollection","features":[]}}""");
+            }
+
+            if (++submitted == 2)
+            {
+                cancellation.Cancel();
+                cancellation.Token.ThrowIfCancellationRequested();
+            }
+
+            return JsonResponse(HttpStatusCode.Created, """{"jobID":"job-1","status":"successful"}""");
+        });
+
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.Chain(Inline).Buffer(5).Summarize().RunAsync(cancellation.Token));
+
+        var canceled = Assert.IsType<HonuaChainCanceledException>(error);
+        Assert.Equal("job-1", Assert.Single(canceled.CompletedSteps).Job.JobId);
+        Assert.Equal(cancellation.Token, canceled.CancellationToken);
+    }
+
+    [Fact]
     public async Task ClientWithoutRawResults_NamesTheFinishedJob()
     {
         var client = DispatchProxy.Create<IHonuaProcessesClient, ClientWithoutRawResults>();

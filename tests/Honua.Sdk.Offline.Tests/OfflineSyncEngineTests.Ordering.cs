@@ -168,11 +168,10 @@ public sealed partial class OfflineSyncEngineTests
         var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first"), UpdateName("op-b", 43, "second"), UpdateName("op-c", 44, "third")])
         {
             UnreleasableEdit = "op-b",
+            AfterFirstUpload = () => throw new InvalidOperationException("journal defect"),
         };
-        var server = new RecordingFeatureServer();
-        server.FailOnce("op-a", new InvalidOperationException("client defect"));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => PushAsync(server, journal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => PushAsync(new RecordingFeatureServer(), journal));
 
         Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-c"));
     }
@@ -302,6 +301,8 @@ public sealed partial class OfflineSyncEngineTests
 
         public Action? AfterHold { get; set; }
 
+        public Func<Task>? AfterRelease { get; set; }
+
         public string? UnreleasableEdit { get; init; }
 
         public Status StatusOf(string operationId) => _statuses.GetValueOrDefault(operationId);
@@ -352,10 +353,20 @@ public sealed partial class OfflineSyncEngineTests
             }
         }
 
-        public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
-            => operationId == UnreleasableEdit
-                ? throw new IOException($"The journal could not release {operationId}.")
-                : SetStatus(operationId, Status.Pending);
+        public async Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
+        {
+            if (operationId == UnreleasableEdit)
+            {
+                throw new IOException($"The journal could not release {operationId}.");
+            }
+
+            await SetStatus(operationId, Status.Pending);
+            if (AfterRelease is { } callback)
+            {
+                AfterRelease = null;
+                await callback();
+            }
+        }
 
         public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
         {

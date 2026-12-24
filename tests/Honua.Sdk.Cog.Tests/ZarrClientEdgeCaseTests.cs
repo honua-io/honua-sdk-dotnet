@@ -51,7 +51,7 @@ public sealed class ZarrClientEdgeCaseTests
     public async Task GetMetadataAsync_UnnamedDimension_KeepsTheOtherNamesOnTheirAxes()
     {
         using var handler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse(
-            """{"zarr_format":3,"node_type":"array","shape":[4,8,8],"dimension_names":[null,"y","x"]}""")));
+            """{"zarr_format":3,"node_type":"array","shape":[4,8,8],"codecs":["bytes"],"dimension_names":[null,"y","x"]}""")));
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
 
         var metadata = await new HonuaZarrClient(http).GetMetadataAsync();
@@ -106,9 +106,11 @@ public sealed class ZarrClientEdgeCaseTests
     [Theory]
     [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[{"configuration":{}}]}""")]
     [InlineData("""{"zarr_format":3,"node_type":"array","codecs":"gzip"}""")]
-    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[],"storage_transformers":[{"name":"encryption"}]}""")]
-    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[],"chunk_key_encoding":{"name":"fanout"}}""")]
-    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[],"chunk_key_encoding":"fanout"}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[]}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array"}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":["bytes"],"storage_transformers":[{"name":"encryption"}]}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":["bytes"],"chunk_key_encoding":{"name":"fanout"}}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":["bytes"],"chunk_key_encoding":"fanout"}""")]
     public async Task GetMetadataAsync_LayoutTheClientCannotRead_IsRefused(string metadata)
     {
         using var handler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse(metadata)));

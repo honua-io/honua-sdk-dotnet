@@ -73,6 +73,9 @@ public sealed record OfflineEditDelivery
 
     /// <summary>When the engine sent an add that the server may have stored without confirming it; null when there is no such send.</summary>
     public DateTimeOffset? UnconfirmedSinceUtc { get; init; }
+
+    /// <summary>When the engine last sent the edit without getting an answer; the next push sends the other edits first. Null when there is no such send.</summary>
+    public DateTimeOffset? LastUnansweredUtc { get; init; }
 }
 
 /// <summary>A local edit that is not sent any more, with the reason; the journal keeps it until the application retries or discards it.</summary>

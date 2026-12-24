@@ -154,6 +154,18 @@ public sealed class GrpcLostReplyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task KeyedEdit_TokenDelegateThrowsAnyError_IsASignInFailure()
+    {
+        using var client = CreateClient(options =>
+            options.BearerTokenProvider = _ => throw new InvalidOperationException("The token store is locked."));
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ApplyIdempotentEditsAsync(Add, "edit-1"));
+
+        Assert.Equal(("sign_in_failed", false), (failure.MachineCode, failure.WriteMayHaveCommitted));
+        Assert.Equal(0, _store.RowCount);
+    }
+
+    [Fact]
     public async Task KeyedEdit_ServerCannotTellTheOutcomeOfTheKey_MayHaveCommitted()
     {
         _store.AfterCommit.Enqueue(_ => throw new RpcException(new Status(StatusCode.Aborted, "An earlier attempt may have committed.")));

@@ -8,8 +8,8 @@ PARTIAL_ENTRIES: list[dict[str, Any]] = [
     {
         "key": 'format.geoparquet',
         "status": 'partial',
-        "entrypoints": ['Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync'],
-        "note": 'Stream-only raw GeoParquet download via OGC API Features (OgcFeaturesFormat.Parquet); this SDK does not include a GeoParquet decoder or write/import client.',
+        "entrypoints": ['Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync', 'Honua.Sdk.Geometry.Vector.GeoParquetVectorPayloadReader'],
+        "note": 'Raw GeoParquet download via OGC API Features (OgcFeaturesFormat.Parquet) and a decoder for features and metadata (GeoParquetVectorPayloadReader); this SDK does not write or import GeoParquet.',
     },
     {
         "key": 'serve.ogc-api-tiles',

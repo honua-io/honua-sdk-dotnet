@@ -37,15 +37,17 @@ public sealed partial class OfflineSyncEngine
                 mayHaveMore = await PushBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
             }
             while (mayHaveMore);
+
+            await PushPostponedAsync(run, packageId, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
             // The error that ended the push says more than a claim that could not be released afterwards.
-            await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false);
+            await TryReleaseClaimsAsync(packageId, run).ConfigureAwait(false);
             throw;
         }
 
-        var releaseFailure = await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false);
+        var releaseFailure = await TryReleaseClaimsAsync(packageId, run).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         releaseFailure?.Throw();
         var remaining = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
@@ -56,12 +58,41 @@ public sealed partial class OfflineSyncEngine
     private async Task<bool> PushBatchAsync(OfflinePushRun run, string packageId, CancellationToken cancellationToken)
     {
         var claimSize = run.ClaimSize;
-        var claimed = await _changeJournal.GetPendingAsync(packageId, claimSize, cancellationToken).ConfigureAwait(false);
+        var claimed = await ClaimBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
+        await SendInOrderAsync(run, claimed, cancellationToken).ConfigureAwait(false);
+        return run.MayHaveMore(claimed, claimSize);
+    }
+
+    // Edits that got no answer in an earlier push are sent last, the ones tried longest ago first,
+    // so that they cannot use up every push before the other edits are reached.
+    private async Task PushPostponedAsync(OfflinePushRun run, string packageId, CancellationToken cancellationToken)
+    {
+        if (!run.TryStartPostponed())
+        {
+            return;
+        }
+
+        // Claiming the edits again reads the identifiers that the journal has replaced since.
+        (await TryReleaseClaimsAsync(packageId, run).ConfigureAwait(false))?.Throw();
+        var claimed = await ClaimBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
+        await SendInOrderAsync(run, OfflinePushRun.OrderByLastTry(claimed), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<OfflineChangeJournalEntry>> ClaimBatchAsync(
+        OfflinePushRun run, string packageId, CancellationToken cancellationToken)
+    {
+        var claimed = await _changeJournal.GetPendingAsync(packageId, run.ClaimSize, cancellationToken).ConfigureAwait(false);
         run.Claim(claimed);
         // Reading after the claim shows earlier edits that another run has claimed in the meantime.
         var unsent = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
         EnsureClients(unsent.Concat(claimed).Select(run.WithProtocol).ToArray());
         run.StartBatch(unsent);
+        return claimed;
+    }
+
+    private async Task SendInOrderAsync(
+        OfflinePushRun run, IEnumerable<OfflineChangeJournalEntry> claimed, CancellationToken cancellationToken)
+    {
         foreach (var claimedEdit in claimed)
         {
             var edit = run.WithServerIds(run.WithProtocol(claimedEdit));
@@ -70,8 +101,6 @@ public sealed partial class OfflineSyncEngine
                 run.Record(edit, await ProcessPendingOperationAsync(run, edit, cancellationToken).ConfigureAwait(false));
             }
         }
-
-        return run.MayHaveMore(claimed, claimSize);
     }
 
     private void EnsureClients(OfflineChangeJournalEntry[] edits)
@@ -124,7 +153,7 @@ public sealed partial class OfflineSyncEngine
             cancellationToken.ThrowIfCancellationRequested();
             var result = await ApplyPendingOperationAsync(run, operation, cancellationToken).ConfigureAwait(false);
             // The journal has finalized this claim, even if the optional copy fails.
-            run.CloseClaim(operation);
+            run.CloseClaim(operation.OperationId);
             if (result.RecordedConflict is { } conflict && _conflictStore is not null)
             {
                 // The journal holds this conflict even when the run was canceled, so its copy must follow.
@@ -141,7 +170,7 @@ public sealed partial class OfflineSyncEngine
         catch
         {
             // The provider may have committed this edit, so it must not be sent again right away.
-            run.CloseClaim(operation);
+            run.CloseClaim(operation.OperationId);
             throw;
         }
     }
@@ -221,6 +250,12 @@ public sealed partial class OfflineSyncEngine
             var attempted = upload.Outcome == UploadEvaluationOutcome.Unanswered
                 ? operation
                 : operation with { AttemptCount = operation.AttemptCount + 1 };
+            if (upload.SuggestsOutage)
+            {
+                await StoreDeliveryAsync(
+                    operation, (upload.Delivery ?? operation.Delivery) with { LastUnansweredUtc = _options.Clock.GetUtcNow() }).ConfigureAwait(false);
+            }
+
             await MarkRetryAsync(attempted, reason, cancellationToken).ConfigureAwait(false);
             return UploadApplicationResult.RetryableFailure(ToRetryableFailure(operation, reason)) with
             {
@@ -294,7 +329,10 @@ public sealed partial class OfflineSyncEngine
         {
             return IncompleteReceipt(upload, new FeatureEditError
             {
-                Code = EditDelivery.ReadCode(ex), Message = ex.Message, CommitUnknown = true, Unanswered = !EditDelivery.IsAnswered(ex),
+                Code = EditDelivery.ReadCode(ex),
+                Message = ex.Message,
+                CommitUnknown = true,
+                Unanswered = !EditDelivery.IsAnswered(ex),
             });
         }
         catch (HonuaException ex) when (IsConflict(ex) && !MayStillRun(upload, ex))
@@ -324,8 +362,24 @@ public sealed partial class OfflineSyncEngine
         {
             return request.ForceWrite ? UploadEvaluation.Conflict(ex.Message, null) : UploadEvaluation.Fatal(ex.Message);
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return EvaluateUnexpectedFailure(upload, ex);
+        }
 
         return EvaluateEditReceipt(upload, response);
+    }
+
+    private UploadEvaluation EvaluateUnexpectedFailure(EditUpload upload, Exception failure)
+    {
+        if (IsUnkeyedAdd(upload))
+        {
+            return IncompleteReceipt(upload, new FeatureEditError { Message = failure.Message, CommitUnknown = true });
+        }
+
+        var operation = upload.Operation;
+        LogPushOperationRetryableException(_logger, failure, operation.PackageId, operation.SourceId, operation.OperationId);
+        return UploadEvaluation.Unexpected(failure);
     }
 
     private static Task<FeatureEditResponse> ApplyProviderEditsAsync(EditUpload upload, CancellationToken cancellationToken)
@@ -481,14 +535,16 @@ public sealed partial class OfflineSyncEngine
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "A journal can fail in any way, and the remaining claims must still be released.")]
-    private async Task<ExceptionDispatchInfo?> TryReleaseClaimsAsync(string packageId, IEnumerable<string> operationIds)
+    private async Task<ExceptionDispatchInfo?> TryReleaseClaimsAsync(string packageId, OfflinePushRun run)
     {
         ExceptionDispatchInfo? firstFailure = null;
-        foreach (var operationId in operationIds)
+        foreach (var operationId in run.OpenClaims.ToArray())
         {
             try
             {
                 await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
+                // Another run can claim the edit from now on, so this run must not release it again.
+                run.CloseClaim(operationId);
             }
             catch (Exception ex)
             {

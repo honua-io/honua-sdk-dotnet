@@ -139,7 +139,9 @@ internal sealed class XlsFormSheetReader(string sheet, string[] strings, List<Xl
     private void Error(int row, int column, string message)
         => errors.Add(new XlsFormDiagnostic
         {
-            Sheet = sheet, RowNumber = row,
-            Column = _headers.GetValueOrDefault(column) ?? XlsFormXml.Reference(column, 1).TrimEnd('1'), Message = message
+            Sheet = sheet,
+            RowNumber = row,
+            Column = _headers.GetValueOrDefault(column) ?? XlsFormXml.Reference(column, 1).TrimEnd('1'),
+            Message = message
         });
 }

@@ -28,7 +28,7 @@ internal static class ZarrMetadataParser
             : ZarrNodeType.Array;
 
         var (separator, prefix) = ParseV3ChunkKeyEncoding(root);
-        var (codecs, compressor) = ParseV3Codecs(root);
+        var (codecs, compressor) = nodeType == ZarrNodeType.Array ? ParseV3Codecs(root) : ([], null);
 
         return new ZarrArrayMetadata
         {
@@ -143,14 +143,9 @@ internal static class ZarrMetadataParser
 
     private static (string[] Codecs, string? Compressor) ParseV3Codecs(JsonElement root)
     {
-        if (!root.TryGetProperty("codecs", out var codecs))
-        {
-            return ([], null);
-        }
-
-        string[] names = codecs.ValueKind == JsonValueKind.Array
+        string[] names = root.TryGetProperty("codecs", out var codecs) && codecs.ValueKind == JsonValueKind.Array && codecs.GetArrayLength() > 0
             ? [.. codecs.EnumerateArray().Select(static codec => ReadExtensionName(codec, "name"))]
-            : throw new InvalidDataException("Zarr v3 'codecs' must be a JSON array.");
+            : throw new InvalidDataException("A Zarr v3 array must list at least one codec.");
         return (names, names.LastOrDefault(static name => name is not ("bytes" or "transpose" or "crc32c")));
     }
 

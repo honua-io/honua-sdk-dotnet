@@ -326,18 +326,14 @@ public sealed partial class OfflineSyncEngineTests
     [Fact]
     public async Task SyncAsync_UnhandledPushException_LogsAndStoresExceptionDiagnostics()
     {
-        var error = new InvalidOperationException("edit service failed unexpectedly");
-        var editClient = new FakeEditClient
-        {
-            ApplyError = error,
-        };
+        var error = new InvalidOperationException("journal failed unexpectedly");
         var store = new FakeOfflineStore();
         var logger = new FakeLogger<OfflineSyncEngine>();
         var engine = CreateEngine(
             new FakeQueryClient(),
-            editClient,
+            new FakeEditClient(),
             store,
-            new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]),
+            new FakeChangeJournal { ClaimError = error },
             stateStore: store,
             logger: logger);
 
@@ -348,7 +344,7 @@ public sealed partial class OfflineSyncEngineTests
             store.States,
             state => state.SourceId is null && state.Phase == OfflineSyncPhase.Failed);
         Assert.Contains("System.InvalidOperationException", failedState.LastError, StringComparison.Ordinal);
-        Assert.Contains(nameof(FakeEditClient.ApplyEditsAsync), failedState.LastError, StringComparison.Ordinal);
+        Assert.Contains(nameof(FakeChangeJournal.GetPendingAsync), failedState.LastError, StringComparison.Ordinal);
 
         var logEntry = Assert.Single(logger.Entries, entry => entry.EventId.Id == 1006);
         Assert.Equal(LogLevel.Error, logEntry.Level);
@@ -703,6 +699,8 @@ public sealed partial class OfflineSyncEngineTests
             _unsent = pending?.ToList() ?? [];
         }
 
+        public Exception? ClaimError { get; init; }
+
         public List<string> Succeeded { get; } = [];
 
         public List<string> PendingMarks { get; } = [];
@@ -723,7 +721,7 @@ public sealed partial class OfflineSyncEngineTests
             string packageId,
             int maxCount,
             CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
+            => ClaimError is not null ? throw ClaimError : Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
                 _unsent.Where(entry => entry.PackageId == packageId && !IsInConflict(entry.OperationId)).Take(maxCount).ToArray());
 
         public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(

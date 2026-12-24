@@ -67,23 +67,23 @@ internal static class VectorPayloadSelection
     private static string? CrsOf(VectorPayloadFeatureSet rows)
         => rows.Crs ?? (rows.Format == VectorPayloadFormat.GeoJson ? CrsName.Crs84Uri : null);
 
-    // The extent of a set across the antimeridian continues past 180 degrees, but its positions do not.
+    // The extent of a set across the antimeridian continues past the end of the world, but its positions do not.
     private static IEnumerable<Envelope> Turns(Envelope bounds, string? crs)
     {
         yield return bounds;
-        if (!HonuaSpatialReference.TryParse(crs, out var reference) || !reference.IsGeographic)
+        if (!HonuaSpatialReference.TryParse(crs, out var reference) || WorldEdge.Of(reference) is not { } edge)
         {
             yield break;
         }
 
-        if (bounds.MaxX > 180)
+        if (bounds.MaxX > edge)
         {
-            yield return new Envelope(bounds.MinX - 360, bounds.MaxX - 360, bounds.MinY, bounds.MaxY);
+            yield return new Envelope(bounds.MinX - (2 * edge), bounds.MaxX - (2 * edge), bounds.MinY, bounds.MaxY);
         }
 
-        if (bounds.MinX < -180)
+        if (bounds.MinX < -edge)
         {
-            yield return new Envelope(bounds.MinX + 360, bounds.MaxX + 360, bounds.MinY, bounds.MaxY);
+            yield return new Envelope(bounds.MinX + (2 * edge), bounds.MaxX + (2 * edge), bounds.MinY, bounds.MaxY);
         }
     }
 
