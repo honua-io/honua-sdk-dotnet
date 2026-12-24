@@ -88,7 +88,7 @@ public sealed partial class HonuaSceneClient
             (resolvedOptions.TimeProvider ?? TimeProvider.System).GetUtcNow(),
             resolvedOptions);
 
-        return new HonuaSceneAssetSession(binding, AcquireAccessEnvelopeAsync);
+        return new HonuaSceneAssetSession(binding, AcquireAccessEnvelopeAsync, RequestTimeouts.Of(_options));
     }
 
     /// <summary>Creates an opaque, non-serializable asset session bound to a protected endpoint from a resolution.</summary>

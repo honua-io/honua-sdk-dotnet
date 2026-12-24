@@ -85,11 +85,7 @@ public sealed partial class HonuaProcessesClient
 
             jobId = submitted.JobId;
             var terminal = await WaitForTerminalCoreAsync(jobId, submitted, interval, deadline.Token).ConfigureAwait(false);
-            using var resultsRequest = new HttpRequestMessage(
-                HttpMethod.Get,
-                new Uri($"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}/results", UriKind.Relative));
-            using var resultsResponse = await _rest.OpenAsync(resultsRequest, deadline.Token).ConfigureAwait(false);
-            return await ReadExecutionResultAsync(resultsResponse, request.Response, terminal, deadline.Token).ConfigureAwait(false);
+            return await ReadJobResultsAsync(request.Response, terminal, deadline.Token).ConfigureAwait(false);
         }
         catch (HonuaProcessesException ex)
         {
@@ -130,7 +126,7 @@ public sealed partial class HonuaProcessesClient
     private async Task<HonuaProcessJobStatus> WaitForTerminalCoreAsync(string jobId,
         HonuaProcessJobStatus? initial, TimeSpan interval, CancellationToken cancellationToken)
     {
-        var status = initial ?? await GetJobAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var status = initial ?? await ReadJobAsync(jobId, cancellationToken).ConfigureAwait(false);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -154,8 +150,16 @@ public sealed partial class HonuaProcessesClient
             }
 
             await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
-            status = await GetJobAsync(jobId, cancellationToken).ConfigureAwait(false);
+            status = await ReadJobAsync(jobId, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async Task<HonuaProcessExecutionResponse> ReadJobResultsAsync(
+        string mode, HonuaProcessJobStatus job, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{JobPath(job.JobId)}/results", UriKind.Relative));
+        using var response = await _rest.OpenAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadExecutionResultAsync(response, mode, job, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<HonuaProcessExecutionResponse> ReadExecutionResultAsync(HttpResponseMessage response,
