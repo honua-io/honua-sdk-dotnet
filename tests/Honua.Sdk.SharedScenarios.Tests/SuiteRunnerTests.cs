@@ -100,6 +100,14 @@ public sealed class SuiteRunnerTests
     }
 
     [Fact]
+    public void ReaderLoad_FailsOnlyWhenACauseIsAMissingPart()
+    {
+        Assert.True(ReaderLoad.Failed(new InvalidOperationException("read", new DllNotFoundException("native"))));
+        Assert.False(ReaderLoad.Failed(new InvalidOperationException("read", new FormatException("file"))));
+        Assert.False(ReaderLoad.Failed(error: null));
+    }
+
+    [Fact]
     public async Task ConnectionMeter_CountsAConnectionWhileItsRequestRuns()
     {
         using var listener = new TcpListener(IPAddress.Loopback, port: 0);

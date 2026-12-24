@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Honua.Sdk.Grpc;
+using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.SharedScenarios.Tests.Live;
 using Honua.Sdk.SharedScenarios.Tests.Offline;
 using Honua.Sdk.SharedScenarios.Tests.Reading;
@@ -24,10 +26,12 @@ internal static class ReadScenarios
         => run.StepAsync("read", async () =>
         {
             var pageSize = run.Case.Parameters["pageSize"].GetInt32();
-            var ids = run.Case.Text("path") == "offline-download"
-                ? await DownloadIdsAsync(run, pageSize, cancellationToken).ConfigureAwait(false)
-                : (await Rows.CollectAsync(run.Reader.StreamAsync(
-                    ConformanceLayers.Points50K, new PagedQuery(pageSize), cancellationToken)).ConfigureAwait(false)).Ids;
+            var ids = await ((run.Case.Text("path"), run.Case.Transport) switch
+            {
+                ("offline-download", "grpc") => DownloadReplicaIdsAsync(run, pageSize, cancellationToken),
+                ("offline-download", _) => DownloadIdsAsync(run, pageSize, cancellationToken),
+                _ => ReadPagesAsync(run, pageSize, cancellationToken)
+            }).ConfigureAwait(false);
             run.Observations["rowCount"] = ids.Count;
             run.Observations["idsSha256"] = IdHash.OfNumbers(ids);
         });
@@ -86,6 +90,28 @@ internal static class ReadScenarios
             }
         });
 
+    public static Task ReadPastCappedReplyAsync(ScenarioRun run, CancellationToken cancellationToken)
+        => run.StepAsync("read", async () =>
+        {
+            await run.Traffic.ArmAsync(
+                new { kind = "cap", rows = 1000, times = "until-cleared", match = new { path = "/query$" } },
+                cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<long> ids = [];
+            var error = await Record
+                .ExceptionAsync(async () => ids = await ReadIdsAsync(run, cancellationToken).ConfigureAwait(false))
+                .ConfigureAwait(false);
+            run.Observations["faultWasArmed"] = await run.Traffic.IsArmedAsync("cap", cancellationToken).ConfigureAwait(false);
+            run.Observations["cappedReplyCount"] = await run.Traffic.CountFaultsAsync("cap", cancellationToken).ConfigureAwait(false);
+            run.Observations["typedError"] = error is HonuaException;
+            run.Observations["rowCount"] = ids.Count;
+            run.Observations["distinctIdCount"] = ids.Distinct().Count();
+            run.Observations["idsSha256"] = IdHash.OfNumbers(ids);
+            if (error is not (null or HonuaException))
+            {
+                throw error;
+            }
+        });
+
     private static async Task<IReadOnlyList<long>> ReadIdsAsync(ScenarioRun run, CancellationToken cancellationToken)
     {
         const int layer = ConformanceLayers.Points50K;
@@ -100,6 +126,29 @@ internal static class ReadScenarios
                 var result = await run.Reader.CollectAsync(layer, new SourceQuery(), cancellationToken).ConfigureAwait(false);
                 return Rows.Of(result).Ids;
         }
+    }
+
+    private static async Task<IReadOnlyList<long>> ReadPagesAsync(
+        ScenarioRun run, int pageSize, CancellationToken cancellationToken)
+    {
+        var pages = run.Reader.StreamAsync(ConformanceLayers.Points50K, new PagedQuery(pageSize), cancellationToken);
+        return (await Rows.CollectAsync(pages).ConfigureAwait(false)).Ids;
+    }
+
+    /// <summary>Downloads the snapshot of the layer that a gRPC client keeps and brings up to date later.</summary>
+    private static async Task<IReadOnlyList<long>> DownloadReplicaIdsAsync(
+        ScenarioRun run, int pageSize, CancellationToken cancellationToken)
+    {
+        var request = new DownloadReplicaPageRequest
+        {
+            ServiceId = ConformanceLayers.Service,
+            LayerId = ConformanceLayers.Replica,
+            PageSize = pageSize
+        };
+        return await run.Clients.Grpc.DownloadReplicaPagesAsync(request, cancellationToken)
+            .SelectMany(page => page.Upserts)
+            .Select(feature => feature.Id)
+            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<IReadOnlyList<long>> DownloadIdsAsync(
