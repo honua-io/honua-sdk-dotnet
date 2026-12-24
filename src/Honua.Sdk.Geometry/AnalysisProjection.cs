@@ -44,6 +44,9 @@ internal static class AnalysisProjection
             $"Geometry SRIDs differ ({first.SRID} and {second.SRID}); supply an analysis spatial reference.");
     }
 
+    public static bool IsMeasuredInDegrees(NtsGeometry geometry, PlanarGeometryAnalysisOptions? options)
+        => (options?.AnalysisSpatialReference ?? ResolveSource(geometry, options))?.IsGeographic == true;
+
     public static void EnsurePlanarMeasurementAllowed(NtsGeometry geometry, PlanarGeometryAnalysisOptions? options)
     {
         if (options?.AllowGeographicMeasurements == true)

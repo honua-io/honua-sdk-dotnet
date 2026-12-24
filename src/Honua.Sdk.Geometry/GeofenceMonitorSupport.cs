@@ -46,6 +46,8 @@ internal static class GeofenceMonitorSupport
         {
             ZoneId = zone.ZoneId,
             ActiveGeometry = activeGeometry,
+            MeasuresDistances = zone.BufferDistance > 0 || hysteresis > 0,
+            IsInDegrees = AnalysisProjection.IsMeasuredInDegrees(activeGeometry, options.AnalysisOptions),
             PreparedActiveGeometry = PreparedGeometryFactory.Prepare(activeGeometry),
             PreparedExitGeometry = preparedExit,
             DwellDuration = dwell,
@@ -140,6 +142,7 @@ internal static class GeofenceMonitorSupport
             Timestamp = check.AsOf,
             Location = check.State.LastLocation,
             Distance = 0,
+            IsDistanceInDegrees = zone.IsInDegrees,
             DwellDuration = elapsed,
             Metadata = zone.Metadata,
         };
@@ -156,6 +159,7 @@ internal static class GeofenceMonitorSupport
         Timestamp = sample.Timestamp,
         Location = sample.OriginalLocation,
         Distance = transition.Distance,
+        IsDistanceInDegrees = zone.IsInDegrees || sample.IsInDegrees,
         DwellDuration = transition.DwellDuration,
         Metadata = zone.Metadata,
     };
@@ -353,6 +357,8 @@ internal sealed class PreparedGeofenceZone
 {
     public required string ZoneId { get; init; }
     public required NtsGeometry ActiveGeometry { get; init; }
+    public required bool MeasuresDistances { get; init; }
+    public required bool IsInDegrees { get; init; }
     public required IPreparedGeometry PreparedActiveGeometry { get; init; }
     public IPreparedGeometry? PreparedExitGeometry { get; init; }
     public TimeSpan? DwellDuration { get; init; }
@@ -371,6 +377,7 @@ internal sealed class MutableTrackState
 internal sealed class EvaluatedGeofenceSample
 {
     public required Point ProjectedPoint { get; init; }
+    public required bool IsInDegrees { get; init; }
     public required Point OriginalLocation { get; init; }
     public required DateTimeOffset Timestamp { get; init; }
     public string? TrackId { get; init; }
