@@ -202,8 +202,7 @@ public sealed partial class HonuaFeatureServerClient
         var objectIds = response.ObjectIds;
         if (projectIds && response.Features is { Count: > 0 })
         {
-            objectIds = ReadPageObjectIds(response, query) ?? throw new InvalidOperationException(
-                "The feature page did not include a numeric object ID for every row.");
+            objectIds = ReadNumericObjectIds(ReadPageObjectIds(response, query));
         }
 
         return new FeatureQueryResult
@@ -220,6 +219,16 @@ public sealed partial class HonuaFeatureServerClient
             HasMoreResults = response.ExceededTransferLimit,
             ObjectIdFieldName = response.ObjectIdFieldName,
         };
+    }
+
+    private static long[] ReadNumericObjectIds(List<string>? objectIds)
+    {
+        const string notNumeric = "The feature page did not include a numeric object ID for every row.";
+        return objectIds is null
+            ? throw new InvalidOperationException(notNumeric)
+            : [.. objectIds.Select(static text => long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var objectId)
+                ? objectId
+                : throw new InvalidOperationException(notNumeric))];
     }
 
     private static FeatureRecord ToFeatureRecord(FeatureServerFeature feature, string? objectIdFieldName)
