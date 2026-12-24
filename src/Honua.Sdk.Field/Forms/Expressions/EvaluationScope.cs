@@ -53,12 +53,13 @@ internal sealed class EvaluationScope
         }
     }
 
+    // XLSForm rules test for an answer with ${field} != '', so no answer and an empty text are the same.
     public bool AreEqual(object? left, object? right)
     {
         var (canonicalLeft, canonicalRight) = (FieldValue.Canonical(left), FieldValue.Canonical(right));
         if (canonicalLeft is null || canonicalRight is null)
         {
-            return canonicalLeft is null && canonicalRight is null;
+            return FieldValue.IsMissing(canonicalLeft) && FieldValue.IsMissing(canonicalRight);
         }
 
         if (canonicalLeft is bool || canonicalRight is bool)

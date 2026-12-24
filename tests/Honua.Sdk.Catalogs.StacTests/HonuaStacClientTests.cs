@@ -546,7 +546,7 @@ public sealed class HonuaStacClientTests
 
             var links = methods.Count == 3
                 ? "[]"
-                : $$$"""[{"href":"https://honua.example.test/stac/search","rel":"next","method":"POST","body":{"token":{{{methods.Count + 1}}}}}]""";
+                : $$$"""[{"href":"https://honua.example.test/stac/search","rel":"next","method":"POST","merge":true,"body":{"token":{{{methods.Count + 1}}}}}]""";
             var features = methods.Count == 2 ? "[]" : $$"""[{"type":"Feature","id":"scene-{{methods.Count}}"}]""";
             return TestHelpers.CreateRawJsonResponse($$"""
                 {"type":"FeatureCollection","features":{{features}},
@@ -610,9 +610,6 @@ public sealed class HonuaStacClientTests
     [Fact]
     public async Task PostSearchPagesAsync_PostNextLink_RePostsWithMergedBody()
     {
-        // STAC API POST pagination: the next link advertises method:POST with a body carrying
-        // the continuation token. The pager must re-POST (not GET) and merge the link body onto
-        // the original search request body (token overrides/adds, original collections retained).
         var calls = 0;
         var methods = new List<HttpMethod>();
         var requestBodies = new List<string>();
@@ -634,6 +631,7 @@ public sealed class HonuaStacClientTests
                               "href": "https://honua.example.test/stac/search",
                               "rel": "next",
                               "method": "POST",
+                              "merge": true,
                               "body": { "token": "page-2-token" }
                           }
                       ]

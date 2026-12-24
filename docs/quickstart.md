@@ -132,7 +132,7 @@ Console.WriteLine($"Read {ids.ObjectIds.Count} IDs.");
 `QueryAllAsync` applies `Offset` once and `Limit` across pages. A zero limit
 returns immediately. For gRPC and GeoServices, read `ObjectIds` for IDs-only
 queries, `NumberMatched` for counts and `Extent` for bounds. `NumberReturned`
-counts feature rows. For OGC API Features, `IncludeGeometry = false` removes
+counts feature rows. For OGC API Features and WFS, `IncludeGeometry = false` removes
 geometry from projected records even if the server includes it in the response.
 
 ## Full quickstart (seven steps)

@@ -108,7 +108,7 @@ public interface IHonuaFeatureServerClient
         return await HonuaFeatureServerClient.OpenValidatedStreamAsync(response, query.Format, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Retrieves every matching feature once by object-ID batches instead of <c>resultOffset</c> paging; keep <c>batchSize</c> at or below the source's <c>maxRecordCount</c>.</summary>
+    /// <summary>Retrieves every matching feature once by object-ID batches instead of <c>resultOffset</c> paging. A batch above the source's row limit is read again in smaller batches.</summary>
     async IAsyncEnumerable<FeatureServerQueryResponse> QueryAllFeaturesByObjectIdBatchesAsync(
         string serviceId,
         int layerId,
@@ -121,7 +121,8 @@ public interface IHonuaFeatureServerClient
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(batchSize, 0);
 
         var objectIds = await QueryIdsAsync(serviceId, layerId, query, cancellationToken).ConfigureAwait(false);
-        for (var offset = 0; offset < objectIds.Count; offset += batchSize)
+        var offset = 0;
+        while (offset < objectIds.Count)
         {
             var batch = objectIds.Skip(offset).Take(batchSize).ToArray();
             var batchQuery = query with
@@ -133,7 +134,17 @@ public interface IHonuaFeatureServerClient
                 ReturnCountOnly = null,
                 ReturnExtentOnly = null
             };
-            yield return await QueryAsync(serviceId, layerId, batchQuery, cancellationToken).ConfigureAwait(false);
+            var page = await QueryAsync(serviceId, layerId, batchQuery, cancellationToken).ConfigureAwait(false);
+            var rowCount = page.Features?.Count ?? 0;
+            if (page.ExceededTransferLimit && rowCount < batch.Length)
+            {
+                batchSize = rowCount > 0 ? rowCount : throw GeoServicesHttp.Json.Invalid(
+                    $"The source returned none of the {batch.Length} features that were requested by object ID and reports that more exist.");
+                continue;
+            }
+
+            offset += batch.Length;
+            yield return page;
         }
     }
 }

@@ -18,6 +18,8 @@ internal sealed class FeatureStreamSubscriptionRouter
         return buffer;
     }
 
+    public bool Contains(string subscriptionId) => _subscriptions.ContainsKey(subscriptionId);
+
     public void Unregister(string subscriptionId)
     {
         if (_subscriptions.TryRemove(subscriptionId, out var buffer))
@@ -40,7 +42,7 @@ internal sealed class FeatureStreamSubscriptionRouter
             return;
         }
 
-        if (string.Equals(item.SubscriptionId, FeatureStreamWireTranslator.DefaultSubscriptionId, StringComparison.Ordinal))
+        if (IsAboutTheConnection(item))
         {
             foreach (var (_, buffer) in _subscriptions)
             {
@@ -48,6 +50,16 @@ internal sealed class FeatureStreamSubscriptionRouter
             }
         }
     }
+
+    public bool Delivers(FeatureStreamEvent item) => Contains(item.SubscriptionId) || IsAboutTheConnection(item);
+
+    // The server gives an administrator connection its own "default" subscription to every layer, which no caller asked for.
+    private static bool IsAboutTheConnection(FeatureStreamEvent item)
+        => item is
+        {
+            SubscriptionId: FeatureStreamWireTranslator.DefaultSubscriptionId,
+            Kind: FeatureStreamEventKind.Heartbeat or FeatureStreamEventKind.Error,
+        };
 
     public void CompleteAll(Exception? error)
     {

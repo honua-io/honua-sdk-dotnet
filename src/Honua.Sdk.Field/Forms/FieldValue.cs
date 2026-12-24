@@ -63,9 +63,9 @@ internal static class FieldValue
         {
             case FieldNumber parsed:
                 number = parsed.Value;
-                return true;
+                return double.IsFinite(number);
             case string text:
-                return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out number);
+                return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && double.IsFinite(number);
             default:
                 number = default;
                 return false;

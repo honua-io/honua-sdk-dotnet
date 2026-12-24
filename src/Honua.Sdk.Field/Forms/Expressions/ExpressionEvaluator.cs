@@ -67,6 +67,24 @@ public static class ExpressionEvaluator
     public static bool EvaluateBoolean(string? expression, IReadOnlyDictionary<string, object?>? context)
         => EvaluationScope.ToBoolean(Evaluate(expression, context));
 
+    internal static IReadOnlyList<string> ReadNames(string expression)
+    {
+        try
+        {
+            var tokens = Tokenizer.Tokenize(expression).ToList();
+            return tokens
+                .Where((token, index) => token.Type is TokenType.FieldRef || (token.Type is TokenType.Identifier && !IsCall(tokens, index)))
+                .Select(token => token.Literal as string ?? token.Text).ToList();
+        }
+        catch (ExpressionEvaluationException)
+        {
+            return [];
+        }
+    }
+
+    private static bool IsCall(List<Token> tokens, int index)
+        => index + 1 < tokens.Count && tokens[index + 1].Type is TokenType.LeftParen;
+
     private static readonly IReadOnlyDictionary<string, object?> EmptyContext =
         new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
 }

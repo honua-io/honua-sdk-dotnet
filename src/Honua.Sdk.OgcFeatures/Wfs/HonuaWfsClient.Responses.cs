@@ -4,7 +4,10 @@
 using Honua.Sdk.Internal.Ogc;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
+using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.OgcFeatures.Wfs.Formats;
 
 namespace Honua.Sdk.OgcFeatures.Wfs;
 
@@ -97,10 +100,43 @@ public sealed partial class HonuaWfsClient
         return new MemoryStream(fullBuffer.ToArray(), writable: false);
     }
 
-    private async Task<MemoryStream> BufferPageAsync(HttpResponseMessage response, Stream page, CancellationToken cancellationToken) =>
-        await BoundedHttpContentReader
+    private async Task<MemoryStream> BufferPageAsync(HttpResponseMessage response, Stream page, CancellationToken cancellationToken)
+    {
+        var buffer = await BoundedHttpContentReader
             .TryCopyToMemoryAsync(page, _maxResponseBytes, cancellationToken).ConfigureAwait(false)
-        ?? throw BoundedHttpContentReader.TooLarge(response, response.Content.Headers.ContentLength, _maxResponseBytes);
+            ?? throw BoundedHttpContentReader.TooLarge(response, response.Content.Headers.ContentLength, _maxResponseBytes);
+        ThrowIfErrorDocument(response, buffer);
+        return buffer;
+    }
+
+    private static void ThrowIfErrorDocument(HttpResponseMessage response, MemoryStream page)
+    {
+        if (page.Length > ErrorDocument.MaxLength)
+        {
+            return;
+        }
+
+        var body = DecodeText(page.GetBuffer().AsSpan(0, (int)page.Length), response.Content.Headers.ContentType?.CharSet);
+        if (ErrorDocument.Find(response, body) is { } error)
+        {
+            throw new HonuaOwsException(
+                HttpProblemResponse.Explain(response, body, "WFS request failed"), HonuaHttpFailure.FromResponse(response, body, error.Status));
+        }
+    }
+
+    private static async Task<TResult> ReadPageAsync<TResult>(
+        IWfsOutputFormatHandler<TResult> handler, MemoryStream page, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await handler.ReadAsync(page, cancellationToken).ConfigureAwait(false);
+        }
+        catch (JsonException ex)
+        {
+            var body = DecodeText(page.GetBuffer().AsSpan(0, (int)Math.Min(page.Length, ErrorDocument.MaxLength)), charSet: null);
+            throw OwsFailures.Reader.Invalid($"The WFS features response is not readable: {ex.Message}", body, ex);
+        }
+    }
 
     private static bool LooksLikeExceptionReport(ReadOnlySpan<byte> prefix)
     {

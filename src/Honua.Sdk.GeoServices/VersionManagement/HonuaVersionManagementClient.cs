@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Honua.Sdk.Abstractions.Http;
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -185,7 +186,7 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
         string versionGuid,
         CancellationToken cancellationToken = default)
     {
-        var response = await StartReadingAsync(serviceId, versionGuid, cancellationToken).ConfigureAwait(false);
+        var response = EnsureStarted(await StartReadingAsync(serviceId, versionGuid, cancellationToken).ConfigureAwait(false));
         return new VersionReadSession(new VersionSessionContext(this, serviceId, versionGuid, response.Moment));
     }
 
@@ -195,7 +196,7 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
         string versionGuid,
         CancellationToken cancellationToken = default)
     {
-        var response = await StartEditingAsync(serviceId, versionGuid, cancellationToken).ConfigureAwait(false);
+        var response = EnsureStarted(await StartEditingAsync(serviceId, versionGuid, cancellationToken).ConfigureAwait(false));
         return new VersionEditSession(new VersionSessionContext(this, serviceId, versionGuid, response.Moment));
     }
 
@@ -208,13 +209,38 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
             [("f", "json")],
             cancellationToken);
 
+    private static VersionMomentResponse EnsureStarted(VersionMomentResponse response)
+        => response.Success ? response : throw GeoServicesHttp.WriteJson.Invalid("The server did not start the version session.");
+
+    private static void EnsureSuccess(HttpResponseMessage response, string body)
+    {
+        if (!response.IsSuccessStatusCode || !DescribesAJob(body))
+        {
+            GeoServicesHttp.EnsureSuccess(response, body);
+        }
+    }
+
+    // The "error" of a job is the text that explains why the job failed, not a failure of the request.
+    private static bool DescribesAJob(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("jobId", out _);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     private async Task<T> GetJsonAsync<T>(JsonRequest<T> spec, CancellationToken cancellationToken)
     {
         var uri = GeoServicesHttp.CreateRequestUri(spec.Path);
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
-        GeoServicesHttp.EnsureSuccess(response, body);
+        EnsureSuccess(response, body);
         return GeoServicesHttp.Json.Read(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
     }
 
@@ -224,14 +250,14 @@ public sealed partial class HonuaVersionManagementClient : IHonuaVersionManageme
         CancellationToken cancellationToken)
     {
         var pairs = parameters
-            .Where(static p => !string.IsNullOrWhiteSpace(p.Value))
+            .Where(static p => p.Value is not null)
             .Select(static p => new KeyValuePair<string, string>(p.Key, p.Value!));
         var uri = GeoServicesHttp.CreateRequestUri(spec.Path);
         using var content = new FormUrlEncodedContent(pairs);
         using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = content };
         using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken).ConfigureAwait(false);
-        GeoServicesHttp.EnsureSuccess(response, body);
+        EnsureSuccess(response, body);
         return GeoServicesHttp.WriteJson.Read(body, spec.TypeInfo, $"VersionManagementServer {spec.Label}");
     }
 

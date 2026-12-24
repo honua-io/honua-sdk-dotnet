@@ -158,7 +158,7 @@ public sealed partial class HonuaGrpcClient
             return new(page, page.Attachments.Count, PageToken.Following(page.NextPageToken))
             {
                 MayBeEmpty = true,
-                CreateIncompleteFailure = HonuaGrpcFailures.IncompletePages,
+                CreateIncompleteFailure = HonuaGrpcFailures.IncompleteResponse,
             };
         }
     }

@@ -24,7 +24,7 @@ public sealed class HonuaFeatureStreamClientOptions : Honua.Sdk.Abstractions.Hon
     /// <summary>Whether active subscriptions automatically reconnect and resume from the last cursor after transport drops.</summary>
     public bool AutoReconnect { get; set; } = true;
 
-    /// <summary>Maximum consecutive reconnect attempts before surfacing a stream error.</summary>
+    /// <summary>Maximum consecutive reconnect attempts that deliver no change and no heartbeat before surfacing a stream error.</summary>
     public int MaxReconnectAttempts { get; set; } = 5;
 
     /// <summary>Initial delay before the first automatic reconnect attempt.</summary>

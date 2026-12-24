@@ -212,4 +212,22 @@ public class GrpcCoordinateSequenceTests
                 CoordinateTransform = new Proto.CoordinateTransform { ScaleX = 0, ScaleY = 1 },
             }));
     }
+
+    [Theory]
+    [InlineData(HonuaGrpcCoordinateEncoding.PackedOrdinates)]
+    [InlineData(HonuaGrpcCoordinateEncoding.QuantizedDelta)]
+    public void CompactEncoding_KeepsAVertexWithoutHeightOrMeasure(HonuaGrpcCoordinateEncoding encoding)
+    {
+        var line = Factory.CreateLineString([new CoordinateZM(1, 2, 7, 100), new CoordinateZM(2, 3, 8, double.NaN), new CoordinateZM(3, 4, double.NaN, 200)]);
+        var options = new HonuaGrpcGeometryWriteOptions
+        {
+            CoordinateEncoding = encoding,
+            CoordinateTransform = new Proto.CoordinateTransform { ScaleX = 1, ScaleY = 1, ScaleZ = 1, ScaleM = 1 },
+        };
+
+        var decoded = GrpcGeometryConverter.ReadGeometry(GrpcGeometryConverter.WriteGeometry(line, options)).Coordinates;
+
+        Assert.Equal([100, double.NaN, 200], decoded.Select(coordinate => coordinate.M));
+        Assert.Equal([7, 8, double.NaN], decoded.Select(coordinate => coordinate.Z));
+    }
 }

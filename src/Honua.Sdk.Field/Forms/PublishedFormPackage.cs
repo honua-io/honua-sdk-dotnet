@@ -243,7 +243,7 @@ public sealed class PublishedFormPackage
             Type = type,
             Required = required,
             Choices = choices,
-            VisibilityRule = MapVisibility(field.Property("visibility")),
+            VisibilityRule = MapVisibility(field.Property("visibility"), fieldId),
             RelevanceExpression = CompileExpression(field, "relevanceExpression", fieldId),
             CalculatedExpression = calculatedExpression,
             Validation = new FieldValidationRule
@@ -355,26 +355,35 @@ public sealed class PublishedFormPackage
             : FormFieldType.File;
     }
 
-    private static FieldVisibilityRule? MapVisibility(JsonElement rule)
+    private static FieldVisibilityRule? MapVisibility(JsonElement rule, string fieldId)
     {
-        ComparisonOperator? op = (rule.Text("operator") ?? string.Empty).ToUpperInvariant() switch
+        if (rule.ValueKind != JsonValueKind.Object)
         {
-            "EQUALS" => ComparisonOperator.Equals,
-            "NOTEQUALS" => ComparisonOperator.NotEquals,
-            "GT" => ComparisonOperator.GreaterThan,
-            "LT" => ComparisonOperator.LessThan,
-            _ => null,
-        };
+            return null;
+        }
 
-        return op is { } supported && rule.Text("dependsOnFieldId") is { } fieldId
-            ? new FieldVisibilityRule
-            {
-                DependsOnFieldId = fieldId,
-                Operator = supported,
-                MatchValue = ToValue(rule.Property("value")),
-            }
-            : null;
+        return new FieldVisibilityRule
+        {
+            DependsOnFieldId = rule.RequiredText("dependsOnFieldId"),
+            Operator = MapOperator(rule.Text("operator"), fieldId),
+            MatchValue = ToValue(rule.Property("value")),
+        };
     }
+
+    private static ComparisonOperator MapOperator(string? name, string fieldId) => name?.ToUpperInvariant() switch
+    {
+        "EQUALS" => ComparisonOperator.Equals,
+        "NOTEQUALS" => ComparisonOperator.NotEquals,
+        "GT" => ComparisonOperator.GreaterThan,
+        "GTE" => ComparisonOperator.GreaterThanOrEqual,
+        "LT" => ComparisonOperator.LessThan,
+        "LTE" => ComparisonOperator.LessThanOrEqual,
+        "CONTAINS" => ComparisonOperator.Contains,
+        "ISEMPTY" => ComparisonOperator.IsEmpty,
+        "ISNOTEMPTY" => ComparisonOperator.IsNotEmpty,
+        "IN" => ComparisonOperator.In,
+        _ => throw new FormPackageException($"The visibility rule of field '{fieldId}' uses the operator '{name}', which this SDK version does not support."),
+    };
 
     private static object? ToValue(JsonElement value) => value.ValueKind switch
     {

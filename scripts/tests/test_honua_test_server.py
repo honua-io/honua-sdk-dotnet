@@ -179,6 +179,8 @@ class StartTests(unittest.TestCase):
         configuration = MODULE.server_configuration(MODULE.Endpoints(1, 2), "Enabled", {"Routing__Provider": "local"})
         self.assertEqual("Enabled", configuration["Licensing__Mode"])
         self.assertEqual("false", configuration["Geocoding__Providers__Nominatim__Enabled"])
+        self.assertEqual("true", configuration["Capabilities__Experimental__realtime.feature-streams__Enabled"])
+        self.assertEqual("true", configuration["Capabilities__Experimental__versioning.branch__Enabled"])
         self.assertEqual("local", configuration["Routing__Provider"])
 
 

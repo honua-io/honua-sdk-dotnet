@@ -70,6 +70,13 @@ if (result.IsValid)
 }
 ```
 
+## Unanswered fields and visibility
+
+A missing field, null and empty text are the same: no answer. In an expression each of them equals `''`, and a
+visibility rule treats each of them as empty. Visibility rules of a published form package can use `equals`,
+`notEquals`, `gt`, `gte`, `lt`, `lte`, `in`, `isEmpty`, `isNotEmpty` and `contains`. A package with another operator
+throws `FormPackageException`. A calculated field is applied after the calculated fields that it reads.
+
 ## Local project packages
 
 `Honua.Sdk.Field.Projects.FieldProjectPackage` is the portable no-cloud

@@ -157,7 +157,7 @@ public sealed record FeatureStreamReconnectRequest
     /// <summary>Last accepted monotonic sequence number.</summary>
     public long? LastSequenceNumber { get; init; }
 
-    /// <summary>Subscriptions that should be active after reconnect.</summary>
+    /// <summary>Subscriptions that should be active after reconnect. Only these start after the resume token or sequence number.</summary>
     public IReadOnlyList<FeatureStreamSubscribeRequest> Subscriptions { get; init; } = [];
 
     /// <summary>Requested bounded-buffer behavior after reconnect.</summary>
@@ -307,10 +307,13 @@ public sealed record FeatureStreamEvent
     /// <summary>Event timestamp from the provider or adapter.</summary>
     public required DateTimeOffset Timestamp { get; init; }
 
-    /// <summary>Monotonic provider sequence number, when available.</summary>
+    /// <summary>Provider event identifier for logs and tracing; a subscription cannot start from it.</summary>
+    public string? EventId { get; init; }
+
+    /// <summary>Sequence number that rises across reconnects, when the event is a stored change a subscription can start after.</summary>
     public long? SequenceNumber { get; init; }
 
-    /// <summary>Opaque provider sequence token, when available.</summary>
+    /// <summary>Opaque provider token of the event that a subscription can start after, when available.</summary>
     public string? SequenceToken { get; init; }
 
     /// <summary>Provider resume token for reconnect workflows.</summary>

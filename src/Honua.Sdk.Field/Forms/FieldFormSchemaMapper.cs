@@ -70,18 +70,20 @@ public static class FieldFormSchemaMapper
     private static FormField MapField(SourceField sourceField)
     {
         var choices = ReadChoices(sourceField.Domain);
+        var type = choices.Count > 0 ? FormFieldType.SingleChoice : MapFieldType(sourceField.Type);
 
         return new FormField
         {
             FieldId = sourceField.Name,
             SourceFieldName = sourceField.Name,
             Label = sourceField.Alias ?? sourceField.Name,
-            Type = choices.Count > 0 ? FormFieldType.SingleChoice : MapFieldType(sourceField.Type),
+            Type = type,
             Required = sourceField.Required == true || sourceField.Nullable == false,
             Choices = choices,
             Validation = new FieldValidationRule
             {
-                MaxLength = sourceField.Length,
+                // For other types the length is the storage size in bytes.
+                MaxLength = type == FormFieldType.Text ? sourceField.Length : null,
             },
         };
     }
@@ -96,8 +98,10 @@ public static class FieldFormSchemaMapper
 
         return normalized switch
         {
-            "INTEGER" or "SMALLINTEGER" or "OID" or "SINGLE" or "DOUBLE" or "DECIMAL" or "INT16" or "INT32" or "INT64" => FormFieldType.Numeric,
-            "DATE" => FormFieldType.DateTime,
+            "INTEGER" or "SMALLINTEGER" or "OID" or "SINGLE" or "DOUBLE" or "DECIMAL" or "INT16" or "INT32" or "INT64" or "BIGINTEGER" => FormFieldType.Numeric,
+            "DATE" or "TIMESTAMPOFFSET" or "DATETIMEOFFSET" => FormFieldType.DateTime,
+            "DATEONLY" => FormFieldType.Date,
+            "TIMEONLY" or "TIMEOFDAY" => FormFieldType.Time,
             "BOOLEAN" or "BOOL" => FormFieldType.YesNo,
             "BLOB" or "BINARY" => FormFieldType.File,
             _ => FormFieldType.Text,
