@@ -35,6 +35,7 @@ public sealed class LayersWithTheirOwnFeaturesTests
             layer with { Selection = new HonuaLayerSelection { Where = "status = 'open'" } },
             layer with { Selection = new HonuaLayerSelection { ObjectIds = [1] } },
             layer with { Selection = new HonuaLayerSelection { Bbox = [1, 2, 3, 4] } },
+            layer with { Selection = new HonuaLayerSelection { OutFields = ["status"] } },
         ];
 
         foreach (var selection in selections)
@@ -42,6 +43,18 @@ public sealed class LayersWithTheirOwnFeaturesTests
             await Assert.ThrowsAsync<ArgumentException>(() => SentInputsAsync(selection));
         }
     }
+
+    [Fact]
+    public async Task EmptyObjectIdList_OnInlineZones_RunsOnNoZones()
+    {
+        var inputs = await SentZoneInputsAsync(new HonuaLayerSelection { ObjectIds = [] });
+
+        AssertNoFeatures(Encoding.UTF8.GetString(Convert.FromBase64String(inputs.GetProperty("zones").GetString()!)));
+    }
+
+    [Fact]
+    public async Task OtherSelection_OnInlineZones_IsRefused()
+        => await Assert.ThrowsAsync<ArgumentException>(() => SentZoneInputsAsync(new HonuaLayerSelection { Where = "status = 'open'" }));
 
     [Theory]
     [MemberData(nameof(LayersThatHoldTheirOwnFeatures))]
@@ -59,6 +72,15 @@ public sealed class LayersWithTheirOwnFeaturesTests
             ? Encoding.UTF8.GetString(Convert.FromBase64String(layer[prefix.Length..]))
             : layer;
         Assert.Equal("""{"type":"FeatureCollection","features":[]}""", json);
+    }
+
+    private static async Task<JsonElement> SentZoneInputsAsync(HonuaLayerSelection selection)
+    {
+        var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
+        var zones = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[{"type":"Feature","geometry":null,"properties":{}}]}""") with { Selection = selection };
+        _ = await CreateRecordingClient(calls).ZonalStatisticsAsync(
+            HonuaRasterReference.FromCatalogLayer(1), new HonuaZonalStatisticsRequest { Zones = zones });
+        return Assert.Single(calls).Inputs;
     }
 
     private static async Task<JsonElement> SentInputsAsync(HonuaLayerReference layer)

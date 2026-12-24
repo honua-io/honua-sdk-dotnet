@@ -144,7 +144,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
         var inputs = new Dictionary<string, JsonElement>(source.ToInputs(), StringComparer.Ordinal)
         {
             ["zones"] = HonuaLayerDestination.SerializeString(
-                Convert.ToBase64String(Encoding.UTF8.GetBytes(request.Zones.InlineGeoJson)))
+                Convert.ToBase64String(Encoding.UTF8.GetBytes(request.Zones.ToFeatures("Zonal statistics"))))
         };
 
         if (request.ZonesLayerId is { } zonesLayerId)

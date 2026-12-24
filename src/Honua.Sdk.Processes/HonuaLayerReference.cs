@@ -193,15 +193,20 @@ public sealed record HonuaLayerReference
 
     internal string ToOverlayUri(string operationName = "Overlay or sink") => Kind switch
     {
-        _ when HoldsItsOwnFeatures && SelectsNoRows => EncodeGeoJsonDataUri(EmptyFeatureCollection),
-        _ when HoldsItsOwnFeatures && HasSelection => throw new ArgumentException(
-            $"{operationName} reads every row and field of an InlineGeoJson or ArtifactRef layer reference. " +
-            "Select rows or fields of a catalog layer, or pass only the features to process."),
+        HonuaLayerReferenceKind.ArtifactRef when SelectsNoRows => EncodeGeoJsonDataUri(EmptyFeatureCollection),
+        HonuaLayerReferenceKind.ArtifactRef when HasSelection => throw SelectionRefused(operationName),
         HonuaLayerReferenceKind.ArtifactRef when !string.IsNullOrWhiteSpace(ArtifactReference) => ArtifactReference,
-        HonuaLayerReferenceKind.InlineGeoJson when !string.IsNullOrWhiteSpace(InlineGeoJson) => EncodeGeoJsonDataUri(InlineGeoJson),
+        HonuaLayerReferenceKind.InlineGeoJson when !string.IsNullOrWhiteSpace(InlineGeoJson) => EncodeGeoJsonDataUri(ToFeatures(operationName)),
         _ => throw new ArgumentException(
             $"{operationName} inputs require an InlineGeoJson or ArtifactRef layer reference; got '{Kind}'.")
     };
+
+    internal string ToFeatures(string operationName) =>
+        SelectsNoRows ? EmptyFeatureCollection : HasSelection ? throw SelectionRefused(operationName) : InlineGeoJson!;
+
+    private static ArgumentException SelectionRefused(string operationName) => new(
+        $"{operationName} reads every row and field of an InlineGeoJson or ArtifactRef layer reference. " +
+        "Select rows or fields of a catalog layer, or pass only the features to process.");
 
     internal Dictionary<string, JsonElement> ToManagedInputs(string operationName)
     {
