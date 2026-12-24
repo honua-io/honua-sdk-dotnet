@@ -55,7 +55,8 @@ internal static class HonuaGrpcChannelFactory
         Justification = "Each wrapping handler disposes its inner handler; the channel disposes SDK-created handlers (DisposeHttpClient).")]
     private static HttpMessageHandler CreateHttpHandler(HonuaGrpcClientOptions options, Uri address)
     {
-        var handler = options.PrimaryHttpMessageHandlerFactory?.Invoke() ?? CreateDefaultInnerHandler();
+        var handler = HonuaHttpHandlerDefaults.CreatePrimaryHandler(
+            () => options.PrimaryHttpMessageHandlerFactory?.Invoke() ?? CreateDefaultInnerHandler());
         if (ResolveTransport(options.Transport, address) is HonuaGrpcTransport.GrpcWeb)
         {
             handler = new GrpcWebHandler(GrpcWebMode.GrpcWeb) { InnerHandler = handler };

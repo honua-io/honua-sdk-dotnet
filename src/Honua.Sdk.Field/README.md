@@ -207,7 +207,7 @@ validate and buffer the workbook before writing to the caller's stream.
 - `Honua.Sdk.Field.Forms`: `FormPackageClient`, `PublishedFormPackage`, `PublishedXlsFormExpressions`, `FormFieldTypes`, `RepeatBounds`, and `FormPackageException` alongside `PublishedFormSubmissionClient`.
 - `Honua.Sdk.Field.Measurement`: `CameraScale`, `ReferenceScale`, and `PixelPoint` for pure-math image-scale calculations.
 - `Honua.Sdk.Field.Migration`: `Survey123LayerImporter`, `FulcrumImporter`, `MigratedForm`, and `MigrationImportException`.
-- `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`.
+- `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`. A signed user, actor, device or content identifier must not contain control characters: signing throws, and verification reports `Malformed`.
 - `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf`/`.prj`/`.cpg` zip).
 
 ## Documentation

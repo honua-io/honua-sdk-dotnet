@@ -40,10 +40,6 @@ public interface IHonuaClientOptions
     /// </summary>
     int MaxRetryAttempts { get; set; }
 
-    /// <summary>
-    /// Optional primary HTTP message handler factory for certificate, mTLS,
-    /// proxy, or enterprise transport configuration. Returning a fresh
-    /// handler per call is the caller's responsibility.
-    /// </summary>
+    /// <summary>Optional factory for the primary HTTP handler, for certificates or a proxy. Return a new handler for each call, with <c>AllowAutoRedirect</c> set to <c>false</c>.</summary>
     Func<HttpMessageHandler>? PrimaryHttpMessageHandlerFactory { get; set; }
 }

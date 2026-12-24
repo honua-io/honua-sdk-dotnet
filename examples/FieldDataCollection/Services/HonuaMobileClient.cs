@@ -366,17 +366,9 @@ public class HonuaMobileClient : IDisposable
         return await Task.FromResult(headers);
     }
 
-    private HttpMessageHandler CreateHttpHandler()
+    private static HttpMessageHandler CreateHttpHandler()
     {
-        var handler = new HttpClientHandler();
-
-        // Configure for mobile scenarios
-        if (_options.AcceptInvalidCertificates)
-        {
-            handler.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
-        }
-
-        return handler;
+        return new HttpClientHandler { AllowAutoRedirect = false };
     }
 
     private async Task BackgroundSyncLoop()
@@ -461,11 +453,6 @@ public class HonuaMobileClientOptions
     /// Maximum gRPC send message size in bytes.
     /// </summary>
     public int MaxSendMessageSize { get; set; } = 16 * 1024 * 1024; // 16MB
-
-    /// <summary>
-    /// Whether to accept invalid SSL certificates (for testing).
-    /// </summary>
-    public bool AcceptInvalidCertificates { get; set; } = false;
 }
 
 /// <summary>

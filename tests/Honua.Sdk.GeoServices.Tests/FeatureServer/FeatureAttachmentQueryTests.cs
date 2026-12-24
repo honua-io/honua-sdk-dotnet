@@ -23,7 +23,7 @@ public sealed class FeatureAttachmentQueryTests
         const string body = """
             {
               "attachmentGroups":[{"objectid":"41","attachmentInfos":[
-                {"ID":"2","name":"photo.jpg","contentType":"image/jpeg","size":"17","keywords":"survey",
+                {"ID":"2","name":"../photo.jpg","contentType":"image/jpeg","size":"17","keywords":"survey",
                  "globalId":"fixture-guid","url":"photos/2"},
                 {"attachmentId":3,"parentObjectId":7,"URL":"https://example.org/file"}]}],
               "attachmentInfos":[null,{"id":4}]

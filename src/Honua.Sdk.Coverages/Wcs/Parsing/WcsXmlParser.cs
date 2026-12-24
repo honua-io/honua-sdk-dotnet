@@ -34,7 +34,7 @@ internal static class WcsXmlParser
 
         try
         {
-            var root = XDocument.Parse(body).Root;
+            var root = SafeXml.Parse(body).Root;
             return root?.Name.LocalName == "ServiceExceptionReport" ? ParseServiceException(root) : null;
         }
         catch (XmlException)
@@ -239,7 +239,7 @@ internal static class WcsXmlParser
     }
 
     private static XDocument ParseDocument(string xml, string operationName)
-        => OwsFailures.Reader.Interpret(xml, $"{operationName} response", () => XDocument.Parse(xml));
+        => OwsFailures.Reader.Interpret(xml, $"{operationName} response", () => SafeXml.Parse(xml));
 
     private static XElement? FindChild(XElement? parent, string localName)
         => parent?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);

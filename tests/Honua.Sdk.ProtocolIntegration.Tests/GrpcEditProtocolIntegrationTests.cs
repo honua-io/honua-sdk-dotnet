@@ -78,7 +78,7 @@ public sealed class GrpcEditProtocolIntegrationTests(ProtocolIntegrationFixture 
     }
 
     /// <summary>Lets the server finish the first edit, then reports it as unavailable.</summary>
-    private sealed class LostEditResponseHandler() : DelegatingHandler(new SocketsHttpHandler())
+    private sealed class LostEditResponseHandler() : DelegatingHandler(new SocketsHttpHandler { AllowAutoRedirect = false })
     {
         private const string Unavailable = "14";
         private int _editRequests;

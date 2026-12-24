@@ -80,6 +80,18 @@ public sealed class GrpcTransportOptionsTests(InProcessGrpcServerFixture server)
     }
 
     [Fact]
+    public void SuppliedHandlerThatFollowsRedirects_IsRefused()
+    {
+        var options = new HonuaGrpcClientOptions
+        {
+            BaseAddress = server.GrpcWebOnlyAddress,
+            PrimaryHttpMessageHandlerFactory = () => new HttpClientHandler(),
+        };
+
+        Assert.Throws<HonuaConfigurationException>(() => new HonuaGrpcClient(Options.Create(options)));
+    }
+
+    [Fact]
     public void UndefinedTransport_IsRejected()
     {
         var options = new HonuaGrpcClientOptions
@@ -132,6 +144,7 @@ public sealed class GrpcTransportOptionsTests(InProcessGrpcServerFixture server)
                 ["Grpc:BaseAddress"] = "https://honua.example.com",
                 ["Grpc:Transport"] = "grpcweb",
                 ["Grpc:MaxReceiveMessageSize"] = "33554432",
+                ["Grpc:AllowedTileOrigins:0"] = "https://tiles.example.com",
             })
             .Build();
         var services = new ServiceCollection();
@@ -142,6 +155,7 @@ public sealed class GrpcTransportOptionsTests(InProcessGrpcServerFixture server)
 
         Assert.Equal(HonuaGrpcTransport.GrpcWeb, options.Transport);
         Assert.Equal(32 * 1024 * 1024, options.MaxReceiveMessageSize);
+        Assert.Equal([new Uri("https://tiles.example.com")], options.AllowedTileOrigins);
     }
 
     [Fact]

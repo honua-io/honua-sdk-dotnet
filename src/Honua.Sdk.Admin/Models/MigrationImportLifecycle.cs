@@ -2,8 +2,10 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
@@ -42,6 +44,19 @@ public sealed record GeoservicesCredentialDescriptor
     /// <summary>Optional OAuth token endpoint used to identify the token issuer.</summary>
     [JsonPropertyName("oAuthTokenEndpoint")]
     public string? OAuthTokenEndpoint { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("GeoservicesCredentialDescriptor { ");
+        var printable = this with
+        {
+            AccessToken = HonuaAuthenticationSupport.RedactSecret(AccessToken),
+            Password = HonuaAuthenticationSupport.RedactSecret(Password),
+        };
+        printable.PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>Request body for <c>POST /api/v1/admin/import/geoservices/discover</c>.</summary>

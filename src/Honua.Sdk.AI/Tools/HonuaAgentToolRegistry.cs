@@ -226,7 +226,7 @@ public sealed class HonuaAgentToolRegistry
             "process_id": { "type": "string", "description": "Namespaced server process identifier (for example 'geometry.buffer')." },
             "inputs": { "type": "object", "additionalProperties": true, "description": "Process input arguments matching the process description." },
             "timeout_seconds": { "type": "number", "minimum": 0.1, "description": "Maximum seconds to wait for job completion (defaults to 120)." },
-            "confirmation_token": { "type": "string", "description": "Host-issued confirmation token when required by policy." }
+            "confirmation_token": { "type": "string", "description": "Token that the host issued for this one call, when its confirmation asks for one." }
           }
         }
         """),

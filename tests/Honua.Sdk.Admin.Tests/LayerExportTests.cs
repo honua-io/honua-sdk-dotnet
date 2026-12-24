@@ -34,7 +34,7 @@ public sealed class LayerExportTests
             Assert.Contains("outFields=id%2Cname", query);
             Assert.Contains("outSR=4326", query);
 
-            return Task.FromResult(CreateStreamExportResponse(tracker, "text/csv", "\"city_parcels.csv\""));
+            return Task.FromResult(CreateStreamExportResponse(tracker, "text/csv", "\"../city_parcels.csv\""));
         });
 
         await using (var export = await client.ExportLayerAsync(new LayerExportRequest

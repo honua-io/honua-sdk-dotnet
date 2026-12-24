@@ -844,7 +844,7 @@ public class HonuaFeatureServerClientTests
                             "id": 7,
                             "parentObjectId": 42,
                             "globalId": "attachment-global-id",
-                            "name": "photo.txt",
+                            "name": "../photo.txt",
                             "contentType": "text/plain",
                             "size": 5,
                             "keywords": "field",
@@ -865,7 +865,7 @@ public class HonuaFeatureServerClientTests
                 response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
                 response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
                 {
-                    FileName = "\"photo.txt\""
+                    FileName = "\"../photo.txt\""
                 };
                 return response;
             }

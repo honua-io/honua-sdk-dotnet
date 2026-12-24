@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk.Admin.Models;
 
@@ -195,6 +197,14 @@ public sealed record CreateSecureConnectionRequest
     /// </summary>
     [JsonPropertyName("sslMode")]
     public string SslMode { get; init; } = "Require";
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("CreateSecureConnectionRequest { ");
+        (this with { Password = HonuaAuthenticationSupport.RedactSecret(Password) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>
@@ -255,6 +265,14 @@ public sealed record UpdateSecureConnectionRequest
     /// </summary>
     [JsonPropertyName("isActive")]
     public bool? IsActive { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("UpdateSecureConnectionRequest { ");
+        (this with { Password = HonuaAuthenticationSupport.RedactSecret(Password) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>

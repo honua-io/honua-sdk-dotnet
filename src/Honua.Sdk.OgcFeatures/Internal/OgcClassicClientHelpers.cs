@@ -5,17 +5,12 @@ using System.Net;
 using System.Xml;
 using System.Xml.Linq;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Internal.Ogc;
 
 namespace Honua.Sdk.OgcFeatures.Internal;
 
 internal static class OgcClassicClientHelpers
 {
-    private static readonly XmlReaderSettings SafeXmlSettings = new()
-    {
-        DtdProcessing = DtdProcessing.Prohibit,
-        XmlResolver = null,
-    };
-
     internal static string NormalizeBasePath(string? basePath)
     {
         if (string.IsNullOrWhiteSpace(basePath))
@@ -102,9 +97,7 @@ internal static class OgcClassicClientHelpers
     {
         try
         {
-            using var stringReader = new StringReader(xml);
-            using var xmlReader = XmlReader.Create(stringReader, SafeXmlSettings);
-            return XDocument.Load(xmlReader).Root
+            return SafeXml.Parse(xml).Root
                 ?? throw new InvalidDataException($"{label} XML document had no root element.");
         }
         catch (XmlException ex)
@@ -117,9 +110,7 @@ internal static class OgcClassicClientHelpers
     {
         try
         {
-            using var stringReader = new StringReader(xml);
-            using var xmlReader = XmlReader.Create(stringReader, SafeXmlSettings);
-            return XDocument.Load(xmlReader).Root;
+            return SafeXml.Parse(xml).Root;
         }
         catch (XmlException)
         {

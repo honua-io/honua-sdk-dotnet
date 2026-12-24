@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Google.Protobuf;
+using Honua.Sdk.Abstractions.Http;
 using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Grpc.Conversion;
@@ -237,7 +238,7 @@ internal static partial class ProtoAdapter
         return new Models.AttachmentDescriptor
         {
             AttachmentId = descriptor.AttachmentId,
-            Name = descriptor.Name,
+            Name = DownloadFileName.WithoutPath(descriptor.Name) ?? string.Empty,
             ContentType = descriptor.ContentType,
             SizeBytes = descriptor.SizeBytes,
             Keywords = descriptor.Keywords.ToList(),
