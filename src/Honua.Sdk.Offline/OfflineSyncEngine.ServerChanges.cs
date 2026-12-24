@@ -14,6 +14,10 @@ public sealed partial class OfflineSyncEngine
         => edit.OperationKind != OfflineEditOperationKind.Add
             && _options.ConflictStrategy != OfflineConflictStrategy.ClientWins;
 
+    private const string AttributeNameNeedsQuery =
+        "An update that names its feature only by the attribute OBJECTID or FID needs a query client for its source and a layer that can be queried, " +
+        "because the engine reads there which attribute is the object ID field. Set Id or ObjectId to send the update without them.";
+
     private static bool IsNamedByAttribute(OfflineChangeJournalEntry edit) => FeatureIdentity.FindObjectIdAttributes(edit).Length > 0;
 
     // Only the server knows which attribute names the feature. Returns why the name of that field could not be read.
@@ -24,7 +28,7 @@ public sealed partial class OfflineSyncEngine
             return null;
         }
 
-        return await ReadServerAsync(
+        var unreadable = await ReadServerAsync(
             edit,
             async () =>
             {
@@ -38,6 +42,9 @@ public sealed partial class OfflineSyncEngine
                 return null;
             },
             cancellationToken).ConfigureAwait(false);
+        return unreadable is { Outcome: UploadEvaluationOutcome.FatalFailure }
+            ? unreadable with { Reason = $"{AttributeNameNeedsQuery} {unreadable.Reason}" }
+            : unreadable;
     }
 
     // Returns why the edit must not be sent now, or null when it can be sent.

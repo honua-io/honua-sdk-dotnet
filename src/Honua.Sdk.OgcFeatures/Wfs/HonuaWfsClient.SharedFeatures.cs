@@ -58,7 +58,7 @@ public sealed partial class HonuaWfsClient
         }
 
         var response = await GetFeaturesAsync(query, cancellationToken).ConfigureAwait(false);
-        return ToFeatureQueryResult(response);
+        return ToFeatureQueryResult(response, request);
     }
 
     /// <summary>Executes a provider-neutral feature query and streams pages over WFS.</summary>
@@ -91,7 +91,7 @@ public sealed partial class HonuaWfsClient
 
         await foreach (var page in GetFeaturePagesAsync(query, cancellationToken).ConfigureAwait(false))
         {
-            yield return ToFeatureQueryResult(page);
+            yield return ToFeatureQueryResult(page, request);
         }
     }
 
@@ -320,8 +320,13 @@ public sealed partial class HonuaWfsClient
             ? featureIds.Distinct().ToArray()
             : request.Ids?.Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
 
-    private FeatureQueryResult ToFeatureQueryResult(WfsFeatureCollection response)
+    private FeatureQueryResult ToFeatureQueryResult(WfsFeatureCollection response, FeatureQueryRequest request)
     {
+        if (!CrsName.TryParse(response.Crs, out _) && CrsRequestText.AsksForNorthFirst(request.OutputCrs) && response.Features.Any(static feature => feature.Geometry is not null))
+        {
+            throw StatedCrs.UnknownAxisOrder(request.OutputCrs);
+        }
+
         return new FeatureQueryResult
         {
             ProviderName = ProviderName,

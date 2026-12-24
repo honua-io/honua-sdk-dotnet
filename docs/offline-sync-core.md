@@ -149,6 +149,7 @@ feature added locally until its add is uploaded or discarded. A pull that fails
 removes nothing. When such an edit has no feature identifier, the
 engine cannot tell which feature to keep, so it removes nothing until that edit
 is sent or discarded. Give every local add an `Id` or `ObjectId`.
+An update counts as identified when the pulled pages name its object ID field.
 
 `IOfflineFeatureStore` carries this, so an implementation must:
 

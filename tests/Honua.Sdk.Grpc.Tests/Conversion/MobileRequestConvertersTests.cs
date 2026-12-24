@@ -220,6 +220,28 @@ public class MobileRequestConvertersTests
         Assert.Equal(JsonValueKind.Null, root.GetProperty("error").ValueKind);
     }
 
+    [Theory]
+    [InlineData("""{"OBJECTID":null}""", null, 0)]
+    [InlineData("""{"OBJECTID":null,"FID":7}""", null, 7)]
+    [InlineData("""{"OBJECTID":"7"}""", null, 7)]
+    [InlineData("""{"OBJECTID":"A-7"}""", null, 0)]
+    [InlineData("""{"OBJECTID":8}""", "7", 7)]
+    [InlineData("""{"OBJECTID":7}""", "A-7", 7)]
+    public void ToGrpcApplyEditsRequest_ReadsTheObjectIdFromAnyOfItsForms(string attributes, string? id, long expected)
+    {
+        var feature = new FeatureEditFeature { Id = id, Attributes = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(attributes)! };
+
+        var request = MobileRequestConverters.ToGrpcApplyEditsRequest(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            Adds = [feature],
+            UpdatesJson = $$"""{"id":{{JsonSerializer.Serialize(id)}},"objectId":null,"attributes":{{attributes}}}""",
+        });
+
+        Assert.Equal([expected, expected], [Assert.Single(request.Adds!).Id, Assert.Single(request.Updates!).Id]);
+    }
+
     [Fact]
     public void ToGrpcApplyEditsRequest_SendsJsonAndExactDecimals()
     {

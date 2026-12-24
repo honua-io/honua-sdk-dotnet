@@ -22,6 +22,8 @@ namespace Honua.Sdk.Grpc.Conversion;
 /// </remarks>
 public static class MobileRequestConverters
 {
+    private static readonly string[] ObjectIdFields = ["OBJECTID", "objectid", "ObjectID", "FID"];
+
     /// <summary>Converts an abstractions feature query request to its gRPC counterpart.</summary>
     public static GrpcModels.QueryFeaturesRequest ToGrpcQueryRequest(QueryFeaturesRequest request)
     {
@@ -169,8 +171,7 @@ public static class MobileRequestConverters
 
         return new GrpcModels.Feature
         {
-            Id = feature.ObjectId ??
-                (TryReadObjectId(feature.Attributes, out var objectId) ? objectId : 0L),
+            Id = feature.ObjectId ?? ReadObjectId(feature.Id) ?? ReadObjectId(feature.Attributes) ?? 0L,
             Attributes = attributes,
             Geometry = feature.Geometry is { ValueKind: JsonValueKind.Object } geometry
                 ? ToObjectDictionary(geometry)
@@ -188,7 +189,7 @@ public static class MobileRequestConverters
 
         return new GrpcModels.Feature
         {
-            Id = TryReadObjectId(feature, attributes, out var objectId) ? objectId : 0,
+            Id = ReadObjectId(feature, "id") ?? ReadObjectId(feature, "objectId") ?? ReadObjectId(attributes) ?? 0L,
             Attributes = attributes,
             Geometry = feature.TryGetProperty("geometry", out var geometryNode) &&
                 geometryNode.ValueKind == JsonValueKind.Object
@@ -197,62 +198,22 @@ public static class MobileRequestConverters
         };
     }
 
-    private static bool TryReadObjectId(
-        JsonElement feature,
-        Dictionary<string, object?> attributes,
-        out long objectId)
-    {
-        if (TryReadObjectId(feature, "id", out objectId) ||
-            TryReadObjectId(feature, "objectId", out objectId))
+    private static long? ReadObjectId<TValue>(IReadOnlyDictionary<string, TValue> attributes)
+        => ObjectIdFields.Select(field => attributes.TryGetValue(field, out var value) ? ReadObjectId(value) : null).FirstOrDefault(id => id is not null);
+
+    private static long? ReadObjectId(JsonElement feature, string propertyName)
+        => feature.TryGetProperty(propertyName, out var value) ? ReadObjectId(value) : null;
+
+    private static long? ReadObjectId(object? value)
+        => value switch
         {
-            return true;
-        }
-
-        foreach (var key in new[] { "OBJECTID", "objectid", "ObjectID", "FID" })
-        {
-            if (attributes.TryGetValue(key, out var value) && TryConvertToInt64(value, out objectId))
-            {
-                return true;
-            }
-        }
-
-        objectId = 0;
-        return false;
-    }
-
-    private static bool TryReadObjectId(IReadOnlyDictionary<string, JsonElement> attributes, out long objectId)
-    {
-        foreach (var key in new[] { "OBJECTID", "objectid", "ObjectID", "FID" })
-        {
-            if (attributes.TryGetValue(key, out var value) && value.TryGetInt64(out objectId))
-            {
-                return true;
-            }
-        }
-
-        objectId = 0;
-        return false;
-    }
-
-    private static bool TryReadObjectId(JsonElement feature, string propertyName, out long objectId)
-    {
-        if (feature.TryGetProperty(propertyName, out var node))
-        {
-            if (node.TryGetInt64(out objectId))
-            {
-                return true;
-            }
-
-            if (node.ValueKind == JsonValueKind.String &&
-                long.TryParse(node.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out objectId))
-            {
-                return true;
-            }
-        }
-
-        objectId = 0;
-        return false;
-    }
+            long id => id,
+            int id => id,
+            string text when long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) => id,
+            JsonElement { ValueKind: JsonValueKind.Number } number when number.TryGetInt64(out var id) => id,
+            JsonElement { ValueKind: JsonValueKind.String } text => ReadObjectId(text.GetString()),
+            _ => null,
+        };
 
     private static Dictionary<string, object?> ToObjectDictionary(JsonElement value)
         => value.EnumerateObject().ToDictionary(property => property.Name, property => ToObject(property.Value));
@@ -270,26 +231,6 @@ public static class MobileRequestConverters
             JsonValueKind.Object => ToObjectDictionary(value),
             _ => value.GetRawText(),
         };
-
-    private static bool TryConvertToInt64(object? value, out long objectId)
-    {
-        switch (value)
-        {
-            case long longValue:
-                objectId = longValue;
-                return true;
-            case int intValue:
-                objectId = intValue;
-                return true;
-            case string stringValue when long.TryParse(stringValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out objectId):
-                return true;
-            case JsonElement element when element.TryGetInt64(out objectId):
-                return true;
-            default:
-                objectId = 0;
-                return false;
-        }
-    }
 
     private static Dictionary<string, object?> ToFeature(GrpcModels.Feature source)
         => new()

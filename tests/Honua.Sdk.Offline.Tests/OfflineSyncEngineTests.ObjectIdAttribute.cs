@@ -138,10 +138,24 @@ public sealed partial class OfflineSyncEngineTests
         var server = new RecordingFeatureServer();
         var queries = new FakeQueryClient { PagesError = new ArgumentException("The source has no layer ID.") };
 
-        await CreateEngine(queries, server, new FakeOfflineStore(), journal).PushAsync(PackageId);
+        var result = await CreateEngine(queries, server, new FakeOfflineStore(), journal).PushAsync(PackageId);
 
         Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
         Assert.Equal("other", server.Names["43"]);
+        var reason = Assert.Single(result.Failures).Reason;
+        Assert.Contains("query client", reason, StringComparison.Ordinal);
+        Assert.Contains("The source has no layer ID.", reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PullAsync_UnsentUpdateNamedByACustomField_DoesNotDelayRemovals()
+    {
+        var local = new LocalNameStore([]);
+        await PullNamesAsync(local, [], ServerPage([1, 2, 3]));
+
+        await PullNamesAsync(local, [UpdateNameByAttribute("op-a", "parcel_no", 2)], ServerPage([1]) with { ObjectIdFieldName = "parcel_no" });
+
+        Assert.Equal(["1", "2"], local.Names.Keys.Order());
     }
 
     [Theory]

@@ -81,10 +81,27 @@ public sealed partial class OfflineSyncEngine
             GetEditClient(source);
         }
 
-        var checkedEdits = edits.Where(edit => (edit.BaseFeatures.Count > 0 && MustCheckServer(edit)) || IsNamedByAttribute(edit));
+        foreach (var source in edits.Where(IsNamedByAttribute).Select(edit => edit.Source).Distinct())
+        {
+            EnsureObjectIdFieldCanBeRead(source);
+        }
+
+        var checkedEdits = edits.Where(edit => edit.BaseFeatures.Count > 0 && MustCheckServer(edit));
         foreach (var source in checkedEdits.Select(edit => edit.Source).Distinct())
         {
             _queryClients.GetFor(source);
+        }
+    }
+
+    private void EnsureObjectIdFieldCanBeRead(FeatureSource source)
+    {
+        try
+        {
+            _queryClients.GetFor(source);
+        }
+        catch (HonuaConfigurationException ex)
+        {
+            throw new HonuaConfigurationException($"{AttributeNameNeedsQuery} {ex.Message}", ex);
         }
     }
 
@@ -416,7 +433,7 @@ public sealed partial class OfflineSyncEngine
             OfflineEditOperationKind.Add when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Adds = [operation.Feature] }),
             OfflineEditOperationKind.Update when operation.Feature is { } feature && !FeatureIdentity.HasId(feature) =>
-                new EditRequestBuildResult("update operation must name its feature: set Id or ObjectId, or the object ID field when that is OBJECTID or FID"),
+                new EditRequestBuildResult($"update operation must name its feature. {AttributeNameNeedsQuery}"),
             OfflineEditOperationKind.Update when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Updates = [operation.Feature] }),
             OfflineEditOperationKind.Delete when operation.DeleteIds.Count > 0 || operation.DeleteObjectIds.Count > 0 =>

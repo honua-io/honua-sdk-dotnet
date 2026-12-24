@@ -4,12 +4,27 @@
 using Honua.Sdk.Internal.Ogc;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.OgcFeatures.Wfs.Formats;
 
 namespace Honua.Sdk.OgcFeatures.Wfs;
 
 public sealed partial class HonuaWfsClient
 {
+    private static async Task<TResult> ReadAnswerAsync<TResult>(
+        IWfsOutputFormatHandler<TResult> handler, Stream answer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await handler.ReadAsync(answer, cancellationToken).ConfigureAwait(false);
+        }
+        catch (JsonException ex)
+        {
+            throw OwsFailures.Reader.Invalid($"The WFS GetFeature response is not readable: {ex.Message}", innerException: ex);
+        }
+    }
+
     private const int ExceptionReportPeekBytes = 1024;
 
     private static void ThrowIfExceptionReport(HttpResponseMessage response, string body)
