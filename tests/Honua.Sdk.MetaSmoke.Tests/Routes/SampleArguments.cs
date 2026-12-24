@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.MetaSmoke.Tests.Failures;
 
@@ -67,6 +68,16 @@ internal sealed class SampleArguments(string serviceId, bool setOptionalValues, 
     {
         "bbox", "bounds", "content", "filePath", "filterLanguage", "filterXml", "forceWrite", "globalId", "path", "rawMapJson", "sourceLayer", "spatialFilter", "timeFilter", "uploadId", "validateOnly",
     };
+
+    // The operation has no parameter for these, or takes one of two.
+    private static readonly HashSet<(Type, string)> LeftOutOfRequest =
+    [
+        (typeof(RasterCoverageStatisticsRequest), nameof(RasterCoverageStatisticsRequest.AreaOfInterest)),
+        (typeof(RasterCoverageStatisticsRequest), nameof(RasterCoverageStatisticsRequest.Filter)),
+        (typeof(RasterCoverageStatisticsRequest), nameof(RasterCoverageStatisticsRequest.Percentiles)),
+        (typeof(RasterCoverageStatisticsRequest), nameof(RasterCoverageStatisticsRequest.ResamplingMethod)),
+        (typeof(RasterCoverageStatisticsRequest), nameof(RasterCoverageStatisticsRequest.StatisticTypes)),
+    ];
 
     public object?[] For(MethodInfo method) =>
         [.. method.GetParameters().Select(parameter => parameter.HasDefaultValue && !setOptionalValues && parameter.ParameterType != typeof(CancellationToken)
@@ -213,5 +224,5 @@ internal sealed class SampleArguments(string serviceId, bool setOptionalValues, 
     private bool ShouldSet(PropertyInfo property) =>
         property.GetIndexParameters().Length == 0
         && (property.IsDefined(typeof(RequiredMemberAttribute)) || property.PropertyType == typeof(FeatureSource) || property.DeclaringType == typeof(FeatureSource)
-            || (setOptionalValues && !LeftOut.Contains(property.Name)));
+            || (setOptionalValues && !LeftOut.Contains(property.Name) && !LeftOutOfRequest.Contains((property.DeclaringType!, property.Name))));
 }
