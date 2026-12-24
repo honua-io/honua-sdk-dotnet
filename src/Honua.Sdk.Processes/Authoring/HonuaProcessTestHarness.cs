@@ -46,18 +46,20 @@ public sealed class HonuaProcessTestHarness
         ArgumentNullException.ThrowIfNull(parameters);
 
         var effectiveJobId = string.IsNullOrWhiteSpace(jobId) ? "harness-job" : jobId;
-        var missing = FindMissingRequiredInputs(parameters);
+        var supplied = ApplyDefaults(parameters);
+        var missing = FindMissingRequiredInputs(supplied);
         if (missing.Count > 0)
         {
             throw new InvalidOperationException(
                 $"Missing required inputs for process '{_executor.ProcessId}': {string.Join(", ", missing)}.");
         }
 
+        EnsureAllowedValues(supplied);
         var input = new HonuaProcessJobInput
         {
             JobId = effectiveJobId,
             ProcessId = _executor.ProcessId,
-            Parameters = new Dictionary<string, string>(parameters, StringComparer.Ordinal)
+            Parameters = supplied
         };
 
         var context = new CapturingExecutionContext(effectiveJobId);
@@ -84,7 +86,34 @@ public sealed class HonuaProcessTestHarness
         return RunAsync(step.Inputs, jobId ?? step.StepId, cancellationToken);
     }
 
-    private List<string> FindMissingRequiredInputs(IReadOnlyDictionary<string, string> parameters)
+    private Dictionary<string, string> ApplyDefaults(IReadOnlyDictionary<string, string> parameters)
+    {
+        var supplied = new Dictionary<string, string>(parameters, StringComparer.Ordinal);
+        foreach (var parameter in _definition?.Parameters ?? [])
+        {
+            if (parameter.DefaultValue is { } value)
+            {
+                supplied.TryAdd(parameter.Name, value);
+            }
+        }
+
+        return supplied;
+    }
+
+    private void EnsureAllowedValues(Dictionary<string, string> parameters)
+    {
+        foreach (var parameter in _definition?.Parameters ?? [])
+        {
+            if (parameters.TryGetValue(parameter.Name, out var value) && !parameter.Allows(value))
+            {
+                throw new InvalidOperationException(
+                    $"Input '{parameter.Name}' of process '{_executor.ProcessId}' does not allow '{value}'. " +
+                    $"Allowed values: {string.Join(", ", parameter.AllowedValues!)}.");
+            }
+        }
+    }
+
+    private List<string> FindMissingRequiredInputs(Dictionary<string, string> parameters)
     {
         var missing = new List<string>();
         if (_definition is null)

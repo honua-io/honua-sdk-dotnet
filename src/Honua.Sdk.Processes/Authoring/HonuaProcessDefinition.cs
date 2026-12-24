@@ -135,7 +135,7 @@ public sealed record HonuaProcessParameter
     public bool Required { get; init; }
 
     /// <summary>
-    /// Optional default value rendered as a string.
+    /// Optional default value rendered as a string; it must fit the value type and the allowed values.
     /// </summary>
     public string? DefaultValue { get; init; }
 
@@ -147,7 +147,29 @@ public sealed record HonuaProcessParameter
     /// <summary>
     /// Projects this parameter to an OGC/JSON Schema fragment.
     /// </summary>
-    public HonuaProcessIoSchema ToSchema() => HonuaProcessSchemaFactory.ForValueType(ValueType);
+    public HonuaProcessIoSchema ToSchema()
+    {
+        if (DefaultValue is not null && !Allows(DefaultValue))
+        {
+            throw new InvalidOperationException(
+                $"The default '{DefaultValue}' of parameter '{Name}' is not one of its allowed values: {string.Join(", ", AllowedValues!)}.");
+        }
+
+        var schema = HonuaProcessSchemaFactory.ForValueType(ValueType);
+        if (AllowedValues is { Count: > 0 })
+        {
+            schema.ExtensionData["enum"] = HonuaProcessSchemaFactory.ToJsonArray(this, AllowedValues);
+        }
+
+        if (DefaultValue is not null)
+        {
+            schema.ExtensionData["default"] = HonuaProcessSchemaFactory.ToJson(this, DefaultValue);
+        }
+
+        return schema;
+    }
+
+    internal bool Allows(string value) => AllowedValues is not { Count: > 0 } || AllowedValues.Contains(value, StringComparer.Ordinal);
 }
 
 /// <summary>

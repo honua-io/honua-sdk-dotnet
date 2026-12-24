@@ -130,6 +130,26 @@ public sealed class HonuaAnalysisPlanBuilder
                 }
             }
         }
+
+        EnsureNoCycle();
+    }
+
+    private void EnsureNoCycle()
+    {
+        var waiting = _steps.ToList();
+        var settled = new HashSet<string>(StringComparer.Ordinal);
+        while (waiting.Count > 0)
+        {
+            var ready = waiting.Where(step => step.DependsOn.All(settled.Contains)).Select(step => step.StepId!).ToArray();
+            if (ready.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    $"The plan has a circular dependency among steps: {string.Join(", ", waiting.Select(step => step.StepId))}.");
+            }
+
+            settled.UnionWith(ready);
+            waiting.RemoveAll(step => settled.Contains(step.StepId!));
+        }
     }
 }
 
