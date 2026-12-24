@@ -53,6 +53,12 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
             _fixture.Options.GeocodeText!,
             cancellationToken: timeout.Token).ConfigureAwait(false);
         Assert.NotEmpty(forward);
+
+        var inCountry = await _fixture.GeocodingClient.ForwardGeocodeAsync(
+            _fixture.Options.GeocodeText!,
+            new Honua.Sdk.Admin.Geocoding.ForwardGeocodeOptions { CountryCodes = ["US"] },
+            timeout.Token).ConfigureAwait(false);
+        Assert.NotEmpty(inCountry);
     }
 
     [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
@@ -64,6 +70,8 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
             _fixture.Options.ReverseGeocodeLongitude!.Value,
             cancellationToken: timeout.Token).ConfigureAwait(false);
         Assert.NotNull(reverse);
+
+        Assert.Null(await _fixture.GeocodingClient.ReverseGeocodeAsync(-48.5, -123.4, cancellationToken: timeout.Token).ConfigureAwait(false));
     }
 
     [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
@@ -94,39 +102,11 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         }
 
         Assert.NotNull(Assert.Single(batch));
-    }
 
-    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
-    public async Task GeocodingBatch_ReturnsOneResultPerAddressInOrder()
-    {
-        using var timeout = _fixture.CreateTimeoutScope();
-
-        var batch = await _fixture.GeocodingClient.BatchGeocodeAsync(
+        var inOrder = await _fixture.GeocodingClient.BatchGeocodeAsync(
             [_fixture.Options.GeocodeText!, "zzqx no such place 000", _fixture.Options.GeocodeText!],
             cancellationToken: timeout.Token).ConfigureAwait(false);
-
-        Assert.Equal([true, false, true], batch.Select(result => result is not null));
-    }
-
-    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
-    public async Task GeocodingForward_AcceptsACountryFilter()
-    {
-        using var timeout = _fixture.CreateTimeoutScope();
-
-        var forward = await _fixture.GeocodingClient.ForwardGeocodeAsync(
-            _fixture.Options.GeocodeText!,
-            new Honua.Sdk.Admin.Geocoding.ForwardGeocodeOptions { CountryCodes = ["US"] },
-            timeout.Token).ConfigureAwait(false);
-
-        Assert.NotEmpty(forward);
-    }
-
-    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
-    public async Task GeocodingReverse_WhereNoAddressIsKnown_ReturnsNull()
-    {
-        using var timeout = _fixture.CreateTimeoutScope();
-
-        Assert.Null(await _fixture.GeocodingClient.ReverseGeocodeAsync(-48.5, -123.4, cancellationToken: timeout.Token).ConfigureAwait(false));
+        Assert.Equal([true, false, true], inOrder.Select(result => result is not null));
     }
 
     [ProtocolIntegrationFact]
