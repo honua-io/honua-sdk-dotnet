@@ -20,15 +20,14 @@ public sealed class HonuaGeoprocessingWireContractTests
         var client = CreateRecordingClient(calls);
         var opts = new HonuaBufferOptions { Distance = 250, Unit = "meters", Dissolve = true, GroupByFields = ["zone"] };
 
-        _ = await client.BufferAsync(HonuaLayerReference.FromCatalogLayer(7, outputCrs: HonuaCrsReference.FromEpsg(3857)), opts);
+        _ = await client.BufferAsync(HonuaLayerReference.FromCatalogLayer(7), opts);
         _ = await client.BufferAsync(HonuaLayerReference.FromGeoJson(SampleFeatureCollection, HonuaCrsReference.FromEpsg(4326)), opts);
-        _ = await client.BufferAsync(HonuaLayerReference.FromArtifact("honua-feature-stream:job-0/out", "customKey"), opts);
+        _ = await client.BufferAsync(HonuaLayerReference.FromArtifact("honua-feature-stream:v2;job-0/out", "customKey"), opts);
 
         Assert.Equal(3, calls.Count);
 
         Assert.Equal("analytics.buffer-aggregate", calls[0].ProcessId);
         Assert.Equal("7", calls[0].Inputs.GetProperty("layerId").GetString());
-        Assert.Equal("3857", calls[0].Inputs.GetProperty("outSrid").GetString());
         Assert.Equal("250", calls[0].Inputs.GetProperty("distance").GetString());
         Assert.False(calls[0].Inputs.TryGetProperty("input", out _));
         Assert.False(calls[0].Inputs.TryGetProperty("inputGeoJson", out _));
@@ -40,7 +39,7 @@ public sealed class HonuaGeoprocessingWireContractTests
         Assert.False(calls[1].Inputs.TryGetProperty("inputGeoJson", out _));
 
         Assert.Equal("analytics.buffer-aggregate-managed", calls[2].ProcessId);
-        Assert.Equal("honua-feature-stream:job-0/out", calls[2].Inputs.GetProperty("input").GetString());
+        Assert.Equal("honua-feature-stream:v2;job-0/out", calls[2].Inputs.GetProperty("input").GetString());
         Assert.False(calls[2].Inputs.TryGetProperty("customKey", out _));
         Assert.False(calls[2].Inputs.TryGetProperty("layerId", out _));
     }
@@ -52,9 +51,9 @@ public sealed class HonuaGeoprocessingWireContractTests
         var client = CreateRecordingClient(calls);
         var opts = new HonuaDissolveOptions { Unit = "kilometers", GroupByFields = ["district"] };
 
-        _ = await client.DissolveAsync(HonuaLayerReference.FromCatalogLayer(12, outputCrs: HonuaCrsReference.FromEpsg(3857)), opts);
+        _ = await client.DissolveAsync(HonuaLayerReference.FromCatalogLayer(12), opts);
         _ = await client.DissolveAsync(HonuaLayerReference.FromGeoJson(SampleFeatureCollection, HonuaCrsReference.FromEpsg(3857)), opts);
-        _ = await client.DissolveAsync(HonuaLayerReference.FromArtifact("honua-feature-stream:job-1/out"), opts);
+        _ = await client.DissolveAsync(HonuaLayerReference.FromArtifact("honua-feature-stream:v2;job-1/out"), opts);
 
         Assert.Equal(3, calls.Count);
 
@@ -75,7 +74,7 @@ public sealed class HonuaGeoprocessingWireContractTests
         Assert.False(calls[1].Inputs.TryGetProperty("inputGeoJson", out _));
 
         Assert.Equal("analytics.buffer-aggregate-managed", calls[2].ProcessId);
-        Assert.Equal("honua-feature-stream:job-1/out", calls[2].Inputs.GetProperty("input").GetString());
+        Assert.Equal("honua-feature-stream:v2;job-1/out", calls[2].Inputs.GetProperty("input").GetString());
         Assert.Equal("0", calls[2].Inputs.GetProperty("distance").GetString());
         Assert.Equal("true", calls[2].Inputs.GetProperty("dissolve").GetString());
     }
@@ -90,7 +89,7 @@ public sealed class HonuaGeoprocessingWireContractTests
 
         var clipThenBuffer = await client.Chain(inline).Clip(mask).Buffer(500).RunAsync();
         Assert.Equal(["overlay.clip", "analytics.buffer-aggregate-managed"], clipThenBuffer.Steps.Select(s => s.ProcessId));
-        Assert.Equal("honua-feature-stream:job-1/layer", calls[1].Inputs.GetProperty("input").GetString());
+        Assert.Equal("job-1", SourceJob(calls[1].Inputs.GetProperty("input")));
         Assert.Equal("500", calls[1].Inputs.GetProperty("distance").GetString());
 
         var catalogDissolve = await client.Chain(HonuaLayerReference.FromCatalogLayer(3)).Dissolve().RunAsync();

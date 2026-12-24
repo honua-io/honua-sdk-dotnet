@@ -346,22 +346,24 @@ class SdkCertificationTests(unittest.TestCase):
                 self.assertIn("nightly", cell["requiredTiers"])
 
     def test_process_metadata_has_executing_protocol_mappings(self):
-        document = MODULE.build_document()
         expected = {
-            "GetLandingPageAsync": "LandingPage_LinksToDiscoveryResources",
-            "GetConformanceAsync": "Conformance_DeclaresProcessesCore",
-            "ListProcessesAsync": "ProcessCatalog_DescribesCanonicalPlanInput",
-            "GetProcessAsync": "ProcessCatalog_DescribesCanonicalPlanInput",
+            "GetLandingPageAsync(CancellationToken)": "LandingPage_LinksToDiscoveryResources",
+            "GetConformanceAsync(CancellationToken)": "Conformance_DeclaresProcessesCore",
+            "ListProcessesAsync(CancellationToken)": "ProcessCatalog_DescribesCanonicalPlanInput",
+            "ListProcessesAsync(int,int,CancellationToken)": "ProcessCatalogPages_FollowEachOther",
+            "GetProcessAsync(string,CancellationToken)": "ProcessCatalog_DescribesCanonicalPlanInput",
         }
-        operations = [cell for cell in document["operations"]
+        names = {signature.split("(", 1)[0] for signature in expected}
+        operations = {cell["id"].split(".IHonuaProcessesClient.", 1)[1]: cell
+                      for cell in MODULE.build_document()["operations"]
                       if cell["client"].endswith(".IHonuaProcessesClient")
-                      and cell["operation"] in expected]
-        self.assertEqual(len(expected), len(operations))
-        for cell in operations:
+                      and cell["operation"] in names}
+        self.assertEqual(expected.keys(), operations.keys())
+        for signature, cell in operations.items():
             with self.subTest(operation=cell["id"]):
                 self.assertEqual("exercised", cell["status"])
                 self.assertIn("Honua.Sdk.ProtocolIntegration.Tests.ProcessMetadataProtocolIntegrationTests."
-                              + expected[cell["operation"]], cell["tests"])
+                              + expected[signature], cell["tests"])
                 self.assertEqual("included", cell["releaseDenominator"])
                 self.assertEqual(["nightly", "release"], cell["requiredTiers"])
 

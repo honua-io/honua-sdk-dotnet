@@ -17,5 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Honua.Sdk.Cli\Honua.Sdk.Cli.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\ServerEndpoints.cs" Link="Shared\ServerEndpoints.cs" />
+  </ItemGroup>
 
 </Project>

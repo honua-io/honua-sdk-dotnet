@@ -98,8 +98,9 @@ public static partial class HonuaFailureReceiptFactory
             Kind = kind,
             Code = code,
             Retryable = retryable,
-            WriteMayHaveCommitted = declaredRetryable != true
-                && HttpWriteOutcome.MayHaveCommitted(input.Response?.RequestMessage, classificationStatus),
+            WriteMayHaveCommitted = HttpWriteOutcome.EarlierReplyWasLost(input.Response?.RequestMessage)
+                || (declaredRetryable != true
+                    && HttpWriteOutcome.MayHaveCommitted(input.Response?.RequestMessage, classificationStatus)),
             RetryAfter = ResolveHttpRetryAfter(source, input.Response),
             CorrelationId = ResolveHttpCorrelationId(source, root, input.Response),
             FieldErrors = ParseFieldErrors(source, root),

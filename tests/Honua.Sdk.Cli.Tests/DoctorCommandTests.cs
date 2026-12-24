@@ -84,7 +84,7 @@ public sealed class DoctorCommandTests
         string output = Path.Combine(temporary.Path, "bundle.json");
         StubHandler handler = StubHandler.FromResult(request =>
         {
-            Assert.Equal("https://example.test/honua/api/v1/services?limit=1", request.RequestUri!.AbsoluteUri);
+            Assert.Equal("https://example.test/honua/api/v1/capabilities/manifest", request.RequestUri!.AbsoluteUri);
             Assert.Null(request.Headers.Authorization);
             HttpResponseMessage response = new(HttpStatusCode.OK)
             {
@@ -110,7 +110,7 @@ public sealed class DoctorCommandTests
         Assert.DoesNotContain("raw-cookie", artifact, StringComparison.Ordinal);
         using JsonDocument document = JsonDocument.Parse(artifact);
         Assert.Empty(DiagnosticSchema.Instance.Validate(document.RootElement));
-        Assert.Equal("/honua/api/v1/services?limit={value}",
+        Assert.Equal("/honua/api/v1/capabilities/manifest",
             document.RootElement.GetProperty("envelopes")[0].GetProperty("normalizedPath").GetString());
     }
 

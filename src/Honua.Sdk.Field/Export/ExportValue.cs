@@ -67,6 +67,27 @@ internal static class ExportValue
         return name;
     }
 
+    // The first of two equal names keeps it, so a form field never takes the name of a record column.
+    public static IReadOnlyList<string> DistinctNames(IReadOnlyList<string> names, Action<string, string> warn)
+    {
+        var requested = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return names.Select(NameApart).ToList();
+
+        string NameApart(string name)
+        {
+            if (used.Add(name))
+            {
+                return name;
+            }
+
+            var distinct = NumberUntilUnused($"{name}_answer", requested);
+            used.Add(distinct);
+            warn(name, $"Another column has this name, so this field was exported as '{distinct}'.");
+            return distinct;
+        }
+    }
+
     public static string XmlSafe(string value, Action<string> warn)
     {
         var safe = new StringBuilder(value.Length);

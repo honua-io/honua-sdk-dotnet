@@ -64,7 +64,7 @@ internal static class DiagnosticDoctor
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
-        Uri target = AppendPath(baseUri, "/api/v1/services?limit=1");
+        Uri target = AppendPath(baseUri, "/api/v1/capabilities/manifest");
         using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutSource.CancelAfter(timeout);
         try

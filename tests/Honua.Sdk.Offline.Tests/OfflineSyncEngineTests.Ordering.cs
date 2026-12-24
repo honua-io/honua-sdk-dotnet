@@ -76,7 +76,7 @@ public sealed partial class OfflineSyncEngineTests
         await PushAsync(server, journal);
         Assert.Empty(server.Names);
 
-        await journal.MarkFailedAsync("op-a", "reviewer kept the server version");
+        await journal.DiscardAsync("op-a");
         await PushAsync(server, journal);
 
         Assert.Equal("second", server.Names["42"]);
@@ -286,6 +286,7 @@ public sealed partial class OfflineSyncEngineTests
     {
         private readonly List<OfflineChangeJournalEntry> _edits = [.. edits];
         private readonly Dictionary<string, Status> _statuses = [];
+        private readonly Dictionary<string, string> _failureReasons = [];
 
         public enum Status
         {
@@ -365,10 +366,35 @@ public sealed partial class OfflineSyncEngineTests
         }
 
         public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
-            => SetStatus(operationId, Status.Failed);
+        {
+            _failureReasons[operationId] = reason;
+            return SetStatus(operationId, Status.Failed);
+        }
+
+        public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(string packageId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFailedEdit>>(_edits
+                .Where(edit => edit.PackageId == packageId && StatusOf(edit.OperationId) == Status.Failed)
+                .Select(edit => new OfflineFailedEdit { Edit = edit, Reason = _failureReasons[edit.OperationId] })
+                .ToArray());
+
+        public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+            => SetStatus(operationId, Status.Pending);
+
+        public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
+        {
+            _edits.RemoveAll(edit => edit.OperationId == operationId);
+            return Task.CompletedTask;
+        }
 
         public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
             => SetStatus(conflict.OperationId, Status.Conflict);
+
+        public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+        {
+            var position = _edits.FindIndex(edit => edit.OperationId == operationId);
+            _edits[position] = _edits[position] with { Delivery = delivery };
+            return Task.CompletedTask;
+        }
 
         private Task SetStatus(string operationId, Status status)
         {

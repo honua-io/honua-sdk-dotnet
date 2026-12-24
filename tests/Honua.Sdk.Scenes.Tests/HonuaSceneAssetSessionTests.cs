@@ -379,7 +379,7 @@ public sealed class HonuaSceneAssetSessionTests
         Assert.Contains("[redacted]", failure.Message, StringComparison.Ordinal);
         foreach (var credential in new[] { SecretToken, "hunter", "hun", "ter2zz", "9f8e7d6c", "482913", "dXNlcjpwYXNzd29yZA", "eyJhbGciOiJIUzI1NiJ9", "c2ln" })
         {
-            Assert.DoesNotContain(credential, failure.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(credential, WithoutStackTraces(failure), StringComparison.Ordinal);
         }
     }
 
@@ -513,6 +513,18 @@ public sealed class HonuaSceneAssetSessionTests
         using var session = client.CreateAssetSession(resolution, resolution.Endpoints[0]);
 
         return await Assert.ThrowsAsync<HonuaHttpException>(() => session.EnsureAccessAsync());
+    }
+
+    // A stack trace names source files, whose path can hold any text.
+    private static string WithoutStackTraces(Exception failure)
+    {
+        var text = failure.ToString();
+        for (var part = failure; part is not null; part = part.InnerException)
+        {
+            text = part.StackTrace is { Length: > 0 } trace ? text.Replace(trace, string.Empty, StringComparison.Ordinal) : text;
+        }
+
+        return text;
     }
 
     private static RecordingHandler CreateTransportFailureRefreshHandler(MutableTimeProvider time, RefreshTestState state) => new((request, _) =>

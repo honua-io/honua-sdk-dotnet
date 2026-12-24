@@ -224,6 +224,102 @@ public sealed class HonuaScenePackageManifestTests
         AssertHasCode(result, HonuaScenePackageValidationCodes.Stale);
     }
 
+    [Theory]
+    [InlineData(176.8, -178.2, true)]
+    [InlineData(180, -180, true)]
+    [InlineData(-157.84, -157.88, false)]
+    [InlineData(176.8, -181, false)]
+    public void Validate_ExtentAcrossThe180Meridian(double minLongitude, double maxLongitude, bool isValid)
+    {
+        var extent = new HonuaSceneBounds
+        {
+            MinLongitude = minLongitude,
+            MinLatitude = -20.7,
+            MaxLongitude = maxLongitude,
+            MaxLatitude = -12.4,
+        };
+
+        var result = CreateManifest(extent: extent).Validate(FreshNow);
+
+        Assert.Equal(isValid, result.IsValid);
+        Assert.Equal(isValid ? HonuaScenePackageState.Ready : HonuaScenePackageState.Invalid, result.State);
+    }
+
+    [Theory]
+    [InlineData("tiles//a.b3dm")]
+    [InlineData("tiles/")]
+    [InlineData("tiles/a.b3dm.")]
+    [InlineData("tiles/.. /a.b3dm")]
+    [InlineData("tiles/a.b3dm:stream")]
+    [InlineData("tiles/nul.json")]
+    [InlineData("tiles/a\u0001.b3dm")]
+    [InlineData("%2e%2e/a.b3dm")]
+    [InlineData("tiles/..%2f..%2fa.b3dm")]
+    [InlineData("tiles%5c..%5ca.b3dm")]
+    public void Validate_PathThatIsNoPortableFile_ReturnsInvalid(string path)
+    {
+        var result = CreateManifest(assets: AssetsWithPaths("metadata/scene.json", path)).Validate(FreshNow);
+
+        Assert.Equal(HonuaScenePackageState.Invalid, result.State);
+        AssertHasCode(result, HonuaScenePackageValidationCodes.InvalidAssetPath);
+    }
+
+    [Fact]
+    public void Validate_PathThatIsNoValidText_ReturnsInvalid()
+    {
+        var result = CreateManifest(assets: AssetsWithPaths("metadata/scene.json", "tiles/a\ud800.b3dm")).Validate(FreshNow);
+
+        AssertHasCode(result, HonuaScenePackageValidationCodes.InvalidAssetPath);
+    }
+
+    [Theory]
+    [InlineData("tiles/a.b3dm")]
+    [InlineData("tiles/A.B3DM")]
+    [InlineData("tiles/%61.b3dm")]
+    public void Validate_TwoAssetsWithOneFile_ReturnsInvalid(string second)
+    {
+        var assets = AssetsWithPaths("metadata/scene.json", "tiles/a.b3dm", second);
+
+        var result = CreateManifest(assets: assets).Validate(FreshNow);
+
+        Assert.Equal(HonuaScenePackageState.Invalid, result.State);
+        Assert.Equal("asset-2", Assert.Single(result.Issues, issue => issue.Code == "duplicate-asset-path").AssetKey);
+    }
+
+    [Fact]
+    public void Validate_OrdinaryPaths_AreReady()
+    {
+        var assets = AssetsWithPaths("metadata/scene.json", "tiles/12/742/1619.v1.terrain", "textures/façade 1%20b.png", ".well-known/console.json");
+
+        var result = CreateManifest(assets: assets).Validate(FreshNow);
+
+        Assert.True(result.IsValid, FormatIssues(result));
+    }
+
+    [Fact]
+    public void Validate_NullAssetList_ReturnsInvalid()
+    {
+        var manifest = HonuaScenePackageManifest.ParseJson("""
+            {"schemaVersion":"honua.scene-package.v1","byteBudget":{"maxPackageBytes":10,"declaredBytes":5},"assets":null}
+            """);
+
+        var result = manifest.Validate(FreshNow);
+
+        Assert.Equal(HonuaScenePackageState.Invalid, result.State);
+        AssertHasCode(result, HonuaScenePackageValidationCodes.MissingAssets);
+    }
+
+    private static HonuaScenePackageAsset[] AssetsWithPaths(params string[] paths) => [.. paths.Select(static (path, index) =>
+        new HonuaScenePackageAsset
+        {
+            Key = $"asset-{index}",
+            Type = index == 0 ? HonuaScenePackageAssetTypes.SceneMetadata : HonuaScenePackageAssetTypes.ThreeDimensionalTileContent,
+            Path = path,
+            Bytes = 1,
+            Sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            Required = true,
+        })];
+
     private static HonuaScenePackageManifest CreateManifest(
         string? schemaVersion = null,
         string? sceneId = null,

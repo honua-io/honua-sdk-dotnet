@@ -161,7 +161,20 @@ public sealed class OfflinePullProtocolIntegrationTests(ProtocolIntegrationFixtu
         public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
+        public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(
+            string packageId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFailedEdit>>([]);
+
+        public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
         public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)

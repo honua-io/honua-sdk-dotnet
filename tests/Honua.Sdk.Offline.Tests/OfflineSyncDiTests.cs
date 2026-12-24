@@ -88,7 +88,20 @@ public sealed class OfflineSyncDiTests
 
         public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(
+            string packageId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFailedEdit>>([]);
+
+        public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
 
         public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }

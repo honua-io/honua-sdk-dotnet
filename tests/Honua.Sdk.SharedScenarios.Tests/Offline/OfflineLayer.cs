@@ -88,9 +88,12 @@ internal sealed class OfflineLayer : IDisposable
         for (var attempt = 0; attempt < mostAttempts && Queue.UnsentCount > 0; attempt++)
         {
             await DrainAsync(cancellationToken).ConfigureAwait(false);
-            _clock.Advance(_settings.Engine.RetryDelay);
+            WaitForRetry();
         }
     }
+
+    /// <summary>Moves the clock of the device until an edit that was held for retry is ready.</summary>
+    public void WaitForRetry() => _clock.Advance(_settings.Engine.RetryDelay);
 
     public async Task DownloadAsync(CancellationToken cancellationToken)
     {

@@ -24,7 +24,7 @@ internal sealed class DbfTable
     private DbfTable(ExportTable table, List<ExportWarning> warnings)
     {
         _warnings = warnings;
-        _columnPathPrefix = table.SectionId is null ? string.Empty : $"{table.SectionId}.";
+        _columnPathPrefix = table.PathPrefix;
         _rows = table.Rows.ToList();
 
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -56,41 +56,26 @@ public sealed class FeatureStreamEventProcessor
         lock (_gate)
         {
             var key = GetCursorKey(featureEvent);
-            if (!_cursors.TryGetValue(key, out var cursor))
+            var cursor = _cursors.GetValueOrDefault(key);
+            var decision = Decide(featureEvent, cursor);
+            if (decision is FeatureStreamEventDecision.Accepted)
             {
-                cursor = new StreamCursor();
-                _cursors.Add(key, cursor);
+                cursor = new StreamCursor(
+                    featureEvent.SequenceNumber ?? cursor.LastSequenceNumber,
+                    featureEvent.SequenceToken ?? cursor.LastSequenceToken);
+                _cursors[key] = cursor;
             }
 
-            if (featureEvent.SequenceNumber.HasValue)
-            {
-                var sequenceNumber = featureEvent.SequenceNumber.Value;
-                if (cursor.LastSequenceNumber.HasValue)
-                {
-                    if (sequenceNumber == cursor.LastSequenceNumber.Value)
-                    {
-                        return ToResult(FeatureStreamEventDecision.DuplicateSequence, cursor);
-                    }
+            return ToResult(decision, cursor);
+        }
+    }
 
-                    if (sequenceNumber < cursor.LastSequenceNumber.Value)
-                    {
-                        return ToResult(FeatureStreamEventDecision.StaleSequence, cursor);
-                    }
-                }
-
-                cursor.LastSequenceNumber = sequenceNumber;
-                cursor.LastSequenceToken = featureEvent.SequenceToken ?? cursor.LastSequenceToken;
-                return ToResult(FeatureStreamEventDecision.Accepted, cursor);
-            }
-
-            if (!string.IsNullOrWhiteSpace(featureEvent.SequenceToken) &&
-                string.Equals(featureEvent.SequenceToken, cursor.LastSequenceToken, StringComparison.Ordinal))
-            {
-                return ToResult(FeatureStreamEventDecision.DuplicateSequence, cursor);
-            }
-
-            cursor.LastSequenceToken = featureEvent.SequenceToken ?? cursor.LastSequenceToken;
-            return ToResult(FeatureStreamEventDecision.Accepted, cursor);
+    internal FeatureStreamEventProcessResult Preview(FeatureStreamEvent featureEvent)
+    {
+        lock (_gate)
+        {
+            var cursor = _cursors.GetValueOrDefault(GetCursorKey(featureEvent));
+            return ToResult(Decide(featureEvent, cursor), cursor);
         }
     }
 
@@ -103,6 +88,21 @@ public sealed class FeatureStreamEventProcessor
         {
             _cursors.Clear();
         }
+    }
+
+    private static FeatureStreamEventDecision Decide(FeatureStreamEvent featureEvent, StreamCursor cursor)
+    {
+        if (featureEvent.SequenceNumber is { } sequenceNumber)
+        {
+            return sequenceNumber == cursor.LastSequenceNumber ? FeatureStreamEventDecision.DuplicateSequence
+                : sequenceNumber < cursor.LastSequenceNumber ? FeatureStreamEventDecision.StaleSequence
+                : FeatureStreamEventDecision.Accepted;
+        }
+
+        return !string.IsNullOrWhiteSpace(featureEvent.SequenceToken) &&
+            string.Equals(featureEvent.SequenceToken, cursor.LastSequenceToken, StringComparison.Ordinal)
+            ? FeatureStreamEventDecision.DuplicateSequence
+            : FeatureStreamEventDecision.Accepted;
     }
 
     private static FeatureStreamEventProcessResult ToResult(
@@ -124,10 +124,5 @@ public sealed class FeatureStreamEventProcessor
             featureEvent.Source.CollectionId ?? string.Empty,
             featureEvent.Source.TypeName ?? string.Empty);
 
-    private sealed class StreamCursor
-    {
-        public long? LastSequenceNumber { get; set; }
-
-        public string? LastSequenceToken { get; set; }
-    }
+    private readonly record struct StreamCursor(long? LastSequenceNumber, string? LastSequenceToken);
 }

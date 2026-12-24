@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Scenes;
 
@@ -49,8 +50,7 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             var target = EvaluateHopTarget(hopRequest, context.Envelope);
 
             using var wireRequest = BuildWireRequest(new WireRequestPlan(context, hopRequest, target));
-            var response = await SendWireRequestAsync(context.Invoker, wireRequest, context.Envelope.Token, cancellationToken)
-                .ConfigureAwait(false);
+            var response = await SendWireRequestAsync(context, wireRequest, cancellationToken).ConfigureAwait(false);
 
             if (!IsRedirectStatus(response.StatusCode))
             {
@@ -153,18 +153,18 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
     }
 
     private static async Task<HttpResponseMessage> SendWireRequestAsync(
-        HttpMessageInvoker invoker,
+        AssetDispatchContext context,
         HttpRequestMessage wireRequest,
-        string activeToken,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await invoker.SendAsync(wireRequest, cancellationToken).ConfigureAwait(false);
+            return await context.Limits.SendAsync(token => context.Invoker.SendAsync(wireRequest, token), cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw SceneFailures.Scrub(ex, activeToken, "Scene asset request failed");
+            throw SceneFailures.Scrub(ex, context.Envelope.Token, "Scene asset request failed");
         }
     }
 
@@ -313,4 +313,5 @@ internal readonly record struct AssetDispatchContext(
     Uri InitialTarget,
     BufferedRequestContent? BufferedContent,
     SceneAccessEnvelopeState Envelope,
-    HttpMessageInvoker Invoker);
+    HttpMessageInvoker Invoker,
+    RequestLimits Limits);

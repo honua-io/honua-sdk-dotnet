@@ -68,7 +68,7 @@ internal static class RestClientCalls
         ["ConsoleShareExport"] = host => host.Client<HonuaConsoleShareExportClient>().GetTrafficSummaryAsync(cancellationToken: host.Caller),
         ["ConsoleShareOpenData"] = host => host.Client<HonuaConsoleShareOpenDataClient>().GetPageAsync("item", cancellationToken: host.Caller),
         ["Coverages"] = host => host.Client<HonuaOgcCoveragesClient>().GetLandingPageAsync(cancellationToken: host.Caller),
-        ["FormPackage"] = host => new FormPackageClient(host.HttpClient).DownloadAsync("inspections", "tree", cancellationToken: host.Caller),
+        ["FormPackage"] = host => new FormPackageClient(host.HttpClient).DownloadPublishedAsync("inspections", host.Caller),
         ["Maps"] = host => host.Client<HonuaOgcMapsClient>().GetLandingPageAsync(cancellationToken: host.Caller),
         ["Mcp"] = host => host.Client<HonuaMcpClient>().ListToolsAsync(cancellationToken: host.Caller),
         ["OData"] = host => host.Client<HonuaODataClient>().GetServiceDocumentAsync(cancellationToken: host.Caller),
@@ -154,8 +154,8 @@ internal static class RestClientCalls
             new ExportImageRequest { ServiceId = "imagery", BoundingBox = new ImageServerExtent(), Width = 1, Height = 1 }, host.Caller),
         ["MapExport"] = host => host.Client<HonuaPrintingClient>().ExportMapAsync(
             new PrintMapRequest { RawMapJson = "{}" }, host.Caller),
-        ["MigrationScan"] = host => host.Client<HonuaAdminClient>().ScanMigrationSourceAsync(new MigrationInventoryScanRequest(), cancellationToken: host.Caller),
-        ["MigrationScanSet"] = host => host.Client<HonuaAdminClient>().ScanMigrationSourceAsync(new MigrationInventoryScanRequest(), "all", cancellationToken: host.Caller),
+        ["MigrationScan"] = host => host.Client<HonuaAdminClient>().ScanMigrationSourceAsync(new MigrationInventoryScanRequest { SourceKind = "geoservices", SourceUrl = "https://source.example.test" }, cancellationToken: host.Caller),
+        ["MigrationScanSet"] = host => host.Client<HonuaAdminClient>().ScanMigrationSourceAsync(new MigrationInventoryScanRequest { SourceKind = "geoservices", SourceUrl = "https://source.example.test" }, "all", cancellationToken: host.Caller),
         ["OidcProviderTest"] = host => host.Client<HonuaAdminClient>().TestOidcProviderAsync(Guid.Empty, host.Caller),
         ["RollbackPlan"] = host => host.Client<HonuaTemporalClient>().PlanRollbackAsync(
             "parcels", 0, new TemporalRollbackPlanRequest { Checkpoint = TemporalCheckpoint.ForGeneration(1) }, host.Caller),

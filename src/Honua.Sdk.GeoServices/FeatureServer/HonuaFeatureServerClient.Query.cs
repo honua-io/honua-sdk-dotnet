@@ -21,8 +21,16 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
+        // GeoJSON has no form for these answers, so servers refuse it for them.
+        if (query.ReturnCountOnly is true || query.ReturnIdsOnly is true || query.ReturnExtentOnly is true)
+        {
+            query = query with { Format = FeatureServerFormat.Json };
+        }
+
         var body = await ExecuteQueryAsync(serviceId, layerId, BuildQueryParams(query), cancellationToken).ConfigureAwait(false);
-        return DeserializeQueryResponse(body);
+        return query.Format is FeatureServerFormat.GeoJson
+            ? GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.GeoJsonQueryDocument, "GeoJSON query response").ToQueryResponse()
+            : DeserializeQueryResponse(body);
     }
 
     /// <summary>Queries the total matching feature count for the specified FeatureServer layer.</summary>
@@ -32,7 +40,7 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
-        var parameters = BuildQueryParams(query);
+        var parameters = BuildQueryParams(query with { Format = FeatureServerFormat.Json });
         parameters.Add(("returnCountOnly", "true"));
 
         var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
@@ -48,7 +56,7 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
-        var parameters = BuildQueryParams(query);
+        var parameters = BuildQueryParams(query with { Format = FeatureServerFormat.Json });
         parameters.Add(("returnIdsOnly", "true"));
 
         var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
@@ -63,7 +71,7 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
-        var parameters = BuildQueryParams(query);
+        var parameters = BuildQueryParams(query with { Format = FeatureServerFormat.Json });
         parameters.Add(("returnExtentOnly", "true"));
 
         var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
@@ -157,12 +165,14 @@ public sealed partial class HonuaFeatureServerClient
             return page.ObjectIds?.Select(static objectId => objectId.ToString(CultureInfo.InvariantCulture)).ToList();
         }
 
-        if (string.IsNullOrEmpty(page.ObjectIdFieldName) || page.Features is null)
+        // A distinct GeoJSON row stands for many records, so its id identifies nothing.
+        if (page.Features is null || query is { ReturnDistinctValues: true, Format: FeatureServerFormat.GeoJson })
         {
             return null;
         }
 
-        var objectIds = page.Features.Select(feature => TryGetFeatureId(feature, page.ObjectIdFieldName)).OfType<string>().ToList();
+        var objectIds = page.Features
+            .Select(feature => feature.Id ?? TryGetFeatureId(feature, page.ObjectIdFieldName)).OfType<string>().ToList();
         return objectIds.Count == page.Features.Count ? objectIds : null;
     }
 
