@@ -14,7 +14,7 @@ internal static class GeoJsonGeometryReader
     // Returns the reason when the geometry cannot be imported.
     public static string? TryRead(JsonElement feature, FieldRecord record)
     {
-        if (!feature.TryGetProperty("geometry", out var geometry) || geometry.ValueKind == JsonValueKind.Null)
+        if (!feature.TryGetProperty("geometry", out var geometry) || geometry.ValueKind == JsonValueKind.Null || HasNoPositions(geometry))
         {
             return null;
         }
@@ -35,6 +35,13 @@ internal static class GeoJsonGeometryReader
         record.Geometry = geometry.Clone();
         return null;
     }
+
+    private static bool HasNoPositions(JsonElement geometry)
+        => geometry.ValueKind == JsonValueKind.Object
+            && geometry.Text("type") is "Point" or "MultiPoint" or "LineString" or "MultiLineString" or "Polygon" or "MultiPolygon"
+            && geometry.TryGetProperty("coordinates", out var coordinates)
+            && coordinates.ValueKind == JsonValueKind.Array
+            && coordinates.GetArrayLength() == 0;
 
     private static bool IsGeometry(JsonElement geometry)
     {

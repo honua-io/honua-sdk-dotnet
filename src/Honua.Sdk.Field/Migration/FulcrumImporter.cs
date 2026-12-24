@@ -76,11 +76,21 @@ public static class FulcrumImporter
                 continue;
             }
 
-            var record = MapGeoJsonRecord(props, form.FormId, columns);
+            var record = new FieldRecord
+            {
+                RecordId = ExportedId(props) ?? Guid.NewGuid().ToString("n"),
+                FormId = form.FormId,
+                Status = RecordStatus.Submitted,
+            };
             if (GeoJsonGeometryReader.TryRead(feature, record) is { } reason)
             {
                 skipped.Add(ExportedId(props) is { } id ? $"record {id} ({reason})" : $"feature #{index} ({reason})");
                 continue;
+            }
+
+            foreach (var property in props.EnumerateObject().Where(property => columns.Holds(property.Name) || !IsPlacedElsewhere(property.Name, record)))
+            {
+                columns.Copy(record, property.Name, property.Value);
             }
 
             records.Add(record);
@@ -136,7 +146,7 @@ public static class FulcrumImporter
                 continue;
             }
 
-            foreach (var (cell, column) in cells.Zip(header).Where((_, index) => !placed.Contains(index)))
+            foreach (var (cell, column) in cells.Zip(header).Where((item, index) => columns.Holds(item.Second) || !placed.Contains(index)))
             {
                 columns.Copy(record, column, cell);
             }
@@ -174,26 +184,6 @@ public static class FulcrumImporter
     }
 
     private static string? ExportedId(JsonElement props) => props.Text("fulcrum_id") ?? props.Text("_record_id");
-
-    private static FieldRecord MapGeoJsonRecord(JsonElement props, string formId, ImportedColumns columns)
-    {
-        var record = new FieldRecord
-        {
-            RecordId = ExportedId(props) ?? Guid.NewGuid().ToString("n"),
-            FormId = formId,
-            Status = RecordStatus.Submitted,
-        };
-
-        foreach (var prop in props.EnumerateObject())
-        {
-            if (!IsPlacedElsewhere(prop.Name))
-            {
-                columns.Copy(record, prop.Name, prop.Value);
-            }
-        }
-
-        return record;
-    }
 
     private static void MapElements(JsonElement elements, List<FormField> fields, List<string> skipped)
     {
@@ -311,9 +301,12 @@ public static class FulcrumImporter
         return root;
     }
 
-    // The record id and the geometry hold these.
-    private static bool IsPlacedElsewhere(string property)
-        => property.ToUpperInvariant() is "FULCRUM_ID" or "_RECORD_ID" or "LATITUDE" or "LONGITUDE" or "_LATITUDE" or "_LONGITUDE";
+    private static bool IsPlacedElsewhere(string property, FieldRecord record) => property.ToUpperInvariant() switch
+    {
+        "FULCRUM_ID" or "_RECORD_ID" => true,
+        "LATITUDE" or "LONGITUDE" or "_LATITUDE" or "_LONGITUDE" => record.Location is not null || record.Geometry is not null,
+        _ => false,
+    };
 
     private static FieldGeoPoint? ReadCsvPoint(IReadOnlyList<string> cells, int latIdx, int lonIdx)
     {

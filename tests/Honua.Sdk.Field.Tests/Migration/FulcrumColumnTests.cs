@@ -69,6 +69,17 @@ public sealed class FulcrumColumnTests
         Assert.Equal(["latitude (column not in the form)", "easting (column not in the form)"], result.Skipped);
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"type":"Point","coordinates":[]}""")]
+    public void CoordinatesWithoutAGeometry_AreListed(string geometry)
+    {
+        var result = FulcrumImporter.ImportGeoJsonRecords(Form, $$"""{"type":"Feature","properties":{"asset_id":"H-1","latitude":21,"longitude":-157},"geometry":{{geometry}} }""");
+
+        Assert.Equal("H-1", Assert.Single(result.Records).Values["asset_id"]);
+        Assert.Equal(["latitude (column not in the form)", "longitude (column not in the form)"], result.Skipped);
+    }
+
     private static MigratedForm ImportGeoJson(params string[] properties)
         => FulcrumImporter.ImportGeoJsonRecords(Form, $$"""{"type":"FeatureCollection","features":[{{string.Join(
             ',', properties.Select(values => $$"""{"type":"Feature","properties":{{values}},"geometry":null}"""))}}]}""");

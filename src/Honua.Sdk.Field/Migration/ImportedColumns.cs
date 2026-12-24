@@ -19,6 +19,8 @@ internal sealed class ImportedColumns(FormDefinition form)
 
     public IEnumerable<string> Dropped => _dropped.Select(column => $"{column} (column not in the form)");
 
+    public bool Holds(string column) => _fields.ContainsKey(column);
+
     public void Copy(FieldRecord record, string column, JsonElement value)
     {
         if (_fields.TryGetValue(column, out var field))
