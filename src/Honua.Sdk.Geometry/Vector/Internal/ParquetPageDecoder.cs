@@ -18,6 +18,7 @@ internal readonly record struct ParquetColumnDecodeContext(
     internal bool IsUtf8 => Schema is not null && string.Equals(Schema.ConvertedType, "UTF8", StringComparison.OrdinalIgnoreCase);
     internal bool IsDate => Schema is not null && string.Equals(Schema.ConvertedType, ParquetThriftFooterParser.DateTypeName, StringComparison.OrdinalIgnoreCase);
     internal ParquetTimestamp? Timestamp => ParquetTimestamp.FromTypeName(Schema?.ConvertedType);
+    internal ParquetTimeOfDay? TimeOfDay => ParquetTimeOfDay.FromTypeName(Schema?.ConvertedType);
     internal bool IsUnsignedInt32 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_32", StringComparison.OrdinalIgnoreCase);
     internal bool IsUnsignedInt64 => Schema is not null && string.Equals(Schema.ConvertedType, "UINT_64", StringComparison.OrdinalIgnoreCase);
 }
@@ -203,11 +204,17 @@ internal static class ParquetPageDecoder
     {
         ParquetThriftFooterParser.TypeBoolean => ReadPlainBooleans(data, count),
         ParquetThriftFooterParser.TypeInt32 when ctx.IsDate => ReadPlainDates(data, ctx, count),
+        ParquetThriftFooterParser.TypeInt32 when ctx.TimeOfDay is { } time =>
+            ReadFixedWidth(data, count, 4, s => time.Format(BinaryPrimitives.ReadInt32LittleEndian(s), ctx.Chunk.ColumnName)),
         ParquetThriftFooterParser.TypeInt32 => ctx.IsUnsignedInt32
             ? ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadUInt32LittleEndian(s))
             : ReadFixedWidth(data, count, 4, static s => BinaryPrimitives.ReadInt32LittleEndian(s)),
-        ParquetThriftFooterParser.TypeInt64 when ctx.Timestamp is { } timestamp
-            => ReadPlainTimestamps(data, (timestamp, ctx.Chunk.ColumnName), count),
+        ParquetThriftFooterParser.TypeInt64 when ctx.Timestamp is { } timestamp =>
+            ReadFixedWidth(data, count, 8, s => timestamp.Format(BinaryPrimitives.ReadInt64LittleEndian(s), ctx.Chunk.ColumnName)),
+        ParquetThriftFooterParser.TypeInt64 when ctx.TimeOfDay is { } time =>
+            ReadFixedWidth(data, count, 8, s => time.Format(BinaryPrimitives.ReadInt64LittleEndian(s), ctx.Chunk.ColumnName)),
+        ParquetThriftFooterParser.TypeInt96 =>
+            ReadFixedWidth(data, count, ParquetTimestamp.Int96Width, s => ParquetTimestamp.FormatInt96(s, ctx.Chunk.ColumnName)),
         ParquetThriftFooterParser.TypeInt64 => ctx.IsUnsignedInt64
             ? ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadUInt64LittleEndian(s))
             : ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadInt64LittleEndian(s)),
@@ -215,7 +222,7 @@ internal static class ParquetPageDecoder
         ParquetThriftFooterParser.TypeDouble => ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadDoubleLittleEndian(s)),
         ParquetThriftFooterParser.TypeByteArray => ReadPlainByteArrays(data, ctx, count),
         _ => throw new NotSupportedException(
-            $"Parquet physical type '{ParquetThriftFooterParser.MapPhysicalTypeName(ctx.Chunk.PhysicalType)}' is not supported."),
+            $"Parquet physical type '{ParquetThriftFooterParser.MapPhysicalTypeName(ctx.Chunk.PhysicalType)}' of column '{ctx.Chunk.ColumnName}' is not supported."),
     };
 
     private static object?[] ReadPlainDates(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count)
@@ -223,9 +230,6 @@ internal static class ParquetPageDecoder
         var columnName = ctx.Chunk.ColumnName;
         return ReadFixedWidth(data, count, 4, s => FormatDate(BinaryPrimitives.ReadInt32LittleEndian(s), columnName));
     }
-
-    private static object?[] ReadPlainTimestamps(ReadOnlySpan<byte> data, (ParquetTimestamp Timestamp, string Name) column, int count)
-        => ReadFixedWidth(data, count, 8, s => column.Timestamp.Format(BinaryPrimitives.ReadInt64LittleEndian(s), column.Name));
 
     private static string FormatDate(int daysSinceUnixEpoch, string columnName)
     {

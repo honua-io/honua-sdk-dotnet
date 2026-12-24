@@ -11,6 +11,7 @@ internal static partial class ParquetThriftFooterParser
     internal const int TypeBoolean = 0;
     internal const int TypeInt32 = 1;
     internal const int TypeInt64 = 2;
+    internal const int TypeInt96 = 3;
     internal const int TypeFloat = 4;
     internal const int TypeDouble = 5;
     internal const int TypeByteArray = 6;
@@ -57,7 +58,7 @@ internal static partial class ParquetThriftFooterParser
         TypeBoolean => "BOOLEAN",
         TypeInt32 => "INT32",
         TypeInt64 => "INT64",
-        3 => "INT96",
+        TypeInt96 => ParquetTimestamp.Int96TypeName,
         TypeFloat => "FLOAT",
         TypeDouble => "DOUBLE",
         TypeByteArray => "BYTE_ARRAY",
@@ -187,8 +188,12 @@ internal static partial class ParquetThriftFooterParser
                     reader.SkipValue(ft);
                     result = DateTypeName;
                     break;
+                case 7:
+                    result = ParquetTimeOfDay.TypeName(ReadTimeLogicalType(ref reader).Unit);
+                    break;
                 case 8:
-                    result = ReadTimestampLogicalType(ref reader);
+                    var (unit, isUtc) = ReadTimeLogicalType(ref reader);
+                    result = isUtc ? ParquetTimestamp.UtcTypeName(unit) : ParquetTimestamp.LocalTypeName(unit);
                     break;
                 case 10:
                     result = ReadIntegerLogicalType(ref reader);
@@ -202,7 +207,7 @@ internal static partial class ParquetThriftFooterParser
         return result;
     }
 
-    private static string? ReadTimestampLogicalType(ref ThriftCompactReader reader)
+    private static (int Unit, bool IsUtc) ReadTimeLogicalType(ref ThriftCompactReader reader)
     {
         const int thriftTrue = 1;
         var isUtc = false;
@@ -218,7 +223,7 @@ internal static partial class ParquetThriftFooterParser
             }
         }
 
-        return isUtc ? ParquetTimestamp.UtcTypeName(unit) : ParquetTimestamp.LocalTypeName(unit);
+        return (unit, isUtc);
     }
 
     private static int ReadUnionMember(ref ThriftCompactReader reader)
@@ -265,6 +270,8 @@ internal static partial class ParquetThriftFooterParser
         0 => "UTF8",
         5 => DecimalTypeName,
         6 => DateTypeName,
+        7 => ParquetTimeOfDay.TypeName(1),
+        8 => ParquetTimeOfDay.TypeName(2),
         9 => ParquetTimestamp.UtcTypeName(1),
         10 => ParquetTimestamp.UtcTypeName(2),
         11 => "UINT_8",

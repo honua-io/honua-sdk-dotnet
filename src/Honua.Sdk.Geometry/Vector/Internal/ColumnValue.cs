@@ -36,6 +36,7 @@ internal static class ColumnValue
         (string first, string second) => Math.Sign(string.CompareOrdinal(first, second)),
         (bool first, bool second) => first.CompareTo(second),
         (DateTimeOffset, _) or (_, DateTimeOffset) => ReadTime(left).CompareTo(ReadTime(right)),
+        (TimeOnly, _) or (_, TimeOnly) => ReadTimeOfDay(left).CompareTo(ReadTimeOfDay(right)),
         _ => throw new ArgumentException(
             $"The value '{left}' of type {left.GetType().Name} cannot be compared with '{right}' of type {right.GetType().Name}."),
     };
@@ -46,6 +47,13 @@ internal static class ColumnValue
         string text when DateTimeOffset.TryParse(
             text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) => time,
         _ => throw new ArgumentException($"The value '{value}' is not a date or time, and its meaning as one is not known."),
+    };
+
+    public static TimeOnly ReadTimeOfDay(object value) => value switch
+    {
+        TimeOnly time => time,
+        string text when TimeOnly.TryParse(text, CultureInfo.InvariantCulture, out var time) => time,
+        _ => throw new ArgumentException($"The value '{value}' is not a time of day such as '12:30:45'."),
     };
 
     private static double ToDouble(object value)

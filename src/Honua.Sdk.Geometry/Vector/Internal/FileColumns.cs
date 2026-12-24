@@ -7,6 +7,7 @@ internal enum FileColumnKind
 {
     Value,
     Time,
+    TimeOfDay,
     UnscaledDecimal,
 }
 
@@ -25,6 +26,7 @@ internal sealed class FileColumns(IEnumerable<KeyValuePair<string, FileColumnKin
         return kind switch
         {
             FileColumnKind.Time => row => Read(row, column) is { } value ? ColumnValue.ReadTime(value) : null,
+            FileColumnKind.TimeOfDay => row => Read(row, column) is { } value ? ColumnValue.ReadTimeOfDay(value) : null,
             FileColumnKind.UnscaledDecimal => throw new NotSupportedException(
                 $"The file stores the decimals of column '{column}' as whole numbers without their scale, so a query cannot compare them."),
             _ => row => Read(row, column),

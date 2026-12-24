@@ -95,7 +95,10 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         {
             ParquetThriftFooterParser.DateTypeName => FileColumnKind.Time,
             ParquetThriftFooterParser.DecimalTypeName => FileColumnKind.UnscaledDecimal,
-            var typeName => ParquetTimestamp.FromTypeName(typeName) is null ? FileColumnKind.Value : FileColumnKind.Time,
+            _ when column.PhysicalType == ParquetTimestamp.Int96TypeName || ParquetTimestamp.FromTypeName(column.ConvertedType) is not null =>
+                FileColumnKind.Time,
+            _ when ParquetTimeOfDay.FromTypeName(column.ConvertedType) is not null => FileColumnKind.TimeOfDay,
+            _ => FileColumnKind.Value,
         });
 
     private static void DecodeRowGroup(

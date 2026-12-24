@@ -43,7 +43,7 @@ Every client reads CRS names through `HonuaSpatialReference.Parse`, which accept
 `4326`, `EPSG:4326`, `urn:ogc:def:crs:EPSG::4326`,
 `http://www.opengis.net/def/crs/EPSG/0/4326`, `CRS84`, and WKT. A compound URN
 or URI, such as `urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::5773`, is read as its
-horizontal CRS and its vertical code. Web Mercator aliases such as `102100` mean
+horizontal CRS and its vertical code. The second part must be a vertical CRS. Web Mercator aliases such as `102100` mean
 EPSG:3857. A name it cannot read throws an exception that repeats the name, and no
 request is sent.
 
