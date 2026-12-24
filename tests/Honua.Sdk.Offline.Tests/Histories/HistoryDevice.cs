@@ -27,6 +27,8 @@ internal sealed class DeviceEdit(OfflineChangeJournalEntry entry)
 
     public OfflineConflictEnvelope? Conflict { get; set; }
 
+    public string? FailureReason { get; set; }
+
     public bool IsUnsent => State is EditState.Pending or EditState.Claimed or EditState.InConflict;
 
     public string Name => HistoryDevice.NameOf(Entry.Feature, Entry.DeleteIds);
@@ -47,6 +49,8 @@ internal sealed class HistoryDevice(string packageId, SourceDescriptor source)
     public IReadOnlyList<DeviceEdit> Edits => _edits;
 
     public IEnumerable<DeviceEdit> Unsent => _edits.Where(edit => edit.IsUnsent);
+
+    public IEnumerable<DeviceEdit> Failed => _edits.Where(edit => edit.State == EditState.Failed);
 
     public IReadOnlyDictionary<string, HistoryRow> Rows => _rows.ToDictionary(row => row.Key, row => row.Value.Row);
 
@@ -100,7 +104,7 @@ internal sealed class HistoryDevice(string packageId, SourceDescriptor source)
         Queue(OfflineEditOperationKind.Delete, entry => entry with { DeleteIds = [id], BaseFeatures = versions });
     }
 
-    /// <summary>Keeps the local edit of a conflict by accepting the server's version as its new base, or drops the edit.</summary>
+    /// <summary>Sends the edit of a conflict or a failure again, with the server's version of a conflict as its new base, or drops it.</summary>
     public void Resolve(DeviceEdit edit, bool keepLocal)
     {
         edit.State = keepLocal ? EditState.Pending : EditState.Dropped;
@@ -157,8 +161,32 @@ internal sealed class HistoryDevice(string packageId, SourceDescriptor source)
             edit.Entry = edit.Entry with { AttemptCount = checkpoint.AttemptCount };
         });
 
+    public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+        => ChangeAsync(operationId, edit => edit.Entry = edit.Entry with { Delivery = delivery });
+
     public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
-        => ChangeAsync(operationId, edit => edit.State = EditState.Failed);
+        => ChangeAsync(operationId, edit =>
+        {
+            edit.State = EditState.Failed;
+            edit.FailureReason = reason;
+        });
+
+    public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(string packageId, CancellationToken cancellationToken = default)
+    {
+        Enter();
+        return Task.FromResult<IReadOnlyList<OfflineFailedEdit>>(
+            Failed.Select(edit => new OfflineFailedEdit { Edit = edit.Entry, Reason = edit.FailureReason! }).ToArray());
+    }
+
+    public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+        => ChangeAsync(operationId, edit =>
+        {
+            edit.State = EditState.Pending;
+            edit.Entry = edit.Entry with { AttemptCount = 0 };
+        });
+
+    public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
+        => ChangeAsync(operationId, edit => edit.State = EditState.Dropped);
 
     public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         => ChangeAsync(conflict.OperationId, edit =>
@@ -238,9 +266,9 @@ internal sealed class HistoryDevice(string packageId, SourceDescriptor source)
         },
     };
 
-    // An earlier unsent edit can be rejected, so the server can still have any version since the last download.
+    // An earlier edit that is unsent or failed is not on the server, so the server can still have any version since the last download.
     private FeatureRecord[] VersionsOf(string id)
-        => [.. Unsent.Where(edit => edit.FeatureId == id).SelectMany(edit => edit.Entry.BaseFeatures), ToFeature(id, _rows[id].Row)];
+        => [.. Unsent.Concat(Failed).Where(edit => edit.FeatureId == id).SelectMany(edit => edit.Entry.BaseFeatures), ToFeature(id, _rows[id].Row)];
 
     private void Queue(OfflineEditOperationKind kind, Func<OfflineChangeJournalEntry, OfflineChangeJournalEntry> describe)
         => _edits.Add(new DeviceEdit(describe(new OfflineChangeJournalEntry

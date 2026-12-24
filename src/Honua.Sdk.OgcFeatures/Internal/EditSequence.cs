@@ -96,6 +96,7 @@ internal sealed class EditSequence(CancellationToken cancellationToken)
         => Failed(edit, new FeatureEditError
         {
             CommitUnknown = true,
+            Unanswered = true,
             Message = $"No answer shows whether the edit was applied. {reason}",
         });
 

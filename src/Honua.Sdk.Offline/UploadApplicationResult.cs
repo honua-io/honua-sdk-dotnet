@@ -19,6 +19,8 @@ internal sealed record UploadApplicationResult(
 
     public FeatureEditResult? AddedFeature { get; init; }
 
+    public bool SuggestsOutage { get; init; }
+
     public bool LeavesJournal => Conflicts == 0 && RetryableFailures == 0;
 
     public static UploadApplicationResult Conflict(OfflineSyncFailure failure, OfflineConflictEnvelope conflict) =>

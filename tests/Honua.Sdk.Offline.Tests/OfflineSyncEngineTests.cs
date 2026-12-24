@@ -751,12 +751,24 @@ public sealed partial class OfflineSyncEngineTests
             return Task.CompletedTask;
         }
 
+        public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
         {
             Failed[operationId] = reason;
             Remove(operationId);
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(string packageId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFailedEdit>>([]);
+
+        public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
 
         public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         {

@@ -10,6 +10,7 @@ namespace Honua.Sdk.Offline.Tests.Histories;
 /// <summary>Passes edits to the server and injects one fault at the edit that the history chose.</summary>
 internal sealed class FaultyEditClient(IHonuaIdempotentFeatureEditClient server) : IHonuaIdempotentFeatureEditClient
 {
+    private readonly HashSet<string> _refusedKeys = [];
     private readonly Queue<(HistoryStepKind Kind, int EditsBefore)> _faults = [];
 
     public string ProviderName => server.ProviderName;
@@ -17,9 +18,6 @@ internal sealed class FaultyEditClient(IHonuaIdempotentFeatureEditClient server)
     public FeatureEditCapabilities EditCapabilities => server.EditCapabilities;
 
     public CancellationTokenSource Cancellation { get; set; } = new();
-
-    /// <summary>The number of transient failures that the engine received for each feature value or deleted feature.</summary>
-    public Dictionary<string, int> TransientFailures { get; } = [];
 
     /// <summary>The edits that the server refused for good.</summary>
     public HashSet<string> Rejected { get; } = [];
@@ -44,18 +42,22 @@ internal sealed class FaultyEditClient(IHonuaIdempotentFeatureEditClient server)
         FeatureEditRequest request, string idempotencyKey, CancellationToken cancellationToken = default)
     {
         var edit = NameOf(request);
+        if (_refusedKeys.Contains(idempotencyKey))
+        {
+            return Rejection(request);
+        }
+
         switch (NextFault())
         {
             case HistoryStepKind.MakeServerUnavailable:
-                CountTransientFailure(edit);
                 throw new HttpRequestException("The server is unavailable.", null, HttpStatusCode.ServiceUnavailable);
             // A server that has applied an edit answers its key with the first receipt.
             case HistoryStepKind.RejectEdit when !Applied.Contains(edit):
                 Rejected.Add(edit);
+                _refusedKeys.Add(idempotencyKey);
                 return Rejection(request);
             case HistoryStepKind.LoseReply:
                 await SendAsync(request, idempotencyKey, cancellationToken).ConfigureAwait(false);
-                CountTransientFailure(edit);
                 throw new HonuaHttpException("The reply was lost.", new HttpRequestException("The connection was reset."));
             case HistoryStepKind.CancelSync:
                 await SendAsync(request, idempotencyKey, cancellationToken).ConfigureAwait(false);
@@ -112,8 +114,6 @@ internal sealed class FaultyEditClient(IHonuaIdempotentFeatureEditClient server)
 
         return null;
     }
-
-    private void CountTransientFailure(string edit) => TransientFailures[edit] = TransientFailures.GetValueOrDefault(edit) + 1;
 
     private static FeatureEditResponse Rejection(FeatureEditRequest request)
     {

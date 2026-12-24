@@ -110,15 +110,27 @@ Every source in a manifest needs its own `SourceId`.
 
 Edits carry an idempotency key whenever the edit client implements
 `IHonuaIdempotentFeatureEditClient`, as the gRPC and GeoServices REST clients do.
-The key stays the same for every retry of an edit, so the server applies the edit
-once even when its reply was lost. Set `RequireIdempotentEdits` to refuse clients
-that send no key.
+The key stays the same until the server returns a result in which it did not apply the
+edit, so the server applies the edit once even when its reply was lost. After such a
+result the next send uses a new key, because a server can repeat a result to a known
+key. An add keeps its key when the result has the general code 1000, a code that can
+follow a commit such as 500, or no code, because the server may have stored it. A
+server that repeats its result then refuses a retry until it forgets the key. Set
+`RequireIdempotentEdits` to refuse clients that send no key.
+
+A server forgets a key after some time, and Honua Server does so after 24 hours. Set
+`IdempotencyKeyLifetime` to the time of your server. An add that the server may have
+stored without confirming it goes to review after that time. Look for the feature on
+the server, then return the add to pending or discard it. A server that stops while it
+stores an add can forget the key sooner, and can then store the add twice.
 
 ### Complete push, safe pull
 
 `PushAsync` claims batches of `BatchSize` edits until every edit has been tried
-once. After 50 transient failures in a row it treats the server as unavailable,
-returns the remaining edits to pending without counting an attempt, and stops.
+once. After 50 edits of one source in a row got no answer from the server, it returns
+the remaining edits of that source to pending without counting an attempt, and goes on
+with the other sources. An edit held because of an answer about its feature, such as a
+lock or a missing permission, does not count towards those 50.
 
 `PullAsync` reads every feature of a source, or `MaxFeatureCount` features when it
 is set. `PageSize` only sets the size of one request. The engine counts the
@@ -126,17 +138,17 @@ features it receives and reports the source as failed when the server has more,
 returns only features it already returned, or removes features while it is read.
 Run the pull again after such a failure.
 
-`PullAsync` leaves out every row whose feature has an unsent edit, so the local
-value stays until the edit is uploaded, rejected or resolved. Those rows count
+`PullAsync` leaves out every row whose feature has an unsent or failed edit, so the
+local value stays until the edit is uploaded, resolved or discarded. Those rows count
 toward `MaxFeatureCount` but not toward `StoredFeatureCount`.
 
 After the last page, `PullAsync` removes every stored feature of the source that
 this pull did not return, because the server deleted it or because it is outside
-the extent, the filter or the first `MaxFeatureCount` features. A feature with an unsent edit stays, and so does a
-feature added locally until its add is uploaded or rejected. A pull that fails
-removes nothing. When an unsent edit of the source has no feature identifier, the
+the extent, the filter or the first `MaxFeatureCount` features. A feature with an unsent or failed edit stays, and so does a
+feature added locally until its add is uploaded or discarded. A pull that fails
+removes nothing. When such an edit has no feature identifier, the
 engine cannot tell which feature to keep, so it removes nothing until that edit
-is sent. Give every local add an `Id` or `ObjectId`.
+is sent or discarded. Give every local add an `Id` or `ObjectId`.
 
 `IOfflineFeatureStore` carries this, so an implementation must:
 
@@ -148,8 +160,9 @@ is sent. Give every local add an `Id` or `ObjectId`.
   object identifiers.
 
 `OfflinePushResult.PendingChangeCount` is the number of edits still unsent after
-the push. `OfflineSyncRunResult.Succeeded` is true only when nothing failed and
-that count is zero. In the sync state, `LastStartedAtUtc` is the start of the run
+the push, and `FailedChangeCount` is the number of failed edits that the journal
+keeps. `OfflineSyncRunResult.Succeeded` is true only when nothing failed and
+both counts are zero. In the sync state, `LastStartedAtUtc` is the start of the run
 and `LastSucceededAtUtc` keeps the last successful run when a later run fails.
 
 ### Edit order
@@ -158,7 +171,7 @@ The engine sends edits to one feature strictly in the order they were enqueued.
 While an earlier edit is held for retry, claimed by another run or in an
 unresolved conflict, every later edit to that feature returns to pending and
 waits, across batches and across runs. Edits to other features continue. The
-wait ends when the earlier edit is uploaded, rejected or resolved.
+wait ends when the earlier edit is uploaded, marked failed, resolved or discarded.
 
 An update names its feature by `Id` or `ObjectId`, or by the attribute `OBJECTID` or
 `FID` when both are empty. For the attribute, the engine reads the name of the object
@@ -173,23 +186,30 @@ report one, as with OGC API Features and WFS. An add can hold its local identifi
 - Return edits from `GetPendingAsync` and `GetUnsentAsync` in the order they were
   enqueued. An edit keeps its position after `MarkPendingAsync` and
   `MarkRetryAsync`.
-- List every edit that has not been uploaded or rejected in `GetUnsentAsync`,
+- List every edit that has not been uploaded, marked failed or discarded in `GetUnsentAsync`,
   including claimed edits, edits held for retry and unresolved conflicts. This
   call does not claim anything.
 - Replace the local identifier of an added feature with the one in the edit
-  response, in the feature store and in every later edit with its `BaseFeatures`, in
+  response, in the feature store and in every later edit, unsent or failed, with its `BaseFeatures`, in
   `MarkUploadedAsync`. When a pull has already stored the feature under that
   identifier, replace that copy with the local one, or delete it when the local one is
   deleted. When only the attribute `OBJECTID` or `FID` of an update holds the local
   identifier, set the new one and remove the attribute. The engine does the same in the
   later edits that it has already claimed. It changes no other attribute, so keep local
   identifiers out of the other `Attributes`.
+- Store the value given to `StoreDeliveryAsync` as the `Delivery` of the edit, before the
+  method returns, and change it nowhere else. Without it, a server can answer a retried
+  edit with its earlier refusal, and an add can be stored twice.
 - Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
   unchanged in `MarkPendingAsync`.
 - Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host
-  resolves it: `MarkPendingAsync` sends the edit again, `MarkSucceededAsync` or
-  `MarkFailedAsync` drops it. Clearing the copy in `IOfflineConflictStore` does not
-  release the edits that wait behind it.
+  resolves it: `MarkPendingAsync` sends the edit again, `DiscardAsync` drops it.
+  Clearing the copy in `IOfflineConflictStore` does not release the edits that wait
+  behind it.
+- Keep a failed edit with its content and the reason after `MarkFailedAsync`, out of
+  `GetPendingAsync` and `GetUnsentAsync`, and list it in `GetFailedAsync` until
+  `RetryFailedAsync` or `DiscardAsync`. `RetryFailedAsync` returns it to its original
+  position with an attempt count of zero and no retry time.
 
 ### Changes on the server
 
@@ -209,8 +229,8 @@ await journal.EnqueueAsync(new OfflineChangeJournalEntry
 });
 ```
 
-When the feature has earlier unsent edits, add their `BaseFeatures` as well. One of
-those edits can be rejected, so the server may still have any of these versions.
+When the feature has earlier unsent or failed edits, add their `BaseFeatures` as well.
+Those edits may never be applied, so the server may still have any of these versions.
 
 Before the engine sends the edit, it reads the feature from the server and compares
 it with these versions:
@@ -228,7 +248,7 @@ it with these versions:
 `ManualReview` records the conflict with the current feature in
 `OfflineConflictEnvelope.ServerFeature` and sends nothing. To keep the local edit,
 add that `ServerFeature` to the `BaseFeatures` of the journal entry and return it to
-pending. To drop it, call `MarkSucceededAsync`. `ServerWins` drops the edit, and the
+pending. To drop it, call `DiscardAsync`. `ServerWins` drops the edit, and the
 next pull stores the server's values. `ClientWins` sends the edit without this check.
 
 An edit without a base is sent unchecked and the engine logs a warning. The check and
@@ -244,14 +264,24 @@ never by message text:
 
 | Failure | Edit | Pull source |
 |---|---|---|
-| Transport error, timeout, throttling, unavailable server, locked feature, expired sign-in or an unclassified failure that is not a client error | Held for retry, up to `MaxAttempts` | Reported as retryable |
+| Outage: transport error, timeout, 408, 429, any 5xx, an answer that cannot be read, a redirect or the sign-in page of a network, or an unclassified failure that is not a client error | Held for retry without using up an attempt | Reported as retryable |
+| Sign-in or permission missing (401, 498, 499, 403, or 407 from a proxy) | Held for retry without using up an attempt | 401, 498 and 499 are reported as retryable, 403 and 407 as not retryable |
+| The server answers the edit without accepting or refusing it, such as a locked feature or an incomplete receipt | Held for retry, up to `MaxAttempts` | Reported as retryable |
 | Conflict (409, 412, feature edit code 1004, or a change found on the server) | Follows `ConflictStrategy` | Reported as not retryable |
-| Any other rejection, such as 400, 403 or 404 | Marked failed | Reported as not retryable |
+| Any other rejection, such as 400 or 404 | Marked failed, and kept with its content | Reported as not retryable |
+
+An outage can last any time: the edits stay pending, each sync reports the outage in
+`Push.Failures` and the number of edits it left in `PendingChangeCount`, and the
+first sync after the outage and `RetryDelay` sends them. The exception is an add that
+the server may already have stored. It goes to review at once when its client sends no
+idempotency key, and otherwise when the outage lasts longer than
+`IdempotencyKeyLifetime`. A timeout, a lost reply and most 5xx answers leave this open;
+a connection that was never made and a missing sign-in or permission do not.
 
 An add without an idempotency key goes to review when the server may already have
 stored it: the reply was lost, timed out or could not be read, the caller canceled
-while the add was on its way, or the server answered 408, 500, 502 or 504. It stays
-queued when the connection was never made or the server refused the request.
+while the add was on its way, or the server answered 408 or any 5xx except 501 and 503.
+It stays queued when the connection was never made or the server refused the request.
 
 One rejected edit or failed source does not stop the others. When the caller
 cancels, the engine returns claimed edits to pending and throws
@@ -267,6 +297,35 @@ data can change while it is read.
 A pull fails when a source returns the same page twice in a row and gives neither
 feature identifiers nor a total. Such a source may ignore the requested offset, and
 the pull would never end.
+
+### Failed edits
+
+An edit fails when the server refuses it, or when the server has answered it
+`MaxAttempts` times without a decision. The engine does not send a failed edit again
+and no pull replaces the local value. The application decides:
+
+```csharp
+foreach (var failed in await journal.GetFailedAsync(packageId))
+{
+    Console.WriteLine($"{failed.Edit.OperationKind} {failed.Edit.OperationId}: {failed.Reason}");
+}
+
+await journal.RetryFailedAsync(operationId); // The next sync sends the edit again.
+await journal.DiscardAsync(operationId);     // The next pull stores the server's feature.
+```
+
+`DiscardAsync` also removes a pending edit, for example one that waits for a
+permission that the user will not get. Do not call it while a sync is running.
+
+OGC API Features and WFS deletes have no idempotency key. When the reply to such a
+delete is lost, the server can refuse the next one because the feature is already
+gone. The delete is then listed as failed, and you can discard it.
+
+A later edit of the same feature does not wait for a failed one. When you retry the
+earlier edit after the later one was uploaded, its `BaseFeatures` make the engine
+report a conflict instead of bringing back the old value. With `ClientWins`, or without
+`BaseFeatures`, the earlier edit replaces the later value. When an add fails, later
+edits of the new feature fail too: retry the add first, then those edits.
 
 ### Edit receipts
 
@@ -289,7 +348,10 @@ receives a copy. If that copy fails or is canceled, `PushAsync` propagates
 the error and releases the remaining claims. The journal keeps the conflict
 so the next push skips that edit.
 
-HTTP 409 exceptions follow the same conflict strategy as item errors.
+HTTP 409 exceptions follow the same conflict strategy as item errors, except for a
+client that sends idempotency keys: there, 409 for the whole request means that an
+earlier request with the key may still be running, so the engine holds the edit and
+sends it again.
 The engine marks invalid update and delete requests as failed
 when the provider identifies the invalid argument. It treats an argument
 error during an add as an incomplete receipt because the provider may

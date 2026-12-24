@@ -21,8 +21,7 @@ sample runs the same operation under each `OfflineConflictStrategy`:
 
 The sample also shows the detection surface (`IOfflineConflictStore.ListConflictsAsync`)
 and the resolve surface: the change journal decides what happens to the edit
-(`MarkPendingAsync` sends it again, `MarkSucceededAsync` or `MarkFailedAsync` drops
-it) and `IOfflineConflictStore.ResolveConflictAsync` clears the review copy. Later
+(`MarkPendingAsync` sends it again, `DiscardAsync` drops it) and `IOfflineConflictStore.ResolveConflictAsync` clears the review copy. Later
 edits to the same feature wait until the journal has the decision.
 
 ## Run
