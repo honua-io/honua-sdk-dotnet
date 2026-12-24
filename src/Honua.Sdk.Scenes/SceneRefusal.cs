@@ -52,7 +52,9 @@ internal static class SceneRefusal
 
     private static string WriteExplanation(JsonElement refusal)
     {
-        var credentials = new SceneCredentialMask(LeftOutValues(refusal));
+        // Another member can repeat the correlation ID, which stays readable for a support request.
+        var correlationId = refusal.TryGetProperty(CorrelationId, out var id) ? id.ToString() : null;
+        var credentials = new SceneCredentialMask(LeftOutValues(refusal).Where(leftOut => leftOut.NamesCredential || leftOut.Value != correlationId));
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream, ReadableText))
         {

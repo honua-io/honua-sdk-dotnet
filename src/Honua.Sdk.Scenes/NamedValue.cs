@@ -10,7 +10,7 @@ internal readonly partial record struct NamedValue(string Name, string Value)
 {
     private static readonly FrozenSet<string> CredentialNames = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,
-        "auth", "authorization", "bearer", "credential", "credentials", "grant", "jwt", "nonce", "otp", "pass", "session", "sid", "sig", "ticket");
+        "assertion", "auth", "authorization", "bearer", "credential", "credentials", "csrf", "grant", "jwt", "nonce", "otp", "pass", "session", "sid", "sig", "ticket", "xsrf");
 
     private static readonly FrozenSet<string> MeasureNames = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,

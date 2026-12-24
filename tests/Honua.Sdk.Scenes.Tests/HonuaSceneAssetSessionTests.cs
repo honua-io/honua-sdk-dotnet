@@ -391,6 +391,8 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("Your session expired, sign-in is required, with a limit of 1000 for EPSG:4326 and scene3d_v2.")]
     [InlineData("Bearer access is disabled.")]
     [InlineData("LiDAR-derived scenes need b3dm/pnts tiles or GeoJSONSeq, says Stewart McDougall of 2027.1.0-rc.3+build5 on iPhone15.")]
+    [InlineData("Scene campus-3dtiles-v2_1 on tiles-eu-west-1a.example.test is closed until 10:00:00Z, try in 30seconds.")]
+    [InlineData("The 1920x1080 view at 21.3069°N ended at 1709209845250.")]
     [InlineData("Authentifizierungsfehler: MaximumConcurrentSessionsExceeded.")]
     [InlineData("SceneNotFound: the tilesetJSON of layer12 uses 1.5MB and/or 80% of 2024-12-31.")]
     [InlineData("A Bearer token is required.")]
@@ -417,16 +419,29 @@ public sealed class HonuaSceneAssetSessionTests
     [Fact]
     public async Task RefusedSession_LongestReason_IsMaskedQuickly()
     {
-        foreach (var filler in new[] { "-", "a", "a-", "A", "%25", "&amp;", "a=", ": ", "eyJ." })
+        foreach (var filler in new[] { "-", "a", "a-", "A", "%25", "&amp;", "a=", ": ", "eyJ.", "token=", "token:", "pass=x;", "token=%2525" })
         {
             var reason = string.Concat(Enumerable.Repeat(filler, 7_800 / filler.Length)) + "!";
 
             await RefusalOfSessionAsync(JsonSerializer.Serialize(new { detail = reason, note = reason[..100] })).WaitAsync(TimeSpan.FromSeconds(5));
+            await RefusalOfSessionAsync(JsonSerializer.Serialize(new { detail = "No session.", note = reason })).WaitAsync(TimeSpan.FromSeconds(5));
         }
+    }
+
+    [Fact]
+    public async Task RefusedSession_CorrelationIdThatAnotherMemberRepeats_StaysReadable()
+    {
+        const string id = "0b6c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"No session.","correlationId":"{{id}}","traceId":"{{id}}"}""");
+
+        Assert.Contains(id, failure.ResponseBody, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("""{"detail":"No session for SECRET.","pass":"SECRET"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","csrf":"summer-demo"}""")]
+    [InlineData("""{"detail":"No session for dXNlcjpwYXNz.","header":"Basic dXNlcjpwYXNz"}""")]
     [InlineData("""{"detail":"No session for summer-demo.","requestUrl":"https://tiles.example.test/a?token=summer-demo"}""")]
     [InlineData("""{"detail":"No session for summer-demo.","header":"Bearer summer-demo"}""")]
     [InlineData("""{"detail":"No session for summer-demo.","connectionString":"Host=db;Password=summer-demo"}""")]

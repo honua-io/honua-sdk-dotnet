@@ -12,19 +12,29 @@ internal sealed partial class SceneCredentialMask
     private const int MinCredentialLength = 4;
     private const int MinCredentialPartLength = 8;
 
+    // The time to compile a pattern grows faster than its length. Beyond this length, the whole text is hidden.
+    private const int MaxPatternLength = 16 * 1024;
+
     private static readonly char[] PartSeparators = [' ', '\t', '\r', '\n', '=', ';', ',', '&', '?', '#', '"', '\'', '(', ')', '[', ']', '{', '}', '<', '>'];
 
     private readonly Regex? _known;
 
     public SceneCredentialMask(IEnumerable<NamedValue> leftOut)
     {
-        var patterns = leftOut
-            .SelectMany(CredentialsIn)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(static value => value.Length)
-            .Select(PatternOf)
-            .ToArray();
-        _known = patterns.Length == 0 ? null : new Regex(string.Join('|', patterns), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var credentials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var length = 0;
+        foreach (var credential in leftOut.SelectMany(CredentialsIn).Where(credentials.Add))
+        {
+            length += credential.Length;
+            if (length > MaxPatternLength)
+            {
+                _known = AnyText();
+                return;
+            }
+        }
+
+        var patterns = credentials.OrderByDescending(static value => value.Length).Select(PatternOf);
+        _known = credentials.Count == 0 ? null : new Regex(string.Join('|', patterns), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     public string Hide(string sentence)
@@ -102,6 +112,9 @@ internal sealed partial class SceneCredentialMask
     // The password of an address and the code that a sign-in page returns in one.
     [GeneratedRegex(@"://[^\s/@:]*:(?<value>[^\s/@]+)@|[?&]code=(?<value>[^\s&#""'<>()\[\]{}]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AddressParts();
+
+    [GeneratedRegex(".+", RegexOptions.Singleline)]
+    private static partial Regex AnyText();
 
     [GeneratedRegex(@"\beyJ[\w\-]+(?:\.[\w\-]*)*", RegexOptions.CultureInvariant)]
     private static partial Regex WebTokens();
