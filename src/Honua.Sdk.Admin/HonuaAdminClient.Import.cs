@@ -272,8 +272,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
     {
         var form = new MultipartFormDataContent();
         var fileContent = new StreamContent(new NonDisposingStream(sourceStream));
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue(
-            string.IsNullOrWhiteSpace(request.ContentType) ? "application/octet-stream" : request.ContentType);
+        fileContent.Headers.ContentType = MultipartFileType.Parse(request.ContentType, nameof(request));
         form.Add(fileContent, "file", fileName);
         form.Add(new StringContent(request.TableName), "TableName");
 

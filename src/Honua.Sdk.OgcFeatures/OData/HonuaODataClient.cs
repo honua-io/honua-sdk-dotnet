@@ -313,7 +313,7 @@ public sealed partial class HonuaODataClient : IHonuaODataClient
         if (read.Exceeded)
         {
             throw new HonuaODataException(
-                $"OData response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.",
+                $"OData response exceeded maximum allowed size of {BoundedHttpContentReader.InText(_options.MaxResponseBytes)} bytes.",
                 HonuaHttpFailure.ResponseTooLarge(response));
         }
 

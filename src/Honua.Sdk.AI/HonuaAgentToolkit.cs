@@ -217,6 +217,7 @@ public sealed class HonuaAgentToolkit
                 ResponseBytes = responseBytes,
                 Truncated = isTruncated ? true : null,
                 AppliedLimit = isTruncated ? outcome.AppliedLimit : null,
+                AppliedLimits = outcome.AppliedLimits,
             },
         };
     }

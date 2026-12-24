@@ -46,6 +46,6 @@ public static class OgcFeaturesVectorClientExtensions
         using var stream = await BoundedHttpContentReader
             .ReadSuccessStreamAsync(response, client.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         return await VectorPayloadReaders.ReadAsync(
-            stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query), cancellationToken).ConfigureAwait(false);
+            stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query, client.MaxResponseBytes), cancellationToken).ConfigureAwait(false);
     }
 }

@@ -172,6 +172,20 @@ public sealed class GeoServicesSourceResponseLimitTests
     }
 
     [Fact]
+    public async Task AttachmentWithAnInvalidContentType_IsRefusedBeforeItIsSent()
+    {
+        var client = CreateClient(_ => throw new InvalidOperationException("The attachment was sent."));
+        using var upload = new MemoryStream([1]);
+
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() => client.AddAttachmentAsync(new FeatureAttachmentAddRequest
+        {
+            Source = new FeatureSource { ServiceId = "Hydrants", LayerId = 0 }, ObjectId = 1, Content = upload, Name = "a.png", ContentType = "png",
+        }));
+
+        Assert.Contains("'png'", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task CeilingIsCallerConfigurable()
     {
         var bytes = Encoding.UTF8.GetBytes("""{"id":0,"name":"Hydrants"}""" + new string(' ', 10_000));

@@ -50,6 +50,27 @@ public sealed class GeoParquetReaderTests
         }
     }
 
+    [Fact]
+    public async Task GeoParquet_LargerThanTheDefaultLimit_IsReadWhenTheCallerRaisesTheLimit()
+    {
+        const int largePage = 65 * 1024 * 1024;
+        var file = BuildSyntheticGeoParquet(codec: 2, new string('x', largePage));
+        var raised = new VectorPayloadReadOptions { MaxPayloadBytes = 2 * largePage };
+
+        var refused = await Assert.ThrowsAsync<InvalidDataException>(() => ReadAsync(options: null));
+        var tooSmall = await Assert.ThrowsAsync<InvalidDataException>(() => ReadAsync(new() { MaxPayloadBytes = 100 }));
+        var read = await ReadAsync(raised);
+        var metadata = await GeoParquetVectorPayloadReader.ReadMetadataAsync(new MemoryStream(file), raised);
+
+        Assert.Contains("VectorPayloadReadOptions.MaxPayloadBytes", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("VectorPayloadReadOptions.MaxPayloadBytes", tooSmall.Message, StringComparison.Ordinal);
+        Assert.Equal(largePage, read.Features.Single().Attributes["city"].GetString()!.Length);
+        Assert.Equal(1, metadata.RowCount);
+
+        async Task<VectorPayloadFeatureSet> ReadAsync(VectorPayloadReadOptions? options) =>
+            await VectorPayloadReaders.ReadAsync(new MemoryStream(file), VectorPayloadFormat.GeoParquet, options);
+    }
+
     [Theory]
     [InlineData("\"code\":\"CRS84\"", "CRS84")]
     [InlineData("\"code\":\"4326\"", "EPSG:4326")]
@@ -251,7 +272,7 @@ public sealed class GeoParquetReaderTests
         return (offset, hdrBytes.Length + plainPayload.Length);
     }
 
-    private static byte[] BuildSyntheticGeoParquet(int codec)
+    private static byte[] BuildSyntheticGeoParquet(int codec, string city = "Honolulu")
     {
         var wkb = new WKBWriter().Write(new Point(-157.8583, 21.3069));
         using var file = new MemoryStream();
@@ -261,7 +282,7 @@ public sealed class GeoParquetReaderTests
         BinaryPrimitives.WriteInt64LittleEndian(idPlain, 101L);
         var (idOffset, idCompSize) = WriteParquetDataPage(file, idPlain, codec, numValues: 1);
 
-        var cityBytes = Encoding.UTF8.GetBytes("Honolulu");
+        var cityBytes = Encoding.UTF8.GetBytes(city);
         var cityPlain = new byte[4 + cityBytes.Length];
         BinaryPrimitives.WriteInt32LittleEndian(cityPlain, cityBytes.Length);
         cityBytes.CopyTo(cityPlain, 4);

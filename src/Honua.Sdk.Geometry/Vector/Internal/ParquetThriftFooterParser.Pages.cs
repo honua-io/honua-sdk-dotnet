@@ -11,7 +11,7 @@ internal static partial class ParquetThriftFooterParser
     {
         if (uncompressedSize < 0 || uncompressedSize > maxBytes)
         {
-            throw new InvalidDataException($"Parquet page uncompressed size {uncompressedSize} exceeds safe limit {maxBytes}.");
+            throw new InvalidDataException($"A Parquet page of {uncompressedSize} bytes is larger than the limit of {maxBytes} bytes. {nameof(VectorPayloadReadOptions)}.{nameof(VectorPayloadReadOptions.MaxPayloadBytes)} sets this limit.");
         }
 
         if (codec == CodecUncompressed)

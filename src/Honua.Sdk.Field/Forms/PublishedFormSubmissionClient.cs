@@ -332,7 +332,7 @@ public sealed record PublishedFormPart(string PartName, string FileName, string 
 {
     internal void AddTo(MultipartFormDataContent multipart, string partName)
     {
-        var contentType = MediaTypeHeaderValue.Parse(ContentType);
+        var contentType = MultipartFileType.Parse(ContentType, nameof(ContentType));
         // MultipartFormDataContent owns the content after Add succeeds.
 #pragma warning disable CA2000
         var content = new StreamContent(OpenRead());

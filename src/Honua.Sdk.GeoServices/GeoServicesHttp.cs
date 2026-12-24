@@ -90,7 +90,7 @@ internal static class GeoServicesHttp
             .ConfigureAwait(false);
         if (result.Exceeded)
         {
-            throw CreateResponseTooLarge(response, maxBytes, result.DeclaredContentLength);
+            throw CreateResponseTooLarge(response, BoundedHttpContentReader.InText(maxBytes), result.DeclaredContentLength);
         }
 
         return result.Text!;

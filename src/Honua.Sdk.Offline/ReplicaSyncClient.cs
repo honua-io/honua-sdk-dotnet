@@ -252,9 +252,10 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
             return readResult.Buffer!;
         }
 
+        var limit = BoundedHttpContentReader.InMemory(_maxResponseBytes);
         var detail = readResult.DeclaredContentLength is { } declared
-            ? $"declared {declared} bytes, exceeding the {_maxResponseBytes}-byte limit."
-            : $"exceeded the {_maxResponseBytes}-byte limit.";
+            ? $"declared {declared} bytes, exceeding the {limit}-byte limit."
+            : $"exceeded the {limit}-byte limit.";
         throw new ReplicaSyncException(
             $"Replica sync HTTP response from '{url}' {detail}",
             HonuaHttpFailure.ResponseTooLarge(response));

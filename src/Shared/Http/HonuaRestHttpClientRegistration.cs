@@ -109,6 +109,7 @@ internal static class HonuaRestHttpClientRegistration
             configureRetry(retry);
         }
 
+        ReturnAnswersThatAskForTooLongAWait(retry);
         builder
             .AddRetry(retry)
             .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
@@ -119,6 +120,21 @@ internal static class HonuaRestHttpClientRegistration
                     && HttpClientResiliencePredicates.IsTransient(args.Outcome)),
             })
             .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = HonuaResilienceTimeouts.AttemptTimeout(options.Timeout) });
+    }
+
+    private static void ReturnAnswersThatAskForTooLongAWait(HttpRetryStrategyOptions retry)
+    {
+        var (shouldRetry, delayOf) = (retry.ShouldHandle, retry.DelayGenerator);
+        retry.ShouldHandle = async args =>
+        {
+            if (!await shouldRetry(args).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            var delay = delayOf is null ? null : await delayOf(new(args.Context, args.Outcome, args.AttemptNumber)).ConfigureAwait(false);
+            return delay is null || delay <= HonuaClientOptionsValidation.LongestTimer;
+        };
     }
 
     internal static bool IsExplicitlyNonRetryable(HttpResponseMessage? response)

@@ -60,7 +60,8 @@ public static class FeatureServerVectorClientExtensions
             .ConfigureAwait(false);
         using var stream = await GeoServicesBinaryResponse
             .ReadBytesWithLimitAsync(response, client.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
-        return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await VectorPayloadReaders.ReadAsync(
+            stream, vectorFormat, new VectorPayloadReadOptions { MaxPayloadBytes = client.MaxResponseBytes }, cancellationToken).ConfigureAwait(false);
     }
 
     private static bool IsJsonMediaType(string? mediaType)

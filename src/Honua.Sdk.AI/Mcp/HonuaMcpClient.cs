@@ -299,35 +299,11 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
 
     private async Task<string> ReadBodyBoundedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        if (response.Content.Headers.ContentLength is { } declared && declared > _options.MaxResponseBytes)
-        {
-            throw new HonuaMcpException(
-                $"MCP response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.",
-                HonuaHttpFailure.ResponseTooLarge(response));
-        }
-
-        var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
-        {
-            using var output = new MemoryStream();
-            var buffer = new byte[16384];
-            long total = 0;
-            int read;
-            while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-            {
-                if (read > _options.MaxResponseBytes - total)
-                {
-                    throw new HonuaMcpException(
-                        $"MCP response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.",
-                        HonuaHttpFailure.ResponseTooLarge(response));
-                }
-
-                total += read;
-                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-            }
-
-            return Encoding.UTF8.GetString(output.GetBuffer(), 0, (int)output.Length);
-        }
+        var read = await BoundedHttpContentReader
+            .TryReadStringAsync(response.Content, _options.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
+        return read.Text ?? throw new HonuaMcpException(
+            $"MCP response exceeded maximum allowed size of {BoundedHttpContentReader.InText(_options.MaxResponseBytes)} bytes.",
+            HonuaHttpFailure.ResponseTooLarge(response));
     }
 
     private static string ExtractJsonPayload(HttpResponseMessage response, string body, long? expectedId = null)

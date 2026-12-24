@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -296,14 +297,6 @@ public static partial class HonuaFailureReceiptFactory
         property.ValueKind == JsonValueKind.Number &&
         property.TryGetInt32(out int value) ? value : null;
 
-    private static TimeSpan? GetSeconds(JsonElement? element, string propertyName) =>
-        element is { ValueKind: JsonValueKind.Object } value &&
-        value.TryGetProperty(propertyName, out JsonElement property) &&
-        property.ValueKind == JsonValueKind.Number &&
-        property.TryGetDouble(out double seconds) && double.IsFinite(seconds) && seconds >= 0
-            ? TimeSpan.FromSeconds(seconds)
-            : null;
-
     private static TimeSpan? ParseRetryAfter(RetryConditionHeaderValue? value) =>
         value?.Delta ?? (value?.Date is { } date ? Max(TimeSpan.Zero, date - DateTimeOffset.UtcNow) : null);
 
@@ -311,8 +304,8 @@ public static partial class HonuaFailureReceiptFactory
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) &&
-            double.IsFinite(seconds) && seconds >= 0)
-            return TimeSpan.FromSeconds(seconds);
+            RetryAfterSeconds.ToDelay(seconds) is { } delay)
+            return delay;
         return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset date)
             ? Max(TimeSpan.Zero, date - DateTimeOffset.UtcNow)
             : null;

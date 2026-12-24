@@ -79,7 +79,7 @@ internal static class GeoServicesBinaryResponse
             .TryReadBytesAsync(response.Content, maxBytes, cancellationToken)
             .ConfigureAwait(false);
         return read.Exceeded
-            ? throw GeoServicesHttp.CreateResponseTooLarge(response, maxBytes, read.DeclaredContentLength)
+            ? throw GeoServicesHttp.CreateResponseTooLarge(response, BoundedHttpContentReader.InMemory(maxBytes), read.DeclaredContentLength)
             : read.Buffer!;
     }
 

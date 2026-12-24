@@ -16,6 +16,8 @@ internal readonly record struct DispatchOutcome
     public bool Truncated { get; init; }
 
     public int? AppliedLimit { get; init; }
+
+    public IReadOnlyDictionary<string, int>? AppliedLimits { get; init; }
 }
 
 internal sealed record DispatchContext(HonuaAgentClients Clients, int MaxFeatures);
@@ -359,12 +361,23 @@ internal static class HonuaToolDispatch
             RecentErrors = receivedErrors?.Take(errorLimit.Applied).Select(Summarize).ToArray(),
         };
         var diagnostics = JsonSerializer.SerializeToElement(payload, HonuaAgentJsonContext.Default.AdminDiagnosticsPayload);
-        var findingsAreCut = opsSummary is not null && opsSummary.FindingsCount > opsSummary.Findings.Length;
+        var appliedLimits = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (opsSummary is not null && opsSummary.FindingsCount > opsSummary.Findings.Length)
+        {
+            appliedLimits["findings"] = ctx.MaxFeatures;
+        }
+
+        if (receivedErrors?.Count > errorLimit.Applied)
+        {
+            appliedLimits["recentErrors"] = errorLimit.Applied;
+        }
+
         return new DispatchOutcome
         {
             Data = HonuaJsonSanitizer.SanitizeElement(diagnostics),
-            Truncated = findingsAreCut || receivedErrors?.Count > errorLimit.Applied,
-            AppliedLimit = findingsAreCut ? ctx.MaxFeatures : errorLimit.Applied,
+            Truncated = appliedLimits.Count > 0,
+            AppliedLimit = appliedLimits.TryGetValue("findings", out var findingLimit) ? findingLimit : errorLimit.Applied,
+            AppliedLimits = appliedLimits.Count > 0 ? appliedLimits : null,
         };
     }
 

@@ -126,7 +126,7 @@ public static class HonuaArrowStreamReader
         {
             ownedBuffer = await BoundedHttpContentReader.TryCopyToMemoryAsync(stream, maxBytes, cancellationToken)
                 .ConfigureAwait(false)
-                ?? throw new InvalidDataException($"Arrow IPC file payload exceeded the configured {maxBytes}-byte buffering limit.");
+                ?? throw new InvalidDataException($"Arrow IPC file payload exceeded the {BoundedHttpContentReader.InMemory(maxBytes)}-byte buffering limit.");
             seekable = ownedBuffer;
         }
 

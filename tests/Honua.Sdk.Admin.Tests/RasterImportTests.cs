@@ -72,6 +72,18 @@ public sealed class RasterImportTests
     }
 
     [Fact]
+    public async Task Import_WithAnInvalidContentType_IsRefused()
+    {
+        var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("The file was sent."));
+        using var content = new MemoryStream([1]);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.ImportRasterAsync(
+            new RasterImportRequest { Content = content, FileName = "elevation.tif", LayerId = 7, Name = "elevation", ContentType = "tiff" }));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.ImportDatasetAsync(
+            new DatasetImportRequest { Content = content, FileName = "roads.csv", TableName = "roads", ContentType = "csv" }));
+    }
+
+    [Fact]
     public async Task ImportRasterAsync_IncludesSidecarsAsFileParts()
     {
         string? capturedBody = null;

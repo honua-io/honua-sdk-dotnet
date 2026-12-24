@@ -21,4 +21,7 @@ public sealed record VectorPayloadReadOptions
 
     /// <summary>CRS that the server used for GeoJSON coordinates; a URN or URI keeps the axis order of its authority, so latitude or northing can come first.</summary>
     public string? CoordinateCrs { get; init; }
+
+    /// <summary>Largest GeoParquet payload to read, and the largest size of one decompressed page in it; 64 MiB by default.</summary>
+    public long MaxPayloadBytes { get; init; } = GeoParquetVectorPayloadReader.DefaultMaxPayloadBytes;
 }

@@ -164,7 +164,38 @@ public sealed class HonuaAgentToolArgumentTests
     }
 
     [Fact]
+    public async Task ShortenedDiagnostics_ReportTheLimitOfEachList()
+    {
+        var clients = new HonuaAgentClients { AdminOpsClient = OpsWithSixtyFindings(), AdminObservabilityClient = RecordedErrors(30) };
+
+        var metadata = (await InvokeAsync(clients, "honua_admin_diagnostics", """{"limit":5}""", Limited)).GetProperty("metadata");
+
+        Assert.Equal("""{"findings":50,"recentErrors":5}""", metadata.GetProperty("appliedLimits").GetRawText());
+    }
+
+    [Fact]
     public async Task ShortenedDiagnostics_CountEveryFinding()
+    {
+        var result = await InvokeAsync(new() { AdminOpsClient = OpsWithSixtyFindings() }, "honua_admin_diagnostics", "{}", Limited);
+
+        Assert.Equal(60, result.GetProperty("data").GetProperty("activeFindingsCount").GetInt32());
+        Assert.Equal(50, result.GetProperty("data").GetProperty("findings").GetArrayLength());
+        Assert.True(result.GetProperty("metadata").GetProperty("truncated").GetBoolean());
+        Assert.Equal(50, result.GetProperty("metadata").GetProperty("appliedLimit").GetInt32());
+    }
+
+    private static IHonuaAdminObservabilityClient RecordedErrors(int recorded)
+    {
+        var observability = new Mock<IHonuaAdminObservabilityClient>();
+        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int? limit, CancellationToken _) => Enumerable.Range(1, recorded)
+                .Take(limit ?? recorded)
+                .Select(id => new RecentError { CorrelationId = $"{id}", Path = "/api", StatusCode = 500 })
+                .ToArray());
+        return observability.Object;
+    }
+
+    private static IHonuaAdminOpsClient OpsWithSixtyFindings()
     {
         var ops = new Mock<IHonuaAdminOpsClient>();
         ops.Setup(c => c.GetOperateStatusAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new OperateStatusResponse { Status = "degraded" });
@@ -176,12 +207,7 @@ public sealed class HonuaAgentToolArgumentTests
                 .ToArray(),
         });
 
-        var result = await InvokeAsync(new() { AdminOpsClient = ops.Object }, "honua_admin_diagnostics", "{}", Limited);
-
-        Assert.Equal(60, result.GetProperty("data").GetProperty("activeFindingsCount").GetInt32());
-        Assert.Equal(50, result.GetProperty("data").GetProperty("findings").GetArrayLength());
-        Assert.True(result.GetProperty("metadata").GetProperty("truncated").GetBoolean());
-        Assert.Equal(50, result.GetProperty("metadata").GetProperty("appliedLimit").GetInt32());
+        return ops.Object;
     }
 
     [Theory]
@@ -192,14 +218,7 @@ public sealed class HonuaAgentToolArgumentTests
     [InlineData("""{"limit":70}""", 60, true)]
     public async Task ShortenedRecentErrors_AreReported(string arguments, int recorded, bool shortened)
     {
-        var observability = new Mock<IHonuaAdminObservabilityClient>();
-        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((int? limit, CancellationToken _) => Enumerable.Range(1, recorded)
-                .Take(limit ?? recorded)
-                .Select(id => new RecentError { CorrelationId = $"{id}", Path = "/api", StatusCode = 500 })
-                .ToArray());
-
-        var result = await InvokeAsync(new() { AdminObservabilityClient = observability.Object }, "honua_admin_diagnostics", arguments, Limited);
+        var result = await InvokeAsync(new() { AdminObservabilityClient = RecordedErrors(recorded) }, "honua_admin_diagnostics", arguments, Limited);
 
         var metadata = result.GetProperty("metadata");
         var returned = result.GetProperty("data").GetProperty("recentErrors").GetArrayLength();

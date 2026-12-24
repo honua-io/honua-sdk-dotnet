@@ -65,6 +65,31 @@ public sealed class RestClientFailureTests
     }
 
     [Theory]
+    [MemberData(nameof(Reads))]
+    public async Task RetryDelayThatNoTimerHolds_IsReportedWithoutWaiting(string client)
+    {
+        var failure = await FailureOf(client, new RestClientSettings { EnableRetry = true }, async (request, token) =>
+        {
+            var response = await Reply(HttpStatusCode.ServiceUnavailable, Problem, "application/problem+json")(request, token);
+            response.Headers.RetryAfter = new(TimeSpan.FromSeconds(int.MaxValue));
+            return response;
+        });
+
+        Assert.Equal(TimeSpan.FromSeconds(int.MaxValue), failure.RetryAfter);
+    }
+
+    [Theory]
+    [MemberData(nameof(GeoServices))]
+    public async Task RetryDelayThatNoTimeSpanHolds_IsReportedAsTheLongestOne(string client)
+    {
+        const string body = """{"error":{"code":503,"message":"Busy.","retryable":true,"retryAfterSeconds":1e300}}""";
+
+        var failure = await FailureOf(client, new RestClientSettings { EnableRetry = true }, Reply(HttpStatusCode.OK, body, "application/json"));
+
+        Assert.Equal(TimeSpan.MaxValue, failure.RetryAfter);
+    }
+
+    [Theory]
     [MemberData(nameof(GeoServices))]
     public async Task ErrorEnvelope_KeepsEveryDetailThatExplainsTheFailure(string client)
     {
@@ -242,9 +267,12 @@ public sealed class RestClientFailureTests
     private static Task<HonuaHttpException> FailureOf(string client, ServerReply reply) =>
         FailureOf(RestClientCalls.Reads[client], reply);
 
-    private static async Task<HonuaHttpException> FailureOf(Func<RestClientHost, Task> call, ServerReply reply)
+    private static Task<HonuaHttpException> FailureOf(string client, RestClientSettings settings, ServerReply reply) =>
+        FailureOf(RestClientCalls.Reads[client], reply, settings);
+
+    private static async Task<HonuaHttpException> FailureOf(Func<RestClientHost, Task> call, ServerReply reply, RestClientSettings? settings = null)
     {
-        using var host = new RestClientHost(reply);
+        using var host = new RestClientHost(reply, settings);
         return await Assert.ThrowsAnyAsync<HonuaHttpException>(() => call(host));
     }
 }

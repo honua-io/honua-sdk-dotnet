@@ -50,8 +50,7 @@ public sealed partial class HonuaAdminClient
         var form = new MultipartFormDataContent();
 
         var rasterContent = new StreamContent(new Honua.Sdk.Abstractions.Http.NonDisposingStream(request.Content));
-        rasterContent.Headers.ContentType = new MediaTypeHeaderValue(
-            string.IsNullOrWhiteSpace(request.ContentType) ? "application/octet-stream" : request.ContentType);
+        rasterContent.Headers.ContentType = MultipartFileType.Parse(request.ContentType, nameof(request));
         form.Add(rasterContent, "file", request.FileName);
 
         form.Add(new StringContent(request.LayerId.ToString(CultureInfo.InvariantCulture)), "layerId");

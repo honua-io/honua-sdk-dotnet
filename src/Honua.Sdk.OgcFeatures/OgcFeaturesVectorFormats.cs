@@ -45,11 +45,12 @@ public static class OgcFeaturesVectorFormats
         _ => throw new NotSupportedException($"OGC API Features format '{format}' is not supported by typed vector queries.")
     };
 
-    internal static VectorPayloadReadOptions ReadOptionsFor(HttpResponseMessage response, OgcItemsParams? query)
+    internal static VectorPayloadReadOptions ReadOptionsFor(HttpResponseMessage response, OgcItemsParams? query, long maxBytes)
         => new()
         {
             StartIndex = query?.Offset,
             CoordinateCrs = ReadContentCrs(response) ?? CrsRequestText.ToOgcUri(query?.Crs),
+            MaxPayloadBytes = maxBytes,
         };
 
     internal static string? ReadContentCrs(HttpResponseMessage response)
