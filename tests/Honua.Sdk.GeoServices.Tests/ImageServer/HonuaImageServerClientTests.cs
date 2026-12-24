@@ -153,6 +153,35 @@ public sealed class HonuaImageServerClientTests
     }
 
     [Fact]
+    public async Task ServiceInAFolder_KeepsItsSlash_AndANullLatestWkidUsesTheWkid()
+    {
+        var path = string.Empty;
+        var client = CreateClient((request, _) =>
+        {
+            path = request.RequestUri!.AbsolutePath;
+            return Task.FromResult(JsonResponse(
+                """{"extent":{"xmin":0,"ymin":0,"xmax":1,"ymax":1,"spatialReference":{"latestWkid":null,"wkid":102100}}}"""));
+        });
+
+        var metadata = await client.GetServiceMetadataAsync("Terrain/Dem");
+
+        Assert.Equal("/rest/services/Terrain/Dem/ImageServer", path);
+        Assert.Equal(102100, metadata.Extent?.SpatialReferenceWkid);
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetServiceMetadataAsync("Terrain/../Dem"));
+    }
+
+    [Theory]
+    [InlineData("12.5", "12.5")]
+    [InlineData("\"NoData\"", "NoData")]
+    [InlineData("null", null)]
+    public async Task IdentifyAsync_KeepsTheValueAsText(string json, string? expected)
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse($$"""{"value":{{json}}}""")));
+
+        Assert.Equal(expected, (await client.IdentifyAsync(new IdentifyImageRequest { ServiceId = "Dem", X = 1, Y = 2 })).Value);
+    }
+
+    [Fact]
     public async Task IdentifyAsync_SendsPointGeometryAndParsesValue()
     {
         Dictionary<string, string>? form = null;

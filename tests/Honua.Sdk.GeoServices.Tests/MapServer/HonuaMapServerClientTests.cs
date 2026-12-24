@@ -114,6 +114,38 @@ public sealed class HonuaMapServerClientTests
         Assert.Equal(payload, ex.ResponseBody);
     }
 
+    [Fact]
+    public async Task ExportAndTile_SignInPageInsteadOfTheImage_IsRaised()
+    {
+        const string page = "<html><body>Sign in</body></html>";
+        using var handler = new DelegateHandler(_ => Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(page, Encoding.UTF8, "text/html") }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+        var client = new HonuaMapServerClient(http);
+
+        var tile = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
+            client.GetTileAsync("Parcels", new MapServerTileRequest { Z = 2, Y = 1, X = 3 }));
+        var export = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
+            client.ExportMapAsync("Parcels", new MapServerExportRequest { BoundingBox = "0,0,1,1" }));
+
+        Assert.Equal((page, page), (tile.ResponseBody, export.ResponseBody));
+    }
+
+    [Fact]
+    public async Task ServiceInAFolder_KeepsItsSlash_AndDotSegmentsAreRefused()
+    {
+        var requests = new List<(string PathAndQuery, string? Body)>();
+        using var handler = CreateMapServerHandler(requests);
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+        var client = new HonuaMapServerClient(http);
+
+        await client.GetTileAsync("Public Works/Parcels", new MapServerTileRequest { Z = 2, Y = 1, X = 3 });
+
+        Assert.StartsWith("/rest/services/Public%20Works/Parcels/MapServer/", Assert.Single(requests).PathAndQuery, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetTileAsync("..", new MapServerTileRequest { Z = 0, Y = 0, X = 0 }));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetTileAsync("a/../b", new MapServerTileRequest { Z = 0, Y = 0, X = 0 }));
+    }
+
     private static DelegateHandler CreateMapServerHandler(List<(string PathAndQuery, string? Body)> requests) => new(async req =>
     {
         var body = req.Content is null ? null : await req.Content.ReadAsStringAsync();

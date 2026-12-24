@@ -16,6 +16,19 @@ namespace Honua.Sdk.GeoServices.Tests.Routing;
 
 public sealed class HonuaRoutingClientTests
 {
+    [Theory]
+    [InlineData("""{"routes":{"features":[{"attributes":{"Name":"Route 1","Total_Distance":1250.5}}]}}""")]
+    [InlineData("""{"directions":[{"summary":{"routeName":"Route 1","Total_Distance":1250.5}}]}""")]
+    public async Task GetDirectionsAsync_DistanceNamedTotalDistance_IsRead(string body)
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse(body)));
+
+        var result = await client.GetDirectionsAsync(
+            RoutingLocation.FromLongitudeLatitude(-157.8583, 21.3069), RoutingLocation.FromLongitudeLatitude(-157.8037, 21.2810));
+
+        Assert.Equal(1250.5, Assert.Single(result.Routes).TotalDistance);
+    }
+
     [Fact]
     public async Task GetDirectionsAsync_SendsNasServerSolvePayloadAndParsesDirections()
     {

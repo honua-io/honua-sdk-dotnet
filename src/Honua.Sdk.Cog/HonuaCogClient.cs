@@ -207,6 +207,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
         => HonuaCogSession.Open(cogUri, new HonuaCogSessionOptions
         {
             HttpClient = _httpClient,
+            Timeout = Timeout.InfiniteTimeSpan,
             Limits = _options.TransferLimits,
         });
 

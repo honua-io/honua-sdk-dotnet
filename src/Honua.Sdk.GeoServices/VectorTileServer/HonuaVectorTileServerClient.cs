@@ -147,10 +147,10 @@ public sealed class HonuaVectorTileServerClient : IHonuaVectorTileServerClient
         CancellationToken cancellationToken)
     {
         var (bytes, contentType, eTag) = await GetAssetBinaryAsync(path, cancellationToken).ConfigureAwait(false);
-        if (bytes.Length > 0 && HonuaGeoServicesEnvelopeInspector.IsJsonMediaType(contentType))
+        if (bytes.Length > 0 && BinaryMediaType.IsMessage(contentType))
         {
             throw GeoServicesHttp.Json.Invalid(
-                "VectorTileServer endpoint returned JSON instead of a binary PBF payload.",
+                $"Expected binary content, but received '{contentType}'.",
                 Encoding.UTF8.GetString(bytes));
         }
 

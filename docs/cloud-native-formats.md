@@ -104,7 +104,11 @@ if (chunk is not null)
 }
 ```
 
-Missing chunks return `null` instead of throwing, matching standard sparse Zarr store semantics.
+Missing chunks return `null` instead of throwing, matching standard sparse Zarr store semantics. A coordinate
+with more or fewer indexes than the array has dimensions throws `ArgumentException`.
+
+Object storage answers `403` for a missing key when the caller may not list the bucket. Set
+`HonuaZarrClientOptions.TreatForbiddenAsMissing` to read such a `403` as a missing chunk or document.
 
 `ReadChunkAsync` undoes `gzip`, `zlib`, `zstd` and `crc32c`, and returns the elements in the data type and order
 that the metadata declares (`metadata.DataType`, `metadata.Order`). Zarr v3 elements are little-endian. A chunk that
@@ -134,6 +138,8 @@ await foreach (var feature in FlatGeobufVectorPayloadReader.ReadStreamingAsync(f
     Console.WriteLine($"{feature.Geometry?.GeometryType}: {feature.Attributes["name"].GetString()}");
 }
 ```
+
+A file that ends before the number of features in its header throws `InvalidDataException`.
 
 To materialize an entire feature set using the unified format dispatcher:
 

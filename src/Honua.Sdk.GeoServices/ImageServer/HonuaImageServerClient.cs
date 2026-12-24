@@ -91,7 +91,7 @@ public sealed class HonuaImageServerClient
         try
         {
             await GeoServicesBinaryResponse
-                .EnsureNotJsonAsync(response, RasterErrorPolicy, cancellationToken)
+                .EnsureNotMessageAsync(response, RasterErrorPolicy, cancellationToken)
                 .ConfigureAwait(false);
             var contentType = response.Content.Headers.ContentType?.MediaType;
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -174,8 +174,8 @@ public sealed class HonuaImageServerClient
         {
             ObjectId = ReadLong(root, "objectId"),
             Name = ReadString(root, "name"),
-            Value = ReadString(root, "value"),
-            Location = ReadLocation(root),
+            Value = ReadText(root, "value"),
+            Location = ReadText(root, "location"),
             RawResponse = root.Clone(),
         };
     }
@@ -244,7 +244,7 @@ public sealed class HonuaImageServerClient
     }
 
     private static string ServicePath(string serviceId)
-        => $"/rest/services/{Honua.Sdk.Abstractions.HonuaPathSegment.Escape(serviceId, nameof(serviceId))}/ImageServer";
+        => $"/rest/services/{GeoServicesHttp.EscapeServicePath(serviceId)}/ImageServer";
 
     private static string RequireServiceId(string? serviceId)
         => string.IsNullOrWhiteSpace(serviceId)
@@ -305,15 +305,14 @@ public sealed class HonuaImageServerClient
             ? value.GetString()
             : null;
 
-    private static string? ReadLocation(JsonElement element)
-    {
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("location", out var value))
-        {
-            return null;
-        }
-
-        return value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText();
-    }
+    private static string? ReadText(JsonElement element, string name)
+        => element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out var value) ? null
+            : value.ValueKind switch
+            {
+                JsonValueKind.Null => null,
+                JsonValueKind.String => value.GetString(),
+                _ => value.GetRawText(),
+            };
 
     private static int? ReadInt(JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object &&
@@ -409,15 +408,9 @@ public sealed class HonuaImageServerClient
             return null;
         }
 
-        int? wkid = null;
-        if (extent.TryGetProperty("spatialReference", out var sr) &&
-            sr.ValueKind == JsonValueKind.Object &&
-            (sr.TryGetProperty("latestWkid", out var latest) && latest.TryGetInt32(out var latestWkid) ||
-             sr.TryGetProperty("wkid", out latest) && latest.TryGetInt32(out latestWkid)))
-        {
-            wkid = latestWkid;
-        }
-
+        var wkid = extent.TryGetProperty("spatialReference", out var reference)
+            ? ReadInt(reference, "latestWkid") ?? ReadInt(reference, "wkid")
+            : null;
         return new ImageServerExtent
         {
             XMin = ReadDouble(extent, "xmin") ?? 0,

@@ -347,7 +347,7 @@ public sealed record HonuaCogSessionOptions
     /// <summary>Optional caller-managed <see cref="HttpClient"/> used for direct Range requests.</summary>
     public HttpClient? HttpClient { get; init; }
 
-    /// <summary>Request timeout applied when the session creates its own HTTP client (default: 30 seconds).</summary>
+    /// <summary>Time allowed for each Range request (default: 30 seconds). <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> leaves the limit to <see cref="HttpClient"/>.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Optional additional HTTP headers attached to direct Range requests.</summary>

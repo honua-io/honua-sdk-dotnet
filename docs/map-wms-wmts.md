@@ -113,6 +113,8 @@ var featureInfo = await wmsClient.GetFeatureInfoAsync(
     cancellationToken);
 ```
 
+Set `Styles`, `Time` and `CqlFilter` to the values of the map, so that the answer is about what the map shows.
+
 OGC `ServiceExceptionReport` payloads raise `HonuaOwsException` with `ExceptionCode`.
 
 ## OGC WMTS 1.0.0 (`IHonuaWmtsClient`)

@@ -126,6 +126,18 @@ public sealed class HonuaGeometryServerClientTests
     }
 
     [Fact]
+    public async Task Measures_ThatAreNotNumbers_KeepTheirPlace()
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse("""{"areas":["NaN",5],"lengths":[1,null,"3"]}""")));
+
+        var lengths = await client.LengthsAsync(new LengthsRequest { SpatialReference = 4326, Polylines = [Polyline()] });
+        var areas = await client.AreasAndLengthsAsync(new AreasAndLengthsRequest { SpatialReference = 4326, Polygons = [Polygon()] });
+
+        Assert.Equal([1, null, 3], lengths.Lengths);
+        Assert.Equal([null, 5], areas.Areas);
+    }
+
+    [Fact]
     public async Task AreasAndLengthsAsync_ParsesAreasAndLengths()
     {
         Dictionary<string, string>? form = null;
