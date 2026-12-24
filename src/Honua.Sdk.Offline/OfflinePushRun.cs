@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 
 namespace Honua.Sdk.Offline;
@@ -22,6 +23,8 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
     private int _fatalFailures;
     private int _consecutiveHolds;
 
+    public Dictionary<FeatureSource, string?> ObjectIdFields { get; } = [];
+
     public bool ServerIsUnavailable => _consecutiveHolds >= ConsecutiveHoldLimit;
 
     // A journal can return deferred edits again, so they must not use up the batch.
@@ -35,7 +38,7 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
             : edit;
 
     // The journal replaces local identifiers when it records an add, but this batch was claimed before that.
-    public OfflineChangeJournalEntry WithServerIds(OfflineChangeJournalEntry edit) => _assignedIds.ApplyTo(FeatureIdentity.NameByObjectId(edit));
+    public OfflineChangeJournalEntry WithServerIds(OfflineChangeJournalEntry edit) => _assignedIds.ApplyTo(edit);
 
     public void Claim(IReadOnlyList<OfflineChangeJournalEntry> edits)
         => _openClaims.UnionWith(edits.Select(edit => edit.OperationId).Where(id => !_finished.Contains(id)));

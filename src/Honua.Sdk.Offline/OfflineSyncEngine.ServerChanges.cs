@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -12,6 +13,32 @@ public sealed partial class OfflineSyncEngine
     private bool MustCheckServer(OfflineChangeJournalEntry edit)
         => edit.OperationKind != OfflineEditOperationKind.Add
             && _options.ConflictStrategy != OfflineConflictStrategy.ClientWins;
+
+    private static bool IsNamedByAttribute(OfflineChangeJournalEntry edit) => FeatureIdentity.FindObjectIdAttributes(edit).Length > 0;
+
+    // Only the server knows which attribute names the feature. Returns why the name of that field could not be read.
+    private async Task<UploadEvaluation?> ReadObjectIdFieldAsync(OfflinePushRun run, OfflineChangeJournalEntry edit, CancellationToken cancellationToken)
+    {
+        if (!IsNamedByAttribute(edit) || run.ObjectIdFields.ContainsKey(edit.Source))
+        {
+            return null;
+        }
+
+        return await ReadServerAsync(
+            edit,
+            async () =>
+            {
+                var request = new FeatureQueryRequest
+                {
+                    Source = edit.Source,
+                    FeatureIds = FeatureIdentity.FindObjectIdAttributes(edit).Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray(),
+                };
+                var page = await _queryClients.GetFor(edit.Source).QueryAsync(request, cancellationToken).ConfigureAwait(false);
+                run.ObjectIdFields[edit.Source] = page.ObjectIdFieldName;
+                return null;
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
 
     // Returns why the edit must not be sent now, or null when it can be sent.
     private async Task<UploadEvaluation?> CheckServerAsync(OfflineChangeJournalEntry edit, CancellationToken cancellationToken)
@@ -32,9 +59,17 @@ public sealed partial class OfflineSyncEngine
             return null;
         }
 
+        return await ReadServerAsync(edit, () => FindServerChangeAsync(edit, knownVersions, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<UploadEvaluation?> ReadServerAsync(
+        OfflineChangeJournalEntry edit,
+        Func<Task<UploadEvaluation?>> read,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            return await FindServerChangeAsync(edit, knownVersions, cancellationToken).ConfigureAwait(false);
+            return await read().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

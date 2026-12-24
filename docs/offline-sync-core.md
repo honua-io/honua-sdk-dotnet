@@ -161,10 +161,11 @@ waits, across batches and across runs. Edits to other features continue. The
 wait ends when the earlier edit is uploaded, rejected or resolved.
 
 An update names its feature by `Id` or `ObjectId`, or by the attribute `OBJECTID` or
-`FID` when both are empty. The engine refuses an update that names no feature,
-or has different values in `OBJECTID` and `FID`, because it cannot keep such an edit
-in order. In that case, or when the layer's object ID field has another name, set
-`ObjectId`. The engine sends the value of the attribute as `ObjectId`.
+`FID` when both are empty. For the attribute, the engine reads the name of the object
+ID field from the server once per push and sends the value as `ObjectId`. It refuses an
+update that names no feature, because it cannot keep such an edit in order. Set
+`ObjectId` when the object ID field has another name, or when the protocol does not
+report one, as with OGC API Features and WFS.
 
 `IOfflineChangeJournal` carries the order, so an implementation must:
 

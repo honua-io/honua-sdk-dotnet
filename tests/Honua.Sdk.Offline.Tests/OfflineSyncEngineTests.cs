@@ -555,7 +555,7 @@ public sealed partial class OfflineSyncEngineTests
         public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
-            return Task.FromResult(Pages.Peek());
+            return Pages.Count == 0 && PagesError is { } error ? Task.FromException<FeatureQueryResult>(error) : Task.FromResult(Pages.Peek());
         }
 
         public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(

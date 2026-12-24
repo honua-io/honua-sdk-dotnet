@@ -51,22 +51,32 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
             return [];
         }
 
-        var named = ReadIds(feature, field => string.Equals(field, objectIdField, StringComparison.OrdinalIgnoreCase));
+        var named = ReadIds(feature, attribute => IsNamed(attribute, objectIdField));
         return named.Length > 0 ? named : ReadIds(feature, ObjectIdFields.Contains);
     }
 
-    // Every protocol accepts ObjectId. The attribute goes, because the layer's object ID field can have another name.
-    public static OfflineChangeJournalEntry NameByObjectId(OfflineChangeJournalEntry edit)
-        => FindObjectIdAttributes(edit) is [var objectId]
+    // The order of the edits considers only the usual field names, so an update cannot be named by another field.
+    public static OfflineChangeJournalEntry NameByObjectId(OfflineChangeJournalEntry edit, string? objectIdField)
+    {
+        if (objectIdField is null || !ObjectIdFields.Contains(objectIdField) || FindObjectIdAttributes(edit).Length == 0)
+        {
+            return edit;
+        }
+
+        var feature = edit.Feature!;
+        return ReadIds(feature, attribute => IsNamed(attribute, objectIdField)) is [var objectId]
             ? edit with
             {
-                Feature = edit.Feature! with
+                Feature = feature with
                 {
                     ObjectId = objectId,
-                    Attributes = edit.Feature.Attributes.Where(static attribute => !ObjectIdFields.Contains(attribute.Key)).ToDictionary(),
+                    Attributes = feature.Attributes.Where(attribute => !IsNamed(attribute.Key, objectIdField)).ToDictionary(),
                 },
             }
             : edit;
+    }
+
+    private static bool IsNamed(string attribute, string? field) => string.Equals(attribute, field, StringComparison.OrdinalIgnoreCase);
 
     private static long[] ReadIds(FeatureEditFeature feature, Func<string, bool> isObjectIdField)
         => feature.Attributes

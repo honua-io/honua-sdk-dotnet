@@ -19,7 +19,7 @@ public sealed partial class OfflineSyncEngineTests
         var server = new RecordingFeatureServer();
         server.FailOnce("op-a", new HttpRequestException("connection dropped"));
 
-        await PushAsync(server, journal);
+        await PushByAttributeAsync(server, journal, field);
 
         Assert.Empty(server.Names);
         Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-b"));
@@ -32,7 +32,7 @@ public sealed partial class OfflineSyncEngineTests
         var server = new RecordingFeatureServer();
         server.FailOnce("op-a", new HttpRequestException("connection dropped"));
 
-        await PushAsync(server, journal);
+        await PushByAttributeAsync(server, journal, "OBJECTID");
 
         Assert.Empty(server.Names);
         Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-b"));
@@ -46,7 +46,7 @@ public sealed partial class OfflineSyncEngineTests
         client.Responses.Enqueue(new FeatureEditResponse { UpdateResults = [new FeatureEditResult { Succeeded = true, ObjectId = 42 }] });
         var add = CreateOperation(OfflineEditOperationKind.Add) with { OperationId = "op-add", Feature = new FeatureEditFeature { ObjectId = -1 } };
 
-        await PushAsync(client, new FakeChangeJournal([add, UpdateNameByAttribute("op-update", "OBJECTID", -1)]));
+        await PushByAttributeAsync(client, new FakeChangeJournal([add, UpdateNameByAttribute("op-update", "OBJECTID", -1)]), "OBJECTID");
 
         var sent = Assert.Single(client.Requests[1].Updates);
         Assert.Equal(42, sent.ObjectId);
@@ -70,34 +70,49 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Theory]
-    [InlineData("""{"FID":900,"OBJECTID":42}""")]
-    [InlineData("""{"OBJECTID":42,"FID":900}""")]
-    public async Task PushAsync_UpdateWithTwoDifferentObjectIdAttributes_IsRefused(string ids)
-    {
-        var journal = new ClaimingChangeJournal([UpdateNameByAttributes("op-a", ids)]);
-        var server = new RecordingFeatureServer();
-
-        var result = await PushAsync(server, journal);
-
-        Assert.Empty(server.Names);
-        Assert.Contains("set ObjectId", Assert.Single(result.Failures).Reason, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("""{"FID":null,"OBJECTID":42}""")]
-    [InlineData("""{"FID":"42","OBJECTID":42}""")]
-    [InlineData("""{"OBJECTID":42.0}""")]
-    [InlineData("""{"OBJECTID":42,"OBJECTID_1":7}""")]
-    public async Task PushAsync_UpdateWithOneObjectIdInItsAttributes_IsSentWithThatObjectId(string ids)
+    [InlineData("""{"FID":900,"OBJECTID":42}""", "900")]
+    [InlineData("""{"OBJECTID":42,"FID":"A-17"}""", "A-17")]
+    [InlineData("""{"OBJECTID":42.0,"FID":null}""", "")]
+    public async Task PushAsync_ServerNamesTheObjectIdField_SendsItsValueAndKeepsOtherAttributes(string ids, string fid)
     {
         var client = new FakeEditClient();
         client.Responses.Enqueue(new FeatureEditResponse { UpdateResults = [new FeatureEditResult { Succeeded = true, ObjectId = 42 }] });
 
-        await PushAsync(client, new FakeChangeJournal([UpdateNameByAttributes("op-a", ids)]));
+        await PushByAttributeAsync(client, new FakeChangeJournal([UpdateNameByAttributes("op-a", ids)]), "OBJECTID");
 
         var sent = Assert.Single(Assert.Single(client.Requests).Updates);
         Assert.Equal(42, sent.ObjectId);
-        Assert.DoesNotContain(sent.Attributes.Keys, key => key is "OBJECTID" or "FID");
+        Assert.DoesNotContain("OBJECTID", sent.Attributes.Keys);
+        Assert.Equal(fid, sent.Attributes["FID"].ToString());
+    }
+
+    [Theory]
+    [InlineData("""{"OBJECTID":7,"OBJECTID_1":42}""", "OBJECTID_1")]
+    [InlineData("""{"OBJECTID":7}""", "FID")]
+    [InlineData("""{"OBJECTID":null,"FID":7}""", "OBJECTID")]
+    [InlineData("""{"OBJECTID":7}""", null)]
+    public async Task PushAsync_AttributeIsNotTheObjectIdField_IsRefused(string ids, string? field)
+    {
+        var journal = new ClaimingChangeJournal([UpdateNameByAttributes("op-a", ids)]);
+        var server = new RecordingFeatureServer();
+
+        await PushByAttributeAsync(server, journal, field);
+
+        Assert.Empty(server.Names);
+        Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+    }
+
+    [Fact]
+    public async Task PushAsync_ObjectIdFieldCannotBeRead_HoldsTheUpdate()
+    {
+        var journal = new ClaimingChangeJournal([UpdateNameByAttribute("op-a", "OBJECTID", 42), UpdateName("op-b", 42, "second")]);
+        var server = new RecordingFeatureServer();
+        var queries = new FakeQueryClient { PagesError = new HttpRequestException("connection dropped") };
+
+        await CreateEngine(queries, server, new FakeOfflineStore(), journal).PushAsync(PackageId);
+
+        Assert.Empty(server.Names);
+        Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
     }
 
     [Theory]
@@ -126,6 +141,14 @@ public sealed partial class OfflineSyncEngineTests
 
         Assert.Equal("local 2", local.Names["2"]);
         Assert.Equal("server 1", local.Names["1"]);
+    }
+
+    private static Task<OfflinePushResult> PushByAttributeAsync(
+        IHonuaFeatureEditClient server, IOfflineChangeJournal journal, string? objectIdField)
+    {
+        var queries = new FakeQueryClient();
+        queries.Pages.Enqueue(new FeatureQueryResult { ObjectIdFieldName = objectIdField });
+        return CreateEngine(queries, server, new FakeOfflineStore(), journal).PushAsync(PackageId);
     }
 
     private static OfflineChangeJournalEntry UpdateNameByAttribute(string operationId, string field, long objectId)
