@@ -100,7 +100,7 @@ internal sealed partial class UnescapedText
     {
         ['%', ..] => Uri.UnescapeDataString(escape.Value),
         ['&', ..] => WebUtility.HtmlDecode(escape.Value),
-        ['\\', 'u' or 'U' or 'x', .. var code] => ((char)ushort.Parse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString(),
+        ['\\', 'u' or 'U' or 'x' or 'X', .. var code] => ((char)ushort.Parse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString(),
         _ => escape.Value[1..],
     };
 

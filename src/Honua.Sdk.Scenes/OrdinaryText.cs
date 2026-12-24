@@ -45,8 +45,8 @@ internal static partial class OrdinaryText
     [GeneratedRegex(@"[^\s=,;&?#""'<>()\[\]{}@/.:!]+(?:[.:!]+[^\s=,;&?#""'<>()\[\]{}@/.:!]+)*", RegexOptions.CultureInvariant)]
     private static partial Regex Segments();
 
-    // Punctuation, a plus or degree sign and the letters of scripts without case stand between the units.
-    [GeneratedRegex(@"[^+°\p{P}\p{Lo}\p{Lm}\p{M}]+", RegexOptions.CultureInvariant)]
+    // Punctuation, a plus, degree or dollar sign and the letters of scripts without case stand between the units.
+    [GeneratedRegex(@"[^+°$\p{P}\p{Lo}\p{Lm}\p{M}]+", RegexOptions.CultureInvariant)]
     private static partial Regex Units();
 
     // "scene", "GeoJSONSeq", "MaximumSessionsExceeded", "tilesetJSON", "layer12", "scene3d", "b3dm"
