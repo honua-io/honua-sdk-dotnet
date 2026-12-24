@@ -40,13 +40,14 @@ internal sealed partial class UnescapedText
         return text;
     }
 
-    public string Hide(IEnumerable<Capture> found)
+    public string Hide(IEnumerable<Capture> found, IEnumerable<Capture> foundInOriginal)
     {
+        var parts = found.Where(static part => part.Length > 0).Select(part => (Start: _starts[part.Index], End: _ends[part.Index + part.Length - 1]))
+            .Concat(foundInOriginal.Where(static part => part.Length > 0).Select(static part => (Start: part.Index, End: part.Index + part.Length)));
         var result = new StringBuilder();
         var written = 0;
-        foreach (var part in found.Where(static part => part.Length > 0).OrderBy(static part => part.Index))
+        foreach (var (start, end) in parts.Order())
         {
-            var (start, end) = (_starts[part.Index], _ends[part.Index + part.Length - 1]);
             if (start >= written)
             {
                 result.Append(_original, written, start - written).Append(Redacted);

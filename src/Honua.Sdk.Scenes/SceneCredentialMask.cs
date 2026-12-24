@@ -1,55 +1,18 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 
 namespace Honua.Sdk.Scenes;
 
-internal readonly partial record struct NamedValue(string Name, string Value)
-{
-    private static readonly FrozenSet<string> CredentialNames = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "auth", "authorization", "bearer", "credential", "credentials", "jwt", "nonce", "otp", "session", "sid", "sig", "ticket");
-
-    private static readonly string[] PassphraseEndings = ["passphrase", "password", "passwd", "passcode", "pwd", "secret", "pin"];
-
-    private static readonly string[] CredentialEndings = ["token", "tokens", "key", "keys", "cookie", "cookies", "signature"];
-
-    private static readonly FrozenSet<string> Suffixes = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "id", "value", "string", "hash");
-
-    // The last word of a name says what the value is: "accessToken" holds a token and "tokenType" does not.
-    public bool NamesCredential => NamesPassphrase
-        || (Subject is { } word && (CredentialNames.Contains(word) || EndsWithAny(word, CredentialEndings)));
-
-    public bool NamesPassphrase => Subject is { } word && EndsWithAny(word, PassphraseEndings);
-
-    private string? Subject => Words().Matches(Name).Select(static word => word.Value).Reverse().SkipWhile(Suffixes.Contains).FirstOrDefault();
-
-    private static bool EndsWithAny(string word, string[] endings) =>
-        endings.Any(ending => word.EndsWith(ending, StringComparison.OrdinalIgnoreCase));
-
-    [GeneratedRegex(@"\p{Lu}?\p{Ll}+|\p{Lu}+(?!\p{Ll})")]
-    private static partial Regex Words();
-}
-
-// Finds the credentials in a sentence: those the caller knows, and those that the sentence itself presents as one.
+// Finds the credentials in a sentence: those the caller knows, those that the sentence itself presents as one, and random text.
 internal sealed partial class SceneCredentialMask
 {
     // A shorter value is no credential, and removing it would only damage the sentence.
     private const int MinCredentialLength = 4;
     private const int MinCredentialPartLength = 8;
-    private const int MaxOrdinaryWordLength = 20;
 
     private static readonly char[] PartSeparators = [' ', '\t', '\r', '\n', '=', ';', ',', '&', '?', '#', '"', '\'', '(', ')', '[', ']', '{', '}', '<', '>'];
-
-    // Words that follow "Bearer" or "token:" in a sentence about a credential.
-    private static readonly FrozenSet<string> WordsAboutCredentials = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "token", "tokens", "key", "keys", "scheme", "header", "headers", "auth", "authentication", "authorization", "credential", "credentials",
-        "bearer", "basic", "is", "was", "are", "has", "not", "no", "must", "cannot", "can", "may", "and", "or", "for", "in", "of", "to", "with",
-        "the", "a", "an", "this", "that", "your", "only", "expired", "invalid", "malformed", "missing", "required", "revoked", "refused",
-        "rejected", "unknown", "realm", "error");
 
     private readonly Regex? _known;
 
@@ -67,7 +30,14 @@ internal sealed partial class SceneCredentialMask
     public string Hide(string sentence)
     {
         var text = UnescapedText.Of(sentence);
-        return text.Hide((_known?.Matches(text.Text) ?? Enumerable.Empty<Match>()).Concat(PresentedCredentials(text.Text)));
+        return text.Hide(Credentials(text.Text).Concat(OrdinaryText.RandomPartsOf(text.Text)), Credentials(sentence));
+    }
+
+    // An identifier is random text that is no credential.
+    public string HideInIdentifier(string identifier)
+    {
+        var text = UnescapedText.Of(identifier);
+        return text.Hide(Credentials(text.Text), Credentials(identifier));
     }
 
     // The sentence can repeat a credential without the scheme, the name or the attributes that stand around it in the value.
@@ -76,8 +46,9 @@ internal sealed partial class SceneCredentialMask
         var value = UnescapedText.Of(leftOut.Value).Text.Trim();
         var parts = value.Split(PartSeparators, StringSplitOptions.RemoveEmptyEntries).Where(static part => part.Length >= MinCredentialPartLength);
         return leftOut.NamesCredential
-            ? parts.Concat(new[] { value }.Where(static whole => whole.Length >= MinCredentialLength))
-            : parts.Where(LooksRandom);
+            ? parts.Concat(new[] { value, SchemeAndValue().Match(value).Groups["value"].Value }.Where(static whole => whole.Length >= MinCredentialLength))
+                .Where(static part => !OrdinaryText.IsAboutCredentials(part))
+            : parts.Where(OrdinaryText.LooksRandom);
     }
 
     // Letters alone can be part of an ordinary word, which stays readable.
@@ -85,8 +56,9 @@ internal sealed partial class SceneCredentialMask
         ? $@"(?<!\p{{L}}){Regex.Escape(credential)}(?!\p{{L}})"
         : Regex.Escape(credential);
 
-    private static IEnumerable<Capture> PresentedCredentials(string text) =>
-        Schemes().Matches(text).Where(FollowsAsCredential).Select(static match => match.Groups["value"])
+    private IEnumerable<Capture> Credentials(string text) =>
+        (_known?.Matches(text) ?? Enumerable.Empty<Match>())
+            .Concat(Schemes().Matches(text).Where(FollowsAsCredential).Select(static match => match.Groups["value"]))
             .Concat(Assignments().Matches(text).Where(IsCredential).Select(static match => match.Groups["value"]))
             .Concat(WebTokens().Matches(text));
 
@@ -94,38 +66,36 @@ internal sealed partial class SceneCredentialMask
     {
         var (name, value) = (assignment.Groups["name"].Value, assignment.Groups["value"].Value);
         var named = new NamedValue(name, value);
-        if (!named.NamesCredential)
+        if (!named.NamesCredential || OrdinaryText.IsAboutCredentials(value))
         {
-            return LooksRandom(value);
+            return false;
         }
 
-        var isProse = assignment.Groups["prose"].Success && !named.NamesPassphrase;
-        return !IsAboutCredentials(value) && !(isProse && IsOrdinaryWord(value));
+        var isSentence = assignment.Groups["prose"].Success && !assignment.Groups["opening"].Success && !named.NamesPassphrase;
+        return !(isSentence && OrdinaryText.IsWords(value));
     }
 
     // "Basic" and "Digest" are ordinary words too.
     private static bool FollowsAsCredential(Match scheme)
     {
         var value = scheme.Groups["value"].Value;
-        return scheme.Groups["bearer"].Success ? !IsAboutCredentials(value) : LooksRandom(value);
+        return scheme.Groups["certain"].Success ? !OrdinaryText.IsAboutCredentials(value) : OrdinaryText.LooksRandom(value);
     }
 
-    private static bool IsAboutCredentials(string value) => WordsAboutCredentials.Contains(value.TrimEnd('.', '!', '?', ':'));
-
-    private static bool LooksRandom(string part) => part.Length >= MinCredentialPartLength
-        && !IsOrdinaryWord(part) && !(part.Contains('/', StringComparison.Ordinal) && OrdinaryWords().IsMatch(part));
-
-    private static bool IsOrdinaryWord(string part) => part.Length < MaxOrdinaryWordLength && OrdinaryWords().IsMatch(part);
-
-    [GeneratedRegex(@"\b(?:(?<bearer>Bearer)|Basic|Digest|ApiKey)[\s:]+(?<value>[^\s,;""'<>()\[\]{}]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"\b(?:(?<certain>Bearer|(?<=\bauthorization[""']?\s*[:=]\s*[""']?)(?:ApiKey|Basic|Digest|HMAC|Key|Negotiate|OAuth|Signature|Token))|ApiKey|Basic|Digest)[\s:]+[""'<(\[]*(?<value>[^\s;""'<>()\[\]{}]+)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Schemes();
 
-    [GeneratedRegex(@"(?<![\p{L}\p{N}_.\-])(?<name>[\p{L}\p{N}_.\-]+)(?:(?<prose>:\s+)|[""']?\s*[=:]\s*[""']?)(?!//)(?<value>[^\s,;&#""'<>()\[\]{}]+)", RegexOptions.CultureInvariant)]
+    // A quoted value ends at its closing quote, any other value at a space, a quote or a bracket.
+    [GeneratedRegex(
+        @"(?<![\p{L}\p{N}_.\-])(?<name>[\p{L}\p{N}_.\-]+)(?:(?<prose>:\s+)|[""'\]]?\s*[=:]\s*)(?!//)(?:(?<opening>[<(\[{]*(?<quote>[""']))(?<value>(?:(?!\k<quote>).)+)|(?<opening>[<(\[{]+)?(?<value>[^\s""'<>()\[\]{}]*[^\s""'<>()\[\]{}.,;:!?]))",
+        RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex Assignments();
 
     [GeneratedRegex(@"\beyJ[\w\-]+(?:\.[\w\-]*)*", RegexOptions.CultureInvariant)]
     private static partial Regex WebTokens();
 
-    [GeneratedRegex(@"^(?:\p{Lu}+|\p{Lo}+|\p{Lu}?\p{Ll}+|\p{Ll}{3,}(?:\p{Lu}\p{Ll}+)+)?(?:[-'’._:/](?:\p{Lu}+|\p{Lo}+|\p{Lu}?\p{Ll}+|\p{Ll}{3,}(?:\p{Lu}\p{Ll}+)+)?)*$", RegexOptions.CultureInvariant)]
-    private static partial Regex OrdinaryWords();
+    [GeneratedRegex(@"^[\w\-]+\s+(?<value>\S+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex SchemeAndValue();
 }
