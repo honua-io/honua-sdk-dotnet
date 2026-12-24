@@ -165,7 +165,7 @@ public static class MobileRequestConverters
     {
         var attributes = feature.Attributes.ToDictionary(
             kvp => kvp.Key,
-            kvp => (object?)ToObject(kvp.Value));
+            kvp => ProtoAdapter.ToEditAttributeValue(kvp.Value));
 
         return new GrpcModels.Feature
         {
@@ -182,7 +182,8 @@ public static class MobileRequestConverters
     {
         var attributes = feature.TryGetProperty("attributes", out var attributesNode) &&
             attributesNode.ValueKind == JsonValueKind.Object
-                ? ToObjectDictionary(attributesNode)
+                // The values outlive the document that they are read from.
+                ? attributesNode.EnumerateObject().ToDictionary(static property => property.Name, static property => ProtoAdapter.ToEditAttributeValue(property.Value.Clone()))
                 : new Dictionary<string, object?>();
 
         return new GrpcModels.Feature
