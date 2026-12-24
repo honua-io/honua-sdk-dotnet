@@ -26,9 +26,7 @@ public interface IHonuaProcessesClient
     /// </summary>
     Task<HonuaProcessList> ListProcessesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Lists one page of the available processes, skipping the first <paramref name="offset"/>.
-    /// </summary>
+    /// <summary>Lists one page of the available processes, skipping the first <paramref name="offset"/>.</summary>
     Task<HonuaProcessList> ListProcessesAsync(int limit, int offset = 0, CancellationToken cancellationToken = default)
         => throw new NotSupportedException("This client does not read processes page by page. Use HonuaProcessesClient.");
 
@@ -84,9 +82,7 @@ public interface IHonuaProcessesClient
     /// </summary>
     Task<HonuaProcessJobStatus> SubmitJobAsync(string processId, IReadOnlyDictionary<string, JsonElement> inputs, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Lists the most recent process jobs, up to <paramref name="limit"/>; the server has no further pages.
-    /// </summary>
+    /// <summary>Lists the most recent process jobs, up to <paramref name="limit"/>; the server has no further pages.</summary>
     Task<HonuaProcessJobList> ListJobsAsync(int? limit = null, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -104,9 +100,7 @@ public interface IHonuaProcessesClient
     /// </summary>
     Task<HonuaProcessResults> GetJobResultsAsync(string jobId, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Gets the results of a job submitted in raw mode as unparsed bytes and their media type.
-    /// </summary>
+    /// <summary>Gets the results of a job submitted in raw mode as unparsed bytes and their media type.</summary>
     Task<HonuaProcessExecutionResponse> GetRawJobResultsAsync(string jobId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException("This client does not read raw job results. Use HonuaProcessesClient.");
 }

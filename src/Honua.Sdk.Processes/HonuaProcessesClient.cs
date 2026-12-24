@@ -54,7 +54,7 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
     public Task<HonuaProcessList> ListProcessesAsync(CancellationToken cancellationToken = default)
         => GetAsync($"{BasePath}/processes", ProcessesJsonContext.Default.HonuaProcessList, cancellationToken);
 
-    /// <inheritdoc />
+    /// <summary>Lists one page of the available processes, skipping the first <paramref name="offset"/>.</summary>
     public Task<HonuaProcessList> ListProcessesAsync(int limit, int offset = 0, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
@@ -169,7 +169,7 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
             cancellationToken));
     }
 
-    /// <inheritdoc />
+    /// <summary>Gets the results of a job submitted in raw mode as unparsed bytes and their media type.</summary>
     public Task<HonuaProcessExecutionResponse> GetRawJobResultsAsync(string jobId, CancellationToken cancellationToken = default)
     {
         EnsureId(jobId, nameof(jobId));

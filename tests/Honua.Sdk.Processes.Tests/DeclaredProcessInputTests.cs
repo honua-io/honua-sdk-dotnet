@@ -123,6 +123,36 @@ public sealed class DeclaredProcessInputTests
     }
 
     [Fact]
+    public async Task CustomStep_SendsTheLayerInItsOwnDeclaredInput()
+    {
+        const string queryProcess = """
+            {"id":"custom.report","outputs":{"out":{"schema":{"type":"object"}}},
+             "inputs":{"queryResultId":{"schema":{"type":"string"}},"title":{"schema":{"type":"string"}}}}
+            """;
+        var client = new HonuaProcessesClient(new HttpClient(CreateChainHandler(_calls, queryProcess)) { BaseAddress = new Uri("https://example.test") });
+        var rasterize = new Dictionary<string, JsonElement> { ["burnValue"] = JsonElement.Parse("1"), ["cellSize"] = JsonElement.Parse("10") };
+        var report = new Dictionary<string, JsonElement> { ["title"] = JsonElement.Parse("\"Roads\"") };
+        var source = "data:application/geo+json;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Point));
+
+        await client.Chain(HonuaLayerReference.FromArtifact(source, "source")).Step("conversion.rasterize", rasterize).RunAsync();
+        await client.Chain(HonuaLayerReference.FromQueryResult("q-1")).Step("custom.report", report).RunAsync();
+
+        Assert.Equal(source, _calls[0].Inputs.GetProperty("source").GetString());
+        Assert.Equal("q-1", _calls[1].Inputs.GetProperty("queryResultId").GetString());
+    }
+
+    [Fact]
+    public async Task LaterStepThatCannotTakeTheResult_IsRefusedBeforeAnyJob()
+    {
+        var copy = new Dictionary<string, JsonElement> { ["sourceLayerId"] = JsonElement.Parse("\"7\"") };
+
+        await Assert.ThrowsAsync<NotSupportedException>(
+            () => CreateRecordingClient(_calls).Chain(Inline).Buffer(5).Step("data-management.copy-features", copy).RunAsync());
+
+        Assert.Empty(_calls);
+    }
+
+    [Fact]
     public async Task BoundingBoxOfACustomStep_IsSentInTheDeclaredInput()
     {
         var layer = HonuaLayerReference.FromCatalogLayer(7, new HonuaLayerSelection { Bbox = [1, 2, 3, 4] });

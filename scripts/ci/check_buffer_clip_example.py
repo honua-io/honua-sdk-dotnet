@@ -13,6 +13,8 @@ CENTER = (-157.86, 21.31)
 RADIUS_METERS = 1000.0
 BOX = (-157.88, 21.29, -157.84, 21.33)
 TOLERANCE_METERS = 2.0
+SMALLEST_SHARE_OF_CIRCLE = 0.97
+LARGEST_SHARE_OF_CIRCLE = 1.001
 WGS84_A = 6378137.0
 WGS84_E2 = 0.00669437999014
 
@@ -49,7 +51,7 @@ def problems(document: dict) -> list[str]:
     if furthest > TOLERANCE_METERS:
         found.append(f"a vertex is {furthest:.1f} m away from the {RADIUS_METERS:.0f} m circle")
     area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(meters, meters[1:]))) / 2
-    if not 0.97 <= area / (math.pi * RADIUS_METERS**2) <= 1.001:
+    if not SMALLEST_SHARE_OF_CIRCLE <= area / (math.pi * RADIUS_METERS**2) <= LARGEST_SHARE_OF_CIRCLE:
         found.append(f"the area is {area:.0f} square meters")
     if any(not (BOX[0] <= x <= BOX[2] and BOX[1] <= y <= BOX[3]) for x, y in ring):
         found.append("a vertex is outside the clip boundary")

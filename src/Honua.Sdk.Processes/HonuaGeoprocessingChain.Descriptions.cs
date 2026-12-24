@@ -26,7 +26,13 @@ public sealed partial class HonuaGeoprocessingChain
                 descriptions.Add(step.ProcessId!, description);
             }
 
-            EnsureStepFits(step, description, isFirst: steps.Count == 0);
+            var declared = DeclaredInputs.Of(description);
+            EnsureParametersAreDeclared(step, declared);
+            if (steps.Count > 0 && !SuppliesLayer(step))
+            {
+                declared.Require(ResultInputKey, "the result of the step before it");
+            }
+
             steps.Add(step with { Description = description });
         }
 
@@ -38,27 +44,27 @@ public sealed partial class HonuaGeoprocessingChain
             ? HonuaGeoprocessingFluentExtensions.DescribePersistAsync(_client, cancellationToken)
             : _client.GetProcessAsync(step.ProcessId!, cancellationToken);
 
-    private static void EnsureStepFits(PlannedStep step, HonuaProcessDescription description, bool isFirst)
+    private static void EnsureParametersAreDeclared(PlannedStep step, DeclaredInputs declared)
     {
-        var declared = DeclaredInputs.Of(description);
         foreach (var name in step.Parameters.Keys)
         {
             declared.Require(name, $"the step input '{name}'");
         }
-
-        if (!isFirst && !SuppliesLayer(step, declared))
-        {
-            declared.Require(ResultInputKey, "the result of the step before it");
-        }
     }
 
     private static Dictionary<string, JsonElement> ResolveCustomInputs(HonuaLayerReference currentLayer, PlannedStep step)
-        => SuppliesLayer(step, DeclaredInputs.Of(step.Description!))
+        => SuppliesLayer(step) || RunsWithoutLayer(currentLayer, step)
             ? new Dictionary<string, JsonElement>(step.Parameters, StringComparer.Ordinal)
             : HonuaGeoprocessingFluentExtensions.MergeInputs(currentLayer.ToInputs(step.Description!), step.Parameters);
 
+    private static bool SuppliesLayer(PlannedStep step)
+        => step.Parameters.ContainsKey(ResultInputKey) || step.Parameters.ContainsKey("layerId");
+
     // A process without a layer input, such as data-management.copy-features, runs on what the caller supplies.
-    private static bool SuppliesLayer(PlannedStep step, DeclaredInputs declared)
-        => step.Parameters.ContainsKey(ResultInputKey) || step.Parameters.ContainsKey("layerId") ||
-            (step.Parameters.Count > 0 && !declared.Contains(ResultInputKey) && !declared.Contains("layerId"));
+    private static bool RunsWithoutLayer(HonuaLayerReference layer, PlannedStep step)
+    {
+        var declared = DeclaredInputs.Of(step.Description!);
+        return step.Parameters.Count > 0 &&
+            new[] { layer.WireKey, ResultInputKey, "layerId" }.All(key => !declared.Contains(key));
+    }
 }

@@ -134,9 +134,7 @@ public sealed record HonuaProcessParameter
     /// </summary>
     public bool Required { get; init; }
 
-    /// <summary>
-    /// Optional default value rendered as a string; it must fit the value type and the allowed values.
-    /// </summary>
+    /// <summary>Optional default value rendered as a string; it must fit the value type and the allowed values.</summary>
     public string? DefaultValue { get; init; }
 
     /// <summary>

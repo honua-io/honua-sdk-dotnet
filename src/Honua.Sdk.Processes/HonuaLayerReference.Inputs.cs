@@ -26,6 +26,14 @@ public sealed partial record HonuaLayerReference
         return ToInputs(DeclaredInputs.Of(process));
     }
 
+    internal string WireKey => Kind switch
+    {
+        HonuaLayerReferenceKind.CatalogLayer => "layerId",
+        HonuaLayerReferenceKind.QueryResult => "queryResultId",
+        HonuaLayerReferenceKind.ArtifactRef => InputKey,
+        _ => "input"
+    };
+
     internal bool SelectsNoRows => Selection?.ObjectIds is { Count: 0 };
 
     internal bool HoldsItsOwnFeatures => Kind is HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef;
@@ -59,7 +67,7 @@ public sealed partial record HonuaLayerReference
 
     private void AddOwnFeatures(Dictionary<string, JsonElement> inputs, DeclaredInputs process)
     {
-        var key = Kind == HonuaLayerReferenceKind.ArtifactRef ? InputKey : "input";
+        var key = WireKey;
         process.Require(key, $"an {Kind} layer");
         if (Crs is null || !process.Contains("sourceCrs"))
         {
@@ -77,9 +85,10 @@ public sealed partial record HonuaLayerReference
 
     private void AddStoredLayer(Dictionary<string, JsonElement> inputs, DeclaredInputs process)
     {
-        var (key, value) = Kind == HonuaLayerReferenceKind.CatalogLayer
-            ? ("layerId", LayerId!.Value.ToString(CultureInfo.InvariantCulture))
-            : ("queryResultId", QueryResultId!);
+        var key = WireKey;
+        var value = Kind == HonuaLayerReferenceKind.CatalogLayer
+            ? LayerId!.Value.ToString(CultureInfo.InvariantCulture)
+            : QueryResultId!;
         process.Require(key, $"a {Kind} layer");
         inputs[key] = HonuaLayerDestination.SerializeString(value);
         AddRowFilters(inputs, process);
