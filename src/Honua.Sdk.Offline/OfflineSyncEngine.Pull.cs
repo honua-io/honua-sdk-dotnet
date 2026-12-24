@@ -121,11 +121,11 @@ public sealed partial class OfflineSyncEngine
         var pages = _queryClients.GetFor(query.Source)
             .QueryPagesAsync(query, cancellationToken)
             .TakeRequestedAsync(query, cancellationToken);
-        await ProtectUnsentEditsAsync(context, cancellationToken).ConfigureAwait(false);
+        await ProtectLocalEditsAsync(context, cancellationToken).ConfigureAwait(false);
         await foreach (var page in pages.ConfigureAwait(false))
         {
             context.Progress.Receive(page);
-            var pageToStore = await WithholdUnsentFeaturesAsync(context, page, cancellationToken).ConfigureAwait(false);
+            var pageToStore = await WithholdEditedFeaturesAsync(context, page, cancellationToken).ConfigureAwait(false);
             await _featureStore.SaveFeaturesAsync(new OfflineFeaturePage
             {
                 PackageId = context.Request.PackageId,
@@ -140,12 +140,12 @@ public sealed partial class OfflineSyncEngine
         context.Progress.EnsureComplete();
     }
 
-    private async Task<FeatureQueryResult> WithholdUnsentFeaturesAsync(
+    private async Task<FeatureQueryResult> WithholdEditedFeaturesAsync(
         SourcePullContext context,
         FeatureQueryResult page,
         CancellationToken cancellationToken)
     {
-        await ProtectUnsentEditsAsync(context, cancellationToken).ConfigureAwait(false);
+        await ProtectLocalEditsAsync(context, cancellationToken).ConfigureAwait(false);
         var features = page.Features
             .Where(feature => !context.Progress.IsProtected(FeatureIdentity.Of(context.Source, feature, page.ObjectIdFieldName)))
             .ToArray();
@@ -154,9 +154,13 @@ public sealed partial class OfflineSyncEngine
             : page with { Features = features, NumberReturned = features.Length };
     }
 
-    private async Task ProtectUnsentEditsAsync(SourcePullContext context, CancellationToken cancellationToken)
-        => context.Progress.Protect(
-            await _changeJournal.GetUnsentAsync(context.Request.PackageId, cancellationToken).ConfigureAwait(false));
+    private async Task ProtectLocalEditsAsync(SourcePullContext context, CancellationToken cancellationToken)
+    {
+        // Reading the failed edits last finds an edit that fails between the two reads.
+        var unsent = await _changeJournal.GetUnsentAsync(context.Request.PackageId, cancellationToken).ConfigureAwait(false);
+        var failed = await _changeJournal.GetFailedAsync(context.Request.PackageId, cancellationToken).ConfigureAwait(false);
+        context.Progress.Protect(unsent.Concat(failed.Select(failure => failure.Edit)));
+    }
 
     private async Task RemoveFeaturesDeletedOnServerAsync(SourcePullContext context, CancellationToken cancellationToken)
     {
@@ -164,7 +168,7 @@ public sealed partial class OfflineSyncEngine
         var stored = await _featureStore.ListFeaturesOutsideRefreshAsync(
             packageId, sourceId, context.Progress.RefreshId, cancellationToken).ConfigureAwait(false);
         // Reading the edits after the list protects an edit that was enqueued while the list was read.
-        await ProtectUnsentEditsAsync(context, cancellationToken).ConfigureAwait(false);
+        await ProtectLocalEditsAsync(context, cancellationToken).ConfigureAwait(false);
         var deleted = context.Progress.SelectDeletedOnServer(stored);
         if (deleted.Count > 0)
         {

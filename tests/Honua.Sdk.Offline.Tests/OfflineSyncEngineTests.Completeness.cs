@@ -92,7 +92,7 @@ public sealed partial class OfflineSyncEngineTests
     {
         var journal = new ClaimingChangeJournal(
             Enumerable.Range(1, 120).Select(id => UpdateName($"op-{id}", id, $"local {id}")));
-        var client = new CountingTimeoutClient();
+        var client = new CountingClient(() => throw new TaskCanceledException("The request timed out."));
 
         var result = await PushAsync(client, journal, batchSize: 40);
 

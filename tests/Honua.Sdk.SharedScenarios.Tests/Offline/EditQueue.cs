@@ -69,8 +69,23 @@ internal sealed class EditQueue : IOfflineChangeJournal, IOfflineConflictStore
             RetryAfter = checkpoint.RetryAfterUtc
         });
 
+    public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+        => ChangeAsync(operationId, edit => edit with { Entry = edit.Entry with { Delivery = delivery } });
+
     public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
-        => ChangeAsync(operationId, edit => edit with { State = QueuedEditState.Rejected });
+        => ChangeAsync(operationId, edit => edit with { State = QueuedEditState.Rejected, Reason = reason });
+
+    public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(string packageId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<OfflineFailedEdit>>(_edits
+            .Where(edit => edit.State == QueuedEditState.Rejected)
+            .Select(edit => new OfflineFailedEdit { Edit = edit.Entry, Reason = edit.Reason! })
+            .ToArray());
+
+    public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+        => ChangeAsync(operationId, edit => new QueuedEdit(edit.Entry with { AttemptCount = 0 }));
+
+    public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
+        => ChangeAsync(operationId, edit => edit with { State = QueuedEditState.Done });
 
     public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         => SaveConflictAsync(conflict, cancellationToken);
@@ -124,6 +139,8 @@ internal sealed class EditQueue : IOfflineChangeJournal, IOfflineConflictStore
         public DateTimeOffset? RetryAfter { get; init; }
 
         public OfflineConflictEnvelope? Conflict { get; init; }
+
+        public string? Reason { get; init; }
 
         public bool IsUnsent => State is QueuedEditState.Unsent or QueuedEditState.InConflict;
     }

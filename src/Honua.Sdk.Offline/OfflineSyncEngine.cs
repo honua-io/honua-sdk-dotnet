@@ -73,7 +73,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
             };
 
             await SaveStateAsync(
-                result.Succeeded ? ToCompleted(state) : ToFailed(state, "sync completed with failures or unsent edits"),
+                result.Succeeded ? ToCompleted(state) : ToFailed(state, "sync completed with failures, unsent edits or failed edits"),
                 cancellationToken).ConfigureAwait(false);
             LogSyncResult(result);
             return result;
@@ -104,7 +104,8 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
                 result.PackageId,
                 result.Push.Failures.Count,
                 result.Pull.Failures.Count,
-                result.Push.PendingChangeCount);
+                result.Push.PendingChangeCount,
+                result.Push.FailedChangeCount);
         }
     }
 
