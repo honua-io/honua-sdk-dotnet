@@ -44,7 +44,7 @@ internal static class GmlGeometryElements
 
     public static Envelope? ReadExtent(XElement root)
     {
-        var element = root.Descendants().FirstOrDefault(IsEnvelope);
+        var element = root.Elements().Where(static child => child.Name.LocalName == "boundedBy").Elements().FirstOrDefault(IsEnvelope);
         return element is null ? null : ReadEnvelope(element, ReadCrs(element));
     }
 
@@ -143,8 +143,8 @@ internal static class GmlGeometryElements
         }
 
         return crs?.IsNorthFirst == true
-            ? new Envelope(lower[1], upper[1], lower[0], upper[0])
-            : new Envelope(lower[0], upper[0], lower[1], upper[1]);
+            ? ExtentCorners.ToEnvelope(new Coordinate(lower[1], lower[0]), new Coordinate(upper[1], upper[0]))
+            : ExtentCorners.ToEnvelope(new Coordinate(lower[0], lower[1]), new Coordinate(upper[0], upper[1]));
     }
 
     private static double[]? ReadCorner(XElement envelope, string name)

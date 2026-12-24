@@ -110,6 +110,72 @@ public sealed class WmsAndWmtsClientTests
     }
 
     [Fact]
+    public async Task Wms_GetFeatureInfo_SendsTheStylesTimeAndFilterOfTheMap()
+    {
+        var query = string.Empty;
+        using var handler = new DelegateHandler(request =>
+        {
+            query = Uri.UnescapeDataString(request.RequestUri!.Query);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") });
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+
+        await new HonuaWmsClient(http).GetFeatureInfoAsync("parcels", new WmsGetFeatureInfoRequest
+        {
+            Layers = ["parcels", "roads"],
+            BoundingBox = "0,0,10,10",
+            Column = 1,
+            Row = 2,
+            Styles = ["zoning", ""],
+            Time = "2026-01-01",
+            CqlFilter = "zone='R1'",
+        });
+
+        Assert.Contains("&STYLES=zoning,&", query, StringComparison.Ordinal);
+        Assert.Contains("&TIME=2026-01-01", query, StringComparison.Ordinal);
+        Assert.Contains("&CQL_FILTER=zone='R1'", query, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Wmts_GetTile_KeepsTheTextFormatThatWasRequested()
+    {
+        using var handler = new DelegateHandler(_ => Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+
+        var tile = await new HonuaWmtsClient(http).GetTileAsync("basemap", new WmtsGetTileRequest
+        {
+            Layer = "parcels", TileMatrixSet = "WebMercatorQuad", TileMatrix = "0", TileRow = 0, TileCol = 0, Format = "application/json;type=utfgrid",
+        });
+
+        Assert.Equal("application/json", tile.ContentType);
+    }
+
+    [Theory]
+    [InlineData("urn:ogc:def:crs:EPSG::4326", "90 -180")]
+    [InlineData("urn:ogc:def:crs:OGC:1.3:CRS84", "-180 90")]
+    public async Task Wmts_TopLeftCorner_HasTheLongitudeInX(string crs, string corner)
+    {
+        using var handler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                $"""
+                <Capabilities xmlns="http://www.opengis.net/wmts/1.0" xmlns:ows="http://www.opengis.net/ows/1.1" version="1.0.0"><Contents><TileMatrixSet>
+                  <ows:Identifier>world</ows:Identifier><ows:SupportedCRS>{crs}</ows:SupportedCRS>
+                  <TileMatrix><ows:Identifier>0</ows:Identifier><TopLeftCorner>{corner}</TopLeftCorner></TileMatrix>
+                </TileMatrixSet></Contents></Capabilities>
+                """,
+                Encoding.UTF8,
+                "application/xml"),
+        }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+
+        var matrix = (await new HonuaWmtsClient(http).GetCapabilitiesAsync("basemap")).TileMatrixSets[0].TileMatrices[0];
+
+        Assert.Equal((-180, 90), (matrix.TopLeftX, matrix.TopLeftY));
+    }
+
+    [Fact]
     public async Task Wms_GetMap_AcceptsSvgXmlImageResponse()
     {
         using var handler = new DelegateHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

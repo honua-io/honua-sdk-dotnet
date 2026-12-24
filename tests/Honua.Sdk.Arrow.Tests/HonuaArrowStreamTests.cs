@@ -88,12 +88,13 @@ public sealed class HonuaArrowStreamTests
     public async Task GetItemsArrowBatchesAsync_StreamsOgcArrowEndpoint()
     {
         var payload = await BuildArrowIpcStreamBytesAsync();
+        var emptyPage = await BuildArrowIpcStreamBytesAsync(isEmpty: true);
         Uri? requestedUri = null;
 
         var handler = new StubHandler(request =>
         {
             requestedUri = request.RequestUri;
-            var content = new ByteArrayContent(payload);
+            var content = new ByteArrayContent(requestedUri!.Query.Contains("offset=3", StringComparison.Ordinal) ? emptyPage : payload);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.apache.arrow.stream");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         });

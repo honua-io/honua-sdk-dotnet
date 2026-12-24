@@ -295,6 +295,42 @@ public sealed class ZarrClientEdgeCaseTests
         => Assert.Equal(3, (await ReadChunkAsync(
             Version3Array("\"uint8\"", "[3]", """{"name":"bytes","configuration":{"endian":"big"}}"""), [0], size: 3)).Data.Length);
 
+    [Fact]
+    public async Task ReadChunkAsync_CoordinateOfAnotherRank_IsRefused()
+        => await Assert.ThrowsAsync<ArgumentException>(() => ReadChunkAsync(Version3Array("\"uint8\"", "[3]"), [0, 0], size: 3));
+
+    [Fact]
+    public async Task StoreThatForbidsMissingKeys_IsOpenedByTheNameThatExists()
+    {
+        using var handler = ForbiddenExcept(".zarray", """{"zarr_format":2,"shape":[3],"chunks":[3],"dtype":"|u1","compressor":null,"filters":null}""");
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+        var client = new HonuaZarrClient(http);
+        var tolerant = new HonuaZarrClient(http, new HonuaZarrClientOptions { TreatForbiddenAsMissing = true });
+        var chunk = new ZarrChunkRequest { ChunkCoordinates = [0] };
+
+        Assert.Equal(ZarrFormatVersion.V2, (await client.GetMetadataAsync()).Format);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Assert.ThrowsAsync<HonuaCogException>(() => client.ReadChunkAsync(chunk))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Assert.ThrowsAsync<HonuaCogException>(() => client.GetAttributesAsync())).StatusCode);
+        Assert.Null(await tolerant.ReadChunkAsync(chunk));
+        Assert.Equal("{}", (await tolerant.GetAttributesAsync()).GetRawText());
+    }
+
+    [Fact]
+    public async Task StoreThatForbidsEveryKey_IsNotCalledMissing()
+    {
+        using var handler = ForbiddenExcept("nothing", "{}");
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        var refusal = await Assert.ThrowsAsync<HonuaCogException>(() => new HonuaZarrClient(http).GetMetadataAsync());
+
+        Assert.Equal(HttpStatusCode.Forbidden, refusal.StatusCode);
+    }
+
+    private static CogTestHttpHandler ForbiddenExcept(string name, string json) => new(request => Task.FromResult(
+        request.RequestUri!.AbsolutePath.EndsWith("/" + name, StringComparison.Ordinal)
+            ? JsonResponse(json)
+            : new HttpResponseMessage(HttpStatusCode.Forbidden)));
+
     private static string Version3Array(string dataType, string shape, string codec = "\"bytes\"")
         => $$"""{"zarr_format":3,"node_type":"array","shape":{{shape}},"data_type":{{dataType}},"chunk_grid":{"name":"regular","configuration":{"chunk_shape":{{shape}}} },"codecs":[{{codec}}]}""";
 

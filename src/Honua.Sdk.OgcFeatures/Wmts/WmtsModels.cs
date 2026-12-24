@@ -46,10 +46,10 @@ public sealed record WmtsTileMatrix
     /// <summary>Scale denominator at this zoom level.</summary>
     public double ScaleDenominator { get; init; }
 
-    /// <summary>Top-left corner X coordinate in the supported CRS.</summary>
+    /// <summary>Longitude or easting of the top-left corner, also when the supported CRS puts latitude first.</summary>
     public double TopLeftX { get; init; }
 
-    /// <summary>Top-left corner Y coordinate in the supported CRS.</summary>
+    /// <summary>Latitude or northing of the top-left corner.</summary>
     public double TopLeftY { get; init; }
 
     /// <summary>Tile width in pixels.</summary>

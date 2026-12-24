@@ -74,6 +74,9 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
             return new MapServerExportResult { ContentType = mediaType, Metadata = metadata };
         }
 
+        await GeoServicesBinaryResponse
+            .EnsureNotMessageAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
         var bytes = await ReadBoundedBytesAsync(response, cancellationToken).ConfigureAwait(false);
         return new MapServerExportResult { ImageBytes = bytes, ContentType = mediaType };
     }
@@ -178,7 +181,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         using var response = await _http.GetOrFailAsync(GeoServicesHttp.CreateRequestUri(path), cancellationToken).ConfigureAwait(false);
 
         await GeoServicesBinaryResponse
-            .EnsureNotJsonAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .EnsureNotMessageAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
         var bytes = await ReadBoundedBytesAsync(response, cancellationToken).ConfigureAwait(false);
         return new MapServerTileResult
@@ -225,8 +228,5 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
     }
 
     private static string BuildServiceBasePath(string serviceId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
-        return $"/rest/services/{Uri.EscapeDataString(serviceId.Trim())}/MapServer";
-    }
+        => $"/rest/services/{GeoServicesHttp.EscapeServicePath(serviceId)}/MapServer";
 }

@@ -169,6 +169,15 @@ public sealed record WmsGetFeatureInfoRequest
     /// <summary>Requested info MIME format (defaults to <c>application/json</c>).</summary>
     public string InfoFormat { get; init; } = "application/json";
 
+    /// <summary>Optional style names of the map, in the order of <see cref="Layers"/>.</summary>
+    public IReadOnlyList<string>? Styles { get; init; }
+
+    /// <summary>Optional <c>TIME</c> dimension value of the map.</summary>
+    public string? Time { get; init; }
+
+    /// <summary>Optional <c>CQL_FILTER</c> expression of the map.</summary>
+    public string? CqlFilter { get; init; }
+
     /// <summary>Maximum number of features to return (defaults to 10).</summary>
     public int FeatureCount { get; init; } = 10;
 

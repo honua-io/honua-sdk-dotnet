@@ -92,16 +92,19 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
             };
         }
 
-        if (!response.IsSuccessStatusCode)
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessage(mediaType))
         {
             var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            throw HttpProblemResponse.CreateException(response, body, "OGC API Tiles request failed");
+            throw response.IsSuccessStatusCode
+                ? HonuaResponseReader.Default.Invalid(BinaryMediaType.Explain(mediaType, body), body)
+                : HttpProblemResponse.CreateException(response, body, "OGC API Tiles request failed");
         }
 
         return new OgcTile
         {
             IsEmpty = false,
-            MediaType = response.Content.Headers.ContentType?.MediaType,
+            MediaType = mediaType,
             Content = await BoundedHttpContentReader.ReadSuccessBytesAsync(response, _maxTileBytes, cancellationToken).ConfigureAwait(false),
         };
     }

@@ -2,12 +2,27 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Data;
 
 namespace Honua.Sdk.Coverages.Internal;
 
 internal static class CoverageQueryHelpers
 {
+    public static void RejectNoDataAndSelector(RasterWindowReadRequest request, string service)
+    {
+        var option = request switch
+        {
+            { NoData: { } noData } when !string.IsNullOrWhiteSpace(noData) => nameof(request.NoData),
+            { Selector: { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } } => nameof(request.Selector),
+            _ => null,
+        };
+        if (option is not null)
+        {
+            throw new NotSupportedException($"{service} window reads do not support {option}: the request has no parameter for it.");
+        }
+    }
+
     public static string BuildQueryString(IReadOnlyList<(string Key, string? Value)> parameters)
     {
         if (parameters.Count == 0)
