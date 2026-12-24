@@ -4,7 +4,9 @@
 using Grpc.Core;
 using Grpc.Net.Client;
 using Grpc.Net.Client.Configuration;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Authentication;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Grpc;
 
@@ -66,8 +68,21 @@ internal static class HonuaGrpcClientSupport
             return metadataOverride;
         }
 
+        try
+        {
+            var context = HonuaAuthenticationSupport.CreateGrpcRequest(options, providerName, methodName);
+            return await SignInAsync(options, context, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (RequestLimits.IsRequestFailure(failure) && !cancellationToken.IsCancellationRequested)
+        {
+            throw new HonuaHttpException($"The sign-in for the gRPC call {methodName} failed: {failure.Message}", HonuaHttpFailure.FromSignIn(failure));
+        }
+    }
+
+    private static async Task<Metadata> SignInAsync(
+        HonuaGrpcClientOptions options, HonuaAuthenticationRequest context, CancellationToken cancellationToken)
+    {
         var metadata = new Metadata();
-        var context = HonuaAuthenticationSupport.CreateGrpcRequest(options, providerName, methodName);
         var apiKey = await HonuaAuthenticationSupport.ResolveApiKeyAsync(options, cancellationToken).ConfigureAwait(false);
         if (!string.IsNullOrEmpty(apiKey))
         {
