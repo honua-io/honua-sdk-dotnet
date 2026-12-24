@@ -1,3 +1,5 @@
+using Honua.Sdk.Admin;
+
 namespace Honua.Sdk.ProtocolIntegration.Tests;
 
 [Collection(ProtocolIntegrationCollection.Name)]
@@ -128,11 +130,25 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
     }
 
     [ProtocolIntegrationFact]
+    public async Task McpSession_ListsAndCallsATool()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+
+        await _fixture.McpClient.InitializeAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
+        await _fixture.McpClient.InitializeAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
+        var tools = await _fixture.McpClient.ListToolsAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
+        Assert.NotEmpty(tools.Tools);
+
+        var answer = await _fixture.McpClient.CallToolAsync(tools.Tools[0].Name, cancellationToken: timeout.Token).ConfigureAwait(false);
+        Assert.NotEmpty(answer.Content);
+    }
+
+    [ProtocolIntegrationFact]
     public async Task OperateEvents_AreStreamedOnceEach()
     {
         using var timeout = _fixture.CreateTimeoutScope();
 
-        var events = await _fixture.AdminClient.StreamOperateEventsAsync(cancellationToken: timeout.Token).ToListAsync(timeout.Token).ConfigureAwait(false);
+        var events = await ((IHonuaAdminOpsClient)_fixture.AdminClient).StreamOperateEventsAsync(cancellationToken: timeout.Token).ToListAsync(timeout.Token).ConfigureAwait(false);
 
         Assert.Equal(events.Count, events.Select(item => item.EventId).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(events.OrderByDescending(item => item.OccurredAt).Select(item => item.OccurredAt), events.Select(item => item.OccurredAt));

@@ -2,6 +2,8 @@ using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.Abstractions.Scenes;
+using Honua.Sdk.AI.Extensions;
+using Honua.Sdk.AI.Mcp;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Admin.Extensions;
@@ -41,6 +43,8 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
     public ServiceProvider Services { get; private set; } = new ServiceCollection().BuildServiceProvider();
 
     public IHonuaAdminClient AdminClient => Services.GetRequiredService<IHonuaAdminClient>();
+
+    public IHonuaMcpClient McpClient => Services.GetRequiredService<IHonuaMcpClient>();
 
     public IHonuaCatalogClient CatalogClient => Services.GetRequiredService<IHonuaCatalogClient>();
 
@@ -132,6 +136,11 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
             options.BaseAddress = baseUri;
             options.ApiKey = Options.ApiKey;
             options.BearerToken = Options.BearerToken;
+        });
+        services.AddHonuaMcpClient(options =>
+        {
+            options.BaseAddress = baseUri;
+            options.ApiKey = Options.ApiKey;
         });
         AddGeocoding(services, baseUri);
         services.AddHonuaSpec(options =>
