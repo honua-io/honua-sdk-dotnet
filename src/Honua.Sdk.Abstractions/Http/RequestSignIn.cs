@@ -18,11 +18,27 @@ internal static class RequestSignIn
     public static void TakeBackSend(this HttpRequestMessage request) =>
         request.Options.Set(SentKey, request.Options.TryGetValue(ReplyLostKey, out var lost) && lost);
 
-    public static void EndSignIn(this HttpRequestMessage request)
+    public static async Task<T> SignInAsync<T>(this HttpRequestMessage request, Func<Task<T>> getCredential)
     {
-        request.Options.Set(SentKey, true);
-        request.Options.Set(SigningInKey, false);
+        request.StartSignIn();
+        try
+        {
+            var credential = await getCredential().ConfigureAwait(false);
+            request.Options.Set(SentKey, true);
+            request.Options.Set(SigningInKey, false);
+            return credential;
+        }
+        catch (HonuaHttpException refusal) when (HttpWriteOutcome.IsWrite(request))
+        {
+            throw refusal.AfterPossibleCommit();
+        }
     }
+
+    public static Task SignInAsync(this HttpRequestMessage request, Func<Task> addCredential) => request.SignInAsync(async () =>
+    {
+        await addCredential().ConfigureAwait(false);
+        return true;
+    });
 
     public static bool IsSigningIn(this HttpRequestMessage request) =>
         request.Options.TryGetValue(SigningInKey, out var signingIn) && signingIn;
