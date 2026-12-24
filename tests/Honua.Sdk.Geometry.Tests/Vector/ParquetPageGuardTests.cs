@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.IO.Compression;
+using System.Security.Cryptography;
 using Honua.Sdk.Geometry.Vector.Internal;
 
 namespace Honua.Sdk.Geometry.Tests.Vector;
@@ -119,8 +120,7 @@ public sealed class ParquetPageGuardTests
     [InlineData(ParquetThriftFooterParser.CodecZstd)]
     public void CompressedPage_ThatIsCutShort_Throws(int codec)
     {
-        var values = new byte[MaxBytes];
-        new Random(1).NextBytes(values);
+        var values = RandomNumberGenerator.GetBytes(MaxBytes);
         var page = Compress(values, codec);
 
         Assert.Equal(values, ParquetThriftFooterParser.DecompressPage(page, codec, values.Length, MaxBytes));
