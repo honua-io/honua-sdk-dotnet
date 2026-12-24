@@ -165,7 +165,10 @@ public sealed record CatalogService
     /// <summary>Service-level capabilities.</summary>
     public IReadOnlyList<string> Capabilities { get; init; } = [];
 
-    /// <summary>Geometry types discovered from layer details when available.</summary>
+    /// <summary>The connection its layers are published on, when they share one.</summary>
+    public string? ConnectionId { get; init; }
+
+    /// <summary>Geometry types of its layers, known for a service with a FeatureServer.</summary>
     public IReadOnlyList<string> GeometryTypes { get; init; } = [];
 
     /// <summary>Service extent when available.</summary>
@@ -204,10 +207,6 @@ public sealed record CatalogLayer
     /// <summary>Layer extent when known.</summary>
     public FeatureBoundingBox? Extent { get; init; }
 
-    /// <summary>SDK source descriptor for the FeatureServer-backed layer.</summary>
-    public SourceDescriptor SourceDescriptor { get; init; } = new()
-    {
-        Id = string.Empty,
-        Protocol = FeatureProtocolIds.GeoServicesFeatureService
-    };
+    /// <summary>The FeatureServer source of the layer, or null when its service has no FeatureServer.</summary>
+    public SourceDescriptor? SourceDescriptor { get; init; }
 }

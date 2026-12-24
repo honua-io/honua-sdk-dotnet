@@ -18,7 +18,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/roles/",
             HonuaAdminJsonContext.Default.ApiResponseRoleResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListRoles");
     }
 
     /// <summary>Gets a single RBAC role by identifier, or null when not found.</summary>
@@ -74,7 +74,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/roles/{roleId:D}/permissions",
             HonuaAdminJsonContext.Default.ApiResponsePermissionGrantResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "GetRolePermissions");
     }
 
     /// <summary>Replaces the permission grants assigned to an RBAC role.</summary>
@@ -86,6 +86,6 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.SetPermissionsRequest,
             HonuaAdminJsonContext.Default.ApiResponsePermissionGrantResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned no data.", "SetRolePermissions");
     }
 }

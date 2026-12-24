@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Admin.Exceptions;
 
 namespace Honua.Sdk.Admin.Geocoding;
 
@@ -124,7 +125,17 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
             ("outSR", wkid.ToString(CultureInfo.InvariantCulture)),
             ("f", "json"))}";
 
-        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        string body;
+        try
+        {
+            body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HonuaAdminApiException exception) when (exception.FailureKind == HonuaFailureKind.NotFound)
+        {
+            // The server answers the same way for a place without an address and for a missing locator.
+            await _rest.GetStringAsync($"{ServicePath}?f=json", cancellationToken).ConfigureAwait(false);
+            return null;
+        }
 
         var result = AdminHttpHelper.Json.Read(body, GeocodingJsonContext.Default.GeoServicesReverseGeocodeResponse, "geocoding response");
         if (result?.Address is null || result.Location is null)
@@ -207,17 +218,13 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<GeocodeResult>> BatchGeocodeAsync(
+    public async Task<IReadOnlyList<GeocodeResult?>> BatchGeocodeAsync(
         IReadOnlyList<string> addresses,
         BatchGeocodeOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         var detailedResults = await BatchGeocodeDetailedAsync(addresses, options, cancellationToken).ConfigureAwait(false);
-        return detailedResults
-            .Where(result => result.Result is not null)
-            .Select(result => result.Result!)
-            .ToList()
-            .AsReadOnly();
+        return [.. detailedResults.Select(result => result.Result)];
     }
 
     /// <inheritdoc />

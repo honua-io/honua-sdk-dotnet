@@ -103,13 +103,6 @@ internal static class PrintingRequestHelpers
         return string.Join('/', segments.Select(Uri.EscapeDataString));
     }
 
-    internal static string? ExtractFileName(HttpResponseMessage response)
-    {
-        var disposition = response.Content.Headers.ContentDisposition;
-        var raw = disposition?.FileNameStar ?? disposition?.FileName;
-        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim('"');
-    }
-
     private static string ResolveMapJson(PrintMapRequest request)
     {
         var hasMap = request.Map is not null;

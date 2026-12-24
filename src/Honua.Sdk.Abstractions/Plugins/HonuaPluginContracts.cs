@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -161,6 +162,7 @@ public sealed class HonuaPluginManifest
             AllowTrailingCommas = true,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             ReadCommentHandling = JsonCommentHandling.Skip,
             WriteIndented = writeIndented,
         };
@@ -693,6 +695,9 @@ public static class HonuaPluginValidationCodes
 
     /// <summary>Manifest references an unknown configuration key.</summary>
     public const string UnknownConfigurationKey = "unknown-configuration-key";
+
+    /// <summary>A default value breaks the type, length or allowed values of its field.</summary>
+    public const string InvalidDefaultValue = "invalid-default-value";
 }
 
 /// <summary>
@@ -980,6 +985,55 @@ public static class HonuaPluginManifestValidator
                     "Sensitive configuration fields must not declare default values.",
                     path);
             }
+
+            ValidateDefaultValue(issues, configuration.Fields.First(field => IsKey(field, defaultValue.Key)), defaultValue.Value);
+        }
+
+        ValidateDefaultsSize(issues, configuration);
+    }
+
+    private static bool IsKey(HonuaPluginConfigurationField? field, string key)
+        => string.Equals(field?.Key, key, StringComparison.OrdinalIgnoreCase);
+
+    private static void ValidateDefaultValue(
+        ICollection<HonuaPluginValidationIssue> issues, HonuaPluginConfigurationField field, JsonElement value)
+    {
+        var text = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
+        var problem = field switch
+        {
+            _ when !HasDeclaredType(field.Type, value) => "Configuration default does not have the type of its field.",
+            { MaxLength: { } maxLength } when text.Length > maxLength => "Configuration default is longer than its field allows.",
+            { AllowedValues.Count: > 0 } when !field.AllowedValues.Contains(text, StringComparer.Ordinal) =>
+                "Configuration default is not one of the allowed values of its field.",
+            _ => null,
+        };
+        if (problem is not null)
+        {
+            AddError(issues, HonuaPluginValidationCodes.InvalidDefaultValue, problem, $"$.configuration.defaults.{field.Key}");
+        }
+    }
+
+    private static bool HasDeclaredType(string? type, JsonElement value) => type switch
+    {
+        HonuaPluginConfigurationTypes.Text or HonuaPluginConfigurationTypes.Enum => value.ValueKind == JsonValueKind.String,
+        HonuaPluginConfigurationTypes.Numeric => value.ValueKind == JsonValueKind.Number,
+        HonuaPluginConfigurationTypes.Bool => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+        HonuaPluginConfigurationTypes.Uri => value.ValueKind == JsonValueKind.String && Uri.TryCreate(value.GetString(), UriKind.Absolute, out _),
+        _ => true,
+    };
+
+    private static void ValidateDefaultsSize(ICollection<HonuaPluginValidationIssue> issues, HonuaPluginConfigurationEnvelope configuration)
+    {
+        const int punctuation = 4;
+        var bytes = 2 + configuration.Defaults.Sum(value =>
+            Encoding.UTF8.GetByteCount(value.Key) + Encoding.UTF8.GetByteCount(value.Value.GetRawText()) + punctuation);
+        if (bytes > configuration.MaxSerializedBytes)
+        {
+            AddError(
+                issues,
+                HonuaPluginValidationCodes.UnsafeConfigurationEnvelope,
+                "Configuration defaults are larger than the declared maximum size.",
+                "$.configuration.defaults");
         }
     }
 

@@ -77,7 +77,7 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         var batch = await _fixture.GeocodingClient.BatchGeocodeAsync(
             [_fixture.Options.GeocodeText!],
             cancellationToken: timeout.Token).ConfigureAwait(false);
-        if (batch.Count == 0 && _fixture.GeocodingClient is Honua.Sdk.Admin.Geocoding.IHonuaBatchGeocodingClient detailedClient)
+        if (batch is [null] && _fixture.GeocodingClient is Honua.Sdk.Admin.Geocoding.IHonuaBatchGeocodingClient detailedClient)
         {
             var detailed = await detailedClient.BatchGeocodeDetailedAsync(
                 [_fixture.Options.GeocodeText!],
@@ -87,6 +87,6 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
                 string.Join(",", row.Attributes.Select(attribute => $"{attribute.Key}={attribute.Value}")))));
         }
 
-        Assert.NotEmpty(batch);
+        Assert.NotNull(Assert.Single(batch));
     }
 }

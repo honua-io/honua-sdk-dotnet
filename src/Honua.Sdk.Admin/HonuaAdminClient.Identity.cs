@@ -19,7 +19,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/oidc/providers",
             HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListOidcProviders");
     }
 
     /// <summary>Gets a single OIDC identity provider by identifier, or null when not found.</summary>
@@ -85,7 +85,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/identity/providers",
             HonuaAdminJsonContext.Default.ApiResponseIdentityProvidersResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? new IdentityProvidersResponse();
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "GetIdentityProviders");
     }
 
     /// <summary>Tests a configured identity provider by provider type.</summary>

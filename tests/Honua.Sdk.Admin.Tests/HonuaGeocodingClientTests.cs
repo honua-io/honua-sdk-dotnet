@@ -343,6 +343,31 @@ public sealed class HonuaGeocodingClientTests
     }
 
     [Fact]
+    public async Task ReverseGeocode_PlaceWithoutAnAddress_ReturnsNull()
+    {
+        var client = CreateGeocodingClient(request => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/reverseGeocode", StringComparison.Ordinal)
+            ? NotFoundReply()
+            : CreateGeoJsonResponse("""{"currentVersion":11.1}""")));
+
+        Assert.Null(await client.ReverseGeocodeAsync(0, 0));
+    }
+
+    [Fact]
+    public async Task ReverseGeocode_MissingLocator_IsThrown()
+    {
+        var client = CreateGeocodingClient(_ => Task.FromResult(NotFoundReply()));
+
+        var exception = await Assert.ThrowsAsync<HonuaAdminApiException>(() => client.ReverseGeocodeAsync(0, 0));
+
+        Assert.Equal(HonuaFailureKind.NotFound, exception.FailureKind);
+    }
+
+    private static HttpResponseMessage NotFoundReply() => new(HttpStatusCode.NotFound)
+    {
+        Content = new StringContent("""{"error":{"code":404,"message":"Not found"}}""", System.Text.Encoding.UTF8, "application/json"),
+    };
+
+    [Fact]
     public async Task ReverseGeocode_HttpError_ThrowsHonuaAdminApiException()
     {
         var client = CreateGeocodingClient(_ =>
@@ -777,8 +802,7 @@ public sealed class HonuaGeocodingClientTests
 
         var results = await client.BatchGeocodeAsync(new[] { "123 Main St", "missing place" });
 
-        var result = Assert.Single(results);
-        Assert.Equal("123 Main St, Springfield, IL", result.Address);
+        Assert.Equal(["123 Main St, Springfield, IL", null], results.Select(result => result?.Address));
     }
 
     [Fact]

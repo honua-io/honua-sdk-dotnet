@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
@@ -173,8 +174,6 @@ public sealed partial class HonuaFeatureServerClient
         HttpResponseMessage response,
         Stream stream)
     {
-        var disposition = response.Content.Headers.ContentDisposition;
-        var fileName = disposition?.FileNameStar ?? disposition?.FileName;
         return new FeatureAttachmentContent
         {
             Info = new FeatureAttachmentInfo
@@ -182,7 +181,7 @@ public sealed partial class HonuaFeatureServerClient
                 Source = request.Source,
                 ParentObjectId = request.ObjectId,
                 AttachmentId = request.AttachmentId,
-                Name = TrimHeaderFileName(fileName),
+                Name = HonuaDownloadFileName.From(response.Content.Headers.ContentDisposition),
                 ContentType = response.Content.Headers.ContentType?.MediaType,
                 Size = response.Content.Headers.ContentLength,
             },
@@ -284,9 +283,6 @@ public sealed partial class HonuaFeatureServerClient
                 Error = result.Error is not null ? ToFeatureEditError(result.Error) : null,
             };
     }
-
-    private static string? TrimHeaderFileName(string? fileName)
-        => string.IsNullOrWhiteSpace(fileName) ? null : fileName.Trim('"');
 
     private readonly record struct AttachmentUploadSpec
     {
