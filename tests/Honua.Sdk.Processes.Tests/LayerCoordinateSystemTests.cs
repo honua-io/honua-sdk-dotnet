@@ -46,6 +46,24 @@ public sealed class LayerCoordinateSystemTests
         });
     }
 
+    [Theory]
+    [InlineData("clip")]
+    [InlineData("intersect")]
+    [InlineData("union")]
+    [InlineData("erase")]
+    [InlineData("near")]
+    [InlineData("spatial-join")]
+    public async Task OutputCrsOfASecondLayer_IsRefused(string operation)
+    {
+        var client = CreateThrowingClient();
+        var layer = HonuaLayerReference.FromGeoJson(Metres, WebMercator);
+        var second = layer with { OutputCrs = HonuaCrsReference.FromEpsg(2227) };
+
+        var error = await Assert.ThrowsAsync<NotSupportedException>(() => RunAsync(client, operation, layer, second));
+
+        Assert.Contains("2227", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task DeclaredCrs_ReachesEverySingleLayerProcess()
     {
@@ -226,14 +244,17 @@ public sealed class LayerCoordinateSystemTests
         Assert.Equal(3857, SridOf(Assert.Single(calls).Inputs.GetProperty("clip")));
     }
 
-    private static Task RunAsync(HonuaProcessesClient client, string operation, HonuaLayerReference layer) => operation switch
+    private static Task RunAsync(HonuaProcessesClient client, string operation, HonuaLayerReference layer) =>
+        RunAsync(client, operation, layer, layer);
+
+    private static Task RunAsync(HonuaProcessesClient client, string operation, HonuaLayerReference layer, HonuaLayerReference second) => operation switch
     {
-        "clip" => client.ClipAsync(layer, layer),
-        "intersect" => client.IntersectAsync(layer, layer),
-        "union" => client.UnionAsync(layer, layer),
-        "erase" => client.EraseAsync(layer, layer),
-        "near" => client.NearAsync(layer, layer),
-        _ => client.SpatialJoinAsync(layer, layer)
+        "clip" => client.ClipAsync(layer, second),
+        "intersect" => client.IntersectAsync(layer, second),
+        "union" => client.UnionAsync(layer, second),
+        "erase" => client.EraseAsync(layer, second),
+        "near" => client.NearAsync(layer, second),
+        _ => client.SpatialJoinAsync(layer, second)
     };
 
     private static HonuaGeoprocessingChain ChainOf(HonuaGeoprocessingChain chain, string operation, HonuaLayerReference layer) => operation switch

@@ -53,9 +53,17 @@ public sealed partial class HonuaGeoprocessingChain
     }
 
     private static Dictionary<string, JsonElement> ResolveCustomInputs(HonuaLayerReference currentLayer, PlannedStep step)
-        => SuppliesLayer(step) || RunsWithoutLayer(currentLayer, step)
-            ? new Dictionary<string, JsonElement>(step.Parameters, StringComparer.Ordinal)
-            : HonuaGeoprocessingFluentExtensions.MergeInputs(currentLayer.ToInputs(step.Description!), step.Parameters);
+    {
+        if (SuppliesLayer(step) || RunsWithoutLayer(currentLayer, step))
+        {
+            return new Dictionary<string, JsonElement>(step.Parameters, StringComparer.Ordinal);
+        }
+
+        var layerInputs = currentLayer.ToInputs(step.Description!);
+        return layerInputs.Keys.FirstOrDefault(step.Parameters.ContainsKey) is { } repeated
+            ? throw new ArgumentException($"Both the layer and the step '{step.ProcessId}' set the input '{repeated}'. Set it once.")
+            : HonuaGeoprocessingFluentExtensions.MergeInputs(layerInputs, step.Parameters);
+    }
 
     private static bool SuppliesLayer(PlannedStep step)
         => step.Parameters.ContainsKey(ResultInputKey) || step.Parameters.ContainsKey("layerId");

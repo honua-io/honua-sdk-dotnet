@@ -89,12 +89,9 @@ public sealed class HonuaProcessTestHarness
     private Dictionary<string, string> ApplyDefaults(IReadOnlyDictionary<string, string> parameters)
     {
         var supplied = new Dictionary<string, string>(parameters, StringComparer.Ordinal);
-        foreach (var parameter in _definition?.Parameters ?? [])
+        foreach (var parameter in (_definition?.Parameters ?? []).Where(static parameter => parameter.DefaultValue is not null))
         {
-            if (parameter.DefaultValue is { } value)
-            {
-                supplied.TryAdd(parameter.Name, value);
-            }
+            supplied.TryAdd(parameter.Name, parameter.DefaultValue!);
         }
 
         return supplied;

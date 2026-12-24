@@ -297,20 +297,20 @@ public sealed partial class HonuaGeoprocessingChain
     private static (string ProcessId, Dictionary<string, JsonElement> Inputs) ResolveStepInvocation(
         HonuaLayerReference currentLayer,
         PlannedStep step) => step.Dispatch switch
-    {
-        StepDispatchKind.Buffer => HonuaGeoprocessingFluentExtensions.ResolveBufferStep(currentLayer, step.Parameters),
-        StepDispatchKind.Dissolve => HonuaGeoprocessingFluentExtensions.ResolveDissolveStep(currentLayer, step.DissolveOptions),
-        StepDispatchKind.Overlay => (
-            step.ProcessId!,
-            HonuaGeoprocessingFluentExtensions.MergeInputs(
-                HonuaGeoprocessingFluentExtensions.BuildOverlayPrimaryInputs(currentLayer, step.ProcessId!),
-                step.Parameters)),
-        StepDispatchKind.Persist => (
-            step.ProcessId!,
-            HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination!, step.Description!)),
-        StepDispatchKind.Resolved => step.Resolver!(currentLayer),
-        _ => (step.ProcessId!, ResolveCustomInputs(currentLayer, step))
-    };
+        {
+            StepDispatchKind.Buffer => HonuaGeoprocessingFluentExtensions.ResolveBufferStep(currentLayer, step.Parameters),
+            StepDispatchKind.Dissolve => HonuaGeoprocessingFluentExtensions.ResolveDissolveStep(currentLayer, step.DissolveOptions),
+            StepDispatchKind.Overlay => (
+                step.ProcessId!,
+                HonuaGeoprocessingFluentExtensions.MergeInputs(
+                    HonuaGeoprocessingFluentExtensions.BuildOverlayPrimaryInputs(currentLayer, step.ProcessId!),
+                    step.Parameters)),
+            StepDispatchKind.Persist => (
+                step.ProcessId!,
+                HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination!, step.Description!)),
+            StepDispatchKind.Resolved => step.Resolver!(currentLayer),
+            _ => (step.ProcessId!, ResolveCustomInputs(currentLayer, step))
+        };
 
     private HonuaGeoprocessingExecutionOptions ResolveStepExecution(PlannedStep step, int stepIndex)
     {

@@ -60,14 +60,15 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
 
     [Theory]
     [InlineData(true)]
+    [InlineData(true, HttpStatusCode.NotFound)]
     [InlineData(false)]
-    public async Task FailingAccessEndpoint_IsAskedOnceWhileTheTokenIsValid(bool answers)
+    public async Task FailingAccessEndpoint_IsAskedOnceWhileTheTokenIsValid(bool answers, HttpStatusCode status = HttpStatusCode.ServiceUnavailable)
     {
         var endpoint = new AccessEndpoint();
         using var session = await endpoint.CreateSessionAsync();
         await session.EnsureAccessAsync();
         endpoint.Time.Advance(TimeSpan.FromMinutes(8));
-        (endpoint.Answers, endpoint.Status, endpoint.Requests) = (answers, HttpStatusCode.ServiceUnavailable, 0);
+        (endpoint.Answers, endpoint.Status, endpoint.Requests) = (answers, status, 0);
 
         var tiles = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => session.FetchAssetAsync(Tile))).WaitAsync(Patience);
         using var later = await session.FetchAssetAsync(Tile).WaitAsync(Patience);
@@ -79,6 +80,40 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
         endpoint.Time.Advance(TimeSpan.FromSeconds(31));
         (endpoint.Answers, endpoint.Status) = (true, HttpStatusCode.OK);
         Assert.Equal(2, (await session.EnsureAccessAsync()).Generation);
+    }
+
+    [Fact]
+    public async Task HangingExplicitRefresh_DoesNotHoldBackAssetsWhoseTokenIsValid()
+    {
+        var endpoint = new AccessEndpoint();
+        using var session = await endpoint.CreateSessionAsync();
+        await session.EnsureAccessAsync();
+        endpoint.Time.Advance(TimeSpan.FromMinutes(8));
+        endpoint.Answers = false;
+        var refresh = session.RefreshAccessAsync();
+
+        using var tile = await session.FetchAssetAsync(Tile).WaitAsync(Patience);
+
+        Assert.Equal(HttpStatusCode.OK, tile.StatusCode);
+        Assert.False(refresh.IsCompleted);
+        endpoint.Release.SetResult();
+        Assert.Equal(2, (await refresh.WaitAsync(Patience)).Generation);
+    }
+
+    [Fact]
+    public async Task TotalTimeout_CoversAllRedirectsOfOneAsset()
+    {
+        var endpoint = new AccessEndpoint { TotalTimeout = TimeSpan.FromMilliseconds(600) };
+        endpoint.Asset = async cancellationToken =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+            return RedirectResponse(HttpStatusCode.Found, Tile);
+        };
+        using var session = await endpoint.CreateSessionAsync();
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => session.FetchAssetAsync(Tile).WaitAsync(Patience));
+
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
     }
 
     [Fact]
@@ -186,6 +221,8 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
 
         public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(100);
 
+        public TimeSpan? TotalTimeout { get; init; }
+
         public bool Answers { get; set; } = true;
 
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
@@ -204,7 +241,7 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
         public async Task<HonuaSceneAssetSession> CreateSessionAsync()
         {
             var http = new HttpClient(new RecordingHandler(AnswerAsync)) { BaseAddress = new Uri("https://maps.example.test") };
-            var client = new HonuaSceneClient(http, new HonuaSceneClientOptions { BaseAddress = http.BaseAddress, Timeout = Timeout });
+            var client = new HonuaSceneClient(http, new HonuaSceneClientOptions { BaseAddress = http.BaseAddress, Timeout = Timeout, TotalTimeout = TotalTimeout });
             var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
             return client.CreateAssetSession(resolution, resolution.Endpoints[0], new HonuaSceneAssetSessionOptions
             {

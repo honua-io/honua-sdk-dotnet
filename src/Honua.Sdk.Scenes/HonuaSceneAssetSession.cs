@@ -13,12 +13,11 @@ namespace Honua.Sdk.Scenes;
 [JsonConverter(typeof(HonuaSceneAssetSessionJsonConverter))]
 public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IAsyncDisposable
 {
-    private const int ServerErrorStatusThreshold = 500;
-
     private readonly Func<SceneAccessEnvelopeRequest, CancellationToken, Task<SceneAccessEnvelopeState>> _acquireEnvelope;
     private readonly HonuaSceneAccessSessionAffordance _affordance;
     private readonly HonuaSceneAssetSessionOptions _options;
     private readonly HonuaSceneAssetDispatcher _dispatcher;
+    private readonly RequestTimeouts _timeouts;
     private readonly TimeProvider _timeProvider;
     private readonly HttpMessageHandler? _ownedHandler;
     private readonly HttpMessageInvoker _defaultInvoker;
@@ -44,7 +43,8 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
         EndpointUrl = binding.EndpointUrl;
         _affordance = binding.Affordance;
         _options = binding.Options;
-        _dispatcher = new HonuaSceneAssetDispatcher(SceneId, binding.Options, timeouts);
+        _dispatcher = new HonuaSceneAssetDispatcher(SceneId, binding.Options);
+        _timeouts = timeouts;
         _timeProvider = binding.Options.TimeProvider ?? TimeProvider.System;
         _acquireEnvelope = acquireEnvelope;
 
@@ -206,13 +206,15 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
         cancellationToken.ThrowIfCancellationRequested();
 
         var initialTarget = ResolveRequestUri(request.RequestUri);
+        using var described = new HttpRequestMessage(request.Method, EndpointUrl);
+        var limits = new RequestLimits(described, _timeouts);
         var bufferedContent = await HonuaSceneAssetDispatcher.BufferContentAsync(request.Content, cancellationToken)
             .ConfigureAwait(false);
         var envelope = await AcquireOrReuseEnvelopeAsync(RefreshMode.Proactive, expectedGeneration: null, cancellationToken)
             .ConfigureAwait(false);
 
         var firstAttempt = await _dispatcher.ExecuteWithRedirectsAsync(
-            new AssetDispatchContext(request, initialTarget, bufferedContent, envelope, invoker),
+            new AssetDispatchContext(request, initialTarget, bufferedContent, envelope, invoker, limits),
             EnsureNotDisposed,
             cancellationToken).ConfigureAwait(false);
 
@@ -226,7 +228,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
         var refreshed = await AcquireOrReuseEnvelopeAsync(RefreshMode.Forced, envelope.Generation, cancellationToken)
             .ConfigureAwait(false);
         var retryAttempt = await _dispatcher.ExecuteWithRedirectsAsync(
-            new AssetDispatchContext(request, initialTarget, bufferedContent, refreshed, invoker),
+            new AssetDispatchContext(request, initialTarget, bufferedContent, refreshed, invoker, limits),
             EnsureNotDisposed,
             cancellationToken).ConfigureAwait(false);
 

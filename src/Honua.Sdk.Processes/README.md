@@ -156,7 +156,8 @@ the server has no input for throws before anything is submitted.
 - **Custom steps.** `Chain(layer).Step(processId, inputs)` reads the process description and passes the
   current layer in the input it declares. Supply `input` or `layerId` yourself to override it. A first step
   whose process declares no input for the layer runs on the inputs you supply, without the layer; a later
-  step that cannot take the previous result is refused before any job.
+  step that cannot take the previous result is refused before any job. So is a step that sets an input the
+  layer also sets, such as `where`.
   `layer.ToInputs(description)` does the same for a request you submit yourself.
 - **Persisting.** `PersistLayerAsync` and `Persist` use `sink.honua-layer`. A server that offers it only
   inside workflows makes them throw `NotSupportedException` before any job runs.

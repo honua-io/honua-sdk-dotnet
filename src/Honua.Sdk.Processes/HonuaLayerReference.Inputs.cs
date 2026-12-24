@@ -71,11 +71,11 @@ public sealed partial record HonuaLayerReference
         process.Require(key, $"an {Kind} layer");
         if (Crs is null || !process.Contains("sourceCrs"))
         {
-            inputs[key] = ToFeatureInput(process.ProcessId);
+            inputs[key] = (this with { OutputCrs = null }).ToFeatureInput(process.ProcessId);
             return;
         }
 
-        inputs[key] = (this with { Crs = null }).ToFeatureInput(process.ProcessId);
+        inputs[key] = (this with { Crs = null, OutputCrs = null }).ToFeatureInput(process.ProcessId);
         inputs["sourceCrs"] = SourceCrsOf(Crs);
         if (FeaturesInHand(process.ProcessId) is { } features)
         {
@@ -113,6 +113,7 @@ public sealed partial record HonuaLayerReference
 
     internal JsonElement ToFeatureInput(string operationName)
     {
+        EnsureNoOutputCrs(operationName);
         if (FeaturesInHand(operationName) is { } features)
         {
             var framed = GeoJsonFrame.State(features, Crs);
@@ -131,9 +132,19 @@ public sealed partial record HonuaLayerReference
             : HonuaLayerDestination.SerializeString(ArtifactReference!);
     }
 
-    internal string ToFeatures(string operationName) => FeaturesInHand(operationName) is { } features
-        ? GeoJsonFrame.State(features, Crs)
-        : throw UnsupportedKind(operationName);
+    internal string ToFeatures(string operationName)
+    {
+        EnsureNoOutputCrs(operationName);
+        return FeaturesInHand(operationName) is { } features ? GeoJsonFrame.State(features, Crs) : throw UnsupportedKind(operationName);
+    }
+
+    private void EnsureNoOutputCrs(string operationName)
+    {
+        if (OutputCrs is not null)
+        {
+            throw new NotSupportedException($"{operationName} has no input for the output coordinate system '{OutputCrs.Code}' of this layer.");
+        }
+    }
 
     private string? FeaturesInHand(string operationName) => Kind switch
     {

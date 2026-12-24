@@ -42,18 +42,14 @@ internal static partial class ServerInputRules
         return missing is null ? null : $"Missing required input '{missing}'.";
     }
 
-    public static IEnumerable<int> LayerSrids(JsonElement process, JsonElement inputs)
-    {
-        foreach (var input in inputs.EnumerateObject())
-        {
-            if (TakesGeoJson(process.GetProperty("inputs").GetProperty(input.Name).GetProperty("schema")) && ReadLayer(input.Value) is { } layer)
-            {
-                yield return input.Name == "input" && inputs.TryGetProperty("sourceCrs", out var source)
-                    ? int.Parse(RecognizedCrs().Match(source.GetString()!).Groups[1].ValueSpan, CultureInfo.InvariantCulture)
-                    : SridOf(layer);
-            }
-        }
-    }
+    public static IEnumerable<int> LayerSrids(JsonElement process, JsonElement inputs) =>
+        inputs.EnumerateObject()
+            .Where(input => TakesGeoJson(process.GetProperty("inputs").GetProperty(input.Name).GetProperty("schema")))
+            .Select(input => (input.Name, Layer: ReadLayer(input.Value)))
+            .Where(input => input.Layer is not null)
+            .Select(input => input.Name == "input" && inputs.TryGetProperty("sourceCrs", out var source)
+                ? int.Parse(RecognizedCrs().Match(source.GetString()!).Groups[1].ValueSpan, CultureInfo.InvariantCulture)
+                : SridOf(input.Layer!.Value));
 
     public static bool CanAlign(IReadOnlyCollection<int> srids) =>
         srids.Distinct().Count() < 2 || srids.All(srid => srid is 4326 or 3857);

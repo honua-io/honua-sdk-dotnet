@@ -6,7 +6,7 @@ using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Scenes;
 
-internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetSessionOptions options, RequestTimeouts timeouts)
+internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetSessionOptions options)
 {
     private static readonly string[] AmbientSensitiveHeaders =
     [
@@ -50,9 +50,7 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             var target = EvaluateHopTarget(hopRequest, context.Envelope);
 
             using var wireRequest = BuildWireRequest(new WireRequestPlan(context, hopRequest, target));
-            using var reported = CreateSanitizedRequestMessage(wireRequest, target.CleanTarget, context.Envelope);
-            var limits = new RequestLimits(reported, timeouts);
-            var response = await SendWireRequestAsync(context, wireRequest, limits, cancellationToken).ConfigureAwait(false);
+            var response = await SendWireRequestAsync(context, wireRequest, cancellationToken).ConfigureAwait(false);
 
             if (!IsRedirectStatus(response.StatusCode))
             {
@@ -157,12 +155,11 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
     private static async Task<HttpResponseMessage> SendWireRequestAsync(
         AssetDispatchContext context,
         HttpRequestMessage wireRequest,
-        RequestLimits limits,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await limits.SendAsync(token => context.Invoker.SendAsync(wireRequest, token), cancellationToken)
+            return await context.Limits.SendAsync(token => context.Invoker.SendAsync(wireRequest, token), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -316,4 +313,5 @@ internal readonly record struct AssetDispatchContext(
     Uri InitialTarget,
     BufferedRequestContent? BufferedContent,
     SceneAccessEnvelopeState Envelope,
-    HttpMessageInvoker Invoker);
+    HttpMessageInvoker Invoker,
+    RequestLimits Limits);

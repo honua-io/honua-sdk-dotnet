@@ -129,7 +129,8 @@ public sealed class DeclaredProcessInputTests
             {"id":"custom.report","outputs":{"out":{"schema":{"type":"object"}}},
              "inputs":{"queryResultId":{"schema":{"type":"string"}},"title":{"schema":{"type":"string"}}}}
             """;
-        var client = new HonuaProcessesClient(new HttpClient(CreateChainHandler(_calls, queryProcess)) { BaseAddress = new Uri("https://example.test") });
+        using var http = new HttpClient(CreateChainHandler(_calls, queryProcess)) { BaseAddress = new Uri("https://example.test") };
+        var client = new HonuaProcessesClient(http);
         var rasterize = new Dictionary<string, JsonElement> { ["burnValue"] = JsonElement.Parse("1"), ["cellSize"] = JsonElement.Parse("10") };
         var report = new Dictionary<string, JsonElement> { ["title"] = JsonElement.Parse("\"Roads\"") };
         var source = "data:application/geo+json;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Point));
@@ -139,6 +140,18 @@ public sealed class DeclaredProcessInputTests
 
         Assert.Equal(source, _calls[0].Inputs.GetProperty("source").GetString());
         Assert.Equal("q-1", _calls[1].Inputs.GetProperty("queryResultId").GetString());
+    }
+
+    [Fact]
+    public async Task CustomStepThatRepeatsAFilterOfTheLayer_IsRefusedBeforeAnyJob()
+    {
+        var filter = new Dictionary<string, JsonElement> { ["where"] = JsonElement.Parse("\"b = 2\"") };
+        var layer = HonuaLayerReference.FromCatalogLayer(7) with { Where = "a = 1" };
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => CreateRecordingClient(_calls).Chain(layer).Step("generalization.dissolve", filter).RunAsync());
+
+        Assert.Empty(_calls);
     }
 
     [Fact]

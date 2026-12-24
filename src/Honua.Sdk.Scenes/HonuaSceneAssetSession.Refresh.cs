@@ -37,11 +37,15 @@ public sealed partial class HonuaSceneAssetSession
 
             try
             {
-                var acquired = await refresh.Outcome.WaitAsync(cancellationToken).ConfigureAwait(false);
+                var acquired = await refresh.Outcome.WaitAsync(turn.Wait, cancellationToken).ConfigureAwait(false);
                 if (turn.IsAnsweredByOutcome(lookup))
                 {
                     return acquired;
                 }
+            }
+            catch (TimeoutException)
+            {
+                PauseReplacement();
             }
             catch (HonuaHttpException) when (MustLookAgain(lookup, turn))
             {
@@ -62,19 +66,19 @@ public sealed partial class HonuaSceneAssetSession
             var working = WorkingEnvelopeAtLocked(now);
             if (working is not null && IsReusable(working, lookup, now))
             {
-                return new RefreshTurn(working, null, null);
+                return new RefreshTurn(working, null, null, default);
             }
 
+            var wait = lookup.Mode == RefreshMode.Proactive && working is not null ? ReplacementWait : Timeout.InfiniteTimeSpan;
             if (_refresh is { } running)
             {
                 running.Waiting++;
-                return new RefreshTurn(null, running, null);
+                return new RefreshTurn(null, running, null, wait);
             }
 
-            var replacesWorkingToken = lookup.Mode == RefreshMode.Proactive && working is not null;
-            _refresh = new AccessRefresh(_activeEnvelope?.Token, _status, replacesWorkingToken) { Waiting = 1 };
+            _refresh = new AccessRefresh(_activeEnvelope?.Token, _status) { Waiting = 1 };
             _status = HonuaSceneAssetSessionStatus.Refreshing;
-            return new RefreshTurn(null, _refresh, BuildSnapshotLocked());
+            return new RefreshTurn(null, _refresh, BuildSnapshotLocked(), wait);
         }
     }
 
@@ -94,10 +98,15 @@ public sealed partial class HonuaSceneAssetSession
 
         lock (_stateLock)
         {
-            var refresh = turn.Refresh!;
-            var hasWorkingToken = WorkingEnvelopeAtLocked(_timeProvider.GetUtcNow()) is not null;
-            return !_disposed && refresh.FailedTransiently &&
-                (refresh.ReplacesWorkingToken || (lookup.Mode == RefreshMode.Proactive && hasWorkingToken));
+            return !_disposed && lookup.Mode == RefreshMode.Proactive && WorkingEnvelopeAtLocked(_timeProvider.GetUtcNow()) is not null;
+        }
+    }
+
+    private void PauseReplacement()
+    {
+        lock (_stateLock)
+        {
+            _nextReplacement = _timeProvider.GetUtcNow() + PauseAfterFailedReplacement;
         }
     }
 
@@ -178,9 +187,8 @@ public sealed partial class HonuaSceneAssetSession
             {
                 _activeEnvelope = null;
             }
-            else if (IsTransient(error))
+            else
             {
-                refresh.FailedTransiently = true;
                 _nextReplacement = now + PauseAfterFailedReplacement;
             }
 
@@ -189,14 +197,6 @@ public sealed partial class HonuaSceneAssetSession
                 : HonuaSceneAssetSessionStatus.Expired;
             return BuildSnapshotLocked();
         }
-    }
-
-    private static bool IsTransient(Exception error)
-    {
-        var failed = error as HonuaHttpException;
-        return error is HttpRequestException or TimeoutException ||
-            failed is { FailureKind: HonuaFailureKind.Transport or HonuaFailureKind.Timeout or HonuaFailureKind.Throttled } ||
-            failed?.HttpStatus >= ServerErrorStatusThreshold;
     }
 
     // Nobody needs the token any more once the last caller has given up.
@@ -231,7 +231,8 @@ public sealed partial class HonuaSceneAssetSession
     private readonly record struct RefreshTurn(
         SceneAccessEnvelopeState? Reusable,
         AccessRefresh? Refresh,
-        HonuaSceneAssetSessionSnapshot? RefreshingSnapshot)
+        HonuaSceneAssetSessionSnapshot? RefreshingSnapshot,
+        TimeSpan Wait)
     {
         // An explicit refresh asks for a token that is newer than any refresh already under way.
         public bool IsAnsweredByOutcome(RefreshLookup lookup) =>
@@ -239,24 +240,19 @@ public sealed partial class HonuaSceneAssetSession
     }
 
     // One acquisition that every waiting caller shares.
-    private sealed class AccessRefresh(string? previousToken, HonuaSceneAssetSessionStatus statusBefore, bool replacesWorkingToken)
+    private sealed class AccessRefresh(string? previousToken, HonuaSceneAssetSessionStatus statusBefore)
         : IDisposable
     {
         private readonly TaskCompletionSource<SceneAccessEnvelopeState> _outcome =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        private readonly CancellationTokenSource _cancellation =
-            new(replacesWorkingToken ? ReplacementWait : Timeout.InfiniteTimeSpan);
+        private readonly CancellationTokenSource _cancellation = new();
 
         public string? PreviousToken => previousToken;
 
         public HonuaSceneAssetSessionStatus StatusBefore => statusBefore;
 
-        public bool ReplacesWorkingToken => replacesWorkingToken;
-
         public int Waiting { get; set; }
-
-        public bool FailedTransiently { get; set; }
 
         public Task<SceneAccessEnvelopeState> Outcome => _outcome.Task;
 

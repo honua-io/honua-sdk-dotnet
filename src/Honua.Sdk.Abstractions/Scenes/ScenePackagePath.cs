@@ -26,6 +26,7 @@ internal static class ScenePackagePath
     }
 
     private static bool IsPortable(string path) =>
+        !path.EnumerateRunes().Contains(Rune.ReplacementChar) &&
         !path.Any(static character => char.IsControl(character) || ReservedCharacters.Contains(character, StringComparison.Ordinal)) &&
         path.Split('/').All(IsPortableName);
 

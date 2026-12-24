@@ -828,24 +828,7 @@ public static class HonuaScenePackageManifestValidator
                 invalid = true;
             }
 
-            if (ScenePackagePath.LocalFileOf(asset.Path) is not { } localFile)
-            {
-                AddAssetError(
-                    issues,
-                    HonuaScenePackageValidationCodes.InvalidAssetPath,
-                    asset,
-                    "Scene package asset path must be package-local, relative and usable as a file name on every platform.");
-                invalid = true;
-            }
-            else if (!paths.Add(localFile))
-            {
-                AddAssetError(
-                    issues,
-                    HonuaScenePackageValidationCodes.DuplicateAssetPath,
-                    asset,
-                    "Scene package asset path is used by another asset.");
-                invalid = true;
-            }
+            invalid |= AddPathIssue(asset, paths, issues);
 
             if (!asset.Bytes.HasValue || asset.Bytes <= 0)
             {
@@ -895,6 +878,34 @@ public static class HonuaScenePackageManifestValidator
                 "Scene package manifest must include a required scene-metadata asset.");
             invalid = true;
         }
+    }
+
+    private static bool AddPathIssue(
+        HonuaScenePackageAsset asset,
+        HashSet<string> paths,
+        ICollection<HonuaScenePackageValidationIssue> issues)
+    {
+        if (ScenePackagePath.LocalFileOf(asset.Path) is not { } localFile)
+        {
+            AddAssetError(
+                issues,
+                HonuaScenePackageValidationCodes.InvalidAssetPath,
+                asset,
+                "Scene package asset path must be package-local, relative and usable as a file name on every platform.");
+            return true;
+        }
+
+        if (paths.Add(localFile))
+        {
+            return false;
+        }
+
+        AddAssetError(
+            issues,
+            HonuaScenePackageValidationCodes.DuplicateAssetPath,
+            asset,
+            "Scene package asset path is used by another asset.");
+        return true;
     }
 
     private static bool AddRequiredStringIssue(

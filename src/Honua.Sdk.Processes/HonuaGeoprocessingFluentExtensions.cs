@@ -208,28 +208,28 @@ public static partial class HonuaGeoprocessingFluentExtensions
     internal static (string ProcessId, Dictionary<string, JsonElement> Inputs) ResolveBufferStep(
         HonuaLayerReference input,
         IReadOnlyDictionary<string, JsonElement> bufferParams) => input.Kind switch
-    {
-        HonuaLayerReferenceKind.CatalogLayer => (BufferProcessId, MergeInputs(input.ToInputs(DeclaredInputs.StoredLayer(BufferProcessId)), bufferParams)),
-        HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef =>
-            (ManagedBufferProcessId, MergeInputs(BuildManagedBufferInput(input), bufferParams)),
-        _ => throw new ArgumentException(
-            $"Buffer requires a CatalogLayer, InlineGeoJson, or ArtifactRef layer reference; got '{input.Kind}'.",
-            nameof(input))
-    };
+        {
+            HonuaLayerReferenceKind.CatalogLayer => (BufferProcessId, MergeInputs(input.ToInputs(DeclaredInputs.StoredLayer(BufferProcessId)), bufferParams)),
+            HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef =>
+                (ManagedBufferProcessId, MergeInputs(BuildManagedBufferInput(input), bufferParams)),
+            _ => throw new ArgumentException(
+                $"Buffer requires a CatalogLayer, InlineGeoJson, or ArtifactRef layer reference; got '{input.Kind}'.",
+                nameof(input))
+        };
 
     internal static (string ProcessId, Dictionary<string, JsonElement> Inputs) ResolveDissolveStep(
         HonuaLayerReference input,
         HonuaDissolveOptions? options) => input.Kind switch
-    {
-        HonuaLayerReferenceKind.CatalogLayer =>
-            (CatalogDissolveProcessId, MergeInputs(
-                input.ToInputs(DeclaredInputs.StoredLayer(CatalogDissolveProcessId)), BuildCatalogDissolveParams(options))),
-        HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef =>
-            (ManagedBufferProcessId, MergeInputs(BuildManagedBufferInput(input), BuildManagedDissolveParams(options))),
-        _ => throw new ArgumentException(
-            $"Dissolve requires a CatalogLayer, InlineGeoJson, or ArtifactRef layer reference; got '{input.Kind}'.",
-            nameof(input))
-    };
+        {
+            HonuaLayerReferenceKind.CatalogLayer =>
+                (CatalogDissolveProcessId, MergeInputs(
+                    input.ToInputs(DeclaredInputs.StoredLayer(CatalogDissolveProcessId)), BuildCatalogDissolveParams(options))),
+            HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef =>
+                (ManagedBufferProcessId, MergeInputs(BuildManagedBufferInput(input), BuildManagedDissolveParams(options))),
+            _ => throw new ArgumentException(
+                $"Dissolve requires a CatalogLayer, InlineGeoJson, or ArtifactRef layer reference; got '{input.Kind}'.",
+                nameof(input))
+        };
 
     private static Dictionary<string, JsonElement> BuildManagedBufferInput(HonuaLayerReference input)
         => WithDefaultInputKey(input).ToInputs(DeclaredInputs.FeaturesWithSourceCrs(ManagedBufferProcessId));

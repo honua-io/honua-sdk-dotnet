@@ -264,6 +264,14 @@ public sealed class HonuaScenePackageManifestTests
         AssertHasCode(result, HonuaScenePackageValidationCodes.InvalidAssetPath);
     }
 
+    [Fact]
+    public void Validate_PathThatIsNoValidText_ReturnsInvalid()
+    {
+        var result = CreateManifest(assets: AssetsWithPaths("metadata/scene.json", "tiles/a\ud800.b3dm")).Validate(FreshNow);
+
+        AssertHasCode(result, HonuaScenePackageValidationCodes.InvalidAssetPath);
+    }
+
     [Theory]
     [InlineData("tiles/a.b3dm")]
     [InlineData("tiles/A.B3DM")]

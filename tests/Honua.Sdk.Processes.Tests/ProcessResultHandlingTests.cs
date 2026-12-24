@@ -12,8 +12,10 @@ using static Honua.Sdk.Processes.Tests.RecordingProcessesTestFixture;
 
 namespace Honua.Sdk.Processes.Tests;
 
-public sealed class ProcessResultHandlingTests
+public sealed class ProcessResultHandlingTests : IDisposable
 {
+    private readonly List<HttpClient> _httpClients = [];
+
     private static readonly HonuaLayerReference Inline = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[]}""");
 
     [Theory]
@@ -192,10 +194,15 @@ public sealed class ProcessResultHandlingTests
 
     private static HonuaGeoprocessingExecutionOptions Raw { get; } = new() { ResponseMode = "raw" };
 
-    private static HonuaProcessesClient Client(Func<HttpRequestMessage, HttpResponseMessage> answer) => Client((request, _) => answer(request));
+    private HonuaProcessesClient Client(Func<HttpRequestMessage, HttpResponseMessage> answer) => Client((request, _) => answer(request));
 
-    private static HonuaProcessesClient Client(Func<HttpRequestMessage, string?, HttpResponseMessage> answer) =>
-        new(new HttpClient(new RecordingProcessesHandler(answer)) { BaseAddress = new Uri("https://example.test") });
+    private HonuaProcessesClient Client(Func<HttpRequestMessage, string?, HttpResponseMessage> answer)
+    {
+        _httpClients.Add(new HttpClient(new RecordingProcessesHandler(answer)) { BaseAddress = new Uri("https://example.test") });
+        return new HonuaProcessesClient(_httpClients[^1]);
+    }
+
+    public void Dispose() => _httpClients.ForEach(static http => http.Dispose());
 
     public class ClientWithoutRawResults : DispatchProxy
     {
