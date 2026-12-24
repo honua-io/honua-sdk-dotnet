@@ -103,7 +103,7 @@ public sealed record HonuaHttpFailure
         InnerException = exception,
     }.ForRequest(request);
 
-    private static bool NeverReachedServer(Exception exception) => exception is HttpRequestException
+    internal static bool NeverReachedServer(Exception exception) => exception is HttpRequestException
     {
         HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
             or HttpRequestError.SecureConnectionError or HttpRequestError.ProxyTunnelError

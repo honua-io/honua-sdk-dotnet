@@ -340,6 +340,22 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("The session quota is used up for sig%3DSECRET")]
     [InlineData("The session quota is used up for {'accessToken':'SECRET'}")]
     [InlineData("The session quota is used up for Basic dXNlcjpwYXNzd29yZA==")]
+    [InlineData("The session quota is used up, Authorization: Bearer \"SECRET\"")]
+    [InlineData("The session quota is used up, Authorization: Token hunter")]
+    [InlineData("The session quota is used up, Authorization: Token SECRET")]
+    [InlineData("The session quota is used up, token=<SECRET>")]
+    [InlineData("The session quota is used up, token: [SECRET]")]
+    [InlineData("The session quota is used up, {\"tokens\":[\"SECRET\"]}")]
+    [InlineData("The session quota is used up, \"code\":\"9f8e7d6c5b4a3f2e\"")]
+    [InlineData("The session quota is used up, pass=hunter2")]
+    [InlineData("The session quota is used up, password=hun%26ter2zz")]
+    [InlineData("The session quota is used up, password=hun%20ter2zz")]
+    [InlineData("The session quota is used up, password=hun,ter2zz")]
+    [InlineData("The session quota is used up, password='hun ter2zz'")]
+    [InlineData("The session quota is used up, token 9f8e7d6c5b4a3f2e has expired")]
+    [InlineData("The session quota is used up, the token '9f8e7d6c5b4a3f2e'")]
+    [InlineData("The session quota is used up, session id 9f8e7d6c5b4a3f2e")]
+    [InlineData("The session quota is used up, https://user:9f8e7d6c@tiles.example.test/a/9f8e7d6c5b4a3f2e/b")]
     [InlineData("The session quota is used up for eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2ln")]
     public async Task RefusedSession_CredentialOnlyInTheReason_IsMasked(string reason)
     {
@@ -347,13 +363,22 @@ public sealed class HonuaSceneAssetSessionTests
 
         Assert.StartsWith("The session quota is used up", failure.Message, StringComparison.Ordinal);
         Assert.Contains("[redacted]", failure.Message, StringComparison.Ordinal);
-        foreach (var credential in new[] { SecretToken, "hunter", "dXNlcjpwYXNzd29yZA", "eyJhbGciOiJIUzI1NiJ9", "c2ln" })
+        foreach (var credential in new[] { SecretToken, "hunter", "hun", "ter2zz", "9f8e7d6c", "dXNlcjpwYXNzd29yZA", "eyJhbGciOiJIUzI1NiJ9", "c2ln" })
         {
             Assert.DoesNotContain(credential, failure.ToString(), StringComparison.Ordinal);
         }
     }
 
     [Theory]
+    [InlineData("Scene not found: downtown-2024")]
+    [InlineData("Try again at: 2026-12-23T10:00:00Z")]
+    [InlineData("Available again: 10:00:00")]
+    [InlineData("Contact: support@example.test")]
+    [InlineData("Password: too short.")]
+    [InlineData("Password: please reset it.")]
+    [InlineData("Your session expired, sign-in is required, with a limit of 1000 for EPSG:4326 and scene3d_v2.")]
+    [InlineData("Bearer access is disabled.")]
+    [InlineData("SceneNotFound: the tilesetJSON of layer12 uses 1.5MB and/or 80% of 2024-12-31.")]
     [InlineData("A Bearer token is required.")]
     [InlineData("Invalid token: expired.")]
     [InlineData("Missing key: sceneId.")]
@@ -368,6 +393,8 @@ public sealed class HonuaSceneAssetSessionTests
             instance = "https://tiles.example.test/help/sessions",
             tokenType = "Bearer",
             token = "requ",
+            session = new { state = "expired", limit = 1000 },
+            auth = "required",
         });
 
         Assert.Equal(reason, (await RefusalOfSessionAsync(refusal)).Message);
@@ -383,6 +410,36 @@ public sealed class HonuaSceneAssetSessionTests
             await RefusalOfSessionAsync(JsonSerializer.Serialize(new { detail = reason, note = reason[..100] })).WaitAsync(TimeSpan.FromSeconds(5));
         }
     }
+
+    [Theory]
+    [InlineData("""{"detail":"No session for SECRET.","pass":"SECRET"}""")]
+    [InlineData("""{"detail":"No session for 482913.","accessCode":"482913"}""")]
+    [InlineData("""{"detail":"No session for opensesame.","grant":"opensesame"}""")]
+    [InlineData("""{"detail":"No session for opensesame.","value":"opensesame"}""")]
+    [InlineData("""{"detail":"No session for hunter2.","headers":[{"name":"Authorization","value":"hunter2"}]}""")]
+    [InlineData("""{"detail":"No session for hunter2.","authorization":"Bearer hunter2"}""")]
+    [InlineData("""{"detail":"No session for 9f8e7d6c5b4a3f2e.","code":"9f8e7d6c5b4a3f2e"}""")]
+    public async Task RefusedSession_CredentialUnderAnyName_IsMasked(string refusal)
+    {
+        var failure = await RefusalOfSessionAsync(refusal);
+
+        Assert.Equal("No session for [redacted].", failure.Message);
+        Assert.DoesNotContain("9f8e7d6c5b4a3f2e", failure.ToString() + failure.ResponseBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefusedSession_KeepsTheCorrelationId()
+    {
+        const string id = "0b6cf3c1-52d4-4a52-9f0e-7a3f8f3f2f10";
+
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"No session.","correlationId":"{{id}}"}""");
+
+        Assert.Contains(id, failure.ResponseBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ScrubSecret_SecretThatLooksLikeAnEscape_IsRemoved()
+        => Assert.Equal("no session for '[redacted]'", HonuaSceneUriSecurity.ScrubSecret("no session for 'abcdefgh\\'", "abcdefgh\\"));
 
     [Theory]
     [InlineData("no session for a/b")]

@@ -4,6 +4,8 @@
 using System.Collections.Concurrent;
 using System.Net;
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Features;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections.Features;
@@ -95,6 +97,31 @@ public sealed class GrpcLostReplyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task KeyedEdit_SignInFailsAfterALostReply_StillMayHaveCommitted()
+    {
+        _store.AfterCommit.Enqueue(LoseConnection);
+        var signIns = 0;
+        using var tokenHttp = new HttpClient(new GrpcCallFailureTests.ScriptedHandler((_, _) => ++signIns == 1
+            ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"access_token":"token-1","token_type":"Bearer","expires_in":60}"""),
+            })
+            : throw new HttpRequestException(HttpRequestError.ConnectionError, "The identity provider is down.")));
+        var provider = new HonuaOAuthClientCredentialsTokenProvider(tokenHttp, new()
+        {
+            TokenEndpoint = new Uri("https://auth.example.test/oauth/token"),
+            ClientId = "client-1",
+            RefreshSkew = TimeSpan.FromMinutes(5),
+        });
+        using var client = CreateClient(options => options.AccessTokenProvider = provider);
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ApplyIdempotentEditsAsync(Add, "edit-1"));
+
+        Assert.Equal(("sign_in_failed", true), (failure.MachineCode, failure.WriteMayHaveCommitted));
+        Assert.Equal(1, _store.RowCount);
+    }
+
+    [Fact]
     public async Task KeyedEdit_ServerCannotTellTheOutcomeOfTheKey_MayHaveCommitted()
     {
         _store.AfterCommit.Enqueue(_ => throw new RpcException(new Status(StatusCode.Aborted, "An earlier attempt may have committed.")));
@@ -178,15 +205,14 @@ public sealed class GrpcLostReplyTests : IAsyncLifetime
     private static Task<FeatureEditResponse> EditAsync(HonuaGrpcClient client, string? key)
         => key is null ? client.ApplyEditsAsync(Add) : client.ApplyIdempotentEditsAsync(Add, key);
 
-    private HonuaGrpcClient CreateClient(bool enableRetry = true)
+    private HonuaGrpcClient CreateClient(bool enableRetry = true) => CreateClient(options => options.EnableRetry = enableRetry);
+
+    private HonuaGrpcClient CreateClient(Action<HonuaGrpcClientOptions> configure)
     {
         var addresses = _app!.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses;
-        return new HonuaGrpcClient(Options.Create(new HonuaGrpcClientOptions
-        {
-            BaseAddress = new Uri(addresses.Single()),
-            EnableRetry = enableRetry,
-            MaxRetryAttempts = MaxAttempts,
-        }));
+        var options = new HonuaGrpcClientOptions { BaseAddress = new Uri(addresses.Single()), MaxRetryAttempts = MaxAttempts };
+        configure(options);
+        return new HonuaGrpcClient(Options.Create(options));
     }
 
     public sealed class EditStore

@@ -8,12 +8,15 @@ internal static class RequestSignIn
 {
     private static readonly HttpRequestOptionsKey<bool> SigningInKey = new("Honua.Sdk.SigningIn");
     private static readonly HttpRequestOptionsKey<bool> SentKey = new("Honua.Sdk.Sent");
+    private static readonly HttpRequestOptionsKey<bool> ReplyLostKey = new("Honua.Sdk.ReplyLost");
 
-    public static void StartSignIn(this HttpRequestMessage request, bool sentBefore)
-    {
-        request.Options.Set(SentKey, sentBefore);
-        request.Options.Set(SigningInKey, true);
-    }
+    public static void StartSignIn(this HttpRequestMessage request) => request.Options.Set(SigningInKey, true);
+
+    public static void MarkReplyLost(this HttpRequestMessage request) => request.Options.Set(ReplyLostKey, true);
+
+    // A server that refuses the credential has not acted on the request, but an earlier attempt whose reply was lost may have.
+    public static void TakeBackSend(this HttpRequestMessage request) =>
+        request.Options.Set(SentKey, request.Options.TryGetValue(ReplyLostKey, out var lost) && lost);
 
     public static void EndSignIn(this HttpRequestMessage request)
     {

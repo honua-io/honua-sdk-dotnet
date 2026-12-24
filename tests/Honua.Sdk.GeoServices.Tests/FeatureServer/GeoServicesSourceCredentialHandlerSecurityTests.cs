@@ -39,6 +39,35 @@ public sealed class GeoServicesSourceCredentialHandlerSecurityTests
     }
 
     [Theory]
+    [InlineData(GeoServicesCredentialMode.Bearer)]
+    [InlineData(GeoServicesCredentialMode.Token)]
+    public async Task CredentialProviderThatDoesNotAnswer_IsASignInFailureAndNothingIsWritten(GeoServicesCredentialMode mode)
+    {
+        var inner = new CapturingHandler();
+        using var http = new HttpClient(new GeoServicesSourceCredentialHandler(
+            new() { Mode = mode, BearerTokenProvider = NeverAsync, TokenProvider = NeverAsync }, inner))
+        {
+            BaseAddress = HttpsSource,
+            Timeout = TimeSpan.FromMilliseconds(100),
+        };
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => new HonuaFeatureServerClient(http).ApplyEditsAsync(new()
+        {
+            Source = new() { ServiceId = "Parcels", LayerId = 0 },
+            Adds = [new()],
+        }));
+
+        Assert.Equal(("sign_in_failed", false), (failure.MachineCode, failure.WriteMayHaveCommitted));
+        Assert.Null(inner.Captured);
+
+        static async Task<string?> NeverAsync(CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return null;
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(Credentials))]
     public void PlainHttpNonLoopbackSourceBaseAddress_WithCredential_ThrowsAtConstruction(GeoServicesSourceCredential credential)
     {

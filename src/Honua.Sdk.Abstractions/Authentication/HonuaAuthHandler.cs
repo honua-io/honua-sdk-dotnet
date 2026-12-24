@@ -40,7 +40,7 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
 
         await EnsureSecureTransportAsync(request, cancellationToken).ConfigureAwait(false);
         var sentBefore = request.WasSent();
-        request.StartSignIn(sentBefore);
+        request.StartSignIn();
         await HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
             request,
             _options,
@@ -60,7 +60,12 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
             return response;
         }
 
-        request.StartSignIn(sentBefore);
+        if (!sentBefore)
+        {
+            request.TakeBackSend();
+        }
+
+        request.StartSignIn();
         return await RetryWithRefreshedTokenAsync(request, response, cancellationToken).ConfigureAwait(false);
     }
 

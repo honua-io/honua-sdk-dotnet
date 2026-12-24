@@ -15,6 +15,9 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
 {
     internal const long DefaultMaxPayloadBytes = BoundedHttpContentReader.DefaultMaxResponseBytes;
 
+    // A page is larger than its compressed form, so a small payload limit does not lower the limit of a page.
+    private const long MinPageLimit = 64L * 1024 * 1024;
+
     /// <summary>Shared singleton reader instance.</summary>
     public static GeoParquetVectorPayloadReader Instance { get; } = new();
 
@@ -67,7 +70,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         var srid = primaryColumnMeta?.Srid ?? 4326;
         var wkbReader = new WKBReader(NtsGeometryServices.Instance);
         var features = new List<VectorPayloadFeature>();
-        var decodePlan = new RowGroupDecodePlan(schemaByName, primaryColumnName, primaryColumnMeta, srid, wkbReader, (int)maxBytes);
+        var decodePlan = new RowGroupDecodePlan(schemaByName, primaryColumnName, primaryColumnMeta, srid, wkbReader, (int)Math.Max(maxBytes, MinPageLimit));
 
         foreach (var rowGroup in parsed.RowGroups)
         {

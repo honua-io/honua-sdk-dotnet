@@ -167,8 +167,10 @@ internal static class HonuaSceneUriSecurity
         }
 
         var unescaped = UnescapedText.Of(text);
-        return unescaped.Hide(Regex.Matches(
-            unescaped.Text, Regex.Escape(UnescapedText.Of(secret).Text), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        return unescaped.Hide(Find(unescaped.Text, UnescapedText.Of(secret).Text), Find(text, secret));
+
+        static MatchCollection Find(string text, string secret) =>
+            Regex.Matches(text, Regex.Escape(secret), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     public static HonuaFailureReceipt ScrubReceipt(HonuaFailureReceipt receipt, string? secret)

@@ -78,6 +78,25 @@ public sealed class HonuaPortalClientTests
     }
 
     [Fact]
+    public async Task Request_ThatStillWaitsForAToken_IsASignInFailure()
+    {
+        var origin = new Uri("https://honua.example");
+        var options = new HonuaPortalClientOptions
+        {
+            BaseAddress = origin,
+            BearerTokenProvider = _ => throw new HttpRequestException("The identity provider is down."),
+        };
+        using var http = new HttpClient(new HonuaPortalAuthHandler(options, origin, new MockHttpHandler(_ => throw new InvalidOperationException())))
+        {
+            BaseAddress = origin,
+        };
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => new HonuaPortalClient(http).SearchAsync(new() { Query = "parks" }));
+
+        Assert.Equal(("sign_in_failed", false), (failure.MachineCode, failure.WriteMayHaveCommitted));
+    }
+
+    [Fact]
     public async Task GenerateTokenAsync_UnreadableAnswer_IsNotKeptOnTheException()
     {
         using var handler = new MockHttpHandler(_ => Task.FromResult(JsonResponse("""{"token":"tok-123","expires":""")));

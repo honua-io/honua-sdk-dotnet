@@ -37,6 +37,10 @@ public sealed partial class HonuaGrpcClient
 
                 await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
             }
+            catch (HonuaHttpException signInFailure) when (mayHaveCommitted)
+            {
+                throw signInFailure.AfterPossibleCommit();
+            }
         }
     }
 

@@ -51,6 +51,19 @@ public sealed class GeoParquetReaderTests
     }
 
     [Fact]
+    public async Task GeoParquet_PageLargerThanALowLimitOfThePayload_IsRead()
+    {
+        const int page = 5 * 1024 * 1024;
+        var file = BuildSyntheticGeoParquet(codec: 2, new string('x', page));
+        var low = new VectorPayloadReadOptions { MaxPayloadBytes = 1024 * 1024 };
+
+        var read = await VectorPayloadReaders.ReadAsync(new MemoryStream(file), VectorPayloadFormat.GeoParquet, low);
+
+        Assert.InRange(file.Length, 0, low.MaxPayloadBytes);
+        Assert.Equal(page, read.Features.Single().Attributes["city"].GetString()!.Length);
+    }
+
+    [Fact]
     public async Task GeoParquet_LargerThanTheDefaultLimit_IsReadWhenTheCallerRaisesTheLimit()
     {
         const int largePage = 65 * 1024 * 1024;
