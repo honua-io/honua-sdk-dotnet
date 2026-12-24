@@ -1,11 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using Honua.Sdk.Abstractions;
 using System.Globalization;
-using System.Net;
 using System.Text.Json;
-using Honua.Sdk.Processes.Exceptions;
 using Honua.Sdk.Processes.Models;
 
 namespace Honua.Sdk.Processes;
@@ -46,7 +43,9 @@ public static partial class HonuaGeoprocessingFluentExtensions
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(options);
 
-        var (processId, inputs) = ResolveBufferStep(input, BuildBufferParams(options.Distance, options));
+        var distance = options.Distance ??
+            throw new ArgumentException("Distance is required; set it on the buffer options.", nameof(options));
+        var (processId, inputs) = ResolveBufferStep(input, BuildBufferParams(distance, options));
         var (_, results) = await ExecuteProcessStepAsync(
             client,
             new ProcessStepCall(processId, inputs, options.Execution),
@@ -149,7 +148,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
             new OverlayCall { Input = input, ProcessId = EraseProcessId, OverlayKey = "erase", Request = request },
             cancellationToken);
 
-    /// <summary>Persists a layer reference to a governed catalog destination via <c>sink.honua-layer</c>.</summary>
+    /// <summary>Persists a layer to a governed catalog destination; throws <see cref="NotSupportedException"/> when the server offers <c>sink.honua-layer</c> only inside workflows.</summary>
     public static Task<HonuaProcessResults> PersistLayerAsync(
         this IHonuaProcessesClient client,
         HonuaLayerReference source,
@@ -157,7 +156,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
         CancellationToken cancellationToken = default)
         => client.PersistLayerAsync(new HonuaPersistLayerRequest { Source = source, Destination = destination }, cancellationToken);
 
-    /// <summary>Persists a layer reference to a governed catalog destination with execution options via <c>sink.honua-layer</c>.</summary>
+    /// <summary>Persists a layer with execution options; throws <see cref="NotSupportedException"/> when the server offers <c>sink.honua-layer</c> only inside workflows.</summary>
     public static async Task<HonuaProcessResults> PersistLayerAsync(
         this IHonuaProcessesClient client,
         HonuaPersistLayerRequest request,
@@ -168,7 +167,8 @@ public static partial class HonuaGeoprocessingFluentExtensions
         ArgumentNullException.ThrowIfNull(request.Source);
         ArgumentNullException.ThrowIfNull(request.Destination);
 
-        var inputs = BuildSinkInputs(request.Source, request.Destination);
+        var sink = await DescribePersistAsync(client, cancellationToken).ConfigureAwait(false);
+        var inputs = BuildSinkInputs(request.Source, request.Destination, sink);
         var (_, results) = await ExecuteProcessStepAsync(
             client,
             new ProcessStepCall(PersistLayerProcessId, inputs, request.Execution),
@@ -185,11 +185,19 @@ public static partial class HonuaGeoprocessingFluentExtensions
 
     internal static Dictionary<string, JsonElement> BuildBufferParams(double distance, HonuaBufferOptions? options)
     {
-        var opts = options ?? new HonuaBufferOptions { Distance = distance };
+        var opts = options ?? new HonuaBufferOptions();
+        if (opts.Distance is { } stated && !stated.Equals(distance))
+        {
+            throw new ArgumentException(
+                $"The buffer distance {distance.ToString(CultureInfo.InvariantCulture)} conflicts with Distance " +
+                $"{stated.ToString(CultureInfo.InvariantCulture)} on the buffer options.",
+                nameof(options));
+        }
+
         var unit = string.IsNullOrWhiteSpace(opts.Unit) ? "meters" : opts.Unit.Trim();
         var parameters = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
-            ["distance"] = HonuaLayerDestination.SerializeString(FormatFiniteNumber(distance, nameof(distance))),
+            ["distance"] = HonuaLayerDestination.SerializeString(FormatNonNegativeNumber(distance, nameof(distance))),
             ["unit"] = HonuaLayerDestination.SerializeString(unit),
             ["dissolve"] = HonuaLayerDestination.SerializeString(opts.Dissolve ? "true" : "false")
         };
@@ -201,9 +209,9 @@ public static partial class HonuaGeoprocessingFluentExtensions
         HonuaLayerReference input,
         IReadOnlyDictionary<string, JsonElement> bufferParams) => input.Kind switch
     {
-        HonuaLayerReferenceKind.CatalogLayer => (BufferProcessId, MergeInputs(input.ToInputs(), bufferParams)),
+        HonuaLayerReferenceKind.CatalogLayer => (BufferProcessId, MergeInputs(input.ToInputs(DeclaredInputs.StoredLayer(BufferProcessId)), bufferParams)),
         HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef =>
-            (ManagedBufferProcessId, MergeInputs(input.ToManagedInputs("Buffer"), bufferParams)),
+            (ManagedBufferProcessId, MergeInputs(BuildManagedBufferInput(input), bufferParams)),
         _ => throw new ArgumentException(
             $"Buffer requires a CatalogLayer, InlineGeoJson, or ArtifactRef layer reference; got '{input.Kind}'.",
             nameof(input))
@@ -214,13 +222,22 @@ public static partial class HonuaGeoprocessingFluentExtensions
         HonuaDissolveOptions? options) => input.Kind switch
     {
         HonuaLayerReferenceKind.CatalogLayer =>
-            (CatalogDissolveProcessId, MergeInputs(input.ToInputs(), BuildCatalogDissolveParams(options))),
+            (CatalogDissolveProcessId, MergeInputs(
+                input.ToInputs(DeclaredInputs.StoredLayer(CatalogDissolveProcessId)), BuildCatalogDissolveParams(options))),
         HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef =>
-            (ManagedBufferProcessId, MergeInputs(input.ToManagedInputs("Dissolve"), BuildManagedDissolveParams(options))),
+            (ManagedBufferProcessId, MergeInputs(BuildManagedBufferInput(input), BuildManagedDissolveParams(options))),
         _ => throw new ArgumentException(
             $"Dissolve requires a CatalogLayer, InlineGeoJson, or ArtifactRef layer reference; got '{input.Kind}'.",
             nameof(input))
     };
+
+    private static Dictionary<string, JsonElement> BuildManagedBufferInput(HonuaLayerReference input)
+        => WithDefaultInputKey(input).ToInputs(DeclaredInputs.FeaturesWithSourceCrs(ManagedBufferProcessId));
+
+    private static Dictionary<string, JsonElement> BuildFeatureInput(HonuaLayerReference input, string processId)
+        => WithDefaultInputKey(input).ToInputs(DeclaredInputs.Features(processId));
+
+    private static HonuaLayerReference WithDefaultInputKey(HonuaLayerReference input) => input with { InputKey = "input" };
 
     internal static Dictionary<string, JsonElement> BuildCatalogDissolveParams(HonuaDissolveOptions? options)
     {
@@ -253,23 +270,6 @@ public static partial class HonuaGeoprocessingFluentExtensions
         }
     }
 
-    internal static Dictionary<string, JsonElement> BuildSinkInputs(
-        HonuaLayerReference source,
-        HonuaLayerDestination destination)
-    {
-        var inputs = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-        {
-            ["input"] = HonuaLayerDestination.SerializeString(source.ToOverlayUri())
-        };
-
-        foreach (var kvp in destination.ToInputs())
-        {
-            inputs[kvp.Key] = kvp.Value;
-        }
-
-        return inputs;
-    }
-
     internal static Dictionary<string, JsonElement> MergeInputs(
         IReadOnlyDictionary<string, JsonElement> baseInputs,
         IReadOnlyDictionary<string, JsonElement> extraInputs)
@@ -288,25 +288,6 @@ public static partial class HonuaGeoprocessingFluentExtensions
         return merged;
     }
 
-    internal static async Task<(HonuaProcessJobStatus Job, HonuaProcessResults Results)> ExecuteProcessStepAsync(
-        IHonuaProcessesClient client,
-        ProcessStepCall call,
-        CancellationToken cancellationToken)
-    {
-        var opts = call.Execution ?? new HonuaGeoprocessingExecutionOptions();
-        var request = new HonuaProcessExecuteRequest
-        {
-            Inputs = HonuaProcessExecuteInputs.FromDirectInputs(call.Inputs),
-            Response = opts.ResponseMode,
-            IdempotencyKey = opts.IdempotencyKey
-        };
-
-        var submitted = await client.SubmitJobAsync(call.ProcessId, request, cancellationToken).ConfigureAwait(false);
-        var terminal = await ResolveTerminalJobAsync(client, submitted, opts, cancellationToken).ConfigureAwait(false);
-        var results = await client.GetJobResultsAsync(terminal.JobId, cancellationToken).ConfigureAwait(false);
-        return (terminal, results);
-    }
-
     internal static Dictionary<string, JsonElement> BuildOverlayPrimaryInputs(HonuaLayerReference input, string processId)
     {
         if (input.Kind is not (HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef))
@@ -316,7 +297,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
                 nameof(input));
         }
 
-        return input.ToManagedInputs(processId);
+        return BuildFeatureInput(input, processId);
     }
 
     private static async Task<HonuaProcessResults> RunOverlayAsync(
@@ -332,7 +313,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
         var primaryInputs = BuildOverlayPrimaryInputs(call.Input, call.ProcessId);
         var overlayParams = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
-            [call.OverlayKey] = HonuaLayerDestination.SerializeString(call.Request.Overlay.ToOverlayUri(call.ProcessId))
+            [call.OverlayKey] = call.Request.Overlay.ToFeatureInput(call.ProcessId)
         };
         var inputs = MergeInputs(primaryInputs, overlayParams);
         var (_, results) = await ExecuteProcessStepAsync(
@@ -340,34 +321,6 @@ public static partial class HonuaGeoprocessingFluentExtensions
             new ProcessStepCall(call.ProcessId, inputs, call.Request.Execution),
             cancellationToken).ConfigureAwait(false);
         return results;
-    }
-
-    private static async Task<HonuaProcessJobStatus> ResolveTerminalJobAsync(
-        IHonuaProcessesClient client,
-        HonuaProcessJobStatus submitted,
-        HonuaGeoprocessingExecutionOptions options,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(submitted.JobId))
-        {
-            throw new HonuaProcessesException("Process submission returned a job without a jobID.", HonuaHttpFailure.InvalidResponse());
-        }
-
-        if (string.Equals(submitted.Status, "successful", StringComparison.Ordinal))
-        {
-            return submitted;
-        }
-
-        if (submitted.Status is "failed" or "dismissed")
-        {
-            throw HonuaProcessesClient.CreateJobFailure(submitted);
-        }
-
-        return await client.WaitForTerminalAsync(
-            submitted.JobId,
-            options.Timeout,
-            options.PollingInterval,
-            cancellationToken).ConfigureAwait(false);
     }
 
     internal static string FormatFiniteNumber(double value, string paramName)

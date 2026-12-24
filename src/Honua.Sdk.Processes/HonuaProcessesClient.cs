@@ -55,6 +55,15 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
         => GetAsync($"{BasePath}/processes", ProcessesJsonContext.Default.HonuaProcessList, cancellationToken);
 
     /// <inheritdoc />
+    public Task<HonuaProcessList> ListProcessesAsync(int limit, int offset = 0, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        var page = string.Create(CultureInfo.InvariantCulture, $"?limit={limit}&offset={offset}");
+        return GetAsync($"{BasePath}/processes{page}", ProcessesJsonContext.Default.HonuaProcessList, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<HonuaProcessDescription> GetProcessAsync(string processId, CancellationToken cancellationToken = default)
     {
         EnsureId(processId, nameof(processId));
@@ -115,10 +124,29 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
     public Task<HonuaProcessJobStatus> GetJobAsync(string jobId, CancellationToken cancellationToken = default)
     {
         EnsureId(jobId, nameof(jobId));
-        return GetAsync(
-            $"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}",
-            ProcessesJsonContext.Default.HonuaProcessJobStatus,
-            cancellationToken);
+        return ForJobAsync(jobId, () => ReadJobAsync(jobId, cancellationToken));
+    }
+
+    private Task<HonuaProcessJobStatus> ReadJobAsync(string jobId, CancellationToken cancellationToken)
+        => GetAsync(JobPath(jobId), ProcessesJsonContext.Default.HonuaProcessJobStatus, cancellationToken);
+
+    private static string JobPath(string jobId) => $"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}";
+
+    private static async Task<T> ForJobAsync<T>(string jobId, Func<Task<T>> read)
+    {
+        try
+        {
+            return await read().ConfigureAwait(false);
+        }
+        catch (HonuaProcessesException error)
+        {
+            error.JobId ??= jobId;
+            throw;
+        }
+        catch (HonuaHttpException error)
+        {
+            throw new HonuaProcessesException(error.Message, HonuaHttpFailure.FromException(error)) { JobId = jobId };
+        }
     }
 
     /// <inheritdoc />
@@ -135,10 +163,21 @@ public sealed partial class HonuaProcessesClient : IHonuaProcessesClient
     public Task<HonuaProcessResults> GetJobResultsAsync(string jobId, CancellationToken cancellationToken = default)
     {
         EnsureId(jobId, nameof(jobId));
-        return GetAsync(
-            $"{BasePath}/jobs/{HonuaPathSegment.Escape(jobId, nameof(jobId))}/results",
+        return ForJobAsync(jobId, () => GetAsync(
+            $"{JobPath(jobId)}/results",
             ProcessesJsonContext.Default.HonuaProcessResults,
-            cancellationToken);
+            cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public Task<HonuaProcessExecutionResponse> GetRawJobResultsAsync(string jobId, CancellationToken cancellationToken = default)
+    {
+        EnsureId(jobId, nameof(jobId));
+        return ForJobAsync(jobId, async () =>
+        {
+            var results = await ReadJobResultsAsync("raw", new HonuaProcessJobStatus { JobId = jobId }, cancellationToken).ConfigureAwait(false);
+            return new HonuaProcessExecutionResponse(null, results.RawContent, results.MediaType, job: null);
+        });
     }
 
     private static HonuaResponseReader Json { get; } =

@@ -15,15 +15,15 @@ public sealed record HonuaGeoprocessingExecutionOptions
     /// <summary>Optional Idempotency-Key HTTP header value.</summary>
     public string? IdempotencyKey { get; init; }
 
-    /// <summary>OGC response mode (<c>document</c> or <c>raw</c>).</summary>
+    /// <summary>OGC response mode: <c>document</c>, or <c>raw</c>, which returns a binary result base64-encoded in the <c>output</c> member.</summary>
     public string ResponseMode { get; init; } = "document";
 }
 
 /// <summary>Typed options for fluent vector buffer operations.</summary>
 public sealed record HonuaBufferOptions
 {
-    /// <summary>Buffer distance in <see cref="Unit"/>.</summary>
-    public double Distance { get; init; }
+    /// <summary>Buffer distance in <see cref="Unit"/>; required unless the call takes the distance itself.</summary>
+    public double? Distance { get; init; }
 
     /// <summary>Distance unit name; defaults to <c>meters</c>.</summary>
     public string Unit { get; init; } = "meters";

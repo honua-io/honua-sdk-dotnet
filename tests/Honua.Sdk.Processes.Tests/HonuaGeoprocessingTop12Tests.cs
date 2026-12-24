@@ -75,7 +75,7 @@ public sealed class HonuaGeoprocessingTop12Tests
         var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
         var client = CreateRecordingClient(calls);
         var inlineTarget = HonuaLayerReference.FromGeoJson(SampleFeatureCollection, HonuaCrsReference.FromEpsg(3857));
-        var inlineJoin = HonuaLayerReference.FromArtifact("honua-feature-stream:job-0/join");
+        var inlineJoin = HonuaLayerReference.FromArtifact("honua-feature-stream:v2;job-0/join");
 
         _ = await client.SpatialJoinAsync(
             inlineTarget,
@@ -89,7 +89,7 @@ public sealed class HonuaGeoprocessingTop12Tests
         var call = Assert.Single(calls);
         Assert.Equal("analytics.spatial-join-managed", call.ProcessId);
         Assert.StartsWith("data:application/geo+json;base64,", call.Inputs.GetProperty("input").GetString(), StringComparison.Ordinal);
-        Assert.Equal("honua-feature-stream:job-0/join", call.Inputs.GetProperty("join").GetString());
+        Assert.Equal("honua-feature-stream:v2;job-0/join", call.Inputs.GetProperty("join").GetString());
         Assert.Equal("within", call.Inputs.GetProperty("predicate").GetString());
         Assert.Equal("pop:sum;pop:mean", call.Inputs.GetProperty("statistics").GetString());
         Assert.False(call.Inputs.TryGetProperty("sourceCrs", out _));
@@ -123,7 +123,7 @@ public sealed class HonuaGeoprocessingTop12Tests
         var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
         var client = CreateRecordingClient(calls);
         var inline = HonuaLayerReference.FromGeoJson(SampleFeatureCollection, HonuaCrsReference.FromEpsg(3857));
-        var nearRef = HonuaLayerReference.FromArtifact("honua-feature-stream:job-1/ref");
+        var nearRef = HonuaLayerReference.FromArtifact("honua-feature-stream:v2;job-1/ref");
 
         _ = await client.SummarizeAsync(inline, new HonuaSummarizeOptions
         {
@@ -147,7 +147,7 @@ public sealed class HonuaGeoprocessingTop12Tests
         Assert.Equal("statistics.summarize", calls[1].ProcessId);
 
         Assert.Equal("proximity.near", calls[2].ProcessId);
-        Assert.Equal("honua-feature-stream:job-1/ref", calls[2].Inputs.GetProperty("near").GetString());
+        Assert.Equal("honua-feature-stream:v2;job-1/ref", calls[2].Inputs.GetProperty("near").GetString());
         Assert.Equal("station_id", calls[2].Inputs.GetProperty("nearIdField").GetString());
         Assert.Equal("1500.5", calls[2].Inputs.GetProperty("searchRadius").GetString());
         Assert.Equal("proximity.near", calls[3].ProcessId);
