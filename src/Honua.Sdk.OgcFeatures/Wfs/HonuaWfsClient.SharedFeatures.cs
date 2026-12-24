@@ -32,13 +32,13 @@ public sealed partial class HonuaWfsClient
             candidate => string.Equals(candidate.Name, descriptor.Locator.TypeName, StringComparison.Ordinal));
         var schema = await DescribeFeatureTypeAsync(descriptor.Locator.TypeName, cancellationToken).ConfigureAwait(false);
 
-        var supportsEdits = capabilities.Operations.Contains("Transaction", StringComparer.Ordinal);
+        var edits = capabilities.Operations.Contains("Transaction", StringComparer.Ordinal) ? WfsEditCapabilities : UndeclaredEditCapabilities;
         return descriptor with
         {
-            Capabilities = BuildDiscoveredCapabilities(supportsEdits),
+            Capabilities = BuildDiscoveredCapabilities(edits),
             Schema = BuildSourceSchema(featureType, schema) with
             {
-                EditCapabilities = supportsEdits ? WfsEditCapabilities : UndeclaredEditCapabilities,
+                EditCapabilities = edits,
             },
         };
     }
@@ -136,10 +136,10 @@ public sealed partial class HonuaWfsClient
         CancellationToken cancellationToken = default)
         => ThrowUnsupportedAttachmentAsync<FeatureAttachmentResult>(request, cancellationToken);
 
-    private static List<string> BuildDiscoveredCapabilities(bool supportsEdits)
+    private static List<string> BuildDiscoveredCapabilities(FeatureEditCapabilities edits)
         => FeatureCapabilities.All
             .Where(FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Wfs).Contains)
-            .Where(capability => supportsEdits || capability != FeatureCapabilities.ApplyEdits)
+            .Where(capability => edits.SupportsAdds || capability != FeatureCapabilities.ApplyEdits)
             .ToList();
 
     private static SourceSchema BuildSourceSchema(WfsFeatureType? featureType, WfsFeatureTypeSchema schema)

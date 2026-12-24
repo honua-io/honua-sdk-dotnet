@@ -228,17 +228,13 @@ public class HonuaOgcFeaturesClientTests
             "required": ["id", "name"]
         }
         """;
-        var client = TestHelpers.CreateOgcFeaturesClient(req =>
-        {
-            var url = req.RequestUri?.ToString();
-            return Task.FromResult(url switch
+        var client = TestHelpers.CreateOgcFeaturesClient(request => Task.FromResult(TestHelpers.CreateRawJsonResponse(
+            request.RequestUri!.Segments[^1] switch
             {
-                _ when url!.Contains("/queryables", StringComparison.Ordinal) => TestHelpers.CreateRawJsonResponse(queryablesJson),
-                _ when url.Contains("/conformance", StringComparison.Ordinal) => TestHelpers.CreateRawJsonResponse(
-                    """{ "conformsTo": ["http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete"] }"""),
-                _ => TestHelpers.CreateRawJsonResponse(collectionJson),
-            });
-        });
+                "queryables" => queryablesJson,
+                "conformance" => """{ "conformsTo": ["http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete"] }""",
+                _ => collectionJson,
+            })));
 
         var descriptor = await ((IHonuaFeatureDescriptorClient)client).GetDescriptorAsync(new SourceDescriptor
         {

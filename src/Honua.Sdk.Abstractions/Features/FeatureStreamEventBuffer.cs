@@ -301,9 +301,7 @@ public sealed class FeatureStreamEventBuffer : IDisposable
         }
     }
 
-    /// <summary>
-    /// Completes the buffer. Readers receive the events already buffered and then end.
-    /// </summary>
+    /// <summary>Completes the buffer. Readers receive the events already buffered and then end.</summary>
     public void Dispose() => Complete();
 
     private FeatureStreamBufferWriteResult StoreInReservedSpace(FeatureStreamEvent featureEvent)

@@ -69,13 +69,13 @@ public sealed partial class HonuaOgcFeaturesClient
 
         var collection = await GetCollectionAsync(descriptor.Locator.CollectionId, cancellationToken).ConfigureAwait(false);
         var queryables = await TryGetQueryablesAsync(descriptor.Locator.CollectionId, cancellationToken).ConfigureAwait(false);
-        var supportsEdits = await DeclaresTransactionsAsync(cancellationToken).ConfigureAwait(false);
+        var edits = await DeclaresTransactionsAsync(cancellationToken).ConfigureAwait(false) ? OgcEditCapabilities : UndeclaredEditCapabilities;
         return descriptor with
         {
-            Capabilities = BuildDiscoveredCapabilities(supportsEdits),
+            Capabilities = BuildDiscoveredCapabilities(edits),
             Schema = BuildSourceSchema(collection, queryables) with
             {
-                EditCapabilities = supportsEdits ? OgcEditCapabilities : UndeclaredEditCapabilities,
+                EditCapabilities = edits,
             },
         };
     }
@@ -104,10 +104,10 @@ public sealed partial class HonuaOgcFeaturesClient
         }
     }
 
-    private static List<string> BuildDiscoveredCapabilities(bool supportsEdits)
+    private static List<string> BuildDiscoveredCapabilities(FeatureEditCapabilities edits)
         => FeatureCapabilities.All
             .Where(FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.OgcFeatures).Contains)
-            .Where(capability => supportsEdits || capability != FeatureCapabilities.ApplyEdits)
+            .Where(capability => edits.SupportsAdds || capability != FeatureCapabilities.ApplyEdits)
             .ToList();
 
     private static SourceSchema BuildSourceSchema(OgcCollection collection, OgcQueryables? queryables)
