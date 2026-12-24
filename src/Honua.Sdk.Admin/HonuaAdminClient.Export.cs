@@ -196,7 +196,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             return new LayerExportResult(boundedStream)
             {
                 ContentType = response.Content.Headers.ContentType?.MediaType,
-                FileName = ExtractDownloadFileName(response),
+                FileName = DownloadFileName.Read(response),
                 ContentLength = declaredLength,
                 IsQueued = false,
                 AcceptedJob = context.AcceptedJob,
@@ -279,13 +279,6 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             ("outFields", outFields),
             ("outSR", outSr));
         return $"{ApiPrefix}/services/{escapedService}/layers/{layerSegment}/export{query}";
-    }
-
-    private static string? ExtractDownloadFileName(HttpResponseMessage response)
-    {
-        var disposition = response.Content.Headers.ContentDisposition;
-        var raw = disposition?.FileNameStar ?? disposition?.FileName;
-        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim('"');
     }
 
     private static void ValidateExportRequest(LayerExportRequest request)

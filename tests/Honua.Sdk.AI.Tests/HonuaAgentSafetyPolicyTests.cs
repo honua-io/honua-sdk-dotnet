@@ -93,7 +93,7 @@ public sealed class HonuaAgentSafetyPolicyTests
         var tokenPolicy = new HonuaAgentSafetyPolicy
         {
             AllowMutations = true,
-            ConfirmationToken = "approve-123",
+            ConfirmationHandler = (request, _) => ValueTask.FromResult(request.ConfirmationToken == "approve-123"),
         };
         var rejectEx = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(async () =>
             await tokenPolicy.AuthorizeAsync(gpExecute, ParseArgs("""{"confirmation_token":"wrong"}""")));
@@ -102,6 +102,33 @@ public sealed class HonuaAgentSafetyPolicyTests
         var okArgs = await tokenPolicy.AuthorizeAsync(gpExecute, ParseArgs("""{"confirmation_token":"approve-123","process_id":"geometry.buffer"}"""));
         Assert.False(okArgs.ContainsKey("confirmation_token"));
     }
+
+    [Fact]
+    public async Task Approval_AppliesToOneCall()
+    {
+        var approvals = new Queue<bool>([true, false]);
+        var asked = 0;
+        var policy = new HonuaAgentSafetyPolicy
+        {
+            AllowMutations = true,
+            ConfirmationHandler = (_, _) =>
+            {
+                asked++;
+                return ValueTask.FromResult(approvals.Dequeue());
+            },
+        };
+        var call = ParseArgs("""{"process_id":"geometry.buffer","confirmation_token":"approve-123"}""");
+        var write = _registry.Get("honua_gp_execute");
+
+        await policy.AuthorizeAsync(write, call);
+        var repeated = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(async () => await policy.AuthorizeAsync(write, call));
+
+        Assert.Equal((HonuaSafetyViolationCode.ConfirmationRejected, 2), (repeated.ViolationCode, asked));
+    }
+
+    [Fact]
+    public void Policy_HoldsNoStandingApproval()
+        => Assert.DoesNotContain(typeof(HonuaAgentSafetyPolicy).GetProperties(), property => property.PropertyType == typeof(string));
 
     [Fact]
     public async Task ConfirmationRequest_ShowsEveryArgumentWithSecretValuesMasked()

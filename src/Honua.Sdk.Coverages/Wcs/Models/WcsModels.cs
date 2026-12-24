@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Coverages.Wcs.Models;
@@ -221,6 +223,14 @@ public sealed record WcsGetCoverageRequest
 
     /// <summary>Additional KVP parameters appended verbatim.</summary>
     public IReadOnlyDictionary<string, string?>? AdditionalParameters { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("WcsGetCoverageRequest { ");
+        (this with { Token = HonuaAuthenticationSupport.RedactSecret(Token) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>Streaming response returned by a WCS 2.0 <c>GetCoverage</c> request.</summary>

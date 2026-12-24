@@ -92,6 +92,11 @@ The emitter:
   tokens, AWS keys, JWTs, email addresses, and URL-encoded variants;
 - rejects optional bundle identifiers and consent identities containing
   credential-shaped or personal material;
+- redacts the whole body before it shortens the preview, and shows only bodies
+  that are complete, valid JSON; any other body is replaced by
+  `[BODY_OMITTED]`, with its size and hash;
+- reports redaction only when something was redacted, and truncation when any
+  part of a body is missing from the preview;
 - hashes original in-memory body bytes but persists only a redacted preview,
   original byte count, SHA-256, and truncation/redaction flags; and
 - refuses bodies above 25 MiB, probe responses above 256 KiB, previews above

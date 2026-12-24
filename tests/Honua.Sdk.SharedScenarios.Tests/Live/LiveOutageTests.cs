@@ -73,7 +73,7 @@ public sealed class LiveOutageTests(LiveServer server)
         public bool IsSignedOut { get; set; }
     }
 
-    private sealed class NetworkHandler(Network network) : DelegatingHandler(new SocketsHttpHandler())
+    private sealed class NetworkHandler(Network network) : DelegatingHandler(new SocketsHttpHandler { AllowAutoRedirect = false })
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => network switch

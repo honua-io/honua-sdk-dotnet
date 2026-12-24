@@ -52,7 +52,7 @@ public sealed class HonuaSceneTileGrpcClientTests
         var delivery = CreateDelivery("protected-campus", HonuaGrpcTransport.Native, new Uri("https://grpc.example.test:8443"));
         var options = new HonuaGrpcClientOptions
         {
-            BaseAddress = new Uri("https://catalog.example.test"),
+            BaseAddress = new Uri("https://grpc.example.test:8443"),
             BearerToken = "runtime-bearer-token",
         };
         await using var client = new HonuaSceneTileGrpcClient(delivery, mockTileClient.Object, options);
@@ -137,6 +137,7 @@ public sealed class HonuaSceneTileGrpcClientTests
         {
             BaseAddress = new Uri("https://catalog.example.test"),
             BearerToken = "runtime-bearer-token",
+            AllowedTileOrigins = [new Uri("https://tiles-edge.example.test:8443"), new Uri("http://tiles-edge.example.test:8081")],
         };
         var sceneClient = new HonuaSceneGrpcClient(mockSceneClient.Object, sceneOptions);
 
@@ -150,6 +151,25 @@ public sealed class HonuaSceneTileGrpcClientTests
 
         var insecureDelivery = CreateDelivery("scene-1", HonuaGrpcTransport.Native, new Uri("http://tiles-edge.example.test:8081"));
         Assert.Throws<HonuaConfigurationException>(() => sceneClient.OpenTileDelivery(insecureDelivery));
+    }
+
+    [Theory]
+    [InlineData("https://tiles.example.test", false)]
+    [InlineData("https://catalog.example.test:8443", false)]
+    [InlineData("https://CATALOG.example.test/base", true)]
+    [InlineData("https://listed.example.test", true)]
+    public void OpenTileDelivery_OpensOnlyTheConfiguredAndTheListedOrigins(string target, bool opens)
+    {
+        using var scenes = new HonuaSceneGrpcClient(Microsoft.Extensions.Options.Options.Create(new HonuaGrpcClientOptions
+        {
+            BaseAddress = new Uri("https://catalog.example.test"),
+            ApiKey = "key",
+            AllowedTileOrigins = [new Uri("https://listed.example.test")],
+        }));
+
+        var failure = Record.Exception(() => scenes.OpenTileDelivery(CreateDelivery("scene-1", HonuaGrpcTransport.GrpcWeb, new Uri(target))).Dispose());
+
+        Assert.Equal(opens ? null : typeof(HonuaConfigurationException), failure?.GetType());
     }
 
     internal static HonuaSceneGrpcTileDelivery CreateDelivery(

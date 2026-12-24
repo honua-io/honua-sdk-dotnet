@@ -16,7 +16,7 @@ if (useServer && HasCredentials(apiKey, bearerToken) && RequiresHttpsForAuthenti
     return 2;
 }
 
-using HttpMessageHandler transportHandler = useServer ? new HttpClientHandler() : new SimulatedSpecHandler();
+using HttpMessageHandler transportHandler = useServer ? new HttpClientHandler { AllowAutoRedirect = false } : new SimulatedSpecHandler();
 using var authHandler = new DemoAuthHandler(apiKey, bearerToken, transportHandler);
 using var http = new HttpClient(authHandler, disposeHandler: false)
 {

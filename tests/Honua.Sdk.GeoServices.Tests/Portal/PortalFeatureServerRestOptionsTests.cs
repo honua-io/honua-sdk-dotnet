@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.Portal;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
@@ -29,7 +30,7 @@ public sealed class PortalFeatureServerRestOptionsTests
         Assert.IsType<MockHttpHandler>(handler);
 
         options.PrimaryHttpMessageHandlerFactory = () => new HttpClientHandler { AllowAutoRedirect = true };
-        Assert.Throws<InvalidOperationException>(() => options.PrimaryHttpMessageHandlerFactory!());
+        Assert.Throws<HonuaConfigurationException>(() => options.PrimaryHttpMessageHandlerFactory!());
 
         options.PrimaryHttpMessageHandlerFactory = null;
         using var defaultHandler = options.PrimaryHttpMessageHandlerFactory!();

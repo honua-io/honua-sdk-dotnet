@@ -159,7 +159,7 @@ public sealed class HonuaPrintingClientTests
             response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
             response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
             {
-                FileName = "\"export.pdf\"",
+                FileName = "\"../export.pdf\"",
             };
             return response;
         });

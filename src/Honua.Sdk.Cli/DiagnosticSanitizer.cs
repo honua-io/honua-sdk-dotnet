@@ -75,8 +75,6 @@ internal static partial class DiagnosticSanitizer
         string? mediaType = SanitizeMediaType(input.MediaType);
         IReadOnlyList<DiagnosticHeader>? requestHeaders = SanitizeHeaders(input.RequestHeaders);
         IReadOnlyList<DiagnosticHeader>? responseHeaders = SanitizeHeaders(input.ResponseHeaders);
-        string? requestMediaType = requestHeaders?.FirstOrDefault(header =>
-            header.Name.Equals("content-type", StringComparison.OrdinalIgnoreCase))?.Value;
 
         return new DiagnosticEnvelope(
             method,
@@ -88,8 +86,8 @@ internal static partial class DiagnosticSanitizer
             NormalizeTimestamp(input.CapturedAt),
             requestHeaders,
             responseHeaders,
-            SanitizeBody(input.RequestBody, requestMediaType, previewBytes),
-            SanitizeBody(input.ResponseBody, mediaType, previewBytes));
+            SanitizeBody(input.RequestBody, previewBytes),
+            SanitizeBody(input.ResponseBody, previewBytes));
     }
 
     internal static IReadOnlyList<DiagnosticHeader>? SanitizeHeaders(IReadOnlyDictionary<string, string>? headers)
@@ -112,7 +110,7 @@ internal static partial class DiagnosticSanitizer
         return sanitized.Length == 0 ? null : sanitized;
     }
 
-    internal static DiagnosticBodyPreview? SanitizeBody(byte[]? body, string? mediaType, int previewBytes)
+    internal static DiagnosticBodyPreview? SanitizeBody(byte[]? body, int previewBytes)
     {
         if (body is null)
             return null;
@@ -120,24 +118,16 @@ internal static partial class DiagnosticSanitizer
             throw new DiagnosticSafetyException("body-over-budget", "Diagnostic body exceeds the 25 MiB intake ceiling.");
 
         string digest = Convert.ToHexStringLower(SHA256.HashData(body));
-        int scanLength = Math.Min(body.Length, previewBytes * 8);
-        string decoded;
-        try
-        {
-            decoded = new UTF8Encoding(false, true).GetString(body, 0, scanLength);
-        }
-        catch (DecoderFallbackException)
-        {
-            return new DiagnosticBodyPreview(body.Length, true, true, "[BINARY_BODY_OMITTED]", digest);
-        }
+        if (body.Length == 0)
+            return new DiagnosticBodyPreview(0, false, false, string.Empty, digest);
+        if (!TryRedactJson(body, out string sanitized, out Redaction redaction))
+            return new DiagnosticBodyPreview(body.Length, false, true, "[BODY_OMITTED]", digest);
 
-        string sanitized = LooksLikeJson(decoded, mediaType) ? RedactJsonOrText(decoded) : RedactText(decoded);
         string preview = TruncateUtf8(sanitized, previewBytes);
-        bool truncated = body.Length > scanLength || Encoding.UTF8.GetByteCount(sanitized) > previewBytes;
         return new DiagnosticBodyPreview(
             body.Length,
-            !string.Equals(sanitized, decoded, StringComparison.Ordinal),
-            truncated,
+            redaction.Replaced,
+            redaction.LeftOut || preview.Length < sanitized.Length,
             preview,
             digest);
     }
@@ -231,27 +221,32 @@ internal static partial class DiagnosticSanitizer
     private static string? SanitizeBoundedText(string? value, int length)
         => string.IsNullOrWhiteSpace(value) ? null : TruncateText(RedactText(value), length);
 
-    private static string RedactJsonOrText(string decoded)
+    private static bool TryRedactJson(byte[] body, out string sanitized, out Redaction redaction)
     {
+        redaction = new Redaction();
+        sanitized = string.Empty;
         try
         {
+            string decoded = new UTF8Encoding(false, true).GetString(body);
             using JsonDocument document = JsonDocument.Parse(decoded);
             using MemoryStream output = new();
             using (Utf8JsonWriter writer = new(output, new JsonWriterOptions { Encoder = JavaScriptEncoder.Default }))
-                WriteRedactedJson(writer, document.RootElement, 0, new Counter());
-            return Encoding.UTF8.GetString(output.ToArray());
+                WriteRedactedJson(writer, document.RootElement, 0, redaction);
+            sanitized = redaction.Replaced || redaction.LeftOut ? Encoding.UTF8.GetString(output.ToArray()) : decoded;
+            return true;
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is DecoderFallbackException or JsonException or InvalidOperationException or RegexMatchTimeoutException)
         {
-            return RedactText(decoded);
+            return false;
         }
     }
 
-    private static void WriteRedactedJson(Utf8JsonWriter writer, JsonElement element, int depth, Counter counter)
+    private static void WriteRedactedJson(Utf8JsonWriter writer, JsonElement element, int depth, Redaction redaction)
     {
-        counter.Value++;
-        if (depth > 16 || counter.Value > 4096)
+        redaction.Values++;
+        if (depth > 16 || redaction.Values > 4096)
         {
+            redaction.LeftOut = true;
             writer.WriteStringValue("[REDACTED_COMPLEX_VALUE]");
             return;
         }
@@ -267,33 +262,32 @@ internal static partial class DiagnosticSanitizer
                     bool sensitive = SensitiveName().IsMatch(property.Name)
                         || !string.Equals(RedactText(property.Name), property.Name, StringComparison.Ordinal);
                     writer.WritePropertyName(sensitive ? $"[REDACTED_KEY_{propertyIndex}]" : property.Name);
+                    redaction.Replaced |= sensitive;
                     if (sensitive)
                         writer.WriteStringValue("[REDACTED]");
                     else
-                        WriteRedactedJson(writer, property.Value, depth + 1, counter);
+                        WriteRedactedJson(writer, property.Value, depth + 1, redaction);
                 }
+                redaction.LeftOut |= element.GetPropertyCount() > 256;
                 writer.WriteEndObject();
                 break;
             case JsonValueKind.Array:
                 writer.WriteStartArray();
                 foreach (JsonElement item in element.EnumerateArray().Take(256))
-                    WriteRedactedJson(writer, item, depth + 1, counter);
+                    WriteRedactedJson(writer, item, depth + 1, redaction);
+                redaction.LeftOut |= element.GetArrayLength() > 256;
                 writer.WriteEndArray();
                 break;
             case JsonValueKind.String:
-                writer.WriteStringValue(RedactText(element.GetString() ?? string.Empty));
+                string text = element.GetString() ?? string.Empty;
+                string redacted = RedactText(text);
+                redaction.Replaced |= !string.Equals(redacted, text, StringComparison.Ordinal);
+                writer.WriteStringValue(redacted);
                 break;
             default:
                 element.WriteTo(writer);
                 break;
         }
-    }
-
-    private static bool LooksLikeJson(string decoded, string? mediaType)
-    {
-        string trimmed = decoded.TrimStart();
-        return mediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true
-            || trimmed is ['{' or '[', ..];
     }
 
     private static string DecodeForRedaction(string input)
@@ -330,12 +324,16 @@ internal static partial class DiagnosticSanitizer
         return value[..length];
     }
 
-    private sealed class Counter
+    private sealed class Redaction
     {
-        internal int Value { get; set; }
+        internal int Values { get; set; }
+
+        internal bool Replaced { get; set; }
+
+        internal bool LeftOut { get; set; }
     }
 
-    [GeneratedRegex("(?:api[-_]?key|authorization|cookie|credential|jwt|pass(?:word)?|proxy[-_]?authorization|secret|session|set[-_]?cookie|sig(?:nature)?|token)", RegexOptions.IgnoreCase, 100)]
+    [GeneratedRegex("(?:access[-_]?key|api[-_]?key|authorization|cookie|credential|jwt|pass(?:word)?|pwd|proxy[-_]?authorization|secret|session|set[-_]?cookie|sig(?:nature)?|token)", RegexOptions.IgnoreCase, 100)]
     private static partial Regex SensitiveName();
 
     [GeneratedRegex("\\b(?:Bearer|Basic)\\s+[A-Za-z0-9._~+/=-]+", RegexOptions.IgnoreCase, 100)]
@@ -350,7 +348,7 @@ internal static partial class DiagnosticSanitizer
     [GeneratedRegex("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b", RegexOptions.None, 100)]
     private static partial Regex Jwt();
 
-    [GeneratedRegex("\\b(access[-_]?key|api[-_]?key|authorization|aws[-_]?secret[-_]?access[-_]?key|bearer|client[-_]?secret|cookie|credential|pass(?:word)?|proxy[-_]?authorization|pwd|secret|session|set[-_]?cookie|signature|token)\\s*[:=]\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s&,;}]*)", RegexOptions.IgnoreCase, 100)]
+    [GeneratedRegex("\\b([\\w-]*(?:access[-_]?key|api[-_]?key|authorization|aws[-_]?secret[-_]?access[-_]?key|bearer|client[-_]?secret|cookie|credential|pass(?:word)?|proxy[-_]?authorization|pwd|secret|session|set[-_]?cookie|signature|token)[\\w-]*)(?:\\\\*[\"'])?\\s*[:=>]\\s*(?:\"(?:\\\\.|[^\"\\\\])*\"|\\\\+\"(?:\\\\{3}\"|[^\"])*\"|'[^']*'|[^\\r\\n&,;}]*)", RegexOptions.IgnoreCase, 100)]
     private static partial Regex NamedSecret();
 
     [GeneratedRegex("\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b", RegexOptions.IgnoreCase, 100)]

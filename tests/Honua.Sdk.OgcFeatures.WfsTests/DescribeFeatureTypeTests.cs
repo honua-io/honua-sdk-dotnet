@@ -175,4 +175,24 @@ public sealed class DescribeFeatureTypeTests
         Assert.Equal("InvalidParameterValue", ex.ExceptionCode);
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
     }
+
+    [Fact]
+    public async Task AnswersWithADocumentType_AreRefused()
+    {
+        var schema = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(
+            """<!DOCTYPE schema [<!ENTITY name "parcels">]><schema xmlns="http://www.w3.org/2001/XMLSchema"/>""")));
+        var capabilities = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(
+            """<!DOCTYPE WFS_Capabilities [<!ENTITY name "parcels">]><WFS_Capabilities version="2.0.0"/>""")));
+
+        var schemaFailure = await Assert.ThrowsAsync<HonuaOwsException>(() => schema.DescribeFeatureTypeAsync("parcels"));
+        var capabilitiesFailure = await Assert.ThrowsAsync<HonuaOwsException>(() => capabilities.GetCapabilitiesAsync());
+
+        Assert.IsType<System.Xml.XmlException>(schemaFailure.InnerException);
+        Assert.IsType<System.Xml.XmlException>(capabilitiesFailure.InnerException);
+    }
+
+    [Fact]
+    public void ExceptionReportWithADocumentType_IsNotRead()
+        => Assert.Null(Honua.Sdk.Internal.Ogc.OwsExceptionReportParser.TryParse(
+            """<!DOCTYPE ExceptionReport []><ExceptionReport><Exception exceptionCode="NoApplicableCode"/></ExceptionReport>"""));
 }

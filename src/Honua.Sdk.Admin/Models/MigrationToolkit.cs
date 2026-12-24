@@ -2,7 +2,9 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk.Admin.Models;
 
@@ -63,6 +65,14 @@ public sealed record MigrationInventoryScanRequest
     /// </summary>
     [JsonPropertyName("targetServiceName")]
     public string? TargetServiceName { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("MigrationInventoryScanRequest { ");
+        (this with { Password = HonuaAuthenticationSupport.RedactSecret(Password) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>

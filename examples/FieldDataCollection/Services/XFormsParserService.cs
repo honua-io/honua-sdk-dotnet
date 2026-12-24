@@ -26,7 +26,9 @@ internal sealed class XFormsParserService : IXFormsParserService
 
         try
         {
-            var doc = XDocument.Parse(xformsXml);
+            using var text = new StringReader(xformsXml);
+            using var reader = XmlReader.Create(text, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            var doc = XDocument.Load(reader);
             var xform = new XForm();
 
             // Parse head section (model, instance, bindings)
