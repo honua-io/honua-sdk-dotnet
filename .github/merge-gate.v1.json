@@ -6,14 +6,11 @@
     "conformance.yml": ["Contract Conformance (pinned)"],
     "docs.yml": ["Build DocFX site"],
     "native-aot.yml": ["NativeAOT Publish & Smoke Run"],
-    "sdk-conformance.yml": ["Live Reads, Writes and Offline Sync"]
+    "sdk-conformance.yml": ["Live Reads, Writes and Offline Sync", "Shared SDK Scenarios"]
   },
   "otherJobs": {
     "docs.yml": {
       "Deploy DocFX site": "Runs only on trunk, after the documentation is built."
-    },
-    "sdk-conformance.yml": {
-      "Shared SDK Scenarios": "Scenarios with open SDK issues still fail. It gates once every scenario passes or has a dated gap in the suite."
     }
   },
   "otherWorkflows": {
