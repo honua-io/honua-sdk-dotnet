@@ -226,7 +226,7 @@ internal static class ParquetPageDecoder
             : ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadInt64LittleEndian(s)),
         ParquetThriftFooterParser.TypeFloat => ReadFixedWidth(data, count, 4, static s => (double)BinaryPrimitives.ReadSingleLittleEndian(s)),
         ParquetThriftFooterParser.TypeDouble => ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadDoubleLittleEndian(s)),
-        ParquetThriftFooterParser.TypeByteArray => ReadPlainByteArrays(data, ctx, count),
+        ParquetThriftFooterParser.TypeByteArray => ReadPlainByteArrays(data, count, ctx.IsText),
         _ => throw UnsupportedPhysicalType(ctx),
     };
 
@@ -244,7 +244,7 @@ internal static class ParquetPageDecoder
             ParquetThriftFooterParser.TypeFixedLengthByteArray =>
                 ReadFixedWidth(data, count, ctx.FixedLength, s => ParquetDecimal.FromBigEndian(s, scale)),
             ParquetThriftFooterParser.TypeByteArray =>
-                Array.ConvertAll(ReadPlainByteArrays(data, ctx, count), value => (object?)ParquetDecimal.FromBigEndian((byte[])value!, scale)),
+                Array.ConvertAll(ReadPlainByteArrays(data, count, ctx.IsText), value => (object?)ParquetDecimal.FromBigEndian((byte[])value!, scale)),
             _ => throw UnsupportedPhysicalType(ctx),
         };
 
@@ -266,20 +266,29 @@ internal static class ParquetPageDecoder
                 $"Parquet column '{columnName}' holds a date outside the years 1 to 9999 ({daysSinceUnixEpoch} days from 1970-01-01).");
     }
 
-    private static object?[] ReadPlainBooleans(ReadOnlySpan<byte> data, int count)
+    internal static object?[] ReadPlainBooleans(ReadOnlySpan<byte> data, int count)
     {
+        RequireBytes(data, ((long)count + 7) / 8);
         var result = new object?[count];
         for (var i = 0; i < count; i++)
         {
-            var byteIdx = i >> 3;
-            result[i] = byteIdx < data.Length && ((data[byteIdx] >> (i & 7)) & 1) != 0;
+            result[i] = ((data[i >> 3] >> (i & 7)) & 1) != 0;
         }
 
         return result;
     }
 
-    private static object?[] ReadFixedWidth(ReadOnlySpan<byte> data, int count, int width, Func<byte[], object> parser)
+    private static void RequireBytes(ReadOnlySpan<byte> data, long needed)
     {
+        if (needed < 0 || needed > data.Length)
+        {
+            throw new InvalidDataException($"A Parquet page holds {data.Length} bytes of values instead of at least {needed}.");
+        }
+    }
+
+    internal static object?[] ReadFixedWidth(ReadOnlySpan<byte> data, int count, int width, Func<byte[], object> parser)
+    {
+        RequireBytes(data, (long)count * width);
         var result = new object?[count];
         var scratch = new byte[width];
         for (var i = 0; i < count; i++)
@@ -291,17 +300,20 @@ internal static class ParquetPageDecoder
         return result;
     }
 
-    private static object?[] ReadPlainByteArrays(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count)
+    internal static object?[] ReadPlainByteArrays(ReadOnlySpan<byte> data, int count, bool isText)
     {
+        RequireBytes(data, (long)count * sizeof(int));
         var result = new object?[count];
         var offset = 0;
         for (var i = 0; i < count; i++)
         {
+            RequireBytes(data[offset..], sizeof(int));
             var len = BinaryPrimitives.ReadInt32LittleEndian(data[offset..]);
-            offset += 4;
+            offset += sizeof(int);
+            RequireBytes(data[offset..], len);
             var slice = data.Slice(offset, len);
             offset += len;
-            result[i] = ctx.IsText ? Encoding.UTF8.GetString(slice) : slice.ToArray();
+            result[i] = isText ? Encoding.UTF8.GetString(slice) : slice.ToArray();
         }
 
         return result;

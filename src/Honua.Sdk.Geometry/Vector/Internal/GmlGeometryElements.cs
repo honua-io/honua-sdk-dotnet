@@ -31,8 +31,9 @@ internal static class GmlGeometryElements
     {
         var crs = ReadCrs(element);
         var factory = geometryFactory ?? DefaultGeometryFactory;
-        var geometry = IsEnvelope(element) && ReadEnvelope(element, crs) is { } envelope
-            ? factory.ToGeometry(envelope)
+        var geometry = IsEnvelope(element)
+            ? factory.ToGeometry(ReadEnvelope(element, crs) ?? throw new NotSupportedException(
+                "A GML element 'Envelope' needs a lowerCorner and an upperCorner east of it. Only a CRS of the whole world can cross the antimeridian."))
             : ReadCoordinates(element, crs, factory);
         if (crs?.Reference.EpsgOrEsriCode is { } srid)
         {

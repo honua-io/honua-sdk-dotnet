@@ -115,6 +115,21 @@ public sealed class ParquetPageGuardTests
     public void DictionaryIndices_ThatNameNoEntryOrEndEarly_Throw(byte[] page, int entries)
         => Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadDictionaryIndices(page, 3, new object?[entries]));
 
+    [Fact]
+    public void PlainValues_ThatEndEarly_Throw()
+    {
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainBooleans([0xFF], 9));
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadFixedWidth([1, 2, 3, 4, 5], 2, 4, static bytes => bytes[0]));
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([2, 0, 0, 0, 65], 1, isText: true));
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([1, 0, 0, 0, 65, 1, 0, 0], 2, isText: true));
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([255, 255, 255, 255], 1, isText: true));
+    }
+
+    [Fact]
+    public void UncompressedPage_OfAnotherSizeThanItsHeaderSays_Throws()
+        => Assert.Throws<InvalidDataException>(
+            () => ParquetThriftFooterParser.DecompressPage([1, 2], ParquetThriftFooterParser.CodecUncompressed, 3, MaxBytes));
+
     [Theory]
     [InlineData(ParquetThriftFooterParser.CodecGzip)]
     [InlineData(ParquetThriftFooterParser.CodecZstd)]

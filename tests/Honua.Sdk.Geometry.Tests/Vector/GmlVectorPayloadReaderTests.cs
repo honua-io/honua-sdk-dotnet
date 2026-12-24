@@ -334,6 +334,7 @@ public sealed class GmlVectorPayloadReaderTests
     [Theory]
     [InlineData("<gml:Solid/>", "'Solid'")]
     [InlineData("<gml:Envelope><gml:pos>0 0</gml:pos><gml:pos>1 1</gml:pos></gml:Envelope>", "'Envelope'")]
+    [InlineData("<gml:Envelope srsName=\"EPSG:32604\"><gml:lowerCorner>2 0</gml:lowerCorner><gml:upperCorner>1 1</gml:upperCorner></gml:Envelope>", "upperCorner")]
     [InlineData("<gml:MultiGeometry><gml:geometryMember><gml:GeometricComplex/></gml:geometryMember></gml:MultiGeometry>", "'GeometricComplex'")]
     [InlineData("<gml:MultiGeometry><app:part><gml:Point><gml:pos>1 2</gml:pos></gml:Point></app:part></gml:MultiGeometry>", "'part'")]
     [InlineData("<gml:Point><app:place><gml:pos>1 2</gml:pos></app:place></gml:Point>", "'place'")]

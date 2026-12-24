@@ -57,6 +57,7 @@ public sealed class GeoServicesJsonSetTests
 
     [Theory]
     [InlineData(32604, 700_000, 600_000)]
+    [InlineData(32604, 170, -170)]
     [InlineData(3857, 30_000_000, 0)]
     public void ExtentWithoutKnownBounds_IsNotWidened(int wkid, double west, double east)
         => Assert.Null(Read(ExtentJson(wkid, west, east)).Extent);

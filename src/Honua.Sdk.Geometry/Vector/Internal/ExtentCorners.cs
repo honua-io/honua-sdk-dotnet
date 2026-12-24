@@ -16,8 +16,8 @@ internal static class ExtentCorners
             return new Envelope(southWest, northEast);
         }
 
-        var worldEdge = WorldEdge.Of(crs) ?? WorldEdge.Degrees;
-        return southWest.X <= worldEdge && northEast.X >= -worldEdge
+        return (crs is null ? WorldEdge.Degrees : WorldEdge.Of(crs)) is { } worldEdge
+            && southWest.X <= worldEdge && northEast.X >= -worldEdge
             ? new Envelope(southWest.X, northEast.X + (2 * worldEdge), southWest.Y, northEast.Y)
             : null;
     }
