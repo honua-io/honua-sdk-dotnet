@@ -2,236 +2,246 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Abstractions.Console.Share;
 
-/// <summary>
-/// Visibility level of a Console Share item. Mirrors the server
-/// <c>shareVisibility</c> contract for access, public-link, and embed surfaces.
-/// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaShareVisibility>))]
-public enum HonuaShareVisibility
+/// <summary>What an embed of Console content shows. Mirrors the server <c>consoleEmbedAudience</c> contract.</summary>
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaEmbedAudience>))]
+public enum HonuaEmbedAudience
 {
-    /// <summary>Visible only to explicitly granted principals.</summary>
-    [JsonStringEnumMemberName("private")]
-    Private,
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
 
-    /// <summary>Visible to any authenticated member of the owning organization.</summary>
-    [JsonStringEnumMemberName("organization")]
-    Organization,
+    /// <summary>The Map alone.</summary>
+    [JsonStringEnumMemberName("map")]
+    Map,
 
-    /// <summary>Reachable anonymously through an active public link.</summary>
-    [JsonStringEnumMemberName("public")]
-    Public,
+    /// <summary>The whole content page.</summary>
+    [JsonStringEnumMemberName("content")]
+    Content,
 }
 
-/// <summary>
-/// A single access grant on a Console Share item.
-/// </summary>
-public sealed record HonuaShareGrant
+/// <summary>Who can reach Console content, through which links and embeds, and what the caller may change.</summary>
+public sealed record HonuaShareDetail
 {
-    /// <summary>Stable identifier of the granted principal (user, group, or service).</summary>
-    [JsonPropertyName("principalId")]
-    public required string PrincipalId { get; init; }
+    /// <summary>Console content identifier.</summary>
+    [JsonPropertyName("itemId")]
+    public required string ItemId { get; init; }
 
-    /// <summary>Principal kind, for example <c>user</c>, <c>group</c>, or <c>service</c>.</summary>
-    [JsonPropertyName("principalKind")]
-    public string? PrincipalKind { get; init; }
+    /// <summary>Console content name.</summary>
+    [JsonPropertyName("itemName")]
+    public required string ItemName { get; init; }
 
-    /// <summary>Operator-facing display name for the principal.</summary>
-    [JsonPropertyName("displayName")]
-    public string? DisplayName { get; init; }
+    /// <summary>Console content title, when it has one.</summary>
+    [JsonPropertyName("itemTitle")]
+    public string? ItemTitle { get; init; }
 
-    /// <summary>Granted role on the share, for example <c>viewer</c> or <c>editor</c>.</summary>
-    [JsonPropertyName("role")]
-    public required string Role { get; init; }
-}
-
-/// <summary>
-/// Summary projection of a Console Share item as returned by list/read surfaces.
-/// </summary>
-public sealed record HonuaShareItem
-{
-    /// <summary>Stable share identifier.</summary>
-    [JsonPropertyName("shareId")]
-    public required string ShareId { get; init; }
-
-    /// <summary>Identifier of the underlying shared resource (map, layer, dataset).</summary>
-    [JsonPropertyName("resourceId")]
-    public required string ResourceId { get; init; }
-
-    /// <summary>Resource kind, for example <c>map</c>, <c>layer</c>, or <c>dataset</c>.</summary>
-    [JsonPropertyName("resourceKind")]
-    public string? ResourceKind { get; init; }
-
-    /// <summary>Operator-facing title.</summary>
-    [JsonPropertyName("title")]
-    public string? Title { get; init; }
-
-    /// <summary>Current visibility of the share.</summary>
-    [JsonPropertyName("visibility")]
-    public HonuaShareVisibility Visibility { get; init; }
+    /// <summary>Category of the Console content.</summary>
+    [JsonPropertyName("itemType")]
+    public HonuaConsoleContentKind ItemType { get; init; }
 
     /// <summary>Identifier of the owning principal.</summary>
     [JsonPropertyName("ownerId")]
     public string? OwnerId { get; init; }
 
-    /// <summary>Timestamp the share was last updated, in UTC.</summary>
+    /// <summary>Who can reach the content now.</summary>
+    [JsonPropertyName("accessTier")]
+    public HonuaConsoleShareAccessTier AccessTier { get; init; }
+
+    /// <summary>Whether a public link reaches the content now.</summary>
+    [JsonPropertyName("publicLinkEnabled")]
+    public bool PublicLinkEnabled { get; init; }
+
+    /// <summary>Public links of the content, without their secret token values.</summary>
+    [JsonPropertyName("publicLinkTokens")]
+    public IReadOnlyList<HonuaPublicLink> PublicLinks { get; init; } = [];
+
+    /// <summary>Whether the content can be embedded.</summary>
+    [JsonPropertyName("embedEnabled")]
+    public bool EmbedEnabled { get; init; }
+
+    /// <summary>What an embed shows, when embedding is enabled.</summary>
+    [JsonPropertyName("embedAudience")]
+    public HonuaEmbedAudience? EmbedAudience { get; init; }
+
+    /// <summary>Whether the content may be published as open data.</summary>
+    [JsonPropertyName("openDataEligible")]
+    public bool OpenDataEligible { get; init; }
+
+    /// <summary>Actions the caller may take on the content, as the server names them.</summary>
+    [JsonPropertyName("callerPermissions")]
+    public IReadOnlyList<string> CallerPermissions { get; init; } = [];
+
+    /// <summary>Whether someone who is not signed in can reach the content.</summary>
+    [JsonPropertyName("anonymousEligible")]
+    public bool AnonymousEligible { get; init; }
+
+    /// <summary>Addresses of the content by endpoint name.</summary>
+    [JsonPropertyName("endpoints")]
+    public IReadOnlyDictionary<string, string> Endpoints { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Time of the last access change, in UTC.</summary>
     [JsonPropertyName("updatedAt")]
     public DateTimeOffset? UpdatedAt { get; init; }
+
+    /// <summary>Identifier of the principal that last changed access.</summary>
+    [JsonPropertyName("updatedById")]
+    public string? UpdatedById { get; init; }
 }
 
-/// <summary>
-/// Detailed projection of a Console Share item including grants and active
-/// public-link / embed-token state. Maps to the server share-detail contract.
-/// </summary>
-public sealed record HonuaShareItemDetail
-{
-    /// <summary>Summary fields for the share.</summary>
-    [JsonPropertyName("item")]
-    public required HonuaShareItem Item { get; init; }
-
-    /// <summary>Explicit access grants on the share.</summary>
-    [JsonPropertyName("grants")]
-    public IReadOnlyList<HonuaShareGrant> Grants { get; init; } = [];
-
-    /// <summary>Active public link, when one exists.</summary>
-    [JsonPropertyName("publicLink")]
-    public HonuaPublicLink? PublicLink { get; init; }
-
-    /// <summary>Active embed token, when one exists.</summary>
-    [JsonPropertyName("embedToken")]
-    public HonuaEmbedToken? EmbedToken { get; init; }
-}
-
-/// <summary>
-/// Request body to update Console Share access (visibility and explicit grants).
-/// Maps to the server access-update contract.
-/// </summary>
+/// <summary>A change of who can reach Console content.</summary>
 public sealed record HonuaShareAccessUpdate
 {
-    /// <summary>Target visibility for the share.</summary>
-    [JsonPropertyName("visibility")]
-    public HonuaShareVisibility Visibility { get; init; }
+    /// <summary>Who may reach the content after the change.</summary>
+    [JsonPropertyName("accessTier")]
+    public required HonuaConsoleShareAccessTier AccessTier { get; init; }
 
-    /// <summary>Replacement set of explicit access grants.</summary>
-    [JsonPropertyName("grants")]
-    public IReadOnlyList<HonuaShareGrant> Grants { get; init; } = [];
+    /// <summary>Whether to make the change although a dependency is not shared with the same audience.</summary>
+    [JsonPropertyName("allowDependencyConflicts")]
+    public bool AllowDependencyConflicts { get; init; }
 }
 
-/// <summary>
-/// Result of validating a Console Share dependency closure before a visibility
-/// change. Maps to the server dependency-closure validation contract.
-/// </summary>
+/// <summary>Whether everything Console content depends on can be shared with an audience.</summary>
 public sealed record HonuaShareDependencyClosure
 {
-    /// <summary>Whether the requested visibility change is permitted.</summary>
-    [JsonPropertyName("valid")]
-    public bool Valid { get; init; }
+    /// <summary>Console content identifier.</summary>
+    [JsonPropertyName("itemId")]
+    public required string ItemId { get; init; }
 
-    /// <summary>Identifiers of dependencies that block the requested change.</summary>
-    [JsonPropertyName("blockingDependencies")]
-    public IReadOnlyList<HonuaShareDependency> BlockingDependencies { get; init; } = [];
+    /// <summary>The audience the answer is about.</summary>
+    [JsonPropertyName("targetTier")]
+    public HonuaConsoleShareAccessTier TargetTier { get; init; }
+
+    /// <summary>Whether no dependency blocks sharing with that audience.</summary>
+    [JsonPropertyName("isCompatible")]
+    public required bool IsCompatible { get; init; }
+
+    /// <summary>Dependencies that block sharing with that audience.</summary>
+    [JsonPropertyName("conflicts")]
+    public IReadOnlyList<HonuaShareDependencyConflict> Conflicts { get; init; } = [];
 }
 
-/// <summary>
-/// A single dependency reported by share dependency-closure validation.
-/// </summary>
-public sealed record HonuaShareDependency
+/// <summary>A dependency that blocks sharing Console content with an audience.</summary>
+public sealed record HonuaShareDependencyConflict
 {
-    /// <summary>Identifier of the dependent resource.</summary>
-    [JsonPropertyName("resourceId")]
-    public required string ResourceId { get; init; }
+    /// <summary>Identifier of the blocking Console content.</summary>
+    [JsonPropertyName("itemId")]
+    public required string ItemId { get; init; }
 
-    /// <summary>Resource kind of the dependency.</summary>
-    [JsonPropertyName("resourceKind")]
-    public string? ResourceKind { get; init; }
+    /// <summary>Category of the blocking Console content.</summary>
+    [JsonPropertyName("itemType")]
+    public HonuaConsoleContentKind? ItemType { get; init; }
 
-    /// <summary>Current visibility of the dependency.</summary>
-    [JsonPropertyName("visibility")]
-    public HonuaShareVisibility Visibility { get; init; }
+    /// <summary>Name of the blocking Console content.</summary>
+    [JsonPropertyName("itemName")]
+    public string? ItemName { get; init; }
 
-    /// <summary>Operator-facing reason the dependency blocks the change.</summary>
-    [JsonPropertyName("reason")]
-    public string? Reason { get; init; }
+    /// <summary>Why the dependency blocks sharing.</summary>
+    [JsonPropertyName("blockingReason")]
+    public required string BlockingReason { get; init; }
 }
 
-/// <summary>
-/// An active public link for a Console Share item.
-/// </summary>
+/// <summary>A public link to Console content.</summary>
 public sealed record HonuaPublicLink
 {
-    /// <summary>Stable public-link identifier.</summary>
-    [JsonPropertyName("linkId")]
-    public required string LinkId { get; init; }
-
-    /// <summary>Absolute URL clients use to reach the shared resource anonymously.</summary>
-    [JsonPropertyName("url")]
-    public required Uri Url { get; init; }
-
-    /// <summary>Whether the link is currently enabled.</summary>
-    [JsonPropertyName("enabled")]
-    public bool Enabled { get; init; }
-
-    /// <summary>Optional expiry timestamp, in UTC.</summary>
-    [JsonPropertyName("expiresAt")]
-    public DateTimeOffset? ExpiresAt { get; init; }
-
-    /// <summary>Timestamp the link was created, in UTC.</summary>
-    [JsonPropertyName("createdAt")]
-    public DateTimeOffset? CreatedAt { get; init; }
-}
-
-/// <summary>
-/// Request body to create or update a public link for a Console Share item.
-/// </summary>
-public sealed record HonuaPublicLinkRequest
-{
-    /// <summary>Whether the link should be enabled.</summary>
-    [JsonPropertyName("enabled")]
-    public bool Enabled { get; init; } = true;
-
-    /// <summary>Optional expiry timestamp, in UTC.</summary>
-    [JsonPropertyName("expiresAt")]
-    public DateTimeOffset? ExpiresAt { get; init; }
-}
-
-/// <summary>
-/// An active embed token for a Console Share item.
-/// </summary>
-public sealed record HonuaEmbedToken
-{
-    /// <summary>Stable embed-token identifier.</summary>
+    /// <summary>Identifier that revokes the link.</summary>
     [JsonPropertyName("tokenId")]
     public required string TokenId { get; init; }
 
-    /// <summary>Opaque token value used by the embed host.</summary>
+    /// <summary>Secret token of the link. The server returns it once, when it creates the link.</summary>
     [JsonPropertyName("token")]
-    public required string Token { get; init; }
+    public string? Token { get; init; }
 
-    /// <summary>Allowed embedding origins (CORS / frame-ancestors).</summary>
-    [JsonPropertyName("allowedOrigins")]
-    public IReadOnlyList<string> AllowedOrigins { get; init; } = [];
+    /// <summary>Console content the link reaches.</summary>
+    [JsonPropertyName("itemId")]
+    public required string ItemId { get; init; }
 
-    /// <summary>Optional expiry timestamp, in UTC.</summary>
+    /// <summary>Creation time, in UTC.</summary>
+    [JsonPropertyName("createdAt")]
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Time the link stops working, in UTC.</summary>
     [JsonPropertyName("expiresAt")]
     public DateTimeOffset? ExpiresAt { get; init; }
 
-    /// <summary>Timestamp the token was created, in UTC.</summary>
-    [JsonPropertyName("createdAt")]
-    public DateTimeOffset? CreatedAt { get; init; }
+    /// <summary>Identifier of the principal that created the link.</summary>
+    [JsonPropertyName("createdById")]
+    public string? CreatedById { get; init; }
+
+    /// <summary>Whether the link no longer works, because it expired or was revoked.</summary>
+    [JsonPropertyName("isExpired")]
+    public bool IsExpired { get; init; }
 }
 
-/// <summary>
-/// Request body to create or rotate an embed token for a Console Share item.
-/// </summary>
-public sealed record HonuaEmbedTokenRequest
+/// <summary>A new public link to Console content.</summary>
+public sealed record HonuaPublicLinkRequest
 {
-    /// <summary>Allowed embedding origins for the token.</summary>
-    [JsonPropertyName("allowedOrigins")]
-    public IReadOnlyList<string> AllowedOrigins { get; init; } = [];
-
-    /// <summary>Optional expiry timestamp, in UTC.</summary>
+    /// <summary>Time the link stops working, in UTC. The server allows at most 365 days and uses 30 days when it is not set.</summary>
     [JsonPropertyName("expiresAt")]
     public DateTimeOffset? ExpiresAt { get; init; }
+}
+
+/// <summary>A change of whether and how Console content can be embedded.</summary>
+public sealed record HonuaEmbedUpdate
+{
+    /// <summary>Whether the content can be embedded.</summary>
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+
+    /// <summary>What an embed shows. Required to enable embedding.</summary>
+    [JsonPropertyName("audience")]
+    public HonuaEmbedAudience? Audience { get; init; }
+
+    /// <summary>Whether to enable embedding although a dependency is not shared publicly.</summary>
+    [JsonPropertyName("allowDependencyConflicts")]
+    public bool AllowDependencyConflicts { get; init; }
+}
+
+/// <summary>A token that lets a page embed Console content until it expires.</summary>
+public sealed record HonuaEmbedToken
+{
+    /// <summary>Embed token identifier.</summary>
+    [JsonPropertyName("tokenId")]
+    public required string TokenId { get; init; }
+
+    /// <summary>Secret token value. The server returns it once, when it creates the token.</summary>
+    [JsonPropertyName("token")]
+    public string? Token { get; init; }
+
+    /// <summary>Console content the token embeds.</summary>
+    [JsonPropertyName("itemId")]
+    public required string ItemId { get; init; }
+
+    /// <summary>What the embed shows.</summary>
+    [JsonPropertyName("audience")]
+    public HonuaEmbedAudience Audience { get; init; }
+
+    /// <summary>Creation time, in UTC.</summary>
+    [JsonPropertyName("createdAt")]
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Time the token stops working, in UTC.</summary>
+    [JsonPropertyName("expiresAt")]
+    public DateTimeOffset ExpiresAt { get; init; }
+
+    /// <summary>Identifier of the principal that created the token.</summary>
+    [JsonPropertyName("createdById")]
+    public string? CreatedById { get; init; }
+
+    /// <summary>Whether the token no longer works, because it expired or was revoked.</summary>
+    [JsonPropertyName("isExpired")]
+    public bool IsExpired { get; init; }
+}
+
+/// <summary>A new embed token for Console content.</summary>
+public sealed record HonuaEmbedTokenRequest
+{
+    /// <summary>What the embed shows. It must match the audience embedding is enabled for.</summary>
+    [JsonPropertyName("audience")]
+    public required HonuaEmbedAudience Audience { get; init; }
+
+    /// <summary>Lifetime in seconds, from 1 to 86400. The server uses 3600 when it is not set.</summary>
+    [JsonPropertyName("ttlSeconds")]
+    public int? TtlSeconds { get; init; }
 }

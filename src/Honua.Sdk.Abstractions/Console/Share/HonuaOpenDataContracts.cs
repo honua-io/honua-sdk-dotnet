@@ -2,13 +2,17 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Abstractions.Console.Share;
 
 /// <summary>Category of Console content, as evaluated for open-data publication. Mirrors the server <c>consoleContentItemType</c> contract.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaConsoleContentKind>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaConsoleContentKind>))]
 public enum HonuaConsoleContentKind
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>A published service (Map/Feature/Tile/etc.).</summary>
     [JsonStringEnumMemberName("service")]
     Service,
@@ -17,9 +21,9 @@ public enum HonuaConsoleContentKind
     [JsonStringEnumMemberName("layer")]
     Layer,
 
-    /// <summary>A saved map composition.</summary>
-    [JsonStringEnumMemberName("saved-map")]
-    SavedMap,
+    /// <summary>A Map.</summary>
+    [JsonStringEnumMemberName("map")]
+    Map,
 
     /// <summary>A dashboard composed of widgets and data sources.</summary>
     [JsonStringEnumMemberName("dashboard")]
@@ -29,22 +33,29 @@ public enum HonuaConsoleContentKind
     [JsonStringEnumMemberName("report")]
     Report,
 
-    /// <summary>A generated application surface.</summary>
-    [JsonStringEnumMemberName("generated-app")]
-    GeneratedApp,
+    /// <summary>An App.</summary>
+    [JsonStringEnumMemberName("app")]
+    App,
 
     /// <summary>An open-data catalog item with public distribution links.</summary>
     [JsonStringEnumMemberName("open-data")]
     OpenData,
+
+    /// <summary>A Dataset.</summary>
+    [JsonStringEnumMemberName("dataset")]
+    Dataset,
 }
 
 /// <summary>
-/// Effective share access tier evaluated for an open-data eligibility decision.
+/// Who can reach Console content.
 /// Mirrors the server <c>consoleShareAccessTier</c> contract.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaConsoleShareAccessTier>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaConsoleShareAccessTier>))]
 public enum HonuaConsoleShareAccessTier
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>Visible only to explicitly granted principals.</summary>
     [JsonStringEnumMemberName("private")]
     Private,
@@ -63,9 +74,12 @@ public enum HonuaConsoleShareAccessTier
 }
 
 /// <summary>STAC publication lifecycle status of Console content. Mirrors the server <c>consoleStacPublicationStatus</c> contract.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaConsoleStacPublicationStatus>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaConsoleStacPublicationStatus>))]
 public enum HonuaConsoleStacPublicationStatus
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>The item is not published to the STAC catalog.</summary>
     [JsonStringEnumMemberName("unpublished")]
     Unpublished,
@@ -79,9 +93,12 @@ public enum HonuaConsoleStacPublicationStatus
 /// Severity of an open-data / DCAT validation issue. Mirrors the server
 /// <c>consoleOpenDataValidationSeverity</c> contract.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaConsoleOpenDataValidationSeverity>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaConsoleOpenDataValidationSeverity>))]
 public enum HonuaConsoleOpenDataValidationSeverity
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>A blocking error: publication is refused while present.</summary>
     [JsonStringEnumMemberName("error")]
     Error,

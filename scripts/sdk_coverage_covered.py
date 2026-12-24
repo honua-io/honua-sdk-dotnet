@@ -88,7 +88,7 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
     {
         "key": 'identity.portal-token',
         "status": 'covered',
-        "entrypoints": ['Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync', 'Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.RevokeEmbedTokenAsync', 'Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GenerateTokenAsync'],
+        "entrypoints": ['Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync', 'Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GenerateTokenAsync'],
     },
     {
         "key": 'operations.proposals',

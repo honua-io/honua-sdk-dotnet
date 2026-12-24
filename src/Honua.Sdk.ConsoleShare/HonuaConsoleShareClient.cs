@@ -1,168 +1,145 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using Honua.Sdk.Abstractions.Http;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Console.Share;
+using Honua.Sdk.ConsoleShare.Internal;
 using Honua.Sdk.ConsoleShare.Models;
 
 namespace Honua.Sdk.ConsoleShare;
 
-/// <summary>
-/// HTTP client implementation for the Console Share access, public-link, and
-/// embed-token lifecycle surface.
-/// </summary>
+/// <summary>HTTP client for who can reach Console content: access tier, public links and embeds.</summary>
 public sealed class HonuaConsoleShareClient : IHonuaConsoleShareClient
 {
-    private const string BasePath = "/api/v1/console/shares";
-    private readonly HttpClient _http;
+    private const string ContentPath = "/api/v1/console/content";
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaConsoleShareClient"/> class.
-    /// </summary>
+    private readonly ConsoleShareHttpTransport _transport;
+
+    /// <summary>Initializes a new instance of the <see cref="HonuaConsoleShareClient"/> class.</summary>
     public HonuaConsoleShareClient(HttpClient httpClient)
     {
-        _http = httpClient;
+        _transport = new ConsoleShareHttpTransport(httpClient, "Console Share API request failed.");
     }
 
     /// <inheritdoc />
-    public async Task<HonuaShareItemDetail> GetShareAsync(string shareId, CancellationToken cancellationToken = default)
+    public async Task<HonuaShareDetail> GetShareAsync(string itemId, CancellationToken cancellationToken = default)
     {
-        EnsureId(shareId, nameof(shareId));
-
-        using var message = new HttpRequestMessage(HttpMethod.Get, SharePath(shareId));
-        return await SendForJsonAsync(
-            message,
-            ConsoleShareJsonContext.Default.HonuaShareItemDetail,
-            "GetShare",
-            cancellationToken).ConfigureAwait(false);
+        using var message = new HttpRequestMessage(HttpMethod.Get, SharePath(itemId));
+        return await SendAsync(
+            message, ConsoleShareJsonContext.Default.ApiResponseEnvelopeHonuaShareDetail, "GetShare", cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaShareItemDetail> UpdateAccessAsync(string shareId, HonuaShareAccessUpdate update, CancellationToken cancellationToken = default)
+    public async Task<HonuaShareDetail> UpdateAccessAsync(string itemId, HonuaShareAccessUpdate update, CancellationToken cancellationToken = default)
     {
-        EnsureId(shareId, nameof(shareId));
         ArgumentNullException.ThrowIfNull(update);
+        RequireKnown(update.AccessTier, nameof(update));
 
-        using var message = new HttpRequestMessage(HttpMethod.Put, SharePath(shareId, "access"))
+        using var message = new HttpRequestMessage(HttpMethod.Put, SharePath(itemId, "/access"))
         {
-            Content = JsonContent(update, ConsoleShareJsonContext.Default.HonuaShareAccessUpdate)
+            Content = ConsoleShareHttpTransport.JsonContent(update, ConsoleShareJsonContext.Default.HonuaShareAccessUpdate)
         };
-        return await SendForJsonAsync(
-            message,
-            ConsoleShareJsonContext.Default.HonuaShareItemDetail,
-            "UpdateAccess",
-            cancellationToken).ConfigureAwait(false);
+        return await SendAsync(
+            message, ConsoleShareJsonContext.Default.ApiResponseEnvelopeHonuaShareDetail, "UpdateAccess", cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaShareDependencyClosure> ValidateDependencyClosureAsync(string shareId, HonuaShareAccessUpdate update, CancellationToken cancellationToken = default)
+    public async Task<HonuaShareDependencyClosure> GetDependencyClosureAsync(string itemId, HonuaConsoleShareAccessTier targetTier, CancellationToken cancellationToken = default)
     {
-        EnsureId(shareId, nameof(shareId));
+        RequireKnown(targetTier, nameof(targetTier));
+
+        var tierName = JsonSerializer.SerializeToElement(targetTier, ConsoleShareJsonContext.Default.HonuaConsoleShareAccessTier).GetString();
+        using var message = new HttpRequestMessage(HttpMethod.Get, SharePath(itemId, $"/dependencies?targetTier={tierName}"));
+        return await SendAsync(
+            message, ConsoleShareJsonContext.Default.ApiResponseEnvelopeHonuaShareDependencyClosure, "GetDependencyClosure", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<HonuaPublicLink>> ListPublicLinksAsync(string itemId, CancellationToken cancellationToken = default)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Get, SharePath(itemId, "/link"));
+        var list = await SendAsync(
+            message, ConsoleShareJsonContext.Default.ApiResponseEnvelopeHonuaPublicLinkList, "ListPublicLinks", cancellationToken).ConfigureAwait(false);
+        return list.Links;
+    }
+
+    /// <inheritdoc />
+    public async Task<HonuaPublicLink> CreatePublicLinkAsync(string itemId, HonuaPublicLinkRequest? request = null, CancellationToken cancellationToken = default)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, SharePath(itemId, "/link"))
+        {
+            Content = ConsoleShareHttpTransport.JsonContent(
+                request ?? new HonuaPublicLinkRequest(), ConsoleShareJsonContext.Default.HonuaPublicLinkRequest)
+        };
+        return await SendAsync(
+            message, ConsoleShareJsonContext.Default.ApiResponseEnvelopeHonuaPublicLink, "CreatePublicLink", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task RevokePublicLinkAsync(string itemId, string tokenId, CancellationToken cancellationToken = default)
+    {
+        using var message = new HttpRequestMessage(
+            HttpMethod.Delete, SharePath(itemId, $"/link/{HonuaPathSegment.Escape(tokenId, nameof(tokenId))}"));
+        await _transport.SendForNoContentAsync(message, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<HonuaShareDetail> UpdateEmbedAsync(string itemId, HonuaEmbedUpdate update, CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(update);
-
-        using var message = new HttpRequestMessage(HttpMethod.Post, SharePath(shareId, "access/validate"))
+        if (update is { Enabled: true, Audience: null })
         {
-            Content = JsonContent(update, ConsoleShareJsonContext.Default.HonuaShareAccessUpdate)
+            throw new ArgumentException("Name an audience to enable embedding.", nameof(update));
+        }
+
+        if (update.Audience is { } audience)
+        {
+            RequireKnown(audience, nameof(update));
+        }
+
+        using var message = new HttpRequestMessage(HttpMethod.Put, SharePath(itemId, "/embed"))
+        {
+            Content = ConsoleShareHttpTransport.JsonContent(update, ConsoleShareJsonContext.Default.HonuaEmbedUpdate)
         };
-        message.MarkRead();
-        return await SendForJsonAsync(
-            message,
-            ConsoleShareJsonContext.Default.HonuaShareDependencyClosure,
-            "ValidateDependencyClosure",
-            cancellationToken).ConfigureAwait(false);
+        return await SendAsync(
+            message, ConsoleShareJsonContext.Default.ApiResponseEnvelopeHonuaShareDetail, "UpdateEmbed", cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaPublicLink> CreatePublicLinkAsync(string shareId, HonuaPublicLinkRequest request, CancellationToken cancellationToken = default)
+    public async Task<HonuaEmbedToken> CreateEmbedTokenAsync(string itemId, HonuaEmbedTokenRequest request, CancellationToken cancellationToken = default)
     {
-        EnsureId(shareId, nameof(shareId));
         ArgumentNullException.ThrowIfNull(request);
+        RequireKnown(request.Audience, nameof(request));
 
-        using var message = new HttpRequestMessage(HttpMethod.Put, SharePath(shareId, "public-link"))
+        using var message = new HttpRequestMessage(HttpMethod.Post, SharePath(itemId, "/embed"))
         {
-            Content = JsonContent(request, ConsoleShareJsonContext.Default.HonuaPublicLinkRequest)
+            Content = ConsoleShareHttpTransport.JsonContent(request, ConsoleShareJsonContext.Default.HonuaEmbedTokenRequest)
         };
-        return await SendForJsonAsync(
-            message,
-            ConsoleShareJsonContext.Default.HonuaPublicLink,
-            "CreatePublicLink",
-            cancellationToken).ConfigureAwait(false);
+        return await SendAsync(
+            message, ConsoleShareJsonContext.Default.ApiResponseEnvelopeHonuaEmbedToken, "CreateEmbedToken", cancellationToken).ConfigureAwait(false);
     }
 
-    /// <inheritdoc />
-    public async Task RevokePublicLinkAsync(string shareId, CancellationToken cancellationToken = default)
-    {
-        EnsureId(shareId, nameof(shareId));
-
-        using var message = new HttpRequestMessage(HttpMethod.Delete, SharePath(shareId, "public-link"));
-        await SendForNoContentAsync(message, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task<HonuaEmbedToken> CreateEmbedTokenAsync(string shareId, HonuaEmbedTokenRequest request, CancellationToken cancellationToken = default)
-    {
-        EnsureId(shareId, nameof(shareId));
-        ArgumentNullException.ThrowIfNull(request);
-
-        using var message = new HttpRequestMessage(HttpMethod.Put, SharePath(shareId, "embed-token"))
-        {
-            Content = JsonContent(request, ConsoleShareJsonContext.Default.HonuaEmbedTokenRequest)
-        };
-        return await SendForJsonAsync(
-            message,
-            ConsoleShareJsonContext.Default.HonuaEmbedToken,
-            "CreateEmbedToken",
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task RevokeEmbedTokenAsync(string shareId, CancellationToken cancellationToken = default)
-    {
-        EnsureId(shareId, nameof(shareId));
-
-        using var message = new HttpRequestMessage(HttpMethod.Delete, SharePath(shareId, "embed-token"));
-        await SendForNoContentAsync(message, cancellationToken).ConfigureAwait(false);
-    }
-
-    private Task<T> SendForJsonAsync<T>(
+    private Task<T> SendAsync<T>(
         HttpRequestMessage message,
-        JsonTypeInfo<T> typeInfo,
+        JsonTypeInfo<ApiResponseEnvelope<T>> typeInfo,
         string operation,
         CancellationToken cancellationToken)
         where T : class
-        => new Internal.ConsoleShareHttpTransport(_http, "Console Share API request failed.").SendForJsonAsync(
-            new Internal.ConsoleShareJsonRequest<T>
-            {
-                Message = message,
-                TypeInfo = typeInfo,
-                Operation = operation,
-            },
+        => _transport.SendForEnvelopeAsync(
+            new ConsoleShareJsonRequest<ApiResponseEnvelope<T>> { Message = message, TypeInfo = typeInfo, Operation = operation },
             cancellationToken);
 
-    private Task SendForNoContentAsync(HttpRequestMessage message, CancellationToken cancellationToken)
-        => new Internal.ConsoleShareHttpTransport(_http, "Console Share API request failed.")
-            .SendForNoContentAsync(message, cancellationToken);
+    private static Uri SharePath(string itemId, string suffix = "")
+        => new($"{ContentPath}/{HonuaPathSegment.Escape(itemId, nameof(itemId))}/share{suffix}", UriKind.Relative);
 
-    private static StringContent JsonContent<T>(T value, JsonTypeInfo<T> typeInfo)
-        => Internal.ConsoleShareHttpTransport.JsonContent(value, typeInfo);
-
-    private static Uri SharePath(string shareId, string? suffix = null)
+    private static void RequireKnown<TEnum>(TEnum value, string parameterName)
+        where TEnum : struct, Enum
     {
-        var path = $"{BasePath}/{HonuaPathSegment.Escape(shareId, nameof(shareId))}";
-        if (suffix is not null)
+        if (!Enum.IsDefined(value) || EqualityComparer<TEnum>.Default.Equals(value, default))
         {
-            path = $"{path}/{suffix}";
+            throw new ArgumentException($"Name a known {typeof(TEnum).Name} value.", parameterName);
         }
-
-        return new Uri(path, UriKind.RelativeOrAbsolute);
     }
-
-    private static void EnsureId(string value, string parameterName)
-        => _ = HonuaPathSegment.Escape(value, parameterName);
 }

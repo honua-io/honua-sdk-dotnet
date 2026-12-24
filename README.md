@@ -49,7 +49,7 @@ registered with `AddHonuaOgcTiles` or `UseOgcTiles = true`); for the pinned 2026
 | **Honua.Sdk.Admin** | Admin REST client -- services, layers, connections, styles, metadata, RBAC/users, alerts, observability, feature-event replay, streaming operations |
 | **Honua.Sdk.Processes** | Browser-safe OGC API Processes REST client -- process discovery, async jobs, polling, dismissal, results, shared job models |
 | **Honua.Sdk.Spec** | Spec workspace REST/SSE client -- validate, plan, apply stream, cancel, cached artifact retrieval |
-| **Honua.Sdk.ConsoleShare** | Console Share clients -- read share detail, update access, validate dependency closure, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, and publish open-data (DCAT / STAC) |
+| **Honua.Sdk.ConsoleShare** | Console Share clients -- read share detail, update access, check dependencies, manage public links, issue embed tokens, drive scheduled exports and traffic, and publish open-data (DCAT / STAC) |
 | **Honua.Sdk.Coverages** | OGC API Coverages and WCS 2.0.1 raster coverage clients -- landing page, conformance, collections, schema, streaming GeoTIFF/PNG coverage subsetting & scaling, WCS GetCapabilities/DescribeCoverage/GetCoverage, and `IHonuaRasterDataClient` |
 | **Honua.Sdk.Arrow** | Opt-in Apache Arrow columnar streaming extensions over OGC API Features (`f=arrow`) and GeoServices FeatureServer (`f=arrow`) returning `IAsyncEnumerable<RecordBatch>` |
 | **Honua.Sdk.Cog** | Cloud-Optimized GeoTIFF (COG) managed tile client (`IHonuaCogClient`), bounded HTTP Range session (`HonuaCogSession`), support-matrix evaluator, promotion/budget exceptions, and `IHonuaRasterDataClient` |
