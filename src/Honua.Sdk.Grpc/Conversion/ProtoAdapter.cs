@@ -247,7 +247,7 @@ internal static partial class ProtoAdapter
                 attr.DatetimeValue = new DateTimeOffset(AsUtcWhenUnspecified(dateTime)).ToUnixTimeMilliseconds();
                 break;
             case DateTimeOffset dateTimeOffset:
-                attr.DatetimeValue = dateTimeOffset.ToUnixTimeMilliseconds();
+                attr.TimestampOffsetValue = new Models.TimestampOffsetValue(dateTimeOffset).ToRfc3339String();
                 break;
             case DateOnly dateOnly:
                 attr.DateValue = dateOnly.ToString("yyyy'-'MM'-'dd", CultureInfo.InvariantCulture);
@@ -400,12 +400,12 @@ internal static partial class ProtoAdapter
             Proto.AttributeValue.ValueOneofCase.DoubleValue => attr.DoubleValue,
             Proto.AttributeValue.ValueOneofCase.FloatValue => (double)attr.FloatValue,
             Proto.AttributeValue.ValueOneofCase.BoolValue => attr.BoolValue,
-            Proto.AttributeValue.ValueOneofCase.DatetimeValue => DateTimeOffset.FromUnixTimeMilliseconds(attr.DatetimeValue).UtcDateTime,
+            Proto.AttributeValue.ValueOneofCase.DatetimeValue => ReadInstant(attr.DatetimeValue),
             Proto.AttributeValue.ValueOneofCase.BytesValue => attr.BytesValue.ToByteArray(),
-            Proto.AttributeValue.ValueOneofCase.DateValue => DateOnly.ParseExact(attr.DateValue, "yyyy'-'MM'-'dd", CultureInfo.InvariantCulture),
-            Proto.AttributeValue.ValueOneofCase.TimeValue => TimeOnly.Parse(attr.TimeValue, CultureInfo.InvariantCulture),
-            Proto.AttributeValue.ValueOneofCase.TimestampOffsetValue => DateTimeOffset.Parse(attr.TimestampOffsetValue, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-            Proto.AttributeValue.ValueOneofCase.DecimalValue => decimal.Parse(attr.DecimalValue, NumberStyles.Number, CultureInfo.InvariantCulture),
+            Proto.AttributeValue.ValueOneofCase.DateValue => ReadDate(attr.DateValue),
+            Proto.AttributeValue.ValueOneofCase.TimeValue => ReadTime(attr.TimeValue),
+            Proto.AttributeValue.ValueOneofCase.TimestampOffsetValue => ReadTimestampOffset(attr.TimestampOffsetValue),
+            Proto.AttributeValue.ValueOneofCase.DecimalValue => ReadDecimal(attr.DecimalValue),
             Proto.AttributeValue.ValueOneofCase.JsonValue => ReadJsonValue(attr.JsonValue),
             Proto.AttributeValue.ValueOneofCase.NullValue => null,
             Proto.AttributeValue.ValueOneofCase.None => null,

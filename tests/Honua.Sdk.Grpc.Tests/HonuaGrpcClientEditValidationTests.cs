@@ -75,4 +75,19 @@ public sealed class HonuaGrpcClientEditValidationTests
             : client.ApplyIdempotentEditsAsync(request, replayKey));
         mockClient.VerifyNoOtherCalls();
     }
+
+    [Fact]
+    public async Task ApplyEditsAsync_EditSession_IsRefusedBeforeRpc()
+    {
+        var mockClient = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        var request = new FeatureEditRequest
+        {
+            Source = new FeatureSource { ServiceId = "parks", LayerId = 2 },
+            Session = new FeatureEditSession { SessionId = "s", VersionName = "sprint" },
+            DeleteObjectIds = [42],
+        };
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => new HonuaGrpcClient(mockClient.Object).ApplyEditsAsync(request));
+        mockClient.VerifyNoOtherCalls();
+    }
 }

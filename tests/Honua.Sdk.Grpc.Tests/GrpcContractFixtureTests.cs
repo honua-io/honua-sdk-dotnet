@@ -93,7 +93,7 @@ public class GrpcContractFixtureTests
     [Fact]
     public void ApplyEditsRequestFixture_MatchesPublicProtoConverter()
     {
-        var openedAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000L);
+        var openedAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000L).UtcDateTime;
         var sdkRequest = new ApplyEditsRequest
         {
             ServiceId = "parks",

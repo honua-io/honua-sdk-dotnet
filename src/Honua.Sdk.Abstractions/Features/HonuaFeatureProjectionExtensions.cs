@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Buffers;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -177,10 +178,25 @@ public static class HonuaFeatureProjectionExtensions
         }
 
         var propertyName = FindTargetPropertyName(jsonTypeInfo, "id");
-        if (propertyName is not null)
+        if (propertyName is null)
         {
-            writer.WriteString(propertyName, feature.Id);
+            return;
         }
+
+        if (IsNumeric(jsonTypeInfo, propertyName) &&
+            long.TryParse(feature.Id, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var numericId))
+        {
+            writer.WriteNumber(propertyName, numericId);
+            return;
+        }
+
+        writer.WriteString(propertyName, feature.Id);
+    }
+
+    private static bool IsNumeric(JsonTypeInfo jsonTypeInfo, string propertyName)
+    {
+        var type = jsonTypeInfo.Properties.First(property => property.Name == propertyName).PropertyType;
+        return Type.GetTypeCode(Nullable.GetUnderlyingType(type) ?? type) is >= TypeCode.SByte and <= TypeCode.Decimal && !type.IsEnum;
     }
 
     private static void WriteSyntheticGeometry<T>(

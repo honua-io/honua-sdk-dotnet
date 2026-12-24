@@ -42,7 +42,7 @@ public static class ReplicaPageExtensions
             return new(page, page.Upserts.Count + page.DeletedObjectIds.Count, PageToken.Following(page.NextPageToken))
             {
                 MayBeEmpty = true,
-                CreateIncompleteFailure = HonuaGrpcFailures.IncompletePages,
+                CreateIncompleteFailure = HonuaGrpcFailures.IncompleteResponse,
             };
         }
     }
