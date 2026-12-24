@@ -181,6 +181,11 @@ public sealed partial class OfflineSyncEngine
         var named = run.WithServerIds(FeatureIdentity.NameByObjectId(operation, run.ObjectIdFields.GetValueOrDefault(operation.Source)));
         var upload = await CheckServerAsync(named, cancellationToken).ConfigureAwait(false)
             ?? await UploadOperationAsync(named, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
+        if (upload.FeatureIsGone && await FollowsFailedAddAsync(named, cancellationToken).ConfigureAwait(false))
+        {
+            upload = UploadEvaluation.Fatal("The add of this feature failed, so the server does not have it. Retry the add first, then this edit.");
+        }
+
         return await ApplyUploadOutcomeAsync(named, upload, cancellationToken).ConfigureAwait(false);
     }
 
@@ -357,7 +362,7 @@ public sealed partial class OfflineSyncEngine
 
         if (response.UpdateResults.Any(result => IsNotFound(result.Error)))
         {
-            return UploadEvaluation.RequiresReview($"The server no longer has this feature: {reason}", error) with { WasRefused = true };
+            return UploadEvaluation.RequiresReview($"The server no longer has this feature: {reason}", error) with { WasRefused = true, FeatureIsGone = true };
         }
 
         if (IsRetryable(error))

@@ -329,7 +329,8 @@ A later edit of the same feature does not wait for a failed one. When you retry 
 earlier edit after the later one was uploaded, its `BaseFeatures` make the engine
 report a conflict instead of bringing back the old value. With `ClientWins`, or without
 `BaseFeatures`, the earlier edit replaces the later value. When an add fails, later
-edits of the new feature fail too: retry the add first, then those edits.
+edits of the new feature fail too, under every `ConflictStrategy`: retry the add first,
+then those edits.
 
 ### Edit receipts
 

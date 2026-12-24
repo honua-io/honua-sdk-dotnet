@@ -13,7 +13,7 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
     private readonly HashSet<string> _receivedIds = new(StringComparer.Ordinal);
     private readonly HashSet<FeatureIdentity> _receivedFeatures = [];
     private readonly HashSet<FeatureIdentity> _protectedFeatures = [];
-    private readonly List<OfflineChangeJournalEntry> _unidentifiedEdits = [];
+    private readonly Dictionary<string, OfflineChangeJournalEntry> _unidentifiedEdits = new(StringComparer.Ordinal);
     private FeatureQueryResult? _lastPage;
     private long _distinctRows;
 
@@ -51,7 +51,7 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
         {
             if (!TryProtect(edit))
             {
-                _unidentifiedEdits.Add(edit);
+                _unidentifiedEdits[edit.OperationId] = edit;
             }
         }
     }
@@ -69,8 +69,8 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
     // An edit that was read before the first page can be identified now, because the page names the object ID field.
     public IReadOnlyList<OfflineFeatureKey> SelectDeletedOnServer(IReadOnlyList<OfflineFeatureKey> notRefreshed)
     {
-        _unidentifiedEdits.RemoveAll(TryProtect);
-        return _unidentifiedEdits.Count > 0 ? [] : notRefreshed.Where(IsDeletedOnServer).ToArray();
+        var unidentified = _unidentifiedEdits.Values.Where(edit => !TryProtect(edit)).ToArray();
+        return unidentified.Length > 0 ? [] : notRefreshed.Where(IsDeletedOnServer).ToArray();
     }
 
     private bool IsDeletedOnServer(OfflineFeatureKey stored)

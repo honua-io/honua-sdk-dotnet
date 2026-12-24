@@ -200,6 +200,8 @@ public sealed partial class OfflineSyncEngine
 
         public bool MayBeApplied { get; init; }
 
+        public bool FeatureIsGone { get; init; }
+
         public bool LacksPermission { get; init; }
 
         // What the journal holds after this send; null when the edit was not sent.

@@ -259,8 +259,7 @@ internal sealed class HistoryRun
             {
                 EditState.Uploaded => _edits.Applied.Contains(edit.Name),
                 EditState.Failed => _edits.Rejected.Contains(edit.Name) || _changedByOthers.Contains(edit.FeatureId) || AddFailed(edit),
-                EditState.Dropped => _history.Strategy == OfflineConflictStrategy.ServerWins
-                    || _changedByOthers.Contains(edit.FeatureId) || AddFailed(edit)
+                EditState.Dropped => _changedByOthers.Contains(edit.FeatureId)
                     || _history.Steps.Any(step => step.Kind == HistoryStepKind.ResolveConflicts),
                 _ => false,
             };

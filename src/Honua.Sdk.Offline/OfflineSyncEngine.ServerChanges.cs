@@ -135,7 +135,16 @@ public sealed partial class OfflineSyncEngine
 
         return isOnServer || edit.OperationKind == OfflineEditOperationKind.Delete
             ? null
-            : UploadEvaluation.Conflict("The feature was deleted on the server since this edit was made.", null);
+            : UploadEvaluation.Conflict("The feature was deleted on the server since this edit was made.", null) with { FeatureIsGone = true };
+    }
+
+    // The server never had the feature of a failed add, so an edit of it must wait for that add and not end as a conflict.
+    private async Task<bool> FollowsFailedAddAsync(OfflineChangeJournalEntry edit, CancellationToken cancellationToken)
+    {
+        var identities = FeatureIdentity.Of(edit);
+        var failed = await _changeJournal.GetFailedAsync(edit.PackageId, cancellationToken).ConfigureAwait(false);
+        return failed.Any(failure =>
+            failure.Edit.OperationKind == OfflineEditOperationKind.Add && FeatureIdentity.Of(failure.Edit).Overlaps(identities));
     }
 
     // A delete discards every value, so any value that no known version has is a conflict.

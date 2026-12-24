@@ -175,6 +175,38 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Theory]
+    [InlineData(OfflineConflictStrategy.ManualReview, true)]
+    [InlineData(OfflineConflictStrategy.ServerWins, true)]
+    [InlineData(OfflineConflictStrategy.ClientWins, true)]
+    [InlineData(OfflineConflictStrategy.ServerWins, false)]
+    public async Task PushAsync_UpdateOfAFeatureWhoseAddFailed_IsKeptWithTheAdd(OfflineConflictStrategy strategy, bool hasBase)
+    {
+        var add = CreateOperation(OfflineEditOperationKind.Add) with
+        {
+            OperationId = "op-add",
+            Feature = new FeatureEditFeature { ObjectId = -1, Attributes = Row(BaseRow).Attributes },
+        };
+        var update = CreateEditOfBase(OfflineEditOperationKind.Update, """{"status":"closed"}""") with
+        {
+            OperationId = "op-update",
+            BaseFeatures = hasBase ? [Row(BaseRow) with { Id = "-1" }] : [],
+        };
+        update = update with { Feature = update.Feature! with { ObjectId = -1 } };
+        var journal = new ClaimingChangeJournal([add, update]);
+        var server = new AnsweringClient(request => request.Adds.Count > 0
+            ? new FeatureEditResponse { AddResults = [new() { Error = new FeatureEditError { Code = 400, Message = "Invalid status" } }] }
+            : new FeatureEditResponse { UpdateResults = [new() { Error = new FeatureEditError { Code = 1002, Message = "Feature not found" } }] });
+        var query = new FakeQueryClient();
+        query.Pages.Enqueue(new FeatureQueryResult());
+
+        await CreateEngine(query, server, new FakeOfflineStore(), journal, options: new() { ConflictStrategy = strategy }).PushAsync(PackageId);
+
+        Assert.Equal(
+            (ClaimingChangeJournal.Status.Failed, ClaimingChangeJournal.Status.Failed),
+            (journal.StatusOf("op-add"), journal.StatusOf("op-update")));
+    }
+
+    [Theory]
     [InlineData(404, OfflineConflictStrategy.ManualReview)]
     [InlineData(1002, OfflineConflictStrategy.ManualReview)]
     [InlineData(1002, OfflineConflictStrategy.ServerWins)]
