@@ -99,7 +99,7 @@ public sealed partial class HonuaFeatureServerClient
             var page = await QueryAsync(serviceId, layerId, pageQuery, token).ConfigureAwait(false);
             RecordObjectIdsOrThrow(ReadPageObjectIds(page, pageQuery), pageQuery, returnedObjectIds);
             var rowCount = GetReturnedPageCount(page, pageQuery);
-            return new(page, rowCount, page.ExceededTransferLimit
+            return new(page, rowCount, page.ExceededTransferLimit && rowCount < 1000
                 ? () => pageQuery with { ResultOffset = checked((pageQuery.ResultOffset ?? 0) + rowCount) }
                 : null);
         }
