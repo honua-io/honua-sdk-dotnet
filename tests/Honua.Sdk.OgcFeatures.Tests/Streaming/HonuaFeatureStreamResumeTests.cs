@@ -1,0 +1,121 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net.WebSockets;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.OgcFeatures.Streaming;
+using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
+using static Honua.Sdk.OgcFeatures.Tests.Streaming.FeatureStreamTestSupport;
+
+namespace Honua.Sdk.OgcFeatures.Tests.Streaming;
+
+public sealed class HonuaFeatureStreamResumeTests
+{
+    private const string SubscribedAt50 = """{"type":"status","status":"subscribed","timestamp":"2026-05-01T12:00:00Z","subscriptionId":"sub-1","cursor":50}""";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StoredSequence_StartsANewSubscriptionAfterItsEvent(bool byToken)
+    {
+        await using var client = CreateClient(() => SocketThatSends(self => self.EnqueueText(Change(cursor: 41, sequence: 1))));
+        var stored = Assert.Single(await TakeAsync(client, 1));
+        var restartedSocket = SocketThatSends(self => self.EnqueueText(Change(cursor: 42, sequence: 1)));
+        await using var restarted = CreateClient(() => restartedSocket);
+        var request = byToken
+            ? Subscription with { StartAfterSequenceToken = stored.SequenceToken }
+            : Subscription with { StartAfterSequenceNumber = stored.SequenceNumber };
+
+        await foreach (var _ in restarted.SubscribeAsync(request))
+        {
+            break;
+        }
+
+        Assert.Contains("\"cursor\":\"features:41\"", Assert.Single(restartedSocket.SentMessages, IsSubscribe), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HeartbeatToken_NamesAChangeThatWasDelivered()
+    {
+        await using var client = CreateClient(() => ConnectedSocket((message, self) =>
+        {
+            if (IsPing(message))
+            {
+                self.EnqueueText("""{"type":"heartbeat","timestamp":"2026-05-01T12:00:05Z"}""");
+            }
+            else if (IsSubscribe(message))
+            {
+                self.EnqueueText(Change(cursor: 41, sequence: 1));
+                self.EnqueueText(Change(cursor: 42, sequence: 1).Replace("sub-1", "default", StringComparison.Ordinal));
+            }
+        }));
+        var connection = await client.ConnectAsync(new FeatureStreamConnectRequest());
+        await using var events = client.SubscribeAsync(Subscription).GetAsyncEnumerator();
+        Assert.True(await events.MoveNextAsync());
+
+        var heartbeat = await client.HeartbeatAsync(new FeatureStreamHeartbeatRequest { ConnectionId = connection.ConnectionId });
+
+        Assert.Equal(("features:41", 41L), (heartbeat.ResumeToken, heartbeat.LastSequenceNumber));
+    }
+
+    [Fact]
+    public async Task ConnectionLostDuringTheSnapshot_AsksForTheSnapshotAgain()
+    {
+        var resumed = SocketThatSends(self =>
+        {
+            self.EnqueueText(SnapshotRow(1));
+            self.EnqueueText(SnapshotRow(2));
+            self.EnqueueText(SubscribedAt50);
+        });
+        var sockets = new Queue<FakeFeatureStreamWebSocket>(
+        [
+            SocketThatSends(self =>
+            {
+                self.EnqueueText("""{"type":"reset","reason":"retention","head":"features:50"}""");
+                self.EnqueueText(SnapshotRow(1));
+                self.EnqueueError(new WebSocketException("dropped"));
+            }),
+            resumed,
+        ]);
+        await using var client = CreateClient(sockets.Dequeue);
+
+        var received = new List<FeatureStreamEvent>();
+        await foreach (var item in client.SubscribeAsync(Subscription with { StartAfterSequenceNumber = 7 }))
+        {
+            received.Add(item);
+            if (item.Kind == FeatureStreamEventKind.Subscribed)
+            {
+                break;
+            }
+        }
+
+        Assert.Contains("\"cursor\":\"features:7\"", Assert.Single(resumed.SentMessages, IsSubscribe), StringComparison.Ordinal);
+        Assert.Equal([1L, 1L, 2L], received.Where(item => item.Kind == FeatureStreamEventKind.Insert).Select(item => item.ObjectId));
+        Assert.All(received[..^1], item => Assert.Null(item.ResumeToken));
+        Assert.Equal("features:50", received[^1].ResumeToken);
+    }
+
+    private static FakeFeatureStreamWebSocket SocketThatSends(Action<FakeFeatureStreamWebSocket> onSubscribe)
+        => ConnectedSocket((message, self) =>
+        {
+            if (IsSubscribe(message))
+            {
+                onSubscribe(self);
+            }
+        });
+
+    private static string Change(int cursor, int sequence)
+        => $$$"""{"type":"feature-change","eventId":"ev-{{{cursor}}}","cursor":{{{cursor}}},"resumeCursor":"features:{{{cursor}}}","sequence":{{{sequence}}},"timestamp":"2026-05-01T12:00:00Z","serviceId":"parcels","layerId":0,"featureId":"{{{cursor}}}","objectId":{{{cursor}}},"operation":"insert","subscriptionId":"sub-1"}""";
+
+    private static string SnapshotRow(int objectId)
+        => $$$"""{"type":"snapshot-feature","subscriptionId":"sub-1","sequence":{{{objectId}}},"cursor":50,"serviceId":"parcels","layerId":0,"featureId":"{{{objectId}}}","objectId":{{{objectId}}}}""";
+
+    private sealed class RunningReader
+    {
+        public RunningReader(HonuaFeatureStreamClient client, int count) => Completion = Task.Run(() => CollectAsync(client, Received, count));
+
+        public List<FeatureStreamEvent> Received { get; } = [];
+
+        public Task Completion { get; }
+    }
+}

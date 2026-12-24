@@ -8,6 +8,7 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Streaming;
 using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 using Honua.Sdk.OgcFeatures.Streaming.Extensions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -133,14 +134,13 @@ public sealed class HonuaFeatureStreamClientTests
         }, count: 2);
 
         Assert.Equal(2, connectUris.Count);
-        Assert.DoesNotContain("cursor=", connectUris[0].Query, StringComparison.Ordinal);
-        Assert.Contains("cursor=features%3A41", connectUris[1].Query, StringComparison.Ordinal);
+        Assert.All(connectUris, uri => Assert.DoesNotContain("cursor=", uri.Query, StringComparison.Ordinal));
 
         Assert.Equal(2, subscribePayloads.Count);
         using var secondSub = JsonDocument.Parse(subscribePayloads[1]);
         Assert.Equal("features:41", secondSub.RootElement.GetProperty("cursor").GetString());
-        Assert.Equal("ev-41", events[0].SequenceToken);
-        Assert.Equal("ev-42", events[1].SequenceToken);
+        Assert.Equal("ev-41", events[0].EventId);
+        Assert.Equal("ev-42", events[1].EventId);
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public sealed class HonuaFeatureStreamClientTests
 
         Assert.Equal("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", reconnected.ConnectionId);
         Assert.Equal("features:99", reconnected.ResumeToken);
-        Assert.Contains("cursor=features%3A99", reconnectUri?.Query, StringComparison.Ordinal);
+        Assert.DoesNotContain("cursor=", reconnectUri!.Query, StringComparison.Ordinal);
     }
 
     [Fact]
