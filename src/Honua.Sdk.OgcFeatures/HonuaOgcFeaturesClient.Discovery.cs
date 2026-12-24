@@ -30,9 +30,28 @@ public sealed partial class HonuaOgcFeaturesClient
     /// <summary>Lists all collections published by the OGC API Features service.</summary>
     public async Task<IReadOnlyList<OgcCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath}/collections?f=json", cancellationToken).ConfigureAwait(false);
-        var response = HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcCollectionsResponse, "collections");
-        return response.Collections?.AsReadOnly() ?? (IReadOnlyList<OgcCollection>)[];
+        var collections = new List<OgcCollection>();
+        var pages = LinkPager.ReadPagesAsync<List<OgcCollection>, Uri>(
+            CreateRequestUri($"{BasePath}/collections?f=json"), ReadCollectionsPageAsync, maxPages: null, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            collections.AddRange(page);
+        }
+
+        return collections.AsReadOnly();
+    }
+
+    private async Task<LinkedPage<List<OgcCollection>, Uri>> ReadCollectionsPageAsync(Uri request, CancellationToken cancellationToken)
+    {
+        var (body, address, _) = await GetPageAsync(request, cancellationToken).ConfigureAwait(false);
+        var page = HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcCollectionsResponse, "collections");
+        var collections = page.Collections ?? throw HonuaResponseReader.Default.Invalid("The collections response lists no collections.", body);
+        var next = page.Links?.FirstOrDefault(static link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase))?.Href;
+        return new(collections, collections.Count, string.IsNullOrWhiteSpace(next) ? null : () => ResolveNextLink(address, next))
+        {
+            MayBeEmpty = true,
+            ServedBy = address,
+        };
     }
 
     /// <summary>Gets metadata for a single OGC API Features collection.</summary>

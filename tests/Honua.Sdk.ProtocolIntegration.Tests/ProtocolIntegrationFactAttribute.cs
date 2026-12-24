@@ -4,7 +4,6 @@ public enum ProtocolIntegrationRequiredFixture
 {
     None,
     Routing,
-    Realtime,
     Geocoding,
     Spec,
     Scene,
@@ -31,8 +30,6 @@ public sealed class ProtocolIntegrationFactAttribute : FactAttribute
         {
             ProtocolIntegrationRequiredFixture.Routing when !options.HasRoutingFixture =>
                 "Set HONUA_PROTOCOL_ROUTE_SERVICE_ID, HONUA_PROTOCOL_ROUTE_LAYER, HONUA_PROTOCOL_SERVICE_AREA_LAYER, and HONUA_PROTOCOL_CLOSEST_FACILITY_LAYER and all six routing fixture coordinate pairs to run routing protocol integration tests.",
-            ProtocolIntegrationRequiredFixture.Realtime =>
-                "Realtime server transport integration is pending the Honua Server realtime fixture.",
             ProtocolIntegrationRequiredFixture.Geocoding when !options.HasGeocodingFixture =>
                 "Set HONUA_PROTOCOL_GEOCODE_TEXT, HONUA_PROTOCOL_REVERSE_GEOCODE_LATITUDE, and HONUA_PROTOCOL_REVERSE_GEOCODE_LONGITUDE to run geocoding tests.",
             ProtocolIntegrationRequiredFixture.Spec when string.IsNullOrWhiteSpace(options.SpecId) =>

@@ -13,6 +13,8 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
 {
     internal static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(2);
 
+    internal const string ReplacedErrorCode = "connection-replaced";
+
     private readonly WebSocket _socket;
     private readonly HonuaFeatureStreamClientOptions _options;
     private readonly FeatureStreamSubscriptionRouter _router = new();
@@ -178,6 +180,14 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         }
     }
 
+    public ValueTask ReplaceAsync()
+    {
+        FailSession(new HonuaFeatureStreamException("Another caller opened a new feature stream connection.", ReplacedErrorCode));
+        return DisposeAsync();
+    }
+
+    public bool HasReader(string subscriptionId) => _router.Contains(subscriptionId);
+
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
@@ -321,7 +331,11 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         var events = FeatureStreamWireTranslator.TranslateIncomingFrame(json, ConnectionId);
         foreach (var item in events)
         {
-            RecordProgress(item);
+            if (_router.Delivers(item))
+            {
+                RecordProgress(item);
+            }
+
             ResolvePendingControlWaiters(item);
             await _router.RouteAsync(item, cancellationToken).ConfigureAwait(false);
         }

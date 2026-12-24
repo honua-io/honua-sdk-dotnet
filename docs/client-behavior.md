@@ -191,6 +191,8 @@ Inline GeoJSON and artifact layers take no other selection and no field list: a 
 also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameters
 are page sizes, as the protocols define them.
 
+`ListCollectionsAsync` of OGC API Features, OGC API Records and STAC reads every page of collections.
+
 OGC API Features, WFS and GeoServices REST paging either returns every row or
 throws. It throws `HonuaHttpException` with `FailureKind` `InvalidResponse` when a page repeats an earlier page
 request, or is empty while the server reports more rows. GeoServices

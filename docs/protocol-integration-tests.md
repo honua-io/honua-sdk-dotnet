@@ -86,7 +86,7 @@ Write tests always run with the others. They add their own features, delete them
 The `Contract Conformance (pinned)` job in `.github/workflows/conformance.yml`
 runs on every pull request, whatever it changes. It starts one server through
 `.github/actions/start-honua-server`, runs the live conformance reads and every
-test in this suite against it, and fails when a test fails or fewer than 53
+test in this suite against it, and fails when a test fails or fewer than 56
 protocol tests are executed. The action reads the WFS type name from the
 server's capabilities document.
 
@@ -113,7 +113,7 @@ reason.
 | Scenes | List, metadata get, resolve 3D Tiles-capable scene |
 | Routing/NAServer | Metadata, directions, optional service area, optional closest facility |
 | GeoServices Portal facade | Opt-in live proof against `tests/seed/portal-compat.yaml`: `info`, `portals/self`, `generateToken` (Unix ms), paged `search` across `public`/`org`/`private` tiers, item lookup, and authenticated FeatureServer query |
-| Realtime | Placeholder skipped until server realtime fixture exists |
+| Feature stream | A subscription across dropped connections receives each change of its layer once; a stored sequence number or token resumes after its event |
 | Source facade | Equivalent bounded query across gRPC, FeatureServer, WFS, and OGC |
 
 Complete reads of a 50,250-feature layer, writes over every protocol to a layer that each test
@@ -137,11 +137,9 @@ The eventual server seed should expose:
 - a scene fixture with 3D Tiles endpoint metadata;
 - a spec fixture that validates, plans, applies, streams progress, and supports
   cancellation;
-- routing fixture metadata if NAServer coverage is expected locally;
-- realtime stream fixture after server transport lands.
+- routing fixture metadata if NAServer coverage is expected locally.
 
-The realtime and portal checks are skipped until the pinned server's seed
-provides those fixtures.
+The portal checks are skipped until the pinned server's seed provides their fixture.
 
 ## Contract Conformance Gate
 

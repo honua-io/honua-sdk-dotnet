@@ -178,10 +178,6 @@ public sealed class SpecSceneRoutingProtocolIntegrationTests(ProtocolIntegration
         RoutingQualificationAssertions.RequireClosestFacility(closest);
     }
 
-    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Realtime)]
-    public Task RealtimeTransport_SubscribeHeartbeatReconnectAndCursorResume_AreReachable()
-        => Task.CompletedTask;
-
     private const string AuthoringSpecText = """
         grammar "v1.0"
         source hospitals { type = "layer", ref = "catalog:layer:1" }
