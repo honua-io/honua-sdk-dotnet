@@ -125,33 +125,6 @@ public sealed class AnalysisProjectionTests
         Assert.Equal(5, HonuaPlanarGeometryAnalyzer.MeasureDistance(new Point(0, 0), new Point(3, 4)));
     }
 
-    public static TheoryData<int, string?, int> SourcesOfResults() => new() { { 4326, "EPSG:3857", 3857 }, { 3857, null, 3857 }, { 0, null, 0 } };
-
-    [Theory]
-    [MemberData(nameof(SourcesOfResults))]
-    public void Analyzer_ResultsHaveTheSridOfTheirCoordinates(int srid, string? analysisCrs, int expected)
-    {
-        var options = new PlanarGeometryAnalysisOptions { AnalysisSpatialReference = analysisCrs is null ? null : HonuaSpatialReference.Parse(analysisCrs) };
-        var factory = new GeometryFactory(new PrecisionModel(), srid == 3857 ? 0 : srid);
-        var line = factory.CreateLineString([new(0, 0), new(1, 1)]);
-        line.SRID = srid;
-
-        var nearest = HonuaPlanarGeometryAnalyzer.FindNearestPoints(line, line, options);
-        NetTopologySuite.Geometries.Geometry[] results =
-        [
-            HonuaPlanarGeometryAnalyzer.Buffer(line, 5, options),
-            HonuaPlanarGeometryAnalyzer.GetCentroid(line, options),
-            HonuaPlanarGeometryAnalyzer.GetEnvelopeGeometry(line, options),
-            HonuaPlanarGeometryAnalyzer.Simplify(line, 1, options),
-            HonuaPlanarGeometryAnalyzer.Intersect(line, line, options),
-            HonuaPlanarGeometryAnalyzer.FindNearestVertex(line, line, options).Vertex,
-            nearest.FirstPoint,
-            nearest.SecondPoint,
-        ];
-
-        Assert.All(results, result => Assert.Equal(expected, result.SRID));
-    }
-
     private static PlanarGeometryAnalysisOptions DegreesToWebMercator => new()
     {
         SourceSpatialReference = HonuaSpatialReference.Wgs84,

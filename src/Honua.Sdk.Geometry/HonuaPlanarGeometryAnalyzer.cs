@@ -253,14 +253,8 @@ public static class HonuaPlanarGeometryAnalyzer
             AnalysisProjection.EnsurePlanarMeasurementAllowed(prepared, options);
         }
 
-        return WithFactoryOfItsCrs(prepared);
+        return prepared;
     }
-
-    // A geometry that is computed from another one takes the SRID of its factory.
-    private static NtsGeometry WithFactoryOfItsCrs(NtsGeometry geometry)
-        => geometry.SRID == geometry.Factory.SRID
-            ? geometry
-            : geometry.Factory.WithSRID(geometry.SRID).CreateGeometry(geometry);
 
     private static (NtsGeometry First, NtsGeometry Second) PrepareBinary(
         NtsGeometry first,

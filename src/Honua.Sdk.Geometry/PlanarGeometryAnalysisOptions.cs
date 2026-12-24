@@ -8,9 +8,7 @@ namespace Honua.Sdk.Geometry;
 /// </summary>
 public sealed record PlanarGeometryAnalysisOptions
 {
-    /// <summary>
-    /// Gets the source spatial reference of geometries that have no SRID; the SRID of a geometry always applies.
-    /// </summary>
+    /// <summary>Gets the source spatial reference of geometries that have no SRID; the SRID of a geometry always applies.</summary>
     public HonuaSpatialReference? SourceSpatialReference { get; init; }
 
     /// <summary>

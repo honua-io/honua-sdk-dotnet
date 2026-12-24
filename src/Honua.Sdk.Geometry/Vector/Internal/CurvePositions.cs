@@ -77,17 +77,18 @@ internal static class CurvePositions
         {
             var fraction = (double)index / count;
             var angle = startAngle + (sweep * fraction);
-            line.Add(Between(start, end, fraction, center.X + (radius * Math.Cos(angle)), center.Y + (radius * Math.Sin(angle))));
+            var planar = new Coordinate(center.X + (radius * Math.Cos(angle)), center.Y + (radius * Math.Sin(angle)));
+            line.Add(WithOrdinatesBetween(start, end, fraction, planar));
         }
 
         line.Add(end);
     }
 
-    private static Coordinate Between(Coordinate start, Coordinate end, double fraction, double x, double y)
+    private static Coordinate WithOrdinatesBetween(Coordinate start, Coordinate end, double fraction, Coordinate planar)
     {
         var position = start.Copy();
-        position.X = x;
-        position.Y = y;
+        position.X = planar.X;
+        position.Y = planar.Y;
         if (!double.IsNaN(start.Z))
         {
             position.Z = double.Lerp(start.Z, end.Z, fraction);
