@@ -10,6 +10,23 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
+    private const string UndeclaredCapabilityReason = "The server does not declare what callers may change on this layer.";
+
+    private static readonly string[] VerifiedReadCapabilities =
+        [FeatureCapabilities.Query, FeatureCapabilities.QueryExtent, FeatureCapabilities.QueryObjectIds, FeatureCapabilities.Stream];
+
+    private static FeatureEditCapabilities UndeclaredEditCapabilities => new()
+    {
+        NativeSurface = GrpcEditCapabilities.NativeSurface,
+        UnsupportedReason = UndeclaredCapabilityReason,
+    };
+
+    private static FeatureAttachmentCapabilities UndeclaredAttachmentCapabilities => new()
+    {
+        NativeSurface = GrpcAttachmentCapabilities.NativeSurface,
+        UnsupportedReason = UndeclaredCapabilityReason,
+    };
+
     /// <inheritdoc />
     public Task<Models.DescribeServiceResponse> DescribeServiceAsync(
         Models.DescribeServiceRequest request,
@@ -68,7 +85,7 @@ public sealed partial class HonuaGrpcClient
             {
                 return descriptor with
                 {
-                    Capabilities = BuildDiscoveredCapabilities(layer.Capabilities),
+                    Capabilities = BuildDiscoveredCapabilities(layer),
                     Schema = BuildSourceSchema(layer),
                 };
             }
@@ -109,30 +126,30 @@ public sealed partial class HonuaGrpcClient
 
         return descriptor with
         {
-            Capabilities = BuildDiscoveredCapabilities(),
+            Capabilities = [.. VerifiedReadCapabilities],
             Schema = BuildSourceSchema(schemaResponse, extentResponse.Extent),
         };
     }
 
-    private static List<string> BuildDiscoveredCapabilities(Models.FeatureServiceCapabilities? capabilities)
+    private static List<string> BuildDiscoveredCapabilities(Models.LayerDescriptor layer)
     {
-        if (capabilities is null)
+        if (layer.Capabilities is not { } declared)
         {
-            return BuildDiscoveredCapabilities();
+            return [.. VerifiedReadCapabilities];
         }
 
-        var discovered = new HashSet<string>(BuildDiscoveredCapabilities(), StringComparer.Ordinal);
-        if (capabilities.QueryRelated)
+        var supported = new Dictionary<string, bool>(StringComparer.Ordinal)
         {
-            discovered.Add(FeatureCapabilities.QueryRelated);
-        }
-
-        if (capabilities.ListAttachments || capabilities.UploadAttachments || capabilities.DeleteAttachments)
-        {
-            discovered.Add(FeatureCapabilities.Attachments);
-        }
-
-        return FeatureCapabilities.All.Where(discovered.Contains).ToList();
+            [FeatureCapabilities.Query] = declared.Query,
+            [FeatureCapabilities.QueryExtent] = declared.Query,
+            [FeatureCapabilities.QueryObjectIds] = declared.Query,
+            [FeatureCapabilities.Stream] = declared.QueryStream,
+            [FeatureCapabilities.QueryRelated] = declared.QueryRelated || layer.Relationships.Count > 0,
+            [FeatureCapabilities.ApplyEdits] = declared.Create || declared.Update || declared.Delete,
+            [FeatureCapabilities.Attachments] =
+                declared.ListAttachments || declared.UploadAttachments || declared.DeleteAttachments,
+        };
+        return FeatureCapabilities.All.Where(supported.GetValueOrDefault).ToList();
     }
 
     private static SourceSchema BuildSourceSchema(Models.LayerDescriptor layer)
@@ -189,7 +206,7 @@ public sealed partial class HonuaGrpcClient
     {
         if (capabilities is null)
         {
-            return GrpcEditCapabilities;
+            return UndeclaredEditCapabilities;
         }
 
         return new FeatureEditCapabilities
@@ -206,7 +223,7 @@ public sealed partial class HonuaGrpcClient
     {
         if (capabilities is null)
         {
-            return GrpcAttachmentCapabilities;
+            return UndeclaredAttachmentCapabilities;
         }
 
         return new FeatureAttachmentCapabilities

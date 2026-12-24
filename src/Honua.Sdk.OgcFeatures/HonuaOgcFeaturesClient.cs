@@ -31,6 +31,12 @@ public sealed partial class HonuaOgcFeaturesClient :
         NativeSurface = "OGC API Features create/merge-patch/delete"
     };
 
+    private static readonly FeatureEditCapabilities UndeclaredEditCapabilities = new()
+    {
+        NativeSurface = "OGC API Features create/merge-patch/delete",
+        UnsupportedReason = "The service does not declare the OGC API Features create, replace and delete conformance class.",
+    };
+
     private static readonly FeatureAttachmentCapabilities OgcAttachmentCapabilities = new()
     {
         NativeSurface = "OGC API Features attachments",

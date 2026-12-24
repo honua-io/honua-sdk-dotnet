@@ -72,6 +72,12 @@ public sealed record ProtocolIntegrationOptions
 
     public string? FeatureServerEditGeometryJson { get; init; }
 
+    public string ReadOnlyServiceName { get; init; } = "read_only_service";
+
+    public int ReadOnlyLayerId { get; init; } = 2;
+
+    public string? ReadOnlyRowsJson { get; init; }
+
     public bool PortalEnabled { get; init; }
 
     public bool PortalRequired { get; init; }
@@ -153,6 +159,7 @@ public sealed record ProtocolIntegrationOptions
             FeatureServerEditAddAttributesJson = ReadString("HONUA_PROTOCOL_FEATURESERVER_EDIT_ADD_ATTRIBUTES_JSON"),
             FeatureServerEditUpdateAttributesJson = ReadString("HONUA_PROTOCOL_FEATURESERVER_EDIT_UPDATE_ATTRIBUTES_JSON"),
             FeatureServerEditGeometryJson = ReadString("HONUA_PROTOCOL_FEATURESERVER_EDIT_GEOMETRY_JSON"),
+            ReadOnlyRowsJson = ReadString("HONUA_PROTOCOL_READ_ONLY_ROWS_JSON"),
             PortalEnabled = ReadBoolean("HONUA_PROTOCOL_PORTAL_ENABLED"),
             PortalRequired = ReadBoolean("HONUA_PROTOCOL_PORTAL_REQUIRED"),
             PortalBaseUri = ReadUri("HONUA_PROTOCOL_PORTAL_URL"),

@@ -73,6 +73,29 @@ public sealed class DescribeFeatureTypeTests
     }
 
     [Fact]
+    public async Task GetDescriptorAsync_ServiceWithoutTransactions_DoesNotReportEdits()
+    {
+        const string queryOnlyCapabilities = """
+            <wfs:WFS_Capabilities version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:ows="http://www.opengis.net/ows/1.1">
+              <ows:OperationsMetadata><ows:Operation name="GetFeature"/></ows:OperationsMetadata>
+            </wfs:WFS_Capabilities>
+            """;
+        var client = TestHelpers.CreateClient(request => Task.FromResult(TestHelpers.CreateXmlResponse(
+            request.RequestUri!.Query.Contains("REQUEST=GetCapabilities", StringComparison.Ordinal) ? queryOnlyCapabilities : ValidSchema)));
+
+        var descriptor = await ((IHonuaFeatureDescriptorClient)client).GetDescriptorAsync(new SourceDescriptor
+        {
+            Id = "parcels",
+            Protocol = FeatureProtocolIds.Wfs,
+            Locator = new SourceLocator { TypeName = "parcels" },
+        });
+
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
+        Assert.False(descriptor.Schema!.EditCapabilities!.SupportsAdds);
+    }
+
+    [Fact]
     public async Task GetDescriptorAsync_SharedAbstraction_MapsCapabilitiesAndSchema()
     {
         var capabilities = """
@@ -80,6 +103,7 @@ public sealed class DescribeFeatureTypeTests
             <wfs:WFS_Capabilities version="2.0.0"
               xmlns:wfs="http://www.opengis.net/wfs/2.0"
               xmlns:ows="http://www.opengis.net/ows/1.1">
+              <ows:OperationsMetadata><ows:Operation name="Transaction"/></ows:OperationsMetadata>
               <wfs:FeatureTypeList>
                 <wfs:FeatureType>
                   <wfs:Name>parcels</wfs:Name>

@@ -54,7 +54,6 @@ public static class ReplicaPageExtensions
         {
             ServiceId = initial.ServiceId,
             LayerId = initial.LayerId,
-            Checkpoint = initial.Checkpoint,
             PageToken = nextPageToken,
             PageSize = initial.PageSize
         };
