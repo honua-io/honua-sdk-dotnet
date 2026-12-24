@@ -332,9 +332,12 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
     private static string? CountryFilter(IReadOnlyList<string>? codes)
     {
-        if (codes?.FirstOrDefault(code => code is not [var first, var second] || !char.IsAsciiLetter(first) || !char.IsAsciiLetter(second)) is { } invalid)
+        foreach (var code in codes ?? [])
         {
-            throw new ArgumentException($"'{invalid}' is not a two-letter ISO 3166-1 country code.", nameof(codes));
+            if (code is not [var first, var second] || !char.IsAsciiLetter(first) || !char.IsAsciiLetter(second))
+            {
+                throw new ArgumentException($"'{code}' is not a two-letter ISO 3166-1 country code.", nameof(codes));
+            }
         }
 
         return codes is { Count: > 0 } ? string.Join(',', codes) : null;

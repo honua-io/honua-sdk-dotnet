@@ -88,6 +88,6 @@ public sealed class GeocodingAnswerTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => client.ForwardGeocodeAsync("a", new ForwardGeocodeOptions { CountryCodes = [code] }));
         await Assert.ThrowsAsync<ArgumentException>(() => client.SuggestAsync("a", new SuggestOptions { CountryCodes = [code] }));
-        await Assert.ThrowsAsync<ArgumentException>(() => client.BatchGeocodeDetailedAsync(["a"], new BatchGeocodeOptions { CountryCodes = [code] }));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.BatchGeocodeDetailedAsync(["a"], new BatchGeocodeOptions { CountryCodes = [null!, code] }));
     }
 }
