@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace Honua.Sdk.Abstractions.Features;
@@ -50,6 +51,10 @@ public sealed record FeatureStreamBufferWriteResult
 /// <summary>
 /// Browser-safe bounded buffer for normalized feature stream events.
 /// </summary>
+[SuppressMessage(
+    "Usage",
+    "CA2213:Disposable fields should be disposed",
+    Justification = "Readers still use the semaphores after Dispose, and a semaphore whose wait handle was never requested holds no resource.")]
 public sealed class FeatureStreamEventBuffer : IDisposable
 {
     private readonly FeatureStreamBackpressureOptions _options;
@@ -57,9 +62,10 @@ public sealed class FeatureStreamEventBuffer : IDisposable
     private readonly Queue<FeatureStreamEvent> _queue = new();
     private readonly SemaphoreSlim _items = new(0);
     private readonly SemaphoreSlim _space;
+    private readonly SemaphoreSlim _writerTurn = new(1);
     private readonly object _gate = new();
+    private int _waitingWriters;
     private bool _completed;
-    private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FeatureStreamEventBuffer"/> class.
@@ -85,73 +91,41 @@ public sealed class FeatureStreamEventBuffer : IDisposable
     {
         ArgumentNullException.ThrowIfNull(featureEvent);
 
-        var sequenceResult = ProcessSequence(featureEvent);
-        if (sequenceResult is not null && !sequenceResult.Accepted)
-        {
-            return SequenceRejected(sequenceResult);
-        }
-
         lock (_gate)
         {
+            // The sequence is recorded only when the event is stored, so a refused event can be written again.
+            var preview = _processor?.Preview(featureEvent);
+            if (preview is { Accepted: false })
+            {
+                return SequenceRejected(preview);
+            }
+
             if (_completed)
             {
-                return new FeatureStreamBufferWriteResult
-                {
-                    Decision = FeatureStreamBufferWriteDecision.Completed,
-                    SequenceResult = sequenceResult
-                };
+                return Refused(FeatureStreamBufferWriteDecision.Completed, preview);
             }
 
             // In Wait mode the _space semaphore is the single source of truth for capacity:
             // a non-blocking acquire both tests for free space and reserves it atomically,
-            // avoiding the divergence a separate _queue.Count pre-check could introduce under
-            // concurrent producers. Every successful acquire is matched by a _space.Release()
-            // when the event is dequeued in ReadAllAsync, keeping the count balanced.
+            // and every acquire is matched by a _space.Release() when the event is dequeued.
             if (_options.Mode == FeatureStreamBackpressureMode.Wait)
             {
-                if (!_space.Wait(0))
-                {
-                    return new FeatureStreamBufferWriteResult
-                    {
-                        Decision = FeatureStreamBufferWriteDecision.BackpressureRejected,
-                        SequenceResult = sequenceResult
-                    };
-                }
-
-                _queue.Enqueue(featureEvent);
-                _items.Release();
-                return new FeatureStreamBufferWriteResult
-                {
-                    Decision = FeatureStreamBufferWriteDecision.Accepted,
-                    SequenceResult = sequenceResult
-                };
+                // An event that already waits goes first, or its own sequence would become stale.
+                return _waitingWriters == 0 && _space.Wait(0)
+                    ? StoreInReservedSpace(featureEvent)
+                    : Refused(FeatureStreamBufferWriteDecision.BackpressureRejected, preview);
             }
 
-            if (_queue.Count >= _options.Capacity)
+            if (_queue.Count < _options.Capacity || _options.Mode == FeatureStreamBackpressureMode.DropOldest)
             {
-                return _options.Mode switch
-                {
-                    FeatureStreamBackpressureMode.DropOldest => EnqueueDroppingOldest(featureEvent, sequenceResult),
-                    FeatureStreamBackpressureMode.DropNewest => new FeatureStreamBufferWriteResult
-                    {
-                        Decision = FeatureStreamBufferWriteDecision.DroppedNewest,
-                        SequenceResult = sequenceResult
-                    },
-                    _ => new FeatureStreamBufferWriteResult
-                    {
-                        Decision = FeatureStreamBufferWriteDecision.BackpressureRejected,
-                        SequenceResult = sequenceResult
-                    }
-                };
+                return Store(featureEvent);
             }
 
-            _queue.Enqueue(featureEvent);
-            _items.Release();
-            return new FeatureStreamBufferWriteResult
-            {
-                Decision = FeatureStreamBufferWriteDecision.Accepted,
-                SequenceResult = sequenceResult
-            };
+            return Refused(
+                _options.Mode == FeatureStreamBackpressureMode.DropNewest
+                    ? FeatureStreamBufferWriteDecision.DroppedNewest
+                    : FeatureStreamBufferWriteDecision.BackpressureRejected,
+                preview);
         }
     }
 
@@ -169,55 +143,71 @@ public sealed class FeatureStreamEventBuffer : IDisposable
             return TryWrite(featureEvent);
         }
 
-        var sequenceResult = ProcessSequence(featureEvent);
-        if (sequenceResult is not null && !sequenceResult.Accepted)
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
         {
-            return SequenceRejected(sequenceResult);
+            if (_waitingWriters == 0)
+            {
+                var written = TryWrite(featureEvent);
+                if (written.Decision != FeatureStreamBufferWriteDecision.BackpressureRejected)
+                {
+                    return written;
+                }
+            }
+
+            _waitingWriters++;
+        }
+
+        return await WriteWhenSpaceIsFreeAsync(featureEvent, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<FeatureStreamBufferWriteResult> WriteWhenSpaceIsFreeAsync(
+        FeatureStreamEvent featureEvent,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _writerTurn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            StopWaiting();
+            throw;
         }
 
         try
         {
             await _space.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (ObjectDisposedException)
-        {
-            // The buffer was disposed while (or just before) this writer parked on _space.
-            // Dispose() always transitions to completed before disposing the semaphore, so a
-            // late writer must observe graceful completion rather than the semaphore's
-            // ObjectDisposedException leaking out to the caller.
-            return new FeatureStreamBufferWriteResult
+            lock (_gate)
             {
-                Decision = FeatureStreamBufferWriteDecision.Completed,
-                SequenceResult = sequenceResult
-            };
-        }
-
-        lock (_gate)
-        {
-            if (_completed)
-            {
-                // We consumed a completion wakeup, not a real capacity slot. Pass the baton on to
-                // the next parked writer so every waiter wakes, unless the buffer is already being
-                // disposed (the semaphore may be gone). Done under _gate to order against Dispose().
-                if (!_disposed)
+                _waitingWriters--;
+                if (!_completed)
                 {
-                    _space.Release();
+                    return StoreInReservedSpace(featureEvent);
                 }
 
-                return new FeatureStreamBufferWriteResult
-                {
-                    Decision = FeatureStreamBufferWriteDecision.Completed,
-                    SequenceResult = sequenceResult
-                };
+                // This is a completion wakeup, not free space: pass it on so every waiting writer ends.
+                _space.Release();
+                return Refused(FeatureStreamBufferWriteDecision.Completed, _processor?.Preview(featureEvent));
             }
+        }
+        catch (OperationCanceledException)
+        {
+            StopWaiting();
+            throw;
+        }
+        finally
+        {
+            _writerTurn.Release();
+        }
+    }
 
-            _queue.Enqueue(featureEvent);
-            _items.Release();
-            return new FeatureStreamBufferWriteResult
-            {
-                Decision = FeatureStreamBufferWriteDecision.Accepted,
-                SequenceResult = sequenceResult
-            };
+    private void StopWaiting()
+    {
+        lock (_gate)
+        {
+            _waitingWriters--;
         }
     }
 
@@ -232,7 +222,6 @@ public sealed class FeatureStreamEventBuffer : IDisposable
             await _items.WaitAsync(cancellationToken).ConfigureAwait(false);
 
             FeatureStreamEvent? featureEvent = null;
-            var completeAfterYield = false;
             var shouldStop = false;
             lock (_gate)
             {
@@ -248,7 +237,11 @@ public sealed class FeatureStreamEventBuffer : IDisposable
                         _space.Release();
                     }
 
-                    completeAfterYield = _completed && _queue.Count == 0;
+                    if (_completed && _queue.Count == 0)
+                    {
+                        // Wakes the other readers now, because this one may stop reading after the event.
+                        _items.Release();
+                    }
                 }
             }
 
@@ -267,13 +260,6 @@ public sealed class FeatureStreamEventBuffer : IDisposable
             }
 
             yield return featureEvent;
-            if (completeAfterYield)
-            {
-                // We drained the final queued item after completion. Baton-pass a wakeup so any
-                // other readers blocked on an empty, completed queue also wake and exit.
-                _items.Release();
-                yield break;
-            }
         }
     }
 
@@ -304,8 +290,7 @@ public sealed class FeatureStreamEventBuffer : IDisposable
                 _items.Release();
             }
 
-            // Wake a writer parked on _space.WaitAsync so it observes completion gracefully
-            // instead of faulting with ObjectDisposedException once the semaphore is disposed.
+            // Wake a writer parked on _space.WaitAsync so it observes completion.
             // The woken writer re-checks _completed under the gate and releases _space again,
             // which keeps the wakeup propagating to any further parked writers without
             // permanently inflating the capacity count.
@@ -317,43 +302,51 @@ public sealed class FeatureStreamEventBuffer : IDisposable
     }
 
     /// <summary>
-    /// Completes the buffer and releases synchronization resources.
+    /// Completes the buffer. Readers receive the events already buffered and then end.
     /// </summary>
-    public void Dispose()
+    public void Dispose() => Complete();
+
+    private FeatureStreamBufferWriteResult StoreInReservedSpace(FeatureStreamEvent featureEvent)
     {
-        // Complete() (under _gate) wakes parked readers/writers before any semaphore is disposed.
-        Complete();
-
-        lock (_gate)
+        var result = Store(featureEvent);
+        if (!result.Accepted)
         {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
+            _space.Release();
         }
 
-        _items.Dispose();
-        _space.Dispose();
+        return result;
     }
 
-    private FeatureStreamBufferWriteResult EnqueueDroppingOldest(
-        FeatureStreamEvent featureEvent,
-        FeatureStreamEventProcessResult? sequenceResult)
+    private FeatureStreamBufferWriteResult Store(FeatureStreamEvent featureEvent)
     {
-        _queue.Dequeue();
+        var sequenceResult = _processor?.Process(featureEvent);
+        if (sequenceResult is { Accepted: false })
+        {
+            return SequenceRejected(sequenceResult);
+        }
+
+        var dropsOldest = _queue.Count >= _options.Capacity;
+        if (dropsOldest)
+        {
+            _queue.Dequeue();
+        }
+        else
+        {
+            _items.Release();
+        }
+
         _queue.Enqueue(featureEvent);
         return new FeatureStreamBufferWriteResult
         {
             Decision = FeatureStreamBufferWriteDecision.Accepted,
-            DroppedOldest = true,
+            DroppedOldest = dropsOldest,
             SequenceResult = sequenceResult
         };
     }
 
-    private FeatureStreamEventProcessResult? ProcessSequence(FeatureStreamEvent featureEvent)
-        => _processor?.Process(featureEvent);
+    private static FeatureStreamBufferWriteResult Refused(
+        FeatureStreamBufferWriteDecision decision, FeatureStreamEventProcessResult? sequenceResult)
+        => new() { Decision = decision, SequenceResult = sequenceResult };
 
     private static FeatureStreamBufferWriteResult SequenceRejected(FeatureStreamEventProcessResult sequenceResult)
         => new()
