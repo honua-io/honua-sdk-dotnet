@@ -63,7 +63,7 @@ public sealed record CatalogQueryOptions
     /// </summary>
     public IReadOnlyList<string>? ServiceTypes { get; init; }
 
-    /// <summary>Geometry type filters, such as Point, Polyline, Polygon, or esriGeometryPoint.</summary>
+    /// <summary>Geometry type filters, such as Point, Polyline, Polygon, or esriGeometryPoint; None selects tables.</summary>
     public IReadOnlyList<string>? GeometryTypes { get; init; }
 
     /// <summary>Capability filters, such as Query, Create, Update, Delete, Attachments, Statistics, or FeatureServer.</summary>

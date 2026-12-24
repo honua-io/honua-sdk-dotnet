@@ -16,7 +16,7 @@ public static class HonuaAdminOpsExtensions
     private const int LargestPage = 200;
 
     // The server picks the jobs of a page by the time they were created, but dates each by the time it finished.
-    /// <summary>Streams matching timeline events, newest first; with more than 200 jobs, one that ran for long can be missing.</summary>
+    /// <summary>Streams matching timeline events, newest first, in pages of 200; with more than 200 jobs, one that ran for long can be missing.</summary>
     public static async IAsyncEnumerable<OperateEvent> StreamOperateEventsAsync(
         this IHonuaAdminOpsClient client,
         OperateEventQuery? query = null,

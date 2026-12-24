@@ -36,6 +36,13 @@ public sealed class CatalogCoverageTests
         Assert.Equal("Roads", (await client.GetLayerAsync("maps", 0))?.Name);
     }
 
+    [Theory]
+    [InlineData("None", "parks/2")]
+    [InlineData("", "parks/2")]
+    [InlineData("Point", "parks/0")]
+    public async Task LayersAreFilteredByGeometry(string geometryType, string expected)
+        => Assert.Equal([expected], (await Client().ListLayersAsync(new CatalogQueryOptions { GeometryTypes = [geometryType] })).Select(layer => layer.Id));
+
     [Fact]
     public async Task LayersOfOneServiceOnTwoConnections_AreAllListed()
     {

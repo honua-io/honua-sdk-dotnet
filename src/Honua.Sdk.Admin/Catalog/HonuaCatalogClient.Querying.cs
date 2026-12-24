@@ -7,6 +7,8 @@ namespace Honua.Sdk.Admin.Catalog;
 
 public sealed partial class HonuaCatalogClient
 {
+    private const string NoGeometry = "None";
+
     private static CatalogSearchResult ApplySearchQuery(
         IReadOnlyList<CatalogItem> items,
         CatalogQueryOptions options)
@@ -84,7 +86,7 @@ public sealed partial class HonuaCatalogClient
         }
 
         if (options.GeometryTypes is { Count: > 0 } &&
-            !MatchesAny(GeometryTypesOf(item), [.. options.GeometryTypes.Select(NormalizeGeometryType).OfType<string>()]))
+            !MatchesAny(GeometryTypesOf(item) is { Count: > 0 } known ? known : [NoGeometry], [.. options.GeometryTypes.Select(type => NormalizeGeometryType(type) ?? NoGeometry)]))
         {
             return false;
         }
