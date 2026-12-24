@@ -198,7 +198,7 @@ public sealed class GrpcCallFailureTests
             PrimaryHttpMessageHandlerFactory = () => new ScriptedHandler(reply),
         }));
 
-    private sealed class ScriptedHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply) : HttpMessageHandler
+    internal sealed class ScriptedHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             reply(request, cancellationToken);

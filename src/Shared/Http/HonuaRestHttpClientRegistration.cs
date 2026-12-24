@@ -6,10 +6,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Polly;
+using Polly.Retry;
 
 namespace Honua.Sdk.Internal.Http;
 
@@ -110,6 +112,7 @@ internal static class HonuaRestHttpClientRegistration
         }
 
         ReturnAnswersThatAskForTooLongAWait(retry);
+        retry.OnRetry = RememberAttemptThatMayHaveCommitted;
         builder
             .AddRetry(retry)
             .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
@@ -120,6 +123,19 @@ internal static class HonuaRestHttpClientRegistration
                     && HttpClientResiliencePredicates.IsTransient(args.Outcome)),
             })
             .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = HonuaResilienceTimeouts.AttemptTimeout(options.Timeout) });
+    }
+
+    private static ValueTask RememberAttemptThatMayHaveCommitted(OnRetryArguments<HttpResponseMessage> attempt)
+    {
+        var mayHaveCommitted = attempt.Outcome.Result is { } answer
+            ? answer.StatusCode == HttpStatusCode.Conflict || HttpWriteOutcome.LeavesOutcomeUnknown((int)answer.StatusCode)
+            : attempt.Outcome.Exception is { } failure && !HonuaHttpFailure.NeverReachedServer(failure);
+        if (mayHaveCommitted)
+        {
+            attempt.Context.GetRequestMessage()?.MarkReplyLost();
+        }
+
+        return ValueTask.CompletedTask;
     }
 
     private static void ReturnAnswersThatAskForTooLongAWait(HttpRetryStrategyOptions retry)
