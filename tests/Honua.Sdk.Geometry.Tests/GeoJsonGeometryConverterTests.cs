@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -25,13 +26,13 @@ public class GeoJsonGeometryConverterTests
     }
 
     [Fact]
-    public void ReadGeometry_CachesSerializerOptionsForGeometryFactoryReference()
+    public void ReadGeometry_CachesTheContextOfAGeometryFactory()
     {
         var cacheField = typeof(GeoJsonGeometryConverter).GetField(
-            "SerializerOptionsByGeometryFactory",
+            "JsonContextsByGeometryFactory",
             BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(cacheField);
-        var cache = Assert.IsType<ConditionalWeakTable<GeometryFactory, JsonSerializerOptions>>(cacheField.GetValue(null));
+        var cache = Assert.IsType<ConditionalWeakTable<GeometryFactory, GeoJsonGeometryJsonContext>>(cacheField.GetValue(null));
         var factory = new GeometryFactory(new PrecisionModel(), 3857);
 
         Assert.False(cache.TryGetValue(factory, out _));
@@ -40,14 +41,46 @@ public class GeoJsonGeometryConverterTests
             """{"type":"Point","coordinates":[1,2]}""",
             factory);
         Assert.Equal(3857, firstGeometry.SRID);
-        Assert.True(cache.TryGetValue(factory, out var firstOptions));
+        Assert.True(cache.TryGetValue(factory, out var firstContext));
 
         _ = GeoJsonGeometryConverter.ReadGeometry(
             """{"type":"Point","coordinates":[3,4]}""",
             factory);
 
-        Assert.True(cache.TryGetValue(factory, out var secondOptions));
-        Assert.Same(firstOptions, secondOptions);
+        Assert.True(cache.TryGetValue(factory, out var secondContext));
+        Assert.Same(firstContext, secondContext);
+    }
+
+    [Fact]
+    public void ReadGeometry_FirstUseOfAFactoryByManyThreads_ReadsOnEveryThread()
+    {
+        const int factoryCount = 200;
+        const int threadCount = 16;
+        var factories = Enumerable.Range(0, factoryCount).Select(_ => new GeometryFactory(new PrecisionModel(), 3857)).ToArray();
+        var failures = new ConcurrentQueue<Exception>();
+        using var start = new Barrier(threadCount);
+        var threads = Enumerable.Range(0, threadCount).Select(_ => new Thread(ReadWithEveryFactory)).ToArray();
+
+        Array.ForEach(threads, thread => thread.Start());
+        Array.ForEach(threads, thread => thread.Join());
+
+        Assert.Empty(failures);
+
+        void ReadWithEveryFactory()
+        {
+            foreach (var factory in factories)
+            {
+                start.SignalAndWait();
+                try
+                {
+                    Assert.Equal(3857, GeoJsonGeometryConverter.ReadGeometry("""{"type":"Point","coordinates":[1,2]}""", factory).SRID);
+                }
+                catch (Exception failure)
+                {
+                    failures.Enqueue(failure);
+                }
+            }
+        }
     }
 
     [Fact]
