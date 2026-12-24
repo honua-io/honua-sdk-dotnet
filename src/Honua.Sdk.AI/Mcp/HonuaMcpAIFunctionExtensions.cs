@@ -34,7 +34,11 @@ public static class HonuaMcpAIFunctionExtensions
         async Task<LinkedPage<McpListToolsResult, PageToken>> ReadPageAsync(PageToken cursor, CancellationToken token)
         {
             var page = await client.ListToolsAsync(cursor.Value, token).ConfigureAwait(false);
-            return new(page, page.Tools.Count, PageToken.Following(page.NextCursor)) { CreateIncompleteFailure = IncompleteToolList };
+            return new(page, page.Tools.Count, PageToken.Following(page.NextCursor))
+            {
+                MayBeEmpty = true,
+                CreateIncompleteFailure = IncompleteToolList,
+            };
         }
 
         static HonuaMcpException IncompleteToolList(string message) => new(

@@ -32,6 +32,8 @@ public sealed class ODataOutputCrsTests
         await WithReplyAsync(Entity(Zone4), async client => Assert.Equal("EPSG:26904", (await client.GetEntityAsync(Key)).Crs));
     }
 
+    private static readonly Uri NextPage = new("/odata/Features?$skiptoken=2", UriKind.Relative);
+
     [Theory]
     [InlineData("EPSG:26904")]
     [InlineData("urn:ogc:def:crs:EPSG::26904")]
@@ -42,6 +44,7 @@ public sealed class ODataOutputCrsTests
         await WithReplyAsync(Page(Zone4, "null"), async client =>
         {
             Assert.Equal(2, (await client.QueryEntitiesAsync("Features", query)).Entities.Count);
+            Assert.Equal(2, (await client.QueryNextPageAsync(NextPage, query)).Entities.Count);
             Assert.Equal(2, (await client.QueryPagesAsync("Features", query).SingleAsync()).Entities.Count);
             Assert.Equal(2, (await client.GetDeltaAsync("Features", query)).Entities.Count);
         });
@@ -57,6 +60,7 @@ public sealed class ODataOutputCrsTests
         await WithReplyAsync(Page(Mercator, geometry), async client =>
         {
             await AssertRefusedAsync(() => client.QueryEntitiesAsync("Features", query));
+            await AssertRefusedAsync(() => client.QueryNextPageAsync(NextPage, query));
             await AssertRefusedAsync(() => client.QueryPagesAsync("Features", query).CountAsync().AsTask());
             await AssertRefusedAsync(() => client.GetDeltaAsync("Features", query));
         });

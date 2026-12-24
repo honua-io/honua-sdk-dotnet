@@ -21,7 +21,7 @@ public sealed class DownloadReplicaPageRequest
     /// <summary>Requested maximum number of changes. Zero uses the server default.</summary>
     public int PageSize { get; init; }
 
-    /// <summary>Maximum number of pages streamed by <see cref="ReplicaPageExtensions.DownloadReplicaPagesAsync"/>. Null uses <see cref="ReplicaPageExtensions.DefaultMaxPages"/>.</summary>
+    /// <summary>Maximum number of pages streamed by <see cref="ReplicaPageExtensions.DownloadReplicaPagesAsync"/>. When pages remain, the last one reports <see cref="DownloadReplicaPageResponse.HasMoreResults"/>.</summary>
     public int? MaxPages { get; init; }
 }
 
@@ -36,6 +36,9 @@ public sealed class DownloadReplicaPageResponse
 
     /// <summary>Opaque token for the next page of this download.</summary>
     public string? NextPageToken { get; init; }
+
+    /// <summary>True when this download has more pages.</summary>
+    public bool HasMoreResults => !string.IsNullOrWhiteSpace(NextPageToken);
 
     /// <summary>Opaque checkpoint for the next delta, present only on the final page.</summary>
     public string? Checkpoint { get; init; }

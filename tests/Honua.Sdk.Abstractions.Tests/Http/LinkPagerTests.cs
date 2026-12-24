@@ -25,6 +25,16 @@ public sealed class LinkPagerTests
         => Assert.Equal([0, 1, 2], await ReadAsync(page => new(page, page == 1 ? 0 : 1, page < 2 ? $"{page + 1}" : null) { MayBeEmpty = true }));
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task ReadPagesAsync_ServerThatAlwaysNamesANewPage_Throws(int rows)
+    {
+        const int moreThanAnyLimit = 200_000;
+
+        await AssertInvalidResponseAsync(page => new(page, rows, page < moreThanAnyLimit ? $"{page + 1}" : null) { MayBeEmpty = true });
+    }
+
+    [Theory]
     [InlineData("0")]
     [InlineData("1")]
     public async Task ReadPagesAsync_RepeatedNext_Throws(string repeated)

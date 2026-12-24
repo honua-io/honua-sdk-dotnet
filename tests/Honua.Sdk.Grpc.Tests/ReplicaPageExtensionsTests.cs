@@ -129,26 +129,17 @@ public sealed class ReplicaPageExtensionsTests
     }
 
     [Fact]
-    public async Task DownloadReplicaPagesAsync_ExceedingMaxPages_ThrowsInvalidOperationException()
+    public async Task DownloadReplicaPagesAsync_MaxPages_EndsTheReadAndMarksTheLastPage()
     {
         var next = 0;
-        var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse
-        {
-            NextPageToken = $"page-{++next}"
-        });
+        var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse { NextPageToken = $"page-{++next}" });
 
-        var count = 0;
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-        {
-            await foreach (var _ in client.DownloadReplicaPagesAsync(
-                new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 3 }))
-            {
-                count++;
-            }
-        });
+        var pages = await client.DownloadReplicaPagesAsync(
+            new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 3 }).ToListAsync();
 
-        Assert.Equal(3, count);
-        Assert.Contains("maximum page limit of 3", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(3, pages.Count);
+        Assert.Equal((3, "page-3"), (next, pages[^1].NextPageToken));
+        Assert.True(pages[^1].HasMoreResults);
     }
 
     [Fact]
