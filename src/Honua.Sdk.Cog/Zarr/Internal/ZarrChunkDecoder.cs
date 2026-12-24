@@ -60,7 +60,7 @@ internal static class ZarrChunkDecoder
     {
         var obstacle = metadata.Format == ZarrFormatVersion.V2
             ? ObstacleInVersion2(codec)
-            : ObstacleInVersion3(codec, ConfigurationOf(metadata, index), ZarrDataType.ElementSize(metadata) == 1);
+            : ObstacleInVersion3(metadata, codec, index);
         if (obstacle is not null)
         {
             throw new HonuaCogException(
@@ -77,12 +77,12 @@ internal static class ZarrChunkDecoder
         _ => $"the codec '{codec}'",
     };
 
-    private static string? ObstacleInVersion3(string codec, JsonElement configuration, bool hasSingleByteElements) => codec switch
+    private static string? ObstacleInVersion3(ZarrArrayMetadata metadata, string codec, int index) => codec switch
     {
         "gzip" or "zlib" or "crc32c" => null,
         "zstd" => ZstandardObstacle(),
-        "bytes" => IsBigEndian(configuration) && !hasSingleByteElements ? "the codec 'bytes' with big-endian order" : null,
-        "transpose" => KeepsAxisOrder(configuration) ? null : "the codec 'transpose'",
+        "bytes" => ZarrDataType.ElementSize(metadata) != 1 && IsBigEndian(ConfigurationOf(metadata, index)) ? "the codec 'bytes' with big-endian order" : null,
+        "transpose" => KeepsAxisOrder(ConfigurationOf(metadata, index)) ? null : "the codec 'transpose'",
         _ => $"the codec '{codec}'",
     };
 
