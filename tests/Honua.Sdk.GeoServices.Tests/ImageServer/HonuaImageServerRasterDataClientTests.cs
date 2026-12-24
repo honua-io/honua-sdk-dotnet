@@ -108,7 +108,6 @@ public sealed class HonuaImageServerRasterDataClientTests
         {
             Source = new SpatialDataSource { ServiceId = "Elevation" },
             Extent = new FeatureBoundingBox { MinX = -158, MinY = 21, MaxX = -157, MaxY = 22, Crs = "4326" },
-            CellSize = 30,
         });
 
         Assert.Equal(
@@ -117,7 +116,6 @@ public sealed class HonuaImageServerRasterDataClientTests
         Assert.NotNull(form);
         Assert.Equal("json", form!["f"]);
         Assert.Equal("esriGeometryEnvelope", form["geometryType"]);
-        Assert.Equal("30,30", form["pixelSize"]);
         using var geometry = JsonDocument.Parse(form["geometry"]);
         Assert.Equal(-158, geometry.RootElement.GetProperty("xmin").GetDouble(), precision: 4);
         Assert.Equal(4326, geometry.RootElement.GetProperty("spatialReference").GetProperty("wkid").GetInt32());
@@ -270,6 +268,7 @@ public sealed class HonuaImageServerRasterDataClientTests
     public static TheoryData<string, RasterCoverageStatisticsRequest> RefusedStatistics() => new()
     {
         { "Filter", Statistics() with { Filter = "value > 3" } },
+        { "CellSize", Statistics() with { CellSize = 30 } },
         { "Percentiles", Statistics() with { Percentiles = [95] } },
         { "ResamplingMethod", Statistics() with { ResamplingMethod = RasterResamplingMethod.Nearest } },
         { "'Median'", Statistics() with { StatisticTypes = [SpatialDataStatisticType.Mean, SpatialDataStatisticType.Median] } },

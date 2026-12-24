@@ -55,7 +55,7 @@ public sealed partial class HonuaRoutingClient
     }
 
     private static string BuildNasLayerPath(string serviceId, string layerName)
-        => $"/rest/services/{Honua.Sdk.Abstractions.HonuaPathSegment.Escape(serviceId, nameof(serviceId))}/NAServer/{Honua.Sdk.Abstractions.HonuaPathSegment.Escape(layerName, nameof(layerName))}";
+        => $"/rest/services/{GeoServicesHttp.EscapeServicePath(serviceId)}/NAServer/{Honua.Sdk.Abstractions.HonuaPathSegment.Escape(layerName, nameof(layerName))}";
 
     private string ResolveServiceId(string? serviceId)
     {

@@ -51,7 +51,7 @@ public static class GeoServicesGeometryConverter
             TryReadNumber(geometry, "xmax", out var maxX) &&
             TryReadNumber(geometry, "ymax", out var maxY))
         {
-            if (IsAntimeridianEnvelope(minX, maxX, minY, maxY, factory.SRID, geometry))
+            if (minX > maxX && CrossesAntimeridian(minX, maxX, factory.SRID, geometry))
             {
                 var ring = factory.CreateLinearRing(
                 [
@@ -405,25 +405,11 @@ public static class GeoServicesGeometryConverter
              string.Equals(element.GetString(), "NaN", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool IsAntimeridianEnvelope(
-        double minX,
-        double maxX,
-        double minY,
-        double maxY,
-        int srid,
-        JsonElement geometry)
+    private static bool CrossesAntimeridian(double west, double east, int srid, JsonElement geometry)
     {
-        if (double.IsNaN(minX) || double.IsNaN(maxX) || minX <= maxX ||
-            minX is < -180.0 or > 180.0 ||
-            maxX is < -180.0 or > 180.0 ||
-            minY is < -90.0 or > 90.0 ||
-            maxY is < -90.0 or > 90.0)
-        {
-            return false;
-        }
-
         var spatialReference = srid > 0 ? HonuaSpatialReference.FromWkid(srid) : ReadSpatialReference(geometry);
-        return spatialReference is null || spatialReference.IsGeographic;
+        var worldEdge = spatialReference is null ? WorldEdge.Degrees : WorldEdge.Of(spatialReference);
+        return west <= worldEdge && east >= -worldEdge;
     }
 
     private static void WritePoint(Utf8JsonWriter writer, Point point)

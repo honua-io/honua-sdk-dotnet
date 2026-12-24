@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Geometry.Vector;
 using NetTopologySuite.Geometries;
@@ -42,6 +43,25 @@ public sealed class GeoServicesJsonSetTests
         => Assert.Equal(new Envelope(177, 182, -20, -16), Read("""{"features":[],"extent":{"xmin":177,"ymin":-20,"xmax":-178,"ymax":-16}}""").Extent);
 
     [Theory]
+    [InlineData(3857, 19_900_000, -19_900_000, 19_900_000, 20_175_016.685578488)]
+    [InlineData(102100, 19_900_000, -19_900_000, 19_900_000, 20_175_016.685578488)]
+    [InlineData(3395, 177, -178, 177, 40_074_838.685578488)]
+    [InlineData(32604, 600_000, 700_000, 600_000, 700_000)]
+    public void ProjectedExtent_ContinuesPastTheEndOfTheWorld(int wkid, double west, double east, double minX, double maxX)
+    {
+        var extent = Read(ExtentJson(wkid, west, east)).Extent!;
+
+        Assert.Equal(minX, extent.MinX);
+        Assert.Equal(maxX, extent.MaxX, precision: 6);
+    }
+
+    [Theory]
+    [InlineData(32604, 700_000, 600_000)]
+    [InlineData(3857, 30_000_000, 0)]
+    public void ExtentWithoutKnownBounds_IsNotWidened(int wkid, double west, double east)
+        => Assert.Null(Read(ExtentJson(wkid, west, east)).Extent);
+
+    [Theory]
     [InlineData(4326, 177, 182, "178,-179")]
     [InlineData(4326, -183, -178, "178,-179")]
     [InlineData(4326, 170, 180, "178")]
@@ -60,6 +80,10 @@ public sealed class GeoServicesJsonSetTests
 
         Assert.Equal(expected, string.Join(',', rows.Features.Select(feature => feature.Attributes["x"])));
     }
+
+    private static string ExtentJson(int wkid, double west, double east) => string.Create(
+        CultureInfo.InvariantCulture,
+        $$$"""{"features":[],"spatialReference":{"wkid":{{{wkid}}}},"extent":{"xmin":{{{west}}},"ymin":1,"xmax":{{{east}}},"ymax":2}}""");
 
     private static VectorPayloadFeatureSet Read(string json) => new GeoServicesJsonVectorPayloadReader().Read(JsonElement.Parse(json));
 }

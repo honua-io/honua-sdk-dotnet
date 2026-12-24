@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.IO.Compression;
 using Honua.Sdk.Geometry.Vector.Internal;
 
 namespace Honua.Sdk.Geometry.Tests.Vector;
@@ -94,4 +95,49 @@ public sealed class ParquetPageGuardTests
     [InlineData(new byte[] { 255, 255, 255, 255, 0x06, 1 }, 3)]
     public void RunLengthBooleans_ThatEndEarly_Throw(byte[] page, int count)
         => Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadRunLengthBooleans(page, count));
+
+    [Theory]
+    [InlineData(new byte[] { 0 }, "a,a,a")]
+    [InlineData(new byte[] { 1, 0x06, 1 }, "b,b,b")]
+    [InlineData(new byte[] { 1, 0x03, 0b0101 }, "b,a,b")]
+    public void DictionaryIndices_NameTheirEntries(byte[] page, string expected)
+        => Assert.Equal(expected.Split(','), ParquetPageDecoder.ReadDictionaryIndices(page, 3, ["a", "b"]));
+
+    [Theory]
+    [InlineData(new byte[] { }, 2)]
+    [InlineData(new byte[] { 0 }, 0)]
+    [InlineData(new byte[] { 2, 0x06, 2 }, 2)]
+    [InlineData(new byte[] { 32, 0x06, 255, 255, 255, 255 }, 2)]
+    [InlineData(new byte[] { 33, 0x06, 0, 0, 0, 0, 0 }, 2)]
+    [InlineData(new byte[] { 1, 0x04, 1 }, 2)]
+    [InlineData(new byte[] { 9, 0x06, 1 }, 2)]
+    public void DictionaryIndices_ThatNameNoEntryOrEndEarly_Throw(byte[] page, int entries)
+        => Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadDictionaryIndices(page, 3, new object?[entries]));
+
+    [Theory]
+    [InlineData(ParquetThriftFooterParser.CodecGzip)]
+    [InlineData(ParquetThriftFooterParser.CodecZstd)]
+    public void CompressedPage_ThatIsCutShort_Throws(int codec)
+    {
+        var values = new byte[MaxBytes];
+        new Random(1).NextBytes(values);
+        var page = Compress(values, codec);
+
+        Assert.Equal(values, ParquetThriftFooterParser.DecompressPage(page, codec, values.Length, MaxBytes));
+        Assert.Throws<InvalidDataException>(
+            () => ParquetThriftFooterParser.DecompressPage(page.AsSpan(0, page.Length / 2), codec, values.Length, MaxBytes));
+    }
+
+    private static byte[] Compress(byte[] values, int codec)
+    {
+        using var output = new MemoryStream();
+        using (Stream stream = codec == ParquetThriftFooterParser.CodecGzip
+            ? new GZipStream(output, CompressionLevel.Fastest, leaveOpen: true)
+            : new ZstandardStream(output, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            stream.Write(values);
+        }
+
+        return output.ToArray();
+    }
 }

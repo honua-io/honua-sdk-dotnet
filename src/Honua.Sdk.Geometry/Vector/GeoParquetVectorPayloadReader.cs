@@ -69,10 +69,9 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         }
 
         var schemaByName = parsed.Metadata.Columns.ToDictionary(static c => c.Name, StringComparer.Ordinal);
-        var srid = primaryColumnMeta?.Srid ?? UnknownSrid;
         var wkbReader = new WKBReader(NtsGeometryServices.Instance);
         var features = new List<VectorPayloadFeature>();
-        var decodePlan = new RowGroupDecodePlan(schemaByName, primaryColumnName, primaryColumnMeta, srid, wkbReader, (int)Math.Max(maxBytes, MinPageLimit));
+        var decodePlan = new RowGroupDecodePlan(schemaByName, primaryColumnName, primaryColumnMeta, FileSridOf(primaryColumnMeta), wkbReader, (int)Math.Max(maxBytes, MinPageLimit));
 
         foreach (var rowGroup in parsed.RowGroups)
         {
@@ -142,7 +141,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
             if (plan.PrimaryColumnName is not null
                 && string.Equals(colName, plan.PrimaryColumnName, StringComparison.Ordinal))
             {
-                geometry = DecodeGeometryCell(value, plan.Srid, plan.WkbReader);
+                geometry = DecodeGeometryCell(value, plan.FileSrid, plan.WkbReader);
                 continue;
             }
 
@@ -157,7 +156,11 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         };
     }
 
-    private static NtsGeometry? DecodeGeometryCell(object? value, int srid, WKBReader wkbReader)
+    // A geometry's own SRID counts only when the file declares no CRS.
+    private static int? FileSridOf(GeoParquetColumnMetadata? column)
+        => column is null or { Srid: null, Crs: null, RawCrs: null } ? null : column.Srid ?? UnknownSrid;
+
+    private static NtsGeometry? DecodeGeometryCell(object? value, int? fileSrid, WKBReader wkbReader)
     {
         if (value is not byte[] wkb || wkb.Length == 0)
         {
@@ -165,11 +168,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         }
 
         var geom = wkbReader.Read(wkb);
-        if (geom.SRID <= 0)
-        {
-            geom.SRID = srid;
-        }
-
+        geom.SRID = fileSrid ?? Math.Max(geom.SRID, UnknownSrid);
         return geom;
     }
 
@@ -210,7 +209,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         Dictionary<string, ParquetSchemaColumn> SchemaByName,
         string? PrimaryColumnName,
         GeoParquetColumnMetadata? PrimaryColumnMeta,
-        int Srid,
+        int? FileSrid,
         WKBReader WkbReader,
         int MaxPageBytes);
 }

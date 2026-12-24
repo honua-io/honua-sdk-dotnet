@@ -46,23 +46,6 @@ internal static class GeoParquetMetadataParser
             }
         }
 
-        Envelope? bbox = null;
-        if (colEl.TryGetProperty("bbox", out var bboxEl) && bboxEl.ValueKind == JsonValueKind.Array)
-        {
-            var values = bboxEl.EnumerateArray()
-                .Where(static e => e.ValueKind == JsonValueKind.Number)
-                .Select(static e => e.GetDouble())
-                .ToArray();
-            if (values.Length == 6)
-            {
-                bbox = ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[3], values[4]));
-            }
-            else if (values.Length >= 4)
-            {
-                bbox = ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[2], values[3]));
-            }
-        }
-
         var hasCrsProperty = colEl.TryGetProperty("crs", out var crsEl);
         JsonElement? rawCrs = hasCrsProperty && crsEl.ValueKind != JsonValueKind.Null
             ? crsEl.Clone()
@@ -70,17 +53,37 @@ internal static class GeoParquetMetadataParser
         var (crs, srid) = hasCrsProperty
             ? (rawCrs.HasValue ? ResolveProjJsonCrs(rawCrs.Value) : (null, null))
             : ("OGC:CRS84", 4326);
+        var crsReference = srid is > 0 ? HonuaSpatialReference.FromWkid(srid.Value) : null;
 
         return new GeoParquetColumnMetadata
         {
             Encoding = ReadJsonString(colEl, "encoding") ?? "WKB",
             GeometryTypes = geometryTypes,
-            BoundingBox = bbox,
+            BoundingBox = ReadBoundingBox(colEl, crsReference),
             Edges = ReadJsonString(colEl, "edges"),
             Orientation = ReadJsonString(colEl, "orientation"),
             Crs = crs,
             Srid = srid,
             RawCrs = rawCrs,
+        };
+    }
+
+    private static Envelope? ReadBoundingBox(JsonElement column, HonuaSpatialReference? crs)
+    {
+        if (!column.TryGetProperty("bbox", out var bounds) || bounds.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var values = bounds.EnumerateArray()
+            .Where(static value => value.ValueKind == JsonValueKind.Number)
+            .Select(static value => value.GetDouble())
+            .ToArray();
+        return values.Length switch
+        {
+            6 => ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[3], values[4]), crs),
+            >= 4 => ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[2], values[3]), crs),
+            _ => null,
         };
     }
 

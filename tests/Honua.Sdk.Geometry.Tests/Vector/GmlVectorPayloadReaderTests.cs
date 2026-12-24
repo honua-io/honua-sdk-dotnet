@@ -186,6 +186,10 @@ public sealed class GmlVectorPayloadReaderTests
     [InlineData("<gml:LineString><gml:posList>-157.8 21.3 12.5 1 2 3 4 5 6</gml:posList></gml:LineString>", 3)]
     [InlineData("<gml:LineString srsDimension=\"3\"><gml:posList>-157.8 21.3 12.5 1 2 3</gml:posList></gml:LineString>", 2)]
     [InlineData("<gml:LineString><gml:posList count=\"2\">-157.8 21.3 12.5 1 2 3</gml:posList></gml:LineString>", 2)]
+    [InlineData("<gml:LineString srsName=\"urn:ogc:def:crs:OGC::CRS84h\"><gml:posList>-157.8 21.3 12.5 1 2 3</gml:posList></gml:LineString>", 2)]
+    [InlineData("<gml:LineString srsName=\"EPSG:32604+5703\"><gml:posList>-157.8 21.3 12.5 1 2 3</gml:posList></gml:LineString>", 2)]
+    [InlineData("<gml:LineString srsName=\"EPSG:7415\"><gml:posList>-157.8 21.3 12.5 1 2 3</gml:posList></gml:LineString>", 2)]
+    [InlineData("<gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>-157.8 21.3 12.5 1 2 3 4 5 6 -157.8 21.3 12.5</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>", 4)]
     public async Task ThreeValuePositions_KeepTheHeight(string geometryXml, int positions)
     {
         var result = await ReadAsync($"<wfs:member><app:Well gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Well></wfs:member>");
@@ -193,6 +197,17 @@ public sealed class GmlVectorPayloadReaderTests
         var geometry = Assert.Single(result.Features).Geometry!;
         Assert.Equal(positions, geometry.NumPoints);
         Assert.Equal((-157.8, 21.3, 12.5), (geometry.Coordinate.X, geometry.Coordinate.Y, geometry.Coordinate.Z));
+    }
+
+    [Theory]
+    [InlineData("<gml:LineString><gml:posList>0 0 1 1 2 2</gml:posList></gml:LineString>", 3)]
+    [InlineData("<gml:LineString srsName=\"EPSG:32604\"><gml:posList>0 0 1 1 2 2</gml:posList></gml:LineString>", 3)]
+    [InlineData("<gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>0 0 2 0 3 1 2 2 0 2 0 0</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>", 6)]
+    public async Task TwoValuePositions_ThatCouldBeThreeValueOnes_StayFlat(string geometryXml, int positions)
+    {
+        var result = await ReadAsync($"<wfs:member><app:Well gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Well></wfs:member>");
+
+        Assert.Equal(positions, Assert.Single(result.Features).Geometry!.NumPoints);
     }
 
     [Theory]

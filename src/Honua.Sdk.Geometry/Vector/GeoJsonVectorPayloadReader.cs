@@ -175,7 +175,7 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
             return null;
         }
 
-        return ExtentCorners.ToEnvelope(ReadCorner(0), ReadCorner(coordinates.Length / 2));
+        return ExtentCorners.ToEnvelope(ReadCorner(0), ReadCorner(coordinates.Length / 2), HonuaSpatialReference.TryParse(frame.Crs, out var crs) ? crs : null);
 
         Coordinate ReadCorner(int index) => frame.IsNorthFirst
             ? new Coordinate(coordinates[index + 1], coordinates[index])

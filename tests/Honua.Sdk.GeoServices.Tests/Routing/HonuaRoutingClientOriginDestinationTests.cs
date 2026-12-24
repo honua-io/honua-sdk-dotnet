@@ -113,7 +113,7 @@ public sealed class HonuaRoutingClientOriginDestinationTests
 
         var result = await client.SolveOriginDestinationCostMatrixAsync(CreateCustomStraightLineRequest());
 
-        Assert.Equal("http://localhost:5000/rest/services/CustomRouting/NAServer/MatrixLayer/solveODCostMatrix", uri?.ToString());
+        Assert.Equal("http://localhost:5000/rest/services/Transport/Custom%20Routing/NAServer/MatrixLayer/solveODCostMatrix", uri?.AbsoluteUri);
         Assert.NotNull(form);
         Assert.Equal("esriNAODOutputStraightLines", form["outputType"]);
         Assert.Equal("25.5", form["defaultCutoff"]);
@@ -178,7 +178,7 @@ public sealed class HonuaRoutingClientOriginDestinationTests
         Destinations = [RoutingLocation.FromLongitudeLatitude(-157.80, 21.28)],
         Options = new OriginDestinationCostMatrixOptions
         {
-            ServiceId = "CustomRouting",
+            ServiceId = "Transport/Custom Routing",
             OriginDestinationLayerName = "MatrixLayer",
             OutputType = OriginDestinationOutputType.StraightLines,
             DefaultCutoff = 25.5,

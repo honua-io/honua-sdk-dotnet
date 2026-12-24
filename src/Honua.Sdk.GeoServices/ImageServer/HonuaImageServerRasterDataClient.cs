@@ -119,12 +119,6 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
 
         AddStatisticsArea(form, request);
 
-        if (request.CellSize is { } cellSize)
-        {
-            var size = Num(cellSize);
-            form.Add(("pixelSize", $"{size},{size}"));
-        }
-
         AddAdditional(form, request.AdditionalParameters);
 
         using var document = await _imageServer
@@ -138,7 +132,6 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             Source = request.Source,
             Bands = bands,
             Extent = request.Extent,
-            CellSize = request.CellSize,
             RawResponse = root.Clone(),
         };
     }
@@ -216,6 +209,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         {
             { Filter: { } filter } when !string.IsNullOrWhiteSpace(filter) => nameof(request.Filter),
             { Percentiles.Count: > 0 } => nameof(request.Percentiles),
+            { CellSize: not null } => nameof(request.CellSize),
             { ResamplingMethod: not RasterResamplingMethod.ProviderDefault } => nameof(request.ResamplingMethod),
             _ => otherStatistic is { } type ? $"{nameof(request.StatisticTypes)} '{type}'" : null,
         };

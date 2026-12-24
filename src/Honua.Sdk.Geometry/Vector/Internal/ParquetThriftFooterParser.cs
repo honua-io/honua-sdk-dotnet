@@ -18,6 +18,7 @@ internal static partial class ParquetThriftFooterParser
     internal const int TypeFixedLengthByteArray = 7;
     internal const int CodecUncompressed = 0;
     internal const int CodecGzip = 2;
+    internal const int CodecZstd = 6;
     internal const int PageTypeDataPage = 0;
     internal const int PageTypeDictionaryPage = 2;
     internal const int PageTypeDataPageV2 = 3;
@@ -30,6 +31,9 @@ internal static partial class ParquetThriftFooterParser
     internal const int EncodingRleDictionary = 8;
     internal const int EncodingByteStreamSplit = 9;
     internal const string DateTypeName = "DATE";
+    internal const string TextTypeName = "UTF8";
+    internal const string EnumTypeName = "ENUM";
+    internal const string JsonTypeName = "JSON";
     internal const string DecimalTypeName = "DECIMAL";
 
     private static ReadOnlySpan<byte> ParquetMagic => "PAR1"u8;
@@ -75,7 +79,7 @@ internal static partial class ParquetThriftFooterParser
         3 => "LZO",
         4 => "BROTLI",
         5 => "LZ4",
-        6 => "ZSTD",
+        CodecZstd => "ZSTD",
         7 => "LZ4_RAW",
         _ => $"CODEC({codec})",
     };
@@ -196,7 +200,11 @@ internal static partial class ParquetThriftFooterParser
             {
                 case 1:
                     reader.SkipValue(ft);
-                    result = "UTF8";
+                    result = TextTypeName;
+                    break;
+                case 4:
+                    reader.SkipValue(ft);
+                    result = EnumTypeName;
                     break;
                 case 5:
                     decimalType = ReadDecimalLogicalType(ref reader);
@@ -215,6 +223,10 @@ internal static partial class ParquetThriftFooterParser
                     break;
                 case 10:
                     result = ReadIntegerLogicalType(ref reader);
+                    break;
+                case 12:
+                    reader.SkipValue(ft);
+                    result = JsonTypeName;
                     break;
                 default:
                     reader.SkipValue(ft);
@@ -303,7 +315,8 @@ internal static partial class ParquetThriftFooterParser
     private static string? MapConvertedTypeName(int? convertedType) => convertedType switch
     {
         null => null,
-        0 => "UTF8",
+        0 => TextTypeName,
+        4 => EnumTypeName,
         5 => DecimalTypeName,
         6 => DateTypeName,
         7 => ParquetTimeOfDay.TypeName(1),
@@ -314,6 +327,7 @@ internal static partial class ParquetThriftFooterParser
         12 => "UINT_16",
         13 => "UINT_32",
         14 => "UINT_64",
+        19 => JsonTypeName,
         _ => convertedType.Value.ToString(CultureInfo.InvariantCulture),
     };
 
