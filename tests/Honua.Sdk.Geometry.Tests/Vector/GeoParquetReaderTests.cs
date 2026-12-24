@@ -219,6 +219,17 @@ public sealed class GeoParquetReaderTests
         Assert.Equal(rows, set.Features.Count);
     }
 
+    [Fact]
+    public async Task GeoParquet_LastNanosecondOfTheDay_IsComparedAsATime()
+    {
+        using var file = SeenFile(physicalType: 2, Plain(2, 86_399_999_999_999), writer => WriteTimeLogicalType(writer, 7, unit: 3, isUtc: true));
+
+        var set = await VectorPayloadReaders.ReadAsync(
+            file, VectorPayloadFormat.GeoParquet, new VectorPayloadReadOptions { Query = new() { Where = "seen > '23:00'" } });
+
+        Assert.Equal("23:59:59.999999999", Assert.Single(set.Features).Attributes["seen"].GetString());
+    }
+
     [Theory]
     [InlineData(2_440_588, 0, "1970-01-01T00:00:00")]
     [InlineData(2_460_370, 45_045_250_000_001, "2024-02-29T12:30:45.250000001")]
