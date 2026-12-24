@@ -42,7 +42,7 @@ public sealed class LiveProcessTests(LiveServer server)
 
         var near = await client.NearAsync(from, to, timeout.Token);
 
-        var distance = Layer(near.Outputs).GetProperty("features")[0].GetProperty("properties").GetProperty("NEAR_DIST").GetDouble();
+        var distance = ProcessOutput.LayerIn(near.Outputs).GetProperty("features")[0].GetProperty("properties").GetProperty("NEAR_DIST").GetDouble();
         Assert.Equal(100, distance, 0.01);
     }
 
@@ -57,7 +57,7 @@ public sealed class LiveProcessTests(LiveServer server)
 
         var buffered = await new HonuaProcessesClient(http).BufferAsync(layer, 100, timeout.Token);
 
-        var ring = Layer(buffered.Outputs).GetProperty("features")[0].GetProperty("geometry").GetProperty("coordinates")[0];
+        var ring = ProcessOutput.LayerIn(buffered.Outputs).GetProperty("features")[0].GetProperty("geometry").GetProperty("coordinates")[0];
         Assert.Equal(500100, ring.EnumerateArray().Max(static point => point[0].GetDouble()), 1.0);
     }
 
@@ -120,9 +120,7 @@ public sealed class LiveProcessTests(LiveServer server)
         return JsonElement.Parse(body).GetProperty("count").GetInt32();
     }
 
-    private static int FeatureCount(Dictionary<string, JsonElement> outputs) => Layer(outputs).GetProperty("features").GetArrayLength();
-
-    private static JsonElement Layer(Dictionary<string, JsonElement> outputs) => Assert.Single(outputs).Value.GetProperty("value");
+    private static int FeatureCount(Dictionary<string, JsonElement> outputs) => ProcessOutput.LayerIn(outputs).GetProperty("features").GetArrayLength();
 
     private static string Points(params double[][] coordinates) => Collection(coordinates.Select(
         point => $$"""{"type":"Point","coordinates":{{JsonSerializer.Serialize(point)}}}"""));

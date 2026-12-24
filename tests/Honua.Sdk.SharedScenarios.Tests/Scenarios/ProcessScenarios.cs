@@ -67,7 +67,7 @@ internal static class ProcessScenarios
     }
 
     private static JsonElement[] FeaturesOf(HonuaProcessResults results)
-        => Assert.Single(results.Outputs).Value.GetProperty("value").GetProperty("features").EnumerateArray().ToArray();
+        => ProcessOutput.LayerIn(results.Outputs).GetProperty("features").EnumerateArray().ToArray();
 
     private static long ObjectIdOf(JsonElement feature)
         => feature.GetProperty("properties").GetProperty("objectid").GetInt64();
