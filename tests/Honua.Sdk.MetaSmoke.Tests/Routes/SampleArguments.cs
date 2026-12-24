@@ -65,7 +65,7 @@ internal sealed class SampleArguments(string serviceId, bool setOptionalValues, 
     // Each of these rules out another optional value, or has no meaning on some transports.
     private static readonly HashSet<string> LeftOut = new(StringComparer.OrdinalIgnoreCase)
     {
-        "bbox", "bounds", "content", "filePath", "filterLanguage", "filterXml", "forceWrite", "globalId", "path", "rawMapJson", "sourceLayer", "spatialFilter", "timeFilter", "uploadId", "validateOnly",
+        "bbox", "bounds", "content", "filePath", "filterLanguage", "filterXml", "forceWrite", "globalId", "path", "rawMapJson", "session", "sourceLayer", "spatialFilter", "timeFilter", "uploadId", "validateOnly",
 
         // Image service statistics take one area, and the server's operation has no parameter for the others.
         "RasterCoverageStatisticsRequest.AreaOfInterest", "RasterCoverageStatisticsRequest.Filter",

@@ -91,8 +91,30 @@ await using (var readSession = await versionClient.BeginReadSessionAsync("parcel
 }
 
 await using var editSession = await versionClient.BeginEditSessionAsync("parcels", versionGuid, cancellationToken);
-// Perform feature edits against the branch version here, then reconcile and post.
+await featureServer.ApplyEditsAsync(
+    new FeatureEditRequest
+    {
+        Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
+        Session = editSession.FeatureEdits,
+        Updates = [update],
+    },
+    cancellationToken);
 ```
+
+An edit without `Session` goes to the default version. The server applies each edit when it receives it, so there is
+nothing to save at the end of the session. `FeatureServerEditRequest.GdbVersion` does the same for native edits, and
+`FeatureServerQueryParams.GdbVersion` reads a version by name or GUID:
+
+```csharp
+var page = await featureServer.QueryAsync(
+    "parcels",
+    layerId: 0,
+    new FeatureServerQueryParams { Where = "1=1", GdbVersion = editSession.VersionGuid },
+    cancellationToken);
+```
+
+Only GeoServices REST edits can target a version. gRPC, OGC API Features and WFS edits throw `NotSupportedException`
+for a request with a `Session`.
 
 ## Reconcile, Resolve Conflicts, and Post
 
@@ -134,7 +156,8 @@ Console.WriteLine($"Posted {post.AppliedChanges} changes onto DEFAULT.");
 ```
 
 For large branches, start non-blocking jobs with `StartReconcileJobAsync` or `StartPostJobAsync` and
-poll `GetJobStatusAsync(target, jobId, cancellationToken)` until completion.
+poll `GetJobStatusAsync(target, jobId, cancellationToken)` until `IsTerminal`. A failed job is an answer, not an
+exception: its `Status` is `failed` and `Error` says why.
 
 ## Error Handling
 

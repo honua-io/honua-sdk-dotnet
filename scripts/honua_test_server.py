@@ -181,6 +181,7 @@ def server_configuration(endpoints: Endpoints, licensing_mode: str, fixture: dic
         "Kestrel__Endpoints__Grpc__Protocols": "Http2",
         "Geocoding__Providers__Nominatim__Enabled": "false",
         "Capabilities__Experimental__realtime.feature-streams__Enabled": "true",
+        "Capabilities__Experimental__versioning.branch__Enabled": "true",
         **fixture,
     }
 

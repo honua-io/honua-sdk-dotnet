@@ -165,6 +165,7 @@ public sealed partial class HonuaWfsClient
     {
         ArgumentNullException.ThrowIfNull(request);
         request.ThrowIfValidateOnly("WFS-T transactions");
+        request.ThrowIfSession("WFS-T transactions");
         if (request.ForceWrite)
         {
             throw new NotSupportedException("WFS-T transactions do not support ForceWrite.");

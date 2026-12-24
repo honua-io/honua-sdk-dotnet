@@ -79,12 +79,14 @@ public sealed class WfsAnswerTests
     }
 
     [Fact]
-    public async Task ForceWrite_IsRefusedBeforeARequestIsSent()
+    public async Task ForceWriteAndEditSession_AreRefusedBeforeARequestIsSent()
     {
         var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("A request was sent."));
 
         await Assert.ThrowsAsync<NotSupportedException>(() => client.ApplyEditsAsync(
             new FeatureEditRequest { Source = Source, DeleteObjectIds = [1], ForceWrite = true }));
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.ApplyEditsAsync(
+            new FeatureEditRequest { Source = Source, DeleteObjectIds = [1], Session = new FeatureEditSession { SessionId = "s" } }));
     }
 
     [Theory]
