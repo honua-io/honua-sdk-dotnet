@@ -16,7 +16,7 @@ public sealed class HonuaConsoleSharePathAndRegistrationTests
     [InlineData(".")]
     [InlineData("..")]
     [InlineData("a\nb")]
-    public async Task GetShareAsync_UnsafeShareId_ThrowsBeforeSending(string shareId)
+    public async Task GetShareAsync_UnsafeItemId_ThrowsBeforeSending(string itemId)
     {
         var sent = 0;
         using var http = CreateHttpClient(_ =>
@@ -26,9 +26,9 @@ public sealed class HonuaConsoleSharePathAndRegistrationTests
         });
         var client = new HonuaConsoleShareClient(http);
 
-        var ex = await Assert.ThrowsAsync<ArgumentException>(() => client.GetShareAsync(shareId));
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => client.GetShareAsync(itemId));
 
-        Assert.Equal(nameof(shareId), ex.ParamName);
+        Assert.Equal(nameof(itemId), ex.ParamName);
         Assert.Equal(0, sent);
     }
 
@@ -45,7 +45,7 @@ public sealed class HonuaConsoleSharePathAndRegistrationTests
 
         await client.GetShareAsync("layer/1");
 
-        Assert.Equal("/api/v1/console/shares/layer%2F1", path);
+        Assert.Equal("/api/v1/console/content/layer%2F1/share", path);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class HonuaConsoleSharePathAndRegistrationTests
 
         Assert.Equal("share.example", share.Uri!.Host);
         Assert.Equal("share-key", share.ApiKey);
-        Assert.Equal("/api/v1/console/shares/share-1", share.Uri.AbsolutePath);
+        Assert.Equal("/api/v1/console/content/share-1/share", share.Uri.AbsolutePath);
         Assert.Equal("export.example", export.Uri!.Host);
         Assert.Equal("export-key", export.ApiKey);
         Assert.Equal("open-data.example", openData.Uri!.Host);

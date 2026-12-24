@@ -44,9 +44,13 @@ internal static class WfsCapabilitiesParser
             ServiceType = serviceType,
             ServiceTypeVersion = serviceTypeVersion,
             FeatureTypes = featureTypes,
+            Operations = OperationElements(root).Select(operation => operation.Attribute("name")?.Value).OfType<string>().ToList(),
             OutputFormats = outputFormats,
         };
     }
+
+    private static IEnumerable<XElement> OperationElements(XElement root)
+        => root.Element(WfsNamespaces.Ows + "OperationsMetadata")?.Elements(WfsNamespaces.Ows + "Operation") ?? [];
 
     private static WfsFeatureType ParseFeatureType(XElement el)
     {
@@ -89,10 +93,7 @@ internal static class WfsCapabilitiesParser
 
     private static List<string> ParseGlobalOutputFormats(XElement root)
     {
-        var opsMeta = root.Element(WfsNamespaces.Ows + "OperationsMetadata");
-        if (opsMeta is null) return [];
-
-        var getFeatureOp = opsMeta.Elements(WfsNamespaces.Ows + "Operation")
+        var getFeatureOp = OperationElements(root)
             .FirstOrDefault(e => e.Attribute("name")?.Value == "GetFeature");
         if (getFeatureOp is null) return [];
 

@@ -110,6 +110,11 @@ internal sealed class RestClientHost : IDisposable
             ?? throw new InvalidOperationException($"No package registers {typeof(T).Name}.");
     }
 
+    public object Client(Type client) => new[] { client }.Concat(client.GetInterfaces())
+        .Select(_provider.GetService)
+        .FirstOrDefault(service => service?.GetType() == client)
+        ?? ActivatorUtilities.CreateInstance(_provider, client, HttpClient);
+
     public void Dispose()
     {
         HttpClient.Dispose();

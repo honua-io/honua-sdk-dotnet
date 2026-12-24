@@ -470,13 +470,39 @@ public sealed class HonuaConsoleShareOpenDataClientTests
         Assert.Equal(System.Threading.Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
     }
 
-    private static string MinimalPageEnvelope(string itemId)
+    [Theory]
+    [InlineData("map", HonuaConsoleContentKind.Map)]
+    [InlineData("app", HonuaConsoleContentKind.App)]
+    [InlineData("dataset", HonuaConsoleContentKind.Dataset)]
+    [InlineData("a-later-kind", HonuaConsoleContentKind.Unknown)]
+    public async Task GetPageAsync_ReadsEveryItemTypeTheServerSends(string itemType, HonuaConsoleContentKind expected)
+    {
+        using var http = CreateHttpClient(_ => JsonResponse(MinimalPageEnvelope("item-1", itemType)));
+
+        var page = await new HonuaConsoleShareOpenDataClient(http).GetPageAsync("item-1");
+
+        Assert.Equal(expected, page.Eligibility.ItemType);
+    }
+
+    [Fact]
+    public async Task PublishStacAsync_RefusedWithStatus200_Throws()
+    {
+        using var http = CreateHttpClient(_ => JsonResponse(
+            """{ "success": false, "message": "The page is not valid.", "data": { "itemId": "item-1", "status": "unpublished", "revision": 1 } }"""));
+
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
+            () => new HonuaConsoleShareOpenDataClient(http).PublishStacAsync("item-1"));
+
+        Assert.Contains("The page is not valid.", ex.Message, StringComparison.Ordinal);
+    }
+
+    private static string MinimalPageEnvelope(string itemId, string itemType = "layer")
         => $$"""
             {
               "success": true,
               "data": {
                 "page": { "itemId": "{{itemId}}", "tags": [], "distributions": [], "provenanceRefs": [] },
-                "eligibility": { "itemId": "{{itemId}}", "itemType": "layer", "eligible": true, "reasonCode": "eligible", "reason": "ok", "accessTier": "public-indexed", "hasPage": true },
+                "eligibility": { "itemId": "{{itemId}}", "itemType": "{{itemType}}", "eligible": true, "reasonCode": "eligible", "reason": "ok", "accessTier": "public-indexed", "hasPage": true },
                 "stacPublication": { "itemId": "{{itemId}}", "status": "unpublished", "revision": 0 },
                 "dcatValidation": { "isValid": true, "issues": [] }
               }

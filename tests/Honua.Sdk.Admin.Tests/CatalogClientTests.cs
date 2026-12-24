@@ -1,8 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
 using System.Net;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Tests.Fixtures;
@@ -78,17 +78,6 @@ public sealed class CatalogClientTests
     }
 
     [Fact]
-    public async Task ExplicitMetadataKinds_PropagateUnsupportedRouteFailure()
-    {
-        var client = CreateCatalogClient(_ => Task.FromResult(TestHelpers.CreateErrorResponse(HttpStatusCode.NotFound, "route not served")));
-        var error = await Assert.ThrowsAsync<HonuaAdminApiException>(() => client.SearchAsync(new CatalogQueryOptions
-        {
-            Kinds = [CatalogItemKind.Group, CatalogItemKind.SourceDescriptor]
-        }));
-        Assert.Equal(HttpStatusCode.NotFound, error.StatusCode);
-    }
-
-    [Fact]
     public async Task ServiceListAndLookup_UseCanonicalServiceEndpointWithoutLegacyMetadataRoutes()
     {
         var requests = new List<string>();
@@ -121,21 +110,7 @@ public sealed class CatalogClientTests
     }
 
     [Fact]
-    public async Task ListServicesAsync_WithMetadataFilter_PropagatesMetadataFailure()
-    {
-        var client = CreateCatalogClient(_ => Task.FromResult(
-            TestHelpers.CreateErrorResponse(HttpStatusCode.NotFound, "metadata resources are unavailable")));
-
-        var exception = await Assert.ThrowsAsync<HonuaAdminApiException>(() => client.ListServicesAsync(new CatalogQueryOptions
-        {
-            Owner = "gis"
-        }));
-
-        Assert.Equal(HttpStatusCode.NotFound, exception.StatusCode);
-    }
-
-    [Fact]
-    public async Task SearchAsync_ReturnsServicesLayersGroupsAndSavedSourceDescriptors()
+    public async Task SearchAsync_ReturnsServicesAndLayersWithTheirMetadata()
     {
         var requests = new Dictionary<string, int>(StringComparer.Ordinal);
         var client = CreateCatalogClient(req =>
@@ -144,50 +119,6 @@ public sealed class CatalogClientTests
             requests[pathAndQuery] = requests.GetValueOrDefault(pathAndQuery) + 1;
             return CatalogRoute(req.RequestUri!) switch
             {
-                "/api/v1/admin/metadata/resources?kind=Service" => Task.FromResult(TestHelpers.CreateJsonResponse(new[]
-                {
-                    MetadataResource("Service", "default", "parks", labels: new Dictionary<string, string>
-                    {
-                        ["tags"] = "public,reference",
-                        ["owner"] = "gis"
-                    })
-                })),
-                "/api/v1/admin/metadata/resources?kind=Layer" => Task.FromResult(TestHelpers.CreateJsonResponse(new[]
-                {
-                    MetadataResource(
-                        "Layer",
-                        "default",
-                        "parks-layer",
-                        new { serviceName = "parks", layerId = 0, description = "Park asset layer" },
-                        new Dictionary<string, string> { ["tags"] = "public", ["owner"] = "gis" })
-                })),
-                "/api/v1/admin/metadata/resources?kind=Group" => Task.FromResult(TestHelpers.CreateJsonResponse(new[]
-                {
-                    MetadataResource(
-                        "Group",
-                        "default",
-                        "field-ops",
-                        new { description = "Field operations catalog group" },
-                        new Dictionary<string, string> { ["tags"] = "operations", ["owner"] = "gis" })
-                })),
-                "/api/v1/admin/metadata/resources?kind=SourceDescriptor" => Task.FromResult(TestHelpers.CreateJsonResponse(new[]
-                {
-                    MetadataResource(
-                        "SourceDescriptor",
-                        "default",
-                        "parks-source",
-                        new
-                        {
-                            sourceDescriptor = new
-                            {
-                                id = "parks-source",
-                                protocol = "geoservices-feature-service",
-                                locator = new { serviceId = "parks", layerId = 0 },
-                                capabilities = new[] { "Query" }
-                            }
-                        },
-                        new Dictionary<string, string> { ["tags"] = "saved", ["owner"] = "gis" })
-                })),
                 "/api/v1/admin/services/" => Task.FromResult(TestHelpers.CreateJsonResponse(ServicePage(new
                 {
                     serviceName = "parks",
@@ -237,16 +168,15 @@ public sealed class CatalogClientTests
 
         var result = await client.SearchAsync(new CatalogQueryOptions
         {
-            Kinds = [CatalogItemKind.Service, CatalogItemKind.Layer, CatalogItemKind.Group, CatalogItemKind.SourceDescriptor]
+            Kinds = [CatalogItemKind.Service, CatalogItemKind.Layer]
         });
 
-        Assert.Equal(4, result.TotalCount);
+        Assert.Equal(2, result.TotalCount);
         Assert.Null(result.NextOffset);
 
         var service = Assert.Single(result.Items, item => item.Kind == CatalogItemKind.Service);
         Assert.Equal("parks", service.Service!.Name);
         Assert.Contains("MapServer", service.ServiceTypes);
-        Assert.Equal("gis", service.Owner);
         Assert.Equal("PROJCS[\"Site grid\"]", service.Extent!.Crs);
 
         var layer = Assert.Single(result.Items, item => item.Kind == CatalogItemKind.Layer);
@@ -256,11 +186,6 @@ public sealed class CatalogClientTests
         Assert.Equal("parks", layer.Layer.SourceDescriptor.Locator.ServiceId);
         Assert.Equal(0, layer.Layer.SourceDescriptor.Locator.LayerId);
 
-        var group = Assert.Single(result.Items, item => item.Kind == CatalogItemKind.Group);
-        Assert.Equal("field-ops", group.Group!.Name);
-
-        var descriptor = Assert.Single(result.Items, item => item.Kind == CatalogItemKind.SourceDescriptor);
-        Assert.Equal("parks-source", descriptor.SourceDescriptor!.Descriptor.Id);
         Assert.Equal(1, requests["/rest/services/parks/FeatureServer?f=json"]);
     }
 
@@ -272,18 +197,6 @@ public sealed class CatalogClientTests
             var pathAndQuery = req.RequestUri!.PathAndQuery;
             return CatalogRoute(req.RequestUri!) switch
             {
-                "/api/v1/admin/metadata/resources?kind=Service" => Task.FromResult(TestHelpers.CreateJsonResponse(Array.Empty<object>())),
-                "/api/v1/admin/metadata/resources?kind=Layer" => Task.FromResult(TestHelpers.CreateJsonResponse(new[]
-                {
-                    MetadataResource(
-                        "Layer",
-                        "default",
-                        "parks-layer",
-                        new { serviceName = "parks", layerId = 0 },
-                        new Dictionary<string, string> { ["tags"] = "public" })
-                })),
-                "/api/v1/admin/metadata/resources?kind=Group" => Task.FromResult(TestHelpers.CreateJsonResponse(Array.Empty<object>())),
-                "/api/v1/admin/metadata/resources?kind=SourceDescriptor" => Task.FromResult(TestHelpers.CreateJsonResponse(Array.Empty<object>())),
                 "/api/v1/admin/services/" => Task.FromResult(TestHelpers.CreateJsonResponse(ServicePage(new
                 {
                     serviceName = "parks",
@@ -316,7 +229,6 @@ public sealed class CatalogClientTests
             Kinds = [CatalogItemKind.Layer],
             Query = "park",
             ServiceTypes = ["FeatureServer"],
-            Tags = ["public"],
             GeometryTypes = ["Point"],
             Capabilities = ["Attachments"],
             Limit = 1
@@ -338,10 +250,6 @@ public sealed class CatalogClientTests
             requests[pathAndQuery] = requests.GetValueOrDefault(pathAndQuery) + 1;
             return CatalogRoute(req.RequestUri!) switch
             {
-                "/api/v1/admin/metadata/resources?kind=Service" => Task.FromResult(TestHelpers.CreateJsonResponse(Array.Empty<object>())),
-                "/api/v1/admin/metadata/resources?kind=Layer" => Task.FromResult(TestHelpers.CreateJsonResponse(Array.Empty<object>())),
-                "/api/v1/admin/metadata/resources?kind=Group" => Task.FromResult(TestHelpers.CreateJsonResponse(Array.Empty<object>())),
-                "/api/v1/admin/metadata/resources?kind=SourceDescriptor" => Task.FromResult(TestHelpers.CreateJsonResponse(Array.Empty<object>())),
                 "/api/v1/admin/services/" => Task.FromResult(TestHelpers.CreateJsonResponse(ServicePage(
                     new
                     {
@@ -412,51 +320,6 @@ public sealed class CatalogClientTests
         Assert.Equal(1, requests["/rest/services/beta/FeatureServer/1?f=json"]);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task MetadataLookups_PropagateUnsupportedApiFailure(bool group)
-    {
-        var client = CreateCatalogClient(_ => Task.FromResult(TestHelpers.CreateErrorResponse(HttpStatusCode.NotFound, "route not served")));
-        var error = await Assert.ThrowsAsync<HonuaAdminApiException>(async () =>
-        {
-            if (group)
-            {
-                await client.GetGroupAsync("default", "missing");
-            }
-            else
-            {
-                await client.GetSourceDescriptorAsync("default", "missing");
-            }
-        });
-        Assert.Equal(HttpStatusCode.NotFound, error.StatusCode);
-    }
-
-    [Fact]
-    public async Task MetadataLookups_ReturnNullOnlyAfterSuccessfulEmptyListing()
-    {
-        var client = CreateCatalogClient(_ => Task.FromResult(TestHelpers.CreateJsonResponse(Array.Empty<object>())));
-        Assert.Null(await client.GetGroupAsync("default", "missing"));
-        Assert.Null(await client.GetSourceDescriptorAsync("default", "missing"));
-    }
-
-    [Fact]
-    public async Task GetGroupAsync_ResolvesExactIdentityFromLegacyListing()
-    {
-        var client = CreateCatalogClient(req =>
-        {
-            Assert.Equal("/api/v1/admin/metadata/resources?kind=Group", req.RequestUri!.PathAndQuery);
-            return Task.FromResult(TestHelpers.CreateJsonResponse(new[]
-            {
-                MetadataResource("Group", "another", "field-ops"),
-                MetadataResource("Group", "default", "field-ops")
-            }));
-        });
-        var group = await client.GetGroupAsync("default", "field-ops");
-        Assert.NotNull(group);
-        Assert.Equal("default", group.Namespace);
-    }
-
     private static string CatalogRoute(Uri uri) =>
         uri.AbsolutePath == "/api/v1/admin/services/" ? uri.AbsolutePath : uri.PathAndQuery;
 
@@ -469,24 +332,43 @@ public sealed class CatalogClientTests
         layerTotal = 0
     };
 
-    private static object MetadataResource(
-        string kind,
-        string ns,
-        string name,
-        object? spec = null,
-        Dictionary<string, string>? labels = null)
-        => new
+    [Fact]
+    public async Task GetLayerAsync_MissingLayerReportedWithHttp200_ReturnsNull()
+    {
+        var client = ClientForFeatureServerReply("/rest/services/parks/FeatureServer/9?f=json", GeoServicesError(404));
+
+        Assert.Null(await client.GetLayerAsync("parks", 9));
+    }
+
+    [Theory]
+    [InlineData(499, HonuaFailureKind.Authentication)]
+    [InlineData(500, HonuaFailureKind.Server)]
+    public async Task ErrorReportedWithHttp200_IsThrown(int code, HonuaFailureKind kind)
+    {
+        var layers = ClientForFeatureServerReply("/rest/services/parks/FeatureServer/0?f=json", GeoServicesError(code));
+        var services = ClientForFeatureServerReply("/rest/services/parks/FeatureServer?f=json", GeoServicesError(code));
+
+        Assert.Equal(kind, (await Assert.ThrowsAsync<HonuaAdminApiException>(() => layers.GetLayerAsync("parks", 0))).FailureKind);
+        Assert.Equal(kind, (await Assert.ThrowsAsync<HonuaAdminApiException>(() => services.ListServicesAsync())).FailureKind);
+    }
+
+    [Fact]
+    public async Task GetLayerAsync_ReplyWithoutALayerId_IsAnInvalidResponse()
+    {
+        var client = ClientForFeatureServerReply("/rest/services/parks/FeatureServer/0?f=json", new { name = "Trails" });
+
+        var exception = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => client.GetLayerAsync("parks", 0));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, exception.FailureKind);
+    }
+
+    private static object GeoServicesError(int code) => new { error = new { code, message = "The request failed.", details = Array.Empty<string>() } };
+
+    private static HonuaCatalogClient ClientForFeatureServerReply(string path, object reply) => CreateCatalogClient(request =>
+        Task.FromResult(request.RequestUri!.PathAndQuery switch
         {
-            apiVersion = "honua.io/v1alpha1",
-            kind,
-            metadata = new
-            {
-                id = $"{ns}/{kind}/{name}",
-                name,
-                @namespace = ns,
-                labels,
-                createdAt = DateTimeOffset.Parse("2026-04-30T00:00:00Z", CultureInfo.InvariantCulture)
-            },
-            spec = spec ?? new { description = $"{name} description" }
-        };
+            var sent when sent == path => TestHelpers.CreateRawJsonResponse(reply),
+            "/rest/services/parks/FeatureServer?f=json" => TestHelpers.CreateRawJsonResponse(new { layers = new[] { new { id = 0, name = "Trails" } } }),
+            _ => TestHelpers.CreateJsonResponse(ServicePage(new { serviceName = "parks", enabledProtocols = new[] { "FeatureServer" } })),
+        }));
 }

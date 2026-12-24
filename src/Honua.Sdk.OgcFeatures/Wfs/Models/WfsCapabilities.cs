@@ -26,6 +26,9 @@ public sealed class WfsCapabilities
     /// <summary>Feature types advertised by the service.</summary>
     public IReadOnlyList<WfsFeatureType> FeatureTypes { get; init; } = [];
 
+    /// <summary>Names of the operations declared by the service, for example <c>GetFeature</c>.</summary>
+    public IReadOnlyList<string> Operations { get; init; } = [];
+
     /// <summary>Output formats supported globally by the service.</summary>
     public IReadOnlyList<string> OutputFormats { get; init; } = [];
 }

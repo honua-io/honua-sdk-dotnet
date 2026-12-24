@@ -26,7 +26,7 @@ internal static partial class DiagnosticSanitizer
     private static readonly HashSet<string> SafePathSegments = new(StringComparer.OrdinalIgnoreCase)
     {
         "api", "capabilities", "collections", "conformance", "features", "featureserver", "health",
-        "healthz", "honua", "items", "layers", "mapserver", "maps", "ogc", "query", "readiness",
+        "healthz", "honua", "items", "layers", "manifest", "mapserver", "maps", "ogc", "query", "readiness",
         "ready", "records", "search", "services", "stac", "tiles", "v1", "v2"
     };
 

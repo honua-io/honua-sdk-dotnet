@@ -184,6 +184,7 @@ public sealed class MigrationToolkitTests
             new MigrationInventoryScanRequest
             {
                 SourceKind = "geoservices",
+                SourceUrl = "https://source.example.test",
                 ArtifactSet = "all"
             }));
 

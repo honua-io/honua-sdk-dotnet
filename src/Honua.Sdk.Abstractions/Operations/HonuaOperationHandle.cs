@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Abstractions.Operations;
 
@@ -60,9 +61,12 @@ public sealed class HonuaOperationHandle
 }
 
 /// <summary>Lifecycle status reported by the server operation runtime.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaOperationStatus>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaOperationStatus>))]
 public enum HonuaOperationStatus
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>The invocation was accepted.</summary>
     Accepted,
 

@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
 
@@ -229,11 +230,14 @@ public sealed record GeoservicesImportCancelResponse
 /// reconciliation finding blocked completion — data and layer are left in place for operator
 /// review), <see cref="Failed"/>, and <see cref="Cancelled"/>.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<GeoservicesImportStatus>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<GeoservicesImportStatus>))]
 public enum GeoservicesImportStatus
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Import is queued for processing.</summary>
-    Queued,
+    Queued = 0,
 
     /// <summary>Discovering service metadata.</summary>
     Discovering,

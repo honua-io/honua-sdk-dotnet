@@ -45,9 +45,7 @@ internal static class AdminHttpHelper
 
     public static void EnsureEnvelopeSucceeded(HttpResponseMessage response, string body)
     {
-        if (ReadRoot(body) is { } root
-            && root.TryGetProperty("success", out var success)
-            && success.ValueKind == JsonValueKind.False)
+        if (HttpProblemResponse.ReportsFailure(body))
         {
             throw CreateException(response, body, "API response indicated failure.");
         }

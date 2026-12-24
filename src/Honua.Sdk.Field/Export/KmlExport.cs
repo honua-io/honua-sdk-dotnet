@@ -64,8 +64,8 @@ internal sealed class KmlExport
         writer.WriteElementString("name", Safe(record, TableColumn.RecordId.Name, record.RecordId));
 
         writer.WriteStartElement("ExtendedData");
-        WriteData(writer, _recordFields.Names[TableColumn.Status.Name], record.Status.ToString());
-        WriteAnswers(writer, row, _recordFields);
+        WriteData(writer, _recordFields.FixedName, record.Status.ToString());
+        WriteAnswers(writer, row, _recordFields.Fields);
         foreach (var section in _repeatSections)
         {
             foreach (var answers in CapturedAnswers.OfRepeatRows(section.Section, record))
@@ -91,27 +91,32 @@ internal sealed class KmlExport
     private void WriteRepeatRow(XmlWriter writer, ExportRow row, NamedSection section)
     {
         var prefix = string.Create(CultureInfo.InvariantCulture, $"{section.Name}[{row.Answers.RowIndex}].");
-        var names = section.Fields.Names.ToDictionary(entry => entry.Key, entry => prefix + entry.Value, StringComparer.Ordinal);
         if (row.Answers.RepeatRowId is { } rowId)
         {
             var path = row.Answers.PathPrefix + TableColumn.RepeatRowId.Name;
-            WriteData(writer, names[TableColumn.RepeatRowId.Name], Safe(row.Record, path, rowId));
+            WriteData(writer, prefix + section.Fields.FixedName, Safe(row.Record, path, rowId));
         }
 
-        WriteAnswers(writer, row, section.Fields with { Names = names });
+        WriteAnswers(writer, row, section.Fields.Fields, prefix);
     }
 
-    private void WriteAnswers(XmlWriter writer, ExportRow row, NamedFields fields)
+    private void WriteAnswers(XmlWriter writer, ExportRow row, IReadOnlyList<(FormField Field, string Name)> fields, string prefix = "")
     {
-        foreach (var field in fields.Fields)
+        foreach (var (field, name) in fields)
         {
             var text = FieldValue.Text(ExportValue.Cell(row.Answers, field));
-            WriteData(writer, fields.Names[field.FieldId], Safe(row.Record, row.Answers.PathPrefix + field.FieldId, text));
+            WriteData(writer, prefix + name, Safe(row.Record, row.Answers.PathPrefix + field.FieldId, text));
         }
     }
 
     private NamedFields NameFields(IReadOnlyList<FormField> fields, string fixedName, string pathPrefix = "")
-        => new(fields, XmlNames([fixedName, .. fields.Select(field => field.FieldId)], pathPrefix));
+    {
+        var names = ExportValue.DistinctNames(
+            [fixedName, .. fields.Select(field => field.FieldId)],
+            (name, message) => _warnings.Add(new ExportWarning(null, pathPrefix + name, message)));
+        var xmlNames = XmlNames(names, pathPrefix);
+        return new NamedFields(xmlNames[fixedName], fields.Zip(names.Skip(1), (field, name) => (field, xmlNames[name])).ToList());
+    }
 
     // Named once for the whole document, so a name means the same field in every placemark.
     private Dictionary<string, string> XmlNames(IEnumerable<string> names, string pathPrefix = "")
@@ -128,7 +133,7 @@ internal sealed class KmlExport
         writer.WriteEndElement();
     }
 
-    private sealed record NamedFields(IReadOnlyList<FormField> Fields, Dictionary<string, string> Names);
+    private sealed record NamedFields(string FixedName, IReadOnlyList<(FormField Field, string Name)> Fields);
 
     private sealed record NamedSection(FormSection Section, string Name, NamedFields Fields);
 }

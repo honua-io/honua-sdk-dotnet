@@ -182,11 +182,6 @@ public sealed partial class HonuaGrpcClient :
     private DateTime CreateDeadline()
         => HonuaGrpcClientSupport.CreateDeadline(_options);
 
-    private static List<string> BuildDiscoveredCapabilities()
-        => FeatureCapabilities.All
-            .Where(FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Grpc).Contains)
-            .ToList();
-
     private static SourceSchema BuildSourceSchema(Models.QueryFeaturesResponse response, Models.Extent? extent)
     {
         var objectIdField = string.IsNullOrWhiteSpace(response.ObjectIdFieldName) ? null : response.ObjectIdFieldName;
@@ -200,8 +195,8 @@ public sealed partial class HonuaGrpcClient :
             GeometryType = ToSourceGeometryType(response.GeometryType),
             Extent = extent is not null ? ToFeatureBoundingBox(extent) : null,
             SpatialReference = FormatSpatialReference(response.SpatialReference),
-            EditCapabilities = GrpcEditCapabilities,
-            AttachmentCapabilities = GrpcAttachmentCapabilities,
+            EditCapabilities = UndeclaredEditCapabilities,
+            AttachmentCapabilities = UndeclaredAttachmentCapabilities,
         };
     }
 

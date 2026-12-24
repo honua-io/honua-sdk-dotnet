@@ -86,7 +86,7 @@ Write tests always run with the others. They add their own features, delete them
 The `Contract Conformance (pinned)` job in `.github/workflows/conformance.yml`
 runs on every pull request, whatever it changes. It starts one server through
 `.github/actions/start-honua-server`, runs the live conformance reads and every
-test in this suite against it, and fails when a test fails or fewer than 43
+test in this suite against it, and fails when a test fails or fewer than 53
 protocol tests are executed. The action reads the WFS type name from the
 server's capabilities document.
 
@@ -99,12 +99,16 @@ reason.
 |----------------|-----------------------|
 | Admin | Compatibility, service settings, enabled protocol assertions |
 | Catalog | Service listing and service lookup through `IHonuaCatalogClient` |
+| Catalog errors | A missing layer that the server reports in a 200 reply is read as missing |
+| Console share | Access tier, dependency closure, public link and embed token round-trips, open-data page, export definitions |
+| `honua` tool | Forms import and export round-trip, `doctor` probe |
 | Geocoding | Forward, reverse, suggest, and batch when geocoder fixture values are configured |
 | Spec | Validate canonical spec JSON, plan, apply SSE stream |
 | gRPC | Bounded `QueryFeaturesAsync`, geometry omitted |
 | WFS | `GetCapabilities`, `DescribeFeatureType`, typed and format-handler `GetFeatures`, hits/count, two-page async enumeration |
 | GeoServices FeatureServer | Service/layer info, bounded typed/raw queries, single object-ID lookup, count/IDs, extent, distinct offset pages, exact object-ID batches |
 | FeatureServer edits | Add/update/delete round-trip |
+| Read-only service | gRPC and FeatureServer discovery list no edits; GeoJSON query attributes equal the database rows |
 | OGC API Features | Landing page, core conformance, collections, collection, queryables, bounded typed/raw GeoJSON items, item by id, two-page next-link traversal |
 | Scenes | List, metadata get, resolve 3D Tiles-capable scene |
 | Routing/NAServer | Metadata, directions, optional service area, optional closest facility |

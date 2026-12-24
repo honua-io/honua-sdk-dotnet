@@ -119,7 +119,9 @@
     }
   ],
   "renamedSymbols": {
-    "Honua.Sdk.Abstractions.Console.Share.HonuaConsoleContentItemType": "Honua.Sdk.Abstractions.Console.Share.HonuaConsoleContentKind"
+    "Honua.Sdk.Abstractions.Console.Share.HonuaConsoleContentItemType": "Honua.Sdk.Abstractions.Console.Share.HonuaConsoleContentKind",
+    "Honua.Sdk.Abstractions.Console.Share.HonuaConsoleContentKind.GeneratedApp": "Honua.Sdk.Abstractions.Console.Share.HonuaConsoleContentKind.App",
+    "Honua.Sdk.Abstractions.Console.Share.HonuaConsoleContentKind.SavedMap": "Honua.Sdk.Abstractions.Console.Share.HonuaConsoleContentKind.Map"
   },
   "allowedSymbols": [
     {

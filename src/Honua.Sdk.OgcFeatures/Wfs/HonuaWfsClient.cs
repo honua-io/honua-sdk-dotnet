@@ -37,6 +37,11 @@ public sealed partial class HonuaWfsClient :
         SupportsRollbackOnFailure = true,
         NativeSurface = "WFS-T Transaction",
     };
+    private static readonly FeatureEditCapabilities UndeclaredEditCapabilities = new()
+    {
+        NativeSurface = "WFS-T Transaction",
+        UnsupportedReason = "The WFS service does not declare the Transaction operation.",
+    };
     private static readonly FeatureAttachmentCapabilities UnsupportedAttachmentCapabilities = new()
     {
         NativeSurface = "WFS attachments",

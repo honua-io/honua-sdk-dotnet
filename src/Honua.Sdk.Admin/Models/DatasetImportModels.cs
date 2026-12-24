@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
 
@@ -32,9 +33,12 @@ public sealed record DatasetJobPollOptions
 }
 
 /// <summary>Geospatial vector file formats supported by the server import endpoints.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<DatasetFileFormat>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<DatasetFileFormat>))]
 public enum DatasetFileFormat
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>GeoJSON format.</summary>
     GeoJson = 0,
 
@@ -76,9 +80,12 @@ public enum DatasetFileFormat
 }
 
 /// <summary>Geometry validation mode advertised by server import limits.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<DatasetImportGeometryValidityMode>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<DatasetImportGeometryValidityMode>))]
 public enum DatasetImportGeometryValidityMode
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Accept geometries without rejecting invalid topologies.</summary>
     Accept = 0,
 
@@ -90,9 +97,12 @@ public enum DatasetImportGeometryValidityMode
 }
 
 /// <summary>Severity of a dataset import validation diagnostic.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<DatasetImportValidationSeverity>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<DatasetImportValidationSeverity>))]
 public enum DatasetImportValidationSeverity
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Blocking validation error.</summary>
     Error = 0,
 
@@ -225,7 +235,7 @@ public sealed record DatasetImportLimits
     public bool ValidateGeometry { get; init; }
 
     /// <summary>Configured geometry validation mode.</summary>
-    public DatasetImportGeometryValidityMode GeometryValidityMode { get; init; }
+    public DatasetImportGeometryValidityMode GeometryValidityMode { get; init; } = DatasetImportGeometryValidityMode.Unknown;
 
     /// <summary>Maximum vertices allowed per geometry.</summary>
     public int MaxVertices { get; init; }

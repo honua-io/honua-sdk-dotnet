@@ -30,8 +30,9 @@ public static class ExcelExporter
         var sheetNames = NameSheets(sheetName, source, warnings);
         ExportTable[] tables =
         [
-            source.RecordTable(TableColumn.RecordId, TableColumn.Status, TableColumn.Latitude, TableColumn.Longitude),
-            .. source.RepeatSections.Select(source.ChildTable),
+            source.RecordTable(TableColumn.RecordId, TableColumn.Status, TableColumn.Latitude, TableColumn.Longitude)
+                .WithDistinctNames(warnings),
+            .. source.RepeatSections.Select(section => source.ChildTable(section).WithDistinctNames(warnings)),
         ];
 
         using var buffer = new MemoryStream();
@@ -147,7 +148,7 @@ public static class ExcelExporter
 
         var rowIndex = 1;
         var names = ExportValue.XmlNames(table.Columns.Select(column => column.Name), WarnAboutName);
-        WriteRow(writer, rowIndex++, table.Columns.Select(column => Cell.Text(FitCell(names[column.Name], message => WarnAboutName(column.Name, message)))));
+        WriteRow(writer, rowIndex++, table.Columns.Select(column => Cell.Text(FitCell(names[column.Name], message => WarnAboutName(column.Source, message)))));
 
         foreach (var row in table.Rows)
         {
