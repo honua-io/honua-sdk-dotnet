@@ -27,21 +27,46 @@ internal static class AnalysisProjection
         return transformer.Transform(geometry, source, target);
     }
 
-    public static void EnsureCompatibleKnownSrids(
+    public static void EnsureSameCrs(
         NtsGeometry first,
         NtsGeometry second,
         PlanarGeometryAnalysisOptions? options)
     {
-        if (options?.AnalysisSpatialReference is not null ||
-            first.SRID <= 0 ||
-            second.SRID <= 0 ||
-            HonuaSpatialReference.FromWkid(first.SRID).IsEquivalentTo(HonuaSpatialReference.FromWkid(second.SRID)))
+        if (options?.AnalysisSpatialReference is not null)
         {
             return;
         }
 
-        throw new InvalidOperationException(
-            $"Geometry SRIDs differ ({first.SRID} and {second.SRID}); supply an analysis spatial reference.");
+        var firstCrs = ResolveSource(first, options);
+        var secondCrs = ResolveSource(second, options);
+        if (firstCrs is null && secondCrs is null)
+        {
+            return;
+        }
+
+        if (firstCrs is null || secondCrs is null)
+        {
+            throw new InvalidOperationException(
+                $"One geometry has the CRS {(firstCrs ?? secondCrs)!.CrsText} and the other has no SRID. " +
+                $"Set the SRID of the geometry, or {nameof(PlanarGeometryAnalysisOptions.SourceSpatialReference)} for geometries without one.");
+        }
+
+        if (!firstCrs.IsEquivalentTo(secondCrs))
+        {
+            throw new InvalidOperationException(
+                $"Geometry SRIDs differ ({firstCrs.CrsText} and {secondCrs.CrsText}); supply an analysis spatial reference.");
+        }
+    }
+
+    public static void EnsureComparableWithFence(NtsGeometry fence, NtsGeometry position, PlanarGeometryAnalysisOptions? options)
+    {
+        EnsureSameCrs(fence, position, options);
+        if (options?.AnalysisSpatialReference is null && ResolveSource(position, options) is null)
+        {
+            throw new InvalidOperationException(
+                "The geofence and the position have no SRID, so their coordinates cannot be compared. " +
+                $"Set the SRID of both, or {nameof(PlanarGeometryAnalysisOptions.SourceSpatialReference)} for geometries without one.");
+        }
     }
 
     public static bool IsMeasuredInDegrees(NtsGeometry geometry, PlanarGeometryAnalysisOptions? options)
@@ -81,6 +106,5 @@ internal static class AnalysisProjection
     }
 
     private static HonuaSpatialReference? ResolveSource(NtsGeometry geometry, PlanarGeometryAnalysisOptions? options)
-        => options?.SourceSpatialReference
-            ?? (geometry.SRID > 0 ? HonuaSpatialReference.FromWkid(geometry.SRID) : null);
+        => geometry.SRID > 0 ? HonuaSpatialReference.FromWkid(geometry.SRID) : options?.SourceSpatialReference;
 }

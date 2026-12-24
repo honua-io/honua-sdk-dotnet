@@ -6,6 +6,7 @@ using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Wfs;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
+using NetTopologySuite.Geometries;
 
 namespace Honua.Sdk.ProtocolIntegration.Tests;
 
@@ -53,6 +54,36 @@ public sealed class FeatureFormatProtocolIntegrationTests(ProtocolIntegrationFix
 
         Assert.NotEmpty(geoJson.Features);
         Assert.Equal(geoJson.Features.Select(PresentAttributes), gml.Features.Select(PresentAttributes));
+    }
+
+    // The server writes the line as gml:LineString on OGC API Features and as gml:Curve on WFS. On WFS it also writes
+    // lines and rings from the other end, so both sides are compared in their normal form.
+    [ProtocolIntegrationFact]
+    public async Task GmlGeometries_OfEveryType_EqualTheGeoJsonGeometries()
+    {
+        const string mixedCollectionId = "1";
+        const string mixedTypeName = "honua:pub-test-service-feature-1";
+        using var timeout = _fixture.CreateTimeoutScope();
+        var query = new OgcItemsParams { Limit = 100 };
+        var geoJson = await _fixture.OgcFeaturesClient.GetItemsVectorAsync(
+            mixedCollectionId, query, VectorPayloadFormat.GeoJson, timeout.Token).ConfigureAwait(false);
+        var ogc = await _fixture.OgcFeaturesClient.GetItemsVectorAsync(
+            mixedCollectionId, query, VectorPayloadFormat.Gml, timeout.Token).ConfigureAwait(false);
+        var wfs = await _fixture.WfsClient.GetFeaturesVectorAsync(
+            new GetFeaturesRequest { TypeNames = mixedTypeName, SrsName = LatitudeFirstCrs }, VectorPayloadFormat.Gml, timeout.Token).ConfigureAwait(false);
+
+        Assert.Contains(geoJson.Features, feature => feature.Geometry is LineString);
+        foreach (var gml in new[] { ogc, wfs })
+        {
+            Assert.Equal(geoJson.Features.Count, gml.Features.Count);
+            foreach (var expected in geoJson.Features)
+            {
+                var actual = Assert.Single(gml.Features, feature => ObjectId(feature) == ObjectId(expected)).Geometry;
+                Assert.True(
+                    expected.Geometry is null ? actual is null : expected.Geometry.Normalized().EqualsExact(actual?.Normalized(), DegreeTolerance),
+                    $"{expected.Geometry} was read as {actual}.");
+            }
+        }
     }
 
     [ProtocolIntegrationFact]

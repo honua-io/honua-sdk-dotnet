@@ -66,7 +66,7 @@ public sealed partial class HonuaFeatureServerClient
         }
     }
 
-    private static string ToFeatureServerGeometryType(FeatureSpatialFilter spatialFilter)
+    internal static string ToFeatureServerGeometryType(FeatureSpatialFilter spatialFilter)
     {
         var inferred = InferSpatialGeometryType(spatialFilter.Geometry);
         var geometryType = spatialFilter.GeometryType == FeatureSpatialGeometryType.Unspecified
