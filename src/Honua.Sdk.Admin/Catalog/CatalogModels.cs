@@ -165,10 +165,10 @@ public sealed record CatalogService
     /// <summary>Service-level capabilities.</summary>
     public IReadOnlyList<string> Capabilities { get; init; } = [];
 
-    /// <summary>The connection its layers are published on, when they share one.</summary>
+    /// <summary>A connection its layers are published on; others can hold more of its layers.</summary>
     public string? ConnectionId { get; init; }
 
-    /// <summary>Geometry types of its layers, known for a service with a FeatureServer.</summary>
+    /// <summary>Geometry types of its layers; for a service without a FeatureServer, only when the query filters by geometry type.</summary>
     public IReadOnlyList<string> GeometryTypes { get; init; } = [];
 
     /// <summary>Service extent when available.</summary>

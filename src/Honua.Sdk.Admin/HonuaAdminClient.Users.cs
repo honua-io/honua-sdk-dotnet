@@ -28,7 +28,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/users/{queryString}",
             HonuaAdminJsonContext.Default.ApiResponseUserListResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? new UserListResponse();
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListUsers");
     }
 
     /// <summary>Gets a user by identifier, or null when not found.</summary>

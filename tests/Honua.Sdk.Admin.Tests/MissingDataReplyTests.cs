@@ -34,6 +34,7 @@ public sealed class MissingDataReplyTests
             () => client.ListConnectionsAsync(),
             () => client.ListServicesAsync(),
             () => client.ListAlertZonesAsync(),
+            () => client.ListUsersAsync(),
         ];
 
         foreach (var read in reads)

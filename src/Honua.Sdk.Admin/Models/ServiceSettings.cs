@@ -10,7 +10,7 @@ namespace Honua.Sdk.Admin.Models;
 /// </summary>
 public sealed class ServiceSummary
 {
-    /// <summary>The connection its layers are published on, or null when they do not share one.</summary>
+    /// <summary>A connection its layers are published on; others can hold more of its layers.</summary>
     [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; init; }
 

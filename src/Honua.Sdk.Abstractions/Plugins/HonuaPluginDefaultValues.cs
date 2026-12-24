@@ -54,7 +54,8 @@ internal static class HonuaPluginDefaultValues
 
     private static int SerializedSizeOf(IEnumerable<KeyValuePair<string, JsonElement>> defaults)
     {
-        const int punctuation = 4;
-        return 2 + defaults.Sum(value => Encoding.UTF8.GetByteCount(value.Key) + Encoding.UTF8.GetByteCount(value.Value.GetRawText()) + punctuation);
+        const int quotesColonAndComma = 4;
+        var members = defaults.Sum(value => Encoding.UTF8.GetByteCount(value.Key) + Encoding.UTF8.GetByteCount(value.Value.GetRawText()) + quotesColonAndComma);
+        return members == 0 ? 2 : members + 1;
     }
 }

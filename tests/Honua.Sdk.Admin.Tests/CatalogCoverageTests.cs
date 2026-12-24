@@ -11,7 +11,8 @@ public sealed class CatalogCoverageTests
     [Theory]
     [InlineData("Polygon", "parks")]
     [InlineData("esriGeometryPoint", "parks")]
-    [InlineData("LineString", "")]
+    [InlineData("LineString", "maps")]
+    [InlineData("MultiPatch", "")]
     public async Task ServicesAreFilteredByTheGeometryOfTheirLayers(string geometryType, string expected)
     {
         var services = await Client().ListServicesAsync(new CatalogQueryOptions { GeometryTypes = [geometryType] });
@@ -34,7 +35,27 @@ public sealed class CatalogCoverageTests
         Assert.Equal("Roads", (await client.GetLayerAsync("maps", 0))?.Name);
     }
 
-    private static HonuaCatalogClient Client() => new(new HttpClient(new MockHttpHandler(request => Task.FromResult(Reply(request.RequestUri!))))
+    [Fact]
+    public async Task LayersOfOneServiceOnTwoConnections_AreAllListed()
+    {
+        const string other = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+        var client = Client(uri => uri.AbsolutePath switch
+        {
+            "/api/v1/admin/services/" => TestHelpers.CreateJsonResponse(Page(
+                new { serviceName = "maps", layerCount = 2, enabledProtocols = new[] { "MapServer" }, connectionId = ConnectionId })),
+            "/api/v1/admin/connections/" => TestHelpers.CreateJsonResponse(new[] { new { connectionId = ConnectionId }, new { connectionId = other } }),
+            $"/api/v1/admin/connections/{other}/layers/" => TestHelpers.CreateJsonResponse(Page(
+                new { layerId = 7, serviceLayerIndex = 1, layerName = "Rivers", geometryType = "LineString", enabled = true, serviceName = "maps" })),
+            _ => Reply(uri),
+        });
+
+        Assert.Equal(["maps/0", "maps/1"], (await client.ListLayersAsync()).Select(layer => layer.Id).Order());
+        Assert.Equal("Rivers", (await client.GetLayerAsync("maps", 1))?.Name);
+    }
+
+    private static HonuaCatalogClient Client() => Client(Reply);
+
+    private static HonuaCatalogClient Client(Func<Uri, HttpResponseMessage> reply) => new(new HttpClient(new MockHttpHandler(request => Task.FromResult(reply(request.RequestUri!))))
     {
         BaseAddress = new Uri("http://localhost:5000"),
     });

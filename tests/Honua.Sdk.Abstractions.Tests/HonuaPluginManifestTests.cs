@@ -70,6 +70,14 @@ public sealed class HonuaPluginManifestTests
             ValidateConfiguration("""{"maxSerializedBytes":16,"fields":[{"key":"k","type":"string"}],"defaults":{"k":"longer than sixteen"}}""").Issues,
             issue => issue.Path == "$.configuration.defaults");
 
+    [Theory]
+    [InlineData(12, true)]
+    [InlineData(11, false)]
+    public void Validate_MeasuresTheDefaultsAsWritten(int maxSerializedBytes, bool accepted)
+        => Assert.Equal(accepted, !ValidateConfiguration(
+            $$$"""{"maxSerializedBytes":{{{maxSerializedBytes}}},"fields":[{"key":"k","type":"string"}],"defaults":{"k":"abcd"}}""").Issues
+            .Any(issue => issue.Path == "$.configuration.defaults"));
+
     private static HonuaPluginValidationResult ValidateConfiguration(string configuration)
         => HonuaPluginManifest.ParseJson($$"""{"configuration":{{configuration}} }""").Validate();
 
