@@ -90,6 +90,11 @@ geometries with conflicting known SRIDs and no `AnalysisSpatialReference`
 will throw:
 `"Geometry SRIDs differ ({first} and {second}); supply an analysis spatial reference."`
 
+The SRID of a geometry always applies. `SourceSpatialReference` is only for
+geometries without one. An operation on two geometries throws when one has an
+SRID, the other has none and `SourceSpatialReference` is not set. Two geometries
+without an SRID are taken to be in the same planar coordinates.
+
 Constructive operations that receive an `AnalysisSpatialReference` return
 geometries in that analysis coordinate space. Transform them back with
 `HonuaCoordinateTransformer` when the caller needs source coordinates.

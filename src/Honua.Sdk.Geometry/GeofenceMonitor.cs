@@ -300,11 +300,12 @@ public sealed class GeofenceMonitor : IDisposable
     {
         foreach (var zone in _zones.Values)
         {
-            AnalysisProjection.EnsureCompatibleKnownSrids(zone.ActiveGeometry, sample.ProjectedPoint, _options.AnalysisOptions);
             if (zone.MeasuresDistances)
             {
                 AnalysisProjection.EnsurePlanarMeasurementAllowed(sample.ProjectedPoint, _options.AnalysisOptions);
             }
+
+            AnalysisProjection.EnsureComparableWithFence(zone.ActiveGeometry, sample.ProjectedPoint, _options.AnalysisOptions);
         }
 
         var events = new List<GeofenceEvent>();

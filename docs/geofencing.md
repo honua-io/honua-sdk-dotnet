@@ -71,10 +71,15 @@ Buffer and proximity distances are planar. If a geofence uses a geographic
 CRS such as EPSG:4326 or EPSG:4269, supply
 `PlanarGeometryAnalysisOptions.AnalysisSpatialReference` before using
 distance-based evaluation. This mirrors the planar-analysis policy: the
-SDK will not silently treat degrees as metres. The evaluator and
-`GeofenceMonitor` also refuse a position in degrees for a fence without an
-SRID that has such a distance. A fence without one can be evaluated in degrees:
-`Distance` is then in degrees, and `IsDistanceInDegrees` is true.
+SDK will not silently treat degrees as metres. A fence without a buffer or
+proximity distance can be evaluated in degrees: `Distance` is then in degrees,
+and `IsDistanceInDegrees` is true.
+
+The evaluator and `GeofenceMonitor` compare a position with a fence only when
+the CRS of both is known. The SRID of a geometry always applies.
+`PlanarGeometryAnalysisOptions.SourceSpatialReference` states the CRS of
+geometries without one, such as positions from a device. A position or a fence
+that has neither throws `InvalidOperationException`.
 
 ## Worked example: single position, single fence
 
