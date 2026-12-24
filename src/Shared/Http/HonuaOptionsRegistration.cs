@@ -259,6 +259,18 @@ internal static class HonuaOptionsRegistration
         assign(uri);
     }
 
+    public static Uri[] ReadUris(IConfigurationSection section, string key)
+    {
+        var uris = new List<Uri>();
+        var values = section.GetSection(key);
+        foreach (var child in values.GetChildren())
+        {
+            TryReadUri(values, child.Key, uris.Add);
+        }
+
+        return uris.ToArray();
+    }
+
     public static void TryReadBool(IConfigurationSection section, string key, Action<bool> assign)
     {
         var raw = section[key];

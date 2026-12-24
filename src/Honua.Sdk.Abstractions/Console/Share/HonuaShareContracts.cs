@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Abstractions.Console.Share;
@@ -172,6 +174,14 @@ public sealed record HonuaPublicLink
     /// <summary>Whether the link has expired or was revoked.</summary>
     [JsonPropertyName("isExpired")]
     public bool IsExpired { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("HonuaPublicLink { ");
+        (this with { Token = HonuaAuthenticationSupport.RedactSecret(Token) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>A new public link to Console content.</summary>
@@ -232,6 +242,14 @@ public sealed record HonuaEmbedToken
     /// <summary>Whether the token has expired or was revoked.</summary>
     [JsonPropertyName("isExpired")]
     public bool IsExpired { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("HonuaEmbedToken { ");
+        (this with { Token = HonuaAuthenticationSupport.RedactSecret(Token) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>A new embed token for Console content.</summary>

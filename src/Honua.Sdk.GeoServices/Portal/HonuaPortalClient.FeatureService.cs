@@ -146,7 +146,7 @@ public sealed partial class HonuaPortalClient
     {
         if (options?.PrimaryHttpMessageHandlerFactory is { } overrideFactory)
         {
-            return CreateValidatedFeatureServerPrimaryHandler(overrideFactory);
+            return HonuaHttpHandlerDefaults.CreatePrimaryHandler(overrideFactory);
         }
 
         if (_handlerFactory is not null)
@@ -156,50 +156,10 @@ public sealed partial class HonuaPortalClient
 
         if (_options.PrimaryHttpMessageHandlerFactory is { } configuredFactory)
         {
-            return CreateValidatedFeatureServerPrimaryHandler(configuredFactory);
+            return HonuaHttpHandlerDefaults.CreatePrimaryHandler(configuredFactory);
         }
 
         return new SharedInvokerHandler(SharedFeatureServerInvoker.Value);
-    }
-
-    internal static HttpMessageHandler CreateValidatedFeatureServerPrimaryHandler(Func<HttpMessageHandler>? factory)
-    {
-        if (factory is null)
-        {
-            return HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
-        }
-
-        var handler = factory();
-        try
-        {
-            ValidateNoAutoRedirect(handler);
-            return handler;
-        }
-        catch
-        {
-            handler.Dispose();
-            throw;
-        }
-    }
-
-    private static void ValidateNoAutoRedirect(HttpMessageHandler handler)
-    {
-        if (OperatingSystem.IsBrowser())
-        {
-            return;
-        }
-
-        HttpMessageHandler? current = handler;
-        while (current is not null)
-        {
-            if (current is SocketsHttpHandler { AllowAutoRedirect: true } or HttpClientHandler { AllowAutoRedirect: true })
-            {
-                throw new InvalidOperationException(
-                    "Portal FeatureServer primary HTTP message handlers must disable AllowAutoRedirect so Portal credentials cannot be forwarded across redirects.");
-            }
-
-            current = current is DelegatingHandler delegating ? delegating.InnerHandler : null;
-        }
     }
 
     private static HttpMessageInvoker CreateSharedInvoker()

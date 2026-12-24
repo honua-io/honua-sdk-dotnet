@@ -72,8 +72,7 @@ internal static class HonuaRestHttpClientRegistration
     {
         httpBuilder.ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
         httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
-            (resolveOptions(sp).PrimaryHttpMessageHandlerFactory
-                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler)());
+            HonuaHttpHandlerDefaults.CreatePrimaryHandler(resolveOptions(sp).PrimaryHttpMessageHandlerFactory));
         httpBuilder.ConfigureAdditionalHttpMessageHandlers(static (handlers, _) => KeepFirstSignIn(handlers));
         var pipeline = new RestPipeline(httpBuilder.Name);
         if (httpBuilder.Services.Any(service => service.ServiceType == typeof(RestPipeline) && pipeline.Equals(service.ImplementationInstance)))

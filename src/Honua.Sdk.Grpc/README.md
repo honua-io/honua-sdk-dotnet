@@ -134,6 +134,13 @@ if (tileEndpoint?.GrpcTile is { } delivery)
 }
 ```
 
+The tile client sends the credentials of the scene client, so it only opens a delivery on the origin of `BaseAddress`.
+When another host serves the tiles, name its origin:
+
+```csharp
+options.AllowedTileOrigins = [new Uri("https://tiles.example.com")];
+```
+
 ## Documentation
 
 - [Quickstart](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/quickstart.md)

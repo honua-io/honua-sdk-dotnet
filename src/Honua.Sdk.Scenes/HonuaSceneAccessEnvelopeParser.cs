@@ -188,6 +188,11 @@ internal static class HonuaSceneAccessEnvelopeParser
             throw new InvalidOperationException($"Invalid asset scope host '{rawHost}'.");
         }
 
+        if (HonuaSceneClientOptions.RequiresHttpsForAuthentication(new UriBuilder(scheme, normalizedHost).Uri))
+        {
+            throw new InvalidOperationException("The scene access token is sent over HTTPS only, except to a loopback host.");
+        }
+
         var port = ParseScopePort(obj);
         var rawPathPrefix = HonuaSceneCatalogJsonParser.GetRequiredString(obj, "pathPrefix", "Asset scope is missing 'pathPrefix'.");
         if (!HonuaSceneUriSecurity.TryNormalizeScopePathPrefix(rawPathPrefix, out var normalizedPathPrefix))

@@ -8,6 +8,7 @@ using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.Coverages.Extensions;
 using Honua.Sdk.Coverages.Internal;
 using Honua.Sdk.Coverages.Wcs;
+using Honua.Sdk.Coverages.Wcs.Parsing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -147,5 +148,14 @@ public sealed class CoveragesRegistrationAndUtilitiesTests
         Assert.Equal(["band2"], CoverageQueryHelpers.FormatBandNames([2], "band"));
         Assert.Throws<ArgumentOutOfRangeException>(() => CoverageQueryHelpers.FormatBandNames([0], "band_"));
         Assert.Throws<ArgumentOutOfRangeException>(() => CoverageQueryHelpers.FormatBandNames([-1], "band_"));
+    }
+
+    [Fact]
+    public void WcsAnswersWithADocumentType_AreRefused()
+    {
+        Assert.Null(WcsXmlParser.TryParseExceptionReport(
+            """<!DOCTYPE ServiceExceptionReport []><ServiceExceptionReport><ServiceException code="X">x</ServiceException></ServiceExceptionReport>"""));
+        var failure = Assert.Throws<HonuaOwsException>(() => WcsXmlParser.ParseCapabilities("""<!DOCTYPE Capabilities []><Capabilities version="2.0.1"/>"""));
+        Assert.IsType<System.Xml.XmlException>(failure.InnerException);
     }
 }

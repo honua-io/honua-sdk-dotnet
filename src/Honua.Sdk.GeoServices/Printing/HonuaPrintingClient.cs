@@ -274,7 +274,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         return new PrintOutputFile(
             artifact,
             response.Content.Headers.ContentType?.MediaType,
-            PrintingRequestHelpers.ExtractFileName(response));
+            DownloadFileName.Read(response));
     }
 
     private long ResolveMaxBytes(long? overrideBytes)

@@ -51,6 +51,20 @@ public sealed record GeoServicesSourceCredential
 
     /// <summary>Origin the credential is bound to; when unset, the first authenticated request's origin is used.</summary>
     public Uri? SourceBaseAddress { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("GeoServicesSourceCredential { ");
+        var printable = this with
+        {
+            Token = HonuaAuthenticationSupport.RedactSecret(Token),
+            Password = HonuaAuthenticationSupport.RedactSecret(Password),
+            BearerToken = HonuaAuthenticationSupport.RedactSecret(BearerToken),
+        };
+        printable.PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>Applies a <see cref="GeoServicesSourceCredential"/> only to same-origin HTTPS (or loopback) requests; a supplied inner handler keeps its own redirect behaviour.</summary>
