@@ -29,9 +29,19 @@ public sealed class LinkPagerTests
     [InlineData(1)]
     public async Task ReadPagesAsync_ServerThatAlwaysNamesANewPage_Throws(int rows)
     {
-        const int moreThanAnyLimit = 200_000;
+        const int moreThanAnyLimit = 1_100_000;
 
         await AssertInvalidResponseAsync(page => new(page, rows, page < moreThanAnyLimit ? $"{page + 1}" : null) { MayBeEmpty = true });
+    }
+
+    [Fact]
+    public async Task ReadPagesAsync_MorePagesThanTheBoundWhileExpectedRowsRemain_ReadsEveryRow()
+    {
+        const int rows = LinkPager.MostPages + 2;
+
+        var pages = await ReadAsync(page => new(page, 1, page < rows - 1 ? $"{page + 1}" : null) { ExpectedRows = rows });
+
+        Assert.Equal(rows, pages.Count);
     }
 
     [Theory]

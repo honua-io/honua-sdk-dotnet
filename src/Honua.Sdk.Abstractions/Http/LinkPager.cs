@@ -8,7 +8,7 @@ namespace Honua.Sdk.Abstractions.Http;
 internal static class LinkPager
 {
     // A server that keeps naming new pages would otherwise be read forever.
-    public const int MostPages = 100_000;
+    public const int MostPages = 1_000_000;
     public const int MostEmptyPagesInARow = 1_000;
 
     public static async IAsyncEnumerable<TPage> ReadPagesAsync<TPage, TRequest>(
@@ -55,9 +55,11 @@ internal static class LinkPager
                     : AlreadyRead($"Page {pageNumber} points"));
             }
 
-            if (emptyPages == MostEmptyPagesInARow || (maxPages is null && pageNumber == MostPages))
+            var isEndless = maxPages is null && pageNumber >= MostPages && !(rowsRead < page.ExpectedRows);
+            if (isEndless || emptyPages == MostEmptyPagesInARow)
             {
-                throw page.CreateIncompleteFailure($"The server still named a next page after {pageNumber} pages, the last {emptyPages} of them empty. The result is incomplete.");
+                throw page.CreateIncompleteFailure(
+                    $"The server still named a next page after {(isEndless ? $"{pageNumber} pages" : $"{emptyPages} empty pages in a row")}. The result is incomplete.");
             }
 
             request = next;
