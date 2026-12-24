@@ -2,10 +2,11 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Scenes;
 
-internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetSessionOptions options)
+internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetSessionOptions options, RequestTimeouts timeouts)
 {
     private static readonly string[] AmbientSensitiveHeaders =
     [
@@ -49,8 +50,9 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             var target = EvaluateHopTarget(hopRequest, context.Envelope);
 
             using var wireRequest = BuildWireRequest(new WireRequestPlan(context, hopRequest, target));
-            var response = await SendWireRequestAsync(context.Invoker, wireRequest, context.Envelope.Token, cancellationToken)
-                .ConfigureAwait(false);
+            using var reported = CreateSanitizedRequestMessage(wireRequest, target.CleanTarget, context.Envelope);
+            var limits = new RequestLimits(reported, timeouts);
+            var response = await SendWireRequestAsync(context, wireRequest, limits, cancellationToken).ConfigureAwait(false);
 
             if (!IsRedirectStatus(response.StatusCode))
             {
@@ -153,18 +155,19 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
     }
 
     private static async Task<HttpResponseMessage> SendWireRequestAsync(
-        HttpMessageInvoker invoker,
+        AssetDispatchContext context,
         HttpRequestMessage wireRequest,
-        string activeToken,
+        RequestLimits limits,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await invoker.SendAsync(wireRequest, cancellationToken).ConfigureAwait(false);
+            return await limits.SendAsync(token => context.Invoker.SendAsync(wireRequest, token), cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw SceneFailures.Scrub(ex, activeToken, "Scene asset request failed");
+            throw SceneFailures.Scrub(ex, context.Envelope.Token, "Scene asset request failed");
         }
     }
 
