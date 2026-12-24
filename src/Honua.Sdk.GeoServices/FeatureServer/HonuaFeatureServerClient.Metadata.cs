@@ -139,9 +139,14 @@ public sealed partial class HonuaFeatureServerClient
             capabilities.Remove(FeatureCapabilities.ApplyEdits);
         }
 
-        if (layer.HasAttachments)
+        if (!layer.HasAttachments)
         {
-            capabilities.Add(FeatureCapabilities.Attachments);
+            capabilities.Remove(FeatureCapabilities.Attachments);
+        }
+
+        if (layer.Relationships is not { ValueKind: JsonValueKind.Array } relationships || relationships.GetArrayLength() == 0)
+        {
+            capabilities.Remove(FeatureCapabilities.QueryRelated);
         }
 
         if (advertised.Contains("Sync"))
@@ -197,14 +202,14 @@ public sealed partial class HonuaFeatureServerClient
     private static FeatureEditCapabilities BuildLayerEditCapabilities(FeatureServerLayerInfo layer)
     {
         var advertised = SplitCapabilities(layer.Capabilities);
-        var hasAdvertised = advertised.Count > 0;
         var supportsAnyEdit = LayerSupportsEdits(advertised);
+        var supportsEveryEdit = advertised.Contains("Editing");
 
         return new FeatureEditCapabilities
         {
-            SupportsAdds = supportsAnyEdit && (!hasAdvertised || advertised.Contains("Create") || advertised.Contains("Editing")),
-            SupportsUpdates = supportsAnyEdit && (!hasAdvertised || advertised.Contains("Update") || advertised.Contains("Editing")),
-            SupportsDeletes = supportsAnyEdit && (!hasAdvertised || advertised.Contains("Delete") || advertised.Contains("Editing")),
+            SupportsAdds = supportsEveryEdit || advertised.Contains("Create"),
+            SupportsUpdates = supportsEveryEdit || advertised.Contains("Update"),
+            SupportsDeletes = supportsEveryEdit || advertised.Contains("Delete"),
             SupportsRollbackOnFailure = supportsAnyEdit,
             NativeSurface = ProviderEditCapabilities.NativeSurface,
             UnsupportedReason = supportsAnyEdit ? null : "GeoServices FeatureServer layer does not advertise edit capabilities.",
@@ -213,13 +218,14 @@ public sealed partial class HonuaFeatureServerClient
 
     private static FeatureAttachmentCapabilities BuildLayerAttachmentCapabilities(FeatureServerLayerInfo layer)
     {
+        var edits = BuildLayerEditCapabilities(layer);
         return new FeatureAttachmentCapabilities
         {
             SupportsList = layer.HasAttachments,
             SupportsDownload = layer.HasAttachments,
-            SupportsAdd = layer.HasAttachments,
-            SupportsUpdate = layer.HasAttachments,
-            SupportsDelete = layer.HasAttachments,
+            SupportsAdd = layer.HasAttachments && edits.SupportsAdds,
+            SupportsUpdate = layer.HasAttachments && edits.SupportsUpdates,
+            SupportsDelete = layer.HasAttachments && edits.SupportsDeletes,
             NativeSurface = ProviderAttachmentCapabilities.NativeSurface,
             UnsupportedReason = layer.HasAttachments
                 ? null
@@ -245,8 +251,7 @@ public sealed partial class HonuaFeatureServerClient
     }
 
     private static bool LayerSupportsEdits(HashSet<string> advertised)
-        => advertised.Count == 0 ||
-           advertised.Contains("Create") ||
+        => advertised.Contains("Create") ||
            advertised.Contains("Update") ||
            advertised.Contains("Delete") ||
            advertised.Contains("Editing");

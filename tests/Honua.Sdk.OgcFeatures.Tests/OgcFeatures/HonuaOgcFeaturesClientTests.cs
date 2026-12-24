@@ -176,6 +176,31 @@ public class HonuaOgcFeaturesClientTests
         Assert.Single(result.Required);
     }
 
+    [Theory]
+    [InlineData("http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete", true)]
+    [InlineData("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core", false)]
+    [InlineData(null, false)]
+    public async Task GetDescriptorAsync_ReportsEditsOnlyWhenTheServiceDeclaresThem(string? conformanceClass, bool editable)
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            var path when !path.EndsWith("/conformance", StringComparison.Ordinal) => TestHelpers.CreateRawJsonResponse("""{ "id": "buildings" }"""),
+            _ when conformanceClass is null => new HttpResponseMessage(HttpStatusCode.NotFound),
+            _ => TestHelpers.CreateRawJsonResponse($$"""{ "conformsTo": ["{{conformanceClass}}"] }"""),
+        }));
+
+        var descriptor = await client.GetDescriptorAsync(new SourceDescriptor
+        {
+            Id = "buildings",
+            Protocol = FeatureProtocolIds.OgcFeatures,
+            Locator = new SourceLocator { CollectionId = "buildings" },
+        });
+
+        Assert.Equal(editable, descriptor.Capabilities.Contains(FeatureCapabilities.ApplyEdits));
+        Assert.Equal(editable, descriptor.Schema!.EditCapabilities!.SupportsAdds);
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities);
+    }
+
     [Fact]
     public async Task GetDescriptorAsync_SharedAbstraction_MapsCollectionAndQueryables()
     {
@@ -206,9 +231,13 @@ public class HonuaOgcFeaturesClientTests
         var client = TestHelpers.CreateOgcFeaturesClient(req =>
         {
             var url = req.RequestUri?.ToString();
-            return Task.FromResult(url?.Contains("/queryables", StringComparison.Ordinal) == true
-                ? TestHelpers.CreateRawJsonResponse(queryablesJson)
-                : TestHelpers.CreateRawJsonResponse(collectionJson));
+            return Task.FromResult(url switch
+            {
+                _ when url!.Contains("/queryables", StringComparison.Ordinal) => TestHelpers.CreateRawJsonResponse(queryablesJson),
+                _ when url.Contains("/conformance", StringComparison.Ordinal) => TestHelpers.CreateRawJsonResponse(
+                    """{ "conformsTo": ["http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete"] }"""),
+                _ => TestHelpers.CreateRawJsonResponse(collectionJson),
+            });
         });
 
         var descriptor = await ((IHonuaFeatureDescriptorClient)client).GetDescriptorAsync(new SourceDescriptor

@@ -32,10 +32,14 @@ public sealed partial class HonuaWfsClient
             candidate => string.Equals(candidate.Name, descriptor.Locator.TypeName, StringComparison.Ordinal));
         var schema = await DescribeFeatureTypeAsync(descriptor.Locator.TypeName, cancellationToken).ConfigureAwait(false);
 
+        var supportsEdits = capabilities.Operations.Contains("Transaction", StringComparer.Ordinal);
         return descriptor with
         {
-            Capabilities = BuildDiscoveredCapabilities(),
-            Schema = BuildSourceSchema(featureType, schema),
+            Capabilities = BuildDiscoveredCapabilities(supportsEdits),
+            Schema = BuildSourceSchema(featureType, schema) with
+            {
+                EditCapabilities = supportsEdits ? WfsEditCapabilities : UndeclaredEditCapabilities,
+            },
         };
     }
 
@@ -132,16 +136,11 @@ public sealed partial class HonuaWfsClient
         CancellationToken cancellationToken = default)
         => ThrowUnsupportedAttachmentAsync<FeatureAttachmentResult>(request, cancellationToken);
 
-    private static List<string> BuildDiscoveredCapabilities()
-    {
-        var capabilities = new HashSet<string>(
-            FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Wfs),
-            StringComparer.Ordinal);
-
-        return FeatureCapabilities.All
-            .Where(capabilities.Contains)
+    private static List<string> BuildDiscoveredCapabilities(bool supportsEdits)
+        => FeatureCapabilities.All
+            .Where(FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Wfs).Contains)
+            .Where(capability => supportsEdits || capability != FeatureCapabilities.ApplyEdits)
             .ToList();
-    }
 
     private static SourceSchema BuildSourceSchema(WfsFeatureType? featureType, WfsFeatureTypeSchema schema)
     {
@@ -159,7 +158,6 @@ public sealed partial class HonuaWfsClient
             GeometryType = geometryType,
             Extent = ToFeatureBoundingBox(featureType),
             SpatialReference = featureType?.DefaultCrs,
-            EditCapabilities = WfsEditCapabilities,
             AttachmentCapabilities = UnsupportedAttachmentCapabilities,
         };
     }

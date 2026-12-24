@@ -10,6 +10,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import stat
 import subprocess
 import sys
@@ -31,6 +32,9 @@ NETWORK = "honua-test"
 DATABASE_CONTAINER = "honua-test-database"
 SERVER_CONTAINER = "honua-test-server"
 BASE_SEED = "tests/seed/base-schema.sql"
+READ_ONLY_SEED = ROOT / "tests" / "Honua.Sdk.ProtocolIntegration.Tests" / "Seed" / "read-only-service.sql"
+READ_ONLY_ROWS = ("SELECT jsonb_agg((attributes || jsonb_build_object('objectid', objectid)) ORDER BY objectid) "
+                  "FROM honua.features WHERE layer_id = 2")
 OVERLAY_MANIFEST = "tests/seed/sdk-protocol-v1/manifest.json"
 OVERLAY_SEEDER = "scripts/certification/seed-sdk-protocol-fixture.py"
 OVERLAY_VERIFIER = "scripts/certification/verify-sdk-protocol-fixture.py"
@@ -152,6 +156,14 @@ def psql(*arguments: str) -> str:
                   "--dbname", DATABASE, "--set", "ON_ERROR_STOP=1", *arguments)
 
 
+def seed_read_only_service(source: Path) -> str:
+    """Add the query-only service and return its rows as the database holds them."""
+    seed = source / READ_ONLY_SEED.name
+    shutil.copyfile(READ_ONLY_SEED, seed)
+    psql("--file", str(seed))
+    return psql("--tuples-only", "--no-align", "--command", READ_ONLY_ROWS)
+
+
 def server_configuration(endpoints: Endpoints, licensing_mode: str, fixture: dict[str, str]) -> dict[str, str]:
     return {
         "ASPNETCORE_ENVIRONMENT": "Development",
@@ -267,9 +279,11 @@ def start(args: argparse.Namespace) -> None:
     psql("--command", "CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS postgis_raster;")
     start_server(selection.image, endpoints, configuration)
     psql("--file", str(source / BASE_SEED))
+    read_only_rows = seed_read_only_service(source)
     seed_overlay(source, endpoints, api_key)
 
-    append_values(args.env_file, client_environment(endpoints, source, api_key))
+    append_values(args.env_file, {
+        **client_environment(endpoints, source, api_key), "HONUA_PROTOCOL_READ_ONLY_ROWS_JSON": read_only_rows})
     append_values(args.output_file, {
         "server-image": selection.image, "seed-ref": selection.seed_ref, "fixture-revision": fixture_revision})
     print(f"honua-server {selection.image} is ready with seed {selection.seed_ref}")
