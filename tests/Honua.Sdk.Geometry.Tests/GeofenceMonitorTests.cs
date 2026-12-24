@@ -337,6 +337,21 @@ public sealed class GeofenceMonitorTests
         Assert.Equal([(GeofenceEventKind.Enter, true), (GeofenceEventKind.Dwell, true)], events.Select(e => (e.Kind, e.IsDistanceInDegrees)));
     }
 
+    [Fact]
+    public void BufferedFenceMeasuredInDegrees_KeepsItsUnit()
+    {
+        var fence = new Polygon(new LinearRing([new(0, 0), new(10, 0), new(10, 10), new(0, 0)])) { SRID = 4326 };
+        var position = new HonuaGeofencePosition { Location = new Point(5, 2) };
+        var options = new PlanarGeometryAnalysisOptions { AllowGeographicMeasurements = true };
+        var evaluator = new HonuaGeofenceEvaluator([new HonuaGeofenceDefinition { GeofenceId = "yard", Geometry = fence, BufferDistance = 1 }], options);
+        using var monitor = new GeofenceMonitor(
+            [new GeofenceZone { ZoneId = "yard", Geometry = fence, BufferDistance = 1 }],
+            new GeofenceMonitorOptions { AnalysisOptions = options });
+
+        Assert.True(Assert.Single(evaluator.Evaluate(position)).IsDistanceInDegrees);
+        Assert.True(Assert.Single(monitor.ProcessPosition(position)).IsDistanceInDegrees);
+    }
+
     private static HonuaGeofencePosition InDegrees(double x, double y) => new() { Location = new Point(x, y) { SRID = 4326 } };
 
     private static GeofenceZone CreateSquareZone(string zoneId, double? hysteresis = null, TimeSpan? dwell = null) => new()

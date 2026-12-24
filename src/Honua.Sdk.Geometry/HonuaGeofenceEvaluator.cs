@@ -445,7 +445,9 @@ public sealed class HonuaGeofenceEvaluator
 
         if (definition.BufferDistance > 0)
         {
+            var srid = activeGeometry.SRID;
             activeGeometry = activeGeometry.Buffer(definition.BufferDistance);
+            activeGeometry.SRID = srid;
             AnalysisProjection.EnsureNotEmpty(activeGeometry, nameof(definition.Geometry));
         }
 

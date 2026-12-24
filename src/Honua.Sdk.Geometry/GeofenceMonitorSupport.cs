@@ -198,6 +198,7 @@ internal static class GeofenceMonitorSupport
         }
 
         var buffered = active.Buffer(zone.BufferDistance);
+        buffered.SRID = active.SRID;
         AnalysisProjection.EnsureNotEmpty(buffered, nameof(zone.Geometry));
         return buffered;
     }
