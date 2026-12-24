@@ -10,15 +10,14 @@ namespace Honua.Sdk.Admin;
 public sealed partial class HonuaAdminClient
 {
     /// <summary>Gets recent server error entries.</summary>
-    public async Task<IReadOnlyList<RecentError>> GetRecentErrorsAsync(int? limit = null, CancellationToken cancellationToken = default)
-        => (await GetRecentErrorsResponseAsync(limit, cancellationToken).ConfigureAwait(false)).Errors;
+    public async Task<IReadOnlyList<RecentError>> GetRecentErrorsAsync(CancellationToken cancellationToken = default)
+        => (await GetRecentErrorsResponseAsync(cancellationToken).ConfigureAwait(false)).Errors;
 
     /// <summary>Gets the recent server errors response envelope.</summary>
-    public async Task<RecentErrorsResponse> GetRecentErrorsResponseAsync(int? limit = null, CancellationToken cancellationToken = default)
+    public async Task<RecentErrorsResponse> GetRecentErrorsResponseAsync(CancellationToken cancellationToken = default)
     {
-        var query = BuildQuery(("limit", limit?.ToString(CultureInfo.InvariantCulture)));
         var data = await GetRawAsync<RecentErrorsResponse>(
-            $"{ApiPrefix}/observability/errors{query}",
+            $"{ApiPrefix}/observability/errors",
             HonuaAdminJsonContext.Default.RecentErrorsResponse,
             cancellationToken).ConfigureAwait(false);
         return data ?? throw new HonuaAdminOperationException("Server returned null recent errors response.", "GetRecentErrors");

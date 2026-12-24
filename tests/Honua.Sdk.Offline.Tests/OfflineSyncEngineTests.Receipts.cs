@@ -31,7 +31,7 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Empty(journal.Succeeded);
         Assert.Empty(journal.RetryCheckpoints);
         var conflict = Assert.Single(journal.Conflicts);
-        Assert.Same(operation, conflict.LocalOperation);
+        Assert.Equal(operation, conflict.LocalOperation);
         Assert.Contains("Reconcile the add", conflict.Reason);
         Assert.Same(conflict, Assert.Single(conflicts.Conflicts));
     }

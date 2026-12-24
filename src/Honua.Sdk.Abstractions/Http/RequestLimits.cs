@@ -103,7 +103,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
     public HonuaHttpException Paused(Exception exception) =>
         new(
             $"Requests to {HttpTransport.Origin(request)} are paused because too many of them failed. This one was not sent.",
-            HonuaHttpFailure.FromClient(HonuaFailureKind.Transport, "circuit_open") with { InnerException = exception });
+            HonuaHttpFailure.FromClient(HonuaFailureKind.Transport, "circuit_open").AfterEarlierAttempts(request) with { InnerException = exception });
 
     public static string Format(TimeSpan duration) => duration < TimeSpan.FromSeconds(1)
         ? string.Create(CultureInfo.InvariantCulture, $"{duration.TotalMilliseconds:0} ms")

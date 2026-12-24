@@ -8,11 +8,12 @@ namespace Honua.Sdk.Offline;
 
 internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, string> sourceProtocols)
 {
-    private const int ConsecutiveHoldLimit = 50;
+    private const int ConsecutiveOutageLimit = 50;
 
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
     private readonly HashSet<string> _finished = new(StringComparer.Ordinal);
     private readonly HashSet<string> _openClaims = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _consecutiveOutages = new(StringComparer.Ordinal);
     private readonly List<OfflineSyncFailure> _failures = [];
     private UnsentEditOrder _order = new([]);
     private AssignedFeatureIds _assignedIds = new();
@@ -21,11 +22,8 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
     private int _conflicts;
     private int _retryableFailures;
     private int _fatalFailures;
-    private int _consecutiveHolds;
 
     public Dictionary<FeatureSource, string?> ObjectIdFields { get; } = [];
-
-    public bool ServerIsUnavailable => _consecutiveHolds >= ConsecutiveHoldLimit;
 
     // A journal can return deferred edits again, so they must not use up the batch.
     public int ClaimSize => (int)Math.Min(int.MaxValue, (long)batchSize + _repeatedEdits);
@@ -60,11 +58,11 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
             return false;
         }
 
-        return !ServerIsUnavailable && !_order.MustWait(edit);
+        return !IsUnavailable(edit.SourceId) && !_order.MustWait(edit);
     }
 
     public bool MayHaveMore(IReadOnlyList<OfflineChangeJournalEntry> claimed, int claimSize)
-        => !ServerIsUnavailable && (claimed.Count >= claimSize || claimed.Count > _repeatedEdits);
+        => claimed.Count >= claimSize || claimed.Count > _repeatedEdits;
 
     public void Record(OfflineChangeJournalEntry edit, UploadApplicationResult outcome)
     {
@@ -84,10 +82,12 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
             _finished.Add(edit.OperationId);
         }
 
-        _consecutiveHolds = outcome.RetryableFailures > 0 ? _consecutiveHolds + 1 : 0;
+        _consecutiveOutages[edit.SourceId] = outcome.SuggestsOutage ? _consecutiveOutages.GetValueOrDefault(edit.SourceId) + 1 : 0;
     }
 
-    public OfflinePushResult ToResult(string packageId, int pendingChangeCount) => new()
+    private bool IsUnavailable(string sourceId) => _consecutiveOutages.GetValueOrDefault(sourceId) >= ConsecutiveOutageLimit;
+
+    public OfflinePushResult ToResult(string packageId, int pendingChangeCount, int failedChangeCount) => new()
     {
         PackageId = packageId,
         Loaded = _seen.Count,
@@ -96,6 +96,7 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
         RetryableFailures = _retryableFailures,
         FatalFailures = _fatalFailures,
         PendingChangeCount = pendingChangeCount,
+        FailedChangeCount = failedChangeCount,
         Failures = _failures,
     };
 }

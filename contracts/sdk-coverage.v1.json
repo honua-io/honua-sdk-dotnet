@@ -214,7 +214,6 @@
       "sinceVersion": "unreleased",
       "entrypoints": [
         "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync",
-        "Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.RevokeEmbedTokenAsync",
         "Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GenerateTokenAsync"
       ]
     },

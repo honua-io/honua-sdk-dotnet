@@ -74,7 +74,7 @@ public interface IOfflineChangeJournal
         int maxCount,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Lists, oldest first and without claiming them, every edit that has not been uploaded or rejected, including claimed edits, edits held for retry and unresolved conflicts.</summary>
+    /// <summary>Lists, oldest first and without claiming them, every edit that has not been uploaded, marked failed or discarded, including claimed edits, edits held for retry and unresolved conflicts.</summary>
     Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
         string packageId,
         CancellationToken cancellationToken = default);
@@ -91,15 +91,25 @@ public interface IOfflineChangeJournal
     /// <summary>Returns a claimed or conflicted edit to pending at its original position, keeping its attempt count and retry time.</summary>
     Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default);
 
+    /// <summary>Stores what the engine must remember about earlier sends with the edit, without changing its state; every other method leaves it as it is.</summary>
+    Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default);
+
     /// <summary>Holds an edit for retry at its original position with the attempt count and retry time of the checkpoint.</summary>
     Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Records an unrecoverable upload failure.
-    /// </summary>
+    /// <summary>Records that an edit is not sent any more; the journal keeps its content and the reason until the application retries or discards it.</summary>
     Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default);
 
-    /// <summary>Records a conflict; the edit stays unsent until the host marks it succeeded, pending or failed.</summary>
+    /// <summary>Lists, oldest first, every failed edit with its content and the reason.</summary>
+    Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(string packageId, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns a failed edit to pending at its original position, with an attempt count of zero and no retry time.</summary>
+    Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes a failed, pending or conflicted edit without sending it; the next pull stores the server's version of its feature.</summary>
+    Task DiscardAsync(string operationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Records a conflict; the edit stays unsent until the host returns it to pending or discards it.</summary>
     Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default);
 }
 

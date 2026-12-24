@@ -67,7 +67,10 @@ jobs:
           python3 scripts/prepare-installed-package-certification.py \
             --pins certification/candidate-pins.json \
             --check
-          git add certification/candidate-pins.json conformance/PINS.md
+          server_source="$(mktemp -d)"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/honua-io/honua-server.git "${server_source}"
+          python3 scripts/generate-server-endpoints.py --server-repository "${server_source}"
+          git add certification/candidate-pins.json conformance/PINS.md contracts/fixtures/server-endpoints.v1.json
           git commit -m "chore(certification): follow the published Honua.Sdk pin"
           git push origin "HEAD:${branch}"
           version="$(python3 -c 'import json; print(json.load(open("certification/candidate-pins.json"))["sdkPackageVersion"])')"

@@ -1,0 +1,1135 @@
+{
+  "analytics.buffer-aggregate": {
+    "id": "analytics.buffer-aggregate",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "dissolve": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "distance": {"minOccurs":1,"schema":{"type":"number"}},
+      "geometry": {"minOccurs":0,"schema":{"type":"string"}},
+      "geometryType": {"minOccurs":0,"schema":{"type":"string"}},
+      "groupByFields": {"minOccurs":0,"schema":{"type":"string"}},
+      "inSR": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":1,"schema":{"type":"string"}},
+      "objectIds": {"minOccurs":0,"schema":{"type":"string"}},
+      "outStatistics": {"minOccurs":0,"schema":{"type":"string"}},
+      "spatialRel": {"minOccurs":0,"schema":{"type":"string"}},
+      "time": {"minOccurs":0,"schema":{"type":"string"}},
+      "timeRelation": {"minOccurs":0,"schema":{"type":"string"}},
+      "unit": {"minOccurs":0,"schema":{"type":"string"}},
+      "where": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "analytics.buffer-aggregate-managed": {
+    "id": "analytics.buffer-aggregate-managed",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "dissolve": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "distance": {"minOccurs":1,"schema":{"type":"number"}},
+      "groupByFields": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "sourceCrs": {"minOccurs":0,"schema":{"type":"string"}},
+      "unit": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "analytics.cluster-managed": {
+    "id": "analytics.cluster-managed",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "algorithm": {"minOccurs":0,"schema":{"type":"string"}},
+      "eps": {"minOccurs":0,"schema":{"type":"number"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "k": {"minOccurs":0,"schema":{"type":"integer"}},
+      "minPoints": {"minOccurs":0,"schema":{"type":"integer"}}
+    }
+  },
+  "analytics.density-managed": {
+    "id": "analytics.density-managed",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "cellSize": {"minOccurs":1,"schema":{"type":"number"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "mode": {"minOccurs":0,"schema":{"type":"string"}},
+      "weightField": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "analytics.hotspot-managed": {
+    "id": "analytics.hotspot-managed",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "distanceBand": {"minOccurs":1,"schema":{"type":"number"}},
+      "field": {"minOccurs":1,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "analytics.spatial-join": {
+    "id": "analytics.spatial-join",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputTable":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "carryFields": {"minOccurs":0,"schema":{"type":"string"}},
+      "distance": {"minOccurs":0,"schema":{"type":"number"}},
+      "geometry": {"minOccurs":0,"schema":{"type":"string"}},
+      "geometryType": {"minOccurs":0,"schema":{"type":"string"}},
+      "inSR": {"minOccurs":0,"schema":{"type":"string"}},
+      "joinLayerId": {"minOccurs":1,"schema":{"type":"string"}},
+      "joinWhere": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":1,"schema":{"type":"string"}},
+      "objectIds": {"minOccurs":0,"schema":{"type":"string"}},
+      "outStatistics": {"minOccurs":0,"schema":{"type":"string"}},
+      "predicate": {"minOccurs":0,"schema":{"type":"string"}},
+      "spatialRel": {"minOccurs":0,"schema":{"type":"string"}},
+      "time": {"minOccurs":0,"schema":{"type":"string"}},
+      "timeRelation": {"minOccurs":0,"schema":{"type":"string"}},
+      "where": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "analytics.spatial-join-managed": {
+    "id": "analytics.spatial-join-managed",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "join": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "predicate": {"minOccurs":0,"schema":{"type":"string"}},
+      "statistics": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "conversion.feature-project": {
+    "id": "conversion.feature-project",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "layerId": {"minOccurs":1,"schema":{"type":"string"}},
+      "targetSrid": {"minOccurs":1,"schema":{"type":"integer"}}
+    }
+  },
+  "conversion.geometry-format": {
+    "id": "conversion.geometry-format",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputScalar":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "geometry": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "target": {"minOccurs":1,"schema":{"type":"string"}}
+    }
+  },
+  "conversion.polygonize": {
+    "id": "conversion.polygonize",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "band": {"minOccurs":0,"schema":{"type":"integer"}},
+      "connectedness": {"minOccurs":0,"schema":{"type":"string"}},
+      "fieldName": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "conversion.raster-format": {
+    "id": "conversion.raster-format",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "compression": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "targetFormat": {"minOccurs":1,"schema":{"type":"string"}}
+    }
+  },
+  "conversion.raster-reproject": {
+    "id": "conversion.raster-reproject",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "resampling": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "targetSrid": {"minOccurs":1,"schema":{"type":"integer"}}
+    }
+  },
+  "conversion.rasterize": {
+    "id": "conversion.rasterize",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "attribute": {"minOccurs":0,"schema":{"type":"string"}},
+      "burnValue": {"minOccurs":0,"schema":{"type":"number"}},
+      "cellSize": {"minOccurs":0,"schema":{"type":"number"}},
+      "height": {"minOccurs":0,"schema":{"type":"integer"}},
+      "nodata": {"minOccurs":0,"schema":{"type":"number"}},
+      "source": {"minOccurs":1,"schema":{"type":"string"}},
+      "width": {"minOccurs":0,"schema":{"type":"integer"}}
+    }
+  },
+  "data-management.append": {
+    "id": "data-management.append",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "append": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "fieldMap": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "data-management.copy-features": {
+    "id": "data-management.copy-features",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "objectIds": {"minOccurs":0,"schema":{"type":"string"}},
+      "sourceLayerId": {"minOccurs":1,"schema":{"type":"string"}},
+      "targetLayerName": {"minOccurs":1,"schema":{"type":"string"}},
+      "where": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "enrichment.enrich": {
+    "id": "enrichment.enrich",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "aggregates": {"minOccurs":0,"schema":{"type":"string"}},
+      "bbox": {"minOccurs":0,"schema":{"type":"string"}},
+      "datasetId": {"minOccurs":1,"schema":{"type":"string"}},
+      "distance": {"minOccurs":0,"schema":{"type":"number"}},
+      "input": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "maxCarriedMatchValues": {"minOccurs":0,"schema":{"type":"integer"}},
+      "maxInputFeatures": {"minOccurs":0,"schema":{"type":"integer"}},
+      "method": {"minOccurs":0,"schema":{"type":"string"}},
+      "outputFields": {"minOccurs":0,"schema":{"type":"string"}},
+      "predicate": {"minOccurs":0,"schema":{"type":"string"}},
+      "where": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "gdal.gdalwarp": {
+    "id": "gdal.gdalwarp",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "source": {"minOccurs":1,"schema":{"type":"string"}},
+      "sourceSrs": {"minOccurs":0,"schema":{"type":"integer"}},
+      "targetSrs": {"minOccurs":1,"schema":{"type":"integer"}}
+    }
+  },
+  "gdal.ogr2ogr": {
+    "id": "gdal.ogr2ogr",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "source": {"minOccurs":1,"schema":{"type":"string"}},
+      "sourceFormat": {"minOccurs":0,"schema":{"type":"string"}},
+      "targetFormat": {"minOccurs":1,"schema":{"type":"string"}}
+    }
+  },
+  "generalization.dissolve": {
+    "id": "generalization.dissolve",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputTable":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "dissolve": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "geometry": {"minOccurs":0,"schema":{"type":"string"}},
+      "geometryType": {"minOccurs":0,"schema":{"type":"string"}},
+      "groupByFields": {"minOccurs":0,"schema":{"type":"string"}},
+      "inSR": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":1,"schema":{"type":"string"}},
+      "objectIds": {"minOccurs":0,"schema":{"type":"string"}},
+      "outStatistics": {"minOccurs":0,"schema":{"type":"string"}},
+      "spatialRel": {"minOccurs":0,"schema":{"type":"string"}},
+      "time": {"minOccurs":0,"schema":{"type":"string"}},
+      "timeRelation": {"minOccurs":0,"schema":{"type":"string"}},
+      "where": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "generalization.simplify-layer": {
+    "id": "generalization.simplify-layer",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "geometry": {"minOccurs":0,"schema":{"type":"string"}},
+      "geometryType": {"minOccurs":0,"schema":{"type":"string"}},
+      "inSR": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":1,"schema":{"type":"string"}},
+      "objectIds": {"minOccurs":0,"schema":{"type":"string"}},
+      "preserveTopology": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "spatialRel": {"minOccurs":0,"schema":{"type":"string"}},
+      "time": {"minOccurs":0,"schema":{"type":"string"}},
+      "timeRelation": {"minOccurs":0,"schema":{"type":"string"}},
+      "tolerance": {"minOccurs":1,"schema":{"type":"number"}},
+      "where": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "geometry.area": {
+    "id": "geometry.area",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputScalar":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "geodesic": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "unit": {"minOccurs":0,"schema":{"type":"string"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.buffer": {
+    "id": "geometry.buffer",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "distance": {"minOccurs":1,"schema":{"type":"number"}},
+      "geodesic": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "unit": {"minOccurs":0,"schema":{"type":"string"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.centroid": {
+    "id": "geometry.centroid",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.clip": {
+    "id": "geometry.clip",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "clipEnvelopeWkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "targetWkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.convex-hull": {
+    "id": "geometry.convex-hull",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.difference": {
+    "id": "geometry.difference",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "eraserWkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "targetWkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.dissolve": {
+    "id": "geometry.dissolve",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "groupKeys": {"minOccurs":0,"schema":{"type":"string"}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "wkbs": {"minOccurs":1,"schema":{"contentMediaType":"application/json","type":"array"}}
+    }
+  },
+  "geometry.intersect": {
+    "id": "geometry.intersect",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "intersectorWkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "targetWkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.length": {
+    "id": "geometry.length",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputScalar":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "geodesic": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "unit": {"minOccurs":0,"schema":{"type":"string"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.make-valid": {
+    "id": "geometry.make-valid",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.project": {
+    "id": "geometry.project",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "fromSrid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "toSrid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.simplify": {
+    "id": "geometry.simplify",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "preserveTopology": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "tolerance": {"minOccurs":1,"schema":{"type":"number"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.snap": {
+    "id": "geometry.snap",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "referenceWkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "tolerance": {"minOccurs":1,"schema":{"type":"number"}},
+      "wkb": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "geometry.union": {
+    "id": "geometry.union",
+    "jobControlOptions": ["async-execute","sync-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "srid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "wkbs": {"minOccurs":1,"schema":{"contentMediaType":"application/json","type":"array"}}
+    }
+  },
+  "honua-geoprocessing": {
+    "id": "honua-geoprocessing",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {},
+    "inputs": {
+      "plan": {"schema":{"contentMediaType":"application/json","type":"object"}}
+    }
+  },
+  "imagery.classify": {
+    "id": "imagery.classify",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "confidenceThreshold": {"minOccurs":0,"schema":{"type":"number"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "model": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "task": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "import.dataset": {
+    "id": "import.dataset",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "connection": {"minOccurs":1,"schema":{"type":"string"}},
+      "description": {"minOccurs":0,"schema":{"type":"string"}},
+      "fileName": {"minOccurs":1,"schema":{"type":"string"}},
+      "geometryColumn": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerName": {"minOccurs":1,"schema":{"type":"string"}},
+      "rasterLayerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "serviceName": {"minOccurs":0,"schema":{"type":"string"}},
+      "sourcePath": {"minOccurs":1,"schema":{"type":"string"}},
+      "sourceSrid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "sourceUrl": {"minOccurs":0,"schema":{"type":"string"}},
+      "tableName": {"minOccurs":1,"schema":{"type":"string"}},
+      "targetSchema": {"minOccurs":0,"schema":{"type":"string"}},
+      "targetSrid": {"minOccurs":0,"schema":{"type":"integer"}}
+    }
+  },
+  "overlay.clip": {
+    "id": "overlay.clip",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "clip": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "overlay.erase": {
+    "id": "overlay.erase",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "erase": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "overlay.intersect": {
+    "id": "overlay.intersect",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "overlay": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "overlay.merge": {
+    "id": "overlay.merge",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "merge": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "overlay.split": {
+    "id": "overlay.split",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "split": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "splitField": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "overlay.union": {
+    "id": "overlay.union",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "overlay": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "pcloud.translate": {
+    "id": "pcloud.translate",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "source": {"minOccurs":1,"schema":{"type":"string"}},
+      "sourceSrs": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "proximity.euclidean-allocation": {
+    "id": "proximity.euclidean-allocation",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "distUnits": {"minOccurs":0,"schema":{"type":"string"}},
+      "maxDistance": {"minOccurs":0,"schema":{"type":"number"}},
+      "source": {"minOccurs":1,"schema":{"type":"string"}},
+      "values": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "proximity.euclidean-distance": {
+    "id": "proximity.euclidean-distance",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "distUnits": {"minOccurs":0,"schema":{"type":"string"}},
+      "maxDistance": {"minOccurs":0,"schema":{"type":"number"}},
+      "source": {"minOccurs":1,"schema":{"type":"string"}},
+      "values": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "proximity.near": {
+    "id": "proximity.near",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "near": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "nearIdField": {"minOccurs":0,"schema":{"type":"string"}},
+      "searchRadius": {"minOccurs":0,"schema":{"type":"number"}}
+    }
+  },
+  "proximity.near-table": {
+    "id": "proximity.near-table",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputTable":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "inputIdField": {"minOccurs":0,"schema":{"type":"string"}},
+      "near": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "nearIdField": {"minOccurs":0,"schema":{"type":"string"}},
+      "searchRadius": {"minOccurs":0,"schema":{"type":"number"}}
+    }
+  },
+  "raster.clip": {
+    "id": "raster.clip",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "boundary": {"minOccurs":1,"schema":{"oneOf":[{"contentMediaType":"application/wkb","format":"byte","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "boundarySrid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "raster.histogram": {
+    "id": "raster.histogram",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputScalar":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "bands": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "raster.interpolate-idw": {
+    "id": "raster.interpolate-idw",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "height": {"minOccurs":0,"schema":{"type":"integer"}},
+      "points": {"minOccurs":1,"schema":{"type":"string"}},
+      "power": {"minOccurs":0,"schema":{"type":"number"}},
+      "radius": {"minOccurs":0,"schema":{"type":"number"}},
+      "smoothing": {"minOccurs":0,"schema":{"type":"number"}},
+      "width": {"minOccurs":0,"schema":{"type":"integer"}},
+      "zField": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "raster.interpolate-kriging": {
+    "id": "raster.interpolate-kriging",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "height": {"minOccurs":0,"schema":{"type":"integer"}},
+      "model": {"minOccurs":0,"schema":{"type":"string"}},
+      "nugget": {"minOccurs":0,"schema":{"type":"number"}},
+      "points": {"minOccurs":1,"schema":{"type":"string"}},
+      "range": {"minOccurs":0,"schema":{"type":"number"}},
+      "sill": {"minOccurs":0,"schema":{"type":"number"}},
+      "srid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "width": {"minOccurs":0,"schema":{"type":"integer"}},
+      "zField": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "raster.map-algebra": {
+    "id": "raster.map-algebra",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "dataType": {"minOccurs":0,"schema":{"type":"string"}},
+      "expression": {"minOccurs":1,"schema":{"type":"string"}},
+      "noData": {"minOccurs":0,"schema":{"type":"number"}},
+      "sources": {"minOccurs":1,"schema":{"type":"string"}}
+    }
+  },
+  "raster.mosaic": {
+    "id": "raster.mosaic",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "operator": {"minOccurs":0,"schema":{"type":"string"}},
+      "resampling": {"minOccurs":0,"schema":{"type":"string"}},
+      "sources": {"minOccurs":1,"schema":{"type":"string"}}
+    }
+  },
+  "raster.reclassify": {
+    "id": "raster.reclassify",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "dataType": {"minOccurs":0,"schema":{"type":"string"}},
+      "defaultValue": {"minOccurs":0,"schema":{"type":"number"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "noData": {"minOccurs":0,"schema":{"type":"number"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "remap": {"minOccurs":1,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "raster.reproject": {
+    "id": "raster.reproject",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "resampling": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "targetSrid": {"minOccurs":1,"schema":{"type":"integer"}}
+    }
+  },
+  "raster.resample": {
+    "id": "raster.resample",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "cellSize": {"minOccurs":1,"schema":{"type":"number"}},
+      "cellSizeY": {"minOccurs":0,"schema":{"type":"number"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "resampling": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "raster.spectral-index": {
+    "id": "raster.spectral-index",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "L": {"minOccurs":0,"schema":{"type":"number"}},
+      "blue": {"minOccurs":0,"schema":{"type":"string"}},
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "green": {"minOccurs":0,"schema":{"type":"string"}},
+      "index": {"minOccurs":1,"schema":{"type":"string"}},
+      "nir": {"minOccurs":0,"schema":{"type":"string"}},
+      "noData": {"minOccurs":0,"schema":{"type":"number"}},
+      "red": {"minOccurs":0,"schema":{"type":"string"}},
+      "swir": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "raster.statistics": {
+    "id": "raster.statistics",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputScalar":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "bands": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "raster.zonal-statistics": {
+    "id": "raster.zonal-statistics",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputTable":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "band": {"minOccurs":0,"schema":{"type":"integer"}},
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "statistics": {"minOccurs":0,"schema":{"type":"string"}},
+      "zones": {"minOccurs":1,"schema":{"type":"string"}},
+      "zonesLayerId": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "routing.closest-facilities": {
+    "id": "routing.closest-facilities",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer1":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputFeatureLayer2":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputFeatureLayer3":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputScalar":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "cutoff": {"minOccurs":0,"schema":{"type":"number"}},
+      "distance_units": {"minOccurs":0,"schema":{"type":"string"}},
+      "facilities": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "facility_count": {"minOccurs":0,"schema":{"type":"integer"}},
+      "incidents": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "line_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "output_srid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "point_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "polygon_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "srid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "time_units": {"minOccurs":0,"schema":{"type":"string"}},
+      "travel_direction": {"minOccurs":0,"schema":{"type":"string"}},
+      "travel_mode": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "routing.location-allocation": {
+    "id": "routing.location-allocation",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer1":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputFeatureLayer2":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputFeatureLayer3":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputScalar":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "cutoff": {"minOccurs":0,"schema":{"type":"number"}},
+      "demand_points": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "facilities": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "facility_count": {"minOccurs":0,"schema":{"type":"integer"}},
+      "line_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "output_srid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "point_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "polygon_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "problem_type": {"minOccurs":0,"schema":{"type":"string"}},
+      "srid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "time_units": {"minOccurs":0,"schema":{"type":"string"}},
+      "travel_direction": {"minOccurs":0,"schema":{"type":"string"}},
+      "travel_mode": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "routing.od-cost-matrix": {
+    "id": "routing.od-cost-matrix",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer1":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputFeatureLayer2":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputFeatureLayer3":{"schema":{"contentMediaType":"application/geo+json","type":"object"}},"outputScalar":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "cutoff": {"minOccurs":0,"schema":{"type":"number"}},
+      "destination_count": {"minOccurs":0,"schema":{"type":"integer"}},
+      "destinations": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "distance_units": {"minOccurs":0,"schema":{"type":"string"}},
+      "line_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "line_shape": {"minOccurs":0,"schema":{"type":"string"}},
+      "origins": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "output_srid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "point_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "polygon_barriers": {"minOccurs":0,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "srid": {"minOccurs":0,"schema":{"type":"integer"}},
+      "time_units": {"minOccurs":0,"schema":{"type":"string"}},
+      "travel_mode": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "statistics.calculate": {
+    "id": "statistics.calculate",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputTable":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "fields": {"minOccurs":1,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "statistics.frequency": {
+    "id": "statistics.frequency",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputTable":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "frequencyFields": {"minOccurs":1,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "summaryFields": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "statistics.summarize": {
+    "id": "statistics.summarize",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputTable":{"schema":{"contentMediaType":"application/json","type":"object"}}},
+    "inputs": {
+      "caseFields": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "statistics": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "surface.aspect": {
+    "id": "surface.aspect",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "surface.contour": {
+    "id": "surface.contour",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "base": {"minOccurs":0,"schema":{"type":"number"}},
+      "interval": {"minOccurs":1,"schema":{"type":"number"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "surface.hillshade": {
+    "id": "surface.hillshade",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "altitude": {"minOccurs":0,"schema":{"type":"number"}},
+      "azimuth": {"minOccurs":0,"schema":{"type":"number"}},
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "zFactor": {"minOccurs":0,"schema":{"type":"number"}}
+    }
+  },
+  "surface.roughness": {
+    "id": "surface.roughness",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "windowRadius": {"minOccurs":0,"schema":{"type":"integer"}}
+    }
+  },
+  "surface.rugosity-tpi": {
+    "id": "surface.rugosity-tpi",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "windowRadius": {"minOccurs":0,"schema":{"type":"integer"}}
+    }
+  },
+  "surface.rugosity-tri": {
+    "id": "surface.rugosity-tri",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "windowRadius": {"minOccurs":0,"schema":{"type":"integer"}}
+    }
+  },
+  "surface.slope": {
+    "id": "surface.slope",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "units": {"minOccurs":0,"schema":{"type":"string"}},
+      "zFactor": {"minOccurs":0,"schema":{"type":"number"}}
+    }
+  },
+  "surface.viewshed": {
+    "id": "surface.viewshed",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputRaster":{"schema":{"contentMediaType":"image/tiff","format":"binary","type":"string"}}},
+    "inputs": {
+      "computeTier": {"minOccurs":0,"schema":{"type":"string"}},
+      "layerId": {"minOccurs":0,"schema":{"type":"string"}},
+      "maxDistance": {"minOccurs":0,"schema":{"type":"number"}},
+      "observerHeight": {"minOccurs":0,"schema":{"type":"number"}},
+      "observerX": {"minOccurs":1,"schema":{"type":"number"}},
+      "observerY": {"minOccurs":1,"schema":{"type":"number"}},
+      "rasterId": {"minOccurs":0,"schema":{"type":"string"}},
+      "source": {"minOccurs":0,"schema":{"type":"string"}},
+      "targetHeight": {"minOccurs":0,"schema":{"type":"number"}}
+    }
+  },
+  "transform.aggregate": {
+    "id": "transform.aggregate",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "aggregates": {"minOccurs":0,"schema":{"type":"string"}},
+      "geometry": {"minOccurs":0,"schema":{"type":"string"}},
+      "groupBy": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}}
+    }
+  },
+  "transform.attribute-cast": {
+    "id": "transform.attribute-cast",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "field": {"minOccurs":1,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "onError": {"minOccurs":0,"schema":{"type":"string"}},
+      "to": {"minOccurs":1,"schema":{"type":"string"}}
+    }
+  },
+  "transform.attribute-filter": {
+    "id": "transform.attribute-filter",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "field": {"minOccurs":1,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "op": {"minOccurs":0,"schema":{"type":"string"}},
+      "value": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "transform.attribute-join": {
+    "id": "transform.attribute-join",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "fields": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "leftKeys": {"minOccurs":1,"schema":{"type":"string"}},
+      "prefix": {"minOccurs":0,"schema":{"type":"string"}},
+      "right": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "rightKeys": {"minOccurs":0,"schema":{"type":"string"}},
+      "type": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "transform.attribute-rename": {
+    "id": "transform.attribute-rename",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "from": {"minOccurs":1,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "to": {"minOccurs":1,"schema":{"type":"string"}}
+    }
+  },
+  "transform.clip": {
+    "id": "transform.clip",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "bbox": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "wkt": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "transform.computed-field": {
+    "id": "transform.computed-field",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "expression": {"minOccurs":0,"schema":{"type":"string"}},
+      "fields": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "left": {"minOccurs":0,"schema":{"type":"string"}},
+      "op": {"minOccurs":0,"schema":{"type":"string"}},
+      "right": {"minOccurs":0,"schema":{"type":"string"}},
+      "separator": {"minOccurs":0,"schema":{"type":"string"}},
+      "target": {"minOccurs":1,"schema":{"type":"string"}},
+      "value": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "transform.dedup": {
+    "id": "transform.dedup",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "geometry": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "keys": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "transform.pivot": {
+    "id": "transform.pivot",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "groupBy": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "pivotField": {"minOccurs":1,"schema":{"type":"string"}},
+      "prefix": {"minOccurs":0,"schema":{"type":"string"}},
+      "valueField": {"minOccurs":1,"schema":{"type":"string"}}
+    }
+  },
+  "transform.reproject": {
+    "id": "transform.reproject",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "fromSrid": {"minOccurs":1,"schema":{"type":"integer"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "toSrid": {"minOccurs":1,"schema":{"type":"integer"}}
+    }
+  },
+  "transform.spatial-filter": {
+    "id": "transform.spatial-filter",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "bbox": {"minOccurs":0,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "predicate": {"minOccurs":0,"schema":{"type":"string"}},
+      "wkt": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  },
+  "transform.unpivot": {
+    "id": "transform.unpivot",
+    "jobControlOptions": ["async-execute"],
+    "outputTransmission": ["value"],
+    "outputs": {"outputFeatureLayer":{"schema":{"contentMediaType":"application/geo+json","type":"object"}}},
+    "inputs": {
+      "dropNulls": {"minOccurs":0,"schema":{"type":"boolean"}},
+      "fields": {"minOccurs":1,"schema":{"type":"string"}},
+      "input": {"minOccurs":1,"schema":{"oneOf":[{"format":"uri","type":"string"},{"contentMediaType":"application/geo+json","type":"object"}]}},
+      "keep": {"minOccurs":0,"schema":{"type":"string"}},
+      "nameField": {"minOccurs":0,"schema":{"type":"string"}},
+      "valueField": {"minOccurs":0,"schema":{"type":"string"}}
+    }
+  }
+}

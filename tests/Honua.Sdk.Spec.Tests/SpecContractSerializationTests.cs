@@ -40,4 +40,18 @@ public sealed class SpecContractSerializationTests
         Assert.Equal("buffer", evt.NodeId);
         Assert.Equal(42.5, evt.ActualCost?.DurationMs);
     }
+
+    [Fact]
+    public void ValueFromALaterServer_LeavesTheReplyReadable()
+    {
+        var applied = JsonSerializer.Deserialize(
+            """{"sequence":1,"kind":"Paused","applyToken":"apply-1","timestamp":"2026-01-02T03:04:05Z","diagnostic":{"code":"c","message":"m","severity":"Critical"}}""",
+            SpecJsonContext.Default.SpecApplyEvent);
+        var node = JsonSerializer.Deserialize(
+            """{"id":"n","kind":"Dashboard"}""", SpecJsonContext.Default.SpecNodeRequest);
+
+        Assert.Equal(SpecApplyEventKind.Unknown, applied!.Kind);
+        Assert.Equal(SpecDiagnosticSeverity.Unknown, applied.Diagnostic!.Severity);
+        Assert.Equal(SpecResourceKind.Unknown, node!.Kind);
+    }
 }

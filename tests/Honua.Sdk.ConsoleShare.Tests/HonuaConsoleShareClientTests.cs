@@ -13,202 +13,186 @@ namespace Honua.Sdk.ConsoleShare.Tests;
 public sealed class HonuaConsoleShareClientTests
 {
     [Fact]
-    public async Task GetShareAsync_DeserializesDetailWithGrantsLinkAndEmbed()
+    public async Task GetShareAsync_ReadsTheShareOfTheContent()
     {
-        HttpRequestMessage? captured = null;
-        using var http = CreateHttpClient(request =>
-        {
-            captured = request;
-            return JsonResponse(ReadFixture("share-detail.v1.json"));
-        });
-        var client = new HonuaConsoleShareClient(http);
+        var server = new ScriptedServer(ReadFixture("share-detail.v1.json"));
 
-        var detail = await client.GetShareAsync("share-7f3c");
+        var share = await server.Client.GetShareAsync("map-7f3c");
 
-        Assert.Equal(HttpMethod.Get, captured?.Method);
-        Assert.Equal("/api/v1/console/shares/share-7f3c", captured?.RequestUri?.PathAndQuery);
-        Assert.Equal("share-7f3c", detail.Item.ShareId);
-        Assert.Equal(HonuaShareVisibility.Organization, detail.Item.Visibility);
-        Assert.Equal("map", detail.Item.ResourceKind);
-
-        Assert.Equal(2, detail.Grants.Count);
-        Assert.Contains(detail.Grants, g => g.PrincipalId == "group-gis" && g.Role == "editor");
-
-        Assert.NotNull(detail.PublicLink);
-        Assert.Equal(new Uri("https://share.example/p/9a21"), detail.PublicLink!.Url);
-        Assert.True(detail.PublicLink.Enabled);
-
-        Assert.NotNull(detail.EmbedToken);
-        Assert.Equal("embed-3b55", detail.EmbedToken!.TokenId);
-        Assert.Equal(["https://partner.example", "https://atlas.example"], detail.EmbedToken.AllowedOrigins);
+        Assert.Equal("GET /api/v1/console/content/map-7f3c/share", server.Request);
+        Assert.Equal("map-7f3c", share.ItemId);
+        Assert.Equal(HonuaConsoleContentKind.Map, share.ItemType);
+        Assert.Equal(HonuaConsoleShareAccessTier.PublicLink, share.AccessTier);
+        Assert.Equal(HonuaEmbedAudience.Content, share.EmbedAudience);
+        Assert.Equal(["view", "share", "embed"], share.CallerPermissions);
+        var link = Assert.Single(share.PublicLinks);
+        Assert.Equal("link-9a21", link.TokenId);
+        Assert.Null(link.Token);
     }
 
     [Fact]
-    public async Task UpdateAccessAsync_SendsVisibilityAndGrantsAndReturnsDetail()
+    public async Task GetShareAsync_WithoutAnAccessTier_DoesNotReportPrivate()
     {
-        HttpRequestMessage? captured = null;
-        string? body = null;
-        using var http = CreateHttpClient(async request =>
-        {
-            captured = request;
-            body = request.Content is null ? null : await request.Content.ReadAsStringAsync();
-            return CreateJsonResponse(ReadFixture("share-detail.v1.json"), HttpStatusCode.OK);
-        });
-        var client = new HonuaConsoleShareClient(http);
+        var server = new ScriptedServer("""{"success":true,"data":{"itemId":"map-1","itemName":"roads"}}""");
 
-        var update = new HonuaShareAccessUpdate
-        {
-            Visibility = HonuaShareVisibility.Public,
-            Grants =
-            [
-                new HonuaShareGrant { PrincipalId = "user-carol", Role = "viewer" }
-            ]
-        };
+        var share = await server.Client.GetShareAsync("map-1");
 
-        var detail = await client.UpdateAccessAsync("share-7f3c", update);
-
-        Assert.Equal(HttpMethod.Put, captured?.Method);
-        Assert.Equal("/api/v1/console/shares/share-7f3c/access", captured?.RequestUri?.PathAndQuery);
-        Assert.Contains("\"visibility\":\"public\"", body, StringComparison.Ordinal);
-        Assert.Contains("user-carol", body, StringComparison.Ordinal);
-        Assert.Equal("share-7f3c", detail.Item.ShareId);
+        Assert.Equal(HonuaConsoleShareAccessTier.Unknown, share.AccessTier);
     }
 
     [Fact]
-    public async Task ValidateDependencyClosureAsync_ReturnsBlockingDependencies()
+    public async Task UpdateAccessAsync_SendsTheAccessTier()
     {
-        HttpRequestMessage? captured = null;
-        using var http = CreateHttpClient(request =>
-        {
-            captured = request;
-            return JsonResponse(
-                """
-                {
-                  "valid": false,
-                  "blockingDependencies": [
-                    {
-                      "resourceId": "layer-private",
-                      "resourceKind": "layer",
-                      "visibility": "private",
-                      "reason": "Dependency is private and must be shared first."
-                    }
-                  ]
-                }
-                """);
-        });
-        var client = new HonuaConsoleShareClient(http);
+        var server = new ScriptedServer(ReadFixture("share-detail.v1.json"));
 
-        var closure = await client.ValidateDependencyClosureAsync(
-            "share-7f3c",
-            new HonuaShareAccessUpdate { Visibility = HonuaShareVisibility.Public });
+        var share = await server.Client.UpdateAccessAsync(
+            "map-7f3c", new HonuaShareAccessUpdate { AccessTier = HonuaConsoleShareAccessTier.PublicLink });
 
-        Assert.Equal(HttpMethod.Post, captured?.Method);
-        Assert.Equal("/api/v1/console/shares/share-7f3c/access/validate", captured?.RequestUri?.PathAndQuery);
-        Assert.False(closure.Valid);
-        var blocker = Assert.Single(closure.BlockingDependencies);
-        Assert.Equal("layer-private", blocker.ResourceId);
-        Assert.Equal(HonuaShareVisibility.Private, blocker.Visibility);
+        Assert.Equal("PUT /api/v1/console/content/map-7f3c/share/access", server.Request);
+        Assert.Equal("""{"accessTier":"public-link","allowDependencyConflicts":false}""", server.Body);
+        Assert.Equal(HonuaConsoleShareAccessTier.PublicLink, share.AccessTier);
     }
 
     [Fact]
-    public async Task CreatePublicLinkAsync_SendsRequestAndReturnsLink()
+    public async Task UpdateAccessAsync_UnknownTier_ThrowsBeforeSending()
     {
-        HttpRequestMessage? captured = null;
-        string? body = null;
-        using var http = CreateHttpClient(async request =>
-        {
-            captured = request;
-            body = request.Content is null ? null : await request.Content.ReadAsStringAsync();
-            return CreateJsonResponse(
-                """
-                {
-                  "linkId": "link-9a21",
-                  "url": "https://share.example/p/9a21",
-                  "enabled": true,
-                  "createdAt": "2026-05-24T18:00:00Z"
-                }
-                """,
-                HttpStatusCode.OK);
-        });
-        var client = new HonuaConsoleShareClient(http);
+        var server = new ScriptedServer("{}");
 
-        var link = await client.CreatePublicLinkAsync(
-            "share-7f3c",
-            new HonuaPublicLinkRequest { Enabled = true, ExpiresAt = new DateTimeOffset(2026, 6, 24, 18, 0, 0, TimeSpan.Zero) });
+        await Assert.ThrowsAsync<ArgumentException>(() => server.Client.UpdateAccessAsync(
+            "map-7f3c", new HonuaShareAccessUpdate { AccessTier = HonuaConsoleShareAccessTier.Unknown }));
 
-        Assert.Equal(HttpMethod.Put, captured?.Method);
-        Assert.Equal("/api/v1/console/shares/share-7f3c/public-link", captured?.RequestUri?.PathAndQuery);
-        Assert.Contains("\"enabled\":true", body, StringComparison.Ordinal);
-        Assert.Contains("expiresAt", body, StringComparison.Ordinal);
-        Assert.Equal("link-9a21", link.LinkId);
-        Assert.True(link.Enabled);
+        Assert.Null(server.Request);
     }
 
     [Fact]
-    public async Task RevokePublicLinkAsync_SendsDelete()
+    public async Task UpdateAccessAsync_BlockedByADependency_KeepsTheServersReasonAndConflicts()
     {
-        HttpRequestMessage? captured = null;
-        using var http = CreateHttpClient(request =>
-        {
-            captured = request;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
-        });
-        var client = new HonuaConsoleShareClient(http);
+        var server = new ScriptedServer(
+            """{"success":false,"message":"Dependency closure is not shareable by the target audience.","data":{"conflicts":[{"itemId":"layer-1"}]}}""",
+            HttpStatusCode.Conflict);
 
-        await client.RevokePublicLinkAsync("share-7f3c");
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => server.Client.UpdateAccessAsync(
+            "map-7f3c", new HonuaShareAccessUpdate { AccessTier = HonuaConsoleShareAccessTier.PublicIndexed }));
 
-        Assert.Equal(HttpMethod.Delete, captured?.Method);
-        Assert.Equal("/api/v1/console/shares/share-7f3c/public-link", captured?.RequestUri?.PathAndQuery);
+        Assert.Equal(HttpStatusCode.Conflict, ex.StatusCode);
+        Assert.Contains("not shareable", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("layer-1", ex.ResponseBody, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task CreateEmbedTokenAsync_SendsAllowedOriginsAndReturnsToken()
+    public async Task GetDependencyClosureAsync_ReadsBlockingDependencies()
     {
-        HttpRequestMessage? captured = null;
-        string? body = null;
-        using var http = CreateHttpClient(async request =>
-        {
-            captured = request;
-            body = request.Content is null ? null : await request.Content.ReadAsStringAsync();
-            return CreateJsonResponse(
-                """
-                {
-                  "tokenId": "embed-3b55",
-                  "token": "et_live_3b55abcd",
-                  "allowedOrigins": ["https://partner.example"],
-                  "createdAt": "2026-05-24T18:00:00Z"
-                }
-                """,
-                HttpStatusCode.OK);
-        });
-        var client = new HonuaConsoleShareClient(http);
+        var server = new ScriptedServer(
+            """
+            {"success":true,"data":{"itemId":"map-7f3c","targetTier":"public-indexed","isCompatible":false,
+             "conflicts":[{"itemId":"layer-1","itemType":"layer","itemName":"roads","blockingReason":"The Layer is private."}]}}
+            """);
 
-        var token = await client.CreateEmbedTokenAsync(
-            "share-7f3c",
-            new HonuaEmbedTokenRequest { AllowedOrigins = ["https://partner.example"] });
+        var closure = await server.Client.GetDependencyClosureAsync("map-7f3c", HonuaConsoleShareAccessTier.PublicIndexed);
 
-        Assert.Equal(HttpMethod.Put, captured?.Method);
-        Assert.Equal("/api/v1/console/shares/share-7f3c/embed-token", captured?.RequestUri?.PathAndQuery);
-        Assert.Contains("https://partner.example", body, StringComparison.Ordinal);
-        Assert.Equal("et_live_3b55abcd", token.Token);
-        Assert.Equal(["https://partner.example"], token.AllowedOrigins);
+        Assert.Equal("GET /api/v1/console/content/map-7f3c/share/dependencies?targetTier=public-indexed", server.Request);
+        Assert.False(closure.IsCompatible);
+        var conflict = Assert.Single(closure.Conflicts);
+        Assert.Equal(HonuaConsoleContentKind.Layer, conflict.ItemType);
+        Assert.Equal("The Layer is private.", conflict.BlockingReason);
     }
 
     [Fact]
-    public async Task RevokeEmbedTokenAsync_SendsDelete()
+    public async Task ListPublicLinksAsync_ReadsEveryLink()
     {
-        HttpRequestMessage? captured = null;
-        using var http = CreateHttpClient(request =>
-        {
-            captured = request;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
-        });
-        var client = new HonuaConsoleShareClient(http);
+        var server = new ScriptedServer(
+            """{"success":true,"data":{"itemId":"map-7f3c","tokens":[{"tokenId":"a","itemId":"map-7f3c"},{"tokenId":"b","itemId":"map-7f3c","isExpired":true}]}}""");
 
-        await client.RevokeEmbedTokenAsync("share-7f3c");
+        var links = await server.Client.ListPublicLinksAsync("map-7f3c");
 
-        Assert.Equal(HttpMethod.Delete, captured?.Method);
-        Assert.Equal("/api/v1/console/shares/share-7f3c/embed-token", captured?.RequestUri?.PathAndQuery);
+        Assert.Equal("GET /api/v1/console/content/map-7f3c/share/link", server.Request);
+        Assert.Equal(["a", "b"], links.Select(link => link.TokenId));
+        Assert.True(links[1].IsExpired);
+    }
+
+    [Fact]
+    public async Task CreatePublicLinkAsync_ReturnsTheSecretToken()
+    {
+        var server = new ScriptedServer(
+            """{"success":true,"data":{"tokenId":"link-1","token":"secret","itemId":"map-7f3c","createdAt":"2026-05-24T18:00:00Z"}}""");
+
+        var link = await server.Client.CreatePublicLinkAsync(
+            "map-7f3c", new HonuaPublicLinkRequest { ExpiresAt = new DateTimeOffset(2026, 6, 24, 18, 0, 0, TimeSpan.Zero) });
+
+        Assert.Equal("POST /api/v1/console/content/map-7f3c/share/link", server.Request);
+        Assert.Equal("""{"expiresAt":"2026-06-24T18:00:00+00:00"}""", server.Body);
+        Assert.Equal("secret", link.Token);
+    }
+
+    [Fact]
+    public async Task CreatePublicLinkAsync_WithoutARequest_SendsAnEmptyObject()
+    {
+        var server = new ScriptedServer("""{"success":true,"data":{"tokenId":"link-1","itemId":"map-7f3c"}}""");
+
+        await server.Client.CreatePublicLinkAsync("map-7f3c");
+
+        Assert.Equal("{}", server.Body);
+    }
+
+    [Fact]
+    public async Task RevokePublicLinkAsync_NamesTheLink()
+    {
+        var server = new ScriptedServer("""{"success":true,"message":"Public-link token revoked."}""");
+
+        await server.Client.RevokePublicLinkAsync("map-7f3c", "link-1");
+
+        Assert.Equal("DELETE /api/v1/console/content/map-7f3c/share/link/link-1", server.Request);
+    }
+
+    [Fact]
+    public async Task RevokePublicLinkAsync_RefusedWithStatus200_Throws()
+    {
+        var server = new ScriptedServer("""{"success":false,"message":"The link is protected."}""");
+
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => server.Client.RevokePublicLinkAsync("map-7f3c", "link-1"));
+
+        Assert.Contains("The link is protected.", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UpdateEmbedAsync_SendsTheAudience()
+    {
+        var server = new ScriptedServer(ReadFixture("share-detail.v1.json"));
+
+        var share = await server.Client.UpdateEmbedAsync(
+            "map-7f3c", new HonuaEmbedUpdate { Enabled = true, Audience = HonuaEmbedAudience.Map });
+
+        Assert.Equal("PUT /api/v1/console/content/map-7f3c/share/embed", server.Request);
+        Assert.Equal("""{"enabled":true,"audience":"map","allowDependencyConflicts":false}""", server.Body);
+        Assert.True(share.EmbedEnabled);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(HonuaEmbedAudience.Unknown)]
+    public async Task UpdateEmbedAsync_EnabledWithoutAnAudience_ThrowsBeforeSending(HonuaEmbedAudience? audience)
+    {
+        var server = new ScriptedServer("{}");
+
+        await Assert.ThrowsAsync<ArgumentException>(() => server.Client.UpdateEmbedAsync(
+            "map-7f3c", new HonuaEmbedUpdate { Enabled = true, Audience = audience }));
+
+        Assert.Null(server.Request);
+    }
+
+    [Fact]
+    public async Task CreateEmbedTokenAsync_ReturnsTheSecretToken()
+    {
+        var server = new ScriptedServer(
+            """{"success":true,"data":{"tokenId":"embed-1","token":"secret","itemId":"map-7f3c","audience":"map","expiresAt":"2026-05-24T19:00:00Z"}}""");
+
+        var token = await server.Client.CreateEmbedTokenAsync(
+            "map-7f3c", new HonuaEmbedTokenRequest { Audience = HonuaEmbedAudience.Map, TtlSeconds = 600 });
+
+        Assert.Equal("POST /api/v1/console/content/map-7f3c/share/embed", server.Request);
+        Assert.Equal("""{"audience":"map","ttlSeconds":600}""", server.Body);
+        Assert.Equal("secret", token.Token);
+        Assert.Equal(HonuaEmbedAudience.Map, token.Audience);
     }
 
     [Fact]
@@ -248,7 +232,7 @@ public sealed class HonuaConsoleShareClientTests
             HttpStatusCode.NotFound));
         var client = new HonuaConsoleShareClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.RevokePublicLinkAsync("share-missing"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.RevokePublicLinkAsync("share-missing", "link-1"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
         Assert.Equal("Not Found", ex.ProblemDetails?.Title);
@@ -341,5 +325,24 @@ public sealed class HonuaConsoleShareClientTests
         }
 
         throw new DirectoryNotFoundException("Could not find the honua-sdk-dotnet repository root.");
+    }
+
+    private sealed class ScriptedServer
+    {
+        public ScriptedServer(string reply, HttpStatusCode status = HttpStatusCode.OK)
+        {
+            Client = new HonuaConsoleShareClient(CreateHttpClient(async request =>
+            {
+                Request = $"{request.Method} {request.RequestUri!.PathAndQuery}";
+                Body = request.Content is null ? null : await request.Content.ReadAsStringAsync();
+                return CreateJsonResponse(reply, status);
+            }));
+        }
+
+        public HonuaConsoleShareClient Client { get; }
+
+        public string? Request { get; private set; }
+
+        public string? Body { get; private set; }
     }
 }

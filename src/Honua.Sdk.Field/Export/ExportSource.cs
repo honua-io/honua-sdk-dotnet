@@ -10,6 +10,8 @@ internal sealed record ExportRow(FieldRecord Record, CapturedAnswers Answers);
 
 internal sealed record TableColumn(string Name, Func<ExportRow, object?> Value)
 {
+    public string Source { get; init; } = Name;
+
     public static readonly TableColumn RecordId = new("record_id", row => row.Record.RecordId);
     public static readonly TableColumn Status = new("status", row => row.Record.Status.ToString());
     public static readonly TableColumn Latitude = new("latitude", row => row.Record.Location?.Latitude);
@@ -18,12 +20,22 @@ internal sealed record TableColumn(string Name, Func<ExportRow, object?> Value)
     public static readonly TableColumn RepeatRowId = new("row_id", row => row.Answers.RepeatRowId);
 
     public static TableColumn Of(FormField field, string? header = null)
-        => new(header ?? field.FieldId, row => ExportValue.Cell(row.Answers, field));
+        => new(header ?? field.FieldId, row => ExportValue.Cell(row.Answers, field)) { Source = field.FieldId };
 }
 
 internal sealed record ExportTable(IReadOnlyList<TableColumn> Columns, IEnumerable<ExportRow> Rows)
 {
     public string? SectionId { get; init; }
+
+    public string PathPrefix => SectionId is null ? string.Empty : $"{SectionId}.";
+
+    public ExportTable WithDistinctNames(List<ExportWarning> warnings)
+    {
+        var names = ExportValue.DistinctNames(
+            Columns.Select(column => column.Name).ToList(),
+            (name, message) => warnings.Add(new ExportWarning(null, PathPrefix + name, message)));
+        return this with { Columns = Columns.Zip(names, (column, name) => column with { Name = name }).ToList() };
+    }
 }
 
 internal sealed class ExportSource

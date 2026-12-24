@@ -31,6 +31,8 @@ internal static class HttpWriteOutcome
     public static bool MayHaveCommitted(HttpRequestMessage? request, int status) =>
         IsWrite(request) && LeavesOutcomeUnknown(status);
 
+    public static bool EarlierReplyWasLost(HttpRequestMessage? request) => request?.WasReplyLost() == true && IsWrite(request);
+
     public static bool LeavesOutcomeUnknown(int status) =>
         status is >= 200 and < 300 or (int)HttpStatusCode.RequestTimeout or >= 500 and not (int)HttpStatusCode.NotImplemented;
 }

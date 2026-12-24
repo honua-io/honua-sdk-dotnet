@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Text.Json;
 
 namespace Honua.Sdk.Abstractions.Http;
 
@@ -31,6 +32,26 @@ internal static class HttpProblemResponse
         if (ErrorDocument.Find(response, body) is { } error)
         {
             throw new HonuaHttpException(Explain(response, body, whatFailed), HonuaHttpFailure.FromResponse(response, body, error.Status));
+        }
+    }
+
+    public static bool ReportsFailure(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("success", out var success)
+                && success.ValueKind == JsonValueKind.False;
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 

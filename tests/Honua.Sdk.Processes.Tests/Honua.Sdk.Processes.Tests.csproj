@@ -23,6 +23,8 @@
     <Compile Include="..\Shared\ClientInternals.cs" Link="Fixtures\ClientInternals.cs" />
     <Compile Include="..\Shared\CrsSpellingTable.cs" Link="Fixtures\CrsSpellingTable.cs" />
     <Compile Include="..\Shared\MockHttpHandler.cs" Link="Fixtures\MockHttpHandler.cs" />
+    <Compile Include="..\Shared\Processes\PinnedServerProcesses.cs" Link="Fixtures\PinnedServerProcesses.cs" />
+    <EmbeddedResource Include="..\Shared\Processes\pinned-server-processes.json" LogicalName="pinned-server-processes.json" />
     <Using Include="Honua.Sdk.Testing" />
   </ItemGroup>
 

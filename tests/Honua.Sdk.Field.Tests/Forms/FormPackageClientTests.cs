@@ -12,35 +12,6 @@ namespace Honua.Sdk.Field.Tests.Forms;
 
 public sealed class FormPackageClientTests
 {
-    private const string SamplePackage = """
-        {
-          "formId": "inspection",
-          "title": "Site Inspection",
-          "version": "3",
-          "sections": [
-            { "sectionId": "main", "label": "Main", "repeatable": false,
-              "minInstances": null, "maxInstances": null,
-              "fieldIds": ["name", "status", "pic"] },
-            { "sectionId": "samples", "label": "Samples", "repeatable": true,
-              "minInstances": 0, "maxInstances": null,
-              "fieldIds": ["depth"] }
-          ],
-          "fields": [
-            { "fieldId": "name", "label": "Name", "type": "text",
-              "required": true, "sectionId": "main" },
-            { "fieldId": "status", "label": "Status", "type": "select_one",
-              "required": true, "sectionId": "main",
-              "domain": { "choices": [
-                { "code": "new", "label": "New" },
-                { "code": "done", "label": "Done" } ] } },
-            { "fieldId": "pic", "label": "Photo", "type": "photo",
-              "required": false, "sectionId": "main" },
-            { "fieldId": "depth", "label": "Depth", "type": "decimal",
-              "required": false, "sectionId": "samples" }
-          ]
-        }
-        """;
-
     private const string PublishedPackage = """
         {
           "formId": "inspection",
@@ -68,111 +39,43 @@ public sealed class FormPackageClientTests
         }
         """;
 
-    [Fact]
-    public async Task DownloadAsync_requests_expected_url()
-    {
-        var handler = new StubHandler(SamplePackage);
-        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example") };
-
-        await new FormPackageClient(client).DownloadAsync("svc1", "inspection");
-
-        Assert.NotNull(handler.LastRequestUri);
-        Assert.Equal(
-            "https://server.example/rest/services/svc1/FormServer/inspection?f=json",
-            handler.LastRequestUri!.ToString());
-        Assert.Equal(HttpMethod.Get, handler.LastMethod);
-    }
-
-    [Fact]
-    public async Task DownloadAsync_maps_package_to_form_definition()
-    {
-        var handler = new StubHandler(SamplePackage);
-        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example") };
-
-        var form = await new FormPackageClient(client).DownloadAsync("svc1", "inspection");
-
-        Assert.Equal("inspection", form.FormId);
-        Assert.Equal("Site Inspection", form.Name);
-        Assert.Equal("3", form.Version);
-        Assert.Equal(2, form.Sections.Count);
-        Assert.False(form.Sections[0].Repeatable);
-        Assert.True(form.Sections[1].Repeatable);
-
-        var fields = form.Sections.SelectMany(s => s.Fields).ToDictionary(f => f.FieldId);
-        Assert.Equal(FormFieldType.Text, fields["name"].Type);
-        Assert.True(fields["name"].Required);
-        Assert.Equal(FormFieldType.SingleChoice, fields["status"].Type);
-        Assert.Equal(FormFieldType.Photo, fields["pic"].Type);
-        Assert.Equal(FormFieldType.Numeric, fields["depth"].Type);
-        Assert.Equal(["new", "done"], fields["status"].Choices.Select(c => c.Value));
-        Assert.Equal(["New", "Done"], fields["status"].Choices.Select(c => c.Label));
-        Assert.Equal(["name", "status", "pic"], form.Sections[0].Fields.Select(f => f.FieldId));
-    }
-
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("{ not json")]
-    [InlineData("{ \"title\": \"No form id\" }")]
-    public async Task DownloadAsync_throws_on_empty_or_invalid_body(string body)
+    [InlineData("{ \"version\": 7 }")]
+    public async Task DownloadPublishedAsync_throws_on_empty_or_invalid_body(string body)
     {
         var handler = new StubHandler(body);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example") };
 
         await Assert.ThrowsAsync<FormPackageException>(
-            () => new FormPackageClient(client).DownloadAsync("svc1", "inspection"));
+            () => new FormPackageClient(client).DownloadPublishedAsync("inspection"));
     }
 
     [Fact]
-    public async Task DownloadAsync_throws_on_non_success_status()
+    public async Task DownloadPublishedAsync_throws_on_non_success_status()
     {
         var handler = new StubHandler("server exploded", HttpStatusCode.InternalServerError);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example") };
 
         var error = await Assert.ThrowsAsync<FormPackageException>(
-            () => new FormPackageClient(client).DownloadAsync("svc1", "inspection"));
+            () => new FormPackageClient(client).DownloadPublishedAsync("inspection"));
         Assert.Equal(HttpStatusCode.InternalServerError, error.StatusCode);
-    }
-
-    [Fact]
-    public async Task DownloadAsync_surfaces_geoservices_error_body_returned_with_http_200()
-    {
-        const string errorBody = """{"error":{"code":403,"message":"Token required.","details":[]}}""";
-        var handler = new StubHandler(errorBody);
-        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example") };
-
-        var ex = await Assert.ThrowsAsync<FormPackageException>(
-            () => new FormPackageClient(client).DownloadAsync("svc1", "inspection"));
-
-        Assert.Equal(403, ex.ErrorCode);
-        Assert.Contains("Token required", ex.Message);
-    }
-
-    [Theory]
-    [InlineData("""{"error":"Form inspection is not published."}""", "Form inspection is not published.")]
-    [InlineData("""{"error":{"code":400,"message":"Invalid request.","details":["CorrelationId: 7","Unknown form."]}}""", "Invalid request. Unknown form.")]
-    public async Task DownloadAsync_carries_the_servers_explanation(string errorBody, string explanation)
-    {
-        using var client = new HttpClient(new StubHandler(errorBody)) { BaseAddress = new Uri("https://server.example") };
-
-        var ex = await Assert.ThrowsAsync<FormPackageException>(
-            () => new FormPackageClient(client).DownloadAsync("svc1", "inspection"));
-
-        Assert.EndsWith(explanation, ex.Message, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("  ")]
     [InlineData(null)]
-    public async Task DownloadAsync_validates_arguments(string? bad)
+    public async Task DownloadPublishedAsync_validates_arguments(string? bad)
     {
-        var handler = new StubHandler(SamplePackage);
+        var handler = new StubHandler(PublishedPackage);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example") };
         var packageClient = new FormPackageClient(client);
 
-        await Assert.ThrowsAnyAsync<ArgumentException>(() => packageClient.DownloadAsync(bad!, "form"));
-        await Assert.ThrowsAnyAsync<ArgumentException>(() => packageClient.DownloadAsync("svc", bad!));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => packageClient.DownloadPublishedAsync(bad!));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => packageClient.DownloadPublishedAsync("form", bad!));
     }
 
     [Theory]
@@ -194,46 +97,15 @@ public sealed class FormPackageClientTests
     [InlineData("file", FormFieldType.File)]
     [InlineData("  TEXT  ", FormFieldType.Text)]
     [InlineData("totally-unknown", FormFieldType.Text)]
-    public void ParseFormDefinition_maps_known_and_unknown_types(string token, FormFieldType expected)
+    public void PublishedFormPackage_maps_known_and_unknown_types(string token, FormFieldType expected)
     {
         var json = $$"""
-            { "formId": "f", "sections": [ { "sectionId": "s", "label": "S", "fieldIds": ["x"] } ],
-              "fields": [ { "fieldId": "x", "label": "X", "type": "{{token}}", "sectionId": "s" } ] }
+            { "formId": "f", "version": 1, "status": "published",
+              "package": { "formId": "f", "schemaVersion": "honua.form-package.v1",
+                "fields": [ { "fieldId": "x", "label": "X", "type": "{{token}}" } ] } }
             """;
 
-        var form = FormPackageClient.ParseFormDefinition(json);
-        Assert.Equal(expected, form.Sections.Single().Fields.Single().Type);
-    }
-
-    [Fact]
-    public void ParseFormDefinition_honors_fieldIds_defaults_and_skips_incomplete_items()
-    {
-        const string package = """
-            {
-              "formId": "form-7",
-              "version": "  ",
-              "sections": [
-                { "label": "No id" },
-                { "sectionId": "s", "fieldIds": ["b", "a"] }
-              ],
-              "fields": [
-                { "label": "no field id", "type": "text", "sectionId": "s" },
-                { "fieldId": "a", "type": "select_one", "sectionId": "s",
-                  "domain": { "choices": [ { "label": "blank" }, { "code": "k", "label": "K" } ] } },
-                { "fieldId": "b", "label": "B", "type": "text", "sectionId": "other" },
-                { "fieldId": "c", "label": "C", "type": "text", "sectionId": "s" }
-              ]
-            }
-            """;
-
-        var form = FormPackageClient.ParseFormDefinition(package);
-
-        Assert.Equal("form-7", form.Name);
-        Assert.Null(form.Version);
-        var section = Assert.Single(form.Sections);
-        Assert.Equal("s", section.Label);
-        Assert.Equal(["b", "a"], section.Fields.Select(f => f.FieldId));
-        Assert.Equal(["k"], section.Fields[1].Choices.Select(c => c.Value));
+        Assert.Equal(expected, PublishedFormPackage.Parse("f", json).Definition.Sections.Single().Fields.Single().Type);
     }
 
     [Fact]
@@ -304,16 +176,8 @@ public sealed class FormPackageClientTests
     }
 
     [Fact]
-    public async Task DownloadAsync_preserves_base_address_path_prefix()
+    public async Task DownloadPublishedAsync_preserves_base_address_path_prefix()
     {
-        var handler = new StubHandler(SamplePackage);
-        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://server.example/honua/") };
-
-        await new FormPackageClient(client).DownloadAsync("svc1", "inspection");
-        Assert.Equal(
-            "https://server.example/honua/rest/services/svc1/FormServer/inspection?f=json",
-            handler.LastRequestUri!.ToString());
-
         var publishedHandler = new StubHandler(PublishedPackage);
         using var publishedClient = new HttpClient(publishedHandler) { BaseAddress = new Uri("https://server.example/honua/") };
         await new FormPackageClient(publishedClient).DownloadPublishedAsync("inspection");

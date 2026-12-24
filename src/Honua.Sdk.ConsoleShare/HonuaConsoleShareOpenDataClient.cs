@@ -207,23 +207,20 @@ public sealed class HonuaConsoleShareOpenDataClient : IHonuaConsoleShareOpenData
             cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<T> SendForEnvelopeAsync<T>(
+    private Task<T> SendForEnvelopeAsync<T>(
         HttpRequestMessage message,
         JsonTypeInfo<ApiResponseEnvelope<T>> typeInfo,
         string operation,
         CancellationToken cancellationToken)
         where T : class
-    {
-        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-
-        HttpProblemResponse.EnsureSuccess(response, body, "Console Share open-data API request failed.");
-        var json = HonuaResponseReader.Default.AnswerTo(message);
-        var answer = $"{operation} response envelope";
-        return json.Read(body, typeInfo, answer).Data ?? throw json.Invalid($"The {answer} has no data.", body);
-    }
+        => new Internal.ConsoleShareHttpTransport(_http, "Console Share open-data API request failed.").SendForEnvelopeAsync(
+            new Internal.ConsoleShareJsonRequest<ApiResponseEnvelope<T>>
+            {
+                Message = message,
+                TypeInfo = typeInfo,
+                Operation = operation,
+            },
+            cancellationToken);
 
     private Task<T> SendForJsonAsync<T>(
         HttpRequestMessage message,

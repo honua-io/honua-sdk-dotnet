@@ -2,13 +2,17 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
 
 /// <summary>Publication target kind for a published workflow.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<WorkflowPublicationTarget>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<WorkflowPublicationTarget>))]
 public enum WorkflowPublicationTarget
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>On-demand asynchronous job publication.</summary>
     Job,
 
@@ -20,9 +24,12 @@ public enum WorkflowPublicationTarget
 }
 
 /// <summary>Activation state of a workflow publication.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<WorkflowPublicationStatus>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<WorkflowPublicationStatus>))]
 public enum WorkflowPublicationStatus
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>Publication is active and armed for execution.</summary>
     Active,
 

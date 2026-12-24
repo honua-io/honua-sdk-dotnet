@@ -136,9 +136,6 @@ public sealed class ConsoleAdminContractTests
     {
         using var metadata = LoadFixture("metadata-rbac.v1.json");
         var metadataRoot = metadata.RootElement;
-        var resources = JsonSerializer.Deserialize(
-            metadataRoot.GetProperty("metadataResources").GetRawText(),
-            HonuaAdminJsonContext.Default.ApiResponseMetadataResourceArray);
         var roles = JsonSerializer.Deserialize(
             metadataRoot.GetProperty("roles").GetRawText(),
             HonuaAdminJsonContext.Default.ApiResponseRoleResponseArray);
@@ -149,7 +146,6 @@ public sealed class ConsoleAdminContractTests
             metadataRoot.GetProperty("effectivePermissions").GetRawText(),
             HonuaAdminJsonContext.Default.ApiResponseEffectivePermissionsResponse);
 
-        Assert.Equal("Layer", resources?.Data?.Single().Kind);
         Assert.Equal("publisher", roles?.Data?.Single().Name);
         Assert.Equal("user-operator", users?.Data?.Users.Single().UserId);
         Assert.Equal("publish", permissions?.Data?.Permissions.Single(permission => permission.Operation == "publish").Operation);

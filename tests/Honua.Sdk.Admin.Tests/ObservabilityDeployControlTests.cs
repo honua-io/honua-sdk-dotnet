@@ -14,7 +14,7 @@ public sealed class ObservabilityDeployControlTests
     {
         var client = TestHelpers.CreateClient(req =>
         {
-            Assert.Equal("/api/v1/admin/observability/errors?limit=2", req.RequestUri!.PathAndQuery);
+            Assert.Equal("/api/v1/admin/observability/errors", req.RequestUri!.PathAndQuery);
             return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
             {
                 capacity = 25,
@@ -33,7 +33,7 @@ public sealed class ObservabilityDeployControlTests
             }));
         });
 
-        var result = await client.GetRecentErrorsAsync(2);
+        var result = await client.GetRecentErrorsAsync();
 
         var error = Assert.Single(result);
         Assert.Equal("corr-1", error.CorrelationId);
@@ -47,7 +47,7 @@ public sealed class ObservabilityDeployControlTests
     {
         var client = TestHelpers.CreateClient(req =>
         {
-            Assert.Equal("/api/v1/admin/observability/errors?limit=2", req.RequestUri!.PathAndQuery);
+            Assert.Equal("/api/v1/admin/observability/errors", req.RequestUri!.PathAndQuery);
             return Task.FromResult(TestHelpers.CreateRawJsonResponse(new
             {
                 capacity = 25,
@@ -66,7 +66,7 @@ public sealed class ObservabilityDeployControlTests
             }));
         });
 
-        var result = await client.GetRecentErrorsResponseAsync(2);
+        var result = await client.GetRecentErrorsResponseAsync();
 
         Assert.Equal(25, result.Capacity);
         Assert.Equal("node-1", result.InstanceId);

@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
-      result: ${{ steps.live-tests.outcome }}
+      result: ${{ steps.outcome.outputs.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,13 +90,38 @@ jobs:
           server-image: ${{ inputs.server-image }}
 
       - name: Run the live tests
-        id: live-tests
         env:
           SDK_CONFORMANCE_ENVIRONMENT: ${{ steps.environment.outputs.environment-path }}
           SDK_CONFORMANCE_REQUIRED: "true"
         run: |
           scripts/run-tests.sh tests/Honua.Sdk.SharedScenarios.Tests/Honua.Sdk.SharedScenarios.Tests.csproj \
             --configuration Release --no-build --filter "Category=Live" --logger "console;verbosity=normal"
+
+      # The committed descriptions belong to the pinned server, not to a candidate.
+      - name: Compare the committed process descriptions with the server
+        if: ${{ inputs.server-image == '' }}
+        env:
+          HONUA_BASE_URL: ${{ steps.environment.outputs.server-url }}
+          HONUA_API_KEY: ${{ steps.environment.outputs.api-key }}
+        run: python3 scripts/ci/server_processes.py
+
+      - name: Run the buffer and clip example
+        env:
+          HONUA_BASE_URL: ${{ steps.environment.outputs.server-url }}
+          HONUA_API_KEY: ${{ steps.environment.outputs.api-key }}
+          EXAMPLE: ${{ github.workspace }}/examples/GeoprocessingBufferClipConsole
+        run: |
+          output="$(mktemp -d)"
+          (cd "${output}" && dotnet run --project "${EXAMPLE}" --configuration Release)
+          python3 scripts/ci/check_buffer_clip_example.py "${output}"
+
+      # nightly.yml reports this output, so it covers every step above.
+      - name: Record the outcome
+        id: outcome
+        if: ${{ always() }}
+        env:
+          RESULT: ${{ job.status }}
+        run: echo "result=${RESULT}" >> "${GITHUB_OUTPUT}"
 
   scenarios:
     name: Shared SDK Scenarios

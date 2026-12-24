@@ -16,11 +16,14 @@ public sealed record OfflineSyncEngineOptions
     /// <summary>Number of local edit operations to claim from the journal at a time; a push run claims batches until none is left to send.</summary>
     public int BatchSize { get; init; } = 50;
 
-    /// <summary>Maximum number of attempts before a local operation is marked failed.</summary>
+    /// <summary>Number of times the server may answer an edit without accepting or refusing it before the edit is marked failed; an outage does not count.</summary>
     public int MaxAttempts { get; init; } = 8;
 
     /// <summary>Default delay recorded for retryable upload failures.</summary>
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>How long the server remembers the idempotency key of an edit. An add that got no confirmation for this long goes to review instead of being sent again.</summary>
+    public TimeSpan IdempotencyKeyLifetime { get; init; } = TimeSpan.FromHours(24);
 
     /// <summary>Conflict strategy used when providers reject an edit due to stale local state.</summary>
     public OfflineConflictStrategy ConflictStrategy { get; init; } = OfflineConflictStrategy.ManualReview;
@@ -43,6 +46,12 @@ public sealed record OfflineSyncEngineOptions
         if (MaxAttempts <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(MaxAttempts), MaxAttempts, "Max attempts must be greater than zero.");
+        }
+
+        if (IdempotencyKeyLifetime <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(IdempotencyKeyLifetime), IdempotencyKeyLifetime, "Idempotency key lifetime must be greater than zero.");
         }
 
         if (RetryDelay < TimeSpan.Zero)

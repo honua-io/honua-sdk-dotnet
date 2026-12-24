@@ -1,41 +1,5 @@
 {
   "schemaVersion": "honua.console-metadata-rbac.v1",
-  "metadataResources": {
-    "success": true,
-    "data": [
-      {
-        "apiVersion": "honua.io/v1alpha1",
-        "kind": "Layer",
-        "metadata": {
-          "id": "layer-parcels-0",
-          "name": "parcels",
-          "namespace": "default",
-          "labels": {
-            "honua.io/service": "parcels"
-          },
-          "annotations": {
-            "honua.io/source": "postgis"
-          },
-          "resourceVersion": "10",
-          "generation": 2,
-          "createdAt": "2026-05-23T21:00:00Z",
-          "updatedAt": "2026-05-23T21:30:00Z"
-        },
-        "spec": {
-          "serviceId": "parcels",
-          "layerId": 0,
-          "geometryType": "Polygon",
-          "srid": 4326
-        },
-        "status": {
-          "ready": true,
-          "protocols": ["ogc-features", "geoservices-feature-service"]
-        }
-      }
-    ],
-    "message": null,
-    "timestamp": "2026-05-23T22:10:00Z"
-  },
   "roles": {
     "success": true,
     "data": [
@@ -74,7 +38,10 @@
           "provisioningSource": "oidc",
           "providerId": "22222222-2222-2222-2222-222222222222",
           "isActive": true,
-          "roles": ["operator", "publisher"],
+          "roles": [
+            "operator",
+            "publisher"
+          ],
           "createdAt": "2026-05-23T21:00:00Z",
           "updatedAt": "2026-05-23T21:15:00Z"
         }
@@ -88,7 +55,10 @@
     "success": true,
     "data": {
       "userId": "user-operator",
-      "roles": ["operator", "publisher"],
+      "roles": [
+        "operator",
+        "publisher"
+      ],
       "permissions": [
         {
           "service": "parcels",

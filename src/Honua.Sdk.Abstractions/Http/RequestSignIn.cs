@@ -14,9 +14,11 @@ internal static class RequestSignIn
 
     public static void MarkReplyLost(this HttpRequestMessage request) => request.Options.Set(ReplyLostKey, true);
 
+    public static bool WasReplyLost(this HttpRequestMessage request) => request.Options.TryGetValue(ReplyLostKey, out var lost) && lost;
+
     // A server that refuses the credential has not acted on the request, but an earlier attempt whose reply was lost may have.
     public static void TakeBackSend(this HttpRequestMessage request) =>
-        request.Options.Set(SentKey, request.Options.TryGetValue(ReplyLostKey, out var lost) && lost);
+        request.Options.Set(SentKey, request.WasReplyLost());
 
     public static async Task<T> SignInAsync<T>(this HttpRequestMessage request, Func<Task<T>> getCredential)
     {

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Honua.Sdk.Cli;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Cli.Tests;
 
@@ -37,10 +38,30 @@ public sealed class FormsCommandServerTests : IDisposable
         Assert.Equal("formId=inspection\nversion=3\nstatus=draft\n", run.Stdout.ReplaceLineEndings("\n"));
         Assert.NotNull(captured);
         Assert.Equal(HttpMethod.Post, captured.Method);
-        Assert.Equal($"{BaseUrl}/api/v1/admin/forms/packages/import?serviceId=parcels&layerId=0", captured.Uri);
+        Assert.Equal($"{BaseUrl}/api/v1/admin/forms/import?serviceId=parcels&layerId=0", captured.Uri);
         Assert.Equal(ApiKey, captured.ApiKey);
         Assert.Contains("name=file", captured.Body, StringComparison.Ordinal);
         Assert.Contains("filename=survey.xlsx", captured.Body, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("forms", "import", "{file}", "--service", "parcels", "--layer", "0")]
+    [InlineData("forms", "export", "inspection", "-o", "{file}")]
+    [InlineData("doctor", "--classification", "internal", "--redaction-acknowledged=true", "--share-with-support=false", "--output", "{file}")]
+    public async Task Command_CallsARouteThePinnedServerServes(params string[] arguments)
+    {
+        string file = WriteWorkbook("survey.xlsx", [0x50, 0x4B, 0x03, 0x04]);
+        List<SentRequest> sent = [];
+        using HttpClient client = new(new StubHandler(async request =>
+        {
+            sent.Add(await SentRequest.ReadAsync(request));
+            return Json(HttpStatusCode.OK, "{}");
+        }));
+
+        await CliRun.ExecuteAsync(
+            client, [.. arguments.Select(argument => argument == "{file}" ? file : argument), "--base-url", "https://server.example.test"]);
+
+        Assert.Null(ServerEndpoints.Load().ProblemWith(Assert.Single(sent), arguments.Contains));
     }
 
     [Fact]
@@ -192,7 +213,7 @@ public sealed class FormsCommandServerTests : IDisposable
         Assert.Contains($"output={output}", run.Stdout, StringComparison.Ordinal);
         Assert.NotNull(captured);
         Assert.Equal(HttpMethod.Get, captured.Method);
-        Assert.Equal($"{BaseUrl}/api/v1/admin/forms/packages/inspection%20form/export", captured.Uri);
+        Assert.Equal($"{BaseUrl}/api/v1/admin/forms/inspection%20form/export", captured.Uri);
         Assert.Equal(ApiKey, captured.ApiKey);
         Assert.StartsWith(FormsServer.WorkbookContentType, captured.Accept, StringComparison.Ordinal);
     }

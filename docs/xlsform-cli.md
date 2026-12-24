@@ -56,7 +56,7 @@ honua forms import inspection.xlsx --service parcels --layer 0
 ```
 
 The command posts the workbook to
-`POST /api/v1/admin/forms/packages/import?serviceId=<id>&layerId=<id>` as the
+`POST /api/v1/admin/forms/import?serviceId=<id>&layerId=<id>` as the
 multipart part `file`. Questions bind to the layer attribute of the same name.
 On success it prints the new draft and exits 0:
 
@@ -84,7 +84,7 @@ honua forms export inspection -o inspection.xlsx
 ```
 
 The command downloads the current published version from
-`GET /api/v1/admin/forms/packages/{formId}/export`. Without `-o` it writes
+`GET /api/v1/admin/forms/{formId}/export`. Without `-o` it writes
 `<formId>.xlsx` in the current directory, with control characters, `.`, `/`
 and `\` in the id replaced by `_`. A response that is not an XLSX workbook (for example a proxy
 sign-in page) is not saved and exits 1. A form that uses behavior XLSForm
