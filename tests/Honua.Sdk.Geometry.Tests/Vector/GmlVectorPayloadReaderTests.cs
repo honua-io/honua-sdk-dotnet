@@ -502,6 +502,32 @@ public sealed class GmlVectorPayloadReaderTests
         Assert.Equal(JsonValueKind.Number, all.Features[0].Attributes["area"].ValueKind);
     }
 
+    [Fact]
+    public async Task ExtentOfAWrappedCollection_IsRead()
+    {
+        var result = await ReadDocumentAsync("""
+            <app:Answer xmlns:app="http://example.com/app" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2">
+              <wfs:FeatureCollection>
+                <gml:boundedBy><gml:Envelope srsName="EPSG:3857"><gml:lowerCorner>0 0</gml:lowerCorner><gml:upperCorner>1 1</gml:upperCorner></gml:Envelope></gml:boundedBy>
+                <wfs:member><app:Park gml:id="1"/></wfs:member>
+              </wfs:FeatureCollection>
+            </app:Answer>
+            """);
+
+        Assert.Equal(new Envelope(0, 1, 0, 1), result.Extent);
+    }
+
+    [Fact]
+    public async Task NestedPropertyThatHoldsTextInOneFeature_IsTextInAll()
+    {
+        var result = await ReadAsync("""
+            <wfs:member><app:Park gml:id="1"><app:address><app:unit>12A</app:unit><app:floor>1</app:floor></app:address></app:Park></wfs:member>
+            <wfs:member><app:Park gml:id="2"><app:address><app:unit>12</app:unit><app:floor>2</app:floor></app:address></app:Park></wfs:member>
+            """);
+
+        Assert.Equal("""{"unit":"12","floor":2}""", result.Features[1].Attributes["address"].GetRawText());
+    }
+
     private static async Task<VectorPayloadFeature> ReadShapeAsync(string geometryXml)
         => Assert.Single((await ReadAsync(
             $"<wfs:member><app:Park gml:id=\"1\"><app:shape>{geometryXml}</app:shape></app:Park></wfs:member>")).Features);

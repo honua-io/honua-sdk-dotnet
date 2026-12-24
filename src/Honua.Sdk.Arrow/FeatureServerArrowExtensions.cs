@@ -48,6 +48,7 @@ public static class FeatureServerArrowExtensions
             (page, cancellation) => client.QueryStreamAsync(request.ServiceId, request.LayerId, page, cancellation),
             static page => page.ResultOffset ?? 0,
             static (page, offset) => page with { ResultOffset = offset },
+            // Equal pages of chosen fields can hold different rows, unless the query asks for distinct ones.
             static page => page.OutFields is null or "*" || page.ReturnDistinctValues is true));
         return reader.ReadBatchesAsync(
             query with { Format = FeatureServerFormat.Arrow, ResultOffset = query.ResultOffset ?? 0 }, query.MaxPages, cancellationToken);

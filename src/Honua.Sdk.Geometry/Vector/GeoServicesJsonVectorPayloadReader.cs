@@ -193,10 +193,9 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         var objectIds = new List<long>();
         foreach (var objectIdElement in objectIdsElement.EnumerateArray())
         {
-            if (objectIdElement.ValueKind == JsonValueKind.Number && objectIdElement.TryGetInt64(out var objectId))
-            {
-                objectIds.Add(objectId);
-            }
+            objectIds.Add(objectIdElement.ValueKind == JsonValueKind.Number && objectIdElement.TryGetInt64(out var objectId)
+                ? objectId
+                : throw new JsonException($"The object id {objectIdElement.GetRawText()} is not an integer."));
         }
 
         return objectIds;

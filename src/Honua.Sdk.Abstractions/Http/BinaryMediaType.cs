@@ -12,6 +12,9 @@ internal static class BinaryMediaType
             mediaType.Contains("json", StringComparison.OrdinalIgnoreCase) ||
             mediaType.Contains("xml", StringComparison.OrdinalIgnoreCase));
 
+    public static bool IsMessageInsteadOf(string requestedFormat, string? mediaType)
+        => IsMessage(mediaType) && !requestedFormat.Split(';')[0].Trim().Equals(mediaType, StringComparison.OrdinalIgnoreCase);
+
     public static string Explain(string? mediaType, string body)
         => ServerExplanation.In(body) ?? $"Expected binary content, but received '{mediaType}'.";
 }

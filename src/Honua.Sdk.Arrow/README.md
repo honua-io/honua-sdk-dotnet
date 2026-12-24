@@ -11,7 +11,7 @@ dotnet add package Honua.Sdk.Arrow
 ## Usage
 
 Stream `Apache.Arrow.RecordBatch` values directly from GeoServices FeatureServer or OGC API Features (`f=arrow`) without buffering JSON.
-Both methods read page after page until a page is empty. Honua Server writes Arrow for FeatureServer only, so read OGC API Features this way from servers that offer it:
+Both methods read page after page until a page is empty. OGC API Features does not define an `offset` parameter: when a server ignores it, the second page equals the first and the read throws. Set `OgcItemsParams.MaxPages` to 1 to read only the first page of such a server, with `Limit` as its size. Honua Server writes Arrow for FeatureServer only, so read OGC API Features this way from servers that offer it:
 
 ```csharp
 using Honua.Sdk.Arrow;

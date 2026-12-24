@@ -32,7 +32,7 @@ public static class OgcFeaturesArrowExtensions
             (page, cancellation) => client.GetItemsStreamAsync(collectionId, page, cancellation),
             static page => page.Offset ?? 0,
             static (page, offset) => page with { Offset = offset },
-            // OGC API Features does not define an offset, so a server may ignore it.
+            // OGC API Features does not define an offset, so a server may ignore it and return the first page forever.
             static _ => true));
         return reader.ReadBatchesAsync(firstPage, firstPage.MaxPages, cancellationToken);
     }

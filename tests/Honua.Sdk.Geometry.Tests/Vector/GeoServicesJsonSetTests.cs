@@ -22,6 +22,10 @@ public sealed class GeoServicesJsonSetTests
     }
 
     [Fact]
+    public void ObjectIdThatIsNotAnInteger_IsRefused()
+        => Assert.Contains("\"a\"", Assert.Throws<JsonException>(() => Read("""{"features":[],"objectIds":["a",2]}""")).Message, StringComparison.Ordinal);
+
+    [Fact]
     public void ErrorDocument_IsNotAnEmptyLayer()
     {
         var error = Assert.Throws<JsonException>(() => Read("""{"error":{"code":498,"message":"Invalid token."}}"""));
@@ -31,11 +35,31 @@ public sealed class GeoServicesJsonSetTests
 
     [Fact]
     public void ExtentOfAnEmptyLayer_IsAbsent()
-        => Assert.Null(Read("""{"features":[],"count":"many","objectIds":["a",2],"extent":{"xmin":"NaN","ymin":"NaN","xmax":"NaN","ymax":"NaN"}}""").Extent);
+        => Assert.Null(Read("""{"features":[],"count":"many","extent":{"xmin":"NaN","ymin":"NaN","xmax":"NaN","ymax":"NaN"}}""").Extent);
 
     [Fact]
     public void ExtentAcrossTheAntimeridian_StaysNarrow()
         => Assert.Equal(new Envelope(177, 182, -20, -16), Read("""{"features":[],"extent":{"xmin":177,"ymin":-20,"xmax":-178,"ymax":-16}}""").Extent);
+
+    [Theory]
+    [InlineData(4326, 177, 182, "178,-179")]
+    [InlineData(4326, -183, -178, "178,-179")]
+    [InlineData(4326, 170, 180, "178")]
+    [InlineData(3857, 177, 182, "178")]
+    public void Bounds_PastTheAntimeridian_FindBothSidesInDegrees(int wkid, double west, double east, string expected)
+    {
+        var json = $$$"""
+            {"spatialReference":{"wkid":{{{wkid}}}},"features":[
+              {"attributes":{"x":178},"geometry":{"x":178,"y":0}},
+              {"attributes":{"x":-179},"geometry":{"x":-179,"y":0}},
+              {"attributes":{"x":0},"geometry":{"x":0,"y":0}}]}
+            """;
+
+        var rows = new GeoServicesJsonVectorPayloadReader().Read(
+            JsonElement.Parse(json), new VectorPayloadReadOptions { Query = new() { Bounds = new Envelope(west, east, -1, 1) } });
+
+        Assert.Equal(expected, string.Join(',', rows.Features.Select(feature => feature.Attributes["x"])));
+    }
 
     private static VectorPayloadFeatureSet Read(string json) => new GeoServicesJsonVectorPayloadReader().Read(JsonElement.Parse(json));
 }

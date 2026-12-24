@@ -25,14 +25,13 @@ internal static partial class XmlPropertyValues
             .GroupBy(ReadName, StringComparer.Ordinal)
             .ToDictionary(
                 group => group.Key,
-                group => ToJsonElement(ToNode(group, textNames.Contains(group.Key) ? ToText : ToTypedValue)),
+                group => ToJsonElement(ToNode(group, group.Key, textNames)),
                 StringComparer.Ordinal);
 
     // XML does not state a type, so a property that holds "12A" in one record and "123" in another is text in both.
     public static IReadOnlySet<string> FindTextNames(IEnumerable<XElement> propertiesOfEveryRecord)
         => propertiesOfEveryRecord
-            .Where(static property => !property.HasElements && !string.IsNullOrWhiteSpace(property.Value))
-            .Select(static property => (Name: ReadName(property), Kind: KindOf(property.Value)))
+            .SelectMany(static property => ReadKinds(property, ReadName(property)))
             .Distinct()
             .GroupBy(static column => column.Name, StringComparer.Ordinal)
             .Where(static kinds => kinds.Count() > 1)
@@ -45,13 +44,19 @@ internal static partial class XmlPropertyValues
             ? name
             : property.Name.LocalName;
 
-    private static JsonNode? ToNode(IEnumerable<XElement> sameName, Func<string, JsonNode?> readText)
+    // A nested property is named by its path, such as address/unit.
+    private static IEnumerable<(string Name, ValueKind Kind)> ReadKinds(XElement property, string name)
+        => property.HasElements ? property.Elements().SelectMany(child => ReadKinds(child, $"{name}/{ReadName(child)}"))
+            : string.IsNullOrWhiteSpace(property.Value) ? []
+            : [(name, KindOf(property.Value))];
+
+    private static JsonNode? ToNode(IEnumerable<XElement> sameName, string name, IReadOnlySet<string> textNames)
     {
-        var values = sameName.Select(property => ToNode(property, readText)).ToArray();
+        var values = sameName.Select(property => ToNode(property, name, textNames)).ToArray();
         return values.Length == 1 ? values[0] : new JsonArray(values);
     }
 
-    private static JsonNode? ToNode(XElement property, Func<string, JsonNode?> readText)
+    private static JsonNode? ToNode(XElement property, string name, IReadOnlySet<string> textNames)
     {
         if (property.Attribute(Xsi + "nil")?.Value.Trim() is "true" or "1")
         {
@@ -61,8 +66,9 @@ internal static partial class XmlPropertyValues
         return property.HasElements
             ? new JsonObject(property.Elements()
                 .GroupBy(ReadName, StringComparer.Ordinal)
-                .Select(group => KeyValuePair.Create(group.Key, ToNode(group, ToTypedValue))))
-            : readText(property.Value);
+                .Select(group => KeyValuePair.Create(group.Key, ToNode(group, $"{name}/{group.Key}", textNames))))
+            : textNames.Contains(name) ? ToText(property.Value)
+            : ToTypedValue(property.Value);
     }
 
     private static JsonValue? ToText(string text) => JsonValue.Create(text);

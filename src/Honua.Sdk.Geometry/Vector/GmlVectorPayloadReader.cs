@@ -70,7 +70,7 @@ public sealed class GmlVectorPayloadReader : IVectorPayloadReader
             NumberMatched = numberMatched,
             NumberReturned = numberReturned,
             HasMoreResults = HasMoreResults(root, numberMatched, (options?.StartIndex ?? 0L) + numberReturned),
-            Extent = GmlGeometryElements.ReadExtent(root),
+            Extent = GmlGeometryElements.ReadExtent(GmlFeatureElements.FindCollection(root)),
             Crs = root.DescendantsAndSelf()
                 .Select(element => element.Attribute("srsName")?.Value)
                 .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))

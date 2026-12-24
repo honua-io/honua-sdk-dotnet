@@ -43,7 +43,12 @@ public sealed class GeoJsonAxisOrderTests
     public async Task BboxAcrossTheAntimeridian_StaysNarrow(string bbox, string? crs)
         => Assert.Equal(new Envelope(177, 182, -20, -16), (await ReadAsync(bbox, "[178, -18]", crs)).Extent);
 
-    private static async Task<VectorPayloadFeatureSet> ReadAsync(string bbox, string coordinates, string? crs)
+    [Fact]
+    public async Task ExtentAcrossTheAntimeridian_FindsItsOwnFeatures()
+        => Assert.Single((await ReadAsync("[177, -20, -178, -16]", "[-179, -18]", crs: null, new() { Bounds = new Envelope(177, 182, -20, -16) })).Features);
+
+    private static async Task<VectorPayloadFeatureSet> ReadAsync(
+        string bbox, string coordinates, string? crs, VectorPayloadQuery? query = null)
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes($$"""
             {
@@ -55,6 +60,6 @@ public sealed class GeoJsonAxisOrderTests
             }
             """));
         return await VectorPayloadReaders.ReadAsync(
-            stream, VectorPayloadFormat.GeoJson, new VectorPayloadReadOptions { CoordinateCrs = crs });
+            stream, VectorPayloadFormat.GeoJson, new VectorPayloadReadOptions { CoordinateCrs = crs, Query = query });
     }
 }

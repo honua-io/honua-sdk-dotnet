@@ -40,6 +40,9 @@ internal static class GmlFeatureElements
             : throw new FormatException($"GML root element '{root.Name.LocalName}' is not a feature, a geometry or a feature collection.");
     }
 
+    public static XElement FindCollection(XElement root)
+        => IsCollection(root) || OutermostContainers(root).Where(IsCollection).ToList() is not [var wrapped] ? root : wrapped;
+
     public static string? ReadId(XElement feature)
         => (feature.Attribute(GmlNamespaces.Gml32 + "id") ??
             feature.Attribute(GmlNamespaces.Gml + "id") ??
@@ -68,7 +71,8 @@ internal static class GmlFeatureElements
 
     public static IReadOnlySet<string> FindTextColumns(IEnumerable<XElement> features)
         => XmlPropertyValues.FindTextNames(
-            features.Elements().Where(static property => IsApplicationProperty(property) || IsStandardText(property)));
+            features.Elements().Where(static property =>
+                (IsApplicationProperty(property) && !property.DescendantsAndSelf().Any(GmlGeometryElements.IsGeometry)) || IsStandardText(property)));
 
     private static bool IsApplicationProperty(XElement element)
         => GmlGeometryElements.IsGeometry(element) || !IsFramework(element);

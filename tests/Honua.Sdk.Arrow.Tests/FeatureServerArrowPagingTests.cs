@@ -51,6 +51,37 @@ public sealed partial class FeatureServerArrowPagingTests
         Assert.Equal([0, 4], layer.Offsets);
     }
 
+    [Fact]
+    public async Task Batches_CanBeReadTwice()
+    {
+        using var layer = new ArrowLayer(rowCount: 10, pageSize: 4);
+        using var http = new HttpClient(layer, disposeHandler: false) { BaseAddress = new Uri("https://example.test") };
+        IAsyncEnumerable<RecordBatch>[] results =
+        [
+            new HonuaFeatureServerClient(http).QueryArrowBatchesAsync("parcels", 0),
+            new HonuaOgcFeaturesClient(http).GetItemsArrowBatchesAsync("parcels", new OgcItemsParams { Offset = 0 }),
+        ];
+
+        foreach (var batches in results)
+        {
+            Assert.Equal((10, 10), (await CountRowsAsync(batches), await CountRowsAsync(batches)));
+        }
+    }
+
+    private static async Task<int> CountRowsAsync(IAsyncEnumerable<RecordBatch> batches)
+    {
+        var rowCount = 0;
+        await foreach (var batch in batches)
+        {
+            using (batch)
+            {
+                rowCount += batch.Length;
+            }
+        }
+
+        return rowCount;
+    }
+
     [Theory]
     [InlineData(null, null)]
     [InlineData("*", null)]

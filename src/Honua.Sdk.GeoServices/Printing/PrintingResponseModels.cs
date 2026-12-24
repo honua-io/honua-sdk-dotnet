@@ -188,7 +188,7 @@ public sealed record PrintJobStatus
     /// <summary>Whether the server stopped the job because it ran too long (<see cref="PrintJobStatuses.TimedOut"/>).</summary>
     public bool IsTimedOut => string.Equals(JobStatus, PrintJobStatuses.TimedOut, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether the job has reached a terminal state (succeeded, failed, or cancelled).</summary>
+    /// <summary>Whether the job has reached a terminal state (succeeded, failed, cancelled or timed out).</summary>
     public bool IsTerminal => IsSucceeded || IsFailed || IsCancelled || IsTimedOut;
 }
 

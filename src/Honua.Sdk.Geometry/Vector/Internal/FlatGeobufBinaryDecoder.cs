@@ -163,7 +163,7 @@ internal static class FlatGeobufBinaryDecoder
             FlatGeobufGeometryType.Polygon or FlatGeobufGeometryType.Triangle => BuildPolygon(coords, ends, factory),
             FlatGeobufGeometryType.MultiPoint => factory.CreateMultiPointFromCoords(coords),
             FlatGeobufGeometryType.MultiLineString => BuildMultiLineString(coords, ends, factory),
-            FlatGeobufGeometryType.MultiPolygon or FlatGeobufGeometryType.PolyhedralSurface => BuildMultiPolygon(geomTable, factory),
+            FlatGeobufGeometryType.MultiPolygon or FlatGeobufGeometryType.PolyhedralSurface => BuildMultiPolygon(geomTable, context),
             FlatGeobufGeometryType.GeometryCollection => factory.CreateGeometryCollection([.. DecodeParts<NtsGeometry>(geomTable, context)]),
             FlatGeobufGeometryType.CircularString => factory.CreateLineString(CurvePositions.FromArcs(coords)),
             FlatGeobufGeometryType.CompoundCurve => factory.CreateLineString(
@@ -254,21 +254,22 @@ internal static class FlatGeobufBinaryDecoder
         return factory.CreateMultiLineString(lines);
     }
 
-    private static MultiPolygon BuildMultiPolygon(FlatBufferTableReader geomTable, GeometryFactory factory)
+    private static MultiPolygon BuildMultiPolygon(FlatBufferTableReader geomTable, PartContext context)
     {
         if (!TryGetParts(geomTable, out var dataPos, out var count))
         {
-            return factory.CreateMultiPolygon();
+            return context.Factory.CreateMultiPolygon();
         }
 
+        context.Budget.Take(count);
         var polygons = new Polygon[count];
         for (var i = 0; i < count; i++)
         {
             var partTable = geomTable.ReadTableVectorElement(dataPos, i);
-            polygons[i] = BuildPolygon(BuildCoordinates(partTable), partTable.ReadUInt32Vector(0), factory);
+            polygons[i] = BuildPolygon(BuildCoordinates(partTable), partTable.ReadUInt32Vector(0), context.Factory);
         }
 
-        return factory.CreateMultiPolygon(polygons);
+        return context.Factory.CreateMultiPolygon(polygons);
     }
 
     private static Polygon BuildCurvePolygon(FlatBufferTableReader geomTable, PartContext context)

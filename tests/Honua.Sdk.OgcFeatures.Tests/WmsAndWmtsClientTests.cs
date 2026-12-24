@@ -136,6 +136,21 @@ public sealed class WmsAndWmtsClientTests
         Assert.Contains("&CQL_FILTER=zone='R1'", query, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Wmts_GetTile_KeepsTheTextFormatThatWasRequested()
+    {
+        using var handler = new DelegateHandler(_ => Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+
+        var tile = await new HonuaWmtsClient(http).GetTileAsync("basemap", new WmtsGetTileRequest
+        {
+            Layer = "parcels", TileMatrixSet = "WebMercatorQuad", TileMatrix = "0", TileRow = 0, TileCol = 0, Format = "application/json;type=utfgrid",
+        });
+
+        Assert.Equal("application/json", tile.ContentType);
+    }
+
     [Theory]
     [InlineData("urn:ogc:def:crs:EPSG::4326", "90 -180")]
     [InlineData("urn:ogc:def:crs:OGC:1.3:CRS84", "-180 90")]

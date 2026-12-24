@@ -18,12 +18,12 @@ internal sealed record ArrowPageSource<TQuery>(
 internal sealed class ArrowPageReader<TQuery>(ArrowPageSource<TQuery> source)
     where TQuery : class
 {
-    private readonly HashSet<string> _readPages = new(StringComparer.Ordinal);
-
     public async IAsyncEnumerable<RecordBatch> ReadBatchesAsync(
         TQuery firstPage, int? maxPages, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var pages = LinkPager.ReadPagesAsync<IReadOnlyList<RecordBatch>, TQuery>(firstPage, ReadAsync, maxPages, cancellationToken);
+        var readPages = new HashSet<string>(StringComparer.Ordinal);
+        var pages = LinkPager.ReadPagesAsync<IReadOnlyList<RecordBatch>, TQuery>(
+            firstPage, (query, cancellation) => ReadAsync(query, readPages, cancellation), maxPages, cancellationToken);
         await foreach (var page in pages.ConfigureAwait(false))
         {
             var yielded = 0;
@@ -43,19 +43,19 @@ internal sealed class ArrowPageReader<TQuery>(ArrowPageSource<TQuery> source)
 
     // An Arrow page does not say whether more rows match, so only an empty page ends the read.
     private async Task<LinkedPage<IReadOnlyList<RecordBatch>, TQuery>> ReadAsync(
-        TQuery query, CancellationToken cancellationToken)
+        TQuery query, HashSet<string> readPages, CancellationToken cancellationToken)
     {
         var stream = await source.OpenPageAsync(query, cancellationToken).ConfigureAwait(false);
         await using (stream.ConfigureAwait(false))
         {
             var batches = await HonuaArrowStreamReader.ReadAllArrowBatchesAsync(stream, cancellationToken).ConfigureAwait(false);
             var rowCount = batches.Sum(batch => batch.Length);
-            if (rowCount > 0 && RepeatsAPage(batches, query))
+            if (rowCount > 0 && source.RowsDiffer(query) && !readPages.Add(Fingerprint(batches)))
             {
                 HonuaArrowStreamReader.DisposeAll(batches);
                 throw HonuaResponseReader.Default.Invalid(
-                    $"The source returned a page it already returned at offset {source.OffsetOf(query)}, so it ignores the offset. " +
-                    "The result is incomplete.");
+                    $"The page at offset {source.OffsetOf(query)} equals an earlier page. The source ignores the offset, or its rows do not " +
+                    "differ in the chosen fields. Set MaxPages to 1 to read only the first page.");
             }
 
             return new(batches, rowCount, rowCount == 0
@@ -63,10 +63,6 @@ internal sealed class ArrowPageReader<TQuery>(ArrowPageSource<TQuery> source)
                 : () => source.StartAt(query, checked(source.OffsetOf(query) + rowCount)));
         }
     }
-
-    // Rows are only known to differ from each other when every field is present or the query asks for distinct rows.
-    private bool RepeatsAPage(IReadOnlyList<RecordBatch> batches, TQuery query)
-        => source.RowsDiffer(query) && !_readPages.Add(Fingerprint(batches));
 
     private static string Fingerprint(IReadOnlyList<RecordBatch> batches)
     {

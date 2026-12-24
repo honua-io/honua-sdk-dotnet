@@ -57,7 +57,7 @@ public sealed class FlatGeobufVectorPayloadReader : IVectorPayloadReader
 
         var factory = options?.GeometryFactory ?? NtsGeometryServices.Instance.CreateGeometryFactory(header.Srid ?? 0);
         var query = options?.Query ?? new VectorPayloadQuery();
-        var isSelected = VectorPayloadSelection.Filter(query, ColumnsOf(header));
+        var isSelected = VectorPayloadSelection.Filter(query, ColumnsOf(header), header.Crs);
         var rowsToSkip = query.Offset;
         var rowsToReturn = query.Limit ?? int.MaxValue;
         var rowsRead = 0UL;

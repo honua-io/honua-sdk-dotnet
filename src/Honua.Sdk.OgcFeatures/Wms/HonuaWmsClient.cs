@@ -68,7 +68,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? request.Format;
-        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessage(contentType))
+        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessageInsteadOf(request.Format, contentType))
         {
             var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
             EnsureNotWmsException(response, body);

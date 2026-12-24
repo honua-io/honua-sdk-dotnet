@@ -65,23 +65,7 @@ internal static class GeoServicesHttp
     internal static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 
     internal static string BuildServicePath(string serviceId, string serviceType)
-    {
-        if (string.IsNullOrWhiteSpace(serviceId))
-        {
-            throw new ArgumentException("Service identifier is required.", nameof(serviceId));
-        }
-
-        var segments = serviceId.Trim().Trim('/').Split('/');
-        if (!HonuaFeatureServerClient.AreValidServiceIdSegments(segments))
-        {
-            throw new ArgumentException(
-                "A service id must be one or more non-empty folder/name segments without '.' or '..'.",
-                nameof(serviceId));
-        }
-
-        var escaped = string.Join('/', segments.Select(Uri.EscapeDataString));
-        return $"rest/services/{escaped}/{serviceType}";
-    }
+        => $"rest/services/{EscapeServicePath(serviceId)}/{serviceType}";
 
     private static readonly HashSet<string> SensitiveQueryParameters = new(StringComparer.OrdinalIgnoreCase)
     {

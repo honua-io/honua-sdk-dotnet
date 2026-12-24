@@ -92,6 +92,24 @@ public sealed class HonuaVectorTileServerClientTests
     }
 
     [Fact]
+    public async Task GetTileAsync_SignInPageInsteadOfTheTile_IsRaised()
+    {
+        const string page = "<html><body>Sign in</body></html>";
+        using var http = new HttpClient(new MockHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(page, Encoding.UTF8, "text/html"),
+        })))
+        {
+            BaseAddress = new Uri("https://gis.example.com/"),
+        };
+
+        var failure = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
+            new HonuaVectorTileServerClient(http).GetTileAsync("basemap", new VectorTileCoordinates(1, 0, 0)));
+
+        Assert.Equal(page, failure.ResponseBody);
+    }
+
+    [Fact]
     public async Task Http200GeoServicesErrorEnvelopeAndBasePathPrefix_AreHandledProperly()
     {
         Uri? captured = null;
