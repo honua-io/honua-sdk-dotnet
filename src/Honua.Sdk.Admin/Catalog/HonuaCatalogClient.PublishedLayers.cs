@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
 
 namespace Honua.Sdk.Admin.Catalog;
@@ -58,12 +60,34 @@ public sealed partial class HonuaCatalogClient
         CatalogService service, List<PublishedLayerSummary> layers, CancellationToken cancellationToken)
     {
         var connections = await _published.ListConnectionsAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var id in connections.Select(connection => connection.ConnectionId.ToString("D")))
+        HonuaAdminOperationException? unread = null;
+        foreach (var id in connections.Where(connection => connection.IsActive).Select(connection => connection.ConnectionId.ToString("D")))
         {
-            if (!string.Equals(id, service.ConnectionId, StringComparison.OrdinalIgnoreCase))
+            if (layers.Count >= service.LayerCount)
+            {
+                return;
+            }
+
+            if (string.Equals(id, service.ConnectionId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            try
             {
                 layers.AddRange(await _published.ListLayersAsync(id, service.Name, cancellationToken).ConfigureAwait(false));
             }
+            catch (HonuaHttpException exception)
+            {
+                unread ??= new HonuaAdminOperationException(
+                    $"Layers of service '{service.Name}' are missing, and connection '{id}' cannot be read: {exception.Message}",
+                    HonuaHttpFailure.FromException(exception));
+            }
+        }
+
+        if (unread is not null && layers.Count < service.LayerCount)
+        {
+            throw unread;
         }
     }
 

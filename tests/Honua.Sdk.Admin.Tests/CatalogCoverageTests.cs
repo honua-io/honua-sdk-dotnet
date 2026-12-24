@@ -1,5 +1,6 @@
 using System.Net;
 using Honua.Sdk.Admin.Catalog;
+using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Tests.Fixtures;
 
 namespace Honua.Sdk.Admin.Tests;
@@ -39,11 +40,13 @@ public sealed class CatalogCoverageTests
     public async Task LayersOfOneServiceOnTwoConnections_AreAllListed()
     {
         const string other = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+        const string broken = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+        const string retired = "dddddddd-dddd-dddd-dddd-dddddddddddd";
         var client = Client(uri => uri.AbsolutePath switch
         {
             "/api/v1/admin/services/" => TestHelpers.CreateJsonResponse(Page(
                 new { serviceName = "maps", layerCount = 2, enabledProtocols = new[] { "MapServer" }, connectionId = ConnectionId })),
-            "/api/v1/admin/connections/" => TestHelpers.CreateJsonResponse(new[] { new { connectionId = ConnectionId }, new { connectionId = other } }),
+            "/api/v1/admin/connections/" => TestHelpers.CreateJsonResponse(new[] { Connection(ConnectionId), Connection(broken), Connection(retired, isActive: false), Connection(other) }),
             $"/api/v1/admin/connections/{other}/layers/" => TestHelpers.CreateJsonResponse(Page(
                 new { layerId = 7, serviceLayerIndex = 1, layerName = "Rivers", geometryType = "LineString", enabled = true, serviceName = "maps" })),
             _ => Reply(uri),
@@ -52,6 +55,27 @@ public sealed class CatalogCoverageTests
         Assert.Equal(["maps/0", "maps/1"], (await client.ListLayersAsync()).Select(layer => layer.Id).Order());
         Assert.Equal("Rivers", (await client.GetLayerAsync("maps", 1))?.Name);
     }
+
+    [Fact]
+    public async Task MissingLayersOnAnUnreadableConnection_AreReported()
+    {
+        const string broken = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+        var client = Client(uri => uri.AbsolutePath switch
+        {
+            "/api/v1/admin/services/" => TestHelpers.CreateJsonResponse(Page(
+                new { serviceName = "maps", layerCount = 2, enabledProtocols = new[] { "MapServer" }, connectionId = ConnectionId })),
+            "/api/v1/admin/connections/" => TestHelpers.CreateJsonResponse(new[] { Connection(ConnectionId), Connection(broken) }),
+            $"/api/v1/admin/connections/{broken}/layers/" => TestHelpers.CreateErrorResponse(HttpStatusCode.ServiceUnavailable, "offline"),
+            _ => Reply(uri),
+        });
+
+        var failure = await Assert.ThrowsAsync<HonuaAdminOperationException>(() => client.ListLayersAsync());
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
+        Assert.Contains("'maps'", failure.Message, StringComparison.Ordinal);
+    }
+
+    private static object Connection(string id, bool isActive = true) => new { connectionId = id, name = id, isActive };
 
     private static HonuaCatalogClient Client() => Client(Reply);
 
