@@ -58,6 +58,11 @@ The form of the name decides the axis order:
 In GML, positions are read by the nearest `srsName` around them. A geometry whose
 parts name different CRSs or axis orders throws `FormatException`.
 
+The GML and FlatGeobuf readers return straight geometries. A curve becomes a line string, and a circular arc in it
+becomes straight lines of at most two degrees of the circle. A surface becomes a polygon, or a multi polygon when it
+has several patches. Solids, other kinds of curve segments and patches, and GML members that are only a reference
+throw `NotSupportedException` with the name of the element.
+
 Geometries that the SDK returns always hold longitude or easting in X and latitude or
 northing in Y. Shared queries (`FeatureQueryRequest`) and raster windows also take
 longitude or easting first, so EPSG:4326 is sent as CRS84 to OGC services. Raster
@@ -89,6 +94,11 @@ non-measurement operations (`GetCentroid`, `GetEnvelope`,
 geometries with conflicting known SRIDs and no `AnalysisSpatialReference`
 will throw:
 `"Geometry SRIDs differ ({first} and {second}); supply an analysis spatial reference."`
+
+The SRID of a geometry always applies. `SourceSpatialReference` is only for
+geometries without one. An operation on two geometries throws when one has an
+SRID, the other has none and `SourceSpatialReference` is not set. Two geometries
+without an SRID are taken to be in the same planar coordinates.
 
 Constructive operations that receive an `AnalysisSpatialReference` return
 geometries in that analysis coordinate space. Transform them back with

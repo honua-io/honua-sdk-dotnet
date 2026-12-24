@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.Testing;
 using NetTopologySuite.Geometries;
@@ -15,21 +16,12 @@ public sealed class FormatCorpusVectorTests
 
     private static readonly string[] FilesThatMayBeRefused = ["snappy.parquet", "zstd.parquet"];
 
-    private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
-    {
-        ["gml3-curve.gml"] = ("#809", "returned no geometry"),
-        ["gml3-curved-surface.gml"] = ("#809", "The curve runs 29.3 m away from the arc."),
-        ["curves.fgb"] = ("#809", "returned no geometry"),
-    };
-
     public static TheoryData<string> VectorFiles() => [.. CorpusFile.NamesWithExtension(".gml", ".fgb", ".parquet")];
 
     [Theory]
     [MemberData(nameof(VectorFiles))]
     public Task ReadAsync_FileWrittenByAnotherTool_ReturnsTheRecordedFeatures(string name)
-        => KnownGaps.TryGetValue(name, out var gap)
-            ? ExpectedFailure.WaitingOnAsync(gap.Issue, gap.Symptom, () => AssertReadsRecordedFeaturesAsync(CorpusFile.Get(name)))
-            : AssertReadsRecordedFeaturesAsync(CorpusFile.Get(name));
+        => AssertReadsRecordedFeaturesAsync(CorpusFile.Get(name));
 
     [Theory]
     [InlineData("undefined-crs.parquet", null)]
@@ -73,6 +65,7 @@ public sealed class FormatCorpusVectorTests
         Assert.True(actual is not null, $"The reader returned no geometry for {recordedWkt}.");
         if (recordedWkt.Contains("CIRCULARSTRING", StringComparison.Ordinal))
         {
+            AssertHoldsEveryMember(recordedWkt, actual);
             AssertFollowsArc(recordedWkt, actual);
             return;
         }
@@ -88,9 +81,39 @@ public sealed class FormatCorpusVectorTests
         }
     }
 
+    // The WKT reader has no curve types, so the positions that define a curve are read as a straight one.
+    private static void AssertHoldsEveryMember(string recordedWkt, NetTopologySuite.Geometries.Geometry actual)
+    {
+        var isCompound = recordedWkt.StartsWith("COMPOUNDCURVE", StringComparison.Ordinal);
+        var straightWkt = recordedWkt
+            .Replace("COMPOUNDCURVE", "MULTILINESTRING", StringComparison.Ordinal)
+            .Replace("MULTICURVE", "MULTILINESTRING", StringComparison.Ordinal)
+            .Replace("MULTISURFACE", "MULTIPOLYGON", StringComparison.Ordinal)
+            .Replace("CURVEPOLYGON", "POLYGON", StringComparison.Ordinal)
+            .Replace("CIRCULARSTRING", "LINESTRING", StringComparison.Ordinal);
+        if (!straightWkt.StartsWith("GEOMETRYCOLLECTION", StringComparison.Ordinal))
+        {
+            straightWkt = Regex.Replace(straightWkt, "(?<=[(,]) *(LINESTRING|POLYGON) *", string.Empty);
+        }
+
+        var expected = new WKTReader().Read(straightWkt);
+        Assert.Equal(isCompound ? "LineString" : expected.GeometryType, actual.GeometryType);
+        Assert.Equal(isCompound ? 1 : expected.NumGeometries, actual.NumGeometries);
+        for (var member = 0; member < actual.NumGeometries; member++)
+        {
+            var recorded = isCompound ? expected : expected.GetGeometryN(member);
+            var read = actual.GetGeometryN(member);
+            Assert.Equal(recorded.Dimension, read.Dimension);
+            Assert.Equal(recorded.Coordinates[0], read.Coordinates[0]);
+            Assert.Equal(recorded.Coordinates[^1], read.Coordinates[^1]);
+            Assert.All(recorded.Coordinates, position => Assert.True(
+                read.Coordinates.Any(vertex => vertex.Distance(position) < 1e-6), $"{position} is missing from member {member}."));
+        }
+    }
+
     private static void AssertFollowsArc(string recordedWkt, NetTopologySuite.Geometries.Geometry actual)
     {
-        var isSurface = recordedWkt.StartsWith("CURVEPOLYGON", StringComparison.Ordinal);
+        var isSurface = recordedWkt.Contains("CURVEPOLYGON", StringComparison.Ordinal);
         Assert.Equal(isSurface ? Dimension.Surface : Dimension.Curve, actual.Dimension);
 
         const double toleranceInMetres = 0.5;

@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Xml.Linq;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
-using NetTopologySuite.IO.GML2;
 using NtsGeometry = NetTopologySuite.Geometries.Geometry;
 
 namespace Honua.Sdk.Geometry.Vector.Internal;
@@ -15,19 +14,18 @@ internal static class GmlGeometryElements
     private static readonly GeometryFactory DefaultGeometryFactory =
         NtsGeometryServices.Instance.CreateGeometryFactory();
 
-    public static bool IsGeometry(XElement element)
-        => GmlNamespaces.IsGml(element) && element.Name.LocalName is
-            "Point" or
-            "LineString" or
-            "LinearRing" or
-            "Polygon" or
-            "MultiPoint" or
-            "MultiLineString" or
-            "MultiCurve" or
-            "MultiPolygon" or
-            "MultiSurface" or
-            "GeometryCollection" or
-            "Envelope";
+    private static readonly HashSet<string> GeometryNames =
+    [
+        "Point", "MultiPoint",
+        "LineString", "LinearRing", "Ring", "Curve", "CompositeCurve", "OrientableCurve", "MultiLineString", "MultiCurve",
+        "Polygon", "Surface", "Shell", "CompositeSurface", "OrientableSurface", "PolyhedralSurface", "TriangulatedSurface", "Tin",
+        "MultiPolygon", "MultiSurface",
+        "Solid", "CompositeSolid", "MultiSolid",
+        "MultiGeometry", "GeometryCollection", "GeometricComplex",
+        "Envelope",
+    ];
+
+    public static bool IsGeometry(XElement element) => GmlNamespaces.IsGml(element) && GeometryNames.Contains(element.Name.LocalName);
 
     public static NtsGeometry Read(XElement element, GeometryFactory? geometryFactory)
     {
@@ -72,7 +70,7 @@ internal static class GmlGeometryElements
     private static CrsName? ReadCrs(XElement element)
         => ReadSrsName(element) is { } srsName ? CrsName.Parse(srsName) : null;
 
-    private static bool HoldsPositions(XElement element)
+    public static bool HoldsPositions(XElement element)
         => GmlNamespaces.IsGml(element) && element.Name.LocalName is
             "pos" or "posList" or "coordinates" or "coord" or "lowerCorner" or "upperCorner";
 
@@ -126,10 +124,7 @@ internal static class GmlGeometryElements
 
     private static NtsGeometry ReadCoordinates(XElement element, CrsName? crs, GeometryFactory factory)
     {
-        var copy = new XElement(element);
-        copy.DescendantsAndSelf().Attributes("srsName").Remove();
-        DeclareDimensions(element, copy);
-        var geometry = new GMLReader(factory).Read(new XDocument(copy));
+        var geometry = new GmlGeometryBuilder(factory).Build(element);
         if (crs?.IsNorthFirst == true)
         {
             geometry.Apply(SwapXyCoordinateFilter.Instance);
@@ -160,61 +155,9 @@ internal static class GmlGeometryElements
             return null;
         }
 
-        var values = SplitValues(corner);
+        var values = GmlPositions.SplitValues(corner);
         return values.Length >= 2
             ? Array.ConvertAll(values, value => double.Parse(value, CultureInfo.InvariantCulture))
             : throw new FormatException($"GML '{name}' holds {values.Length} values instead of at least two.");
     }
-
-    // The coordinate reader takes the dimension from the element that holds the positions.
-    private static void DeclareDimensions(XElement source, XElement copy)
-    {
-        foreach (var (original, copied) in source.DescendantsAndSelf().Zip(copy.DescendantsAndSelf()))
-        {
-            if (ResolveDimension(original) is { } dimension)
-            {
-                copied.SetAttributeValue("srsDimension", dimension);
-                copied.Parent?.SetAttributeValue("srsDimension", dimension);
-            }
-        }
-    }
-
-    private static int? ResolveDimension(XElement element)
-        => element.Name.LocalName switch
-        {
-            "pos" => ResolvePositionDimension(element),
-            "posList" => ResolveListDimension(element),
-            _ => null,
-        };
-
-    private static int ResolvePositionDimension(XElement position)
-        => SplitValues(position).Length is var count and (2 or 3)
-            ? count
-            : throw new FormatException($"GML position '{position.Value.Trim()}' does not hold two or three values.");
-
-    private static int ResolveListDimension(XElement positions)
-    {
-        var count = SplitValues(positions).Length;
-        var dimension = DeclaredDimension(positions) ?? DimensionFromPositionCount(positions, count) ?? (count % 2 != 0 && count % 3 == 0 ? 3 : 2);
-        return dimension is 2 or 3 && count % dimension == 0
-            ? dimension
-            : throw new FormatException(
-                $"A GML posList holds {count} values, which does not match {dimension} values for each position.");
-    }
-
-    private static int? DimensionFromPositionCount(XElement positions, int valueCount)
-        => int.TryParse(positions.Attribute("count")?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var positionCount) &&
-           positionCount > 0 && valueCount % positionCount == 0
-            ? valueCount / positionCount
-            : null;
-
-    private static int? DeclaredDimension(XElement element)
-        => element.AncestorsAndSelf()
-            .Select(candidate => candidate.Attribute("srsDimension")?.Value)
-            .FirstOrDefault(value => value is not null) is { } declared
-                ? int.Parse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture)
-                : null;
-
-    private static string[] SplitValues(XElement element)
-        => element.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 }
