@@ -9,11 +9,10 @@ internal static class RequestSignIn
     private static readonly HttpRequestOptionsKey<bool> SigningInKey = new("Honua.Sdk.SigningIn");
     private static readonly HttpRequestOptionsKey<bool> SentKey = new("Honua.Sdk.Sent");
 
-    public static void StartSignIn(this HttpRequestMessage request, bool sentBefore)
-    {
-        request.Options.Set(SentKey, sentBefore);
-        request.Options.Set(SigningInKey, true);
-    }
+    public static void StartSignIn(this HttpRequestMessage request) => request.Options.Set(SigningInKey, true);
+
+    // A server that refuses the credential has not acted on the request.
+    public static void TakeBackSend(this HttpRequestMessage request) => request.Options.Set(SentKey, false);
 
     public static void EndSignIn(this HttpRequestMessage request)
     {
