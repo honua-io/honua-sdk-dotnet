@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using Grpc.Core;
@@ -70,6 +71,20 @@ public sealed class GrpcCallFailureTests
         var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => CountPagesAsync(client));
 
         Assert.Contains("The layer is being rebuilt.", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExplanationThatDoesNotArrive_LeavesTheStatus()
+    {
+        using var client = CreateClient((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        {
+            Version = HttpVersion.Version20,
+            Content = new StreamContent(new Pipe().Reader.AsStream()) { Headers = { ContentType = new("application/json") } },
+        }));
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => QueryAsync(client));
+
+        Assert.Equal(HonuaFailureKind.Authentication, failure.FailureKind);
     }
 
     [Fact]
