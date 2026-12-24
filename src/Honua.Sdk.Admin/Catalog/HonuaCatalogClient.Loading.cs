@@ -56,10 +56,11 @@ public sealed partial class HonuaCatalogClient
 
     private async Task<IReadOnlyList<CatalogLayer>> LoadLayersAsync(
         CatalogServiceLoadResult serviceLoad,
+        CatalogQueryOptions options,
         CancellationToken cancellationToken)
     {
         var layers = new List<CatalogLayer>();
-        foreach (var service in serviceLoad.Services)
+        foreach (var service in serviceLoad.Services.Where(service => MatchesAny(service.ServiceTypes, options.ServiceTypes)))
         {
             layers.AddRange(await LoadServiceLayersAsync(serviceLoad, service, cancellationToken).ConfigureAwait(false));
         }

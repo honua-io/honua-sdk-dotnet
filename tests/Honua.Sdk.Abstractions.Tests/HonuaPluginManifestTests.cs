@@ -78,6 +78,21 @@ public sealed class HonuaPluginManifestTests
             $$$"""{"maxSerializedBytes":{{{maxSerializedBytes}}},"fields":[{"key":"k","type":"string"}],"defaults":{"k":"abcd"}}""").Issues
             .Any(issue => issue.Path == "$.configuration.defaults"));
 
+    [Fact]
+    public void Validate_ReportsADefaultWithoutAValue()
+    {
+        var manifest = new HonuaPluginManifest
+        {
+            Configuration = new HonuaPluginConfigurationEnvelope
+            {
+                Fields = [new HonuaPluginConfigurationField { Key = "k", Type = HonuaPluginConfigurationTypes.Text }],
+                Defaults = new Dictionary<string, System.Text.Json.JsonElement> { ["k"] = default },
+            },
+        };
+
+        Assert.Contains(manifest.Validate().Issues, issue => issue.Code == HonuaPluginValidationCodes.InvalidDefaultValue);
+    }
+
     private static HonuaPluginValidationResult ValidateConfiguration(string configuration)
         => HonuaPluginManifest.ParseJson($$"""{"configuration":{{configuration}} }""").Validate();
 

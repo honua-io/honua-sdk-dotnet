@@ -10,6 +10,8 @@ namespace Honua.Sdk.Admin.Catalog;
 
 public sealed partial class HonuaCatalogClient
 {
+    private static readonly string[] RasterProtocols = ["ImageServer", "Wcs", "OGC-API-Coverages", "Terrain", "Elevation"];
+
     private async Task<IReadOnlyList<CatalogService>> WithGeometryTypesAsync(
         IReadOnlyList<CatalogService> services, CatalogQueryOptions options, CancellationToken cancellationToken)
     {
@@ -21,7 +23,7 @@ public sealed partial class HonuaCatalogClient
         var described = new List<CatalogService>(services.Count);
         foreach (var service in services)
         {
-            if (HasServiceType(service.ServiceTypes, FeatureServerProtocol))
+            if (HasServiceType(service.ServiceTypes, FeatureServerProtocol) || !MatchesAny(service.ServiceTypes, options.ServiceTypes))
             {
                 described.Add(service);
                 continue;
@@ -64,12 +66,15 @@ public sealed partial class HonuaCatalogClient
             : throw unread;
     }
 
+    // Images are counted as layers, but no connection lists them.
+    private static bool HoldsImagesOnly(CatalogService service)
+        => service.ServiceTypes.Count > 0 && service.ServiceTypes.All(type => RasterProtocols.Contains(type, StringComparer.OrdinalIgnoreCase));
+
     // The service names one connection, although its layers can be published on several.
     private async IAsyncEnumerable<string> ConnectionsOfAsync(
         CatalogService service, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        // The images of an ImageServer are counted as layers, but no connection lists them.
-        if (service.LayerCount == 0 || service.ServiceTypes.All(type => string.Equals(type, "ImageServer", StringComparison.OrdinalIgnoreCase)))
+        if (service.LayerCount == 0 || HoldsImagesOnly(service))
         {
             yield break;
         }

@@ -56,11 +56,13 @@ public sealed class CatalogCoverageTests
         Assert.Equal("Rivers", (await client.GetLayerAsync("maps", 1))?.Name);
     }
 
-    [Fact]
-    public async Task ImageService_AsksNoConnectionForLayers()
+    [Theory]
+    [InlineData("ImageServer")]
+    [InlineData("ImageServer", "Wcs", "OGC-API-Coverages")]
+    public async Task ImageService_AsksNoConnectionForLayers(params string[] protocols)
     {
         var client = Client(uri => uri.AbsolutePath == "/api/v1/admin/services/"
-            ? TestHelpers.CreateJsonResponse(Page(new { serviceName = "photos", layerCount = 1, enabledProtocols = new[] { "ImageServer" }, connectionId = ConnectionId }))
+            ? TestHelpers.CreateJsonResponse(Page(new { serviceName = "photos", layerCount = 1, enabledProtocols = protocols, connectionId = ConnectionId }))
             : throw new InvalidOperationException($"{uri} was requested."));
 
         Assert.Empty(await client.ListLayersAsync());
@@ -85,6 +87,7 @@ public sealed class CatalogCoverageTests
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
         Assert.Contains("'maps'", failure.Message, StringComparison.Ordinal);
+        Assert.Empty(await client.ListLayersAsync(new CatalogQueryOptions { ServiceTypes = ["FeatureServer"] }));
     }
 
     private static object Connection(string id, bool isActive = true) => new { connectionId = id, name = id, isActive };

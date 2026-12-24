@@ -49,7 +49,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
 
         if (IncludesKind(normalizedOptions, CatalogItemKind.Layer))
         {
-            var layers = await LoadLayersAsync(serviceLoad, cancellationToken).ConfigureAwait(false);
+            var layers = await LoadLayersAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false);
             items.AddRange(layers.Select(ToItem));
         }
 
@@ -84,7 +84,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     {
         var normalizedOptions = NormalizeOptions(options);
         var serviceLoad = await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false);
-        var layers = await LoadLayersAsync(serviceLoad, cancellationToken).ConfigureAwait(false);
+        var layers = await LoadLayersAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false);
         return ApplyDetailQuery(layers, WithoutKindFilter(normalizedOptions), ToItem, static item => item.Layer!);
     }
 

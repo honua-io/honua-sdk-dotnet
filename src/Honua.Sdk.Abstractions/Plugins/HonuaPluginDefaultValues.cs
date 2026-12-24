@@ -32,6 +32,11 @@ internal static class HonuaPluginDefaultValues
 
     private static string? ProblemOf(HonuaPluginConfigurationField field, JsonElement value)
     {
+        if (value.ValueKind == JsonValueKind.Undefined)
+        {
+            return "Configuration default has no value.";
+        }
+
         var text = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
         return field switch
         {
@@ -55,7 +60,7 @@ internal static class HonuaPluginDefaultValues
     private static int SerializedSizeOf(IEnumerable<KeyValuePair<string, JsonElement>> defaults)
     {
         const int quotesColonAndComma = 4;
-        var members = defaults.Sum(value => Encoding.UTF8.GetByteCount(value.Key) + Encoding.UTF8.GetByteCount(value.Value.GetRawText()) + quotesColonAndComma);
+        var members = defaults.Where(value => value.Value.ValueKind != JsonValueKind.Undefined).Sum(value => Encoding.UTF8.GetByteCount(value.Key) + Encoding.UTF8.GetByteCount(value.Value.GetRawText()) + quotesColonAndComma);
         return members == 0 ? 2 : members + 1;
     }
 }
