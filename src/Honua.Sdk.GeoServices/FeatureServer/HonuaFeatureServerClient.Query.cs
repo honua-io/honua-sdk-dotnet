@@ -6,7 +6,6 @@ using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
@@ -101,9 +100,9 @@ public sealed partial class HonuaFeatureServerClient
             query, ReadPageAsync, query.MaxPages, cancellationToken);
         await foreach (var page in pages.ConfigureAwait(false))
         {
-            var addsNoRows = previousPage is not null && GetReturnedPageCount(page, query) == 0;
+            var repeatsTheKnownEnd = previousPage is { ExceededTransferLimit: false } && GetReturnedPageCount(page, query) == 0;
             previousPage = page;
-            if (!addsNoRows)
+            if (!repeatsTheKnownEnd)
             {
                 yield return page;
             }
@@ -138,8 +137,10 @@ public sealed partial class HonuaFeatureServerClient
 
     private static bool HaveSameRows(FeatureServerQueryResponse page, FeatureServerQueryResponse other)
         => page.Features is { Count: > 0 } rows && other.Features is { } otherRows && rows.Count == otherRows.Count
-            && rows.Zip(otherRows).All(pair => new FeatureContent(pair.First.Attributes, pair.First.Geometry)
-                .IsSameAs(new(pair.Second.Attributes, pair.Second.Geometry)));
+            && rows.Zip(otherRows).All(pair => Serialize(pair.First).AsSpan().SequenceEqual(Serialize(pair.Second)));
+
+    private static byte[] Serialize(FeatureServerFeature feature)
+        => JsonSerializer.SerializeToUtf8Bytes(feature, FeatureServerJsonContext.Default.FeatureServerFeature);
 
     /// <summary>Executes an aggregate statistics query against the specified FeatureServer layer.</summary>
     public async Task<FeatureServerQueryResponse> QueryStatisticsAsync(

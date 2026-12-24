@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -102,7 +103,12 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
         => page.Features.Count < previous.Features.Count && _distinctRows + page.Features.Count >= source.MaxFeatureCount;
 
     private static bool HasSameContent(FeatureRecord feature, FeatureRecord other)
-        => new FeatureContent(feature.Attributes, feature.Geometry).IsSameAs(new(other.Attributes, other.Geometry));
+        => feature.Attributes.Count == other.Attributes.Count &&
+            feature.Attributes.All(attribute =>
+                other.Attributes.TryGetValue(attribute.Key, out var value) && JsonElement.DeepEquals(attribute.Value, value)) &&
+            (feature.Geometry is { } geometry
+                ? other.Geometry is { } otherGeometry && JsonElement.DeepEquals(geometry, otherGeometry)
+                : other.Geometry is null);
 
     private bool IsNew(FeatureRecord feature, string? objectIdField)
     {

@@ -82,6 +82,23 @@ public sealed class UnmarkedPageCapTests
         Assert.Equal(expectedOffsets, offsets);
     }
 
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public async Task EmptyPageAfterTheLastRow_LeavesNoMoreResultsToReport(string marksTheLastRow)
+    {
+        var client = TestHelpers.CreatePagedFeatureServerClient(
+            $$"""{ "objectIdFieldName": "ID", "features": [{ "attributes": { "ID": 1 } }], "exceededTransferLimit": {{marksTheLastRow}} }""");
+
+        var pages = await client.QueryPagesAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+        }).ToListAsync();
+
+        Assert.Equal("1", Assert.Single(pages.SelectMany(page => page.Features)).Id);
+        Assert.False(pages[^1].HasMoreResults);
+    }
+
     [Fact]
     public async Task AnswersThatIgnoreTheOffset_AreAskedForOnce()
     {
