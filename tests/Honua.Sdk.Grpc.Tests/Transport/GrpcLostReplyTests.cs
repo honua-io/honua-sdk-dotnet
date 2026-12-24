@@ -104,7 +104,7 @@ public sealed class GrpcLostReplyTests : IAsyncLifetime
         using var tokenHttp = new HttpClient(new GrpcCallFailureTests.ScriptedHandler((_, _) => ++signIns == 1
             ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"access_token":"token-1","token_type":"Bearer","expires_in":60}"""),
+                Content = new StringContent("""{"access_token":"token-1","token_type":"Bearer","expires_in":0}"""),
             })
             : throw new HttpRequestException(HttpRequestError.ConnectionError, "The identity provider is down.")));
         var provider = new HonuaOAuthClientCredentialsTokenProvider(tokenHttp, new()
@@ -119,6 +119,23 @@ public sealed class GrpcLostReplyTests : IAsyncLifetime
 
         Assert.Equal(("sign_in_failed", true), (failure.MachineCode, failure.WriteMayHaveCommitted));
         Assert.Equal(1, _store.RowCount);
+    }
+
+    [Fact]
+    public async Task SignInThatHangs_EndsWithTheTimeLimitOfTheClient()
+    {
+        var never = new TaskCompletionSource<string?>().Task;
+        using var client = CreateClient(options =>
+        {
+            options.Timeout = TimeSpan.FromMilliseconds(200);
+            options.BearerTokenProvider = _ => never;
+        });
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(
+            () => client.ApplyEditsAsync(Add).WaitAsync(TimeSpan.FromSeconds(20)));
+
+        Assert.Equal(("sign_in_failed", false), (failure.MachineCode, failure.WriteMayHaveCommitted));
+        Assert.Contains("time limit", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

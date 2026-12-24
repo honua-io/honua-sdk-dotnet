@@ -54,6 +54,7 @@ public sealed class WfsAnswerTests
     [Theory]
     [InlineData("<html>maintenance</html>")]
     [InlineData("""{"type":"FeatureCollection","features":[{"type":"Feat""")]
+    [InlineData("""{"type":"FeatureCollection","features":7}""")]
     [InlineData("""{"message":"try later"}""")]
     public async Task UnreadableFeatures_RaiseTheSharedFailure(string body)
     {
@@ -76,6 +77,19 @@ public sealed class WfsAnswerTests
         var result = await client.QueryAsync(new FeatureQueryRequest { Source = Source, IncludeGeometry = includeGeometry });
 
         Assert.Equal(includeGeometry, Assert.Single(result.Features).Geometry is not null);
+    }
+
+    [Fact]
+    public async Task Query_NorthFirstOutputCrsThatTheServerDoesNotName_IsRefused()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateGeoJsonResponse(
+            """{"type":"FeatureCollection","features":[{"type":"Feature","id":"parcels.1","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]}""")));
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(
+            () => client.QueryAsync(new FeatureQueryRequest { Source = Source, OutputCrs = "EPSG:3851" }));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
+        Assert.Contains("EPSG:3851", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

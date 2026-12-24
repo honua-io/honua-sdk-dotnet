@@ -38,8 +38,16 @@ public sealed class OfflineFullPullTests
         Assert.Empty(result.Failures);
         Assert.Equal(FeatureCount, result.StoredFeatureCount);
         Assert.Equal(FeatureCount, store.Ids.Count);
-        Assert.Equal(protocol == FeatureProtocolIds.Grpc ? 1 : FeatureCount / PageSize, handler.RequestCount);
+        Assert.Equal(ExpectedRequests(protocol), handler.RequestCount);
     }
+
+    private static int ExpectedRequests(string protocol) => protocol switch
+    {
+        FeatureProtocolIds.Grpc => 1,
+        // Only an empty page proves the end of a GeoServices REST read.
+        FeatureProtocolIds.GeoServicesFeatureService => (FeatureCount / PageSize) + 1,
+        _ => FeatureCount / PageSize,
+    };
 
     private static IHonuaFeatureQueryClient CreateClient(string protocol, HttpClient http, GrpcChannel channel) => protocol switch
     {

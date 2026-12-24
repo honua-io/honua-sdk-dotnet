@@ -16,7 +16,12 @@ public sealed class TextObjectIdTests
     [Fact]
     public async Task Pages_WithTextObjectIds_AreReadToTheEnd()
     {
-        using var http = Serving(offset => offset == 0 ? Page("\"a\",\"b\"", hasMore: "true") : Page("\"c\"", hasMore: "false"));
+        using var http = Serving(offset => offset switch
+        {
+            0 => Page("\"a\",\"b\"", hasMore: "true"),
+            2 => Page("\"c\"", hasMore: "false"),
+            _ => TestHelpers.EmptyFeaturePage,
+        });
 
         var pages = await new HonuaFeatureServerClient(http).QueryPagesAsync(Query).ToArrayAsync();
 

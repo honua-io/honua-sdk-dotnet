@@ -70,8 +70,11 @@ public sealed partial class HonuaAdminClient
         HttpRequestMessage request, JsonTypeInfo<ApiResponse<T>> typeInfo, CancellationToken cancellationToken) where T : class
     {
         var (body, etag) = await SendWithETagAsync(request, cancellationToken).ConfigureAwait(false);
-        var value = AdminHttpHelper.WriteJson.ReadOrDefault(body, typeInfo, "Admin API response")?.Data
-            ?? throw HonuaAdminOperationException.ForWrite("Server returned no Folder catalog value.", "FolderCatalog");
+        const string message = "Server returned no Folder catalog value.";
+        const string operation = "FolderCatalog";
+        var value = request.Method == HttpMethod.Get
+            ? AdminHttpHelper.Json.Read(body, typeInfo, "Admin API response")?.Data ?? throw new HonuaAdminOperationException(message, operation)
+            : AdminHttpHelper.WriteJson.ReadOrDefault(body, typeInfo, "Admin API response")?.Data ?? throw HonuaAdminOperationException.ForWrite(message, operation);
         return (value, etag);
     }
 }

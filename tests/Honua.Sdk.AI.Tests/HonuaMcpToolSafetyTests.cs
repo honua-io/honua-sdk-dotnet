@@ -186,7 +186,7 @@ public sealed class HonuaMcpToolSafetyTests
     [Fact]
     public async Task WithSafetyPolicy_ForwardsUnchangedArgumentsAsTheCallerPassedThem()
     {
-        var function = new RecordingReadFunction(result: null);
+        var function = new RecordingFunction(result: null);
         var bytes = new byte[] { 1, 2 };
         var instant = new DateTimeOffset(2026, 12, 22, 8, 0, 0, TimeSpan.Zero);
 
@@ -201,12 +201,52 @@ public sealed class HonuaMcpToolSafetyTests
     [Fact]
     public async Task WithSafetyPolicy_LimitsTheSizeOfAnyResult()
     {
-        var guarded = new RecordingReadFunction(result: "more than eight bytes")
+        var guarded = new RecordingFunction(result: "more than eight bytes")
             .WithSafetyPolicy(new HonuaAgentSafetyPolicy { MaxResponseBytes = 8 });
 
         var violation = await Assert.ThrowsAsync<HonuaAgentSafetyViolation>(() => guarded.InvokeAsync([]).AsTask());
 
         Assert.Equal(HonuaSafetyViolationCode.ResponseTooLarge, violation.ViolationCode);
+    }
+
+    [Theory]
+    [InlineData("5000")]
+    [InlineData("0")]
+    [InlineData("2.5")]
+    public async Task ApprovedWrite_RunsWithTheApprovedNumber(string number)
+    {
+        HonuaConfirmationRequest? approved = null;
+        var write = new RecordingFunction(JsonElement.Parse("""{"ok":true}"""), readOnly: false);
+        var policy = new HonuaAgentSafetyPolicy
+        {
+            MaxFeatures = 25,
+            AllowMutations = true,
+            ConfirmationHandler = (request, _) =>
+            {
+                approved = request;
+                return ValueTask.FromResult(true);
+            },
+        };
+
+        var result = await write.WithSafetyPolicy(policy).InvokeAsync(new AIFunctionArguments { ["limit"] = JsonElement.Parse(number) });
+
+        Assert.Equal(number, approved!.Arguments["limit"].GetRawText());
+        Assert.Equal(number, Assert.IsType<JsonElement>(write.ReceivedArguments!["limit"]).GetRawText());
+        Assert.Equal("""{"ok":true}""", Assert.IsType<JsonElement>(result).GetRawText());
+    }
+
+    [Theory]
+    [InlineData("""{"rows":"more than one hundred bytes ......................................................................"}""", false)]
+    [InlineData("""{"isError":true,"rows":"more than one hundred bytes ......................................................"}""", true)]
+    public async Task FinishedWriteWithALargeAnswer_IsNotReportedAsRefused(string answer, bool failed)
+    {
+        var policy = new HonuaAgentSafetyPolicy { MaxResponseBytes = 100, AllowMutations = true, RequireConfirmationForMutations = false };
+
+        var result = Assert.IsType<JsonElement>(await new RecordingFunction(JsonElement.Parse(answer), readOnly: false).WithSafetyPolicy(policy).InvokeAsync([]));
+
+        Assert.True(result.GetProperty("responseOmitted").GetBoolean());
+        Assert.Equal(failed, result.TryGetProperty("isError", out _));
+        Assert.Contains(failed ? "failed" : "Do not repeat", result.GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -215,16 +255,16 @@ public sealed class HonuaMcpToolSafetyTests
         var row = JsonElement.Parse("""{"name":"Parcels","url":"https://gis.example.com/tiles?token=abc123","password":"abc123"}""");
         foreach (var result in new object[] { row, "Bearer Avenue", new List<string> { "Parcels" } })
         {
-            Assert.Equal(result, await new RecordingReadFunction(result).WithSafetyPolicy().InvokeAsync([]));
+            Assert.Equal(result, await new RecordingFunction(result).WithSafetyPolicy().InvokeAsync([]));
         }
     }
 
-    private sealed class RecordingReadFunction(object? result) : AIFunction
+    private sealed class RecordingFunction(object? result, bool readOnly = true) : AIFunction
     {
         public override string Name => "record";
 
         public override IReadOnlyDictionary<string, object?> AdditionalProperties { get; }
-            = new Dictionary<string, object?> { ["readOnlyHint"] = true };
+            = new Dictionary<string, object?> { ["readOnlyHint"] = readOnly };
 
         public AIFunctionArguments? ReceivedArguments { get; private set; }
 

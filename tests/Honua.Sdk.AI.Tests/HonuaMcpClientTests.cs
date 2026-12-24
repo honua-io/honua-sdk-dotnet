@@ -128,21 +128,23 @@ public sealed class HonuaMcpClientTests
         using var doc = JsonDocument.Parse(body);
         var method = doc.RootElement.GetProperty("method").GetString()!;
         tracker.Methods.Add(method);
-        return BuildMockMcpResponse(method);
+        return BuildMockMcpResponse(method, doc.RootElement.TryGetProperty("id", out var id) ? id.GetInt64() : 0);
     });
 
-    private static HttpResponseMessage BuildMockMcpResponse(string method) => method switch
+    private static HttpResponseMessage BuildMockMcpResponse(string method, long id) => method switch
     {
         "initialize" => WithSession(
-            JsonResponse("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","serverInfo":{"name":"honua-mcp","version":"1.0.0"},"capabilities":{"tools":{},"resources":{}}}}"""),
+            JsonResponse(AnswerTo(id, """{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18","serverInfo":{"name":"honua-mcp","version":"1.0.0"},"capabilities":{"tools":{},"resources":{}}}}""")),
             "sess-42"),
         "notifications/initialized" => new HttpResponseMessage(HttpStatusCode.Accepted),
-        "tools/list" => SseResponse("""{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"query_features","description":"Query spatial features","annotations":{"readOnlyHint":true},"inputSchema":{"type":"object","properties":{"collection":{"type":"string"}}}}]}}"""),
-        "tools/call" => JsonResponse("""{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"count\":5}"}],"structuredContent":{"count":5},"isError":false}}"""),
-        "resources/list" => JsonResponse("""{"jsonrpc":"2.0","id":4,"result":{"resources":[{"uri":"honua://layers/parcels","name":"parcels","mimeType":"application/json"}]}}"""),
-        "resources/read" => JsonResponse("""{"jsonrpc":"2.0","id":5,"result":{"contents":[{"uri":"honua://layers/parcels","mimeType":"application/json","text":"{\"id\":1}"}]}}"""),
-        _ => JsonResponse("""{"jsonrpc":"2.0","id":99,"error":{"code":-32601,"message":"Method not found"}}"""),
+        "tools/list" => SseResponse(AnswerTo(id, """{"jsonrpc":"2.0","id":0,"result":{"tools":[{"name":"query_features","description":"Query spatial features","annotations":{"readOnlyHint":true},"inputSchema":{"type":"object","properties":{"collection":{"type":"string"}}}}]}}""")),
+        "tools/call" => JsonResponse(AnswerTo(id, """{"jsonrpc":"2.0","id":0,"result":{"content":[{"type":"text","text":"{\"count\":5}"}],"structuredContent":{"count":5},"isError":false}}""")),
+        "resources/list" => JsonResponse(AnswerTo(id, """{"jsonrpc":"2.0","id":0,"result":{"resources":[{"uri":"honua://layers/parcels","name":"parcels","mimeType":"application/json"}]}}""")),
+        "resources/read" => JsonResponse(AnswerTo(id, """{"jsonrpc":"2.0","id":0,"result":{"contents":[{"uri":"honua://layers/parcels","mimeType":"application/json","text":"{\"id\":1}"}]}}""")),
+        _ => JsonResponse(AnswerTo(id, """{"jsonrpc":"2.0","id":0,"error":{"code":-32601,"message":"Method not found"}}""")),
     };
+
+    private static string AnswerTo(long id, string answer) => answer.Replace("\"id\":0", $"\"id\":{id}", StringComparison.Ordinal);
 
     private static HttpResponseMessage WithSession(HttpResponseMessage response, string sessionId)
     {

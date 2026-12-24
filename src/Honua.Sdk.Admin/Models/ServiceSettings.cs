@@ -10,6 +10,10 @@ namespace Honua.Sdk.Admin.Models;
 /// </summary>
 public sealed class ServiceSummary
 {
+    /// <summary>A connection its layers are published on; others can hold more of its layers.</summary>
+    [JsonPropertyName("connectionId")]
+    public string? ConnectionId { get; init; }
+
     /// <summary>The owning Folder identifier, or null for Root.</summary>
     [JsonPropertyName("folderId")]
     public string? FolderId { get; init; }

@@ -63,7 +63,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/connections/{HonuaPathSegment.Escape(normalizedConnectionId, nameof(normalizedConnectionId))}/layers/{AdminCatalogQuery.ForLayers(query)}",
             HonuaAdminJsonContext.Default.ApiResponsePublishedLayerPage,
             cancellationToken).ConfigureAwait(false);
-        return data ?? new PublishedLayerPage();
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListLayersPage");
     }
 
     private async Task<AdminCatalogWalker.Slice<PublishedLayerSummary>> ReadLayerSliceAsync(

@@ -22,14 +22,20 @@ internal sealed class TrafficRecorder(Uri proxyControl, Uri secondOriginControl)
 
     /// <summary>Counts the requests that the armed faults of one kind acted on.</summary>
     public async Task<int> CountFaultsAsync(string kind, CancellationToken cancellationToken)
-    {
-        var faults = await Http
-            .GetFromJsonAsync<JsonElement>(new Uri(proxyControl, "/faults"), cancellationToken)
-            .ConfigureAwait(false);
-        return faults.EnumerateArray()
-            .Where(fault => fault.GetProperty("kind").GetString() == kind)
+        => (await ListFaultsAsync(kind, cancellationToken).ConfigureAwait(false))
             .Sum(fault => fault.GetProperty("fired").GetInt32());
-    }
+
+    /// <summary>Whether the proxy lists a fault of the kind.</summary>
+    public async Task<bool> IsArmedAsync(string kind, CancellationToken cancellationToken)
+        => (await ListFaultsAsync(kind, cancellationToken).ConfigureAwait(false)).Any();
+
+    /// <summary>Counts the requests to run a process that the server accepted.</summary>
+    public async Task<int> CountAcceptedRunsAsync(CancellationToken cancellationToken)
+        => (await ReadLogAsync(proxyControl, "response", cancellationToken).ConfigureAwait(false))
+            .Count(entry => entry.GetProperty("method").GetString() == "POST"
+                && entry.GetProperty("path").GetString()!.EndsWith("/execution", StringComparison.Ordinal)
+                && entry.GetProperty("upstreamStatus") is { ValueKind: JsonValueKind.Number } status
+                && status.GetInt32() is >= 200 and < 300);
 
     public async Task StartAfreshAsync(CancellationToken cancellationToken)
     {
@@ -50,15 +56,24 @@ internal sealed class TrafficRecorder(Uri proxyControl, Uri secondOriginControl)
         response.EnsureSuccessStatusCode();
     }
 
+    private async Task<IEnumerable<JsonElement>> ListFaultsAsync(string kind, CancellationToken cancellationToken)
+    {
+        var faults = await Http
+            .GetFromJsonAsync<JsonElement>(new Uri(proxyControl, "/faults"), cancellationToken)
+            .ConfigureAwait(false);
+        return faults.EnumerateArray().Where(fault => fault.GetProperty("kind").GetString() == kind);
+    }
+
     private static async Task<IReadOnlyList<RecordedRequest>> ReadAsync(Uri control, CancellationToken cancellationToken)
+        => (await ReadLogAsync(control, "request", cancellationToken).ConfigureAwait(false)).Select(RecordedRequest.From).ToArray();
+
+    private static async Task<IEnumerable<JsonElement>> ReadLogAsync(
+        Uri control, string eventName, CancellationToken cancellationToken)
     {
         var log = await Http
             .GetFromJsonAsync<JsonElement>(new Uri(control, "/log"), cancellationToken)
             .ConfigureAwait(false);
-        return log.EnumerateArray()
-            .Where(entry => entry.GetProperty("event").GetString() == "request")
-            .Select(RecordedRequest.From)
-            .ToArray();
+        return log.EnumerateArray().Where(entry => entry.GetProperty("event").GetString() == eventName);
     }
 }
 

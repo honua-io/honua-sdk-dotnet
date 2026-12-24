@@ -23,7 +23,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/services/{AdminCatalogQuery.ForServices(query)}",
             HonuaAdminJsonContext.Default.ApiResponseServiceListPage,
             cancellationToken).ConfigureAwait(false);
-        return data ?? new ServiceListPage();
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListServicesPage");
     }
 
     private async Task<AdminCatalogWalker.Slice<ServiceSummary>> ReadServiceSliceAsync(

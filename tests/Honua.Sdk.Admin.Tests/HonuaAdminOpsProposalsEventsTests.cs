@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
@@ -119,6 +121,84 @@ public sealed class HonuaAdminOpsProposalsEventsTests
         var item = Assert.Single(page.Items);
         Assert.Equal("evt-1", item.EventId);
         Assert.Equal("grafana", Assert.Single(item.ProviderLinks!).Provider);
+    }
+
+    [Fact]
+    public async Task StreamOperateEventsAsync_ReadsEveryEventOnce()
+    {
+        var start = DateTimeOffset.Parse("2026-11-29T10:00:00Z", CultureInfo.InvariantCulture);
+        var stored = Enumerable.Range(0, 450).Select(i => (Id: $"evt-{i}", At: start.AddSeconds(-(i / 3)))).ToList();
+        var requests = 0;
+        var client = TestHelpers.CreateClient(request =>
+        {
+            requests++;
+            return Task.FromResult(OpsTestPayloads.RawJson(TimelinePage(stored, request.RequestUri!)));
+        });
+
+        var ids = new List<string>();
+        await foreach (var item in client.StreamOperateEventsAsync(new OperateEventQuery { ServiceId = "parcels", PageSize = 5 }))
+        {
+            ids.Add(item.EventId);
+        }
+
+        Assert.Equal(stored.Select(item => item.Id), ids);
+        Assert.Equal(3, requests);
+    }
+
+    [Fact]
+    public async Task StreamOperateEventsAsync_MoreEventsAtOneInstantThanAPage_Throws()
+    {
+        var instant = DateTimeOffset.Parse("2026-11-29T10:00:00Z", CultureInfo.InvariantCulture);
+        var stored = Enumerable.Range(0, 201).Select(i => (Id: $"evt-{i}", At: instant)).ToList();
+        var client = TestHelpers.CreateClient(request => Task.FromResult(OpsTestPayloads.RawJson(TimelinePage(stored, request.RequestUri!))));
+
+        await Assert.ThrowsAsync<HonuaAdminOperationException>(() => client.StreamOperateEventsAsync().ToListAsync().AsTask());
+    }
+
+    [Fact]
+    public async Task StreamOperateEventsAsync_IncompleteTimeline_Throws()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(OpsTestPayloads.RawJson(OpsTestPayloads.OperateEventPageJson)));
+
+        var failure = await Assert.ThrowsAsync<HonuaAdminOperationException>(() => client.StreamOperateEventsAsync().ToListAsync().AsTask());
+
+        Assert.Contains("audit: timeout", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"release":"release events cover only this server process since it started"}""", null)]
+    [InlineData("""{"release":"release events cover only this server process since it started","job":"job source unavailable"}""", "job: job source unavailable")]
+    [InlineData("{}", "the server gave no reason")]
+    public async Task StreamOperateEventsAsync_AcceptsOnlyTheGapThatEveryServerReports(string sourceErrors, string? expectedFailure)
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(OpsTestPayloads.RawJson(
+            $$"""{"items":[{"eventId":"evt-1","occurredAt":"2026-11-29T10:00:00Z"}],"partialResult":true,"sourceErrors":{{sourceErrors}}}""")));
+        var ids = new List<string>();
+
+        var failure = await Record.ExceptionAsync(async () =>
+        {
+            await foreach (var item in client.StreamOperateEventsAsync())
+            {
+                ids.Add(item.EventId);
+            }
+        });
+
+        Assert.Equal(expectedFailure is null ? ["evt-1"] : [], ids);
+        Assert.Equal(expectedFailure is null ? null : $"The timeline is incomplete ({expectedFailure}).", failure?.Message);
+    }
+
+    private static string TimelinePage(IEnumerable<(string Id, DateTimeOffset At)> stored, Uri request)
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(request.Query);
+        var to = query["to"] is { } end ? DateTimeOffset.Parse(end, CultureInfo.InvariantCulture) : DateTimeOffset.MaxValue;
+        var matches = stored.Where(item => item.At < to).ToList();
+        var size = int.Parse(query["pageSize"]!, CultureInfo.InvariantCulture);
+        var hasMore = matches.Count > size;
+        return JsonSerializer.Serialize(new
+        {
+            evidencePosture = new { sources = new[] { new { sourceId = "operate-events", coverage = new { hasMore, truncated = hasMore } } } },
+            items = matches.Take(size).Select(item => new { eventId = item.Id, occurredAt = item.At }),
+        });
     }
 
     [Fact]

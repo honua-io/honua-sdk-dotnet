@@ -51,7 +51,10 @@ public interface IHonuaODataClient
         CancellationToken cancellationToken = default);
 
     /// <summary>Polls or continues a delta feed using a server-issued <c>@odata.deltaLink</c> or <c>@odata.nextLink</c>.</summary>
-    Task<ODataDeltaPage> GetDeltaByLinkAsync(Uri deltaLink, CancellationToken cancellationToken = default);
+    Task<ODataDeltaPage> GetDeltaByLinkAsync(
+        Uri deltaLink,
+        ODataQueryOptions? query = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Creates a new entity in the specified entity set via HTTP POST.</summary>
     Task<ODataEntityResult> CreateEntityAsync(

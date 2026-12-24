@@ -31,7 +31,7 @@ public static class TemporalServiceCollectionExtensions
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaTemporalClientOptions>(sp.GetRequiredService<IOptions<HonuaTemporalClientOptions>>().Value, "temporal", HonuaTemporalClientOptions.ValidateBaseAddress));
 
         services.AddTransient<IHonuaTemporalClient>(sp => sp.GetRequiredService<HonuaTemporalClient>());
-        httpBuilder.ConfigureHonuaRestHttpClient(snapshot);
+        httpBuilder.ConfigureHonuaRestHttpClient<HonuaTemporalClientOptions>(snapshot);
 
         return services;
     }

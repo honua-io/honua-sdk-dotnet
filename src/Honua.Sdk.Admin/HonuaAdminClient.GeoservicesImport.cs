@@ -51,7 +51,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.GeoservicesImportJobsResponse,
             cancellationToken).ConfigureAwait(false);
 
-        return data?.Jobs ?? [];
+        return data?.Jobs ?? throw new HonuaAdminOperationException("Server returned no data.", "ListGeoservicesImportJobs");
     }
 
     /// <summary>Gets the current status of a GeoServices import job.</summary>

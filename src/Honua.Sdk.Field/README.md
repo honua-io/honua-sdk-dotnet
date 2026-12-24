@@ -103,8 +103,8 @@ if (!validation.IsValid)
 ## Record exports
 
 A form field can have the name of a column the record already has, such as
-`status`. The record keeps the name, the field is exported as `status_answer`,
-and a warning says so. In `ToMappedCsv` such a name selects the form field; set
+`status`. The record keeps the name, the field is exported as `status_answer`
+(`status1` in a shapefile), and a warning says so. In `ToMappedCsv` such a name selects the form field; set
 `IsRecordColumn` on the `ExportColumn` to select the record's own column. When two
 mapped columns have one header, the first keeps it.
 

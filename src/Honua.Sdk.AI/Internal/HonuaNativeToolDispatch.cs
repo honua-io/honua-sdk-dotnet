@@ -49,6 +49,7 @@ internal static class HonuaNativeToolDispatch
             Name = descriptor.Id,
             GeometryType = schema?.GeometryType.ToString(),
             ObjectIdField = schema?.ObjectIdField ?? schema?.PrimaryKey,
+            SpatialReference = schema?.SpatialReference,
             Capabilities = descriptor.Capabilities.Count > 0 ? string.Join(",", descriptor.Capabilities) : null,
             Fields = (schema?.Fields ?? []).Select(static f => new LayerFieldPayload
             {

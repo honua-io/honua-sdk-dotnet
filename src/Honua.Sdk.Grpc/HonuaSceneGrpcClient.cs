@@ -90,11 +90,12 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         AsyncUnaryCall<Proto.ListScenesResponse>? call = null;
         try
         {
-            var metadata = await BuildMetadataAsync("ListScenes", cancellationToken).ConfigureAwait(false);
+            var deadline = CreateDeadline();
+            var metadata = await BuildMetadataAsync("ListScenes", deadline, cancellationToken).ConfigureAwait(false);
             call = _client.ListScenesAsync(
                 SceneGrpcProtoConverter.ToProtoListRequest(request),
                 metadata,
-                deadline: CreateDeadline(),
+                deadline: deadline,
                 cancellationToken: cancellationToken);
             var response = await call.ResponseAsync.ConfigureAwait(false);
             return SceneGrpcProtoConverter.FromProtoListResponse(response);
@@ -115,11 +116,12 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         AsyncUnaryCall<Proto.GetSceneResponse>? call = null;
         try
         {
-            var metadata = await BuildMetadataAsync("GetScene", cancellationToken).ConfigureAwait(false);
+            var deadline = CreateDeadline();
+            var metadata = await BuildMetadataAsync("GetScene", deadline, cancellationToken).ConfigureAwait(false);
             call = _client.GetSceneAsync(
                 new Proto.GetSceneRequest { SceneId = sceneId.Trim() },
                 metadata,
-                deadline: CreateDeadline(),
+                deadline: deadline,
                 cancellationToken: cancellationToken);
             var response = await call.ResponseAsync.ConfigureAwait(false);
             if (response.Scene is null)
@@ -145,11 +147,12 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         AsyncUnaryCall<Proto.ResolveSceneResponse>? call = null;
         try
         {
-            var metadata = await BuildMetadataAsync("ResolveScene", cancellationToken).ConfigureAwait(false);
+            var deadline = CreateDeadline();
+            var metadata = await BuildMetadataAsync("ResolveScene", deadline, cancellationToken).ConfigureAwait(false);
             call = _client.ResolveSceneAsync(
                 new Proto.ResolveSceneRequest { SceneId = sceneId.Trim() },
                 metadata,
-                deadline: CreateDeadline(),
+                deadline: deadline,
                 cancellationToken: cancellationToken);
             var response = await call.ResponseAsync.ConfigureAwait(false);
             return SceneGrpcProtoConverter.FromProtoResolution(response);
@@ -185,10 +188,10 @@ public sealed class HonuaSceneGrpcClient : IHonuaSceneGrpcClient, IDisposable, I
         }
     }
 
-    private Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)
+    private Task<Metadata> BuildMetadataAsync(string methodName, DateTime? deadline, CancellationToken cancellationToken)
         => _metadataOverride is { } metadata
             ? Task.FromResult(metadata)
-            : HonuaGrpcClientSupport.BuildMetadataAsync(_options, ProviderName, methodName, cancellationToken);
+            : HonuaGrpcClientSupport.BuildMetadataAsync(Call(methodName), ProviderName, deadline, cancellationToken);
 
     private HonuaGrpcCall Call(string methodName) => new(methodName, _options, _channelTarget);
 

@@ -110,10 +110,27 @@ public sealed partial class OfflineSyncEngine
             GetEditClient(source);
         }
 
-        var checkedEdits = edits.Where(edit => (edit.BaseFeatures.Count > 0 && MustCheckServer(edit)) || IsNamedByAttribute(edit));
+        foreach (var source in edits.Where(IsNamedByAttribute).Select(edit => edit.Source).Distinct())
+        {
+            EnsureObjectIdFieldCanBeRead(source);
+        }
+
+        var checkedEdits = edits.Where(edit => edit.BaseFeatures.Count > 0 && MustCheckServer(edit));
         foreach (var source in checkedEdits.Select(edit => edit.Source).Distinct())
         {
             _queryClients.GetFor(source);
+        }
+    }
+
+    private void EnsureObjectIdFieldCanBeRead(FeatureSource source)
+    {
+        try
+        {
+            _queryClients.GetFor(source);
+        }
+        catch (HonuaConfigurationException ex)
+        {
+            throw new HonuaConfigurationException($"{AttributeNameNeedsQuery} {ex.Message}", ex);
         }
     }
 
@@ -193,6 +210,11 @@ public sealed partial class OfflineSyncEngine
         var named = run.WithServerIds(FeatureIdentity.NameByObjectId(operation, run.ObjectIdFields.GetValueOrDefault(operation.Source)));
         var upload = await CheckServerAsync(named, cancellationToken).ConfigureAwait(false)
             ?? await UploadOperationAsync(named, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
+        if (upload.FeatureIsGone && await FollowsFailedAddAsync(named, cancellationToken).ConfigureAwait(false))
+        {
+            upload = UploadEvaluation.Fatal("The add of this feature failed, so the server does not have it. Retry the add first, then this edit.");
+        }
+
         return await ApplyUploadOutcomeAsync(named, upload, cancellationToken).ConfigureAwait(false);
     }
 
@@ -382,6 +404,11 @@ public sealed partial class OfflineSyncEngine
             return UploadEvaluation.Conflict(reason, error) with { WasRefused = true };
         }
 
+        if (response.UpdateResults.Any(result => IsNotFound(result.Error)))
+        {
+            return MissingFeature(upload.Operation, reason, error);
+        }
+
         if (IsRetryable(error))
         {
             var held = UploadEvaluation.Retryable(reason, error);
@@ -389,6 +416,15 @@ public sealed partial class OfflineSyncEngine
         }
 
         return UploadEvaluation.Fatal(reason, error) with { WasRefused = !mayBeStored, MayBeApplied = mayBeStored };
+    }
+
+    // Without a known version nothing shows that the server ever had the feature, so the answer is a plain refusal.
+    private static UploadEvaluation MissingFeature(OfflineChangeJournalEntry edit, string reason, FeatureEditError? error)
+    {
+        var evaluation = GetKnownVersions(edit).Count > 0
+            ? UploadEvaluation.RequiresReview($"The server no longer has this feature: {reason}", error)
+            : UploadEvaluation.Fatal(reason, error);
+        return evaluation with { WasRefused = true, FeatureIsGone = true };
     }
 
     // A server can report an unknown commit without a specific code, and a new key would then store the feature twice.
@@ -460,7 +496,7 @@ public sealed partial class OfflineSyncEngine
             OfflineEditOperationKind.Add when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Adds = [operation.Feature] }),
             OfflineEditOperationKind.Update when operation.Feature is { } feature && !FeatureIdentity.HasId(feature) =>
-                new EditRequestBuildResult("update operation must name its feature: set Id or ObjectId, or the object ID field when that is OBJECTID or FID"),
+                new EditRequestBuildResult($"update operation must name its feature. {AttributeNameNeedsQuery}"),
             OfflineEditOperationKind.Update when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Updates = [operation.Feature] }),
             OfflineEditOperationKind.Delete when operation.DeleteIds.Count > 0 || operation.DeleteObjectIds.Count > 0 =>

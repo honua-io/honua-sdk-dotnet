@@ -13,7 +13,6 @@ internal static class ErrorScenarios
 {
     private const string InvalidToken = "not-a-valid-token";
     private const string PlantedMessage = "The planted failure for the conformance run.";
-    private const int MissingLayer = 79999;
 
     public static Task ReportFailuresAsync(ScenarioRun run, CancellationToken cancellationToken)
         => run.StepAsync("failure", async () =>
@@ -26,7 +25,7 @@ internal static class ErrorScenarios
                 ApiKey = failure == "bad-token" ? null : run.Environment.ApiKey,
                 PrimaryHandler = run.Case.Transport == "grpc" ? null : responses.CreateHandler
             }).ReaderFor(run.Case.Transport);
-            var layer = failure == "missing-layer" ? MissingLayer : ConformanceLayers.Points50K;
+            var layer = failure == "missing-layer" ? ConformanceLayers.Missing : ConformanceLayers.Points50K;
             var where = failure == "wrong-field" ? reader.Equal("no_such_field", 1) : null;
             if (failure == "success-status-with-error-body")
             {

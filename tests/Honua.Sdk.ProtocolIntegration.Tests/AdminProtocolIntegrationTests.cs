@@ -1,3 +1,5 @@
+using Honua.Sdk.Admin;
+
 namespace Honua.Sdk.ProtocolIntegration.Tests;
 
 [Collection(ProtocolIntegrationCollection.Name)]
@@ -36,6 +38,10 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         var service = await _fixture.CatalogClient.GetServiceAsync(_fixture.Options.ServiceName, timeout.Token).ConfigureAwait(false);
         Assert.NotNull(service);
         Assert.Equal(_fixture.Options.ServiceName, service.Name);
+        Assert.NotEmpty(service.GeometryTypes);
+
+        var points = await _fixture.CatalogClient.SearchAsync(new() { GeometryTypes = ["Point"] }, timeout.Token).ConfigureAwait(false);
+        Assert.Contains(points.Items, item => string.Equals(item.ServiceName, _fixture.Options.ServiceName, StringComparison.OrdinalIgnoreCase));
     }
 
     [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
@@ -47,6 +53,12 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
             _fixture.Options.GeocodeText!,
             cancellationToken: timeout.Token).ConfigureAwait(false);
         Assert.NotEmpty(forward);
+
+        var inCountry = await _fixture.GeocodingClient.ForwardGeocodeAsync(
+            _fixture.Options.GeocodeText!,
+            new Honua.Sdk.Admin.Geocoding.ForwardGeocodeOptions { CountryCodes = ["US"] },
+            timeout.Token).ConfigureAwait(false);
+        Assert.NotEmpty(inCountry);
     }
 
     [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
@@ -58,6 +70,8 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
             _fixture.Options.ReverseGeocodeLongitude!.Value,
             cancellationToken: timeout.Token).ConfigureAwait(false);
         Assert.NotNull(reverse);
+
+        Assert.Null(await _fixture.GeocodingClient.ReverseGeocodeAsync(-48.5, -123.4, cancellationToken: timeout.Token).ConfigureAwait(false));
     }
 
     [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
@@ -77,7 +91,7 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         var batch = await _fixture.GeocodingClient.BatchGeocodeAsync(
             [_fixture.Options.GeocodeText!],
             cancellationToken: timeout.Token).ConfigureAwait(false);
-        if (batch.Count == 0 && _fixture.GeocodingClient is Honua.Sdk.Admin.Geocoding.IHonuaBatchGeocodingClient detailedClient)
+        if (batch is [null] && _fixture.GeocodingClient is Honua.Sdk.Admin.Geocoding.IHonuaBatchGeocodingClient detailedClient)
         {
             var detailed = await detailedClient.BatchGeocodeDetailedAsync(
                 [_fixture.Options.GeocodeText!],
@@ -87,6 +101,36 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
                 string.Join(",", row.Attributes.Select(attribute => $"{attribute.Key}={attribute.Value}")))));
         }
 
-        Assert.NotEmpty(batch);
+        Assert.NotNull(Assert.Single(batch));
+
+        var inOrder = await _fixture.GeocodingClient.BatchGeocodeAsync(
+            [_fixture.Options.GeocodeText!, "zzqx no such place 000", _fixture.Options.GeocodeText!],
+            cancellationToken: timeout.Token).ConfigureAwait(false);
+        Assert.Equal([true, false, true], inOrder.Select(result => result is not null));
+    }
+
+    [ProtocolIntegrationFact]
+    public async Task McpSession_ListsAndCallsATool()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+
+        await _fixture.McpClient.InitializeAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
+        await _fixture.McpClient.InitializeAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
+        var tools = await _fixture.McpClient.ListToolsAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
+        Assert.Contains(tools.Tools, tool => tool.Name == "honua_list_layers");
+
+        var answer = await _fixture.McpClient.CallToolAsync("honua_list_layers", cancellationToken: timeout.Token).ConfigureAwait(false);
+        Assert.NotEmpty(answer.Content);
+    }
+
+    [ProtocolIntegrationFact]
+    public async Task OperateEvents_AreStreamedOnceEach()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+
+        var events = await _fixture.AdminClient.StreamOperateEventsAsync(cancellationToken: timeout.Token).ToListAsync(timeout.Token).ConfigureAwait(false);
+
+        Assert.Equal(events.Count, events.Select(item => item.EventId).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(events.OrderByDescending(item => item.OccurredAt).Select(item => item.OccurredAt), events.Select(item => item.OccurredAt));
     }
 }

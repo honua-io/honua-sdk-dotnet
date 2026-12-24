@@ -15,13 +15,12 @@ public sealed class GeoJsonQueryTests
     [InlineData("\"properties\": { \"exceededTransferLimit\": true }")]
     public async Task QueryPagesAsync_GeoJson_ReadsEveryPageWithIdsAttributesAndGeometry(string moreRows)
     {
-        var client = TestHelpers.CreateFeatureServerClient(request => Task.FromResult(TestHelpers.CreateRawJsonResponse(
-            request.RequestUri!.Query.Contains("resultOffset=1", StringComparison.Ordinal)
-                ? """{ "type": "FeatureCollection", "features": [{ "type": "Feature", "id": 2, "properties": null, "geometry": null }] }"""
-                : $$"""
-                  { "type": "FeatureCollection", {{moreRows}}, "features": [
-                      { "type": "Feature", "id": 1, "properties": { "name": "Oak" }, "geometry": { "type": "Point", "coordinates": [1, 2] } }] }
-                  """)));
+        var client = TestHelpers.CreatePagedFeatureServerClient(
+            $$"""
+            { "type": "FeatureCollection", {{moreRows}}, "features": [
+                { "type": "Feature", "id": 1, "properties": { "name": "Oak" }, "geometry": { "type": "Point", "coordinates": [1, 2] } }] }
+            """,
+            """{ "type": "FeatureCollection", "features": [{ "type": "Feature", "id": 2, "properties": null, "geometry": null }] }""");
 
         var features = await client.QueryPagesAsync("parks", 0, GeoJsonQuery).SelectMany(page => page.Features!).ToListAsync();
 
@@ -34,8 +33,8 @@ public sealed class GeoJsonQueryTests
     [Fact]
     public async Task QueryPagesAsync_DistinctGeoJsonRowsWithoutTheirOwnIds_AreAllReturned()
     {
-        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(
-            """{ "features": [{ "id": 0, "properties": { "kind": "oak" } }, { "id": 0, "properties": { "kind": "elm" } }] }""")));
+        var client = TestHelpers.CreatePagedFeatureServerClient(
+            """{ "features": [{ "id": 0, "properties": { "kind": "oak" } }, { "id": 0, "properties": { "kind": "elm" } }] }""");
 
         var rows = await client.QueryPagesAsync("parks", 0, GeoJsonQuery with { ReturnDistinctValues = true })
             .SelectMany(page => page.Features!).ToListAsync();

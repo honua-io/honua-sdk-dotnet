@@ -66,8 +66,12 @@ public static class HonuaSafetyPolicyAIFunctionExtensions
             }
 
             var json = ToJson(result);
-            _policy.EnforceResponseBudget(_spec.Name, json);
-            return !IsFailure(json) && _policy.FindLoweredLimit(requested) is { } appliedLimit
+            if (_policy.ReplaceOversizedAnswer(_spec, json) is { } note)
+            {
+                return note;
+            }
+
+            return !IsFailure(json) && _policy.FindLoweredLimit(_spec, requested) is { } appliedLimit
                 ? HonuaAppliedLimitNote.AddTo(json, appliedLimit)
                 : result;
         }

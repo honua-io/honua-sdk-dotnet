@@ -17,7 +17,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/connections/",
             HonuaAdminJsonContext.Default.ApiResponseSecureConnectionSummaryArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListConnections");
     }
 
     /// <summary>Gets detailed information for a secure database connection.</summary>

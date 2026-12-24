@@ -38,9 +38,7 @@ public sealed class HonuaOAuthClientCredentialsTokenProviderOptions
     /// </summary>
     public string? Audience { get; init; }
 
-    /// <summary>
-    /// Token refresh skew applied before expiration. Defaults to five minutes.
-    /// </summary>
+    /// <summary>Time before its expiry at which a token is replaced, at most half of its life. Defaults to five minutes.</summary>
     public TimeSpan RefreshSkew { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
@@ -100,9 +98,7 @@ public sealed class HonuaOAuthAuthorizationCodeTokenProviderOptions
     /// </summary>
     public string? Audience { get; init; }
 
-    /// <summary>
-    /// Token refresh skew applied before expiration. Defaults to five minutes.
-    /// </summary>
+    /// <summary>Time before its expiry at which a token is replaced, at most half of its life. Defaults to five minutes.</summary>
     public TimeSpan RefreshSkew { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
@@ -282,7 +278,7 @@ internal sealed class HonuaOAuthTokenCache(
     TimeSpan refreshSkew)
 {
     private readonly object _syncRoot = new();
-    private readonly Dictionary<string, HonuaAccessToken> _cachedTokens = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CachedToken> _cachedTokens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Task<HonuaAccessToken?>> _refreshTasks = new(StringComparer.Ordinal);
 
     public ValueTask<HonuaAccessToken?> GetAccessTokenAsync(
@@ -309,9 +305,9 @@ internal sealed class HonuaOAuthTokenCache(
         lock (_syncRoot)
         {
             if (_cachedTokens.TryGetValue(cacheKey, out var cachedToken) &&
-                cachedToken.IsUsable(DateTimeOffset.UtcNow, refreshSkew))
+                cachedToken.IsUsable(refreshSkew))
             {
-                return ValueTask.FromResult<HonuaAccessToken?>(cachedToken);
+                return ValueTask.FromResult<HonuaAccessToken?>(cachedToken.Token);
             }
         }
 
@@ -335,7 +331,7 @@ internal sealed class HonuaOAuthTokenCache(
     {
         lock (_syncRoot)
         {
-            _cachedTokens[cacheKey] = token;
+            _cachedTokens[cacheKey] = new CachedToken(token, DateTimeOffset.UtcNow);
         }
     }
 
@@ -348,9 +344,9 @@ internal sealed class HonuaOAuthTokenCache(
         lock (_syncRoot)
         {
             if (_cachedTokens.TryGetValue(cacheKey, out var cachedToken) &&
-                cachedToken.IsUsable(DateTimeOffset.UtcNow, refreshSkew))
+                cachedToken.IsUsable(refreshSkew))
             {
-                return cachedToken;
+                return cachedToken.Token;
             }
 
             if (!_refreshTasks.TryGetValue(cacheKey, out var existing) || existing.IsCompleted)
@@ -365,6 +361,16 @@ internal sealed class HonuaOAuthTokenCache(
         }
 
         return await refreshTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private sealed record CachedToken(HonuaAccessToken Token, DateTimeOffset ReceivedAtUtc)
+    {
+        // A token that lives for less time than the skew would never be used twice, so half of its life is the longest skew.
+        public bool IsUsable(TimeSpan refreshSkew)
+        {
+            var halfLife = (Token.ExpiresAtUtc - ReceivedAtUtc) / 2;
+            return Token.IsUsable(DateTimeOffset.UtcNow, halfLife < refreshSkew ? halfLife.Value : refreshSkew);
+        }
     }
 }
 

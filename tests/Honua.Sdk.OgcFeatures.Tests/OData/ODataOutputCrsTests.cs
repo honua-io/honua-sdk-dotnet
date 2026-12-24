@@ -47,6 +47,7 @@ public sealed class ODataOutputCrsTests
             Assert.Equal(2, (await client.QueryNextPageAsync(NextPage, query)).Entities.Count);
             Assert.Equal(2, (await client.QueryPagesAsync("Features", query).SingleAsync()).Entities.Count);
             Assert.Equal(2, (await client.GetDeltaAsync("Features", query)).Entities.Count);
+            Assert.Equal(2, (await client.GetDeltaByLinkAsync(NextPage, query)).Entities.Count);
         });
         await WithReplyAsync(Entity(Zone4), async client => Assert.NotNull((await client.GetEntityAsync(Key, query)).Entity));
     }
@@ -63,6 +64,7 @@ public sealed class ODataOutputCrsTests
             await AssertRefusedAsync(() => client.QueryNextPageAsync(NextPage, query));
             await AssertRefusedAsync(() => client.QueryPagesAsync("Features", query).CountAsync().AsTask());
             await AssertRefusedAsync(() => client.GetDeltaAsync("Features", query));
+            await AssertRefusedAsync(() => client.GetDeltaByLinkAsync(NextPage, query));
         });
         await WithReplyAsync(Entity(geometry), client => AssertRefusedAsync(() => client.GetEntityAsync(Key, query)));
 

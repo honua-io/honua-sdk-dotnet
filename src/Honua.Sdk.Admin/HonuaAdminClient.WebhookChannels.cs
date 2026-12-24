@@ -18,7 +18,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminWebhookChannelsClient
             $"{ApiPrefix}/alerts/channels",
             HonuaAdminJsonContext.Default.ApiResponseAlertChannelStateResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListAlertChannels");
     }
 
     /// <summary>Pauses delivery for the specified alert or webhook channel.</summary>

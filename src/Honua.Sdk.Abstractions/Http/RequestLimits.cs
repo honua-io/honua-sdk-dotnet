@@ -13,6 +13,15 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
     private bool _totalEndsFirst;
     private bool _answered;
 
+    public TimeSpan TimeLeft
+    {
+        get
+        {
+            var limit = timeouts.Total is { } total && (_silence == Timeout.InfiniteTimeSpan || total < _silence) ? total : _silence;
+            return limit == Timeout.InfiniteTimeSpan ? TimeSpan.MaxValue : limit - _clock.GetElapsedTime(_started);
+        }
+    }
+
     public TimeSpan NextWait()
     {
         if (timeouts.Total is not { } total)

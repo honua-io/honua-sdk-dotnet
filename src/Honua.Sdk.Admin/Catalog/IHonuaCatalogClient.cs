@@ -21,9 +21,7 @@ public interface IHonuaCatalogClient
     /// </summary>
     Task<CatalogService?> GetServiceAsync(string serviceName, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Lists layers discovered from service metadata.
-    /// </summary>
+    /// <summary>Lists the layers and tables of every service, and fails when those of one service cannot be read.</summary>
     Task<IReadOnlyList<CatalogLayer>> ListLayersAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>

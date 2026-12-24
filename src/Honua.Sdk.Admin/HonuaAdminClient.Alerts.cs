@@ -21,7 +21,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/alerts/zones{query}",
             HonuaAdminJsonContext.Default.ApiResponseAlertZoneResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListAlertZones");
     }
 
     /// <summary>Gets a single alert zone by identifier.</summary>
@@ -72,7 +72,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/alerts/rules{query}",
             HonuaAdminJsonContext.Default.ApiResponseAlertRuleResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListAlertRules");
     }
 
     /// <summary>Gets a single alert rule by identifier.</summary>

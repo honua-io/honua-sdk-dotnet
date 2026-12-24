@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Honua.Sdk.Abstractions.Console.Share;
@@ -442,10 +443,10 @@ public sealed record HonuaStacItem
     [JsonPropertyName("geometry")]
     public HonuaStacGeometry? Geometry { get; init; }
 
-    /// <summary>Common metadata properties (datetime, title, etc.).</summary>
+    /// <summary>Metadata properties such as the date and title; a value can be any JSON value.</summary>
     [JsonPropertyName("properties")]
-    public IReadOnlyDictionary<string, string?> Properties { get; init; }
-        = new Dictionary<string, string?>(StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, JsonElement> Properties { get; init; }
+        = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
     /// <summary>Navigation links.</summary>
     [JsonPropertyName("links")]

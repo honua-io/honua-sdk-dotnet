@@ -28,7 +28,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/license/entitlements",
             HonuaAdminJsonContext.Default.ApiResponseLicenseEntitlementArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "GetLicenseEntitlements");
     }
 
     /// <summary>Uploads a binary license file and returns the updated license status.</summary>

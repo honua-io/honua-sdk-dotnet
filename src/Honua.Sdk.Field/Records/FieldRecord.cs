@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Collections.ObjectModel;
+using System.Text.Json;
 
 namespace Honua.Sdk.Field.Records;
 
@@ -31,6 +32,9 @@ public sealed class FieldRecord
 
     /// <summary>Capture location, when available.</summary>
     public FieldGeoPoint? Location { get; set; }
+
+    /// <summary>The GeoJSON geometry of a record that a point cannot describe, such as a line or polygon.</summary>
+    public JsonElement? Geometry { get; set; }
 
     /// <summary>Current workflow status.</summary>
     public RecordStatus Status { get; set; } = RecordStatus.Draft;

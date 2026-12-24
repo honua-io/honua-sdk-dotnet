@@ -24,7 +24,7 @@ internal sealed class KmlExport
 
     private KmlExport(ExportSource source)
     {
-        _warnings = source.WarnAboutAnswersOutsideTheForm();
+        _warnings = source.WarnForPointFormat();
         _recordFields = NameFields(source.RecordFields, TableColumn.Status.Name);
         var sectionNames = XmlNames(source.RepeatSections.Select(section => section.SectionId));
         _repeatSections = source.RepeatSections

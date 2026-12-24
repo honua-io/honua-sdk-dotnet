@@ -45,7 +45,7 @@ All types live in `Honua.Sdk.Abstractions.Plugins`
 | `HonuaPluginPermissionAccess` | Constants: `Read`, `Write`, `Invoke`, `Manage`. |
 | `HonuaPluginExtensionTypes` | Constants: `FieldValidator`, `CalculatedField`, `DataTransformer`, `WorkflowHook`. |
 | `HonuaPluginConfigurationTypes` | Constants: `Text` (`"string"`), `Numeric` (`"number"`), `Bool` (`"boolean"`), `Uri`, `Enum`, `Json`. |
-| `HonuaPluginValidationCodes` | Machine-readable issue codes (`UnsupportedSchemaVersion`, `MissingRequiredValue`, `InvalidIdentifier`, `ValueTooLong`, `DuplicateDeclaration`, `UnsupportedHost`, `UnsupportedEditionGate`, `UnsupportedPermissionAccess`, `UnsupportedExtensionType`, `UnsupportedConfigurationType`, `UnsafeConfigurationEnvelope`, `SensitiveDefaultValue`, `UnknownConfigurationKey`). |
+| `HonuaPluginValidationCodes` | Machine-readable issue codes (`UnsupportedSchemaVersion`, `MissingRequiredValue`, `InvalidIdentifier`, `ValueTooLong`, `DuplicateDeclaration`, `UnsupportedHost`, `UnsupportedEditionGate`, `UnsupportedPermissionAccess`, `UnsupportedExtensionType`, `UnsupportedConfigurationType`, `UnsafeConfigurationEnvelope`, `SensitiveDefaultValue`, `UnknownConfigurationKey`, `InvalidDefaultValue`). |
 
 ## Manifest shape
 

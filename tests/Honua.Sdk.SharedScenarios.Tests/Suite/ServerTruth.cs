@@ -56,4 +56,7 @@ internal static class ConformanceLayers
     public const int Replica = 72007;
     public const int Points900 = 72008;
     public const int ZonesNorthFirst = 72009;
+
+    /// <summary>An id that no layer has.</summary>
+    public const int Missing = 79999;
 }

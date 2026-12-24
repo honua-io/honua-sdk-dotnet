@@ -65,7 +65,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminImportClient
             $"{ApiPrefix}/import/jobs",
             HonuaAdminJsonContext.Default.ActiveDatasetImportJobsPayload,
             cancellationToken).ConfigureAwait(false);
-        return payload?.Jobs ?? [];
+        return payload?.Jobs ?? throw new HonuaAdminOperationException("Server returned no data.", "ListImportJobs");
     }
 
     /// <summary>Gets the current progress of a background dataset import job.</summary>

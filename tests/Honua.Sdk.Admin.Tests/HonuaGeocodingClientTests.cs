@@ -11,7 +11,7 @@ namespace Honua.Sdk.Admin.Tests;
 
 public sealed class HonuaGeocodingClientTests
 {
-    private static HonuaGeocodingClient CreateGeocodingClient(
+    internal static HonuaGeocodingClient CreateGeocodingClient(
         Func<HttpRequestMessage, Task<HttpResponseMessage>> handler)
     {
         var mockHandler = new MockHttpHandler(handler);
@@ -22,7 +22,7 @@ public sealed class HonuaGeocodingClientTests
         return new HonuaGeocodingClient(httpClient);
     }
 
-    private static HttpResponseMessage CreateGeoJsonResponse(string json, HttpStatusCode statusCode = HttpStatusCode.OK)
+    internal static HttpResponseMessage CreateGeoJsonResponse(string json, HttpStatusCode statusCode = HttpStatusCode.OK)
     {
         return new HttpResponseMessage(statusCode)
         {
@@ -221,7 +221,7 @@ public sealed class HonuaGeocodingClientTests
             Assert.Contains("maxLocations=10", req.RequestUri!.Query);
             Assert.Contains("outSR=3857", req.RequestUri.Query);
             Assert.Contains("magicKey=abc123", req.RequestUri.Query);
-            Assert.Contains("countryCode=USA%2CCAN", req.RequestUri.Query);
+            Assert.Contains("countryCodes=US%2CCA", req.RequestUri.Query);
             Assert.Contains("location=-89.65%2C39.78", req.RequestUri.Query);
             Assert.Contains("searchExtent=-90%2C39%2C-89%2C40", req.RequestUri.Query);
             Assert.Contains("category=Address%2CPOI", req.RequestUri.Query);
@@ -234,7 +234,7 @@ public sealed class HonuaGeocodingClientTests
             MaxResults = 10,
             SpatialReferenceWkid = 3857,
             MagicKey = "abc123",
-            CountryCodes = new[] { "USA", "CAN" },
+            CountryCodes = new[] { "US", "CA" },
             Location = new GeocodePoint(-89.65, 39.78),
             SearchExtent = new GeocodeExtent(-90, 39, -89, 40),
             Categories = new[] { "Address", "POI" },
@@ -469,7 +469,7 @@ public sealed class HonuaGeocodingClientTests
         var client = CreateGeocodingClient(req =>
         {
             Assert.Contains("maxSuggestions=3", req.RequestUri!.Query);
-            Assert.Contains("countryCode=USA", req.RequestUri.Query);
+            Assert.Contains("countryCodes=US", req.RequestUri.Query);
             Assert.Contains("location=-89.65%2C39.78", req.RequestUri.Query);
             Assert.Contains("searchExtent=-90%2C39%2C-89%2C40", req.RequestUri.Query);
             Assert.Contains("category=Address", req.RequestUri.Query);
@@ -479,7 +479,7 @@ public sealed class HonuaGeocodingClientTests
         await client.SuggestAsync("test", new SuggestOptions
         {
             MaxResults = 3,
-            CountryCodes = new[] { "USA" },
+            CountryCodes = new[] { "US" },
             Location = new GeocodePoint(-89.65, 39.78),
             SearchExtent = new GeocodeExtent(-90, 39, -89, 40),
             Categories = new[] { "Address" }
@@ -711,7 +711,7 @@ public sealed class HonuaGeocodingClientTests
             Assert.Contains("\"SingleLine\":\"missing place\"", form["addresses"]);
             Assert.Equal("json", form["f"]);
             Assert.Equal("3857", form["outSR"]);
-            Assert.Equal("USA,CAN", form["sourceCountry"]);
+            Assert.Equal("US,CA", form["countryCodes"]);
             Assert.Equal("-90,39,-89,40", form["searchExtent"]);
             Assert.Equal("Address,POI", form["category"]);
             Assert.Equal("City,Region", form["outFields"]);
@@ -723,7 +723,7 @@ public sealed class HonuaGeocodingClientTests
             new BatchGeocodeOptions
             {
                 SpatialReferenceWkid = 3857,
-                CountryCodes = new[] { "USA", "CAN" },
+                CountryCodes = new[] { "US", "CA" },
                 SearchExtent = new GeocodeExtent(-90, 39, -89, 40),
                 Categories = new[] { "Address", "POI" },
                 OutFields = new[] { "City", "Region" }
@@ -777,8 +777,7 @@ public sealed class HonuaGeocodingClientTests
 
         var results = await client.BatchGeocodeAsync(new[] { "123 Main St", "missing place" });
 
-        var result = Assert.Single(results);
-        Assert.Equal("123 Main St, Springfield, IL", result.Address);
+        Assert.Equal(["123 Main St, Springfield, IL", null], results.Select(result => result?.Address));
     }
 
     [Fact]

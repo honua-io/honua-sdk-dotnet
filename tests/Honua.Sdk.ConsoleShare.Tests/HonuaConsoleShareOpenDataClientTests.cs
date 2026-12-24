@@ -5,6 +5,7 @@ using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Console.Share;
 using Honua.Sdk.ConsoleShare.Extensions;
 using Microsoft.Extensions.DependencyInjection;
@@ -392,7 +393,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
                   "collection": "col-1",
                   "bbox": [ -160.3, 18.9, -154.8, 22.3 ],
                   "geometry": { "type": "Polygon", "coordinates": [ [ [ -160.3, 18.9 ], [ -154.8, 18.9 ], [ -154.8, 22.3 ], [ -160.3, 22.3 ], [ -160.3, 18.9 ] ] ] },
-                  "properties": { "title": "Parcels" },
+                  "properties": { "title": "Parcels", "gsd": 0.5, "proj:shape": [ 10, 20 ], "datetime": null, "published": true },
                   "links": []
                 }
                 """);
@@ -405,7 +406,11 @@ public sealed class HonuaConsoleShareOpenDataClientTests
         Assert.Equal("Feature", item.Type);
         Assert.Equal("col-1", item.Collection);
         Assert.Equal("Polygon", item.Geometry?.Type);
-        Assert.Equal("Parcels", item.Properties["title"]);
+        Assert.Equal("Parcels", item.Properties["title"].GetString());
+        Assert.Equal(0.5, item.Properties["gsd"].GetDouble());
+        Assert.Equal(2, item.Properties["proj:shape"].GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, item.Properties["datetime"].ValueKind);
+        Assert.True(item.Properties["published"].GetBoolean());
     }
 
     [Fact]

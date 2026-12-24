@@ -18,7 +18,7 @@ public sealed class DownloadReplicaPageRequest
     /// <summary>Continuation of an unfinished snapshot or delta.</summary>
     public string? PageToken { get; init; }
 
-    /// <summary>Requested maximum number of changes. Zero uses the server default.</summary>
+    /// <summary>Requested maximum number of changes in one page. Zero uses the server default. A page has at most 500 changes, so a larger value is read in more pages.</summary>
     public int PageSize { get; init; }
 
     /// <summary>Maximum number of pages streamed by <see cref="ReplicaPageExtensions.DownloadReplicaPagesAsync"/>. When pages remain, the last one reports <see cref="DownloadReplicaPageResponse.HasMoreResults"/>.</summary>

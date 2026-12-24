@@ -13,6 +13,34 @@ public partial class HonuaGrpcClientTests
     public async Task DownloadReplicaPagesAsync_FromACheckpoint_ReadsEveryPageThroughTheGrpcClient()
     {
         var requests = new List<Proto.DownloadReplicaPageRequest>();
+
+        var pages = await CreateTwoPageReplicaClient(requests)
+            .DownloadReplicaPagesAsync(new Models.DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, Checkpoint = "cp-0" })
+            .ToListAsync();
+
+        Assert.Equal("cp-1", pages[^1].Checkpoint);
+        Assert.Equal([("cp-0", ""), ("", "page-2")], requests.Select(request => (request.Checkpoint, request.PageToken)));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(5, 5)]
+    [InlineData(500, 500)]
+    [InlineData(501, 500)]
+    [InlineData(5000, 500)]
+    public async Task DownloadReplicaPagesAsync_AsksForNoMoreThanTheServerSendsInOnePage(int pageSize, int requestedSize)
+    {
+        var requests = new List<Proto.DownloadReplicaPageRequest>();
+
+        await CreateTwoPageReplicaClient(requests)
+            .DownloadReplicaPagesAsync(new Models.DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, PageSize = pageSize })
+            .ToListAsync();
+
+        Assert.Equal([requestedSize, requestedSize], requests.Select(request => request.PageSize));
+    }
+
+    private static HonuaGrpcClient CreateTwoPageReplicaClient(List<Proto.DownloadReplicaPageRequest> requests)
+    {
         var service = new Mock<Proto.FeatureService.FeatureServiceClient>();
         service
             .Setup(client => client.DownloadReplicaPageAsync(
@@ -25,11 +53,6 @@ public partial class HonuaGrpcClientTests
                     : new Proto.DownloadReplicaPageResponse { Checkpoint = "cp-1" });
             });
 
-        var pages = await new HonuaGrpcClient(service.Object)
-            .DownloadReplicaPagesAsync(new Models.DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, Checkpoint = "cp-0" })
-            .ToListAsync();
-
-        Assert.Equal("cp-1", pages[^1].Checkpoint);
-        Assert.Equal([("cp-0", ""), ("", "page-2")], requests.Select(request => (request.Checkpoint, request.PageToken)));
+        return new HonuaGrpcClient(service.Object);
     }
 }
