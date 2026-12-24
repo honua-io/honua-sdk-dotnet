@@ -34,7 +34,9 @@ internal sealed record PagedClient(
     {
         var body = message.Content is null ? "{}" : await message.Content.ReadAsStringAsync(cancellationToken);
         var request = new PageRequest(message.RequestUri!, JsonElement.Parse(body));
-        var page = Write(request, server(PageNumber(request)));
+        var number = PageNumber(request);
+        var isPastTheEnd = number > 1 && server(number - 1).Next is null;
+        var page = Write(request, isPastTheEnd ? new ScriptedPage([], null, TotalRows: 0) : server(number));
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(JsonSerializer.Serialize(page), Encoding.UTF8, "application/json"),

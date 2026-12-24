@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -68,7 +69,7 @@ internal sealed class ParkServer : HttpMessageHandler
             throw new HttpRequestException(HttpRequestError.ResponseEnded, "The response ended prematurely.");
         }
 
-        return path.EndsWith("/query", StringComparison.Ordinal) ? QueryParks() : LayerInfo;
+        return path.EndsWith("/query", StringComparison.Ordinal) ? QueryParks(request.RequestUri) : LayerInfo;
     }
 
     private string ApplyEdits(string body)
@@ -82,10 +83,10 @@ internal sealed class ParkServer : HttpMessageHandler
         });
     }
 
-    private string QueryParks() => JsonSerializer.Serialize(new
+    private string QueryParks(Uri address) => JsonSerializer.Serialize(new
     {
         objectIdFieldName = "OBJECTID",
-        features = Parks.Select(park => new { attributes = new { OBJECTID = park.Key, name = park.Value } }),
+        features = Parks.Skip(int.Parse(HttpUtility.ParseQueryString(address.Query)["resultOffset"] ?? "0", CultureInfo.InvariantCulture)).Select(park => new { attributes = new { OBJECTID = park.Key, name = park.Value } }),
     });
 
     private object Apply(long id, string name)

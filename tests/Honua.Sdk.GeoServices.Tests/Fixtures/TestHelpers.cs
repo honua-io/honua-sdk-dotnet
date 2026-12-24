@@ -1,8 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Web;
 using Honua.Sdk.GeoServices.FeatureServer;
 
 namespace Honua.Sdk.GeoServices.Tests.Fixtures;
@@ -12,6 +15,27 @@ namespace Honua.Sdk.GeoServices.Tests.Fixtures;
 /// </summary>
 internal static class TestHelpers
 {
+    public const string EmptyFeaturePage = """{ "features": [] }""";
+
+    /// <summary>Serves each page at the offset where its first row belongs, and an empty page at any other offset.</summary>
+    public static HonuaFeatureServerClient CreatePagedFeatureServerClient(params string[] pages)
+    {
+        var pagesByOffset = new Dictionary<int, string>();
+        var rowCount = 0;
+        foreach (var page in pages)
+        {
+            pagesByOffset.Add(rowCount, page);
+            rowCount += JsonNode.Parse(page)!["features"]!.AsArray().Count;
+        }
+
+        return CreateFeatureServerClient(request =>
+        {
+            var offset = HttpUtility.ParseQueryString(request.RequestUri!.Query)["resultOffset"] ?? "0";
+            return Task.FromResult(CreateRawJsonResponse(
+                pagesByOffset.GetValueOrDefault(int.Parse(offset, CultureInfo.InvariantCulture), EmptyFeaturePage)));
+        });
+    }
+
     public static HonuaFeatureServerClient CreateFeatureServerClient(
         Func<HttpRequestMessage, Task<HttpResponseMessage>> handler)
     {
