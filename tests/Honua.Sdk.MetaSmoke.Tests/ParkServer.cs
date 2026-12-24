@@ -83,11 +83,15 @@ internal sealed class ParkServer : HttpMessageHandler
         });
     }
 
-    private string QueryParks(Uri address) => JsonSerializer.Serialize(new
+    private string QueryParks(Uri address)
     {
-        objectIdFieldName = "OBJECTID",
-        features = Parks.Skip(int.Parse(HttpUtility.ParseQueryString(address.Query)["resultOffset"] ?? "0", CultureInfo.InvariantCulture)).Select(park => new { attributes = new { OBJECTID = park.Key, name = park.Value } }),
-    });
+        var offset = int.Parse(HttpUtility.ParseQueryString(address.Query)["resultOffset"] ?? "0", CultureInfo.InvariantCulture);
+        return JsonSerializer.Serialize(new
+        {
+            objectIdFieldName = "OBJECTID",
+            features = Parks.Skip(offset).Select(park => new { attributes = new { OBJECTID = park.Key, name = park.Value } }),
+        });
+    }
 
     private object Apply(long id, string name)
     {

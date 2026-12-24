@@ -28,14 +28,15 @@ internal sealed record ScriptedPage(int[] Rows, int? Next, int TotalRows);
 internal sealed record PagedClient(
     Func<RestClientHost, Task<IReadOnlyList<int>>> ReadRowsAsync,
     Func<PageRequest, int> PageNumber,
-    Func<PageRequest, ScriptedPage, object> Write)
+    Func<PageRequest, ScriptedPage, object> Write,
+    bool ReadsUntilAPageIsEmpty = false)
 {
     public async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage message, Func<int, ScriptedPage> server, CancellationToken cancellationToken)
     {
         var body = message.Content is null ? "{}" : await message.Content.ReadAsStringAsync(cancellationToken);
         var request = new PageRequest(message.RequestUri!, JsonElement.Parse(body));
         var number = PageNumber(request);
-        var isPastTheEnd = number > 1 && server(number - 1).Next is null;
+        var isPastTheEnd = ReadsUntilAPageIsEmpty && number > 1 && server(number - 1).Next is null;
         var page = Write(request, isPastTheEnd ? new ScriptedPage([], null, TotalRows: 0) : server(number));
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
@@ -91,7 +92,8 @@ internal static class PagedClients
                 objectIdFieldName = "OBJECTID",
                 features = page.Rows.Select(row => new { attributes = new { OBJECTID = row } }),
                 exceededTransferLimit = page.Next is not null,
-            }),
+            },
+            ReadsUntilAPageIsEmpty: true),
         ["Wfs"] = new(
             host => RowsAsync(
                 host.Client<HonuaWfsClient>().GetFeaturePagesAsync(new GetFeaturesRequest { TypeNames = "parcels" }),

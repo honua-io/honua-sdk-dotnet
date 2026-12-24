@@ -174,7 +174,8 @@ On `SourceQuery` and `FeatureQueryRequest`, for every protocol:
   `HasMoreResults`.
 - `PageSize` is the number of rows to request in one page.
 - `MaxPages` stops after that many pages. Without it, paging continues to the last row, within the limits stated below the table.
-  When more rows remain, the last page reports `HasMoreResults`.
+  When more rows remain, the last page reports `HasMoreResults`. A GeoServices REST page reports it only when the
+  server sets `exceededTransferLimit`.
 
 An empty `Ids` or `FeatureIds` list selects no rows, unless the other list has
 IDs. Leave both null to read every row. The same holds for the native ID lists of the FeatureServer, gRPC and OGC API
@@ -194,7 +195,8 @@ are page sizes, as the protocols define them.
 OGC API Features, WFS and GeoServices REST paging either returns every row or
 throws. It throws `HonuaHttpException` with `FailureKind` `InvalidResponse` when a page repeats an earlier page
 request, or is empty while the server reports more rows. GeoServices
-REST paging also throws when an object ID repeats or when, without object IDs, a page equals the one before it that did not report more rows, and WFS paging when a page has
+REST paging also throws when an object ID repeats. Without object IDs it throws when a page equals the page before it
+and that page did not report more rows. WFS paging also throws when a page has
 only features whose identifiers were already returned. Other equal pages are kept. Set `MaxPages` for a source that returns neither object
 IDs nor a total and may ignore the requested offset. An offline pull detects such a
 source by itself.
@@ -206,7 +208,7 @@ also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 | Client | Pagination behavior |
 |--------|---------------------|
 | WFS | `GetFeaturesAsyncEnumerable` advances `STARTINDEX`; shared queries advance `FeatureQueryRequest.Offset`. Paging stops when `numberMatched` is reached or, when the total is unknown, at the first empty page. |
-| GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` until a page is empty, because a server may cap a page without reporting `exceededTransferLimit`. It throws when a source repeats object IDs, or repeats a page that has none. Set `MaxPages` to 1 for a source that ignores `resultOffset`. ID, count, extent and statistics queries read on only while the server reports `exceededTransferLimit`. |
+| GeoServices FeatureServer | `QueryPagesAsync` advances `resultOffset` until a page is empty or every row of an ID selection has arrived, because a server may cap a page without reporting `exceededTransferLimit`. It throws when a source repeats object IDs, or repeats a page that has none. Set `MaxPages` to 1 for a source that ignores `resultOffset`. ID, count, extent and statistics queries read on only while the server reports `exceededTransferLimit`. |
 | GeoServices Portal facade | `SearchPagesAsync` advances `start` to the server's 1-based `nextStart` until it is `-1`. It throws when the server names a page that was already read before every match was returned. |
 | GeoServices FeatureServer, Arrow | `QueryArrowBatchesAsync` advances `resultOffset` until a page is empty, because an Arrow page does not report whether more rows match. It throws when a page with every field, or a page of distinct rows, repeats. |
 | OGC API Features, Arrow | `GetItemsArrowBatchesAsync` advances `offset` until a page is empty. It throws when a page repeats, because OGC API Features does not define `offset` and a server may ignore it. Set `MaxPages` to 1 for such a server. |

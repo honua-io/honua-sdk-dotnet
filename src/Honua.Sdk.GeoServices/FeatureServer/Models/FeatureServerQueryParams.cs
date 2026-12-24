@@ -54,7 +54,7 @@ public sealed record FeatureServerQueryParams
     /// <summary>Maximum number of records to return per page.</summary>
     public int? ResultRecordCount { get; init; }
 
-    /// <summary>Number of pages to read at most when paging automatically. When more remain, the last page reports that the transfer limit was exceeded.</summary>
+    /// <summary>Number of pages to read at most when paging automatically. When more remain and the server says so, the last page reports that the transfer limit was exceeded.</summary>
     public int? MaxPages
     {
         get;

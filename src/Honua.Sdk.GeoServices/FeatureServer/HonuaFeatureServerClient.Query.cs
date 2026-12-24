@@ -121,7 +121,8 @@ public sealed partial class HonuaFeatureServerClient
             }
 
             var rowCount = GetReturnedPageCount(page, pageQuery);
-            return new(page, rowCount, page.ExceededTransferLimit || (rowCount > 0 && ReturnsRowsInPages(pageQuery))
+            var mayHaveUnannouncedRows = rowCount > 0 && ReturnsRowsInPages(pageQuery) && !HasEverySelectedRow(pageQuery, returnedObjectIds);
+            return new(page, rowCount, page.ExceededTransferLimit || mayHaveUnannouncedRows
                 ? () => pageQuery with { ResultOffset = checked((pageQuery.ResultOffset ?? 0) + rowCount) }
                 : null);
         }
@@ -131,6 +132,9 @@ public sealed partial class HonuaFeatureServerClient
     private static bool ReturnsRowsInPages(FeatureServerQueryParams query)
         => query.ReturnIdsOnly is not true && query.ReturnCountOnly is not true && query.ReturnExtentOnly is not true
             && string.IsNullOrWhiteSpace(query.OutStatistics);
+
+    private static bool HasEverySelectedRow(FeatureServerQueryParams query, HashSet<string> returnedObjectIds)
+        => query.ObjectIds is { Count: > 0 } selected && returnedObjectIds.Count >= selected.Distinct().Count();
 
     private static bool HaveSameRows(FeatureServerQueryResponse page, FeatureServerQueryResponse other)
         => page.Features is { Count: > 0 } rows && other.Features is { } otherRows && rows.Count == otherRows.Count
