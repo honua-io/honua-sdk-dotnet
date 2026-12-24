@@ -13,6 +13,29 @@ public sealed class HonuaFeatureStreamResumeTests
 {
     private const string SubscribedAt50 = """{"type":"status","status":"subscribed","timestamp":"2026-05-01T12:00:00Z","subscriptionId":"sub-1","cursor":50}""";
 
+    [Fact]
+    public async Task ServerThatCountsFromOneAfterAReconnect_LosesNoChangeToTheDuplicateFilter()
+    {
+        var sockets = new Queue<FakeFeatureStreamWebSocket>(
+        [
+            SocketThatSends(self =>
+            {
+                self.EnqueueText(Change(cursor: 41, sequence: 1));
+                self.EnqueueText(Change(cursor: 42, sequence: 2));
+                self.EnqueueError(new WebSocketException("dropped"));
+            }),
+            SocketThatSends(self => self.EnqueueText(Change(cursor: 43, sequence: 1))),
+        ]);
+        await using var client = CreateClient(sockets.Dequeue);
+        var duplicateFilter = new FeatureStreamEventProcessor();
+
+        var received = await TakeAsync(client, 3);
+
+        Assert.All(received, change => Assert.Equal(FeatureStreamEventDecision.Accepted, duplicateFilter.Process(change).Decision));
+        Assert.Equal([41, 42, 43], received.Select(change => change.SequenceNumber));
+        Assert.Equal(["ev-41", "ev-42", "ev-43"], received.Select(change => change.EventId));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -32,6 +55,23 @@ public sealed class HonuaFeatureStreamResumeTests
         }
 
         Assert.Contains("\"cursor\":\"features:41\"", Assert.Single(restartedSocket.SentMessages, IsSubscribe), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ChangesOfTheSubscriptionTheServerAddedItself_AreNotDelivered()
+    {
+        await using var client = CreateClient(() => SocketThatSends(self =>
+        {
+            self.EnqueueText(Change(cursor: 41, sequence: 1).Replace("\"layerId\":0", "\"layerId\":1", StringComparison.Ordinal).Replace("sub-1", "default", StringComparison.Ordinal));
+            self.EnqueueText(Change(cursor: 42, sequence: 1));
+            self.EnqueueText(Change(cursor: 42, sequence: 2).Replace("sub-1", "default", StringComparison.Ordinal));
+            self.EnqueueText("""{"type":"error","code":"slow-consumer","message":"The connection is behind."}""");
+        }));
+
+        var received = await TakeAsync(client, 2);
+
+        Assert.Equal((0, 42), (received[0].Source.LayerId, received[0].SequenceNumber));
+        Assert.Equal("slow-consumer", received[1].Error?.Details);
     }
 
     [Fact]

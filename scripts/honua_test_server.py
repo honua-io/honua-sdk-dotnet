@@ -180,6 +180,7 @@ def server_configuration(endpoints: Endpoints, licensing_mode: str, fixture: dic
         "Kestrel__Endpoints__Grpc__Url": "http://+:8081",
         "Kestrel__Endpoints__Grpc__Protocols": "Http2",
         "Geocoding__Providers__Nominatim__Enabled": "false",
+        "Capabilities__Experimental__realtime.feature-streams__Enabled": "true",
         **fixture,
     }
 
