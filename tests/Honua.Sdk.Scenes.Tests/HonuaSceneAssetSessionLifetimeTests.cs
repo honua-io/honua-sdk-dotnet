@@ -169,8 +169,12 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
         Assert.Equal(HonuaSceneAssetSessionStatus.Active, session.GetSnapshot().Status);
     }
 
-    [Fact]
-    public async Task CallbackThatThrowsOnANewToken_FailsTheWaitingCallAndKeepsTheToken()
+    public static TheoryData<Exception> CallbackErrors() =>
+        [new InvalidOperationException("The callback failed."), new OperationCanceledException("The callback failed.")];
+
+    [Theory]
+    [MemberData(nameof(CallbackErrors))]
+    public async Task CallbackThatThrowsOnANewToken_FailsTheWaitingCallAndKeepsTheToken(Exception error)
     {
         var time = new MutableTimeProvider(BaseNow);
         var failures = 0;
@@ -181,7 +185,7 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
             {
                 if (snapshot.Status == HonuaSceneAssetSessionStatus.Active && failures++ == 0)
                 {
-                    throw new InvalidOperationException("The callback failed.");
+                    throw error;
                 }
             },
         };

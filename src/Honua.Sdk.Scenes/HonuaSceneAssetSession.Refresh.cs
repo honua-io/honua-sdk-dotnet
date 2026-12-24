@@ -130,7 +130,16 @@ public sealed partial class HonuaSceneAssetSession
         var acquired = await _acquireEnvelope(request, refresh.CancellationToken).ConfigureAwait(false);
         if (Commit(refresh, acquired) is var (committed, snapshot))
         {
-            NotifySnapshot(snapshot);
+            try
+            {
+                NotifySnapshot(snapshot);
+            }
+            catch (OperationCanceledException canceled)
+            {
+                // A canceled task would look like an endpoint that did not answer.
+                throw new InvalidOperationException(canceled.Message, canceled);
+            }
+
             refresh.Complete(committed);
         }
     }
