@@ -45,7 +45,7 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
     public void Claim(IReadOnlyList<OfflineChangeJournalEntry> edits)
         => _openClaims.UnionWith(edits.Select(edit => edit.OperationId).Where(id => !_finished.Contains(id)));
 
-    public void CloseClaim(OfflineChangeJournalEntry edit) => _openClaims.Remove(edit.OperationId);
+    public void CloseClaim(string operationId) => _openClaims.Remove(operationId);
 
     public void StartBatch(IReadOnlyList<OfflineChangeJournalEntry> unsentEdits)
     {

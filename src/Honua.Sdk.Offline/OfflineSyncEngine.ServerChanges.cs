@@ -94,7 +94,7 @@ public sealed partial class OfflineSyncEngine
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogPushOperationRetryableException(_logger, ex, edit.PackageId, edit.SourceId, edit.OperationId);
-            return UploadEvaluation.Retryable(ex);
+            return UploadEvaluation.Unexpected(ex);
         }
     }
 

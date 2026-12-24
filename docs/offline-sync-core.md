@@ -293,7 +293,7 @@ while the add was on its way, or the server answered 408 or any 5xx except 501 a
 It stays queued when the connection was never made or the server refused the request.
 
 One rejected edit or failed source does not stop the others. An edit whose client
-throws any other exception is held for retry, or goes to review when it is an add
+throws any other exception is held for retry with an attempt counted, or goes to review when it is an add
 without an idempotency key. When the caller
 cancels, the engine returns claimed edits to pending and throws
 `OperationCanceledException`, also over gRPC. When the journal cannot release one

@@ -232,6 +232,10 @@ public sealed partial class OfflineSyncEngine
                 LacksPermission = failure is HonuaException { HttpStatus: HttpForbidden } or HonuaException { FailureKind: HonuaFailureKind.Authorization },
             };
 
+        // A defect can repeat every time, so it uses up the attempts of the edit.
+        public static UploadEvaluation Unexpected(Exception failure) =>
+            Retryable(failure) with { Outcome = UploadEvaluationOutcome.RetryableFailure };
+
         public static UploadEvaluation Fatal(string reason, FeatureEditError? error = null) =>
             new(UploadEvaluationOutcome.FatalFailure, reason, error);
     }

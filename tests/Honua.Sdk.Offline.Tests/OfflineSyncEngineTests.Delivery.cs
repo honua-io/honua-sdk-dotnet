@@ -56,6 +56,42 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PushAsync_EditThatOnceGotNoAnswer_IsSentAlthoughManyOthersNeverGetOne()
+    {
+        var journal = new ClaimingChangeJournal(
+            Enumerable.Range(1, MoreEditsThanAnOutageStops + 1).Select(id => UpdateName($"op-{id}", id, "local")));
+        var server = new RecordingFeatureServer();
+        var recovered = $"op-{MoreEditsThanAnOutageStops + 1}";
+        server.FailOnce(recovered, new TimeoutException("No answer."));
+
+        for (var push = 0; push < 4; push++)
+        {
+            foreach (var id in Enumerable.Range(1, MoreEditsThanAnOutageStops))
+            {
+                server.FailOnce($"op-{id}", new TimeoutException("No answer."));
+            }
+
+            await PushAsync(server, journal);
+            journal.ReleaseHeldEdits();
+        }
+
+        Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf(recovered));
+    }
+
+    [Fact]
+    public async Task PushAsync_AnotherRunClaimsAPostponedEdit_LeavesItsClaim()
+    {
+        var journal = new ClaimingChangeJournal([
+            UpdateName("op-a", 42, "first") with { Delivery = new OfflineEditDelivery { LastUnansweredUtc = DateTimeOffset.UnixEpoch } },
+        ]);
+        journal.AfterRelease = () => journal.GetPendingAsync(PackageId, 1);
+
+        await PushAsync(new RecordingFeatureServer(), journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Claimed, journal.StatusOf("op-a"));
+    }
+
+    [Fact]
     public async Task PushAsync_EditThatGotNoAnswer_IsStillSentBeforeLaterEditsOfItsFeature()
     {
         var journal = new ClaimingChangeJournal(
@@ -82,6 +118,7 @@ public sealed partial class OfflineSyncEngineTests
 
         Assert.Contains("The token store is locked.", Assert.Single(result.Failures).Reason);
         Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
+        Assert.Equal(1, Assert.Single(await journal.GetUnsentAsync(PackageId)).AttemptCount);
         Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf("op-b"));
     }
 

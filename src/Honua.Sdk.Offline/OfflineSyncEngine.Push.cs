@@ -43,11 +43,11 @@ public sealed partial class OfflineSyncEngine
         catch
         {
             // The error that ended the push says more than a claim that could not be released afterwards.
-            await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false);
+            await TryReleaseClaimsAsync(packageId, run).ConfigureAwait(false);
             throw;
         }
 
-        var releaseFailure = await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false);
+        var releaseFailure = await TryReleaseClaimsAsync(packageId, run).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         releaseFailure?.Throw();
         var remaining = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
@@ -73,7 +73,7 @@ public sealed partial class OfflineSyncEngine
         }
 
         // Claiming the edits again reads the identifiers that the journal has replaced since.
-        (await TryReleaseClaimsAsync(packageId, run.OpenClaims).ConfigureAwait(false))?.Throw();
+        (await TryReleaseClaimsAsync(packageId, run).ConfigureAwait(false))?.Throw();
         var claimed = await ClaimBatchAsync(run, packageId, cancellationToken).ConfigureAwait(false);
         await SendInOrderAsync(run, OfflinePushRun.OrderByLastTry(claimed), cancellationToken).ConfigureAwait(false);
     }
@@ -153,7 +153,7 @@ public sealed partial class OfflineSyncEngine
             cancellationToken.ThrowIfCancellationRequested();
             var result = await ApplyPendingOperationAsync(run, operation, cancellationToken).ConfigureAwait(false);
             // The journal has finalized this claim, even if the optional copy fails.
-            run.CloseClaim(operation);
+            run.CloseClaim(operation.OperationId);
             if (result.RecordedConflict is { } conflict && _conflictStore is not null)
             {
                 // The journal holds this conflict even when the run was canceled, so its copy must follow.
@@ -170,7 +170,7 @@ public sealed partial class OfflineSyncEngine
         catch
         {
             // The provider may have committed this edit, so it must not be sent again right away.
-            run.CloseClaim(operation);
+            run.CloseClaim(operation.OperationId);
             throw;
         }
     }
@@ -369,7 +369,7 @@ public sealed partial class OfflineSyncEngine
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
-            return UploadEvaluation.Retryable(ex);
+            return UploadEvaluation.Unexpected(ex);
         }
 
         return EvaluateEditReceipt(upload, response);
@@ -528,14 +528,16 @@ public sealed partial class OfflineSyncEngine
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "A journal can fail in any way, and the remaining claims must still be released.")]
-    private async Task<ExceptionDispatchInfo?> TryReleaseClaimsAsync(string packageId, IEnumerable<string> operationIds)
+    private async Task<ExceptionDispatchInfo?> TryReleaseClaimsAsync(string packageId, OfflinePushRun run)
     {
         ExceptionDispatchInfo? firstFailure = null;
-        foreach (var operationId in operationIds)
+        foreach (var operationId in run.OpenClaims.ToArray())
         {
             try
             {
                 await _changeJournal.MarkPendingAsync(operationId, CancellationToken.None).ConfigureAwait(false);
+                // Another run can claim the edit from now on, so this run must not release it again.
+                run.CloseClaim(operationId);
             }
             catch (Exception ex)
             {

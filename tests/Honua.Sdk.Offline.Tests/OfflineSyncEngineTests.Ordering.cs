@@ -301,6 +301,8 @@ public sealed partial class OfflineSyncEngineTests
 
         public Action? AfterHold { get; set; }
 
+        public Func<Task>? AfterRelease { get; set; }
+
         public string? UnreleasableEdit { get; init; }
 
         public Status StatusOf(string operationId) => _statuses.GetValueOrDefault(operationId);
@@ -351,10 +353,20 @@ public sealed partial class OfflineSyncEngineTests
             }
         }
 
-        public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
-            => operationId == UnreleasableEdit
-                ? throw new IOException($"The journal could not release {operationId}.")
-                : SetStatus(operationId, Status.Pending);
+        public async Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
+        {
+            if (operationId == UnreleasableEdit)
+            {
+                throw new IOException($"The journal could not release {operationId}.");
+            }
+
+            await SetStatus(operationId, Status.Pending);
+            if (AfterRelease is { } callback)
+            {
+                AfterRelease = null;
+                await callback();
+            }
+        }
 
         public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
         {
