@@ -76,7 +76,7 @@ public sealed class HonuaAgentNativeClientTests
             .ReturnsAsync(new CatalogSearchResult
             {
                 TotalCount = 1,
-                Items = [new CatalogItem { Id = "svc-1", Kind = CatalogItemKind.Service, Name = "Parcels", Owner = "gis" }],
+                Items = [new CatalogItem { Id = "svc-1", Kind = CatalogItemKind.Service, Name = "Parcels" }],
             });
 
         var toolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = TargetUri, CatalogClient = catalog.Object });

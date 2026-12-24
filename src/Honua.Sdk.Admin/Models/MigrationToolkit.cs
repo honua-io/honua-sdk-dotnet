@@ -15,14 +15,14 @@ public sealed record MigrationInventoryScanRequest
     /// Source family or alias, such as <c>geoserver</c> or <c>geoservices</c>.
     /// </summary>
     [JsonPropertyName("sourceKind")]
-    public string? SourceKind { get; init; }
+    public required string SourceKind { get; init; }
 
     /// <summary>
     /// Canonical source URL to scan.
     /// </summary>
     [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "The migration scanner JSON contract represents source URLs as strings.")]
     [JsonPropertyName("sourceUrl")]
-    public string? SourceUrl { get; init; }
+    public required string SourceUrl { get; init; }
 
     /// <summary>
     /// Optional GeoServer basic-auth user name.

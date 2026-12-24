@@ -14,12 +14,12 @@ public interface IHonuaAdminObservabilityClient
     /// <summary>
     /// Gets recent errors from the server.
     /// </summary>
-    Task<IReadOnlyList<RecentError>> GetRecentErrorsAsync(int? limit = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RecentError>> GetRecentErrorsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets recent errors from the server, including response metadata.
     /// </summary>
-    Task<RecentErrorsResponse> GetRecentErrorsResponseAsync(int? limit = null, CancellationToken cancellationToken = default);
+    Task<RecentErrorsResponse> GetRecentErrorsResponseAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the current telemetry subsystem status.

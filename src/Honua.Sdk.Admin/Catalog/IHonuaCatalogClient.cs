@@ -9,8 +9,7 @@ namespace Honua.Sdk.Admin.Catalog;
 public interface IHonuaCatalogClient
 {
     /// <summary>
-    /// Searches services and layers by default. Explicit group/source-descriptor kinds
-    /// and metadata filters require the legacy metadata-resource API; server errors propagate.
+    /// Searches services and layers.
     /// </summary>
     Task<CatalogSearchResult> SearchAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
 
@@ -33,24 +32,4 @@ public interface IHonuaCatalogClient
     /// Gets one layer by service name and layer ID.
     /// </summary>
     Task<CatalogLayer?> GetLayerAsync(string serviceName, int layerId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Lists metadata-backed catalog groups.
-    /// </summary>
-    Task<IReadOnlyList<CatalogGroup>> ListGroupsAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets one metadata-backed catalog group.
-    /// </summary>
-    Task<CatalogGroup?> GetGroupAsync(string ns, string name, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Lists metadata-backed saved SDK source descriptors.
-    /// </summary>
-    Task<IReadOnlyList<CatalogSourceDescriptor>> ListSourceDescriptorsAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets one metadata-backed saved SDK source descriptor.
-    /// </summary>
-    Task<CatalogSourceDescriptor?> GetSourceDescriptorAsync(string ns, string name, CancellationToken cancellationToken = default);
 }

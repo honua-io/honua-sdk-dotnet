@@ -31,7 +31,4 @@ public sealed class FormPackageException : HonuaHttpException
         : base(message, failure)
     {
     }
-
-    /// <summary>Server error code when the failure came from a JSON error envelope.</summary>
-    public int? ErrorCode { get; init; }
 }

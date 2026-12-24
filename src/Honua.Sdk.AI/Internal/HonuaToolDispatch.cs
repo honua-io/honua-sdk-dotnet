@@ -346,9 +346,8 @@ internal static class HonuaToolDispatch
             ? await ReadAdminOpsAsync(ops, ctx.MaxFeatures, cancellationToken).ConfigureAwait(false)
             : null;
         var errorLimit = HonuaResultLimit.Read(args, "limit", (DefaultErrorCount, ctx.MaxFeatures));
-        // One error more than the limit shows whether the server has more.
         var receivedErrors = ctx.Clients.AdminObservabilityClient is { } obs
-            ? await obs.GetRecentErrorsAsync(Math.Min(errorLimit.Applied, int.MaxValue - 1) + 1, cancellationToken).ConfigureAwait(false)
+            ? await obs.GetRecentErrorsAsync(cancellationToken).ConfigureAwait(false)
             : null;
 
         var payload = new AdminDiagnosticsPayload

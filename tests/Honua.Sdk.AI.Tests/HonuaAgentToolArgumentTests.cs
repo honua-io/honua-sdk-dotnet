@@ -187,9 +187,8 @@ public sealed class HonuaAgentToolArgumentTests
     private static IHonuaAdminObservabilityClient RecordedErrors(int recorded)
     {
         var observability = new Mock<IHonuaAdminObservabilityClient>();
-        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((int? limit, CancellationToken _) => Enumerable.Range(1, recorded)
-                .Take(limit ?? recorded)
+        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Enumerable.Range(1, recorded)
                 .Select(id => new RecentError { CorrelationId = $"{id}", Path = "/api", StatusCode = 500 })
                 .ToArray());
         return observability.Object;
@@ -224,21 +223,6 @@ public sealed class HonuaAgentToolArgumentTests
         var returned = result.GetProperty("data").GetProperty("recentErrors").GetArrayLength();
         Assert.Equal(shortened, metadata.TryGetProperty("truncated", out _));
         Assert.Equal(shortened, metadata.TryGetProperty("appliedLimit", out var appliedLimit) && appliedLimit.GetInt32() == returned);
-    }
-
-    [Fact]
-    public async Task RecentErrors_WithTheLargestLimit_AskForAPositiveNumber()
-    {
-        var observability = new Mock<IHonuaAdminObservabilityClient>();
-        observability.Setup(c => c.GetRecentErrorsAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-
-        await InvokeAsync(
-            new() { AdminObservabilityClient = observability.Object },
-            "honua_admin_diagnostics",
-            "{\"limit\":" + int.MaxValue + "}",
-            new HonuaAgentSafetyPolicy { MaxFeatures = int.MaxValue });
-
-        observability.Verify(c => c.GetRecentErrorsAsync(int.MaxValue, It.IsAny<CancellationToken>()));
     }
 
     [Theory]

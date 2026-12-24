@@ -16,7 +16,7 @@ internal sealed class FormsServer
 {
     internal const string WorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     internal const string ApiKeyVariable = "HONUA_API_KEY";
-    private const string PackagesPath = "api/v1/admin/forms/packages/";
+    private const string FormsPath = "api/v1/admin/forms/";
     private const int MaxResponseBytes = 16 * 1024 * 1024;
     private static readonly byte[] ZipSignature = [0x50, 0x4B, 0x03, 0x04];
 
@@ -104,7 +104,7 @@ internal sealed class FormsServer
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string relative, string primaryAccept)
     {
-        HttpRequestMessage request = new(method, new Uri(_endpoint.BaseUri, PackagesPath + relative));
+        HttpRequestMessage request = new(method, new Uri(_endpoint.BaseUri, FormsPath + relative));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(primaryAccept));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/problem+json"));
         request.Headers.TryAddWithoutValidation("X-API-Key", _endpoint.ApiKey);
