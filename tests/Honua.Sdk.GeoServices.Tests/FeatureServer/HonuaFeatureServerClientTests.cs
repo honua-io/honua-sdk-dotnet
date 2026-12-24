@@ -1228,7 +1228,7 @@ public class HonuaFeatureServerClientTests
         Assert.Equal(2, pages.Count);
         Assert.Equal(2, pages[0].Features?.Count);
         Assert.Single(pages[1].Features!);
-        Assert.Equal(2, callCount);
+        Assert.Equal(3, callCount);
     }
 
     [Fact]

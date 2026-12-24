@@ -42,7 +42,9 @@ public sealed class SourceQueryContractTests
 
             var expected = scenario.GetProperty("expectedIds").EnumerateArray().Select(id => id.GetInt64()).ToArray();
             AssertPage(mode, result, expected);
-            Assert.Equal(query.Limit == 0 ? 0 : Math.Max(1, (expected.Length + cap - 1) / cap), calls);
+            var pagesWithRows = (expected.Length + cap - 1) / cap;
+            var onlyAnEmptyPageEndsTheRead = !(expected.Length >= query.Limit) && !(mode == "ids" && query.Offset == 0 && query.Limit is null);
+            Assert.Equal(query.Limit == 0 ? 0 : Math.Max(1, pagesWithRows + (onlyAnEmptyPageEndsTheRead ? 1 : 0)), calls);
             Assert.Equal(query.Limit != 0 && query.Offset + expected.Length < ids.Length, result.HasMoreResults);
         }
     }

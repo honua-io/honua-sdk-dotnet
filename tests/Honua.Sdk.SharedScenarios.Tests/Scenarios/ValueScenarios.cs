@@ -140,9 +140,16 @@ internal static class ValueScenarios
                 ConformanceLayers.Service, layer, new FeatureServerQueryParams { OutFields = "*", Format = exportFormat }, cancellationToken)
             .ConfigureAwait(false);
         await using var _ = file.ConfigureAwait(false);
-        var export = await VectorPayloadReaders
+        VectorPayloadFeatureSet? export = null;
+        var error = await Record.ExceptionAsync(async () => export = await VectorPayloadReaders
             .ReadAsync(file, format, new VectorPayloadReadOptions { Query = query }, cancellationToken)
-            .ConfigureAwait(false);
+            .ConfigureAwait(false)).ConfigureAwait(false);
+        run.Observations["readerLoaded"] = !ReaderLoad.Failed(error);
+        if (export is null)
+        {
+            throw error!;
+        }
+
         return export.Features.Select(feature => new FeatureRecord
         {
             Id = feature.Id ?? Json.NumberText(feature.Attributes["objectid"]),

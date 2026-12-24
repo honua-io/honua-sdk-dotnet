@@ -5,6 +5,7 @@ using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Extensions;
 using Honua.Sdk.OgcFeatures.Wfs;
+using Honua.Sdk.Processes;
 using Honua.Sdk.SharedScenarios.Tests.Suite;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,6 +43,7 @@ internal sealed class ClientSet : IAsyncDisposable
             options.PrimaryHttpMessageHandlerFactory = settings.PrimaryHandler;
             options.UseGeoServices = true;
             options.UseWfs = true;
+            options.UseProcesses = true;
         });
         services.AddHonuaOData(options =>
         {
@@ -65,6 +67,8 @@ internal sealed class ClientSet : IAsyncDisposable
     public HonuaGrpcClient Grpc => Get<HonuaGrpcClient>();
 
     public IHonuaWfsClient Wfs => Get<IHonuaWfsClient>();
+
+    public IHonuaProcessesClient Processes => Get<IHonuaProcessesClient>();
 
     public IHonuaAdminClient Admin => Get<IHonuaAdminClient>();
 

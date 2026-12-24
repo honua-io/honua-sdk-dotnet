@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
@@ -96,24 +97,52 @@ public sealed partial class HonuaFeatureServerClient
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var returnedObjectIds = new HashSet<string>(StringComparer.Ordinal);
+        FeatureServerQueryResponse? previousPage = null;
         var pages = LinkPager.ReadPagesAsync<FeatureServerQueryResponse, FeatureServerQueryParams>(
             query, ReadPageAsync, query.MaxPages, cancellationToken);
         await foreach (var page in pages.ConfigureAwait(false))
         {
-            yield return page;
+            var repeatsTheKnownEnd = previousPage is { ExceededTransferLimit: false } && GetReturnedPageCount(page, query) == 0;
+            previousPage = page;
+            if (!repeatsTheKnownEnd)
+            {
+                yield return page;
+            }
         }
 
         async Task<LinkedPage<FeatureServerQueryResponse, FeatureServerQueryParams>> ReadPageAsync(
             FeatureServerQueryParams pageQuery, CancellationToken token)
         {
             var page = await QueryAsync(serviceId, layerId, pageQuery, token).ConfigureAwait(false);
-            RecordObjectIdsOrThrow(ReadPageObjectIds(page, pageQuery), pageQuery, returnedObjectIds);
+            var objectIds = ReadPageObjectIds(page, pageQuery);
+            var repeatsPreviousPage = objectIds is null && previousPage is { ExceededTransferLimit: false } && HaveSameRows(page, previousPage);
+            if (repeatsPreviousPage || objectIds?.Any(objectId => !returnedObjectIds.Add(objectId)) is true)
+            {
+                throw CreateRepeatedRowsFailure(pageQuery);
+            }
+
             var rowCount = GetReturnedPageCount(page, pageQuery);
-            return new(page, rowCount, page.ExceededTransferLimit
+            var mayHaveUnannouncedRows = rowCount > 0 && ReturnsRowsInPages(pageQuery) && !HasEverySelectedRow(pageQuery, returnedObjectIds);
+            return new(page, rowCount, page.ExceededTransferLimit || mayHaveUnannouncedRows
                 ? () => pageQuery with { ResultOffset = checked((pageQuery.ResultOffset ?? 0) + rowCount) }
                 : null);
         }
     }
+
+    // A server may cap a page of rows without saying so. It ignores the offset of the other answers, so asking again would repeat them.
+    private static bool ReturnsRowsInPages(FeatureServerQueryParams query)
+        => query.ReturnIdsOnly is not true && query.ReturnCountOnly is not true && query.ReturnExtentOnly is not true
+            && string.IsNullOrWhiteSpace(query.OutStatistics);
+
+    private static bool HasEverySelectedRow(FeatureServerQueryParams query, HashSet<string> returnedObjectIds)
+        => query.ObjectIds is { Count: > 0 } selected && returnedObjectIds.Count >= selected.Distinct().Count();
+
+    private static bool HaveSameRows(FeatureServerQueryResponse page, FeatureServerQueryResponse other)
+        => page.Features is { Count: > 0 } rows && other.Features is { } otherRows && rows.Count == otherRows.Count
+            && rows.Zip(otherRows).All(pair => Serialize(pair.First).AsSpan().SequenceEqual(Serialize(pair.Second)));
+
+    private static byte[] Serialize(FeatureServerFeature feature)
+        => JsonSerializer.SerializeToUtf8Bytes(feature, FeatureServerJsonContext.Default.FeatureServerFeature);
 
     /// <summary>Executes an aggregate statistics query against the specified FeatureServer layer.</summary>
     public async Task<FeatureServerQueryResponse> QueryStatisticsAsync(
@@ -178,17 +207,11 @@ public sealed partial class HonuaFeatureServerClient
         return objectIds.Count == page.Features.Count ? objectIds : null;
     }
 
-    private static void RecordObjectIdsOrThrow(
-        List<string>? pageObjectIds, FeatureServerQueryParams query, HashSet<string> returnedObjectIds)
-    {
-        if (pageObjectIds?.Any(objectId => !returnedObjectIds.Add(objectId)) is true)
-        {
-            throw GeoServicesHttp.Json.Invalid(
-                $"The source re-served records already returned at resultOffset {query.ResultOffset ?? 0}; it ignores or repeats " +
-                "resultOffset, so offset paging cannot complete without duplicates. " +
-                (query.ReturnIdsOnly is true
-                    ? "Narrow the Where clause so that all object IDs fit in one answer."
-                    : "Use QueryAllFeaturesByObjectIdBatchesAsync for sources without reliable pagination."));
-        }
-    }
+    private static HonuaHttpException CreateRepeatedRowsFailure(FeatureServerQueryParams query)
+        => GeoServicesHttp.Json.Invalid(
+            $"The source re-served records already returned at resultOffset {query.ResultOffset ?? 0}; it ignores or repeats " +
+            "resultOffset, so offset paging cannot complete without duplicates. " +
+            (query.ReturnIdsOnly is true
+                ? "Narrow the Where clause so that all object IDs fit in one answer."
+                : "Use QueryAllFeaturesByObjectIdBatchesAsync for sources without reliable pagination, or set MaxPages to 1 to read only the first page."));
 }

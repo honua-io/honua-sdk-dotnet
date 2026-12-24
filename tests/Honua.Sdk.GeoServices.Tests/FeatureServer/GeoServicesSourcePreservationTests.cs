@@ -244,8 +244,9 @@ public sealed class GeoServicesSourcePreservationTests
         {
             requests.Add(request.RequestUri!.Query);
             var id = requests.Count;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(
-                $$"""{ "objectIdFieldName": "OBJECTID", "features": [ { "attributes": { "OBJECTID": {{id}} } } ], "exceededTransferLimit": {{(id == 1 ? "true" : "false")}} }"""));
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(id > 2
+                ? TestHelpers.EmptyFeaturePage
+                : $$"""{ "objectIdFieldName": "OBJECTID", "features": [ { "attributes": { "OBJECTID": {{id}} } } ], "exceededTransferLimit": {{(id == 1 ? "true" : "false")}} }"""));
         });
 
         var pages = new List<FeatureServerQueryResponse>();
@@ -253,7 +254,7 @@ public sealed class GeoServicesSourcePreservationTests
             pages.Add(page);
 
         Assert.Equal(2, pages.Count);
-        Assert.Equal(2, requests.Count);
+        Assert.Equal(3, requests.Count);
         Assert.All(requests, query => Assert.Contains("returnTrueCurves=true", query, StringComparison.Ordinal));
         Assert.Contains("resultOffset=1", requests[1], StringComparison.Ordinal);
     }
@@ -309,10 +310,9 @@ public sealed class GeoServicesSourcePreservationTests
     [Fact]
     public async Task QueryPagesAsync_IdenticalPagesWithoutObjectIdField_AreBothKept()
     {
-        var calls = 0;
-        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(++calls == 1
-            ? """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": true }"""
-            : """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": false }""")));
+        var client = TestHelpers.CreatePagedFeatureServerClient(
+            """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": true }""",
+            """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": false }""");
 
         var names = new List<string>();
         await foreach (var page in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { OutFields = "NAME", ResultRecordCount = 1 }))
@@ -326,13 +326,9 @@ public sealed class GeoServicesSourcePreservationTests
     [Fact]
     public async Task QueryPagesAsync_DistinctPagesWithoutObjectIdField_Complete()
     {
-        var client = TestHelpers.CreateFeatureServerClient(request =>
-        {
-            var json = request.RequestUri!.Query.Contains("resultOffset=1", StringComparison.Ordinal)
-                ? """{ "features": [ { "attributes": { "NAME": "b" } } ], "exceededTransferLimit": false }"""
-                : """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": true }""";
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
-        });
+        var client = TestHelpers.CreatePagedFeatureServerClient(
+            """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": true }""",
+            """{ "features": [ { "attributes": { "NAME": "b" } } ], "exceededTransferLimit": false }""");
 
         var names = new List<string>();
         await foreach (var page in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { OutFields = "NAME", ResultRecordCount = 1 }))

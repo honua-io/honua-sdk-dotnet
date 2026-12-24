@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Honua.Sdk.SharedScenarios.Tests.Scenarios;
 using Honua.Sdk.SharedScenarios.Tests.Suite;
 
@@ -95,6 +97,34 @@ public sealed class SuiteRunnerTests
         Assert.Null(SdkUnderTest.PackageVersionFor("pr", publishedVersion: null));
         Assert.Equal("8.0.0", SdkUnderTest.PackageVersionFor("candidate", "8.0.0"));
         Assert.Throws<InvalidOperationException>(() => SdkUnderTest.PackageVersionFor("candidate", publishedVersion: null));
+    }
+
+    [Fact]
+    public void ReaderLoad_FailsOnlyWhenACauseIsAMissingPart()
+    {
+        Assert.True(ReaderLoad.Failed(new InvalidOperationException("read", new DllNotFoundException("native"))));
+        Assert.False(ReaderLoad.Failed(new InvalidOperationException("read", new FormatException("file"))));
+        Assert.False(ReaderLoad.Failed(error: null));
+    }
+
+    [Fact]
+    public async Task ConnectionMeter_CountsAConnectionWhileItsRequestRuns()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, port: 0);
+        listener.Start();
+        var origin = new Uri($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}");
+        using var connections = new ConnectionMeter(origin);
+        using var http = new HttpClient();
+
+        var request = http.GetAsync(origin);
+        using var connection = await listener.AcceptTcpClientAsync();
+        await connection.GetStream().ReadExactlyAsync(new byte[1]);
+        var whileItRuns = connections.Read();
+        await connection.GetStream().WriteAsync("HTTP/1.1 204 No Content\r\n\r\n"u8.ToArray());
+        using var response = await request;
+
+        Assert.Equal(new ConnectionCount(InUse: 1, Idle: 0), whileItRuns);
+        Assert.Equal(new ConnectionCount(InUse: 0, Idle: 1), await connections.ReadAfterReleaseAsync(expectedInUse: 0, CancellationToken.None));
     }
 
     private static JsonElement Parse(string json)
