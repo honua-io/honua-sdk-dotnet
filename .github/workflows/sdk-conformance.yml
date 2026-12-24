@@ -98,6 +98,24 @@ jobs:
           scripts/run-tests.sh tests/Honua.Sdk.SharedScenarios.Tests/Honua.Sdk.SharedScenarios.Tests.csproj \
             --configuration Release --no-build --filter "Category=Live" --logger "console;verbosity=normal"
 
+      # The committed descriptions belong to the pinned server, not to a candidate.
+      - name: Compare the committed process descriptions with the server
+        if: ${{ inputs.server-image == '' }}
+        env:
+          HONUA_BASE_URL: ${{ steps.environment.outputs.server-url }}
+          HONUA_API_KEY: ${{ steps.environment.outputs.api-key }}
+        run: python3 scripts/ci/server_processes.py
+
+      - name: Run the buffer and clip example
+        env:
+          HONUA_BASE_URL: ${{ steps.environment.outputs.server-url }}
+          HONUA_API_KEY: ${{ steps.environment.outputs.api-key }}
+          EXAMPLE: ${{ github.workspace }}/examples/GeoprocessingBufferClipConsole
+        run: |
+          output="$(mktemp -d)"
+          (cd "${output}" && dotnet run --project "${EXAMPLE}" --configuration Release)
+          python3 scripts/ci/check_buffer_clip_example.py "${output}"
+
   scenarios:
     name: Shared SDK Scenarios
     runs-on: ubuntu-latest
