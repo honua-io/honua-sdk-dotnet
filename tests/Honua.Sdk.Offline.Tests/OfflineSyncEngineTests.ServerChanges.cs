@@ -213,16 +213,37 @@ public sealed partial class OfflineSyncEngineTests
     [InlineData(1002, OfflineConflictStrategy.ClientWins)]
     public async Task PushAsync_ServerAnswersThatTheFeatureIsGone_KeepsTheEditForReview(int code, OfflineConflictStrategy strategy)
     {
-        var journal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Update)]);
+        var journal = new ClaimingChangeJournal([CreateEditOfBase(OfflineEditOperationKind.Update, """{"status":"closed"}""")]);
+
+        await PushToServerWithoutTheFeatureAsync(journal, code, strategy);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Conflict, journal.StatusOf("op-1"));
+    }
+
+    [Theory]
+    [InlineData(404, OfflineConflictStrategy.ManualReview)]
+    [InlineData(1002, OfflineConflictStrategy.ServerWins)]
+    [InlineData(1002, OfflineConflictStrategy.ClientWins)]
+    public async Task PushAsync_ServerNeverHadTheFeatureAsFarAsKnown_KeepsTheEditAsFailed(int code, OfflineConflictStrategy strategy)
+    {
+        var journal = new ClaimingChangeJournal([CreateOperation(OfflineEditOperationKind.Update)]);
+
+        await PushToServerWithoutTheFeatureAsync(journal, code, strategy);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-1"));
+    }
+
+    // The feature is deleted after the engine has compared it and before the edit arrives.
+    private static Task<OfflinePushResult> PushToServerWithoutTheFeatureAsync(
+        ClaimingChangeJournal journal, int code, OfflineConflictStrategy strategy)
+    {
         var edits = new AnsweringClient(_ => new FeatureEditResponse
         {
             UpdateResults = [new() { Error = new FeatureEditError { Code = code, Message = "Feature not found" } }],
         });
-
-        await CreateEngine(new FakeQueryClient(), edits, new FakeOfflineStore(), journal, options: new() { ConflictStrategy = strategy })
-            .PushAsync(PackageId);
-
-        Assert.Contains("Feature not found", Assert.Single(journal.Conflicts).Reason, StringComparison.Ordinal);
+        var query = new FakeQueryClient();
+        query.Pages.Enqueue(new FeatureQueryResult { Features = [Row(BaseRow)] });
+        return CreateEngine(query, edits, new FakeOfflineStore(), journal, options: new() { ConflictStrategy = strategy }).PushAsync(PackageId);
     }
 
     [Fact]

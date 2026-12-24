@@ -362,7 +362,7 @@ public sealed partial class OfflineSyncEngine
 
         if (response.UpdateResults.Any(result => IsNotFound(result.Error)))
         {
-            return UploadEvaluation.RequiresReview($"The server no longer has this feature: {reason}", error) with { WasRefused = true, FeatureIsGone = true };
+            return MissingFeature(upload.Operation, reason, error);
         }
 
         if (IsRetryable(error))
@@ -372,6 +372,15 @@ public sealed partial class OfflineSyncEngine
         }
 
         return UploadEvaluation.Fatal(reason, error) with { WasRefused = !mayBeStored, MayBeApplied = mayBeStored };
+    }
+
+    // Without a known version nothing shows that the server ever had the feature, so the answer is a plain refusal.
+    private static UploadEvaluation MissingFeature(OfflineChangeJournalEntry edit, string reason, FeatureEditError? error)
+    {
+        var evaluation = GetKnownVersions(edit).Count > 0
+            ? UploadEvaluation.RequiresReview($"The server no longer has this feature: {reason}", error)
+            : UploadEvaluation.Fatal(reason, error);
+        return evaluation with { WasRefused = true, FeatureIsGone = true };
     }
 
     // A server can report an unknown commit without a specific code, and a new key would then store the feature twice.

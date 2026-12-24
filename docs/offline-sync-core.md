@@ -271,7 +271,7 @@ never by message text:
 | Sign-in or permission missing (401, 498, 499, 403, or 407 from a proxy) | Held for retry without using up an attempt | 401, 498 and 499 are reported as retryable, 403 and 407 as not retryable |
 | The server answers the edit without accepting or refusing it, such as a locked feature or an incomplete receipt | Held for retry, up to `MaxAttempts` | Reported as retryable |
 | Conflict (409, 412, feature edit code 1004, or a change found on the server) | Follows `ConflictStrategy` | Reported as not retryable |
-| The server no longer has the feature of an update (404 or feature edit code 1002) | Goes to manual review under every `ConflictStrategy` | |
+| The server does not have the feature of an update (404 or feature edit code 1002) | Goes to manual review under every `ConflictStrategy` when the edit has a base. Without one it is marked failed, and kept with its content | |
 | Any other rejection, such as 400, or 404 for the whole request | Marked failed, and kept with its content | Reported as not retryable |
 
 An outage can last any time: the edits stay pending, each sync reports the outage in
