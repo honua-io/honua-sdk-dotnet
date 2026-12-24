@@ -362,17 +362,24 @@ public sealed partial class OfflineSyncEngine
         {
             return request.ForceWrite ? UploadEvaluation.Conflict(ex.Message, null) : UploadEvaluation.Fatal(ex.Message);
         }
-        catch (Exception ex) when (IsUnkeyedAdd(upload))
-        {
-            return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
-        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
-            return UploadEvaluation.Unexpected(ex);
+            return EvaluateUnexpectedFailure(upload, ex);
         }
 
         return EvaluateEditReceipt(upload, response);
+    }
+
+    private UploadEvaluation EvaluateUnexpectedFailure(EditUpload upload, Exception failure)
+    {
+        if (IsUnkeyedAdd(upload))
+        {
+            return IncompleteReceipt(upload, new FeatureEditError { Message = failure.Message, CommitUnknown = true });
+        }
+
+        var operation = upload.Operation;
+        LogPushOperationRetryableException(_logger, failure, operation.PackageId, operation.SourceId, operation.OperationId);
+        return UploadEvaluation.Unexpected(failure);
     }
 
     private static Task<FeatureEditResponse> ApplyProviderEditsAsync(EditUpload upload, CancellationToken cancellationToken)

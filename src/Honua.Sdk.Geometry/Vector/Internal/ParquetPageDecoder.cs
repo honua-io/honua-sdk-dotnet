@@ -226,7 +226,9 @@ internal static class ParquetPageDecoder
             : ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadInt64LittleEndian(s)),
         ParquetThriftFooterParser.TypeFloat => ReadFixedWidth(data, count, 4, static s => (double)BinaryPrimitives.ReadSingleLittleEndian(s)),
         ParquetThriftFooterParser.TypeDouble => ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadDoubleLittleEndian(s)),
-        ParquetThriftFooterParser.TypeByteArray => ReadPlainByteArrays(data, count, ctx.IsText),
+        ParquetThriftFooterParser.TypeByteArray when ctx.IsText =>
+            Array.ConvertAll(ReadPlainByteArrays(data, count), static value => (object?)Encoding.UTF8.GetString((byte[])value!)),
+        ParquetThriftFooterParser.TypeByteArray => ReadPlainByteArrays(data, count),
         _ => throw UnsupportedPhysicalType(ctx),
     };
 
@@ -244,7 +246,7 @@ internal static class ParquetPageDecoder
             ParquetThriftFooterParser.TypeFixedLengthByteArray =>
                 ReadFixedWidth(data, count, ctx.FixedLength, s => ParquetDecimal.FromBigEndian(s, scale)),
             ParquetThriftFooterParser.TypeByteArray =>
-                Array.ConvertAll(ReadPlainByteArrays(data, count, ctx.IsText), value => (object?)ParquetDecimal.FromBigEndian((byte[])value!, scale)),
+                Array.ConvertAll(ReadPlainByteArrays(data, count), value => (object?)ParquetDecimal.FromBigEndian((byte[])value!, scale)),
             _ => throw UnsupportedPhysicalType(ctx),
         };
 
@@ -300,7 +302,7 @@ internal static class ParquetPageDecoder
         return result;
     }
 
-    internal static object?[] ReadPlainByteArrays(ReadOnlySpan<byte> data, int count, bool isText)
+    internal static object?[] ReadPlainByteArrays(ReadOnlySpan<byte> data, int count)
     {
         RequireBytes(data, (long)count * sizeof(int));
         var result = new object?[count];
@@ -313,7 +315,7 @@ internal static class ParquetPageDecoder
             RequireBytes(data[offset..], len);
             var slice = data.Slice(offset, len);
             offset += len;
-            result[i] = isText ? Encoding.UTF8.GetString(slice) : slice.ToArray();
+            result[i] = slice.ToArray();
         }
 
         return result;

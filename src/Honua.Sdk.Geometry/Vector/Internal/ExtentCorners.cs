@@ -11,11 +11,16 @@ internal static class ExtentCorners
     // An extent whose west edge is east of its east edge has no known bounds in a CRS that does not repeat.
     public static Envelope? ToEnvelope(Coordinate southWest, Coordinate northEast, HonuaSpatialReference? crs)
     {
-        if (!(southWest.X > northEast.X))
+        if (southWest.X > northEast.X)
         {
-            return new Envelope(southWest, northEast);
+            return ToWrappedEnvelope(southWest, northEast, crs);
         }
 
+        return new Envelope(southWest, northEast);
+    }
+
+    private static Envelope? ToWrappedEnvelope(Coordinate southWest, Coordinate northEast, HonuaSpatialReference? crs)
+    {
         return (crs is null ? WorldEdge.Degrees : WorldEdge.Of(crs)) is { } worldEdge
             && southWest.X <= worldEdge && northEast.X >= -worldEdge
             ? new Envelope(southWest.X, northEast.X + (2 * worldEdge), southWest.Y, northEast.Y)

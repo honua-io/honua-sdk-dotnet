@@ -120,9 +120,9 @@ public sealed class ParquetPageGuardTests
     {
         Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainBooleans([0xFF], 9));
         Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadFixedWidth([1, 2, 3, 4, 5], 2, 4, static bytes => bytes[0]));
-        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([2, 0, 0, 0, 65], 1, isText: true));
-        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([1, 0, 0, 0, 65, 1, 0, 0], 2, isText: true));
-        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([255, 255, 255, 255], 1, isText: true));
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([2, 0, 0, 0, 65], 1));
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([1, 0, 0, 0, 65, 1, 0, 0], 2));
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadPlainByteArrays([255, 255, 255, 255], 1));
     }
 
     [Fact]
