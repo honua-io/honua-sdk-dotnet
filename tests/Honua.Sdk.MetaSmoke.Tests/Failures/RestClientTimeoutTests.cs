@@ -21,7 +21,7 @@ public sealed class RestClientTimeoutTests
     };
 
     private static readonly ServerReply SilentBody = (_, _) =>
-        Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new PacedContent([], Timeout.InfiniteTimeSpan) });
+        Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new PacedContent([], token => Task.Delay(Timeout.InfiniteTimeSpan, token)) });
 
     public static TheoryData<string> Clients => [.. RestClientCalls.Reads.Keys];
 

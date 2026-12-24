@@ -4,7 +4,10 @@
 namespace Honua.Sdk.Abstractions.Http;
 
 internal readonly record struct RequestTimeouts(
-    TimeSpan Silence, TimeSpan? Total = null, string SilenceSetting = "client option " + nameof(IHonuaClientOptions.Timeout))
+    TimeSpan Silence,
+    TimeSpan? Total = null,
+    string SilenceSetting = "client option " + nameof(IHonuaClientOptions.Timeout),
+    TimeProvider? Clock = null)
 {
     public static RequestTimeouts Of(IHonuaClientOptions options) => new(options.Timeout, options.TotalTimeout);
 }

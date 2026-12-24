@@ -41,6 +41,7 @@
     <InternalsVisibleTo Include="Honua.Sdk.Spec" />
     <InternalsVisibleTo Include="Honua.Sdk.Scenes.Tests" />
     <InternalsVisibleTo Include="Honua.Sdk.Abstractions.Tests" />
+    <InternalsVisibleTo Include="Honua.Sdk.MetaSmoke.Tests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -11,6 +11,8 @@ namespace Honua.Sdk.OgcFeatures.Streaming;
 
 internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDisposable
 {
+    internal static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(2);
+
     private readonly WebSocket _socket;
     private readonly HonuaFeatureStreamClientOptions _options;
     private readonly FeatureStreamSubscriptionRouter _router = new();
@@ -392,7 +394,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
     {
         try
         {
-            using var closeCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            using var closeCts = new CancellationTokenSource(CloseTimeout, _options.Clock);
             await _sendLock.WaitAsync(closeCts.Token).ConfigureAwait(false);
             try
             {

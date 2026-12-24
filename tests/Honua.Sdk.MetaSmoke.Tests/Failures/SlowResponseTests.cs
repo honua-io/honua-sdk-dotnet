@@ -21,25 +21,24 @@ public sealed class SlowResponseTests
     private static readonly TimeSpan PieceInterval = TimeSpan.FromMilliseconds(200);
     private static readonly SpecDocumentRequest Document = new() { GrammarVersion = "1", ProcessFamilyVersion = "1" };
 
+    private readonly ManualClock _clock = new();
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task StreamAndDownloadLongerThanTheTimeout_CompleteWhileDataArrives(bool enableRetry)
     {
-        using var host = new RestClientHost(ReplySlowly, new() { Timeout = OneSecond, EnableRetry = enableRetry });
+        using var host = new RestClientHost(ReplySlowly, new() { Clock = _clock, Timeout = OneSecond, EnableRetry = enableRetry });
         var client = host.Client<HonuaSpecClient>();
 
-        var events = ReadEventsAsync(client);
-        var artifact = client.GetArtifactAsync("hash");
-
-        Assert.Equal(Pieces, (await events).Count);
-        Assert.Equal(Pieces, (await artifact).Content.Length);
+        Assert.Equal(Pieces, (await ReadEventsAsync(client)).Count);
+        Assert.Equal(Pieces, (await client.GetArtifactAsync("hash")).Content.Length);
     }
 
     [Fact]
     public async Task TotalTimeout_EndsAStreamAndADownloadThatStillSendData()
     {
-        using var host = new RestClientHost(ReplySlowly, new() { Timeout = OneSecond, TotalTimeout = TimeSpan.FromMilliseconds(500) });
+        using var host = new RestClientHost(ReplySlowly, new() { Clock = _clock, Timeout = OneSecond, TotalTimeout = TimeSpan.FromMilliseconds(500) });
         var client = host.Client<HonuaSpecClient>();
 
         AssertTotalTimeout(await Assert.ThrowsAnyAsync<HonuaHttpException>(() => ReadEventsAsync(client)));
@@ -76,17 +75,23 @@ public sealed class SlowResponseTests
         return events;
     }
 
-    private static Task<HttpResponseMessage> ReplySlowly(HttpRequestMessage request, CancellationToken cancellationToken) =>
+    private Task<HttpResponseMessage> ReplySlowly(HttpRequestMessage request, CancellationToken cancellationToken) =>
         Task.FromResult(request.Method == HttpMethod.Post
             ? Reply("text/event-stream", [.. Enumerable.Repeat(Event(ProgressEvent), Pieces - 1), Event(FinalEvent)])
             : Reply("application/octet-stream", [.. Enumerable.Repeat(new byte[] { 1 }, Pieces)]));
 
     private static byte[] Event(string data) => Encoding.UTF8.GetBytes(data + "\n\n");
 
-    private static HttpResponseMessage Reply(string mediaType, byte[][] pieces)
+    private HttpResponseMessage Reply(string mediaType, byte[][] pieces)
     {
-        var content = new PacedContent(pieces, PieceInterval);
+        var content = new PacedContent(pieces, LetAPieceArriveAsync);
         content.Headers.ContentType = new(mediaType);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
+    private Task LetAPieceArriveAsync(CancellationToken cancellationToken)
+    {
+        _clock.Advance(PieceInterval);
+        return Task.CompletedTask;
     }
 }
