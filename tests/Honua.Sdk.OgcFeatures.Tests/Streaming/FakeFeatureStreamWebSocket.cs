@@ -17,6 +17,8 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
     private WebSocketCloseStatus? _closeStatus;
     private string? _closeStatusDescription;
     private int _sendsInFlight;
+    private int _framesQueued;
+    private int _framesRequested;
 
     public FakeFeatureStreamWebSocket(Func<string, FakeFeatureStreamWebSocket, Task>? onClientMessage = null)
     {
@@ -25,7 +27,8 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
 
     public IReadOnlyList<string> SentMessages => _sentMessages.ToArray();
 
-    public int PendingFrames => _incoming.Reader.Count;
+    // The client asks for a frame only after it handled the one before.
+    public bool EveryFrameWasHandled => Volatile.Read(ref _framesRequested) > Volatile.Read(ref _framesQueued);
 
     public override WebSocketCloseStatus? CloseStatus => _closeStatus;
 
@@ -38,7 +41,7 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
     public void EnqueueText(string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);
-        _incoming.Writer.TryWrite(new IncomingChunk(bytes, WebSocketMessageType.Text, EndOfMessage: true, null, null, null));
+        Enqueue(new IncomingChunk(bytes, WebSocketMessageType.Text, EndOfMessage: true, null, null, null));
     }
 
     public void EnqueueFragmentedText(params string[] chunks)
@@ -46,7 +49,7 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
         for (var i = 0; i < chunks.Length; i++)
         {
             var bytes = Encoding.UTF8.GetBytes(chunks[i]);
-            _incoming.Writer.TryWrite(new IncomingChunk(
+            Enqueue(new IncomingChunk(
                 bytes,
                 WebSocketMessageType.Text,
                 EndOfMessage: i == chunks.Length - 1,
@@ -58,17 +61,23 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
 
     public void EnqueueBinary(byte[] payload)
     {
-        _incoming.Writer.TryWrite(new IncomingChunk(payload, WebSocketMessageType.Binary, EndOfMessage: true, null, null, null));
+        Enqueue(new IncomingChunk(payload, WebSocketMessageType.Binary, EndOfMessage: true, null, null, null));
     }
 
     public void EnqueueClose(WebSocketCloseStatus status, string description)
     {
-        _incoming.Writer.TryWrite(new IncomingChunk([], WebSocketMessageType.Close, EndOfMessage: true, status, description, null));
+        Enqueue(new IncomingChunk([], WebSocketMessageType.Close, EndOfMessage: true, status, description, null));
     }
 
     public void EnqueueError(Exception exception)
     {
-        _incoming.Writer.TryWrite(new IncomingChunk([], WebSocketMessageType.Text, EndOfMessage: true, null, null, exception));
+        Enqueue(new IncomingChunk([], WebSocketMessageType.Text, EndOfMessage: true, null, null, exception));
+    }
+
+    private void Enqueue(IncomingChunk chunk)
+    {
+        Interlocked.Increment(ref _framesQueued);
+        _incoming.Writer.TryWrite(chunk);
     }
 
     public override void Abort()
@@ -111,6 +120,7 @@ internal sealed class FakeFeatureStreamWebSocket : WebSocket
 
     public override async Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _framesRequested);
         var chunk = await _incoming.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         if (chunk.Error is not null)
         {

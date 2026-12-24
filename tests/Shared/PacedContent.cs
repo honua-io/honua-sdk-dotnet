@@ -5,10 +5,10 @@ using System.Net;
 
 namespace Honua.Sdk.Testing;
 
-/// <summary>A body that sends one piece per interval and then ends, or never sends anything when it has no pieces.</summary>
-internal sealed class PacedContent(IReadOnlyList<byte[]> pieces, TimeSpan interval) : HttpContent
+/// <summary>A body that waits before each piece and then ends, or never sends anything when it has no pieces.</summary>
+internal sealed class PacedContent(IReadOnlyList<byte[]> pieces, Func<CancellationToken, Task> waitForPiece) : HttpContent
 {
-    protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(new PacedStream(pieces, interval));
+    protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(new PacedStream(pieces, waitForPiece));
 
     protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
         SerializeToStreamAsync(stream, context, CancellationToken.None);
@@ -16,7 +16,7 @@ internal sealed class PacedContent(IReadOnlyList<byte[]> pieces, TimeSpan interv
     protected override async Task SerializeToStreamAsync(
         Stream stream, TransportContext? context, CancellationToken cancellationToken)
     {
-        await using var body = new PacedStream(pieces, interval);
+        await using var body = new PacedStream(pieces, waitForPiece);
         await body.CopyToAsync(stream, cancellationToken);
     }
 
@@ -26,7 +26,7 @@ internal sealed class PacedContent(IReadOnlyList<byte[]> pieces, TimeSpan interv
         return false;
     }
 
-    private sealed class PacedStream(IReadOnlyList<byte[]> pieces, TimeSpan interval) : Stream
+    private sealed class PacedStream(IReadOnlyList<byte[]> pieces, Func<CancellationToken, Task> waitForPiece) : Stream
     {
         private int _next;
 
@@ -51,7 +51,8 @@ internal sealed class PacedContent(IReadOnlyList<byte[]> pieces, TimeSpan interv
                 return 0;
             }
 
-            await Task.Delay(interval, cancellationToken);
+            await waitForPiece(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             var piece = pieces[_next++];
             piece.CopyTo(buffer);
             return piece.Length;

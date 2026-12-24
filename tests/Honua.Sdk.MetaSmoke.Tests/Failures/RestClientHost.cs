@@ -3,6 +3,7 @@
 
 using System.Reflection;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +18,8 @@ internal sealed record RestClientSettings
     public TimeSpan? Timeout { get; init; }
 
     public TimeSpan? TotalTimeout { get; init; }
+
+    public TimeProvider? Clock { get; init; }
 
     public bool EnableRetry { get; init; }
 
@@ -44,6 +47,11 @@ internal sealed class RestClientHost : IDisposable
             typeof(RestClientHost).GetMethod(nameof(Register), BindingFlags.Instance | BindingFlags.NonPublic)!
                 .MakeGenericMethod(optionsType)
                 .Invoke(this, [registration, (Action<IHonuaClientOptions>)Configure]);
+        }
+
+        if (_settings.Clock is { } clock)
+        {
+            _services.AddSingleton(new RequestClock(clock));
         }
 
         _provider = _services.BuildServiceProvider();
