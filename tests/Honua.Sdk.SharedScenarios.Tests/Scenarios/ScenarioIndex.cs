@@ -4,7 +4,7 @@ namespace Honua.Sdk.SharedScenarios.Tests.Scenarios;
 
 internal delegate Task RunScenario(ScenarioRun run, CancellationToken cancellationToken);
 
-/// <summary>The code for each scenario of the suite that applies to this SDK in a pull request.</summary>
+/// <summary>The code for each scenario of the suite that this runner can run.</summary>
 internal static class ScenarioIndex
 {
     private static readonly Dictionary<string, RunScenario> Scenarios = new()
@@ -24,6 +24,7 @@ internal static class ScenarioIndex
         ["R13"] = CredentialScenarios.KeepCredentialsAsync,
         ["R14"] = ReadScenarios.ReadUnderPathPrefixAsync,
         ["R15"] = ValueScenarios.HonourCombinedQueryAsync,
+        ["R16"] = LoadScenarios.ShareOneClientAsync,
         ["R17"] = AgentScenarios.KeepColumnsAsync,
         ["W01"] = EditScenarios.ReportEveryEditAsync,
         ["W02"] = EditScenarios.SurviveLostReplyAsync,
