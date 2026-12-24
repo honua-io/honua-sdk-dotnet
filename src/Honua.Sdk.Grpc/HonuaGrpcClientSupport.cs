@@ -60,14 +60,8 @@ internal static class HonuaGrpcClientSupport
         HonuaGrpcClientOptions options,
         string providerName,
         string methodName,
-        Metadata? metadataOverride,
         CancellationToken cancellationToken)
     {
-        if (metadataOverride is not null)
-        {
-            return metadataOverride;
-        }
-
         try
         {
             var context = HonuaAuthenticationSupport.CreateGrpcRequest(options, providerName, methodName);

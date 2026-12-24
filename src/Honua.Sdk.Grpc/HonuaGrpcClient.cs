@@ -172,13 +172,10 @@ public sealed partial class HonuaGrpcClient :
         }
     }
 
-    private async Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)
-        => await HonuaGrpcClientSupport.BuildMetadataAsync(
-            _options,
-            "grpc",
-            methodName,
-            _metadataOverride,
-            cancellationToken).ConfigureAwait(false);
+    private Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)
+        => _metadataOverride is { } metadata
+            ? Task.FromResult(metadata)
+            : HonuaGrpcClientSupport.BuildMetadataAsync(_options, "grpc", methodName, cancellationToken);
 
     private HonuaGrpcCall Call(string methodName) => new(methodName, _options, _channelTarget);
 
