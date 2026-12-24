@@ -57,15 +57,27 @@ public sealed class CatalogCoverageTests
     }
 
     [Fact]
-    public async Task MissingLayersOnAnUnreadableConnection_AreReported()
+    public async Task ImageService_AsksNoConnectionForLayers()
     {
-        const string broken = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+        var client = Client(uri => uri.AbsolutePath == "/api/v1/admin/services/"
+            ? TestHelpers.CreateJsonResponse(Page(new { serviceName = "photos", layerCount = 1, enabledProtocols = new[] { "ImageServer" }, connectionId = ConnectionId }))
+            : throw new InvalidOperationException($"{uri} was requested."));
+
+        Assert.Empty(await client.ListLayersAsync());
+    }
+
+    [Theory]
+    [InlineData("cccccccc-cccc-cccc-cccc-cccccccccccc", ConnectionId)]
+    [InlineData(ConnectionId, "cccccccc-cccc-cccc-cccc-cccccccccccc")]
+    public async Task MissingLayersOnAnUnreadableConnection_AreReported(string broken, string readable)
+    {
         var client = Client(uri => uri.AbsolutePath switch
         {
             "/api/v1/admin/services/" => TestHelpers.CreateJsonResponse(Page(
                 new { serviceName = "maps", layerCount = 2, enabledProtocols = new[] { "MapServer" }, connectionId = ConnectionId })),
-            "/api/v1/admin/connections/" => TestHelpers.CreateJsonResponse(new[] { Connection(ConnectionId), Connection(broken) }),
-            $"/api/v1/admin/connections/{broken}/layers/" => TestHelpers.CreateErrorResponse(HttpStatusCode.ServiceUnavailable, "offline"),
+            "/api/v1/admin/connections/" => TestHelpers.CreateJsonResponse(new[] { Connection(readable), Connection(broken) }),
+            var path when path == $"/api/v1/admin/connections/{broken}/layers/" => TestHelpers.CreateErrorResponse(HttpStatusCode.ServiceUnavailable, "offline"),
+            var path when path == $"/api/v1/admin/connections/{readable}/layers/" => Reply(new Uri(uri, $"/api/v1/admin/connections/{ConnectionId}/layers/")),
             _ => Reply(uri),
         });
 

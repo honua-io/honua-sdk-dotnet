@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Runtime.CompilerServices;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
@@ -36,58 +37,55 @@ public sealed partial class HonuaCatalogClient
     // The admin list is the only one that names the layers of a service without a FeatureServer.
     private async Task<IReadOnlyList<CatalogLayer>> ListPublishedLayersAsync(CatalogService service, CancellationToken cancellationToken)
     {
-        if (service.LayerCount == 0)
-        {
-            return [];
-        }
-
         var layers = new List<PublishedLayerSummary>();
-        if (service.ConnectionId is { Length: > 0 } namedConnection)
-        {
-            layers.AddRange(await _published.ListLayersAsync(namedConnection, service.Name, cancellationToken).ConfigureAwait(false));
-        }
-
-        if (layers.Count < service.LayerCount)
-        {
-            await AddLayersOfOtherConnectionsAsync(service, layers, cancellationToken).ConfigureAwait(false);
-        }
-
-        return [.. layers.Where(layer => layer.Enabled).Select(layer => BuildCatalogLayer(service, layer))];
-    }
-
-    // The service names one connection, although its layers can be published on several.
-    private async Task AddLayersOfOtherConnectionsAsync(
-        CatalogService service, List<PublishedLayerSummary> layers, CancellationToken cancellationToken)
-    {
-        var connections = await _published.ListConnectionsAsync(cancellationToken).ConfigureAwait(false);
         HonuaAdminOperationException? unread = null;
-        foreach (var id in connections.Where(connection => connection.IsActive).Select(connection => connection.ConnectionId.ToString("D")))
+        await foreach (var connectionId in ConnectionsOfAsync(service, cancellationToken).ConfigureAwait(false))
         {
-            if (layers.Count >= service.LayerCount)
-            {
-                return;
-            }
-
-            if (string.Equals(id, service.ConnectionId, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
             try
             {
-                layers.AddRange(await _published.ListLayersAsync(id, service.Name, cancellationToken).ConfigureAwait(false));
+                layers.AddRange(await _published.ListLayersAsync(connectionId, service.Name, cancellationToken).ConfigureAwait(false));
             }
             catch (HonuaHttpException exception)
             {
                 unread ??= new HonuaAdminOperationException(
-                    $"Layers of service '{service.Name}' are missing, and connection '{id}' cannot be read: {exception.Message}",
+                    $"Layers of service '{service.Name}' are missing, and connection '{connectionId}' cannot be read: {exception.Message}",
                     HonuaHttpFailure.FromException(exception));
+            }
+
+            if (layers.Count >= service.LayerCount)
+            {
+                unread = null;
+                break;
             }
         }
 
-        if (unread is not null && layers.Count < service.LayerCount)
+        return unread is null
+            ? [.. layers.Where(layer => layer.Enabled).Select(layer => BuildCatalogLayer(service, layer))]
+            : throw unread;
+    }
+
+    // The service names one connection, although its layers can be published on several.
+    private async IAsyncEnumerable<string> ConnectionsOfAsync(
+        CatalogService service, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        // The images of an ImageServer are counted as layers, but no connection lists them.
+        if (service.LayerCount == 0 || service.ServiceTypes.All(type => string.Equals(type, "ImageServer", StringComparison.OrdinalIgnoreCase)))
         {
-            throw unread;
+            yield break;
+        }
+
+        if (service.ConnectionId is { Length: > 0 } named)
+        {
+            yield return named;
+        }
+
+        var connections = await _published.ListConnectionsAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var id in connections.Where(connection => connection.IsActive).Select(connection => connection.ConnectionId.ToString("D")))
+        {
+            if (!string.Equals(id, service.ConnectionId, StringComparison.OrdinalIgnoreCase))
+            {
+                yield return id;
+            }
         }
     }
 
