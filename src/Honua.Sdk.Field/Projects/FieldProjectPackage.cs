@@ -476,7 +476,7 @@ public static class FieldProjectPackageValidator
             ("$.mediaPolicy.requirements", package.MediaPolicy.Requirements),
             ("$.lifecyclePolicy.allowedTransitions", package.LifecyclePolicy.AllowedTransitions),
             ("$.taskPackets", package.TaskPackets),
-            .. package.TaskPackets.Select((packet, index) => ($"$.taskPackets[{index}].assignments", (IEnumerable<object?>)(packet?.Assignments ?? []))),
+            .. package.TaskPackets.Select((packet, index) => ($"$.taskPackets[{index}].assignments", packet?.Assignments ?? [])),
         ];
         var missing = lists
             .SelectMany(list => list.Items.Select((item, index) => (Path: $"{list.Path}[{index}]", Item: item)))

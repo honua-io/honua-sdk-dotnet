@@ -85,12 +85,13 @@ public sealed partial class HonuaCatalogClient
         }
 
         var connections = await _published.ListConnectionsAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var id in connections.Where(connection => connection.IsActive).Select(connection => connection.ConnectionId.ToString("D")))
+        var others = connections
+            .Where(connection => connection.IsActive)
+            .Select(connection => connection.ConnectionId.ToString("D"))
+            .Where(id => !string.Equals(id, service.ConnectionId, StringComparison.OrdinalIgnoreCase));
+        foreach (var id in others)
         {
-            if (!string.Equals(id, service.ConnectionId, StringComparison.OrdinalIgnoreCase))
-            {
-                yield return id;
-            }
+            yield return id;
         }
     }
 

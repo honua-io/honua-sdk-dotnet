@@ -92,6 +92,12 @@ public sealed class MediaAndNameCollisionTests
     private static Dictionary<string, string> ReadEntries(ReadOnlyMemory<byte> archive)
     {
         using var zip = new ZipArchive(new MemoryStream(archive.ToArray()), ZipArchiveMode.Read);
-        return zip.Entries.ToDictionary(entry => entry.FullName, entry => new StreamReader(entry.Open()).ReadToEnd());
+        return zip.Entries.ToDictionary(entry => entry.FullName, ReadText);
+    }
+
+    private static string ReadText(ZipArchiveEntry entry)
+    {
+        using var reader = new StreamReader(entry.Open());
+        return reader.ReadToEnd();
     }
 }

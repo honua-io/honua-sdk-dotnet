@@ -128,7 +128,7 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
     {
         using var timeout = _fixture.CreateTimeoutScope();
 
-        var events = await ((IHonuaAdminOpsClient)_fixture.AdminClient).StreamOperateEventsAsync(cancellationToken: timeout.Token).ToListAsync(timeout.Token).ConfigureAwait(false);
+        var events = await _fixture.AdminClient.StreamOperateEventsAsync(cancellationToken: timeout.Token).ToListAsync(timeout.Token).ConfigureAwait(false);
 
         Assert.Equal(events.Count, events.Select(item => item.EventId).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(events.OrderByDescending(item => item.OccurredAt).Select(item => item.OccurredAt), events.Select(item => item.OccurredAt));

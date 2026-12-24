@@ -48,11 +48,13 @@ public sealed class MissingDataReplyTests
     {
         var missing = await Assert.ThrowsAsync<HonuaAdminOperationException>(() => ClientWithoutData().ListFoldersAsync());
         var unreadable = await Assert.ThrowsAnyAsync<HonuaHttpException>(() => TestHelpers.CreateClient(
-            _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{") })).ListFoldersAsync());
+            _ => Task.FromResult(Reply("{"))).ListFoldersAsync());
 
         Assert.Equal((false, false), (missing.FailureReceipt.WriteMayHaveCommitted, unreadable.FailureReceipt.WriteMayHaveCommitted));
     }
 
     private static HonuaAdminClient ClientWithoutData() => TestHelpers.CreateClient(
-        _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"success":true}""") }));
+        _ => Task.FromResult(Reply("""{"success":true}""")));
+
+    private static HttpResponseMessage Reply(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json) };
 }
