@@ -66,6 +66,10 @@ internal sealed class SampleArguments(string serviceId, bool setOptionalValues, 
     private static readonly HashSet<string> LeftOut = new(StringComparer.OrdinalIgnoreCase)
     {
         "bbox", "bounds", "content", "filePath", "filterLanguage", "filterXml", "forceWrite", "globalId", "path", "rawMapJson", "sourceLayer", "spatialFilter", "timeFilter", "uploadId", "validateOnly",
+
+        // Image service statistics take one area, and the server's operation has no parameter for the others.
+        "RasterCoverageStatisticsRequest.AreaOfInterest", "RasterCoverageStatisticsRequest.Filter",
+        "RasterCoverageStatisticsRequest.Percentiles", "RasterCoverageStatisticsRequest.ResamplingMethod",
     };
 
     public object?[] For(MethodInfo method) =>
@@ -212,5 +216,5 @@ internal sealed class SampleArguments(string serviceId, bool setOptionalValues, 
     private bool ShouldSet(PropertyInfo property) =>
         property.GetIndexParameters().Length == 0
         && (property.IsDefined(typeof(RequiredMemberAttribute)) || property.PropertyType == typeof(FeatureSource) || property.DeclaringType == typeof(FeatureSource)
-            || (setOptionalValues && !LeftOut.Contains(property.Name)));
+            || (setOptionalValues && !LeftOut.Contains(property.Name) && !LeftOut.Contains($"{property.DeclaringType!.Name}.{property.Name}")));
 }
