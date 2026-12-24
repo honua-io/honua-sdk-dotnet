@@ -94,7 +94,7 @@ public sealed record HonuaHttpFailure
         var mayHaveCommitted = status is { } answer
             ? HttpWriteOutcome.MayHaveCommitted(request, (int)answer)
             : !NeverReachedServer(exception) && HttpWriteOutcome.IsWrite(request);
-        return mayHaveCommitted ? failure.WithUnknownWriteOutcome() : failure;
+        return mayHaveCommitted ? failure.WithUnknownWriteOutcome() : failure.AfterEarlierAttempts(request);
     }
 
     internal static HonuaHttpFailure FromSignIn(Exception exception, HttpRequestMessage? request = null) => new HonuaHttpFailure
@@ -111,6 +111,10 @@ public sealed record HonuaHttpFailure
 
     internal HonuaHttpFailure WithUnknownWriteOutcome() =>
         this with { Receipt = Receipt! with { WriteMayHaveCommitted = true } };
+
+    // The client sends an edit with an idempotency key again, and only the last failure is reported.
+    internal HonuaHttpFailure AfterEarlierAttempts(HttpRequestMessage? request) =>
+        HttpWriteOutcome.EarlierReplyWasLost(request) ? WithUnknownWriteOutcome() : this;
 
     internal HonuaHttpFailure ForRequest(HttpRequestMessage? request) =>
         HttpWriteOutcome.IsWrite(request) ? WithUnknownWriteOutcome() : this;

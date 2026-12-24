@@ -83,9 +83,28 @@ public sealed partial class OfflineSyncEngineTests
         var result = await engine.PushAsync("field-area-1");
 
         Assert.Equal(1, result.RetryableFailures);
-        Assert.Single(journal.RetryCheckpoints);
+        Assert.Equal(1, Assert.Single(journal.RetryCheckpoints).AttemptCount);
         Assert.Empty(journal.Failed);
         Assert.Empty(journal.Uploads);
+    }
+
+    [Fact]
+    public async Task PushAsync_WfsExceptionReportWithoutAnErrorStatus_CountsAsAnAnswer()
+    {
+        using var http = CreateWfsHttpClient(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""
+                <ows:ExceptionReport xmlns:ows="http://www.opengis.net/ows/1.1" version="2.0.0">
+                  <ows:Exception exceptionCode="InvalidParameterValue"><ows:ExceptionText>Unknown property</ows:ExceptionText></ows:Exception>
+                </ows:ExceptionReport>
+                """, Encoding.UTF8, "application/xml"),
+        });
+        var journal = new RecordingUploadJournal(WfsOperation(OfflineEditOperationKind.Update));
+        var engine = CreateEngine(new FakeQueryClient(), new HonuaWfsClient(http), new FakeOfflineStore(), journal);
+
+        await engine.PushAsync("field-area-1");
+
+        Assert.Equal(1, Assert.Single(journal.RetryCheckpoints).AttemptCount);
     }
 
     [Theory]

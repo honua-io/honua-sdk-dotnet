@@ -55,11 +55,34 @@ public sealed record OfflineChangeJournalEntry
     /// <summary>Time when the operation was queued.</summary>
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 
-    /// <summary>Number of prior upload attempts.</summary>
+    /// <summary>Number of times the server has answered this edit without accepting or refusing it; an outage does not count.</summary>
     public int AttemptCount { get; init; }
+
+    /// <summary>What the engine must remember about earlier sends of this edit.</summary>
+    public OfflineEditDelivery Delivery { get; init; } = new();
 
     /// <summary>Application metadata associated with the operation.</summary>
     public IReadOnlyDictionary<string, string> Metadata { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>What the engine must remember between two sends of an edit.</summary>
+public sealed record OfflineEditDelivery
+{
+    /// <summary>Number of results in which the server did not apply the edit; after each one the engine uses a new idempotency key.</summary>
+    public int RefusalCount { get; init; }
+
+    /// <summary>When the engine sent an add that the server may have stored without confirming it; null when there is no such send.</summary>
+    public DateTimeOffset? UnconfirmedSinceUtc { get; init; }
+}
+
+/// <summary>A local edit that is not sent any more, with the reason; the journal keeps it until the application retries or discards it.</summary>
+public sealed record OfflineFailedEdit
+{
+    /// <summary>The edit with its content, as it was queued.</summary>
+    public required OfflineChangeJournalEntry Edit { get; init; }
+
+    /// <summary>Why the edit is not sent any more.</summary>
+    public required string Reason { get; init; }
 }
 
 /// <summary>
@@ -76,7 +99,7 @@ public sealed record OfflineRetryCheckpoint
     /// <summary>Source identifier inside the package.</summary>
     public required string SourceId { get; init; }
 
-    /// <summary>Attempt count after the failed upload.</summary>
+    /// <summary>Attempt count to store with the edit; unchanged when the server did not answer the edit.</summary>
     public int AttemptCount { get; init; }
 
     /// <summary>Time before which the operation should not be retried.</summary>

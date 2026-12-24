@@ -9,6 +9,7 @@ using Honua.Sdk.Offline;
 using Honua.Sdk.Offline.Abstractions;
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Wfs;
+using OfflineConflictConsole;
 using Xunit;
 
 namespace Honua.Sdk.MetaSmoke.Tests;
@@ -30,7 +31,7 @@ public sealed class OfflineFullPullTests
         using var channel = GrpcChannel.ForAddress(http.BaseAddress, new GrpcChannelOptions { HttpHandler = handler });
         var store = new CountingFeatureStore();
         var engine = new OfflineSyncEngine(
-            [CreateClient(protocol, http, channel)], [], new OfflineSyncStores(store, new EmptyJournal(), store));
+            [CreateClient(protocol, http, channel)], [], new OfflineSyncStores(store, new InMemoryChangeJournal(), store));
 
         var result = await engine.PullAsync(CreateManifest(protocol));
 
@@ -97,34 +98,5 @@ public sealed class OfflineFullPullTests
 
         public Task SaveCheckpointAsync(OfflineSyncCheckpoint checkpoint, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
-    }
-
-    private sealed class EmptyJournal : IOfflineChangeJournal
-    {
-        public Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetPendingAsync(
-            string packageId, int maxCount, CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>([]);
-
-        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
-            string packageId, CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>([]);
-
-        public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
-        public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
     }
 }

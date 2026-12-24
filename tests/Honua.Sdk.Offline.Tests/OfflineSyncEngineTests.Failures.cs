@@ -13,7 +13,6 @@ public sealed partial class OfflineSyncEngineTests
 {
     [Theory]
     [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
     [InlineData(HttpStatusCode.MethodNotAllowed)]
     public async Task PushAsync_ServerRejectsFirstEdit_MarksItRejectedAndSendsTheNext(HttpStatusCode status)
@@ -96,6 +95,8 @@ public sealed partial class OfflineSyncEngineTests
     [
         new TaskCanceledException("The request timed out.", new TimeoutException()),
         HttpFailure(HttpStatusCode.Unauthorized),
+        HttpFailure(HttpStatusCode.Forbidden),
+        HttpFailure(HttpStatusCode.ProxyAuthenticationRequired),
         HttpFailure(HttpStatusCode.ServiceUnavailable),
         HttpFailure(HttpStatusCode.MovedPermanently),
         HttpFailure(HttpStatusCode.Locked),
@@ -118,10 +119,13 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
-    public async Task PushAsync_TransientFailures_StopAtTheAttemptLimit()
+    public async Task PushAsync_ServerAnswersThatTheFeatureIsLocked_StopsAtTheAttemptLimit()
     {
         var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
-        var client = new CountingTimeoutClient();
+        var client = new CountingClient(() => new FeatureEditResponse
+        {
+            UpdateResults = [new FeatureEditResult { Error = new FeatureEditError { Code = 1005, Message = "feature locked" } }],
+        });
         var engine = CreateEngine(
             new FakeQueryClient(), client, new FakeOfflineStore(), journal,
             options: new OfflineSyncEngineOptions { MaxAttempts = 3 });
@@ -134,6 +138,32 @@ public sealed partial class OfflineSyncEngineTests
 
         Assert.Equal(3, client.Attempts);
         Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+    }
+
+    public static TheoryData<FeatureEditError> ItemErrorsOfAnOutage() =>
+    [
+        new FeatureEditError { Code = 401 },
+        new FeatureEditError { Code = 403 },
+        new FeatureEditError { Code = 429 },
+        new FeatureEditError { Code = 498 },
+        new FeatureEditError { Code = 500 },
+        new FeatureEditError { Code = 503 },
+        new FeatureEditError { Code = 507 },
+        new FeatureEditError { NotSent = true },
+    ];
+
+    [Theory]
+    [MemberData(nameof(ItemErrorsOfAnOutage), DisableDiscoveryEnumeration = true)]
+    public async Task PushAsync_ItemErrorOfAnOutage_UsesUpNoAttempt(FeatureEditError error)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var server = new RecordingFeatureServer();
+        server.Reject("op-a", error);
+
+        await PushAsync(server, journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
+        Assert.Equal(0, Assert.Single(await journal.GetUnsentAsync(PackageId)).AttemptCount);
     }
 
     [Theory]
@@ -238,7 +268,7 @@ public sealed partial class OfflineSyncEngineTests
         public override HonuaFailureReceipt FailureReceipt { get; } = new() { ProtocolCode = $"{protocolCode}" };
     }
 
-    private sealed class CountingTimeoutClient : IHonuaFeatureEditClient
+    private sealed class CountingClient(Func<FeatureEditResponse> answer) : IHonuaFeatureEditClient
     {
         public int Attempts { get; private set; }
 
@@ -249,7 +279,7 @@ public sealed partial class OfflineSyncEngineTests
         public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
         {
             Attempts++;
-            throw new TaskCanceledException("The request timed out.");
+            return Task.FromResult(answer());
         }
     }
 

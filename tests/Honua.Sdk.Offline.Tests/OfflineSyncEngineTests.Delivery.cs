@@ -1,0 +1,217 @@
+// Copyright (c) Honua. All rights reserved.
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
+
+using System.Net;
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Offline.Abstractions;
+using Honua.Sdk.OgcFeatures;
+using Honua.Sdk.Testing;
+using Xunit;
+
+namespace Honua.Sdk.Offline.Tests;
+
+public sealed partial class OfflineSyncEngineTests
+{
+    private const int MoreEditsThanAnOutageStops = 60;
+
+    [Fact]
+    public async Task PushAsync_OneLayerIsOutOfReach_SendsTheEditsOfTheOtherLayers()
+    {
+        var closed = Enumerable.Range(1, MoreEditsThanAnOutageStops)
+            .Select(id => UpdateName($"closed-{id}", id, "local") with { SourceId = "closed" });
+        var journal = new ClaimingChangeJournal([.. closed, UpdateName("open", 900, "local")]);
+        var server = new RecordingFeatureServer();
+        foreach (var id in Enumerable.Range(1, MoreEditsThanAnOutageStops))
+        {
+            server.FailOnce($"closed-{id}", new HttpRequestException("Unavailable", null, HttpStatusCode.ServiceUnavailable));
+        }
+
+        var result = await PushAsync(server, journal, batchSize: 40);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf("open"));
+        Assert.Equal((50, MoreEditsThanAnOutageStops), (result.RetryableFailures, result.PendingChangeCount));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PushAsync_ManyFeaturesWithoutPermission_SendsTheEditsBehindThem(bool clientThrows)
+    {
+        var journal = new ClaimingChangeJournal(
+            Enumerable.Range(1, MoreEditsThanAnOutageStops + 1).Select(id => UpdateName($"op-{id}", id, "local")));
+        var server = new RecordingFeatureServer();
+        foreach (var id in Enumerable.Range(1, MoreEditsThanAnOutageStops))
+        {
+            if (clientThrows)
+            {
+                server.FailOnce($"op-{id}", new ProtocolCodeException(protocolCode: 0, httpStatus: 403));
+            }
+            else
+            {
+                server.Reject($"op-{id}", new FeatureEditError { Code = 403, Message = "Not your feature" });
+            }
+        }
+
+        await PushAsync(server, journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf($"op-{MoreEditsThanAnOutageStops + 1}"));
+    }
+
+    [Theory]
+    [InlineData(1006)]
+    [InlineData(1005)]
+    [InlineData(503)]
+    [InlineData(409)]
+    [InlineData(1004)]
+    [InlineData(1000)]
+    public async Task PushAsync_ServerRepeatsARefusalToItsKey_SendsTheEditAgainWithANewKey(int code)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var server = new RepeatingFeatureServer { NextAnswer = new FeatureEditError { Code = code, Message = "refused" } };
+        await PushAsync(server, journal);
+        server.NextAnswer = null;
+
+        await SendAgainAsync(journal);
+        await PushAsync(server, journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf("op-a"));
+        Assert.Equal(2, server.Keys.Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(1009, OfflineEditOperationKind.Update)]
+    [InlineData(1009, OfflineEditOperationKind.Add)]
+    [InlineData(1000, OfflineEditOperationKind.Add)]
+    [InlineData(500, OfflineEditOperationKind.Add)]
+    public async Task PushAsync_ServerDoesNotSayThatItLeftTheEditOut_KeepsItsKey(int code, OfflineEditOperationKind kind)
+    {
+        var journal = new ClaimingChangeJournal([CreateOperation(kind)]);
+        var server = new RepeatingFeatureServer { NextAnswer = new FeatureEditError { Code = code } };
+
+        await PushAsync(server, journal);
+        await SendAgainAsync(journal);
+        await PushAsync(server, journal);
+
+        Assert.Equal(2, server.Keys.Count);
+        Assert.Single(server.Keys.Distinct());
+    }
+
+    [Fact]
+    public async Task PushAsync_UnconfirmedAddIsOlderThanItsKey_GoesToReviewUntilTheApplicationSendsItAgain()
+    {
+        var journal = new ClaimingChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var server = new RepeatingFeatureServer { NextAnswer = new FeatureEditError { CommitUnknown = true, Unanswered = true } };
+        var clock = new SettableClock();
+        var engine = CreateEngine(
+            new FakeQueryClient(), server, new FakeOfflineStore(), journal, options: new OfflineSyncEngineOptions { Clock = clock });
+
+        await engine.PushAsync(PackageId);
+        clock.Now += TimeSpan.FromHours(23);
+        await SendAgainAsync(journal);
+        await engine.PushAsync(PackageId);
+        Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-1"));
+
+        clock.Now += TimeSpan.FromHours(1);
+        await SendAgainAsync(journal);
+        await engine.PushAsync(PackageId);
+        Assert.Equal((ClaimingChangeJournal.Status.Conflict, 2), (journal.StatusOf("op-1"), server.Keys.Count));
+
+        await SendAgainAsync(journal);
+        await engine.PushAsync(PackageId);
+        Assert.Equal(3, server.Keys.Count);
+    }
+
+    [Fact]
+    public async Task PushAsync_CallerCancelsWhileAnAddIsOnItsWay_RemembersWhenItWasSent()
+    {
+        var journal = new ClaimingChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        using var cancellation = new CancellationTokenSource();
+        var server = new RepeatingFeatureServer { BeforeAnswer = cancellation.Cancel };
+        var clock = new SettableClock();
+        var engine = CreateEngine(
+            new FakeQueryClient(), server, new FakeOfflineStore(), journal, options: new OfflineSyncEngineOptions { Clock = clock });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.PushAsync(PackageId, cancellation.Token));
+
+        var edit = Assert.Single(await journal.GetUnsentAsync(PackageId));
+        Assert.Equal((ClaimingChangeJournal.Status.Pending, clock.Now), (journal.StatusOf("op-1"), edit.Delivery.UnconfirmedSinceUtc));
+    }
+
+    [Theory]
+    [InlineData(408, true)]
+    [InlineData(500, true)]
+    [InlineData(502, true)]
+    [InlineData(507, true)]
+    [InlineData(524, true)]
+    [InlineData(429, false)]
+    [InlineData(503, false)]
+    public async Task PushAsync_OgcAddAnsweredWithAnErrorStatus_GoesToReviewWhenItMayBeStored(int status, bool needsReview)
+    {
+        using var http = new HttpClient(new MockHttpHandler(_ => Task.FromResult(new HttpResponseMessage((HttpStatusCode)status))))
+        {
+            BaseAddress = new Uri("https://example.test"),
+        };
+        var journal = new ClaimingChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+
+        await PushAsync(new HonuaOgcFeaturesClient(http), journal);
+
+        Assert.Equal(needsReview ? ClaimingChangeJournal.Status.Conflict : ClaimingChangeJournal.Status.Held, journal.StatusOf("op-1"));
+    }
+
+    private static async Task SendAgainAsync(ClaimingChangeJournal journal)
+    {
+        foreach (var edit in await journal.GetUnsentAsync(PackageId))
+        {
+            await journal.MarkPendingAsync(edit.OperationId);
+        }
+
+        foreach (var failed in await journal.GetFailedAsync(PackageId))
+        {
+            await journal.RetryFailedAsync(failed.Edit.OperationId);
+        }
+    }
+
+    private sealed class SettableClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>A server that gives the same key the same answer.</summary>
+    private sealed class RepeatingFeatureServer : IHonuaIdempotentFeatureEditClient
+    {
+        private readonly Dictionary<string, FeatureEditError?> _answers = [];
+
+        public FeatureEditError? NextAnswer { get; set; }
+
+        public Action? BeforeAnswer { get; init; }
+
+        public List<string> Keys { get; } = [];
+
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
+
+        public FeatureEditCapabilities EditCapabilities { get; } = new() { SupportsAdds = true, SupportsUpdates = true };
+
+        public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("The engine must send every edit with a key.");
+
+        public Task<FeatureEditResponse> ApplyIdempotentEditsAsync(
+            FeatureEditRequest request, string idempotencyKey, CancellationToken cancellationToken = default)
+        {
+            Keys.Add(idempotencyKey);
+            BeforeAnswer?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
+            _answers.TryAdd(idempotencyKey, NextAnswer);
+            var error = _answers[idempotencyKey];
+            return Task.FromResult(new FeatureEditResponse
+            {
+                AddResults = [.. request.Adds.Select(ResultOf)],
+                UpdateResults = [.. request.Updates.Select(ResultOf)],
+            });
+
+            FeatureEditResult ResultOf(FeatureEditFeature feature)
+                => new() { ObjectId = feature.ObjectId, Succeeded = error is null, Error = error };
+        }
+    }
+}

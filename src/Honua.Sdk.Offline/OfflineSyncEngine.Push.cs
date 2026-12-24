@@ -49,7 +49,8 @@ public sealed partial class OfflineSyncEngine
         cancellationToken.ThrowIfCancellationRequested();
         releaseFailure?.Throw();
         var remaining = await _changeJournal.GetUnsentAsync(packageId, cancellationToken).ConfigureAwait(false);
-        return run.ToResult(packageId, remaining.Count);
+        var failed = await _changeJournal.GetFailedAsync(packageId, cancellationToken).ConfigureAwait(false);
+        return run.ToResult(packageId, remaining.Count, failed.Count);
     }
 
     private async Task<bool> PushBatchAsync(OfflinePushRun run, string packageId, CancellationToken cancellationToken)
@@ -133,6 +134,15 @@ public sealed partial class OfflineSyncEngine
         OfflineChangeJournalEntry operation,
         CancellationToken cancellationToken)
     {
+        if (HasForgottenKey(operation))
+        {
+            const string reason = "The server may have stored this add and no longer knows its idempotency key. Look for the feature before sending the add again.";
+            var review = UploadEvaluation.RequiresReview(reason, new FeatureEditError { Message = reason, CommitUnknown = true });
+            var recorded = await RecordConflictAsync(operation, review).ConfigureAwait(false);
+            await StoreDeliveryAsync(operation, operation.Delivery with { UnconfirmedSinceUtc = null }).ConfigureAwait(false);
+            return recorded;
+        }
+
         if (operation.AttemptCount >= _options.MaxAttempts)
         {
             LogPushOperationMaxAttempts(
@@ -157,6 +167,9 @@ public sealed partial class OfflineSyncEngine
         return await ApplyUploadOutcomeAsync(named, upload, cancellationToken).ConfigureAwait(false);
     }
 
+    private bool HasForgottenKey(OfflineChangeJournalEntry operation)
+        => operation.Delivery.UnconfirmedSinceUtc is { } since && _options.Clock.GetUtcNow() - since >= _options.IdempotencyKeyLifetime;
+
     private async Task<UploadApplicationResult> ApplyUploadOutcomeAsync(
         OfflineChangeJournalEntry operation,
         UploadEvaluation upload,
@@ -179,12 +192,18 @@ public sealed partial class OfflineSyncEngine
             return await HandleConflictAsync(operation, upload, cancellationToken).ConfigureAwait(false);
         }
 
-        if (upload.Outcome == UploadEvaluationOutcome.RetryableFailure)
+        if (upload.Outcome is UploadEvaluationOutcome.RetryableFailure or UploadEvaluationOutcome.Unanswered)
         {
             var reason = upload.Reason ?? "retryable upload failure";
             LogPushOperationRetryableProviderFailure(_logger, operation.PackageId, operation.SourceId, operation.OperationId, reason);
-            await MarkRetryAsync(operation, reason, cancellationToken).ConfigureAwait(false);
-            return UploadApplicationResult.RetryableFailure(ToRetryableFailure(operation, reason));
+            var attempted = upload.Outcome == UploadEvaluationOutcome.Unanswered
+                ? operation
+                : operation with { AttemptCount = operation.AttemptCount + 1 };
+            await MarkRetryAsync(attempted, reason, cancellationToken).ConfigureAwait(false);
+            return UploadApplicationResult.RetryableFailure(ToRetryableFailure(operation, reason)) with
+            {
+                SuggestsOutage = upload.SuggestsOutage,
+            };
         }
 
         var fatalReason = upload.Reason ?? "fatal upload failure";
@@ -205,8 +224,36 @@ public sealed partial class OfflineSyncEngine
         }
 
         var upload = new EditUpload(operation, requestResult.Request, GetEditClient(operation.Source));
-        return await SendEditAsync(upload, cancellationToken).ConfigureAwait(false);
+        var delivery = operation.Delivery;
+        if (IsKeyedAdd(upload) && delivery.UnconfirmedSinceUtc is null)
+        {
+            // The app can stop while the add is on its way, so the time must be stored before.
+            delivery = delivery with { UnconfirmedSinceUtc = _options.Clock.GetUtcNow() };
+            await _changeJournal.StoreDeliveryAsync(operation.OperationId, delivery, cancellationToken).ConfigureAwait(false);
+        }
+
+        var evaluation = await SendEditAsync(upload, cancellationToken).ConfigureAwait(false);
+        var next = DeliveryAfter(operation.Delivery, evaluation) ?? delivery;
+        if (next != delivery)
+        {
+            await StoreDeliveryAsync(operation, next).ConfigureAwait(false);
+        }
+
+        return evaluation with { Delivery = next };
     }
+
+    // Null when the add may still be stored on the server without a confirmation.
+    private static OfflineEditDelivery? DeliveryAfter(OfflineEditDelivery earlier, UploadEvaluation evaluation)
+        => evaluation switch
+        {
+            { WasRefused: true } => new OfflineEditDelivery { RefusalCount = earlier.RefusalCount + 1 },
+            { MayBeApplied: false, Response: null } => earlier,
+            _ => null,
+        };
+
+    // The answer has arrived, so it is stored even when the caller cancels.
+    private Task StoreDeliveryAsync(OfflineChangeJournalEntry operation, OfflineEditDelivery delivery)
+        => _changeJournal.StoreDeliveryAsync(operation.OperationId, delivery, CancellationToken.None);
 
     private async Task<UploadEvaluation> SendEditAsync(EditUpload upload, CancellationToken cancellationToken)
     {
@@ -223,20 +270,23 @@ public sealed partial class OfflineSyncEngine
         }
         catch (HonuaException ex) when (IsCommitUnknown(ex))
         {
-            return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
+            return IncompleteReceipt(upload, new FeatureEditError
+            {
+                Code = EditDelivery.ReadCode(ex), Message = ex.Message, CommitUnknown = true, Unanswered = !EditDelivery.IsAnswered(ex),
+            });
         }
-        catch (HonuaException ex) when (IsConflict(ex) && !IsKeyedAdd(upload))
+        catch (HonuaException ex) when (IsConflict(ex) && !MayStillRun(upload, ex))
         {
             return UploadEvaluation.Conflict(ex.Message, new FeatureEditError { Code = 409, Message = ex.Message });
         }
-        catch (Exception ex) when (IsUnkeyedAdd(upload) && IsRetryableSyncException(ex) && !EditDelivery.WasNotApplied(ex))
+        catch (Exception ex) when (IsUnkeyedAdd(upload) && KeepsEditQueued(ex) && !EditDelivery.WasNotApplied(ex))
         {
             return IncompleteReceipt(upload, new FeatureEditError { Message = ex.Message, CommitUnknown = true });
         }
-        catch (Exception ex) when (IsRetryableSyncException(ex) || (IsKeyedAdd(upload) && ex is HonuaException answered && IsConflict(answered)))
+        catch (Exception ex) when (KeepsEditQueued(ex) || MayStillRun(upload, ex))
         {
             LogPushOperationRetryableException(_logger, ex, operation.PackageId, operation.SourceId, operation.OperationId);
-            return UploadEvaluation.Retryable(FormatException(ex), null);
+            return UploadEvaluation.Retryable(ex);
         }
         catch (HonuaException ex)
         {
@@ -275,37 +325,43 @@ public sealed partial class OfflineSyncEngine
         }
 
         if (response.Succeeded || HasUnknownCommit(response) ||
-            (request.Adds.Count > 0 && response.AddResults.Any(result => result.Succeeded)))
+            (request.Adds.Count > 0 && response.AddResults.Any(result => result.Succeeded)) ||
+            (IsUnkeyedAdd(upload) && error is { NotSent: false, Code: { } status } && EditDelivery.MayFollowCommit(status)))
         {
             return IncompleteReceipt(upload, error);
         }
 
         var reason = error?.Message ?? "provider rejected edit batch";
+        var mayBeStored = MayBeStoredAdd(request, error);
         if (IsConflict(error))
         {
-            return UploadEvaluation.Conflict(reason, error);
+            return UploadEvaluation.Conflict(reason, error) with { WasRefused = true };
         }
 
         if (IsRetryable(error))
         {
-            return UploadEvaluation.Retryable(reason, error);
+            var held = UploadEvaluation.Retryable(reason, error);
+            return error is { NotSent: true } ? held : held with { WasRefused = !mayBeStored, MayBeApplied = mayBeStored };
         }
 
-        return UploadEvaluation.Fatal(reason, error);
+        return UploadEvaluation.Fatal(reason, error) with { WasRefused = !mayBeStored, MayBeApplied = mayBeStored };
     }
+
+    // A server can report an unknown commit without a specific code, and a new key would then store the feature twice.
+    private static bool MayBeStoredAdd(FeatureEditRequest request, FeatureEditError? error)
+        => request.Adds.Count > 0 && (error?.Code is not { } code || code == UnspecifiedErrorCode || EditDelivery.MayFollowCommit(code));
 
     private static UploadEvaluation IncompleteReceipt(EditUpload upload, FeatureEditError? error)
     {
         const string reason = "provider did not return a complete edit receipt";
         return IsUnkeyedAdd(upload)
             ? UploadEvaluation.RequiresReview($"{reason}. Reconcile the add before retrying.", error)
-            : UploadEvaluation.Retryable(reason, error);
+            : UploadEvaluation.Retryable(reason, error) with { MayBeApplied = true };
     }
 
     private static bool IsUnkeyedAdd(EditUpload upload)
         => upload.Request.Adds.Count > 0 && upload.Client is not IHonuaIdempotentFeatureEditClient;
 
-    // An add changes no stored feature, so a conflict means that an earlier request with its key is still running.
     private static bool IsKeyedAdd(EditUpload upload)
         => upload.Request.Adds.Count > 0 && upload.Client is IHonuaIdempotentFeatureEditClient;
 
@@ -341,8 +397,9 @@ public sealed partial class OfflineSyncEngine
 
     private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, string writeKind)
     {
+        var refusals = operation.Delivery.RefusalCount is > 0 and var count ? FormattableString.Invariant($":{count}") : "";
         var identity = Encoding.UTF8.GetBytes(FormattableString.Invariant(
-            $"{operation.PackageId.Length}:{operation.PackageId}{operation.SourceId.Length}:{operation.SourceId}{operation.OperationId.Length}:{operation.OperationId}{writeKind}"));
+            $"{operation.PackageId.Length}:{operation.PackageId}{operation.SourceId.Length}:{operation.SourceId}{operation.OperationId.Length}:{operation.OperationId}{writeKind}{refusals}"));
         return "offline-edit-v1-" + Convert.ToHexString(SHA256.HashData(identity));
     }
 
@@ -378,7 +435,7 @@ public sealed partial class OfflineSyncEngine
             OperationId = operation.OperationId,
             PackageId = operation.PackageId,
             SourceId = operation.SourceId,
-            AttemptCount = operation.AttemptCount + 1,
+            AttemptCount = operation.AttemptCount,
             RetryAfterUtc = _options.Clock.GetUtcNow() + _options.RetryDelay,
             Reason = reason,
         }, cancellationToken).ConfigureAwait(false);

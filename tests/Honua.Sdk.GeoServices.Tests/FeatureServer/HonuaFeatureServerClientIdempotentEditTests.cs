@@ -83,6 +83,31 @@ public sealed class HonuaFeatureServerClientIdempotentEditTests
         Assert.Equal((2, 2), (requests, signIns));
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(null)]
+    public async Task ApplyIdempotentEditsAsync_SecondAttemptFailsAfterALostReply_StillMayHaveCommitted(HttpStatusCode? secondAnswer)
+    {
+        var requests = 0;
+        await using var services = ServicesAnswering(_ =>
+        {
+            if (++requests == 1)
+            {
+                throw new HttpRequestException(HttpRequestError.ResponseEnded, "The reply was lost.");
+            }
+
+            var refusal = TestHelpers.CreateRawJsonResponse("""{"error":{"code":400,"message":"Bad request"}}""");
+            refusal.StatusCode = secondAnswer
+                ?? throw new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused");
+            return refusal;
+        });
+
+        var failure = await Assert.ThrowsAnyAsync<HonuaException>(() => KeyedClient(services).ApplyIdempotentEditsAsync(Add(), "edit-1"));
+
+        Assert.True(failure.WriteMayHaveCommitted);
+    }
+
     [Fact]
     public async Task ApplyEditsAsync_ReplyIsLost_SendsNoKeyAndDoesNotSendAgain()
     {

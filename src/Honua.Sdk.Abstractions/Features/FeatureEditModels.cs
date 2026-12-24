@@ -187,6 +187,9 @@ public sealed record FeatureEditError
     /// <summary>Whether the provider could not confirm if the edit committed.</summary>
     public bool CommitUnknown { get; init; }
 
+    /// <summary>Whether no answer about the edit arrived, for example because the reply was lost; the offline engine then counts no attempt.</summary>
+    public bool Unanswered { get; init; }
+
     /// <summary>Whether the edit never reached the server, so it is safe to send again.</summary>
     public bool NotSent { get; init; }
 

@@ -42,7 +42,6 @@ internal sealed class HistoryRun
                 {
                     ConflictStrategy = history.Strategy,
                     RetryDelay = TimeSpan.Zero,
-                    MaxAttempts = int.MaxValue,
                     BatchSize = 2,
                 },
             });
@@ -89,7 +88,7 @@ internal sealed class HistoryRun
                 EditLocally(step.Number, id => _device.Update(id, FieldOf(step), NextValue()));
                 return Task.CompletedTask;
             case HistoryStepKind.LocalDelete:
-                EditLocally(step.Number, DeleteLocally);
+                EditLocally(step.Number, _device.Delete);
                 return Task.CompletedTask;
             case HistoryStepKind.ServerUpdate:
                 return EditOnServerAsync(step.Number, id => _server.UpdateAsync(id, FieldOf(step), NextValue(), CancellationToken.None));
@@ -102,6 +101,7 @@ internal sealed class HistoryRun
                 return SyncAsync();
             case HistoryStepKind.ResolveConflicts:
                 ResolveConflicts(keepLocal: step.Number % 2 == 0);
+                ResolveFailedEdits(retry: step.Number % 2 == 0);
                 return Task.CompletedTask;
             default:
                 _edits.Arm(step.Kind, editsBefore: step.Number % 3);
@@ -112,13 +112,6 @@ internal sealed class HistoryRun
     private string NextValue() => $"v{++_values}";
 
     private static string FieldOf(HistoryStep step) => step.Number % 7 < 5 ? HistoryRow.StatusField : HistoryRow.NameField;
-
-    // A feature whose delete was refused or dropped can be deleted again, which starts a new count.
-    private void DeleteLocally(string id)
-    {
-        _device.Delete(id);
-        _edits.TransientFailures.Remove(_device.Edits[^1].Name);
-    }
 
     // A pull stores a second copy of an added feature whose receipt is missing. A user can edit only the first.
     private void EditLocally(int number, Action<string> edit)
@@ -149,6 +142,17 @@ internal sealed class HistoryRun
         }
     }
 
+    // An edit that is sent after a later edit of its feature would bring back an old value.
+    private void ResolveFailedEdits(bool retry)
+    {
+        foreach (var edit in _device.Failed.Where(edit => !retry || IsLastOfItsFeature(edit)).ToArray())
+        {
+            _device.Resolve(edit, keepLocal: retry);
+        }
+    }
+
+    private bool IsLastOfItsFeature(DeviceEdit edit) => _device.Edits.Last(other => other.FeatureId == edit.FeatureId) == edit;
+
     private async Task SyncAsync()
     {
         using var cancellation = new CancellationTokenSource();
@@ -173,39 +177,35 @@ internal sealed class HistoryRun
     private void CheckSync(OfflineSyncRunResult result)
     {
         var unsent = _device.Unsent.ToArray();
-        Assert.True(!result.Succeeded || unsent.Length == 0, "A sync that succeeds leaves no edit unsent.");
+        var failed = _device.Failed.ToArray();
+        Assert.True(!result.Succeeded || unsent.Length + failed.Length == 0, "A sync that succeeds leaves no edit unsent or failed.");
         Assert.True(
-            _device.PackageState?.Phase != OfflineSyncPhase.Completed || unsent.Length == 0,
-            "The state Completed means that no edit is unsent.");
+            _device.PackageState?.Phase != OfflineSyncPhase.Completed || unsent.Length + failed.Length == 0,
+            "The state Completed means that no edit is unsent or failed.");
         Assert.True(
             unsent.Length == 0 || result.Push.Failures.Count > 0 || unsent.Any(edit => edit.State == EditState.InConflict),
             "A sync sends every edit, or reports what stopped it.");
         Assert.True(result.Push.PendingChangeCount == unsent.Length, "The result counts the unsent edits.");
+        Assert.True(result.Push.FailedChangeCount == failed.Length, "The result counts the failed edits.");
         Assert.True(_device.Edits.All(edit => edit.State != EditState.Claimed), "A finished sync keeps no claim.");
+        Assert.True(unsent.All(edit => edit.Entry.AttemptCount == 0), "An outage uses up no attempt.");
         foreach (var edit in unsent)
         {
-            CheckIsVisible(edit, unsent);
-            CheckAttempts(edit);
+            CheckIsVisible(unsent.Last(other => other.FeatureId == edit.FeatureId));
+        }
+
+        foreach (var edit in failed.Where(IsLastOfItsFeature))
+        {
+            CheckIsVisible(edit);
         }
     }
 
-    private void CheckIsVisible(DeviceEdit edit, DeviceEdit[] unsent)
+    private void CheckIsVisible(DeviceEdit last)
     {
-        var last = unsent.Last(other => other.FeatureId == edit.FeatureId);
         var isStored = _device.Rows.TryGetValue(last.FeatureId, out var row);
         Assert.True(
             last.Entry.OperationKind == OfflineEditOperationKind.Delete ? !isStored : isStored && (row.Name == last.Name || row.Status == last.Name),
-            $"The device shows its unsent edit '{last.Name}'.");
-    }
-
-    // A device that stops can lose the count of the attempt that was running.
-    private void CheckAttempts(DeviceEdit edit)
-    {
-        var failures = _edits.TransientFailures.GetValueOrDefault(edit.Name);
-        var mayBeLower = _history.Steps.Any(step => step.Kind == HistoryStepKind.StopDevice);
-        Assert.True(
-            edit.Entry.AttemptCount == failures || (mayBeLower && edit.Entry.AttemptCount < failures),
-            $"Edit '{edit.Name}' failed {failures} times and counts {edit.Entry.AttemptCount} attempts.");
+            $"The device shows its {last.State} edit '{last.Name}'.");
     }
 
     private async Task CheckNothingIsOverwrittenAsync(string name)
@@ -239,11 +239,13 @@ internal sealed class HistoryRun
         }
 
         Assert.True(!_device.Unsent.Any(), "Every edit reaches an end when the server is available.");
+        CheckOutcomes();
+        ResolveFailedEdits(retry: false);
+        await SyncAsync().ConfigureAwait(false);
         var rows = await _server.ReadAsync(CancellationToken.None).ConfigureAwait(false);
         Assert.True(
             rows.Count == _device.Rows.Count && rows.All(row => _device.Rows.TryGetValue(row.Key, out var local) && local == row.Value),
             $"The device has the rows of the server. Server: {Describe(rows)}. Device: {Describe(_device.Rows)}.");
-        CheckOutcomes();
         CheckLastEditsWin(rows);
     }
 
@@ -271,10 +273,10 @@ internal sealed class HistoryRun
         }
     }
 
-    // Nothing can be changed in a feature whose add was refused.
+    // Nothing can be changed in a feature whose add was refused or discarded.
     private bool AddFailed(DeviceEdit edit)
         => _device.Edits.Any(other => other.FeatureId == edit.FeatureId
-            && other is { State: EditState.Failed, Entry.OperationKind: OfflineEditOperationKind.Add });
+            && other is { State: EditState.Failed or EditState.Dropped, Entry.OperationKind: OfflineEditOperationKind.Add });
 
     private void CheckLastEditsWin(IReadOnlyDictionary<string, HistoryRow> rows)
     {

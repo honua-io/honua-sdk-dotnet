@@ -75,10 +75,10 @@ public sealed partial class OfflineSyncEngine
         {
             throw;
         }
-        catch (Exception ex) when (IsRetryableSyncException(ex))
+        catch (Exception ex) when (KeepsEditQueued(ex))
         {
             LogPushOperationRetryableException(_logger, ex, edit.PackageId, edit.SourceId, edit.OperationId);
-            return UploadEvaluation.Retryable(FormatException(ex), null);
+            return UploadEvaluation.Retryable(ex);
         }
         catch (Exception ex) when (ex is HonuaException or ArgumentException)
         {
