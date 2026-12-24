@@ -35,8 +35,9 @@ internal static partial class OrdinaryText
 
     private static bool IsAddress(string piece) => piece is ['/', ..] || piece.Contains("://", StringComparison.Ordinal);
 
+    // The path of a member starts with "$.".
     private static bool IsReadable(string text) =>
-        Time().IsMatch(text) || Units().Matches(text).All(static unit => Word().IsMatch(unit.Value) || Number().IsMatch(unit.Value));
+        Time().IsMatch(text) || Units().Matches(text is ['$', '.', ..] ? text[1..] : text).All(static unit => Word().IsMatch(unit.Value) || Number().IsMatch(unit.Value));
 
     // A full stop, a colon or an exclamation mark at the end belongs to the sentence.
     [GeneratedRegex(@"[^\s=,;&?#""'<>()\[\]{}@.:!]+(?:[.:!]+[^\s=,;&?#""'<>()\[\]{}@.:!]+)*", RegexOptions.CultureInvariant)]
@@ -45,8 +46,8 @@ internal static partial class OrdinaryText
     [GeneratedRegex(@"[^\s=,;&?#""'<>()\[\]{}@/.:!]+(?:[.:!]+[^\s=,;&?#""'<>()\[\]{}@/.:!]+)*", RegexOptions.CultureInvariant)]
     private static partial Regex Segments();
 
-    // Punctuation, a plus, degree or dollar sign and the letters of scripts without case stand between the units.
-    [GeneratedRegex(@"[^+°$\p{P}\p{Lo}\p{Lm}\p{M}]+", RegexOptions.CultureInvariant)]
+    // Punctuation, a plus or degree sign and the letters of scripts without case stand between the units.
+    [GeneratedRegex(@"[^+°\p{P}\p{Lo}\p{Lm}\p{M}]+", RegexOptions.CultureInvariant)]
     private static partial Regex Units();
 
     // "scene", "GeoJSONSeq", "MaximumSessionsExceeded", "tilesetJSON", "layer12", "scene3d", "b3dm"

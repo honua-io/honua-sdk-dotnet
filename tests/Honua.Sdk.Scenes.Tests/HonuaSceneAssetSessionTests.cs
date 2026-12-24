@@ -358,6 +358,7 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("The session quota is used up, accesscode=482913")]
     [InlineData("The session quota is used up, /callback?code=482913")]
     [InlineData("The session quota is used up, psk=hunter22")]
+    [InlineData("The session quota is used up, hunter22$hunter33")]
     [InlineData("The session quota is used up, https://svc:hunter22@tiles.example.test/a")]
     [InlineData("The session quota is used up, Bearer hun;ter2zz")]
     [InlineData("The session quota is used up, password=hun%26ter2zz")]
