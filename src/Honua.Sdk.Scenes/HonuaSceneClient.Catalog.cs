@@ -160,6 +160,11 @@ public sealed partial class HonuaSceneClient
         CancellationToken cancellationToken)
     {
         var requestUri = ResolveAbsoluteUri(context.Affordance.Href, "access-session affordance");
+        if (HonuaSceneClientOptions.RequiresHttpsForAuthentication(requestUri))
+        {
+            throw SceneFailures.Rejected("The scene access token is requested over HTTPS only, except from a loopback host.");
+        }
+
         var method = new HttpMethod(context.Affordance.Method.ToUpperInvariant());
 
         using var request = new HttpRequestMessage(method, requestUri);

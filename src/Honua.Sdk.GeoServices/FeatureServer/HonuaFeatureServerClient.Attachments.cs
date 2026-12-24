@@ -181,7 +181,7 @@ public sealed partial class HonuaFeatureServerClient
                 Source = request.Source,
                 ParentObjectId = request.ObjectId,
                 AttachmentId = request.AttachmentId,
-                Name = HonuaDownloadFileName.From(response.Content.Headers.ContentDisposition),
+                Name = DownloadFileName.Read(response),
                 ContentType = response.Content.Headers.ContentType?.MediaType,
                 Size = response.Content.Headers.ContentLength,
             },

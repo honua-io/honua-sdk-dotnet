@@ -191,10 +191,10 @@ public sealed partial class HonuaFeatureServerClient
             Name = field.Name,
             Alias = field.Alias,
             Type = field.Type,
-            Nullable = field.Nullable,
+            Nullable = field.IsNullable,
             Length = field.Length,
-            Editable = field.Editable,
-            Required = !field.Nullable,
+            Editable = field.IsEditable,
+            Required = field.IsNullable is false,
             DefaultValue = CloneJsonElement(field.DefaultValue),
             Domain = CloneJsonElement(field.Domain),
         };
@@ -211,6 +211,7 @@ public sealed partial class HonuaFeatureServerClient
             SupportsUpdates = supportsEveryEdit || advertised.Contains("Update"),
             SupportsDeletes = supportsEveryEdit || advertised.Contains("Delete"),
             SupportsRollbackOnFailure = supportsAnyEdit,
+            SupportsVersionedEditSessions = supportsAnyEdit && layer.IsDataBranchVersioned is true,
             NativeSurface = ProviderEditCapabilities.NativeSurface,
             UnsupportedReason = supportsAnyEdit ? null : "GeoServices FeatureServer layer does not advertise edit capabilities.",
         };

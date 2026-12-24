@@ -2,8 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.AI.Internal;
@@ -57,13 +55,10 @@ public sealed partial class HonuaAgentSafetyPolicy
         }
     }
 
-    /// <summary>Requires a confirmation delegate or token before running mutating tools (default: true).</summary>
+    /// <summary>Requires the confirmation delegate to approve each call of a mutating tool (default: true).</summary>
     public bool RequireConfirmationForMutations { get; init; } = true;
 
-    /// <summary>Optional host-issued confirmation token verified in constant time for mutating calls.</summary>
-    public string? ConfirmationToken { get; init; }
-
-    /// <summary>Optional asynchronous confirmation delegate invoked before mutating calls execute.</summary>
+    /// <summary>Asks for approval of one call, with its tool and arguments, before a mutating tool runs.</summary>
     public HonuaConfirmationHandler? ConfirmationHandler { get; init; }
 
     /// <summary>Optional allowlist of normalized origins (scheme + host + non-default port) permitted for tool calls.</summary>
@@ -249,7 +244,7 @@ public sealed partial class HonuaAgentSafetyPolicy
                 ViolationCode = HonuaSafetyViolationCode.MutationDisabled,
                 ToolName = spec.Name,
                 Message = $"Tool '{spec.Name}' is mutating while AllowMutations is false.",
-                Guidance = "Enable AllowMutations = true with a confirmation handler or token on HonuaAgentSafetyPolicy.",
+                Guidance = "Enable AllowMutations = true with a confirmation handler on HonuaAgentSafetyPolicy.",
             });
         }
     }
@@ -274,34 +269,12 @@ public sealed partial class HonuaAgentSafetyPolicy
             return;
         }
 
-        if (!string.IsNullOrEmpty(ConfirmationToken))
-        {
-            VerifyConfirmationToken(request);
-            return;
-        }
-
         throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
         {
             ViolationCode = HonuaSafetyViolationCode.ConfirmationRequired,
             ToolName = request.ToolName,
-            Message = $"Mutating tool '{request.ToolName}' requires ConfirmationHandler or ConfirmationToken.",
-            Guidance = "Configure ConfirmationHandler or ConfirmationToken on HonuaAgentSafetyPolicy.",
-        });
-    }
-
-    private void VerifyConfirmationToken(HonuaConfirmationRequest request)
-    {
-        if (request.ConfirmationToken is { } supplied && FixedTimeEquals(supplied, ConfirmationToken!))
-        {
-            return;
-        }
-
-        throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-        {
-            ViolationCode = HonuaSafetyViolationCode.ConfirmationRejected,
-            ToolName = request.ToolName,
-            Message = $"Missing or invalid confirmation_token for mutating tool '{request.ToolName}'.",
-            Guidance = "Supply the approved confirmation_token from the host confirmation flow.",
+            Message = $"Mutating tool '{request.ToolName}' requires ConfirmationHandler.",
+            Guidance = "Configure ConfirmationHandler on HonuaAgentSafetyPolicy.",
         });
     }
 
@@ -343,13 +316,5 @@ public sealed partial class HonuaAgentSafetyPolicy
             && value.TryGetDouble(out limit)
             && double.IsInteger(limit)
             && limit >= 1;
-    }
-
-    private static bool FixedTimeEquals(string left, string right)
-    {
-        var leftBytes = Encoding.UTF8.GetBytes(left);
-        var rightBytes = Encoding.UTF8.GetBytes(right);
-        return leftBytes.Length == rightBytes.Length
-            && CryptographicOperations.FixedTimeEquals(leftBytes, rightBytes);
     }
 }

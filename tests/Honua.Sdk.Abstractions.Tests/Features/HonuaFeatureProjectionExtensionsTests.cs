@@ -34,6 +34,16 @@ public sealed class HonuaFeatureProjectionExtensionsTests
     }
 
     [Fact]
+    public void Deserialize_FillsANumericId()
+    {
+        var record = new FeatureRecord { Id = "42" };
+
+        Assert.Equal(42, record.Deserialize(ProjectionTestJsonContext.Default.NumberedRecord).Id);
+        Assert.Equal(42, record.Deserialize(ProjectionTestJsonContext.Default.OptionallyNumberedRecord).Id);
+        Assert.Throws<JsonException>(() => new FeatureRecord { Id = "parcel-42" }.Deserialize(ProjectionTestJsonContext.Default.NumberedRecord));
+    }
+
+    [Fact]
     public void Project_KeepsEveryMemberOfThePage()
     {
         var page = new FeatureQueryResult
@@ -208,6 +218,10 @@ public sealed class HonuaFeatureProjectionExtensionsTests
         public TClient? Protocol<TClient>(string? protocolId = null) where TClient : class => null;
     }
 
+    internal sealed record NumberedRecord(long Id);
+
+    internal sealed record OptionallyNumberedRecord(int? Id);
+
     internal sealed record ParcelRecord
     {
         public string? Id { get; init; }
@@ -228,6 +242,8 @@ public sealed class HonuaFeatureProjectionExtensionsTests
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(HonuaFeatureProjectionExtensionsTests.ParcelRecord))]
+[JsonSerializable(typeof(HonuaFeatureProjectionExtensionsTests.NumberedRecord))]
+[JsonSerializable(typeof(HonuaFeatureProjectionExtensionsTests.OptionallyNumberedRecord))]
 [JsonSerializable(typeof(HonuaFeatureProjectionExtensionsTests.StrictAttributeRecord))]
 internal sealed partial class ProjectionTestJsonContext : JsonSerializerContext
 {

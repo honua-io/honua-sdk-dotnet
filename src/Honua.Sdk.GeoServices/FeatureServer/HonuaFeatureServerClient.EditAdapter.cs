@@ -103,7 +103,15 @@ public sealed partial class HonuaFeatureServerClient
             Deletes = ResolveDeleteObjectIds(request),
             RollbackOnFailure = request.RollbackOnFailure,
             ForceWrite = request.ForceWrite,
+            GdbVersion = request.Session is { } session ? VersionOf(session) : null,
         };
+    }
+
+    private static string VersionOf(FeatureEditSession session)
+    {
+        var version = session.VersionName ?? session.BranchName;
+        ArgumentException.ThrowIfNullOrWhiteSpace(version, nameof(session.VersionName));
+        return version;
     }
 
     private static FeatureServerFeature ToFeatureServerFeature(FeatureEditFeature feature, string? objectIdField)

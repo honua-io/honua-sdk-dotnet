@@ -83,6 +83,7 @@ public sealed class InProcessGrpcServerFixture : IAsyncLifetime
         var thumbprint = _certificate.GetCertHashString();
         return new SocketsHttpHandler
         {
+            AllowAutoRedirect = false,
             SslOptions =
             {
                 RemoteCertificateValidationCallback = (_, presented, _, _) =>

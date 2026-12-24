@@ -28,6 +28,23 @@ public sealed class HonuaGrpcClientOptions : Honua.Sdk.Abstractions.HonuaAuthent
     /// <summary>Largest response message accepted, in bytes (default 16 MiB, the server's default send limit); <c>null</c> removes the limit.</summary>
     public int? MaxReceiveMessageSize { get; set; } = ServerDefaultMaxMessageSize;
 
+    /// <summary>Origins other than the one of <c>BaseAddress</c> that may serve scene tiles and so receive the credentials of this client.</summary>
+    public IReadOnlyCollection<Uri> AllowedTileOrigins { get; set; } = [];
+
+    internal void RequireTileOrigin(Uri target)
+    {
+        if (!AllowedTileOrigins.Append(BaseAddress).Any(origin => IsOriginOf(origin, target)))
+        {
+            throw new Honua.Sdk.Abstractions.HonuaConfigurationException(
+                $"The scene names the tile server {target.GetLeftPart(UriPartial.Authority)}, which is not the configured server. " +
+                $"Add it to {nameof(HonuaGrpcClientOptions)}.{nameof(AllowedTileOrigins)} to send it the credentials of this client.");
+        }
+    }
+
+    private static bool IsOriginOf(Uri? origin, Uri target)
+        => origin is { IsAbsoluteUri: true }
+            && Uri.Compare(origin, target, UriComponents.SchemeAndServer, UriFormat.SafeUnescaped, StringComparison.OrdinalIgnoreCase) == 0;
+
     internal static HonuaGrpcTransport ParseTransport(string value)
     {
         if (Enum.TryParse<HonuaGrpcTransport>(value, ignoreCase: true, out var transport) && Enum.IsDefined(transport))

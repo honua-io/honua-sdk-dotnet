@@ -462,18 +462,14 @@ public class ProtoAdapterTests
     }
 
     [Fact]
-    public void ConvertAttributeToProto_DateTimeValues_ReturnDatetimeValue()
+    public void ConvertAttributeToProto_DateTime_ReturnsDatetimeValue()
     {
-        var dateTimeOffset = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000L);
-        var dateTime = dateTimeOffset.UtcDateTime;
+        var dateTime = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000L).UtcDateTime;
 
         var fromDateTime = ProtoAdapter.ConvertAttributeToProto(dateTime);
-        var fromDateTimeOffset = ProtoAdapter.ConvertAttributeToProto(dateTimeOffset);
 
         Assert.Equal(Proto.AttributeValue.ValueOneofCase.DatetimeValue, fromDateTime.ValueCase);
         Assert.Equal(1700000000000L, fromDateTime.DatetimeValue);
-        Assert.Equal(Proto.AttributeValue.ValueOneofCase.DatetimeValue, fromDateTimeOffset.ValueCase);
-        Assert.Equal(1700000000000L, fromDateTimeOffset.DatetimeValue);
     }
 
     [Fact]

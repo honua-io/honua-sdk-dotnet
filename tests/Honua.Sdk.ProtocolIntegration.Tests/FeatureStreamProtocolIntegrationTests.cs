@@ -34,7 +34,7 @@ public sealed class FeatureStreamProtocolIntegrationTests(ProtocolIntegrationFix
         await reader.NextAsync(FeatureStreamEventKind.Subscribed, timeout.Token);
 
         var changed = new List<long>();
-        var delivered = new List<(long ObjectId, FeatureStreamEventDecision Decision)>();
+        var accepted = new List<long>();
         var firstOwnObjectId = await AddAsync(OtherLayerId, timeout.Token);
         for (var round = 0; round < 3; round++)
         {
@@ -45,17 +45,18 @@ public sealed class FeatureStreamProtocolIntegrationTests(ProtocolIntegrationFix
             do
             {
                 change = await reader.NextAsync(FeatureStreamEventKind.Insert, timeout.Token);
-                delivered.Add((change.ObjectId!.Value, duplicateFilter.Process(change).Decision));
+                if (duplicateFilter.Process(change).Decision == FeatureStreamEventDecision.Accepted)
+                {
+                    accepted.Add(change.ObjectId!.Value);
+                }
             }
             while (change.ObjectId != changed[^1]);
 
             connection.Drop();
         }
 
-        // A change that an earlier test made can still arrive, because the server publishes changes after it answers the edit.
-        Assert.Equal(
-            changed.Select(objectId => (objectId, FeatureStreamEventDecision.Accepted)),
-            delivered.Where(change => change.ObjectId >= firstOwnObjectId));
+        // The server can send a change again, and a change that an earlier test made can still arrive.
+        Assert.Equal(changed, accepted.Where(objectId => objectId >= firstOwnObjectId));
     }
 
     [ProtocolIntegrationFact]

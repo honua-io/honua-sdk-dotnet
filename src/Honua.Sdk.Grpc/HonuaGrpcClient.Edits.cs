@@ -58,6 +58,7 @@ public sealed partial class HonuaGrpcClient
     {
         ArgumentNullException.ThrowIfNull(request);
         request.ThrowIfValidateOnly("gRPC shared edits");
+        request.ThrowIfSession("gRPC shared edits");
 
         if (string.IsNullOrWhiteSpace(request.Source.ServiceId))
         {
@@ -81,13 +82,13 @@ public sealed partial class HonuaGrpcClient
         };
     }
 
-    private static Models.Feature ToGrpcAddFeature(FeatureEditFeature feature)
+    internal static Models.Feature ToGrpcAddFeature(FeatureEditFeature feature)
     {
         ArgumentNullException.ThrowIfNull(feature);
         return ToGrpcEditFeature(feature, ResolveOptionalObjectId(feature));
     }
 
-    private static Models.Feature ToGrpcUpdateFeature(FeatureEditFeature feature)
+    internal static Models.Feature ToGrpcUpdateFeature(FeatureEditFeature feature)
     {
         ArgumentNullException.ThrowIfNull(feature);
         if (feature.Geometry is { ValueKind: JsonValueKind.Null })

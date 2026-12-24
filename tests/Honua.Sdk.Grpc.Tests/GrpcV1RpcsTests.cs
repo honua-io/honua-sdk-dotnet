@@ -574,7 +574,7 @@ public class GrpcV1RpcsTests
                 return listCalls == 1
                     ? CreateUnary(new Proto.ListAttachmentsResponse
                     {
-                        Attachments = { new Proto.AttachmentDescriptor { AttachmentId = 1, Name = "a.jpg", ContentType = "image/jpeg", SizeBytes = 5, Keywords = { "k1", "k2" } } },
+                        Attachments = { new Proto.AttachmentDescriptor { AttachmentId = 1, Name = "../a.jpg", ContentType = "image/jpeg", SizeBytes = 5, Keywords = { "k1", "k2" } } },
                         NextPageToken = "p2",
                     })
                     : CreateUnary(new Proto.ListAttachmentsResponse
@@ -597,6 +597,7 @@ public class GrpcV1RpcsTests
 
         var listed = await client.ListAttachmentsAsync(new FeatureAttachmentListRequest { Source = source, ObjectId = 10 });
         Assert.Equal(2, listed.Count);
+        Assert.Equal("a.jpg", listed[0].Name);
         Assert.Equal("k1,k2", listed[0].Keywords);
 
         var contentBytes = Encoding.UTF8.GetBytes("file-body");

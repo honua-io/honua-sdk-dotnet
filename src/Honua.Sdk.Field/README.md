@@ -70,6 +70,13 @@ if (result.IsValid)
 }
 ```
 
+## Unanswered fields and visibility
+
+A missing field, null and empty text are the same: no answer. In an expression each of them equals `''`, and a
+visibility rule treats each of them as empty. Visibility rules of a published form package can use `equals`,
+`notEquals`, `gt`, `gte`, `lt`, `lte`, `in`, `isEmpty`, `isNotEmpty` and `contains`. A package with another operator
+throws `FormPackageException`. A calculated field is applied after the calculated fields that it reads.
+
 ## Local project packages
 
 `Honua.Sdk.Field.Projects.FieldProjectPackage` is the portable no-cloud
@@ -200,7 +207,7 @@ validate and buffer the workbook before writing to the caller's stream.
 - `Honua.Sdk.Field.Forms`: `FormPackageClient`, `PublishedFormPackage`, `PublishedXlsFormExpressions`, `FormFieldTypes`, `RepeatBounds`, and `FormPackageException` alongside `PublishedFormSubmissionClient`.
 - `Honua.Sdk.Field.Measurement`: `CameraScale`, `ReferenceScale`, and `PixelPoint` for pure-math image-scale calculations.
 - `Honua.Sdk.Field.Migration`: `Survey123LayerImporter`, `FulcrumImporter`, `MigratedForm`, and `MigrationImportException`.
-- `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`.
+- `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`. A signed user, actor, device or content identifier must not contain control characters: signing throws, and verification reports `Malformed`.
 - `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf`/`.prj`/`.cpg` zip).
 
 ## Documentation

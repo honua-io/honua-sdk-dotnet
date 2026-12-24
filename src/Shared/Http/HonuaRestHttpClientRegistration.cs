@@ -72,8 +72,7 @@ internal static class HonuaRestHttpClientRegistration
     {
         httpBuilder.ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
         httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
-            (resolveOptions(sp).PrimaryHttpMessageHandlerFactory
-                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler)());
+            HonuaHttpHandlerDefaults.CreatePrimaryHandler(resolveOptions(sp).PrimaryHttpMessageHandlerFactory));
         httpBuilder.AddHttpMessageHandler(() => new HonuaTelemetryHandler());
         httpBuilder.AddHttpMessageHandler(sp => new HonuaRequestGuardHandler(resolveOptions(sp), sp.GetService<RequestClock>()));
         httpBuilder.AddResilienceHandler("honua-standard", (builder, context) =>

@@ -21,6 +21,7 @@ public sealed partial class HonuaFeatureServerClient
         AddQueryPagingAndSpatialParams(parameters, query);
         AddQueryTemporalAndStatsParams(parameters, query);
         AddQueryModeFlags(parameters, query);
+        AddVersion(parameters, query.GdbVersion);
         return parameters;
     }
 
@@ -119,6 +120,18 @@ public sealed partial class HonuaFeatureServerClient
             parameters.Add(("returnExtentOnly", "true"));
     }
 
+    private static void AddVersion(List<(string Key, string? Value)> parameters, string? gdbVersion)
+    {
+        if (gdbVersion is null)
+        {
+            return;
+        }
+
+        // A server reads a blank version as the default version.
+        ArgumentException.ThrowIfNullOrWhiteSpace(gdbVersion);
+        parameters.Add(("gdbVersion", gdbVersion));
+    }
+
     private static List<(string Key, string? Value)> BuildStatisticsParams(FeatureServerStatisticsParams query)
     {
         var parameters = new List<(string Key, string? Value)>
@@ -126,6 +139,8 @@ public sealed partial class HonuaFeatureServerClient
             ("where", query.Where ?? "1=1"),
             ("f", "json"),
         };
+
+        AddVersion(parameters, query.GdbVersion);
 
         if (query.OutStatistics is not null)
             parameters.Add(("outStatistics", query.OutStatistics));

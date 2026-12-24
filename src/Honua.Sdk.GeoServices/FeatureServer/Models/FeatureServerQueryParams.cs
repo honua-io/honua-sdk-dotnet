@@ -96,6 +96,9 @@ public sealed record FeatureServerQueryParams
 
     /// <summary>Whether to return only the extent of matching features.</summary>
     public bool? ReturnExtentOnly { get; init; }
+
+    /// <summary>The name or GUID of the branch version to read; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
 }
 
 internal sealed record FeatureServerStatisticDefinition

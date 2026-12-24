@@ -435,7 +435,7 @@ public sealed class HonuaPortalFeatureServiceTests
         };
         var client = new HonuaPortalClient(http);
 
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<HonuaConfigurationException>(() =>
             client.OpenFeatureService(item, new PortalFeatureServiceOpenOptions
             {
                 PrimaryHttpMessageHandlerFactory = () => new SocketsHttpHandler { AllowAutoRedirect = true },
@@ -450,7 +450,6 @@ public sealed class HonuaPortalFeatureServiceTests
         });
 
         using var provider = services.BuildServiceProvider();
-        var diClient = provider.GetRequiredService<IHonuaPortalClient>();
-        Assert.Throws<InvalidOperationException>(() => diClient.OpenFeatureService(item));
+        Assert.Throws<HonuaConfigurationException>(() => provider.GetRequiredService<IHonuaPortalClient>());
     }
 }

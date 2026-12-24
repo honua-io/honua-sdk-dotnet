@@ -86,7 +86,7 @@ Write tests always run with the others. They add their own features, delete them
 The `Contract Conformance (pinned)` job in `.github/workflows/conformance.yml`
 runs on every pull request, whatever it changes. It starts one server through
 `.github/actions/start-honua-server`, runs the live conformance reads and every
-test in this suite against it, and fails when a test fails or fewer than 58
+test in this suite against it, and fails when a test fails or fewer than 59
 protocol tests are executed. The action reads the WFS type name from the
 server's capabilities document.
 
@@ -114,6 +114,7 @@ reason.
 | Routing/NAServer | Metadata, directions, optional service area, optional closest facility |
 | GeoServices Portal facade | Opt-in live proof against `tests/seed/portal-compat.yaml`: `info`, `portals/self`, `generateToken` (Unix ms), paged `search` across `public`/`org`/`private` tiers, item lookup, and authenticated FeatureServer query |
 | Feature stream | A subscription across dropped connections receives each change of its layer once; a stored sequence number or token resumes after its event |
+| Branch versions | An edit made in an edit session is in that version and not in the default version |
 | Source facade | Equivalent bounded query across gRPC, FeatureServer, WFS, and OGC |
 
 Complete reads of a 50,250-feature layer, writes over every protocol to a layer that each test

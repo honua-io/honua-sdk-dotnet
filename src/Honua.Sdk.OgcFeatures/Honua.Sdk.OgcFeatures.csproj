@@ -45,6 +45,7 @@
     <Compile Include="..\Shared\Http\HonuaRequestGuardHandler.cs" Link="Http\HonuaRequestGuardHandler.cs" />
     <Compile Include="..\Shared\Http\HonuaOptionsRegistration.cs" Link="Http\HonuaOptionsRegistration.cs" />
     <Compile Include="..\Shared\Ogc\OwsExceptionReportParser.cs" Link="Ogc\OwsExceptionReportParser.cs" />
+    <Compile Include="..\Shared\Ogc\SafeXml.cs" Link="Ogc\SafeXml.cs" />
   </ItemGroup>
 
 </Project>

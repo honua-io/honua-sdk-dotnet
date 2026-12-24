@@ -213,7 +213,7 @@ public sealed class LayerExportResult : IDisposable, IAsyncDisposable
     /// <summary>Response media type of the downloaded export, when available.</summary>
     public string? ContentType { get; internal init; }
 
-    /// <summary>Suggested download file name from <c>Content-Disposition</c>, when provided.</summary>
+    /// <summary>File name from <c>Content-Disposition</c> without any path, or <see langword="null"/> when the server sent no usable name.</summary>
     public string? FileName { get; internal init; }
 
     /// <summary>Advertised content length in bytes, when reported by the server.</summary>

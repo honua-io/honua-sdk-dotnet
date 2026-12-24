@@ -234,7 +234,7 @@ internal sealed class SourceImportCertification
 
     private HttpMessageHandler CreateTransport()
     {
-        var handler = new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All };
+        var handler = new HttpClientHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All };
         if (_tlsRoot is { } root)
         {
             handler.ServerCertificateCustomValidationCallback = (_, certificate, presentedChain, errors) =>

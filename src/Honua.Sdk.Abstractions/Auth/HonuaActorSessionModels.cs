@@ -3,7 +3,9 @@
 
 using System.Net;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk.Abstractions.Auth;
 
@@ -53,6 +55,14 @@ public sealed record HonuaActorSessionRequest
 
     /// <summary>Authorization header scheme used with <see cref="AccessToken"/>, defaulting to <c>Bearer</c>.</summary>
     public string TokenScheme { get; init; } = "Bearer";
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("HonuaActorSessionRequest { ");
+        (this with { AccessToken = HonuaAuthenticationSupport.RedactSecret(AccessToken) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>Classification of an authenticated actor session lookup.</summary>

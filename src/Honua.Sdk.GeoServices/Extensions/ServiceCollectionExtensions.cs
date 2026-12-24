@@ -368,6 +368,6 @@ public static class ServiceCollectionExtensions
         }
 
         private HttpMessageHandler CreateValidatedPrimaryHandler()
-            => HonuaPortalClient.CreateValidatedFeatureServerPrimaryHandler(inner.PrimaryHttpMessageHandlerFactory);
+            => HonuaHttpHandlerDefaults.CreatePrimaryHandler(inner.PrimaryHttpMessageHandlerFactory);
     }
 }

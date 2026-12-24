@@ -52,7 +52,7 @@ public sealed class DuplicateDetector
                     AnswerEquality.AreSame(existingValue, candidateValue))
                 .ToArray();
 
-            if (resolvedOptions.MatchFieldIds.Count > 0 && matchedFields.Length == 0)
+            if (matchedFields.Length < resolvedOptions.MatchFieldIds.Count)
             {
                 continue;
             }

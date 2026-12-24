@@ -150,6 +150,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
             return derived;
         }
 
+        source.RequireTileOrigin(delivery.TargetUri);
         derived.ApiKey = source.ApiKey;
         derived.ApiKeyProvider = source.ApiKeyProvider;
         derived.BearerToken = source.BearerToken;

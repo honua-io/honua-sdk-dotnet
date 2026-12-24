@@ -59,6 +59,7 @@ public partial class HonuaGrpcClientTests
         });
 
         Assert.Equal(limit ?? 9, pages.Sum(page => page.Features.Count));
+        Assert.All(pages, page => Assert.InRange(page.Features.Count, 1, pageSize ?? 9));
         Assert.Equal(limit.HasValue, pages[^1].HasMoreResults);
         Assert.Equal(sentLimit ?? 0, Assert.Single(requests).ResultRecordCountLong);
     }
@@ -194,5 +195,22 @@ public partial class HonuaGrpcClientTests
         }
 
         return pages;
+    }
+
+    [Fact]
+    public async Task QueryPagesAsync_PageSizeAndMaxPages_LimitTheRowsThatAreReturned()
+    {
+        var client = CreateStreamingClient([CreatePage(Enumerable.Range(1, 1000), isLastPage: true)], []);
+
+        var pages = await ReadPagesAsync(client, new FeatureQueryRequest
+        {
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+            PageSize = 10,
+            MaxPages = 2,
+        });
+
+        Assert.Equal([10, 10], pages.Select(page => page.Features.Count));
+        Assert.Equal([10, 10], pages.Select(page => page.NumberReturned));
+        Assert.True(pages[^1].HasMoreResults);
     }
 }

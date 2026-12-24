@@ -108,6 +108,44 @@ public sealed class FormPackageClientTests
         Assert.Equal(expected, PublishedFormPackage.Parse("f", json).Definition.Sections.Single().Fields.Single().Type);
     }
 
+    [Theory]
+    [InlineData("gte", "5", 5, true)]
+    [InlineData("gte", "5", 4, false)]
+    [InlineData("lte", "5", 5, true)]
+    [InlineData("lte", "5", 6, false)]
+    [InlineData("contains", "\"or\"", "North", true)]
+    [InlineData("isEmpty", "null", null, true)]
+    [InlineData("isEmpty", "null", "x", false)]
+    [InlineData("isNotEmpty", "null", null, false)]
+    [InlineData("isNotEmpty", "null", "x", true)]
+    [InlineData("in", "[1, \"x\"]", "x", true)]
+    [InlineData("in", "[1, \"x\"]", 1, true)]
+    [InlineData("in", "[1, \"x\"]", "y", false)]
+    [InlineData("in", "[1, \"x\"]", null, false)]
+    public void PublishedFormPackage_applies_every_visibility_operator(string name, string value, object? answer, bool isVisible)
+    {
+        var form = PublishedFormPackage.Parse("inspection", PublishedWithRule(name, value)).Definition;
+        var record = new FieldRecord { RecordId = "r1", FormId = "inspection", Values = { ["a"] = answer } };
+
+        Assert.Equal(isVisible, !FormValidator.Validate(form, record).IsValid);
+    }
+
+    [Fact]
+    public void PublishedFormPackage_refuses_a_visibility_operator_it_does_not_know()
+    {
+        var failure = Assert.Throws<FormPackageException>(() => PublishedFormPackage.Parse("inspection", PublishedWithRule("near", "1")));
+
+        Assert.Contains("'near'", failure.Message, StringComparison.Ordinal);
+    }
+
+    private static string PublishedWithRule(string name, string value) => $$"""
+        { "formId": "inspection", "version": 1, "status": "published",
+          "package": { "formId": "inspection", "schemaVersion": "honua.form-package.v1",
+            "fields": [ { "fieldId": "a", "type": "text" },
+              { "fieldId": "b", "type": "text", "required": true,
+                "visibility": { "dependsOnFieldId": "a", "operator": "{{name}}", "value": {{value}} } } ] } }
+        """;
+
     [Fact]
     public async Task DownloadPublishedAsync_maps_envelope_and_reopens_offline_cache()
     {

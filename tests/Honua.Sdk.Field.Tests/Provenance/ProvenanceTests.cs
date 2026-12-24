@@ -111,4 +111,30 @@ public sealed class ProvenanceTests
         Assert.Throws<ArgumentNullException>(() => ProvenanceVerifier.Verify(null, null!, pub));
         Assert.Throws<ArgumentException>(() => ProvenanceSigner.Sign(SampleManifest() with { CapturingUserId = "" }, priv));
     }
+
+    [Fact]
+    public void Identifiers_of_more_than_one_line_are_refused()
+    {
+        var (priv, pub) = Ed25519Signing.GenerateKeyPair();
+        var first = SampleManifest() with { DeviceId = "north\ncrew" };
+        var second = SampleManifest() with { CapturingUserId = "north\r\ncrew" };
+        var signed = SignSample(priv);
+        var chain = ProvenanceChainBuilder.StartCapture(SampleManifest(), priv);
+        var link = chain.Assertions[0];
+
+        Assert.Throws<ArgumentException>(() => ProvenanceSigner.Sign(first, priv));
+        Assert.Throws<ArgumentException>(() => ProvenanceChainBuilder.StartCapture(second, priv));
+        Assert.Equal(ProvenanceStatus.Malformed, ProvenanceVerifier.VerifySignature(signed with { Manifest = second }, pub).Status);
+        Assert.Equal(
+            ProvenanceChainStatus.Malformed,
+            ProvenanceChainVerifier.VerifyChain(new ProvenanceChain([link with { Assertion = link.Assertion with { ActorId = "north\ncrew" } }])).Status);
+    }
+
+    [Fact]
+    public void Text_that_is_not_valid_unicode_is_refused()
+    {
+        var (priv, _) = Ed25519Signing.GenerateKeyPair();
+
+        Assert.ThrowsAny<ArgumentException>(() => ProvenanceSigner.Sign(SampleManifest() with { DeviceId = "tablet-\ud800" }, priv));
+    }
 }

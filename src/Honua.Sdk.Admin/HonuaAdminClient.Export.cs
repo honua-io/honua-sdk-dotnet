@@ -196,7 +196,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             return new LayerExportResult(boundedStream)
             {
                 ContentType = response.Content.Headers.ContentType?.MediaType,
-                FileName = HonuaDownloadFileName.From(response.Content.Headers.ContentDisposition),
+                FileName = DownloadFileName.Read(response),
                 ContentLength = declaredLength,
                 IsQueued = false,
                 AcceptedJob = context.AcceptedJob,

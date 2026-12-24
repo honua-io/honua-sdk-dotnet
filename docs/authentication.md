@@ -113,7 +113,11 @@ caller-owned diagnostic code that needs a fixed redaction marker.
 Use `PrimaryHttpMessageHandlerFactory` when a deployment requires client
 certificates, custom trust roots, proxies, or other enterprise transport
 settings. REST clients pass the factory to `HttpClientFactory`; the gRPC client
-passes it to `GrpcChannelOptions.HttpHandler`.
+passes it to `GrpcChannelOptions.HttpHandler`. The handler must not follow
+redirects, because a redirect could take the API key to another host. A
+`SocketsHttpHandler` or `HttpClientHandler` with `AllowAutoRedirect` left at
+`true`, alone or inside another handler, is refused with a
+`HonuaConfigurationException`.
 
 ```csharp
 builder.Services.AddHonuaFeatureServer(o =>
@@ -121,7 +125,7 @@ builder.Services.AddHonuaFeatureServer(o =>
     o.BaseAddress = new Uri("https://honua.example.com");
     o.PrimaryHttpMessageHandlerFactory = () =>
     {
-        var handler = new HttpClientHandler();
+        var handler = new HttpClientHandler { AllowAutoRedirect = false };
         handler.ClientCertificates.Add(clientCertificate);
         return handler;
     };
@@ -179,12 +183,11 @@ recommended rotation mechanism.
 
 The SDK refuses to send credentials over remote plain HTTP. HTTPS is required
 whenever static credentials or credential providers are configured. The only
-HTTP exception is loopback or `localhost` for local development.
+HTTP exception is loopback or `localhost` for local development. The same rule
+applies to the access token of a protected scene.
 
 If a provider throws or its cancellation token is canceled, the current SDK call
-fails before the transport request is sent. Authentication failures from the
-server, such as `401` or `403`, are not retried by the SDK retry policy.
-
+fails before the transport request is sent.
 When the token endpoint does not answer, the call fails with the `Authentication` kind and the code
 `sign_in_failed`. `Retryable` is true. `WriteMayHaveCommitted` is false because the request itself was
 not sent, unless an earlier attempt of the same call was sent and its reply was lost.
@@ -193,5 +196,13 @@ HTTP clients retry transient failures for safe methods. GeoServices also
 retries idempotent `PUT`/`DELETE` requests and the `POST` `/query` fallback.
 See [Client Behavior: Retries](client-behavior.md#retries) for the HTTP status
 codes, transport failures, and gRPC operations covered by each policy.
-Treat the provider as the place to refresh before a request, not as a
-response-time recovery hook for expired credentials.
+These policies do not repeat a request that the server refused with `401` or
+`403`.
+
+A REST client with an `AccessTokenProvider` or a `BearerTokenProvider` refreshes
+a refused token once. When the answer is `401`, or a GeoServices error with the
+code `401`, `498` or `499`, the client asks the provider again and sends the
+request once more with the new token. The request context that an
+`AccessTokenProvider` receives then has `ForceRefresh` set to `true`. The client
+returns the second answer, whatever it is. A client with only a static token or
+an API key returns the first answer.

@@ -41,6 +41,8 @@ public sealed partial class HonuaFeatureServerClient
             ("rollbackOnFailure", request.RollbackOnFailure ? "true" : "false"),
         };
 
+        AddVersion(parameters, request.GdbVersion);
+
         if (request.ForceWrite)
         {
             parameters.Add(("forceWrite", "true"));

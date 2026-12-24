@@ -362,4 +362,47 @@ public sealed class HonuaSceneAssetSessionSecurityTests
         """;
 
     private sealed class PassThroughDelegatingHandler : DelegatingHandler;
+
+    [Theory]
+    [InlineData("https://maps.example.test", "http://maps.example.test", 1, false)]
+    [InlineData("http://maps.example.test", "https://maps.example.test", 0, false)]
+    [InlineData("http://127.0.0.1", "http://127.0.0.1", 1, true)]
+    public async Task SceneToken_TravelsOverPlainHttpOnlyToLoopback(string issuer, string assets, int issued, bool opens)
+    {
+        const string Published = "https://maps.example.test";
+        var tokenRequests = 0;
+        var client = CreateClient(new RecordingHandler((request, _) =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return Task.FromResult(JsonResponse(ReadContractFixture("scene-resolve-protected.v1.json")
+                    .Replace($"{Published}/scenes/protected-campus/access-envelope", $"{issuer}/scenes/protected-campus/access-envelope", StringComparison.Ordinal)
+                    .Replace($"{Published}/scenes/protected-campus/tileset.json", $"{assets}/scenes/protected-campus/tileset.json", StringComparison.Ordinal)));
+            }
+
+            tokenRequests++;
+            var origin = new Uri(assets);
+            return Task.FromResult(JsonResponse(ReadContractFixture("scene-access-envelope.v1.json")
+                .Replace("\"https\"", $"\"{origin.Scheme}\"", StringComparison.Ordinal)
+                .Replace("maps.example.test", origin.Host, StringComparison.Ordinal)
+                .Replace("443", $"{origin.Port}", StringComparison.Ordinal)));
+        }));
+        var resolution = await client.ResolveSceneCatalogAsync("protected-campus");
+        var assetRequests = 0;
+        using var assetHandler = new RecordingHandler((_, _) =>
+        {
+            assetRequests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+        using var session = client.CreateAssetSession(resolution, resolution.Endpoints[0], new HonuaSceneAssetSessionOptions
+        {
+            TimeProvider = new MutableTimeProvider(BaseNow),
+            AssetInnerHandler = assetHandler,
+        });
+
+        var failure = await Record.ExceptionAsync(() => session.FetchAssetAsync("tileset.json"));
+
+        Assert.Equal(opens ? null : typeof(HonuaHttpException), failure?.GetType());
+        Assert.Equal((issued, opens ? 1 : 0), (tokenRequests, assetRequests));
+    }
 }

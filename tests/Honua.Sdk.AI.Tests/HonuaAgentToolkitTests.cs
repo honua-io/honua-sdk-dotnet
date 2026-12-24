@@ -206,7 +206,7 @@ public sealed class HonuaAgentToolkitTests
             },
             new HonuaAgentToolkitOptions
             {
-                Policy = new HonuaAgentSafetyPolicy { AllowMutations = true, ConfirmationToken = "ok-token" },
+                Policy = new HonuaAgentSafetyPolicy { AllowMutations = true, ConfirmationHandler = (request, _) => ValueTask.FromResult(request.ConfirmationToken == "ok-token") },
             });
     }
 

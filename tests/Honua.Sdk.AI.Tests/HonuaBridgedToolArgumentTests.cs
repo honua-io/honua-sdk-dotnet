@@ -96,7 +96,11 @@ public sealed class HonuaBridgedToolArgumentTests
             .Callback((string _, JsonElement? arguments, CancellationToken _) => sent = arguments)
             .ReturnsAsync(new McpCallToolResult());
         var write = BridgedTool("""{"type":"object","properties":{"id":{"type":"string"}},"additionalProperties":false}""") with { Annotations = null };
-        var function = client.Object.ToAIFunction(write, new HonuaAgentSafetyPolicy { AllowMutations = true, ConfirmationToken = "approved" });
+        var function = client.Object.ToAIFunction(write, new HonuaAgentSafetyPolicy
+        {
+            AllowMutations = true,
+            ConfirmationHandler = (request, _) => ValueTask.FromResult(request.ConfirmationToken == "approved"),
+        });
 
         await function.InvokeAsync(ToArguments("""{"id":"1","confirmation_token":"approved"}"""));
 
