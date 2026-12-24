@@ -15,8 +15,11 @@ public static class HonuaAdminOpsExtensions
     // The most events the server returns for one request.
     private const int LargestPage = 200;
 
+    // The server keeps release events only while it runs, so it reports this source as incomplete on every healthy page.
+    private const string ReleaseSource = "release";
+
     // The server picks the jobs of a page by the time they were created, but dates each by the time it finished.
-    /// <summary>Streams matching timeline events, newest first, in pages of 200; with more than 200 jobs, one that ran for long can be missing.</summary>
+    /// <summary>Streams matching timeline events, newest first, in pages of 200; with more than 200 jobs, one that ran for long can be missing, and release events go back only to the last server start.</summary>
     public static async IAsyncEnumerable<OperateEvent> StreamOperateEventsAsync(
         this IHonuaAdminOpsClient client,
         OperateEventQuery? query = null,
@@ -60,11 +63,19 @@ public static class HonuaAdminOpsExtensions
 
     private static void RequireEverySource(OperateEventPageResponse page)
     {
-        if (page.PartialResult)
+        if (!page.PartialResult)
         {
-            var reasons = page.SourceErrors is { Count: > 0 } errors
-                ? string.Join("; ", errors.Select(error => $"{error.Key}: {error.Value}"))
-                : "the server gave no reason";
+            return;
+        }
+
+        var errors = page.SourceErrors ?? new Dictionary<string, string>();
+        var failures = errors
+            .Where(error => !string.Equals(error.Key, ReleaseSource, StringComparison.OrdinalIgnoreCase))
+            .Select(error => $"{error.Key}: {error.Value}")
+            .ToList();
+        if (failures.Count > 0 || errors.Count == 0)
+        {
+            var reasons = failures.Count > 0 ? string.Join("; ", failures) : "the server gave no reason";
             throw new HonuaAdminOperationException($"The timeline is incomplete ({reasons}).", Operation);
         }
     }

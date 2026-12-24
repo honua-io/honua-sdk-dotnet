@@ -165,6 +165,28 @@ public sealed class HonuaAdminOpsProposalsEventsTests
         Assert.Contains("audit: timeout", failure.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""{"release":"release events cover only this server process since it started"}""", null)]
+    [InlineData("""{"release":"release events cover only this server process since it started","job":"job source unavailable"}""", "job: job source unavailable")]
+    [InlineData("{}", "the server gave no reason")]
+    public async Task StreamOperateEventsAsync_AcceptsOnlyTheGapThatEveryServerReports(string sourceErrors, string? expectedFailure)
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(OpsTestPayloads.RawJson(
+            $$"""{"items":[{"eventId":"evt-1","occurredAt":"2026-11-29T10:00:00Z"}],"partialResult":true,"sourceErrors":{{sourceErrors}}}""")));
+        var ids = new List<string>();
+
+        var failure = await Record.ExceptionAsync(async () =>
+        {
+            await foreach (var item in client.StreamOperateEventsAsync())
+            {
+                ids.Add(item.EventId);
+            }
+        });
+
+        Assert.Equal(expectedFailure is null ? ["evt-1"] : [], ids);
+        Assert.Equal(expectedFailure is null ? null : $"The timeline is incomplete ({expectedFailure}).", failure?.Message);
+    }
+
     private static string TimelinePage(IEnumerable<(string Id, DateTimeOffset At)> stored, Uri request)
     {
         var query = System.Web.HttpUtility.ParseQueryString(request.Query);
