@@ -67,9 +67,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
             queryParams.Add(("magicKey", options.MagicKey));
         }
 
-        if (options?.CountryCodes is { Count: > 0 })
+        if (CountryFilter(options?.CountryCodes) is { } countryCodes)
         {
-            queryParams.Add(("countryCode", string.Join(",", options.CountryCodes)));
+            queryParams.Add(("countryCodes", countryCodes));
         }
 
         AddCommonSearchParameters(
@@ -177,9 +177,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
             ("f", "json"),
         };
 
-        if (options?.CountryCodes is { Count: > 0 })
+        if (CountryFilter(options?.CountryCodes) is { } countryCodes)
         {
-            queryParams.Add(("countryCode", string.Join(",", options.CountryCodes)));
+            queryParams.Add(("countryCodes", countryCodes));
         }
 
         AddCommonSearchParameters(
@@ -244,9 +244,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         var wkid = options?.SpatialReferenceWkid ?? DefaultSpatialReferenceWkid;
         queryParams.Add(new KeyValuePair<string, string>("outSR", wkid.ToString(CultureInfo.InvariantCulture)));
 
-        if (options?.CountryCodes is { Count: > 0 })
+        if (CountryFilter(options?.CountryCodes) is { } countryCodes)
         {
-            queryParams.Add(new KeyValuePair<string, string>("sourceCountry", string.Join(",", options.CountryCodes)));
+            queryParams.Add(new KeyValuePair<string, string>("countryCodes", countryCodes));
         }
 
         if (options?.SearchExtent is { } searchExtent)
@@ -327,6 +327,16 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         {
             queryParams.Add(("outFields", fields));
         }
+    }
+
+    private static string? CountryFilter(IReadOnlyList<string>? codes)
+    {
+        if (codes?.FirstOrDefault(code => code is not [var first, var second] || !char.IsAsciiLetter(first) || !char.IsAsciiLetter(second)) is { } invalid)
+        {
+            throw new ArgumentException($"'{invalid}' is not a two-letter ISO 3166-1 country code.", nameof(codes));
+        }
+
+        return codes is { Count: > 0 } ? string.Join(',', codes) : null;
     }
 
     private static string? JoinCsv(IReadOnlyList<string>? values)

@@ -132,6 +132,7 @@ internal sealed class SampleArguments(string serviceId, bool setOptionalValues, 
     private string? TextFor(string name) => name.ToUpperInvariant() switch
     {
         "SERVICEID" => serviceId,
+        "COUNTRYCODES" => "US",
         var crs when crs.EndsWith("CRS", StringComparison.Ordinal) || crs.EndsWith("SPATIALREFERENCE", StringComparison.Ordinal) => "EPSG:4326",
         var url when url.EndsWith("URL", StringComparison.Ordinal) => RestClientHost.BaseAddress.AbsoluteUri,
         _ => null,
