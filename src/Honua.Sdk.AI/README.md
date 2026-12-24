@@ -77,6 +77,8 @@ To offer the tools of an MCP server too, pass them to `toolkit.GetAIFunctions(br
 - MCP tools bridged with `AsAIFunctionsAsync` or `ToAIFunction`, and any `AIFunction` wrapped with `WithSafetyPolicy`, follow the same policy; a tool without a read-only hint counts as a write.
 - Arguments are checked against the tool's JSON Schema before any request. An unknown, missing or mistyped argument returns `invalid_arguments`, which names it and lists the valid ones. MCP tools are checked against the schema their server declares.
 - A shortened answer says so: `metadata.truncated` is `true`, and `metadata.appliedLimit` is the limit that was applied. Bridged tools report a lowered limit in `_meta`; a failed call reports none.
+- Limits are lowered for reads only. A call that changes data runs with exactly the arguments that were approved.
+- When a finished change answers with more than `MaxResponseBytes`, the result is a success whose data has `responseOmitted: true`. Do not repeat the call.
 - Confirmation delegate or constant-time confirmation token required when mutations are enabled.
 - A confirmation request lists every argument of the call. An argument whose name marks a credential keeps its name and shows `[REDACTED]` as its value, at every depth.
 - Every tool call validates the origin of the client that serves it. Clients registered with an `AddHonua*` method carry their own origin; set `TargetOrigin` only for clients you build by hand. A client with no known origin sends no request.
