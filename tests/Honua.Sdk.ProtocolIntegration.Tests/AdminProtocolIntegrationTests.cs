@@ -36,6 +36,10 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         var service = await _fixture.CatalogClient.GetServiceAsync(_fixture.Options.ServiceName, timeout.Token).ConfigureAwait(false);
         Assert.NotNull(service);
         Assert.Equal(_fixture.Options.ServiceName, service.Name);
+        Assert.NotEmpty(service.GeometryTypes);
+
+        var points = await _fixture.CatalogClient.SearchAsync(new() { GeometryTypes = ["Point"] }, timeout.Token).ConfigureAwait(false);
+        Assert.Contains(points.Items, item => string.Equals(item.ServiceName, _fixture.Options.ServiceName, StringComparison.OrdinalIgnoreCase));
     }
 
     [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
@@ -88,5 +92,49 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         }
 
         Assert.NotNull(Assert.Single(batch));
+    }
+
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
+    public async Task GeocodingBatch_ReturnsOneResultPerAddressInOrder()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+
+        var batch = await _fixture.GeocodingClient.BatchGeocodeAsync(
+            [_fixture.Options.GeocodeText!, "zzqx no such place 000", _fixture.Options.GeocodeText!],
+            cancellationToken: timeout.Token).ConfigureAwait(false);
+
+        Assert.Equal([true, false, true], batch.Select(result => result is not null));
+    }
+
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
+    public async Task GeocodingForward_AcceptsACountryFilter()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+
+        var forward = await _fixture.GeocodingClient.ForwardGeocodeAsync(
+            _fixture.Options.GeocodeText!,
+            new Honua.Sdk.Admin.Geocoding.ForwardGeocodeOptions { CountryCodes = ["US"] },
+            timeout.Token).ConfigureAwait(false);
+
+        Assert.NotEmpty(forward);
+    }
+
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Geocoding)]
+    public async Task GeocodingReverse_WhereNoAddressIsKnown_ReturnsNull()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+
+        Assert.Null(await _fixture.GeocodingClient.ReverseGeocodeAsync(-48.5, -123.4, cancellationToken: timeout.Token).ConfigureAwait(false));
+    }
+
+    [ProtocolIntegrationFact]
+    public async Task OperateEvents_AreStreamedOnceEach()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+
+        var events = await _fixture.AdminClient.StreamOperateEventsAsync(cancellationToken: timeout.Token).ToListAsync(timeout.Token).ConfigureAwait(false);
+
+        Assert.Equal(events.Count, events.Select(item => item.EventId).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(events.OrderByDescending(item => item.OccurredAt).Select(item => item.OccurredAt), events.Select(item => item.OccurredAt));
     }
 }
