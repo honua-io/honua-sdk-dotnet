@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using NetTopologySuite.Geometries;
 
@@ -9,9 +10,12 @@ namespace Honua.Sdk.Geometry.Vector.Internal;
 
 internal static class GmlPositions
 {
-    public static Coordinate[] Read(XElement geometry) => [.. geometry.Elements().SelectMany(ReadChild)];
+    public static Coordinate[] Read(XElement geometry) => [.. GmlGeometryBuilder.KnownChildrenOf(geometry, IsPositions).SelectMany(ReadChild)];
 
     public static string[] SplitValues(XElement element) => SplitAtWhitespace(element.Value);
+
+    private static bool IsPositions(string name)
+        => name is "pos" or "posList" or "coordinates" or "coord" or "pointProperty" or "pointRep";
 
     private static IEnumerable<Coordinate> ReadChild(XElement child) => child.Name.LocalName switch
     {
@@ -19,8 +23,7 @@ internal static class GmlPositions
         "posList" => ReadList(child),
         "coordinates" => ReadTuples(child),
         "coord" => [ReadParts(child)],
-        "pointProperty" or "pointRep" => GmlGeometryBuilder.ContentOf(child).SelectMany(Read),
-        _ => [],
+        _ => GmlGeometryBuilder.ContentOf(child).SelectMany(Read),
     };
 
     private static Coordinate ReadPosition(XElement position)
@@ -70,9 +73,12 @@ internal static class GmlPositions
         var tupleSeparator = Separator(coordinates, "ts", " ");
         var valueSeparator = Separator(coordinates, "cs", ",");
         var decimalSeparator = Separator(coordinates, "decimal", ".");
+        var text = string.IsNullOrWhiteSpace(valueSeparator)
+            ? coordinates.Value
+            : Regex.Replace(coordinates.Value, $@"\s*{Regex.Escape(valueSeparator)}\s*", _ => valueSeparator);
         var tuples = string.IsNullOrWhiteSpace(tupleSeparator)
-            ? SplitAtWhitespace(coordinates.Value)
-            : coordinates.Value.Split(tupleSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            ? SplitAtWhitespace(text)
+            : text.Split(tupleSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return tuples.Select(tuple =>
         {
             var values = string.IsNullOrWhiteSpace(valueSeparator)

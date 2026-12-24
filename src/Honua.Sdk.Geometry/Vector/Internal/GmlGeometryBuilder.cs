@@ -17,8 +17,9 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
         "MultiPoint" => factory.CreateMultiPoint([.. MembersOf(element).Select(BuildPoint)]),
         "MultiCurve" or "MultiLineString" => factory.CreateMultiLineString([.. MembersOf(element).Select(BuildLine)]),
         "MultiSurface" or "MultiPolygon" => factory.CreateMultiPolygon([.. MembersOf(element).SelectMany(BuildPolygons)]),
-        "Curve" or "CompositeCurve" => BuildLine(element),
+        "Curve" or "CompositeCurve" or "OrientableCurve" => BuildLine(element),
         "Polygon" => BuildPolygon(element),
+        "OrientableSurface" => BuildSurface(element),
         "Surface" or "CompositeSurface" or "PolyhedralSurface" or "TriangulatedSurface" or "Tin" => BuildSurface(element),
         "LineString" => BuildLine(element),
         "LinearRing" => BuildRing(element),
@@ -29,12 +30,20 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
     private static NotSupportedException Unsupported(XElement element)
         => new($"The GML element '{element.Name.LocalName}' is not supported in a geometry.");
 
-    private static IEnumerable<XElement> MembersOf(XElement collection)
-        => collection.Elements().Where(IsMemberProperty).SelectMany(ContentOf);
+    // Refuses a child that holds positions and that the reader does not know, so that no part goes missing.
+    public static IEnumerable<XElement> KnownChildrenOf(XElement element, Func<string, bool> isKnown)
+        => element.Elements().Where(child => isKnown(child.Name.LocalName) || (IsAuxiliary(child)
+            ? false
+            : throw Unsupported(child)));
 
-    private static bool IsMemberProperty(XElement element)
-        => element.Name.LocalName.EndsWith("Member", StringComparison.Ordinal) ||
-           element.Name.LocalName.EndsWith("Members", StringComparison.Ordinal);
+    private static bool IsAuxiliary(XElement child)
+        => child.Name.LocalName is "boundedBy" or "controlPoint" || !child.DescendantsAndSelf().Any(GmlGeometryElements.HoldsPositions);
+
+    private static IEnumerable<XElement> MembersOf(XElement collection)
+        => KnownChildrenOf(collection, IsMemberProperty).SelectMany(ContentOf);
+
+    private static bool IsMemberProperty(string name)
+        => name.EndsWith("Member", StringComparison.Ordinal) || name.EndsWith("Members", StringComparison.Ordinal);
 
     public static IEnumerable<XElement> ContentOf(XElement property)
         => property.Attribute(XLink + "href") is { } reference && !property.HasElements
@@ -42,23 +51,30 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
                 $"The GML element '{property.Name.LocalName}' refers to '{reference.Value}' instead of holding the geometry.")
             : property.Elements();
 
-    private static IEnumerable<XElement> ChildrenOf(XElement element, params string[] names)
-        => element.Elements().Where(child => names.Contains(child.Name.LocalName)).SelectMany(ContentOf);
+    private static IEnumerable<XElement> HeldIn(XElement element, params string[] properties)
+        => KnownChildrenOf(element, properties.Contains).SelectMany(ContentOf);
 
     private LineString BuildLine(XElement element) => factory.CreateLineString(ReadLine(element));
 
     private Coordinate[] ReadLine(XElement element) => element.Name.LocalName switch
     {
-        "LineString" or "LinearRing" => ReadPositions(element),
-        "Curve" => CurvePositions.Join(ChildrenOf(element, "segments").Select(ReadSegment)),
+        "LineString" or "LinearRing" => GmlPositions.Read(element),
+        "Curve" => CurvePositions.Join(HeldIn(element, "segments").Select(ReadSegment)),
         "CompositeCurve" or "Ring" => CurvePositions.Join(MembersOf(element).Select(ReadLine)),
+        "OrientableCurve" => ReadOrientable(element),
         _ => throw Unsupported(element),
     };
 
+    private Coordinate[] ReadOrientable(XElement element)
+    {
+        var line = CurvePositions.Join(HeldIn(element, "baseCurve").Select(ReadLine));
+        return element.Attribute("orientation")?.Value == "-" ? [.. line.Reverse()] : line;
+    }
+
     private Coordinate[] ReadSegment(XElement segment) => segment.Name.LocalName switch
     {
-        "LineStringSegment" => ReadPositions(segment),
-        "Arc" or "ArcString" => CurvePositions.FromArcs(ReadPositions(segment)),
+        "LineStringSegment" => GmlPositions.Read(segment),
+        "Arc" or "ArcString" => CurvePositions.FromArcs(GmlPositions.Read(segment)),
         _ => throw Unsupported(segment),
     };
 
@@ -72,37 +88,30 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
     {
         "Polygon" or "PolygonPatch" or "Triangle" or "Rectangle" => [BuildPolygon(element)],
         "Surface" or "PolyhedralSurface" or "TriangulatedSurface" or "Tin" =>
-            ChildrenOf(element, "patches", "polygonPatches", "trianglePatches").SelectMany(BuildPolygons),
+            HeldIn(element, "patches", "polygonPatches", "trianglePatches").SelectMany(BuildPolygons),
+        "OrientableSurface" => HeldIn(element, "baseSurface").SelectMany(BuildPolygons),
         "CompositeSurface" => MembersOf(element).SelectMany(BuildPolygons),
         _ => throw Unsupported(element),
     };
 
     private Polygon BuildPolygon(XElement element)
     {
-        var shell = ChildrenOf(element, "exterior", "outerBoundaryIs").Select(BuildRing).SingleOrDefault();
-        LinearRing[] holes = [.. ChildrenOf(element, "interior", "innerBoundaryIs").Select(BuildRing)];
+        var rings = KnownChildrenOf(element, name => IsShell(name) || name is "interior" or "innerBoundaryIs").ToLookup(ring => IsShell(ring.Name.LocalName));
+        var shell = rings[true].SelectMany(ContentOf).Select(BuildRing).SingleOrDefault();
+        LinearRing[] holes = [.. rings[false].SelectMany(ContentOf).Select(BuildRing)];
         return factory.CreatePolygon(shell, holes);
     }
+
+    private static bool IsShell(string name) => name is "exterior" or "outerBoundaryIs";
 
     private LinearRing BuildRing(XElement element) => factory.CreateLinearRing(ReadLine(element));
 
     private Point BuildPoint(XElement element)
         => element.Name.LocalName != "Point" ? throw Unsupported(element)
-            : ReadPositions(element) switch
+            : GmlPositions.Read(element) switch
             {
                 [] => factory.CreatePoint(),
                 [var position] => factory.CreatePoint(position),
                 var positions => throw new FormatException($"A GML Point holds {positions.Length} positions."),
             };
-
-    private Coordinate[] ReadPositions(XElement element)
-    {
-        var positions = GmlPositions.Read(element);
-        foreach (var position in positions)
-        {
-            factory.PrecisionModel.MakePrecise(position);
-        }
-
-        return positions;
-    }
 }

@@ -70,7 +70,7 @@ internal static class GmlGeometryElements
     private static CrsName? ReadCrs(XElement element)
         => ReadSrsName(element) is { } srsName ? CrsName.Parse(srsName) : null;
 
-    private static bool HoldsPositions(XElement element)
+    public static bool HoldsPositions(XElement element)
         => GmlNamespaces.IsGml(element) && element.Name.LocalName is
             "pos" or "posList" or "coordinates" or "coord" or "lowerCorner" or "upperCorner";
 

@@ -319,7 +319,10 @@ public sealed class GmlVectorPayloadReaderTests
     [Theory]
     [InlineData("<gml:Solid/>", "'Solid'")]
     [InlineData("<gml:Envelope><gml:pos>0 0</gml:pos><gml:pos>1 1</gml:pos></gml:Envelope>", "'Envelope'")]
-    [InlineData("<gml:MultiGeometry><gml:geometryMember><gml:OrientableCurve/></gml:geometryMember></gml:MultiGeometry>", "'OrientableCurve'")]
+    [InlineData("<gml:MultiGeometry><gml:geometryMember><gml:GeometricComplex/></gml:geometryMember></gml:MultiGeometry>", "'GeometricComplex'")]
+    [InlineData("<gml:MultiGeometry><app:part><gml:Point><gml:pos>1 2</gml:pos></gml:Point></app:part></gml:MultiGeometry>", "'part'")]
+    [InlineData("<gml:Point><app:place><gml:pos>1 2</gml:pos></app:place></gml:Point>", "'place'")]
+    [InlineData("<gml:Polygon><app:ring><gml:LinearRing><gml:posList>0 0 1 0 1 1 0 0</gml:posList></gml:LinearRing></app:ring></gml:Polygon>", "'ring'")]
     [InlineData("<gml:Curve><gml:segments><gml:Clothoid/></gml:segments></gml:Curve>", "'Clothoid'")]
     [InlineData("<gml:Surface><gml:patches><gml:Cone/></gml:patches></gml:Surface>", "'Cone'")]
     [InlineData("""<gml:MultiCurve><gml:curveMember xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#c1"/></gml:MultiCurve>""", "'#c1'")]
@@ -331,6 +334,7 @@ public sealed class GmlVectorPayloadReaderTests
     [InlineData("<gml:posList>0 0 1E1\n1e1\t20 20</gml:posList>")]
     [InlineData("<gml:pos>0\n0</gml:pos><gml:pos>1E1 10</gml:pos><gml:pos>20 20</gml:pos>")]
     [InlineData("<gml:coordinates>0,0 1E1,10\n20,20</gml:coordinates>")]
+    [InlineData("<gml:coordinates>0, 0 1E1 , 10 20,\n20</gml:coordinates>")]
     [InlineData("<gml:coordinates decimal=\",\" cs=\" \" ts=\";\">0,0 0; 10 10,0;20 20</gml:coordinates>")]
     [InlineData("<gml:coord><gml:X>0</gml:X><gml:Y>0</gml:Y></gml:coord><gml:coord><gml:X>10</gml:X><gml:Y>10</gml:Y></gml:coord><gml:coord><gml:X>20</gml:X><gml:Y>20</gml:Y></gml:coord>")]
     [InlineData("<gml:pointProperty><gml:Point><gml:pos>0 0</gml:pos></gml:Point></gml:pointProperty><gml:pos>10 10</gml:pos><gml:pos>20 20</gml:pos>")]
@@ -374,6 +378,32 @@ public sealed class GmlVectorPayloadReaderTests
             """);
 
         Assert.Equal([new(0, 0), new(1, 0), new(2, 0), new(2, 1), new(5, 5)], Assert.IsType<LineString>(line.Geometry).Coordinates);
+    }
+
+    [Theory]
+    [InlineData("+", 0, 1)]
+    [InlineData("-", 1, 0)]
+    public async Task OrientableCurve_RunsInItsOrientation(string orientation, double first, double last)
+    {
+        var line = await ReadShapeAsync($"""
+            <gml:MultiCurve><gml:curveMember><gml:OrientableCurve orientation="{orientation}"><gml:baseCurve>
+              <gml:LineString><gml:posList>0 0 1 0</gml:posList></gml:LineString>
+            </gml:baseCurve></gml:OrientableCurve></gml:curveMember></gml:MultiCurve>
+            """);
+
+        Assert.Equal([new(first, 0), new(last, 0)], line.Geometry!.Coordinates);
+    }
+
+    [Fact]
+    public async Task OrientableSurface_IsReadAsItsBaseSurface()
+    {
+        var surface = await ReadShapeAsync("""
+            <gml:MultiSurface><gml:surfaceMember><gml:OrientableSurface orientation="-"><gml:baseSurface>
+              <gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>0 0 1 0 1 1 0 0</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>
+            </gml:baseSurface></gml:OrientableSurface></gml:surfaceMember></gml:MultiSurface>
+            """);
+
+        Assert.Equal(0.5, surface.Geometry!.Area);
     }
 
     [Fact]
