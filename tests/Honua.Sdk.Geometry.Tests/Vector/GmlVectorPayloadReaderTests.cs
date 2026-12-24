@@ -518,10 +518,25 @@ public sealed class GmlVectorPayloadReaderTests
     }
 
     [Fact]
+    public async Task ExtentOfAFeature_IsNotTheExtentOfACollectionInIt()
+    {
+        var result = await ReadDocumentAsync("""
+            <app:Park gml:id="1" xmlns:app="http://example.com/app" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2">
+              <gml:boundedBy><gml:Envelope srsName="EPSG:3857"><gml:lowerCorner>0 0</gml:lowerCorner><gml:upperCorner>10 10</gml:upperCorner></gml:Envelope></gml:boundedBy>
+              <app:trees><wfs:FeatureCollection>
+                <gml:boundedBy><gml:Envelope srsName="EPSG:3857"><gml:lowerCorner>1 1</gml:lowerCorner><gml:upperCorner>2 2</gml:upperCorner></gml:Envelope></gml:boundedBy>
+              </wfs:FeatureCollection></app:trees>
+            </app:Park>
+            """);
+
+        Assert.Equal(new Envelope(0, 10, 0, 10), result.Extent);
+    }
+
+    [Fact]
     public async Task NestedPropertyThatHoldsTextInOneFeature_IsTextInAll()
     {
         var result = await ReadAsync("""
-            <wfs:member><app:Park gml:id="1"><app:address><app:unit>12A</app:unit><app:floor>1</app:floor></app:address></app:Park></wfs:member>
+            <wfs:member><app:Park gml:id="1"><app:address><app:unit>12A</app:unit><app:floor>1</app:floor><gml:Point srsName="EPSG:3857"><gml:pos>0 0</gml:pos></gml:Point></app:address></app:Park></wfs:member>
             <wfs:member><app:Park gml:id="2"><app:address><app:unit>12</app:unit><app:floor>2</app:floor></app:address></app:Park></wfs:member>
             """);
 
