@@ -355,6 +355,11 @@ public sealed partial class OfflineSyncEngine
             return UploadEvaluation.Conflict(reason, error) with { WasRefused = true };
         }
 
+        if (response.UpdateResults.Any(result => IsNotFound(result.Error)))
+        {
+            return UploadEvaluation.RequiresReview($"The server no longer has this feature: {reason}", error) with { WasRefused = true };
+        }
+
         if (IsRetryable(error))
         {
             var held = UploadEvaluation.Retryable(reason, error);

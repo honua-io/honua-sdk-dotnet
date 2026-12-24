@@ -3,6 +3,7 @@
 
 using System.Reflection;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,10 @@ internal sealed record RestClientSettings
 
     public bool ApplicationHttpClient { get; init; }
 
+    public int RegistrationCount { get; init; } = 1;
+
+    public Func<CancellationToken, Task<string?>>? BearerTokenProvider { get; init; }
+
     public Action<IHonuaClientOptions>? Configure { get; init; }
 }
 
@@ -41,7 +46,7 @@ internal sealed class RestClientHost : IDisposable
     public RestClientHost(ServerReply reply, RestClientSettings? settings = null)
     {
         _settings = settings ?? new RestClientSettings();
-        foreach (var registration in Registrations)
+        foreach (var registration in Enumerable.Repeat(Registrations, _settings.RegistrationCount).SelectMany(all => all))
         {
             var optionsType = registration.GetParameters()[1].ParameterType.GenericTypeArguments[0];
             typeof(RestClientHost).GetMethod(nameof(Register), BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -65,6 +70,11 @@ internal sealed class RestClientHost : IDisposable
             options.EnableRetry = _settings.EnableRetry;
             options.Timeout = _settings.Timeout ?? options.Timeout;
             options.TotalTimeout = _settings.TotalTimeout;
+            if (_settings.BearerTokenProvider is { } provider)
+            {
+                options.GetType().GetProperty(nameof(IHonuaAuthenticationOptions.BearerTokenProvider))!.SetValue(options, provider);
+            }
+
             _settings.Configure?.Invoke(options);
         }
     }

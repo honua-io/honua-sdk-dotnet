@@ -93,10 +93,11 @@ public sealed partial class HonuaGrpcClient
         ArgumentNullException.ThrowIfNull(request);
 
         var protoRequest = ProtoAdapter.ToProtoRequest(request);
-        var metadata = await BuildMetadataAsync("QueryFeaturesStream", cancellationToken).ConfigureAwait(false);
+        var deadline = HonuaGrpcClientSupport.CreateStreamDeadline(_options);
+        var metadata = await BuildMetadataAsync("QueryFeaturesStream", deadline, cancellationToken).ConfigureAwait(false);
         var context = Call("QueryFeaturesStream");
         using var call = await HonuaGrpcClientSupport.OpenStreamAsync(
-            () => _client.QueryFeaturesStream(protoRequest, metadata, HonuaGrpcClientSupport.CreateStreamDeadline(_options), cancellationToken),
+            () => _client.QueryFeaturesStream(protoRequest, metadata, deadline, cancellationToken),
             context,
             cancellationToken).ConfigureAwait(false);
         IReadOnlyList<Proto.FieldDefinition>? streamFields = null;

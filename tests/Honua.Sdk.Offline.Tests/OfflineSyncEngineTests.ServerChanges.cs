@@ -152,6 +152,47 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Empty(edits.Requests);
     }
 
+    [Theory]
+    [InlineData(OfflineConflictStrategy.ManualReview, 0, 1)]
+    [InlineData(OfflineConflictStrategy.ServerWins, 0, 0)]
+    [InlineData(OfflineConflictStrategy.ClientWins, 1, 0)]
+    public async Task PushAsync_ServerDeletedTheEditedFeature_FollowsTheStrategy(OfflineConflictStrategy strategy, int requests, int conflicts)
+    {
+        var (journal, edits) = await PushAgainstAsync(
+            CreateEditOfBase(OfflineEditOperationKind.Update, """{"status":"closed"}"""), current: null, strategy);
+
+        Assert.Equal((requests, conflicts), (edits.Requests.Count, journal.Conflicts.Count));
+        Assert.All(journal.Conflicts, conflict => Assert.Contains("deleted", conflict.Reason, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task PushAsync_DeleteOfAFeatureThatIsGone_IsSent()
+    {
+        var (journal, edits) = await PushAgainstAsync(CreateEditOfBase(OfflineEditOperationKind.Delete, "{}"), current: null);
+
+        Assert.Empty(journal.Conflicts);
+        Assert.Single(edits.Requests);
+    }
+
+    [Theory]
+    [InlineData(404, OfflineConflictStrategy.ManualReview)]
+    [InlineData(1002, OfflineConflictStrategy.ManualReview)]
+    [InlineData(1002, OfflineConflictStrategy.ServerWins)]
+    [InlineData(1002, OfflineConflictStrategy.ClientWins)]
+    public async Task PushAsync_ServerAnswersThatTheFeatureIsGone_KeepsTheEditForReview(int code, OfflineConflictStrategy strategy)
+    {
+        var journal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Update)]);
+        var edits = new AnsweringClient(_ => new FeatureEditResponse
+        {
+            UpdateResults = [new() { Error = new FeatureEditError { Code = code, Message = "Feature not found" } }],
+        });
+
+        await CreateEngine(new FakeQueryClient(), edits, new FakeOfflineStore(), journal, options: new() { ConflictStrategy = strategy })
+            .PushAsync(PackageId);
+
+        Assert.Contains("Feature not found", Assert.Single(journal.Conflicts).Reason, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task PushAsync_ServerRowCannotBeRead_KeepsTheEditQueued()
     {
@@ -198,13 +239,13 @@ public sealed partial class OfflineSyncEngineTests
 
     private static async Task<(FakeChangeJournal Journal, FakeEditClient Edits)> PushAgainstAsync(
         OfflineChangeJournalEntry edit,
-        FeatureRecord current,
+        FeatureRecord? current,
         OfflineConflictStrategy strategy = OfflineConflictStrategy.ManualReview)
     {
         var journal = new FakeChangeJournal([edit]);
         var edits = CreateAcceptingClient();
         var query = new FakeQueryClient();
-        query.Pages.Enqueue(new FeatureQueryResult { Features = [current] });
+        query.Pages.Enqueue(new FeatureQueryResult { Features = current is null ? [] : [current] });
         var options = new OfflineSyncEngineOptions { ConflictStrategy = strategy };
         await CreateEngine(query, edits, new FakeOfflineStore(), journal, options: options).PushAsync(PackageId);
         return (journal, edits);

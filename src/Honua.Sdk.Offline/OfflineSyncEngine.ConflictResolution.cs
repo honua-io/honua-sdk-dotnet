@@ -14,6 +14,7 @@ public sealed partial class OfflineSyncEngine
 
     // GeoServices REST per-feature edit result codes.
     private const int UnspecifiedErrorCode = 1000;
+    private const int UpdateNotFoundCode = 1002;
     private const int UpdateConflictCode = 1004;
     private const int FeatureLockedCode = 1005;
     private const int CommitOutcomeUnknownCode = 1009;
@@ -75,6 +76,8 @@ public sealed partial class OfflineSyncEngine
 
     private static bool IsConflict(FeatureEditError? error)
         => error?.Code is 409 or 412 or UpdateConflictCode;
+
+    private static bool IsNotFound(FeatureEditError? error) => error?.Code is 404 or UpdateNotFoundCode;
 
     private static bool IsRetryable(FeatureEditError? error)
         => error is { NotSent: true }

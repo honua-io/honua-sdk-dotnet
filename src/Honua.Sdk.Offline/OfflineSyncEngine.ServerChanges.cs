@@ -117,8 +117,10 @@ public sealed partial class OfflineSyncEngine
             FeatureIds = knownVersions.Select(version => version.Id!).Distinct().ToArray(),
             IncludeGeometry = true,
         };
+        var isOnServer = false;
         await foreach (var page in _queryClients.GetFor(edit.Source).QueryPagesAsync(request, cancellationToken).ConfigureAwait(false))
         {
+            isOnServer |= page.Features.Count > 0;
             foreach (var current in page.Features.Where(feature => !string.IsNullOrWhiteSpace(feature.Id)))
             {
                 var versions = versionsById[FeatureIdentity.Of(edit, current.Id, objectId: null).Single()].ToArray();
@@ -131,7 +133,9 @@ public sealed partial class OfflineSyncEngine
             }
         }
 
-        return null;
+        return isOnServer || edit.OperationKind == OfflineEditOperationKind.Delete
+            ? null
+            : UploadEvaluation.Conflict("The feature was deleted on the server since this edit was made.", null);
     }
 
     // A delete discards every value, so any value that no known version has is a conflict.

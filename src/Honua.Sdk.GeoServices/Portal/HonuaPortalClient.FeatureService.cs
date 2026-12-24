@@ -123,12 +123,8 @@ public sealed partial class HonuaPortalClient
             primaryHandler = null;
 #pragma warning restore CA2000
 
-            var usesDiResilience = options?.PrimaryHttpMessageHandlerFactory is null && _handlerFactory is not null;
 #pragma warning disable CA2000
-            if (!usesDiResilience)
-            {
-                pipelineHandler = new HonuaRequestGuardHandler(_options) { InnerHandler = pipelineHandler };
-            }
+            pipelineHandler = new HonuaRequestGuardHandler(_options) { InnerHandler = pipelineHandler };
 #pragma warning restore CA2000
 
             var client = new HttpClient(pipelineHandler, disposeHandler: true)

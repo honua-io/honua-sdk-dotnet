@@ -120,7 +120,7 @@ internal static partial class DiagnosticSanitizer
             throw new DiagnosticSafetyException("body-over-budget", "Diagnostic body exceeds the 25 MiB intake ceiling.");
 
         string digest = Convert.ToHexStringLower(SHA256.HashData(body));
-        int scanLength = Math.Min(body.Length, previewBytes * 8);
+        int scanLength = CutBetweenCharacters(body, previewBytes * 8);
         string decoded;
         try
         {
@@ -141,6 +141,20 @@ internal static partial class DiagnosticSanitizer
             preview,
             digest);
     }
+
+    private static int CutBetweenCharacters(byte[] text, int maxLength)
+    {
+        if (text.Length <= maxLength)
+            return text.Length;
+
+        const int longestContinuation = 3;
+        int cut = maxLength;
+        while (cut > maxLength - longestContinuation && IsUtf8Continuation(text[cut]))
+            cut--;
+        return cut;
+    }
+
+    private static bool IsUtf8Continuation(byte value) => (value & 0xC0) == 0x80;
 
     internal static string NormalizePath(string input)
     {

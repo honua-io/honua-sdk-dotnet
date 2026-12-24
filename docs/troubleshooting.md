@@ -101,7 +101,8 @@ Both work. `BaseAddress` (`Uri`) is preferred for parity with the REST SDK clien
 ### A call fails with `FailureKind == Timeout` even though the server is healthy
 
 The server took longer to answer than `Options.Timeout` allows. With retry enabled, one attempt
-may take about 45% of `Timeout` (45 seconds at the default of 100 seconds). Raise `Timeout`, or
+of a request that can be repeated may take about 45% of `Timeout` (45 seconds at the default of
+100 seconds), and a write that is never repeated may take all of it. Raise `Timeout`, or
 disable retries with `EnableRetry = false` while you isolate the slow call. The message names the
 server, the time waited and the setting.
 

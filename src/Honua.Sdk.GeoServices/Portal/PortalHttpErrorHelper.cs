@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
@@ -19,9 +20,8 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var response = await _httpClient
-            .SendWithinAsync(request, new RequestLimits(request, RequestTimeouts.Of(_options)), cancellationToken)
-            .ConfigureAwait(false);
+        var limits = new RequestLimits(request, RequestTimeouts.Of(_options));
+        using var response = await limits.SendAsync(token => SignInAndSendAsync(request, token), cancellationToken).ConfigureAwait(false);
 
         string body;
         try
@@ -38,6 +38,20 @@ internal sealed class PortalHttpTransport(HttpClient httpClient, HonuaPortalClie
 
         EnsurePortalSuccess(response, body);
         return body;
+    }
+
+    // An application's own HttpClient has no handler that signs in.
+    private async Task<HttpResponseMessage> SignInAndSendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (!request.Options.TryGetValue(HonuaPortalAuthHandler.SkipDefaultAuthOption, out _) &&
+            HonuaAuthenticationSupport.HasCredentialSource(_options))
+        {
+            await request.SignInAsync(
+                () => HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(request, _options, "portal", cancellationToken), cancellationToken).ConfigureAwait(false);
+            request.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
+        }
+
+        return await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
     }
 
     internal static HonuaResponseReader Json { get; } =

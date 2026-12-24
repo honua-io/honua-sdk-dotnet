@@ -90,7 +90,8 @@ The SDK includes two built-in provider hooks:
 - `HonuaOAuthAuthorizationCodeTokenProvider` for authorization-code and refresh-token flows.
 
 Both providers call a standard token endpoint, cache the current access token
-in memory, and refresh before expiry using `RefreshSkew`. They do not persist
+in memory, and refresh before expiry using `RefreshSkew`. A token that lives for less
+than twice the skew is refreshed after half of its life. They do not persist
 tokens or log token endpoint payloads.
 
 ## Scopes, Audience, And Diagnostics

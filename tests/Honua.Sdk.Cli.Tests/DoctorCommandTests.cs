@@ -77,6 +77,22 @@ public sealed class DoctorCommandTests
         Assert.Throws<DiagnosticSafetyException>(() => DiagnosticSanitizer.NormalizePath(value));
     }
 
+    [Theory]
+    [InlineData("é")]
+    [InlineData("東")]
+    [InlineData("🌳")]
+    public void Sanitizer_LongBodyWithACharacterOnTheCut_StaysText(string character)
+    {
+        for (var padding = 0; padding < 4; padding++)
+        {
+            var text = new string('a', padding) + string.Concat(Enumerable.Repeat(character, 40));
+
+            var preview = DiagnosticSanitizer.SanitizeBody(Encoding.UTF8.GetBytes(text), "text/plain", previewBytes: 8);
+
+            Assert.StartsWith(new string('a', padding) + character, preview!.Preview, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task Doctor_CapabilityProbe_IsAnonymousBoundedAndPreservesBasePath()
     {

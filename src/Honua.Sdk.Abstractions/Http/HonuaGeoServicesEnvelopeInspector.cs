@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -249,12 +250,17 @@ internal static class HonuaGeoServicesEnvelopeInspector
 
     private static int? TryGetInt32(JsonElement element, string propertyName)
     {
-        if (!element.TryGetProperty(propertyName, out var prop) || !prop.TryGetInt32(out var parsed))
+        if (!element.TryGetProperty(propertyName, out var property))
         {
             return null;
         }
 
-        return parsed;
+        return property.ValueKind switch
+        {
+            JsonValueKind.Number when property.TryGetInt32(out var number) => number,
+            JsonValueKind.String when int.TryParse(property.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) => number,
+            _ => null,
+        };
     }
 
     private static bool? TryGetBoolean(JsonElement element, string propertyName)
