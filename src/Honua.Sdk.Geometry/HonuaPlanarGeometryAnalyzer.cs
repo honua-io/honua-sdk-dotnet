@@ -264,7 +264,7 @@ public static class HonuaPlanarGeometryAnalyzer
     {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
-        AnalysisProjection.EnsureCompatibleKnownSrids(first, second, options);
+        AnalysisProjection.EnsureSameCrs(first, second, options);
 
         return (
             PrepareUnary(first, options, requirePlanarMeasurement),

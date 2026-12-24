@@ -3,6 +3,8 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Processes.Exceptions;
 using Honua.Sdk.Processes.Models;
 
 namespace Honua.Sdk.Processes;
@@ -10,7 +12,7 @@ namespace Honua.Sdk.Processes;
 /// <summary>Default CRS, execution, and idempotency prefix settings for a <see cref="HonuaGeoprocessingChain"/>.</summary>
 public sealed record HonuaGeoprocessingChainOptions
 {
-    /// <summary>Optional default CRS carried across chained steps and fallback persist SRID.</summary>
+    /// <summary>Optional CRS of an input that states none, and fallback persist SRID; refused for a catalog layer, which the server cannot reproject.</summary>
     public HonuaCrsReference? Crs { get; init; }
 
     /// <summary>Optional prefix used to derive deterministic per-step Idempotency-Key headers.</summary>
@@ -56,6 +58,7 @@ public sealed record HonuaGeoprocessingChainResult
 public sealed partial class HonuaGeoprocessingChain
 {
     private const int DefaultTargetSrid = 4326;
+    private const string ResultInputKey = "input";
     private static readonly IReadOnlyDictionary<string, JsonElement> EmptyParameters =
         new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
@@ -142,7 +145,7 @@ public sealed partial class HonuaGeoprocessingChain
     public HonuaGeoprocessingChain Erase(HonuaLayerReference eraseLayer, HonuaGeoprocessingExecutionOptions? execution = null)
         => AppendOverlay(new OverlayStepSpec("erase", HonuaGeoprocessingFluentExtensions.EraseProcessId, "erase"), eraseLayer, execution);
 
-    /// <summary>Appends a custom registered OGC process step.</summary>
+    /// <summary>Appends a custom process step; the current layer goes to the inputs the process declares, unless <paramref name="inputs"/> supplies them.</summary>
     public HonuaGeoprocessingChain Step(
         string processId,
         IReadOnlyDictionary<string, JsonElement>? inputs = null,
@@ -162,7 +165,7 @@ public sealed partial class HonuaGeoprocessingChain
         });
     }
 
-    /// <summary>Appends a governed catalog persistence step (<c>sink.honua-layer</c>) targeting a typed destination.</summary>
+    /// <summary>Appends a <c>sink.honua-layer</c> step; the run throws <see cref="NotSupportedException"/> before any job when the server offers it only inside workflows.</summary>
     public HonuaGeoprocessingChain Persist(
         HonuaLayerDestination destination,
         HonuaGeoprocessingExecutionOptions? execution = null)
@@ -179,7 +182,7 @@ public sealed partial class HonuaGeoprocessingChain
         });
     }
 
-    /// <summary>Appends a governed catalog persistence step (<c>sink.honua-layer</c>) using the chain CRS SRID or EPSG:4326.</summary>
+    /// <summary>Appends a <c>sink.honua-layer</c> step using the chain CRS SRID or EPSG:4326; see <see cref="Persist(HonuaLayerDestination, HonuaGeoprocessingExecutionOptions?)"/>.</summary>
     public HonuaGeoprocessingChain Persist(string layer, HonuaGeoprocessingExecutionOptions? execution = null)
     {
         var targetSrid = _state.Crs?.Srid ?? DefaultTargetSrid;
@@ -194,21 +197,26 @@ public sealed partial class HonuaGeoprocessingChain
             throw new InvalidOperationException("Geoprocessing chain has no steps to run.");
         }
 
-        var currentLayer = _state.Initial;
-        var completed = new List<HonuaGeoprocessingChainStepResult>(_state.Steps.Count);
-        for (var i = 0; i < _state.Steps.Count; i++)
+        var steps = await DescribeStepsAsync(cancellationToken).ConfigureAwait(false);
+        var completed = new List<HonuaGeoprocessingChainStepResult>(steps.Count);
+        try
         {
-            var step = _state.Steps[i];
-            var context = new ChainStepExecutionContext
+            await ExecuteStepsAsync(steps, completed, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HonuaProcessesException error)
+        {
+            error.CompletedSteps = completed;
+            throw;
+        }
+        catch (Exception error) when (completed.Count > 0 && error is not OperationCanceledException)
+        {
+            var failure = error is HonuaException
+                ? HonuaHttpFailure.FromCause(error)
+                : HonuaHttpFailure.FromClient(HonuaFailureKind.Validation, "chain_step_refused") with { InnerException = error };
+            throw new HonuaProcessesException($"Step {completed.Count + 1} of the chain could not run: {error.Message}", failure)
             {
-                CurrentLayer = currentLayer,
-                Step = step,
-                Execution = ResolveStepExecution(step, i + 1),
-                HasNextStep = i + 1 < _state.Steps.Count
+                CompletedSteps = completed
             };
-            var (stepResult, nextLayer) = await ExecuteStepAsync(context, cancellationToken).ConfigureAwait(false);
-            completed.Add(stepResult);
-            currentLayer = nextLayer;
         }
 
         return new HonuaGeoprocessingChainResult
@@ -219,6 +227,23 @@ public sealed partial class HonuaGeoprocessingChain
         };
     }
 
+    private async Task ExecuteStepsAsync(
+        List<PlannedStep> steps,
+        List<HonuaGeoprocessingChainStepResult> completed,
+        CancellationToken cancellationToken)
+    {
+        var currentLayer = _state.Initial;
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (i > 0 && steps[i - 1].Destination is null)
+            {
+                currentLayer = HonuaLayerReference.FromResult(completed[i - 1].Results).WithFallbackCrs(_state.Crs);
+            }
+
+            completed.Add(await ExecuteStepAsync(currentLayer, steps[i], i + 1, cancellationToken).ConfigureAwait(false));
+        }
+    }
+
     private HonuaGeoprocessingChain AppendOverlay(
         OverlayStepSpec spec,
         HonuaLayerReference overlayLayer,
@@ -227,7 +252,7 @@ public sealed partial class HonuaGeoprocessingChain
         ArgumentNullException.ThrowIfNull(overlayLayer);
         var parameters = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
-            [spec.OverlayKey] = HonuaLayerDestination.SerializeString(overlayLayer.ToOverlayUri(spec.ProcessId))
+            [spec.OverlayKey] = overlayLayer.ToFeatureInput(spec.ProcessId)
         };
         return Append(new PlannedStep
         {
@@ -247,49 +272,45 @@ public sealed partial class HonuaGeoprocessingChain
         return new HonuaGeoprocessingChain(_client, _state with { Steps = nextSteps });
     }
 
-    private async Task<(HonuaGeoprocessingChainStepResult StepResult, HonuaLayerReference NextLayer)> ExecuteStepAsync(
-        ChainStepExecutionContext context,
+    private async Task<HonuaGeoprocessingChainStepResult> ExecuteStepAsync(
+        HonuaLayerReference currentLayer,
+        PlannedStep step,
+        int stepNumber,
         CancellationToken cancellationToken)
     {
-        var (processId, inputs) = ResolveStepInvocation(context.CurrentLayer, context.Step);
+        var execution = ResolveStepExecution(step, stepNumber);
+        var (processId, inputs) = ResolveStepInvocation(currentLayer, step);
         var (job, results) = await HonuaGeoprocessingFluentExtensions.ExecuteProcessStepAsync(
             _client,
-            new ProcessStepCall(processId, inputs, context.Execution),
+            new ProcessStepCall(processId, inputs, execution),
             cancellationToken).ConfigureAwait(false);
 
-        var stepResult = new HonuaGeoprocessingChainStepResult
+        return new HonuaGeoprocessingChainStepResult
         {
             ProcessId = processId,
             Job = job,
             Results = results,
-            IdempotencyKey = context.Execution.IdempotencyKey
+            IdempotencyKey = execution.IdempotencyKey
         };
-
-        var nextLayer = !context.HasNextStep || context.Step.Destination is not null
-            ? context.CurrentLayer
-            : HonuaLayerReference.FromResult(results, null, _state.Crs);
-        return (stepResult, nextLayer);
     }
 
     private static (string ProcessId, Dictionary<string, JsonElement> Inputs) ResolveStepInvocation(
         HonuaLayerReference currentLayer,
         PlannedStep step) => step.Dispatch switch
-    {
-        StepDispatchKind.Buffer => HonuaGeoprocessingFluentExtensions.ResolveBufferStep(currentLayer, step.Parameters),
-        StepDispatchKind.Dissolve => HonuaGeoprocessingFluentExtensions.ResolveDissolveStep(currentLayer, step.DissolveOptions),
-        StepDispatchKind.Overlay => (
-            step.ProcessId!,
-            HonuaGeoprocessingFluentExtensions.MergeInputs(
-                HonuaGeoprocessingFluentExtensions.BuildOverlayPrimaryInputs(currentLayer, step.ProcessId!),
-                step.Parameters)),
-        StepDispatchKind.Persist => (
-            step.ProcessId!,
-            HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination!)),
-        StepDispatchKind.Resolved => step.Resolver!(currentLayer),
-        _ => (
-            step.ProcessId!,
-            HonuaGeoprocessingFluentExtensions.MergeInputs(currentLayer.ToInputs(), step.Parameters))
-    };
+        {
+            StepDispatchKind.Buffer => HonuaGeoprocessingFluentExtensions.ResolveBufferStep(currentLayer, step.Parameters),
+            StepDispatchKind.Dissolve => HonuaGeoprocessingFluentExtensions.ResolveDissolveStep(currentLayer, step.DissolveOptions),
+            StepDispatchKind.Overlay => (
+                step.ProcessId!,
+                HonuaGeoprocessingFluentExtensions.MergeInputs(
+                    HonuaGeoprocessingFluentExtensions.BuildOverlayPrimaryInputs(currentLayer, step.ProcessId!),
+                    step.Parameters)),
+            StepDispatchKind.Persist => (
+                step.ProcessId!,
+                HonuaGeoprocessingFluentExtensions.BuildSinkInputs(currentLayer, step.Destination!, step.Description!)),
+            StepDispatchKind.Resolved => step.Resolver!(currentLayer),
+            _ => (step.ProcessId!, ResolveCustomInputs(currentLayer, step))
+        };
 
     private HonuaGeoprocessingExecutionOptions ResolveStepExecution(PlannedStep step, int stepIndex)
     {
@@ -366,13 +387,6 @@ public sealed partial class HonuaGeoprocessingChain
         public HonuaLayerDestination? Destination { get; init; }
         public Func<HonuaLayerReference, (string ProcessId, Dictionary<string, JsonElement> Inputs)>? Resolver { get; init; }
         public HonuaGeoprocessingExecutionOptions? Execution { get; init; }
-    }
-
-    private sealed record ChainStepExecutionContext
-    {
-        public required HonuaLayerReference CurrentLayer { get; init; }
-        public required PlannedStep Step { get; init; }
-        public required HonuaGeoprocessingExecutionOptions Execution { get; init; }
-        public bool HasNextStep { get; init; }
+        public HonuaProcessDescription? Description { get; init; }
     }
 }

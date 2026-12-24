@@ -330,7 +330,8 @@ public sealed class GeofenceMonitorTests
     {
         var zone = CreateSquareZone("yard", dwell: TimeSpan.Zero);
         zone.Geometry.SRID = 0;
-        using var monitor = new GeofenceMonitor([zone]);
+        using var monitor = new GeofenceMonitor(
+            [zone], new GeofenceMonitorOptions { AnalysisOptions = new() { SourceSpatialReference = HonuaSpatialReference.Wgs84 } });
 
         var events = monitor.ProcessPosition(InDegrees(5, 5));
 
@@ -341,7 +342,7 @@ public sealed class GeofenceMonitorTests
     public void BufferedFenceMeasuredInDegrees_KeepsItsUnit()
     {
         var fence = new Polygon(new LinearRing([new(0, 0), new(10, 0), new(10, 10), new(0, 0)])) { SRID = 4326 };
-        var position = new HonuaGeofencePosition { Location = new Point(5, 2) };
+        var position = InDegrees(5, 2);
         var options = new PlanarGeometryAnalysisOptions { AllowGeographicMeasurements = true };
         var evaluator = new HonuaGeofenceEvaluator([new HonuaGeofenceDefinition { GeofenceId = "yard", Geometry = fence, BufferDistance = 1 }], options);
         using var monitor = new GeofenceMonitor(

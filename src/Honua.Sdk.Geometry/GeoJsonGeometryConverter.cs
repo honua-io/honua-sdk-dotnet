@@ -15,7 +15,6 @@ public static class GeoJsonGeometryConverter
 {
     private static readonly JsonSerializerOptions DefaultSerializerOptions = CreateDefaultSerializerOptions();
     private static readonly GeoJsonGeometryJsonContext DefaultJsonContext = new(DefaultSerializerOptions);
-    private static readonly ConditionalWeakTable<GeometryFactory, JsonSerializerOptions> SerializerOptionsByGeometryFactory = new();
     private static readonly ConditionalWeakTable<GeometryFactory, GeoJsonGeometryJsonContext> JsonContextsByGeometryFactory = new();
 
     /// <summary>
@@ -67,11 +66,9 @@ public static class GeoJsonGeometryConverter
             ? DefaultJsonContext
             : JsonContextsByGeometryFactory.GetValue(geometryFactory, CreateJsonContext);
 
+    // Threads that use a factory for the first time at the same time each create a context, and options belong to one context.
     private static GeoJsonGeometryJsonContext CreateJsonContext(GeometryFactory geometryFactory)
-        => new(GetSerializerOptions(geometryFactory));
-
-    private static JsonSerializerOptions GetSerializerOptions(GeometryFactory geometryFactory)
-        => SerializerOptionsByGeometryFactory.GetValue(geometryFactory, CreateSerializerOptions);
+        => new(CreateSerializerOptions(geometryFactory));
 
     private static JsonSerializerOptions CreateDefaultSerializerOptions()
     {

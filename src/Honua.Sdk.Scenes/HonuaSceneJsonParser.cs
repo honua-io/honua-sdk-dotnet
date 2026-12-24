@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions.Scenes;
 
 namespace Honua.Sdk.Scenes;
@@ -49,6 +51,11 @@ internal static partial class HonuaSceneJsonParser
                         .Cast<HonuaSceneEndpoint>())
                 .DistinctBy(endpoint => $"{endpoint.Kind}\n{endpoint.Url}")
                 .ToArray();
+            if (endpoints.Length == 0 && IsNoResolution(root))
+            {
+                throw NoResolution(root, fallbackSceneId);
+            }
+
             var capabilities = ParseCapabilities(root, endpoints);
 
             return new HonuaSceneResolution
@@ -68,6 +75,20 @@ internal static partial class HonuaSceneJsonParser
         {
             throw Malformed(ex);
         }
+    }
+
+    private static bool IsNoResolution(JsonElement root) =>
+        GetString(root, "sceneId", "id") is null || (TryGetProperty(root, "error", out var error) && ServerExplanation.IsError(error));
+
+    private static HonuaHttpException NoResolution(JsonElement root, string sceneId)
+    {
+        var body = SceneRefusal.ReadExplanation(root.GetRawText());
+        var reason = ServerExplanation.In(body);
+        return new HonuaHttpException(
+            reason is null
+                ? $"The answer for scene '{sceneId}' names neither a scene nor an endpoint."
+                : $"The server did not resolve scene '{sceneId}': {reason}",
+            HonuaHttpFailure.InvalidResponse(body));
     }
 
     private static HonuaSceneSummary ParseSceneSummary(JsonElement element)

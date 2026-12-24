@@ -59,23 +59,20 @@ public sealed class HonuaGeoprocessingFluentTests
             {
                 Where = "status = 'open'",
                 ObjectIds = [10, 20],
-                Bbox = [-158.0, 21.0, -157.0, 22.0],
-                OutFields = ["id", "name"]
-            },
-            HonuaCrsReference.FromEpsg(3857));
+                Bbox = [-158.0, 21.0, -157.0, 22.0]
+            });
 
         var catalogInputs = catalog.ToInputs();
         Assert.Equal("7", catalogInputs["layerId"].GetString());
         Assert.Equal("status = 'open'", catalogInputs["where"].GetString());
         Assert.Equal("10,20", catalogInputs["objectIds"].GetString());
-        Assert.Equal("-158,21,-157,22", catalogInputs["bbox"].GetString());
-        Assert.Equal("id,name", catalogInputs["outFields"].GetString());
-        Assert.Equal("3857", catalogInputs["outSrid"].GetString());
+        Assert.Equal("-158,21,-157,22", catalogInputs["geometry"].GetString());
+        Assert.Equal("esriGeometryEnvelope", catalogInputs["geometryType"].GetString());
+        Assert.Equal("4326", catalogInputs["inSR"].GetString());
 
         var geoJson = HonuaLayerReference.FromGeoJson(SampleFeatureCollection, HonuaCrsReference.FromEpsg(4326));
         var geoInputs = geoJson.ToInputs();
-        Assert.Contains("FeatureCollection", geoInputs["inputGeoJson"].GetString(), StringComparison.Ordinal);
-        Assert.Equal("EPSG:4326", geoInputs["sourceCrs"].GetString());
+        Assert.Equal(4326, SridOf(Assert.Single(geoInputs, input => input.Key == "input").Value));
 
         var resultDoc = new HonuaProcessResults
         {
@@ -121,28 +118,26 @@ public sealed class HonuaGeoprocessingFluentTests
     }
 
     [Fact]
-    public async Task Chain_ExecutesBufferClipDissolvePersist_WithDerivedIdempotencyKeysAndChainedArtifacts()
+    public async Task Chain_ExecutesBufferClipDissolve_WithDerivedIdempotencyKeysAndChainedArtifacts()
     {
         var recorded = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
         using var http = new HttpClient(CreateChainHandler(recorded)) { BaseAddress = new Uri("https://example.test") };
         var client = new HonuaProcessesClient(http);
-        var crs = HonuaCrsReference.FromEpsg(3857);
-        var input = HonuaLayerReference.FromCatalogLayer(5, outputCrs: crs);
+        var input = HonuaLayerReference.FromCatalogLayer(5);
         var clipMask = HonuaLayerReference.FromGeoJson(SampleFeatureCollection);
 
         var result = await client
-            .Chain(input, new HonuaGeoprocessingChainOptions { Crs = crs, IdempotencyPrefix = "run-42" })
+            .Chain(input, new HonuaGeoprocessingChainOptions { IdempotencyPrefix = "run-42" })
             .Buffer(250, new HonuaBufferOptions { Unit = "meters", Dissolve = true, GroupByFields = ["zone"] })
             .Clip(clipMask)
             .Dissolve(new HonuaDissolveOptions { GroupByFields = ["district"] })
-            .Persist("published_parcels")
             .RunAsync();
 
-        Assert.Equal(4, result.Steps.Count);
-        Assert.Equal(["job-1", "job-2", "job-3", "job-4"], result.JobIds);
-        Assert.Equal("job-4", result.LastJob.JobId);
+        Assert.Equal(3, result.Steps.Count);
+        Assert.Equal(["job-1", "job-2", "job-3"], result.JobIds);
+        Assert.Equal("job-3", result.LastJob.JobId);
         AssertBufferAndClipSteps(recorded);
-        AssertDissolveAndPersistSteps(recorded);
+        AssertDissolveStep(recorded);
     }
 
     private static void AssertBufferAndClipSteps(
@@ -157,25 +152,19 @@ public sealed class HonuaGeoprocessingFluentTests
 
         Assert.Equal("overlay.clip", recorded[1].ProcessId);
         Assert.Equal("run-42-2-clip", recorded[1].IdempotencyKey);
-        Assert.Equal("honua-feature-stream:job-1/layer", recorded[1].Inputs.GetProperty("input").GetString());
+        Assert.Equal("job-1", SourceJob(recorded[1].Inputs.GetProperty("input")));
         Assert.StartsWith("data:application/geo+json;base64,", recorded[1].Inputs.GetProperty("clip").GetString(), StringComparison.Ordinal);
     }
 
-    private static void AssertDissolveAndPersistSteps(
+    private static void AssertDissolveStep(
         IReadOnlyList<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)> recorded)
     {
         Assert.Equal("analytics.buffer-aggregate-managed", recorded[2].ProcessId);
         Assert.Equal("run-42-3-dissolve", recorded[2].IdempotencyKey);
-        Assert.Equal("honua-feature-stream:job-2/layer", recorded[2].Inputs.GetProperty("input").GetString());
+        Assert.Equal("job-2", SourceJob(recorded[2].Inputs.GetProperty("input")));
         Assert.Equal("0", recorded[2].Inputs.GetProperty("distance").GetString());
         Assert.Equal("true", recorded[2].Inputs.GetProperty("dissolve").GetString());
         Assert.Equal("district", recorded[2].Inputs.GetProperty("groupByFields").GetString());
-
-        Assert.Equal("sink.honua-layer", recorded[3].ProcessId);
-        Assert.Equal("run-42-4-persist", recorded[3].IdempotencyKey);
-        Assert.Equal("honua-feature-stream:job-3/layer", recorded[3].Inputs.GetProperty("input").GetString());
-        Assert.Equal("published_parcels", recorded[3].Inputs.GetProperty("layer").GetString());
-        Assert.Equal("3857", recorded[3].Inputs.GetProperty("targetSrid").GetString());
     }
 
     [Fact]
@@ -214,14 +203,7 @@ public sealed class HonuaGeoprocessingFluentTests
             .Buffer(100)
             .RunAsync();
 
-        var catalogInput = HonuaLayerReference.FromCatalogLayer(9);
-        await client
-            .Chain(catalogInput, new HonuaGeoprocessingChainOptions { Crs = crs })
-            .Buffer(100)
-            .RunAsync();
-
         Assert.Equal("EPSG:3857", recorded[0].Inputs.GetProperty("sourceCrs").GetString());
-        Assert.Equal("3857", recorded[1].Inputs.GetProperty("outSrid").GetString());
     }
 
     [Fact]
@@ -243,7 +225,8 @@ public sealed class HonuaGeoprocessingFluentTests
             Assert.StartsWith("data:application/geo+json;base64,", call.Inputs.GetProperty("input").GetString(), StringComparison.Ordinal);
             Assert.StartsWith("data:application/geo+json;base64,", call.Inputs.GetProperty("clip").GetString(), StringComparison.Ordinal);
             Assert.False(call.Inputs.TryGetProperty("inputGeoJson", out _));
-            Assert.Equal("EPSG:4326", call.Inputs.GetProperty("sourceCrs").GetString());
+            Assert.False(call.Inputs.TryGetProperty("sourceCrs", out _));
+            Assert.Equal(4326, SridOf(call.Inputs.GetProperty("input")));
         }
     }
 
@@ -257,7 +240,9 @@ public sealed class HonuaGeoprocessingFluentTests
                 return JsonResponse(HttpStatusCode.Created, """{"jobID":"job-metrics","status":"successful"}""");
             }
 
-            return JsonResponse(HttpStatusCode.OK, """{"areaSqm":42.5,"count":3}""");
+            return request.RequestUri!.AbsolutePath.EndsWith("/results", StringComparison.Ordinal)
+                ? JsonResponse(HttpStatusCode.OK, """{"areaSqm":42.5,"count":3}""")
+                : JsonResponse(HttpStatusCode.OK, """{"id":"custom.area-summary","inputs":{"input":{"schema":{"type":"string"}}}}""");
         });
 
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };

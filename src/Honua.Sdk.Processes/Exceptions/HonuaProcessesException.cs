@@ -34,4 +34,7 @@ public sealed class HonuaProcessesException : HonuaHttpException
 
     /// <summary>Identifier of the affected server job, when one was created.</summary>
     public string? JobId { get; internal set; }
+
+    /// <summary>Steps of a geoprocessing chain that had finished before the failure, in order.</summary>
+    public IReadOnlyList<HonuaGeoprocessingChainStepResult> CompletedSteps { get; internal set; } = [];
 }
