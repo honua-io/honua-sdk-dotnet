@@ -117,9 +117,9 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
         await _fixture.McpClient.InitializeAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
         await _fixture.McpClient.InitializeAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
         var tools = await _fixture.McpClient.ListToolsAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
-        Assert.NotEmpty(tools.Tools);
+        Assert.Contains(tools.Tools, tool => tool.Name == "honua_list_layers");
 
-        var answer = await _fixture.McpClient.CallToolAsync(tools.Tools[0].Name, cancellationToken: timeout.Token).ConfigureAwait(false);
+        var answer = await _fixture.McpClient.CallToolAsync("honua_list_layers", cancellationToken: timeout.Token).ConfigureAwait(false);
         Assert.NotEmpty(answer.Content);
     }
 
