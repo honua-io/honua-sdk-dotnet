@@ -195,8 +195,8 @@ public sealed record HonuaLayerReference
     {
         _ when HoldsItsOwnFeatures && SelectsNoRows => EncodeGeoJsonDataUri(EmptyFeatureCollection),
         _ when HoldsItsOwnFeatures && HasSelection => throw new ArgumentException(
-            $"{operationName} reads every row of an InlineGeoJson or ArtifactRef layer reference. " +
-            "Select rows of a catalog layer, or pass only the features to process."),
+            $"{operationName} reads every row and field of an InlineGeoJson or ArtifactRef layer reference. " +
+            "Select rows or fields of a catalog layer, or pass only the features to process."),
         HonuaLayerReferenceKind.ArtifactRef when !string.IsNullOrWhiteSpace(ArtifactReference) => ArtifactReference,
         HonuaLayerReferenceKind.InlineGeoJson when !string.IsNullOrWhiteSpace(InlineGeoJson) => EncodeGeoJsonDataUri(InlineGeoJson),
         _ => throw new ArgumentException(

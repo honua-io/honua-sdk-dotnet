@@ -24,7 +24,7 @@ public sealed class WfsBoundingBox
     /// <summary>Maximum Y (latitude) coordinate.</summary>
     public required double MaxY { get; init; }
 
-    /// <summary>Optional CRS of the box. The coordinates put longitude or easting first in every CRS; the client sends them in the order that the CRS declares.</summary>
+    /// <summary>CRS of the box. The coordinates put longitude or easting first in every CRS, and the client sends them in the order that this CRS declares; without it, they are sent as they are, and the server reads them in the order of the layer's own CRS.</summary>
     public string? Crs { get; init; }
 
     /// <summary>
