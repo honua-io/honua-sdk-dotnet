@@ -38,7 +38,7 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
     }
 
     /// <summary>Reads a layer's collapsed feature states as of a generation or timestamp cursor.</summary>
-    public Task<TemporalAsOfResult> QueryAsOfAsync(
+    public async Task<TemporalAsOfResult> QueryAsOfAsync(
         string serviceId,
         int layerId,
         TemporalAsOfRequest? request = null,
@@ -61,7 +61,9 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         }
 
         var path = AppendQueryString($"{BuildLayerPath(serviceId, layerId)}/as-of", query);
-        return GetJsonAsync(path, TemporalJsonContext.Default.TemporalAsOfResult, cancellationToken);
+        var result = await GetJsonAsync(path, TemporalJsonContext.Default.TemporalAsOfResult, cancellationToken).ConfigureAwait(false);
+        var mostStates = Math.Min(request?.Limit ?? TemporalAsOfRequest.DefaultLimit, TemporalAsOfRequest.MaxLimit);
+        return result with { MayBeIncomplete = result.Features.Count >= mostStates };
     }
 
     /// <summary>Computes a classified, pageable diff of feature changes between two checkpoints.</summary>
@@ -188,7 +190,7 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
-        HttpProblemResponse.EnsureSuccess(response, body, "Honua temporal history request failed.");
+        HttpProblemResponse.EnsureAnswer(response, body, "Honua temporal history request failed.");
         return HonuaResponseReader.Default.AnswerTo(request)
             .Read(body, typeInfo, $"temporal history response for '{typeof(T).Name}'");
     }

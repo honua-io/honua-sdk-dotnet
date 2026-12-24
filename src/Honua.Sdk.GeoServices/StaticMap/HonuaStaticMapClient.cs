@@ -75,7 +75,7 @@ public sealed class HonuaStaticMapClient : IHonuaStaticMapClient
         }
 
         await GeoServicesBinaryResponse
-            .EnsureNotJsonAsync(response, ImageErrorPolicy, cancellationToken)
+            .EnsureNotMessageAsync(response, ImageErrorPolicy, cancellationToken)
             .ConfigureAwait(false);
         var image = await GeoServicesBinaryResponse
             .ReadBytesWithLimitAsync(response, maxBytes, cancellationToken)

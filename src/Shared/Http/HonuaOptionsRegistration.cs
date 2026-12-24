@@ -259,7 +259,7 @@ internal static class HonuaOptionsRegistration
         assign(uri);
     }
 
-    private static void TryReadBool(IConfigurationSection section, string key, Action<bool> assign)
+    public static void TryReadBool(IConfigurationSection section, string key, Action<bool> assign)
     {
         var raw = section[key];
         if (string.IsNullOrWhiteSpace(raw))
@@ -315,7 +315,7 @@ internal static class HonuaOptionsRegistration
         assign(parsed);
     }
 
-    private static void TryReadTimeSpan(IConfigurationSection section, string key, Action<TimeSpan> assign)
+    public static void TryReadTimeSpan(IConfigurationSection section, string key, Action<TimeSpan> assign)
     {
         var raw = section[key];
         if (string.IsNullOrWhiteSpace(raw))

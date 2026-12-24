@@ -35,7 +35,7 @@ internal static class WfsTransactionXmlBuilder
 
         using var ms = new MemoryStream();
         var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        var settings = new XmlWriterSettings { OmitXmlDeclaration = false, Encoding = utf8NoBom, Indent = false };
+        var settings = new XmlWriterSettings { OmitXmlDeclaration = false, Encoding = utf8NoBom, Indent = false, NewLineHandling = NewLineHandling.Entitize };
         using (var writer = XmlWriter.Create(ms, settings))
         {
             WriteTransactionRoot(writer, request, context);

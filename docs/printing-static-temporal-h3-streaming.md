@@ -172,6 +172,9 @@ if (rollbackPlan.State == "Supported")
 }
 ```
 
+`QueryAsOfAsync` returns at most `Limit` feature states: 1,000 when you set none, and never more than 10,000. The server
+has no next page for it, so check `MayBeIncomplete` before you treat a result as the whole layer.
+
 ## H3 Hexagonal Spatial Aggregation (`QueryH3Async`)
 
 H3 cell aggregation is available on both OGC API Features (`IHonuaOgcFeaturesClient.QueryH3Async`)
@@ -253,6 +256,19 @@ The client asks a quiet server for a heartbeat after half of `HeartbeatTimeout`,
 `FeatureStreamConnectRequest.HeartbeatInterval` when that is shorter. A server that sends nothing for
 `HeartbeatTimeout` fails the connection with the error code `heartbeat-timeout`, and subscriptions then reconnect and
 resume as after any lost connection.
+
+`SequenceNumber` and `SequenceToken` name a stored change and rise across reconnects. To start again after the last
+change you processed, pass either one as `StartAfterSequenceNumber` or `StartAfterSequenceToken`. `EventId` is for logs only.
+Without either, a stream starts at the newest change, also when the connection is lost before the first change arrives.
+
+When the server can no longer replay from that place, it sends an `Error` event with the details `retention` and then the
+current rows as `Insert` events without a sequence. Call `Reset` on a duplicate filter that you keep, because a restored
+database can continue with lower sequence numbers. A connection lost before the last row makes the client ask for all rows again.
+The server cannot send the current rows to a subscription with a `Filter`, `Bbox` or `TimeFilter`, or to a user who may read only some rows: it sends an `Error` event with the
+details `invalid-subscription` and no changes. Read the layer again and start a subscription without a stored place.
+
+`ConnectAsync` and `ReconnectAsync` replace the current connection. Running readers subscribe again on the new one and
+continue after their last change. The resume token of `ReconnectAsync` applies only to the `Subscriptions` in the same request.
 
 Pair `HonuaFeatureStreamClient` with `FeatureStreamEventBuffer` (in `Honua.Sdk.Abstractions`) to
 reject duplicate or stale sequences and persist the latest resume token for `ReconnectAsync`.

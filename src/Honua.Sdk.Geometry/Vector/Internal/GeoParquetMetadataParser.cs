@@ -55,11 +55,11 @@ internal static class GeoParquetMetadataParser
                 .ToArray();
             if (values.Length == 6)
             {
-                bbox = new Envelope(values[0], values[3], values[1], values[4]);
+                bbox = ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[3], values[4]));
             }
             else if (values.Length >= 4)
             {
-                bbox = new Envelope(values[0], values[2], values[1], values[3]);
+                bbox = ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[2], values[3]));
             }
         }
 

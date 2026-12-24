@@ -7,7 +7,11 @@ namespace Honua.Sdk.Geometry.Vector.Internal;
 
 internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
 {
+    private const int DeepestNesting = 64;
+
     private readonly ReadOnlySpan<byte> _buffer = buffer;
+
+    private int _depth;
 
     internal int Position { get; private set; }
 
@@ -54,8 +58,14 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
         return (elemType, size);
     }
 
+    // The containers are skipped recursively, and a stack overflow cannot be caught.
     internal void SkipValue(byte type)
     {
+        if (++_depth > DeepestNesting)
+        {
+            throw new InvalidDataException($"The Thrift metadata nests values deeper than {DeepestNesting} levels.");
+        }
+
         switch (type)
         {
             case 1 or 2: break;
@@ -69,6 +79,8 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
             case 12: SkipStruct(); break;
             default: throw new InvalidDataException($"Unsupported Thrift compact field type: {type}.");
         }
+
+        _depth--;
     }
 
     private void SkipList()

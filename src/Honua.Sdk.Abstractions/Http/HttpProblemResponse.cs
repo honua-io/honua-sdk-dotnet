@@ -26,6 +26,15 @@ internal static class HttpProblemResponse
         }
     }
 
+    public static void EnsureAnswer(HttpResponseMessage response, string body, string whatFailed)
+    {
+        EnsureSuccess(response, body, whatFailed);
+        if (ErrorDocument.Find(response, body) is { } error)
+        {
+            throw new HonuaHttpException(Explain(response, body, whatFailed), HonuaHttpFailure.FromResponse(response, body, error.Status));
+        }
+    }
+
     public static bool ReportsFailure(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))

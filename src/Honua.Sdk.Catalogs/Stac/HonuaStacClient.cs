@@ -26,7 +26,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
     public HonuaStacClient(HttpClient httpClient)
     {
         _rest = new HonuaRestTransport(
-            httpClient, static (response, body) => HttpProblemResponse.EnsureSuccess(response, body, "STAC request failed"));
+            httpClient, static (response, body) => HttpProblemResponse.EnsureAnswer(response, body, "STAC request failed"));
     }
 
     /// <inheritdoc />
@@ -43,9 +43,28 @@ public sealed class HonuaStacClient : IHonuaStacClient
     /// <inheritdoc />
     public async Task<IReadOnlyList<StacCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
-        var body = await _rest.GetStringAsync($"{BasePath}/collections", cancellationToken).ConfigureAwait(false);
-        var response = HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacCollectionsResponse, "STAC collections");
-        return response.Collections?.AsReadOnly() ?? (IReadOnlyList<StacCollection>)[];
+        var collections = new List<StacCollection>();
+        var pages = LinkPager.ReadPagesAsync<List<StacCollection>, Uri>(
+            new Uri($"{BasePath}/collections", UriKind.Relative), ReadCollectionsPageAsync, maxPages: null, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            collections.AddRange(page);
+        }
+
+        return collections.AsReadOnly();
+    }
+
+    private async Task<LinkedPage<List<StacCollection>, Uri>> ReadCollectionsPageAsync(Uri request, CancellationToken cancellationToken)
+    {
+        var (body, address) = await _rest.GetDocumentAsync(request, cancellationToken).ConfigureAwait(false);
+        var page = HonuaResponseReader.Default.Read(body, StacJsonContext.Default.StacCollectionsResponse, "STAC collections");
+        var collections = page.Collections ?? throw HonuaResponseReader.Default.Invalid("The STAC collections response lists no collections.", body);
+        var next = page.Links?.FirstOrDefault(static link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase))?.Href;
+        return new(collections, collections.Count, string.IsNullOrWhiteSpace(next) ? null : () => _rest.FollowLink(address, next))
+        {
+            MayBeEmpty = true,
+            ServedBy = address,
+        };
     }
 
     /// <inheritdoc />
@@ -279,7 +298,9 @@ public sealed class HonuaStacClient : IHonuaStacClient
     {
         var document = await ReadDocumentAsync(page, cancellationToken).ConfigureAwait(false);
         var items = HonuaResponseReader.Default.Read(document.Body, StacJsonContext.Default.StacItemCollection, "STAC items response");
-        return new StacPage(items, document.Address);
+        return items.Features is null
+            ? throw HonuaResponseReader.Default.Invalid("The STAC items response has no features.", document.Body)
+            : new StacPage(items, document.Address);
     }
 
     private async Task<JsonDocument> ReadJsonAsync(StacPageRequest page, CancellationToken cancellationToken)
@@ -311,25 +332,23 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
     private static StacPageRequest SearchPage(StacSearchRequest? search) => new(
         new Uri($"{BasePath}/search", UriKind.Relative),
-        JsonSerializer.SerializeToElement(RequireSelection(search ?? new StacSearchRequest()), StacJsonContext.Default.StacSearchRequest));
+        JsonSerializer.SerializeToElement(RequireValid(search ?? new StacSearchRequest()), StacJsonContext.Default.StacSearchRequest));
 
-    private static StacSearchRequest RequireSelection(StacSearchRequest search)
+    private static StacSearchRequest RequireValid(StacSearchRequest search)
     {
         IdSelection.Require(search.Ids);
+        if (search.Bbox is not null)
+        {
+            OgcBbox.EnsureValid(search.Bbox);
+        }
+
         return search;
     }
 
     private sealed record StacPage(StacItemCollection Items, Uri Address);
 
     private static JsonElement ResolvePostNextLinkBody(StacLink nextLink, JsonElement originalBody)
-    {
-        // STAC API pagination: a POST next-link's body should be merged onto the original
-        // request body (link members override). The default merge behavior is to merge unless
-        // the link explicitly sets merge:false.
-        return nextLink.Merge == false
-            ? nextLink.Body ?? originalBody
-            : MergeJsonObjects(originalBody, nextLink.Body);
-    }
+        => nextLink.Merge is true ? MergeJsonObjects(originalBody, nextLink.Body) : nextLink.Body ?? originalBody;
 
     /// <summary>
     /// Merges the members of <paramref name="overlay"/> onto <paramref name="baseline"/>, with overlay
@@ -439,8 +458,8 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
         AddValue(parameters, "next", next);
 
-        if (bbox is { Count: >= 4 })
-            parameters.Add(("bbox", string.Join(",", bbox.Select(static d => d.ToString(CultureInfo.InvariantCulture)))));
+        if (bbox is not null)
+            parameters.Add(("bbox", OgcBbox.Format(bbox)));
 
         AddValue(parameters, "datetime", datetime);
         return parameters;

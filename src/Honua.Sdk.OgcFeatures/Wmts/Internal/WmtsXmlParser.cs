@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Xml.Linq;
+using Honua.Sdk.Geometry;
 using static Honua.Sdk.OgcFeatures.Internal.OgcClassicClientHelpers;
 
 namespace Honua.Sdk.OgcFeatures.Wmts.Internal;
@@ -87,9 +88,11 @@ internal static class WmtsXmlParser
             return null;
         }
 
+        var supportedCrs = FindChildValue(element, "SupportedCRS");
+        _ = CrsName.TryParse(supportedCrs, out var crs);
         var matrices = element.Elements()
             .Where(static e => e.Name.LocalName == "TileMatrix")
-            .Select(ParseTileMatrix)
+            .Select(e => ParseTileMatrix(e, crs))
             .Where(static m => m is not null)
             .Cast<WmtsTileMatrix>()
             .ToList();
@@ -97,13 +100,13 @@ internal static class WmtsXmlParser
         return new WmtsTileMatrixSet
         {
             Identifier = identifier,
-            SupportedCrs = FindChildValue(element, "SupportedCRS"),
+            SupportedCrs = supportedCrs,
             WellKnownScaleSet = FindChildValue(element, "WellKnownScaleSet"),
             TileMatrices = matrices,
         };
     }
 
-    private static WmtsTileMatrix? ParseTileMatrix(XElement element)
+    private static WmtsTileMatrix? ParseTileMatrix(XElement element, CrsName? crs)
     {
         var identifier = FindChildValue(element, "Identifier");
         if (string.IsNullOrWhiteSpace(identifier))
@@ -111,7 +114,8 @@ internal static class WmtsXmlParser
             return null;
         }
 
-        var (topLeftX, topLeftY) = ParseCorner(FindChildValue(element, "TopLeftCorner"));
+        var (first, second) = ParseCorner(FindChildValue(element, "TopLeftCorner"));
+        var (topLeftX, topLeftY) = crs is { IsNorthFirst: true } ? (second, first) : (first, second);
         return new WmtsTileMatrix
         {
             Identifier = identifier,
@@ -125,7 +129,7 @@ internal static class WmtsXmlParser
         };
     }
 
-    private static (double X, double Y) ParseCorner(string? raw)
+    private static (double First, double Second) ParseCorner(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {

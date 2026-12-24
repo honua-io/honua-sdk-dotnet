@@ -90,7 +90,7 @@ internal static partial class RoutingResultParser
 
             summaries.Add(new RouteSummary(
                 ReadString(attributes, "Name", "name", "RouteName"),
-                ReadDouble(attributes, "Total_Length", "totalLength", "TotalDistance", "totalDistance"),
+                ReadDouble(attributes, "Total_Length", "Total_Distance", "totalLength", "TotalDistance", "totalDistance"),
                 ReadMinutes(attributes, "Total_Time", "totalTime", "Total_TravelTime", "travelTime")));
         }
 
@@ -114,7 +114,7 @@ internal static partial class RoutingResultParser
 
             summaries.Add(new RouteSummary(
                 ReadString(summary, "routeName", "RouteName", "Name"),
-                ReadDouble(summary, "totalLength", "Total_Length", "totalDistance"),
+                ReadDouble(summary, "totalLength", "Total_Length", "Total_Distance", "totalDistance"),
                 ReadMinutes(summary, "totalTime", "Total_Time", "travelTime")));
         }
 

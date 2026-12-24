@@ -133,8 +133,8 @@ public sealed class AreasAndLengthsRequest
 /// </summary>
 public sealed class LengthsResult
 {
-    /// <summary>Computed lengths, one per input polyline.</summary>
-    public required IReadOnlyList<double> Lengths { get; init; }
+    /// <summary>Computed lengths, one per input polyline. Null where the server returned no number.</summary>
+    public required IReadOnlyList<double?> Lengths { get; init; }
 
     /// <summary>Raw JSON response.</summary>
     public JsonElement RawResponse { get; init; }
@@ -145,11 +145,11 @@ public sealed class LengthsResult
 /// </summary>
 public sealed class AreasAndLengthsResult
 {
-    /// <summary>Computed areas, one per input polygon.</summary>
-    public required IReadOnlyList<double> Areas { get; init; }
+    /// <summary>Computed areas, one per input polygon. Null where the server returned no number.</summary>
+    public required IReadOnlyList<double?> Areas { get; init; }
 
-    /// <summary>Computed perimeter lengths, one per input polygon.</summary>
-    public required IReadOnlyList<double> Lengths { get; init; }
+    /// <summary>Computed perimeter lengths, one per input polygon. Null where the server returned no number.</summary>
+    public required IReadOnlyList<double?> Lengths { get; init; }
 
     /// <summary>Raw JSON response.</summary>
     public JsonElement RawResponse { get; init; }

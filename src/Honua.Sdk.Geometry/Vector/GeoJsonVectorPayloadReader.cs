@@ -170,17 +170,16 @@ public sealed class GeoJsonVectorPayloadReader : IVectorPayloadReader
         // a 3D bbox is [west, south, minElev, east, north, maxElev] (6 elements).
         // For 3D, the horizontal coordinates live at indices 0,1,3,4 and the
         // elevation values at indices 2,5 are ignored. Other lengths are rejected.
-        // Envelope(double x1, double x2, double y1, double y2) takes
-        // (west, east, south, north).
-        var extent = coordinates.Length switch
+        if (coordinates.Length is not (4 or 6))
         {
-            4 => new Envelope(coordinates[0], coordinates[2], coordinates[1], coordinates[3]),
-            6 => new Envelope(coordinates[0], coordinates[3], coordinates[1], coordinates[4]),
-            _ => null,
-        };
-        return extent is not null && frame.IsNorthFirst
-            ? new Envelope(extent.MinY, extent.MaxY, extent.MinX, extent.MaxX)
-            : extent;
+            return null;
+        }
+
+        return ExtentCorners.ToEnvelope(ReadCorner(0), ReadCorner(coordinates.Length / 2));
+
+        Coordinate ReadCorner(int index) => frame.IsNorthFirst
+            ? new Coordinate(coordinates[index + 1], coordinates[index])
+            : new Coordinate(coordinates[index], coordinates[index + 1]);
     }
 
     private static CoordinateFrame ResolveCoordinateFrame(JsonElement root, VectorPayloadReadOptions? options)

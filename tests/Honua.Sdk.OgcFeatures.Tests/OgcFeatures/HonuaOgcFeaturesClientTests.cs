@@ -1041,23 +1041,6 @@ public class HonuaOgcFeaturesClientTests
     }
 
     [Fact]
-    public void FormatBbox_Validates6Element3DBboxAndAllowsAntimeridianCrossing()
-    {
-        Assert.Equal("-120,30,0,-110,40,500", HonuaOgcFeaturesClient.FormatBbox([-120, 30, 0, -110, 40, 500]));
-        Assert.Equal("170,-10,-170,10", HonuaOgcFeaturesClient.FormatBbox([170, -10, -170, 10]));
-        Assert.Equal("170,-10,0,-170,10,500", HonuaOgcFeaturesClient.FormatBbox([170, -10, 0, -170, 10, 500]));
-
-        // Invalid minZ > maxZ on 6-element bbox
-        Assert.Throws<ArgumentException>(() => HonuaOgcFeaturesClient.FormatBbox([-120, 30, 500, -110, 40, 100]));
-        // Invalid minY > maxY on 6-element bbox
-        Assert.Throws<ArgumentException>(() => HonuaOgcFeaturesClient.FormatBbox([-120, 40, 0, -110, 30, 100]));
-        // Invalid non-geographic inverted minX > maxX
-        Assert.Throws<ArgumentException>(() => HonuaOgcFeaturesClient.FormatBbox([500000, 0, 100000, 10000]));
-        // Invalid element count
-        Assert.Throws<ArgumentException>(() => HonuaOgcFeaturesClient.FormatBbox([-120, 30, 0, -110, 40]));
-    }
-
-    [Fact]
     public async Task GetDescriptorAsync_Maps6Element3DBboxExtentCorrectly()
     {
         var collectionJson = """

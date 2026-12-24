@@ -9,7 +9,7 @@ namespace Honua.Sdk.Abstractions.Http;
 // An error a server sent with a success status, as an "error" envelope or as a problem document.
 internal readonly record struct ErrorDocument(int? Status)
 {
-    private const int MaxLength = 256 * 1024;
+    public const int MaxLength = 256 * 1024;
 
     public static ErrorDocument? Find(HttpResponseMessage response, string? body) => Find(response, body, In);
 

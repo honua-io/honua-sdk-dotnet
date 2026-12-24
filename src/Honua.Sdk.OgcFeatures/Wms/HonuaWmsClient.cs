@@ -68,12 +68,11 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? request.Format;
-        var isImageXml = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-        if (!response.IsSuccessStatusCode || (IsXmlMediaType(contentType) && !isImageXml))
+        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessageInsteadOf(request.Format, contentType))
         {
             var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
             EnsureNotWmsException(response, body);
-            throw OwsFailures.Reader.Invalid($"WMS GetMap returned unexpected XML response ({contentType}).", body);
+            throw OwsFailures.Reader.Invalid(BinaryMediaType.Explain(contentType, body), body);
         }
 
         var read = await BoundedHttpContentReader
@@ -144,7 +143,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("VERSION", version),
             ("LAYERS", string.Join(',', request.Layers)),
             ("QUERY_LAYERS", string.Join(',', queryLayers)),
-            ("STYLES", string.Empty),
+            ("STYLES", request.Styles is { Count: > 0 } ? string.Join(',', request.Styles) : string.Empty),
             (is111 ? "SRS" : "CRS", ToWmsCrs(request.Crs, version)),
             ("BBOX", request.BoundingBox),
             ("WIDTH", request.Width.ToString(CultureInfo.InvariantCulture)),
@@ -154,6 +153,8 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             (is111 ? "Y" : "J", request.Row.ToString(CultureInfo.InvariantCulture)),
             ("INFO_FORMAT", request.InfoFormat),
             ("FEATURE_COUNT", Math.Max(1, request.FeatureCount).ToString(CultureInfo.InvariantCulture)),
+            ("TIME", request.Time),
+            ("CQL_FILTER", request.CqlFilter),
         };
 
         using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
@@ -210,11 +211,6 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
 
     private static bool IsWms111(string version)
         => string.Equals(version, "1.1.1", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsXmlMediaType(string? mediaType)
-        => mediaType is not null
-            && (mediaType.Contains("xml", StringComparison.OrdinalIgnoreCase)
-                || mediaType.Contains("se_xml", StringComparison.OrdinalIgnoreCase));
 
     private static JsonElement? TryParseJson(string body)
     {

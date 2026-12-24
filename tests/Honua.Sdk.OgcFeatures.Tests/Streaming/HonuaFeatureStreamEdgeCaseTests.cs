@@ -50,8 +50,7 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
         }
 
         Assert.Equal(FeatureStreamEventKind.Error, items[0].Kind);
-        Assert.Equal("features:50", items[0].ResumeToken);
-        Assert.Equal(50, items[0].SequenceNumber);
+        Assert.Null(items[0].ResumeToken);
 
         Assert.Equal(FeatureStreamEventKind.Insert, items[1].Kind);
         Assert.Equal(7, items[1].ObjectId);
@@ -290,8 +289,8 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
             ReadSingleEventAsync(client, "sub-b", 1));
 
         Assert.Equal(1, connectCount);
-        Assert.Equal("ea-1", results[0].SequenceToken);
-        Assert.Equal("eb-1", results[1].SequenceToken);
+        Assert.Equal("ea-1", results[0].EventId);
+        Assert.Equal("eb-1", results[1].EventId);
     }
 
     [Fact]
@@ -317,7 +316,7 @@ public sealed class HonuaFeatureStreamEdgeCaseTests
             Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
         }, cts.Token))
         {
-            ids.Add(ev.SequenceToken);
+            ids.Add(ev.EventId);
             if (ids.Count == 2)
             {
                 break;

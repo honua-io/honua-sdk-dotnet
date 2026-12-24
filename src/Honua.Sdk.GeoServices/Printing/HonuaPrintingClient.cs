@@ -54,7 +54,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxResponseBytes, 0L);
 
-        var escapedServiceId = PrintingRequestHelpers.EscapeServicePath(serviceId);
+        var escapedServiceId = GeoServicesHttp.EscapeServicePath(serviceId);
         _taskBasePath = $"/rest/services/{escapedServiceId}/GPServer/{ExportTaskSegment}";
         _templatesTaskPath = $"/rest/services/{escapedServiceId}/GPServer/{TemplatesTaskSegment}/execute";
         _maxResponseBytes = maxResponseBytes;
@@ -266,7 +266,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         using var response = await _http.SendOrFailAsync(requestMessage, cancellationToken).ConfigureAwait(false);
 
         await GeoServicesBinaryResponse
-            .EnsureNotJsonAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .EnsureNotMessageAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
         var artifact = await GeoServicesBinaryResponse
             .ReadBytesWithLimitAsync(response, maxBytes, cancellationToken)
