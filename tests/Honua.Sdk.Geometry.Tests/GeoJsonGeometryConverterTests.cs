@@ -1,7 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -52,33 +51,29 @@ public class GeoJsonGeometryConverterTests
     }
 
     [Fact]
-    public void ReadGeometry_FirstUseOfAFactoryByManyThreads_ReadsOnEveryThread()
+    public async Task ReadGeometry_FirstUseOfAFactoryByManyThreads_ReadsOnEveryThread()
     {
         const int factoryCount = 200;
         const int threadCount = 16;
         var factories = Enumerable.Range(0, factoryCount).Select(_ => new GeometryFactory(new PrecisionModel(), 3857)).ToArray();
-        var failures = new ConcurrentQueue<Exception>();
         using var start = new Barrier(threadCount);
-        var threads = Enumerable.Range(0, threadCount).Select(_ => new Thread(ReadWithEveryFactory)).ToArray();
 
-        Array.ForEach(threads, thread => thread.Start());
-        Array.ForEach(threads, thread => thread.Join());
-
-        Assert.Empty(failures);
+        await Task.WhenAll(Enumerable.Range(0, threadCount).Select(_ => Task.Factory.StartNew(
+            ReadWithEveryFactory, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
 
         void ReadWithEveryFactory()
         {
-            foreach (var factory in factories)
+            try
             {
-                start.SignalAndWait();
-                try
+                foreach (var factory in factories)
                 {
+                    start.SignalAndWait();
                     Assert.Equal(3857, GeoJsonGeometryConverter.ReadGeometry("""{"type":"Point","coordinates":[1,2]}""", factory).SRID);
                 }
-                catch (Exception failure)
-                {
-                    failures.Enqueue(failure);
-                }
+            }
+            finally
+            {
+                start.RemoveParticipant();
             }
         }
     }

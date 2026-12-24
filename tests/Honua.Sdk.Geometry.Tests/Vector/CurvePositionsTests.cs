@@ -48,7 +48,7 @@ public sealed class CurvePositionsTests
     [InlineData(2)]
     [InlineData(4)]
     public void FromArcs_WrongNumberOfPositions_IsRefused(int count)
-        => Assert.Throws<FormatException>(() => CurvePositions.FromArcs([.. Enumerable.Range(0, count).Select(x => new Coordinate(x, x * x))]));
+        => Assert.Throws<FormatException>(() => CurvePositions.FromArcs([.. Enumerable.Range(0, count).Select(x => new Coordinate(x, (double)x * x))]));
 
     private static Coordinate OnCircle(double degrees)
     {

@@ -118,17 +118,13 @@ internal static class CurvePositions
         }
 
         var cross = CrossProduct(start, middle, end);
-        if (cross == 0)
-        {
-            return null;
-        }
-
         var (middleX, middleY) = (middle.X - start.X, middle.Y - start.Y);
         var (endX, endY) = (end.X - start.X, end.Y - start.Y);
         var middleSquare = (middleX * middleX) + (middleY * middleY);
         var endSquare = (endX * endX) + (endY * endY);
-        return new Coordinate(
+        var center = new Coordinate(
             start.X + (((endY * middleSquare) - (middleY * endSquare)) / (2 * cross)),
             start.Y + (((middleX * endSquare) - (endX * middleSquare)) / (2 * cross)));
+        return double.IsFinite(center.X) && double.IsFinite(center.Y) ? center : null;
     }
 }

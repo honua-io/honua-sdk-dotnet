@@ -32,9 +32,19 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
 
     // Refuses a child that holds positions and that the reader does not know, so that no part goes missing.
     public static IEnumerable<XElement> KnownChildrenOf(XElement element, Func<string, bool> isKnown)
-        => element.Elements().Where(child => isKnown(child.Name.LocalName) || (IsAuxiliary(child)
-            ? false
-            : throw Unsupported(child)));
+    {
+        foreach (var child in element.Elements())
+        {
+            if (isKnown(child.Name.LocalName))
+            {
+                yield return child;
+            }
+            else if (!IsAuxiliary(child))
+            {
+                throw Unsupported(child);
+            }
+        }
+    }
 
     private static bool IsAuxiliary(XElement child)
         => child.Name.LocalName is "boundedBy" or "controlPoint" || !child.DescendantsAndSelf().Any(GmlGeometryElements.HoldsPositions);
