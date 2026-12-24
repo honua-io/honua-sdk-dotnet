@@ -15,7 +15,7 @@ internal static class CsvExport
 
     public static RecordTextExport Write(ExportSource source)
     {
-        var warnings = source.WarnAboutAnswersOutsideTheForm();
+        var warnings = source.WarnForPointFormat();
         var records = Table(source.RecordTable(RecordColumns).WithDistinctNames(warnings));
         var children = source.RepeatSections
             .Select(section => new ExportChildTable(section.SectionId, Table(source.ChildTable(section).WithDistinctNames(warnings))))

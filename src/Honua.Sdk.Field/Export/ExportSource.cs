@@ -73,6 +73,13 @@ internal sealed class ExportSource
     public IEnumerable<ExportRow> RowsOf(FormSection section)
         => _records.SelectMany(record => CapturedAnswers.OfRepeatRows(section, record).Select(answers => new ExportRow(record, answers)));
 
+    public List<ExportWarning> WarnForPointFormat()
+        => [
+            .. WarnAboutAnswersOutsideTheForm(),
+            .. _records.Where(record => record.Geometry is not null).Select(record => new ExportWarning(
+                record.RecordId, null, "This format holds only points, so the geometry was not exported.")),
+        ];
+
     public List<ExportWarning> WarnAboutAnswersOutsideTheForm()
     {
         var warnings = new List<ExportWarning>();

@@ -26,7 +26,7 @@ public static class ShapefileExporter
         var source = new ExportSource(form, records);
         ArgumentException.ThrowIfNullOrWhiteSpace(layerName);
 
-        var warnings = source.WarnAboutAnswersOutsideTheForm();
+        var warnings = source.WarnForPointFormat();
         var recordList = source.Rows.Select(row => row.Record).ToList();
 
         using var buffer = new MemoryStream();

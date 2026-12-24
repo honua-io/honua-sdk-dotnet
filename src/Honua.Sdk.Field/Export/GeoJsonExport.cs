@@ -93,6 +93,13 @@ internal static class GeoJsonExport
 
     private static void WriteGeometry(Utf8JsonWriter writer, ExportRow row)
     {
+        if (row.Record.Geometry is { } geometry)
+        {
+            writer.WritePropertyName("geometry");
+            geometry.WriteTo(writer);
+            return;
+        }
+
         if (row.Record.Location is not { } location)
         {
             writer.WriteNull("geometry");

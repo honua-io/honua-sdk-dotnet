@@ -58,6 +58,11 @@ public static class FulcrumImporter
         var records = new List<FieldRecord>();
         var skipped = new List<string>();
         var root = ParseGeoJsonRoot(geoJson);
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new MigrationImportException("Fulcrum GeoJSON export is not a FeatureCollection or Feature.");
+        }
+
         var features = root.TryGetProperty("features", out var f) && f.ValueKind == JsonValueKind.Array
             ? f.EnumerateArray()
             : Single(root);
@@ -74,7 +79,14 @@ public static class FulcrumImporter
                 continue;
             }
 
-            records.Add(MapGeoJsonRecord(feature, props, context));
+            var record = MapGeoJsonRecord(props, context);
+            if (GeoJsonGeometryReader.TryRead(feature, record) is { } reason)
+            {
+                skipped.Add(ExportedId(props) is { } id ? $"record {id} ({reason})" : $"feature #{index} ({reason})");
+                continue;
+            }
+
+            records.Add(record);
         }
 
         return new MigratedForm(form, records, skipped);
@@ -95,6 +107,7 @@ public static class FulcrumImporter
         var header = rows[0];
         var fieldIds = FieldIds(form);
         var records = new List<FieldRecord>();
+        var skipped = new List<string>();
         var latIdx = IndexOf(header, "latitude", "lat", "_latitude");
         var lonIdx = IndexOf(header, "longitude", "lon", "lng", "_longitude");
         var idIdx = IndexOf(header, "fulcrum_id", "_record_id");
@@ -107,7 +120,7 @@ public static class FulcrumImporter
                 continue;
             }
 
-            var recordId = idIdx >= 0 && idIdx < cells.Count && !string.IsNullOrWhiteSpace(cells[idIdx])
+            var recordId = HasText(cells, idIdx)
                 ? cells[idIdx]
                 : Guid.NewGuid().ToString("n");
             var record = new FieldRecord
@@ -118,11 +131,17 @@ public static class FulcrumImporter
                 Location = ReadCsvPoint(cells, latIdx, lonIdx),
             };
 
+            if (record.Location is null && (HasText(cells, latIdx) || HasText(cells, lonIdx)))
+            {
+                skipped.Add(HasText(cells, idIdx) ? $"record {recordId} (unreadable coordinates)" : $"row #{r} (unreadable coordinates)");
+                continue;
+            }
+
             CopyCsvValues(header, cells, new CsvRowTarget(fieldIds, record));
             records.Add(record);
         }
 
-        return new MigratedForm(form, records, []);
+        return new MigratedForm(form, records, skipped);
     }
 
     private static JsonElement ParseAppSchema(string appSchemaJson)
@@ -151,18 +170,15 @@ public static class FulcrumImporter
         }
     }
 
-    private static FieldRecord MapGeoJsonRecord(JsonElement feature, JsonElement props, ImportContext context)
-    {
-        var recordId = props.Text("fulcrum_id")
-            ?? props.Text("_record_id")
-            ?? Guid.NewGuid().ToString("n");
+    private static string? ExportedId(JsonElement props) => props.Text("fulcrum_id") ?? props.Text("_record_id");
 
+    private static FieldRecord MapGeoJsonRecord(JsonElement props, ImportContext context)
+    {
         var record = new FieldRecord
         {
-            RecordId = recordId,
+            RecordId = ExportedId(props) ?? Guid.NewGuid().ToString("n"),
             FormId = context.FormId,
             Status = RecordStatus.Submitted,
-            Location = ReadPoint(feature),
         };
 
         foreach (var prop in props.EnumerateObject())
@@ -324,23 +340,6 @@ public static class FulcrumImporter
         _ => false,
     };
 
-    private static FieldGeoPoint? ReadPoint(JsonElement feature)
-    {
-        if (!feature.TryGetProperty("geometry", out var geometry) || geometry.ValueKind != JsonValueKind.Object
-            || !geometry.TryGetProperty("coordinates", out var coords) || coords.ValueKind != JsonValueKind.Array
-            || coords.GetArrayLength() < 2)
-        {
-            return null;
-        }
-
-        if (coords[0].TryGetDouble(out var lon) && coords[1].TryGetDouble(out var lat))
-        {
-            return new FieldGeoPoint(lat, lon);
-        }
-
-        return null;
-    }
-
     private static FieldGeoPoint? ReadCsvPoint(IReadOnlyList<string> cells, int latIdx, int lonIdx)
     {
         if (latIdx < 0 || lonIdx < 0 || latIdx >= cells.Count || lonIdx >= cells.Count)
@@ -349,13 +348,17 @@ public static class FulcrumImporter
         }
 
         if (double.TryParse(cells[latIdx], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)
-            && double.TryParse(cells[lonIdx], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon))
+            && double.TryParse(cells[lonIdx], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon)
+            && double.IsFinite(lat) && double.IsFinite(lon))
         {
             return new FieldGeoPoint(lat, lon);
         }
 
         return null;
     }
+
+    private static bool HasText(IReadOnlyList<string> cells, int index)
+        => index >= 0 && index < cells.Count && !string.IsNullOrWhiteSpace(cells[index]);
 
     private static int IndexOf(IReadOnlyList<string> header, params string[] candidates)
     {

@@ -26,7 +26,7 @@ public static class ExcelExporter
         var source = new ExportSource(form, records);
         ArgumentException.ThrowIfNullOrWhiteSpace(sheetName);
 
-        var warnings = source.WarnAboutAnswersOutsideTheForm();
+        var warnings = source.WarnForPointFormat();
         var sheetNames = NameSheets(sheetName, source, warnings);
         ExportTable[] tables =
         [
