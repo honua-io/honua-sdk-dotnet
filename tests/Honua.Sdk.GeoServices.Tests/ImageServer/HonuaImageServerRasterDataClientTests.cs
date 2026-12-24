@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.Extensions;
@@ -240,6 +241,64 @@ public sealed class HonuaImageServerRasterDataClientTests
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.GetCoverageStatisticsAsync(SelectBands(0)));
     }
+
+    [Theory]
+    [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]]}""", "EPSG:3857", "esriGeometryPolygon", 3857)]
+    [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]],"spatialReference":{"wkid":26904}}""", "EPSG:3857", "esriGeometryPolygon", 26904)]
+    [InlineData("""{"xmin":0,"ymin":0,"xmax":10,"ymax":10}""", null, "esriGeometryEnvelope", null)]
+    public async Task GetCoverageStatisticsAsync_AreaOfInterest_IsSent(string area, string? crs, string geometryType, int? wkid)
+    {
+        Dictionary<string, string>? form = null;
+        var client = CreateClient(async (request, cancellationToken) =>
+        {
+            form = await ReadFormAsync(request, cancellationToken);
+            return JsonResponse("""{ "statistics": [{ "mean": 10.0 }] }""");
+        });
+
+        await client.GetCoverageStatisticsAsync(Statistics() with { AreaOfInterest = AreaOf(area) with { Crs = crs } });
+
+        Assert.Equal(geometryType, form!["geometryType"]);
+        var sent = JsonNode.Parse(form["geometry"])!.AsObject();
+        Assert.Equal(wkid, sent["spatialReference"]?["wkid"]!.GetValue<int>());
+        Assert.All(
+            JsonNode.Parse(area)!.AsObject().Where(member => member.Key != "spatialReference"),
+            member => Assert.True(JsonNode.DeepEquals(member.Value, sent[member.Key])));
+    }
+
+    public static TheoryData<string, RasterCoverageStatisticsRequest> RefusedStatistics() => new()
+    {
+        { "Filter", Statistics() with { Filter = "value > 3" } },
+        { "Percentiles", Statistics() with { Percentiles = [95] } },
+        { "ResamplingMethod", Statistics() with { ResamplingMethod = RasterResamplingMethod.Nearest } },
+        { "'Median'", Statistics() with { StatisticTypes = [SpatialDataStatisticType.Mean, SpatialDataStatisticType.Median] } },
+        { "not both", Statistics() with { Extent = new FeatureBoundingBox { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 }, AreaOfInterest = AreaOf("""{"rings":[]}""") } },
+        { "esriGeometryPoint", Statistics() with { AreaOfInterest = AreaOf("""{"x":1,"y":2}""") } },
+        { "'Contains'", Statistics() with { AreaOfInterest = AreaOf("""{"rings":[]}""") with { Relationship = FeatureSpatialRelationship.Contains } } },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedStatistics), DisableDiscoveryEnumeration = true)]
+    public async Task GetCoverageStatisticsAsync_OptionTheServiceDoesNotHave_IsRefusedByName(string name, RasterCoverageStatisticsRequest request)
+    {
+        var client = CreateClient((_, _) => throw new InvalidOperationException("No request must be sent."));
+
+        var refusal = await Assert.ThrowsAsync<NotSupportedException>(() => client.GetCoverageStatisticsAsync(request));
+
+        Assert.Contains(name, refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetCoverageStatisticsAsync_StatisticsThatTheServiceReturns_AreAccepted()
+    {
+        var response = await CreateThreeBandStatisticsClient().GetCoverageStatisticsAsync(
+            Statistics() with { StatisticTypes = [SpatialDataStatisticType.Mean, SpatialDataStatisticType.StandardDeviation] });
+
+        Assert.Equal(3, response.Bands.Count);
+    }
+
+    private static RasterCoverageStatisticsRequest Statistics() => new() { Source = new SpatialDataSource { ServiceId = "Elevation" } };
+
+    private static FeatureSpatialFilter AreaOf(string geometry) => new() { Geometry = JsonElement.Parse(geometry) };
 
     private static RasterCoverageStatisticsRequest SelectBands(params int[] bands) => new()
     {

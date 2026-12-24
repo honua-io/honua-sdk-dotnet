@@ -4,8 +4,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.Geometry;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -46,6 +48,16 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         SupportsWindowReads = true,
         NativeSurface = "GeoServices/ImageServer",
     };
+
+    private static readonly HashSet<SpatialDataStatisticType> ReturnedStatistics =
+    [
+        SpatialDataStatisticType.Unspecified,
+        SpatialDataStatisticType.Count,
+        SpatialDataStatisticType.Min,
+        SpatialDataStatisticType.Max,
+        SpatialDataStatisticType.Mean,
+        SpatialDataStatisticType.StandardDeviation,
+    ];
 
     private readonly HonuaImageServerClient _imageServer;
 
@@ -96,6 +108,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
     {
         ArgumentNullException.ThrowIfNull(request);
         var serviceId = RequireServiceId(request.Source);
+        RejectUnsupportedStatisticsOptions(request);
 
         var bandIds = request.BandIndexes?.Select(ToBandId).ToArray();
         var form = new List<(string Key, string? Value)>
@@ -104,11 +117,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             ("mosaicRule", SelectorToString(request.Selector)),
         };
 
-        if (request.Extent is { } extent)
-        {
-            form.Add(("geometryType", "esriGeometryEnvelope"));
-            form.Add(("geometry", BuildEnvelopeGeometry(extent)));
-        }
+        AddStatisticsArea(form, request);
 
         if (request.CellSize is { } cellSize)
         {
@@ -198,6 +207,68 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         }
 
         return additional;
+    }
+
+    private static void RejectUnsupportedStatisticsOptions(RasterCoverageStatisticsRequest request)
+    {
+        var otherStatistic = request.StatisticTypes?.Where(type => !ReturnedStatistics.Contains(type)).Cast<SpatialDataStatisticType?>().FirstOrDefault();
+        var option = request switch
+        {
+            { Filter: { } filter } when !string.IsNullOrWhiteSpace(filter) => nameof(request.Filter),
+            { Percentiles.Count: > 0 } => nameof(request.Percentiles),
+            { ResamplingMethod: not RasterResamplingMethod.ProviderDefault } => nameof(request.ResamplingMethod),
+            _ => otherStatistic is { } type ? $"{nameof(request.StatisticTypes)} '{type}'" : null,
+        };
+        if (option is not null)
+        {
+            throw new NotSupportedException($"Image service statistics do not support {option}: the operation has no parameter for it.");
+        }
+    }
+
+    private static void AddStatisticsArea(List<(string Key, string? Value)> form, RasterCoverageStatisticsRequest request)
+    {
+        if (request is { Extent: not null, AreaOfInterest: not null })
+        {
+            throw new NotSupportedException(
+                $"Image service statistics take one area: set {nameof(request.Extent)} or {nameof(request.AreaOfInterest)}, not both.");
+        }
+
+        if (request.AreaOfInterest is { } area)
+        {
+            form.Add(("geometryType", ToStatisticsAreaType(area)));
+            form.Add(("geometry", BuildStatisticsArea(area)));
+        }
+        else if (request.Extent is { } extent)
+        {
+            form.Add(("geometryType", "esriGeometryEnvelope"));
+            form.Add(("geometry", BuildEnvelopeGeometry(extent)));
+        }
+    }
+
+    private static string ToStatisticsAreaType(FeatureSpatialFilter area)
+    {
+        if (area.Relationship is not (FeatureSpatialRelationship.Unspecified or FeatureSpatialRelationship.Intersects))
+        {
+            throw new NotSupportedException($"Image service statistics do not support the spatial relationship '{area.Relationship}'.");
+        }
+
+        var type = HonuaFeatureServerClient.ToFeatureServerGeometryType(area);
+        return type is "esriGeometryPolygon" or "esriGeometryEnvelope"
+            ? type
+            : throw new NotSupportedException($"Image service statistics take a polygon or an envelope as the area of interest, not '{type}'.");
+    }
+
+    // The CRS that the geometry states itself applies before the one beside it.
+    private static string BuildStatisticsArea(FeatureSpatialFilter area)
+    {
+        if (CrsRequestText.ToWkid(area.Crs) is not { } wkid || area.Geometry.TryGetProperty("spatialReference", out _))
+        {
+            return area.Geometry.GetRawText();
+        }
+
+        var geometry = JsonObject.Create(area.Geometry)!;
+        geometry["spatialReference"] = new JsonObject { ["wkid"] = wkid };
+        return geometry.ToJsonString();
     }
 
     private static List<RasterBandStatistics> ParseBandStatistics(
