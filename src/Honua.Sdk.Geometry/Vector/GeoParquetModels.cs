@@ -24,6 +24,10 @@ public sealed record ParquetSchemaColumn
     public bool IsOptional { get; init; }
 
     internal ParquetSchemaPath Path { get; init; }
+
+    internal int FixedLength { get; init; }
+
+    internal ParquetDecimalType? Decimal { get; init; }
 }
 
 /// <summary>GeoParquet column metadata entry from the <c>geo</c> footer JSON.</summary>

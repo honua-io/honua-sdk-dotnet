@@ -15,6 +15,8 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
 {
     internal const long DefaultMaxPayloadBytes = BoundedHttpContentReader.DefaultMaxResponseBytes;
 
+    private const int UnknownSrid = 0;
+
     // A page is larger than its compressed form, so a small payload limit does not lower the limit of a page.
     private const long MinPageLimit = 64L * 1024 * 1024;
 
@@ -67,7 +69,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         }
 
         var schemaByName = parsed.Metadata.Columns.ToDictionary(static c => c.Name, StringComparer.Ordinal);
-        var srid = primaryColumnMeta?.Srid ?? 4326;
+        var srid = primaryColumnMeta?.Srid ?? UnknownSrid;
         var wkbReader = new WKBReader(NtsGeometryServices.Instance);
         var features = new List<VectorPayloadFeature>();
         var decodePlan = new RowGroupDecodePlan(schemaByName, primaryColumnName, primaryColumnMeta, srid, wkbReader, (int)Math.Max(maxBytes, MinPageLimit));
@@ -94,7 +96,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         column.ConvertedType switch
         {
             ParquetThriftFooterParser.DateTypeName => FileColumnKind.Time,
-            ParquetThriftFooterParser.DecimalTypeName => FileColumnKind.UnscaledDecimal,
+            _ when column.Decimal is { Precision: > FileColumns.MaximumDecimalDigits } => FileColumnKind.WideDecimal,
             _ when column.PhysicalType == ParquetTimestamp.Int96TypeName || ParquetTimestamp.FromTypeName(column.ConvertedType) is not null =>
                 FileColumnKind.Time,
             _ when ParquetTimeOfDay.FromTypeName(column.ConvertedType) is not null => FileColumnKind.TimeOfDay,
@@ -163,7 +165,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         }
 
         var geom = wkbReader.Read(wkb);
-        if (geom.SRID <= 0 && srid > 0)
+        if (geom.SRID <= 0)
         {
             geom.SRID = srid;
         }
@@ -186,6 +188,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
                 case ulong ul: writer.WriteNumberValue(ul); break;
                 case double d when double.IsFinite(d): writer.WriteNumberValue(d); break;
                 case double: writer.WriteNullValue(); break;
+                case ParquetDecimal number: writer.WriteRawValue(number.ToString()); break;
                 case string s: writer.WriteStringValue(s); break;
                 case byte[] bytes: writer.WriteStringValue(Convert.ToBase64String(bytes)); break;
                 default: writer.WriteStringValue(value.ToString()); break;

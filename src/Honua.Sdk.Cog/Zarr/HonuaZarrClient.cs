@@ -169,8 +169,8 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
 
         var rawBytes = read.Bytes!;
         var result = request.Decompress
-            ? Interpret(() => ZarrMetadataParser.TryDecompressChunk(rawBytes, metadata.Compressor, _options.MaxChunkBytes))
-            : (Payload: rawBytes, Decompressed: false);
+            ? Interpret(() => ZarrChunkDecoder.Decode(rawBytes, metadata, _options.MaxChunkBytes))
+            : (Payload: rawBytes, Decoded: false);
 
         return new ZarrChunkResponse
         {
@@ -178,7 +178,7 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
             ChunkKey = chunkKey,
             ChunkCoordinates = [.. request.ChunkCoordinates],
             ContentType = response.Content.Headers.ContentType?.MediaType,
-            IsDecompressed = result.Decompressed,
+            IsDecompressed = result.Decoded,
         };
     }
 

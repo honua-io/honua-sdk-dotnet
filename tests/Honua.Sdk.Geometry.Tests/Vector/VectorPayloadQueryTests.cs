@@ -203,11 +203,24 @@ public sealed class VectorPayloadQueryTests
     }
 
     [Theory]
-    [InlineData("price > 200")]
-    [InlineData("price IS NULL")]
-    public async Task GeoParquet_DecimalStoredWithoutItsScale_IsNotCompared(string where)
+    [InlineData("small = 123.45", 1)]
+    [InlineData("small < 0", 1)]
+    [InlineData("medium > 123456789012345.677", 1)]
+    [InlineData("large = 0", 1)]
+    [InlineData("whole IS NULL", 1)]
+    [InlineData("small > 200", 1)]
+    public async Task GeoParquet_Decimal_IsComparedByItsScaledValue(string where, int rows)
+    {
+        foreach (var file in new[] { "decimal-widths-integer.parquet", "decimal-widths-fixed.parquet" })
+        {
+            Assert.Equal(rows, (await ReadFileAsync(file, new VectorPayloadQuery { Where = where })).Features.Count);
+        }
+    }
+
+    [Fact]
+    public async Task GeoParquet_DecimalWithMoreDigitsThanCanBeCompared_IsRefused()
         => await Assert.ThrowsAsync<NotSupportedException>(
-            () => ReadFileAsync("decimal-integer.parquet", new VectorPayloadQuery { Where = where }));
+            () => ReadFileAsync("decimal-widths-fixed.parquet", new VectorPayloadQuery { Where = "wide > 1" }));
 
     [Fact]
     public void Where_KeepsTheDigitsOfVerySmallNumbers()

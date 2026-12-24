@@ -1,8 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Buffers.Binary;
 using System.Net;
 using System.Runtime.InteropServices;
+using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.PmTiles;
 using Honua.Sdk.Cog.Zarr;
 using Honua.Sdk.Testing;
@@ -14,9 +16,37 @@ public sealed class FormatCorpusArchiveTests
 {
     private static readonly Uri ArchiveUri = new("https://assets.example.com/places.pmtiles");
 
-    private static readonly string[] ReadableZarrStores = ["v3-gzip.zarr", "v2-zlib.zarr"];
+    private static readonly Dictionary<string, string> RefusedCodecs = new()
+    {
+        ["v2-blosc.zarr"] = "blosc",
+        ["python-v2-blosc.zarr"] = "blosc",
+        ["python-v2-lz4.zarr"] = "lz4",
+        ["python-v2-bz2.zarr"] = "bz2",
+        ["python-v2-lzma.zarr"] = "lzma",
+        ["python-v2-shuffle-gzip.zarr"] = "shuffle",
+        ["python-v2-delta-zlib.zarr"] = "delta",
+        ["python-v2-delta.zarr"] = "delta",
+        ["python-v2-scale-offset.zarr"] = "fixedscaleoffset",
+        ["python-v3-blosc.zarr"] = "blosc",
+        ["python-v3-big-endian.zarr"] = "bytes",
+        ["python-v3-transpose.zarr"] = "transpose",
+        ["python-v3-sharded.zarr"] = "sharding_indexed",
+        ["python-v3-sharded-gzip.zarr"] = "sharding_indexed",
+    };
 
-    public static TheoryData<string> ReadableStores() => [.. ReadableZarrStores];
+    public static TheoryData<string> ReadableStores()
+        => [.. CorpusFile.NamesWithExtension(".zarr").Where(name => !RefusedCodecs.ContainsKey(name))];
+
+    public static TheoryData<string, string> RefusedStores()
+    {
+        var stores = new TheoryData<string, string>();
+        foreach (var (name, codec) in RefusedCodecs)
+        {
+            stores.Add(name, codec);
+        }
+
+        return stores;
+    }
 
     [Theory]
     [InlineData("original.pmtiles")]
@@ -54,35 +84,102 @@ public sealed class FormatCorpusArchiveTests
 
     [Theory]
     [MemberData(nameof(ReadableStores))]
-    public Task Zarr_StoreWrittenByAnotherTool_ReturnsTheRecordedChunk(string name)
-        => AssertReadsRecordedChunkAsync(CorpusFile.Get(name));
+    public async Task Zarr_StoreWrittenByAnotherTool_ReturnsTheRecordedChunk(string name)
+    {
+        var store = CorpusFile.Get(name);
+        using var http = CreateStoreHttpClient(store);
+        var client = new HonuaZarrClient(http);
+        var metadata = await client.GetMetadataAsync(ArrayUri(store));
+
+        var actual = await client.ReadChunkAsync(ArrayUri(store), new ZarrChunkRequest { ChunkCoordinates = RecordedChunk(store), Metadata = metadata });
+
+        var recorded = store.Expected.GetProperty("values").EnumerateArray().Select(item => item.GetInt32());
+        Assert.Equal(recorded, InRowOrder(ReadElements(actual!.Data, metadata), metadata));
+    }
 
     [Theory]
-    [InlineData("v3-zstd.zarr", "[-47205080, 18694176, 130286080, ")]
-    [InlineData("v2-blosc.zarr", "[70451458, 64, 64, 80, ")]
-    public Task Zarr_StoreWithAnUnknownCodec_IsRefused(string name, string compressedBytesReadAsValues)
-        => ExpectedFailure.WaitingOnAsync(
-            "#808", compressedBytesReadAsValues, () => AssertReadsRecordedChunkAsync(CorpusFile.Get(name)));
-
-    private static async Task AssertReadsRecordedChunkAsync(CorpusFile store)
+    [MemberData(nameof(RefusedStores))]
+    public async Task Zarr_StoreWithACodecTheClientCannotUndo_IsRefusedByName(string name, string codec)
     {
-        using var http = new HttpClient(new CogTestHttpHandler(request => Task.FromResult(ServeStoreFile(store, request))));
+        var store = CorpusFile.Get(name);
+        using var http = CreateStoreHttpClient(store);
         var client = new HonuaZarrClient(http);
-        var arrayUri = new Uri($"https://assets.example.com/{store.Name}/{store.Expected.GetProperty("array").GetString()}");
-        var chunk = store.Expected.GetProperty("chunk").EnumerateArray().Select(item => item.GetInt32()).ToArray();
+        var request = new ZarrChunkRequest { ChunkCoordinates = RecordedChunk(store) };
 
-        ZarrChunkResponse? actual;
-        try
-        {
-            actual = await client.ReadChunkAsync(arrayUri, new ZarrChunkRequest { ChunkCoordinates = chunk });
-        }
-        catch (NotSupportedException) when (!ReadableZarrStores.Contains(store.Name))
-        {
-            return;
-        }
+        var error = await Assert.ThrowsAsync<HonuaCogException>(() => client.ReadChunkAsync(ArrayUri(store), request));
 
-        var expected = store.Expected.GetProperty("values").EnumerateArray().Select(item => item.GetInt32());
-        Assert.Equal(expected, MemoryMarshal.Cast<byte, int>(actual!.Data).ToArray());
+        Assert.Equal("ZARR_CODEC_UNSUPPORTED", error.ErrorCode);
+        Assert.Contains($"'{codec}'", error.Message, StringComparison.Ordinal);
+        var stored = await client.ReadChunkAsync(ArrayUri(store), request with { Decompress = false });
+        Assert.False(stored!.IsDecompressed);
+        Assert.Equal(await File.ReadAllBytesAsync(Path.Join(store.FullPath, "height", stored.ChunkKey)), stored.Data);
+    }
+
+    [Theory]
+    [InlineData("python-v2-delta-zlib.zarr", "delta", "zlib")]
+    [InlineData("python-v3-gzip-crc32c.zarr", "bytes", "gzip", "crc32c")]
+    public async Task Zarr_Metadata_ListsEveryCodecInTheOrderOfTheWriter(string name, params string[] codecs)
+    {
+        var store = CorpusFile.Get(name);
+        using var http = CreateStoreHttpClient(store);
+
+        var metadata = await new HonuaZarrClient(http).GetMetadataAsync(ArrayUri(store));
+
+        Assert.Equal(codecs, metadata.Codecs);
+    }
+
+    [Fact]
+    public Task Zarr_ChunkThatDoesNotMatchItsChecksum_IsRefused()
+        => AssertDamagedChunkIsRefusedAsync("python-v3-crc32c.zarr", stored => [(byte)(stored[0] ^ 1), .. stored[1..]]);
+
+    [Theory]
+    [InlineData("python-v2-default.zarr")]
+    [InlineData("python-v2-zlib.zarr")]
+    [InlineData("python-v2-gzip.zarr")]
+    [InlineData("python-v3-default.zarr")]
+    [InlineData("python-v3-zstd-checksum.zarr")]
+    [InlineData("python-v3-crc32c.zarr")]
+    public Task Zarr_ChunkCutShort_IsRefused(string name)
+        => AssertDamagedChunkIsRefusedAsync(name, stored => stored[..(stored.Length / 2)]);
+
+    private static async Task AssertDamagedChunkIsRefusedAsync(string name, Func<byte[], byte[]> damage)
+    {
+        var store = CorpusFile.Get(name);
+        using var http = CreateStoreHttpClient(store);
+        var metadata = await new HonuaZarrClient(http).GetMetadataAsync(ArrayUri(store));
+        using var damagedHttp = new HttpClient(new CogTestHttpHandler(async request =>
+        {
+            var stored = await ServeStoreFile(store, request).Content.ReadAsByteArrayAsync();
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(damage(stored)) };
+        }));
+
+        var error = await Assert.ThrowsAsync<HonuaCogException>(() => new HonuaZarrClient(damagedHttp).ReadChunkAsync(
+            ArrayUri(store), new ZarrChunkRequest { ChunkCoordinates = RecordedChunk(store), Metadata = metadata }));
+
+        Assert.Equal("ZARR_DATA_INVALID", error.ErrorCode);
+    }
+
+    private static HttpClient CreateStoreHttpClient(CorpusFile store)
+        => new(new CogTestHttpHandler(request => Task.FromResult(ServeStoreFile(store, request))));
+
+    private static Uri ArrayUri(CorpusFile store)
+        => new($"https://assets.example.com/{store.Name}/{store.Expected.GetProperty("array").GetString()}");
+
+    private static int[] RecordedChunk(CorpusFile store)
+        => [.. store.Expected.GetProperty("chunk").EnumerateArray().Select(item => item.GetInt32())];
+
+    private static int[] ReadElements(byte[] data, ZarrArrayMetadata metadata)
+    {
+        var elements = MemoryMarshal.Cast<byte, int>(data).ToArray();
+        return metadata.DataType!.StartsWith('>') ? Array.ConvertAll(elements, BinaryPrimitives.ReverseEndianness) : elements;
+    }
+
+    private static IEnumerable<int> InRowOrder(int[] elements, ZarrArrayMetadata metadata)
+    {
+        var (rows, columns) = (metadata.Chunks[0], metadata.Chunks[1]);
+        return metadata.Order == "F"
+            ? elements.Select((_, index) => elements[(index % columns * rows) + (index / columns)])
+            : elements;
     }
 
     private static HttpResponseMessage ServeStoreFile(CorpusFile store, HttpRequestMessage request)
