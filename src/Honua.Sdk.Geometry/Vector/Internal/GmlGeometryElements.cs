@@ -17,8 +17,8 @@ internal static class GmlGeometryElements
     private static readonly HashSet<string> GeometryNames =
     [
         "Point", "MultiPoint",
-        "LineString", "LinearRing", "Curve", "CompositeCurve", "OrientableCurve", "MultiLineString", "MultiCurve",
-        "Polygon", "Surface", "CompositeSurface", "OrientableSurface", "PolyhedralSurface", "TriangulatedSurface", "Tin",
+        "LineString", "LinearRing", "Ring", "Curve", "CompositeCurve", "OrientableCurve", "MultiLineString", "MultiCurve",
+        "Polygon", "Surface", "Shell", "CompositeSurface", "OrientableSurface", "PolyhedralSurface", "TriangulatedSurface", "Tin",
         "MultiPolygon", "MultiSurface",
         "Solid", "CompositeSolid", "MultiSolid",
         "MultiGeometry", "GeometryCollection", "GeometricComplex",

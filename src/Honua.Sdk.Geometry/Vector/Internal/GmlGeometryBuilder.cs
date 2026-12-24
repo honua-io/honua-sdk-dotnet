@@ -17,9 +17,9 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
         "MultiPoint" => factory.CreateMultiPoint([.. MembersOf(element).Select(BuildPoint)]),
         "MultiCurve" or "MultiLineString" => factory.CreateMultiLineString([.. MembersOf(element).Select(BuildLine)]),
         "MultiSurface" or "MultiPolygon" => factory.CreateMultiPolygon([.. MembersOf(element).SelectMany(BuildPolygons)]),
-        "Curve" or "CompositeCurve" or "OrientableCurve" => BuildLine(element),
+        "Curve" or "CompositeCurve" or "OrientableCurve" or "Ring" => BuildLine(element),
         "Polygon" => BuildPolygon(element),
-        "OrientableSurface" => BuildSurface(element),
+        "OrientableSurface" or "Shell" => BuildSurface(element),
         "Surface" or "CompositeSurface" or "PolyhedralSurface" or "TriangulatedSurface" or "Tin" => BuildSurface(element),
         "LineString" => BuildLine(element),
         "LinearRing" => BuildRing(element),
@@ -90,16 +90,21 @@ internal sealed class GmlGeometryBuilder(GeometryFactory factory)
         "Surface" or "PolyhedralSurface" or "TriangulatedSurface" or "Tin" =>
             HeldIn(element, "patches", "polygonPatches", "trianglePatches").SelectMany(BuildPolygons),
         "OrientableSurface" => HeldIn(element, "baseSurface").SelectMany(BuildPolygons),
-        "CompositeSurface" => MembersOf(element).SelectMany(BuildPolygons),
+        "CompositeSurface" or "Shell" => MembersOf(element).SelectMany(BuildPolygons),
         _ => throw Unsupported(element),
     };
 
     private Polygon BuildPolygon(XElement element)
     {
         var rings = KnownChildrenOf(element, name => IsShell(name) || name is "interior" or "innerBoundaryIs").ToLookup(ring => IsShell(ring.Name.LocalName));
-        var shell = rings[true].SelectMany(ContentOf).Select(BuildRing).SingleOrDefault();
+        LinearRing[] shells = [.. rings[true].SelectMany(ContentOf).Select(BuildRing)];
+        if (shells.Length > 1)
+        {
+            throw new FormatException($"A GML {element.Name.LocalName} holds {shells.Length} exterior rings.");
+        }
+
         LinearRing[] holes = [.. rings[false].SelectMany(ContentOf).Select(BuildRing)];
-        return factory.CreatePolygon(shell, holes);
+        return factory.CreatePolygon(shells.FirstOrDefault(), holes);
     }
 
     private static bool IsShell(string name) => name is "exterior" or "outerBoundaryIs";

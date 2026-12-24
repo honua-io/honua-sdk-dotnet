@@ -407,6 +407,37 @@ public sealed class GmlVectorPayloadReaderTests
     }
 
     [Fact]
+    public async Task ShellOfSeveralSurfaces_KeepsEverySurface()
+    {
+        const string triangle = "<gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>0 0 1 0 1 1 0 0</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>";
+
+        var shell = await ReadShapeAsync($"<gml:Shell>{triangle}{triangle}</gml:Shell>");
+
+        Assert.Equal(2, Assert.IsType<MultiPolygon>(shell.Geometry).Count);
+    }
+
+    [Fact]
+    public async Task RingOfSeveralCurves_KeepsEveryCurve()
+    {
+        var ring = await ReadShapeAsync("""
+            <gml:Ring>
+              <gml:curveMember><gml:LineString><gml:posList>0 0 1 0 1 1</gml:posList></gml:LineString></gml:curveMember>
+              <gml:curveMember><gml:LineString><gml:posList>1 1 0 0</gml:posList></gml:LineString></gml:curveMember>
+            </gml:Ring>
+            """);
+
+        Assert.Equal([new(0, 0), new(1, 0), new(1, 1), new(0, 0)], ring.Geometry!.Coordinates);
+    }
+
+    [Fact]
+    public Task PolygonWithTwoExteriors_IsRefused()
+    {
+        const string exterior = "<gml:exterior><gml:LinearRing><gml:posList>0 0 1 0 1 1 0 0</gml:posList></gml:LinearRing></gml:exterior>";
+
+        return Assert.ThrowsAsync<FormatException>(() => ReadShapeAsync($"<gml:Polygon>{exterior}{exterior}</gml:Polygon>"));
+    }
+
+    [Fact]
     public Task CurveWithAGapBetweenItsSegments_IsRefused()
         => Assert.ThrowsAsync<FormatException>(
             () => ReadShapeAsync($"<gml:Curve><gml:segments>{Segment("0 0 1 0")}{Segment("3 0 4 0")}</gml:segments></gml:Curve>"));
