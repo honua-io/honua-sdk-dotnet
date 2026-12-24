@@ -73,9 +73,7 @@ public sealed class HonuaScenePackageManifest
     /// </summary>
     public DateTimeOffset? AuthExpiresAtUtc { get; init; }
 
-    /// <summary>
-    /// WGS84 extent covered by the package.
-    /// </summary>
+    /// <summary>WGS84 extent covered by the package. When its minimum longitude is the greater one, it crosses the 180° meridian and spans at most 180°.</summary>
     public HonuaSceneBounds? Extent { get; init; }
 
     /// <summary>
@@ -416,6 +414,9 @@ public static class HonuaScenePackageValidationCodes
     /// <summary>Manifest contains an unsafe or invalid asset path.</summary>
     public const string InvalidAssetPath = "invalid-asset-path";
 
+    /// <summary>Two assets have the same package path.</summary>
+    public const string DuplicateAssetPath = "duplicate-asset-path";
+
     /// <summary>Manifest contains missing or invalid asset byte counts.</summary>
     public const string InvalidAssetBytes = "invalid-asset-bytes";
 
@@ -663,15 +664,11 @@ public static class HonuaScenePackageManifestValidator
         }
 
         var invalid =
-            extent.MinLongitude < -180 ||
-            extent.MinLongitude > 180 ||
-            extent.MaxLongitude < -180 ||
-            extent.MaxLongitude > 180 ||
-            extent.MinLatitude < -90 ||
-            extent.MinLatitude > 90 ||
-            extent.MaxLatitude < -90 ||
-            extent.MaxLatitude > 90 ||
-            extent.MinLongitude > extent.MaxLongitude ||
+            extent.MinLongitude is not (>= -180 and <= 180) ||
+            extent.MaxLongitude is not (>= -180 and <= 180) ||
+            extent.MinLongitude - extent.MaxLongitude is > 0 and < 180 ||
+            extent.MinLatitude is not (>= -90 and <= 90) ||
+            extent.MaxLatitude is not (>= -90 and <= 90) ||
             extent.MinLatitude > extent.MaxLatitude ||
             (extent.MinHeight.HasValue && extent.MaxHeight.HasValue && extent.MinHeight.Value > extent.MaxHeight.Value);
 
@@ -747,7 +744,7 @@ public static class HonuaScenePackageManifestValidator
         var declaredBytes = manifest.ByteBudget.DeclaredBytes.GetValueOrDefault();
         var totalAssetBytes = 0L;
         var assetBytesOverflow = false;
-        foreach (var asset in manifest.Assets)
+        foreach (var asset in manifest.Assets ?? [])
         {
             if (asset?.Bytes is not > 0)
             {
@@ -787,7 +784,7 @@ public static class HonuaScenePackageManifestValidator
         ref bool invalid,
         ref bool partial)
     {
-        if (manifest.Assets.Count == 0)
+        if (manifest.Assets is not { Count: > 0 })
         {
             AddError(issues, HonuaScenePackageValidationCodes.MissingAssets, "Scene package manifest has no assets.");
             invalid = true;
@@ -795,6 +792,7 @@ public static class HonuaScenePackageManifestValidator
         }
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hasRequiredSceneMetadata = false;
 
         foreach (var asset in manifest.Assets)
@@ -830,15 +828,7 @@ public static class HonuaScenePackageManifestValidator
                 invalid = true;
             }
 
-            if (!IsSafeRelativePath(asset.Path))
-            {
-                AddAssetError(
-                    issues,
-                    HonuaScenePackageValidationCodes.InvalidAssetPath,
-                    asset,
-                    "Scene package asset path must be package-local and relative.");
-                invalid = true;
-            }
+            invalid |= AddPathIssue(asset, paths, issues);
 
             if (!asset.Bytes.HasValue || asset.Bytes <= 0)
             {
@@ -890,6 +880,34 @@ public static class HonuaScenePackageManifestValidator
         }
     }
 
+    private static bool AddPathIssue(
+        HonuaScenePackageAsset asset,
+        HashSet<string> paths,
+        ICollection<HonuaScenePackageValidationIssue> issues)
+    {
+        if (ScenePackagePath.LocalFileOf(asset.Path) is not { } localFile)
+        {
+            AddAssetError(
+                issues,
+                HonuaScenePackageValidationCodes.InvalidAssetPath,
+                asset,
+                "Scene package asset path must be package-local, relative and usable as a file name on every platform.");
+            return true;
+        }
+
+        if (paths.Add(localFile))
+        {
+            return false;
+        }
+
+        AddAssetError(
+            issues,
+            HonuaScenePackageValidationCodes.DuplicateAssetPath,
+            asset,
+            "Scene package asset path is used by another asset.");
+        return true;
+    }
+
     private static bool AddRequiredStringIssue(
         string? value,
         string code,
@@ -903,21 +921,6 @@ public static class HonuaScenePackageManifestValidator
 
         AddError(issues, code, message);
         return true;
-    }
-
-    private static bool IsSafeRelativePath(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path) ||
-            path.Contains('\\', StringComparison.Ordinal) ||
-            path[0] == '/' ||
-            Uri.TryCreate(path, UriKind.Absolute, out _))
-        {
-            return false;
-        }
-
-        return path
-            .Split('/', StringSplitOptions.RemoveEmptyEntries)
-            .All(segment => segment is not "." and not "..");
     }
 
     private static bool IsValidSha256(string? sha256)

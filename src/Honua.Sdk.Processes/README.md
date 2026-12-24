@@ -37,7 +37,7 @@ The client targets the OGC API Processes surface under `/ogc/processes`.
 |---|---|
 | `GetLandingPageAsync` | `GET /ogc/processes?f=json` |
 | `GetConformanceAsync` | `GET /ogc/processes/conformance?f=json` |
-| `ListProcessesAsync` | `GET /ogc/processes/processes` |
+| `ListProcessesAsync` | `GET /ogc/processes/processes`; pass `limit` and `offset` to read a later page |
 | `GetProcessAsync` | `GET /ogc/processes/processes/{processId}` |
 | `ExecuteSyncAsync` | Describe, execute once, and wait for results within one elapsed timeout; omit `Prefer` for advertised sync, otherwise `respond-async` |
 | `WaitForTerminalAsync` | Poll `GET /ogc/processes/jobs/{jobId}` within one elapsed timeout; return only on success |
@@ -46,6 +46,7 @@ The client targets the OGC API Processes surface under `/ogc/processes`.
 | `GetJobAsync` | `GET /ogc/processes/jobs/{jobId}` |
 | `DismissJobAsync` | `DELETE /ogc/processes/jobs/{jobId}` |
 | `GetJobResultsAsync` | `GET /ogc/processes/jobs/{jobId}/results` |
+| `GetRawJobResultsAsync` | the same address, for a job submitted with `response: raw` |
 
 `HonuaProcessJobStatus` maps OGC wire fields such as `processID`, `jobID`,
 `status`, and `progress` to typed SDK properties. Document-mode results are
@@ -137,6 +138,35 @@ them. Existing lifecycle methods retain their contracts.
 See the [buffer → layer clip example](https://github.com/honua-io/honua-sdk-dotnet/tree/trunk/examples/GeoprocessingBufferClipConsole)
 and [bounded execution snippet](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/process-authoring.md#bounded-rest-execution).
 
+## Typed layer processes
+
+`BufferAsync`, `DissolveAsync`, `ClipAsync` and the other helpers, and the steps of
+`processes.Chain(layer)`, send only inputs the server's process description declares. A setting
+the server has no input for throws before anything is submitted.
+
+- **Coordinate systems.** The server reads GeoJSON as EPSG:4326 unless the collection states
+  another system. Pass it with the layer, `HonuaLayerReference.FromGeoJson(json, HonuaCrsReference.FromEpsg(3857))`;
+  this applies to every layer, including the overlay, near, join and zone layers. A `crs` member in
+  the GeoJSON is honored too, and a declaration that contradicts the features is refused.
+  The system set on a chain also applies to step results that state none. Two layers
+  may differ only between EPSG:4326 and EPSG:3857; the server fails the job for other pairs.
+- **Catalog layers.** `Where`, `ObjectIds` and `Bbox` (west, south, east, north in EPSG:4326 degrees)
+  are combined by AND. The catalog processes cannot reproject the result or choose its fields, so
+  `OutputCrs`, `Crs` and `OutFields` throw `NotSupportedException`.
+- **Custom steps.** `Chain(layer).Step(processId, inputs)` reads the process description and passes the
+  current layer in the input it declares. Supply `input` or `layerId` yourself to override it. A first step
+  whose process declares no input for the layer runs on the inputs you supply, without the layer; a later
+  step that cannot take the previous result is refused before any job. So is a step that sets an input the
+  layer also sets, such as `where`.
+  `layer.ToInputs(description)` does the same for a request you submit yourself.
+- **Persisting.** `PersistLayerAsync` and `Persist` use `sink.honua-layer`. A server that offers it only
+  inside workflows makes them throw `NotSupportedException` before any job runs.
+- **Failures.** `HonuaProcessesException.JobId` names the job, also when reading its results fails, and
+  `CompletedSteps` holds the finished steps of a failed chain.
+
+`ResponseMode = "raw"` returns a JSON result as it is and any other result base64-encoded in the
+`output` member; `GetRawJobResultsAsync` returns the bytes themselves.
+
 ## Authoring processes and plans
 
 The `Honua.Sdk.Processes.Authoring` namespace adds a fluent API for authoring
@@ -170,6 +200,10 @@ var run = await harness.RunAsync(new Dictionary<string, string>
 });
 Assert.True(run.Succeeded);
 ```
+
+`WithAllowedValues` and `WithDefault` are published as `enum` and `default` in the description. The
+harness applies the defaults and refuses other values, and a plan whose steps depend on each other in
+a circle is refused by `Build`.
 
 See [`docs/process-authoring.md`](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/process-authoring.md)
 for the full guide, including the compiled GP tool migration mapping and the
