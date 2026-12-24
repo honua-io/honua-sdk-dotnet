@@ -168,6 +168,52 @@ public class HonuaFeatureServerClientTests
         Assert.Equal("codedValue", status.Domain?.GetProperty("type").GetString());
     }
 
+    [Theory]
+    [InlineData("\"capabilities\": \"Query\", \"relationships\": []")]
+    [InlineData("\"capabilities\": \"\"")]
+    [InlineData("\"id\": 0")]
+    public async Task GetDescriptorAsync_LayerThatDeclaresNoEdits_DoesNotReportThem(string layerMembers)
+    {
+        var descriptor = await DiscoverAsync(layerMembers);
+
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
+        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities);
+        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities);
+        Assert.False(descriptor.Schema!.EditCapabilities!.SupportsAdds);
+    }
+
+    [Theory]
+    [InlineData("Query", false, false, false)]
+    [InlineData("Query,Create", true, false, false)]
+    [InlineData("Query,Update,Delete", false, true, true)]
+    [InlineData("Query,Editing", true, true, true)]
+    public async Task GetDescriptorAsync_LayerWithAttachments_ReportsOnlyTheAttachmentWritesItAllows(
+        string declared, bool adds, bool updates, bool deletes)
+    {
+        var descriptor = await DiscoverAsync($"\"capabilities\": \"{declared}\", \"hasAttachments\": true");
+
+        var attachments = descriptor.Schema!.AttachmentCapabilities!;
+        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities);
+        Assert.True(attachments.SupportsList);
+        Assert.Equal((adds, updates, deletes), (attachments.SupportsAdd, attachments.SupportsUpdate, attachments.SupportsDelete));
+    }
+
+    [Fact]
+    public async Task GetDescriptorAsync_LayerWithARelationship_ReportsRelatedRecords()
+        => Assert.Contains(
+            FeatureCapabilities.QueryRelated,
+            (await DiscoverAsync("\"relationships\": [{ \"id\": 0, \"relatedTableId\": 1 }]")).Capabilities);
+
+    private static Task<SourceDescriptor> DiscoverAsync(string layerMembers)
+        => ((IHonuaFeatureDescriptorClient)TestHelpers.CreateFeatureServerClient(
+            _ => Task.FromResult(TestHelpers.CreateRawJsonResponse($"{{ {layerMembers} }}")))).GetDescriptorAsync(new SourceDescriptor
+            {
+                Id = "parks",
+                Protocol = FeatureProtocolIds.GeoServicesFeatureService,
+                Locator = new SourceLocator { ServiceId = "parks", LayerId = 0 },
+            });
+
     // ── QueryAsync ──────────────────────────────────────────────────
 
     [Fact]

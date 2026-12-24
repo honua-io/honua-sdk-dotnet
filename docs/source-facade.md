@@ -90,8 +90,8 @@ a list in several requests.
 metadata when the client implements descriptor discovery. GeoServices maps layer
 metadata directly; OGC API Features combines collection metadata with
 `queryables`; WFS combines `GetCapabilities` with `DescribeFeatureType`; gRPC
-uses feature query metadata plus an extent-only query because the current proto
-does not expose a dedicated schema RPC.
+reads the layer description, or feature query metadata plus an extent-only query
+from a server that has no layer description.
 
 ## Protocol IDs
 
@@ -133,9 +133,11 @@ shared capability IDs. `FeatureProtocolCapabilities` contains protocol defaults
 and helpers for union/intersection when a caller is building a multi-source view.
 
 `HonuaSource` intersects declared descriptor capabilities with runtime client
-capabilities. For example, the shared WFS default includes `applyEdits`, while
-the current .NET WFS descriptor discovery removes that capability until WFS-T is
-implemented.
+capabilities. A discovered descriptor lists edits, attachments and related records
+only when the server declares them: for the layer in GeoServices and gRPC, and for
+the whole service in OGC API Features (the create-replace-delete conformance class)
+and WFS (the `Transaction` operation). When a gRPC server has no layer description,
+the descriptor lists reads only.
 
 ## Native Escape Hatch
 

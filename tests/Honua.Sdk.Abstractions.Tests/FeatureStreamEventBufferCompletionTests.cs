@@ -106,8 +106,6 @@ public sealed class FeatureStreamEventBufferCompletionTests
         var parkedWriter = Task.Run(() => buffer.WriteAsync(Event("second"), failFast.Token).AsTask(), failFast.Token);
         await Task.Delay(50, failFast.Token);
 
-        // Dispose calls Complete() before disposing the semaphores, so the parked writer
-        // is woken and returns Completed rather than throwing ObjectDisposedException.
         buffer.Dispose();
 
         var result = await parkedWriter.WaitAsync(failFast.Token);
@@ -125,12 +123,9 @@ public sealed class FeatureStreamEventBufferCompletionTests
 
         using var failFast = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
-        // Fill capacity so any further writer must park on _space, then dispose the buffer.
         Assert.True((await buffer.WriteAsync(Event("first"), failFast.Token)).Accepted);
         buffer.Dispose();
 
-        // A writer that reaches _space.WaitAsync after disposal must observe graceful
-        // completion instead of leaking ObjectDisposedException from the disposed semaphore.
         var result = await buffer.WriteAsync(Event("after-dispose"), failFast.Token);
         Assert.Equal(FeatureStreamBufferWriteDecision.Completed, result.Decision);
     }
