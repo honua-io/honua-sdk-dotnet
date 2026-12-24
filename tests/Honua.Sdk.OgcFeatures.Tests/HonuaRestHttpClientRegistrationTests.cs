@@ -152,6 +152,27 @@ public sealed class HonuaRestHttpClientRegistrationTests
     }
 
     [Fact]
+    public async Task ConfigureHonuaRestHttpClient_FirstAttemptOfAReadHangs_LeavesTimeForTheSecond()
+    {
+        var attempts = 0;
+        var options = new TestClientOptions
+        {
+            Timeout = TimeSpan.FromSeconds(10),
+            PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler(async (_, cancellationToken) =>
+            {
+                await Task.Delay(++attempts == 1 ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, cancellationToken);
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }),
+        };
+        using var provider = BuildProvider(options, retryRules: null);
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("test");
+
+        using var response = await client.GetAsync(new Uri("https://example.test/items"));
+
+        Assert.Equal((HttpStatusCode.OK, 2), (response.StatusCode, attempts));
+    }
+
+    [Fact]
     public async Task ConfigureHonuaRestHttpClient_WithCustomRetry_RetriesPost()
     {
         var handler = new CountingHandler(failuresBeforeSuccess: 2);

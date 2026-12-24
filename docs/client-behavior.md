@@ -40,7 +40,8 @@ attempt of a request that can be repeated may take about 45% of `Timeout`, so th
 second attempt still fits. A write that is never repeated may take the whole `Timeout`.
 When the server asks for a longer pause than the time that is left, the client reports
 that answer at once, with its `RetryAfter`. When a token
-provider is set, the wait for the answer also covers the first bytes of a short JSON body. Once the answer has started, `Timeout` limits
+provider is set, the wait for the answer also covers the first bytes of a
+JSON body that is short or does not state its length. Once the answer has started, `Timeout` limits
 silence instead: a response body can take as long as it needs while data keeps
 arriving, and fails when no data arrives for `Timeout`.
 
