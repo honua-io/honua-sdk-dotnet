@@ -36,28 +36,28 @@ public sealed record FieldProjectPackage
     public DateTimeOffset? GeneratedAtUtc { get; init; }
 
     /// <summary>Feature sources included in the project package.</summary>
-    public IReadOnlyList<SourceDescriptor> Sources { get; init; } = [];
+    public IReadOnlyList<SourceDescriptor> Sources { get; init => field = value ?? []; } = [];
 
     /// <summary>Field forms included in the project package.</summary>
-    public IReadOnlyList<FormDefinition> Forms { get; init; } = [];
+    public IReadOnlyList<FormDefinition> Forms { get; init => field = value ?? []; } = [];
 
     /// <summary>Bindings that connect forms to feature sources and offline package entries.</summary>
-    public IReadOnlyList<FieldProjectBinding> Bindings { get; init; } = [];
+    public IReadOnlyList<FieldProjectBinding> Bindings { get; init => field = value ?? []; } = [];
 
     /// <summary>Offline feature/scene package artifacts bundled or referenced by this project.</summary>
-    public IReadOnlyList<FieldOfflinePackageReference> OfflinePackages { get; init; } = [];
+    public IReadOnlyList<FieldOfflinePackageReference> OfflinePackages { get; init => field = value ?? []; } = [];
 
     /// <summary>Package-wide media capture/export policy.</summary>
-    public FieldProjectMediaPolicy MediaPolicy { get; init; } = new();
+    public FieldProjectMediaPolicy MediaPolicy { get; init => field = value ?? new(); } = new();
 
     /// <summary>Package-wide record lifecycle policy.</summary>
-    public FieldRecordLifecyclePolicy LifecyclePolicy { get; init; } = FieldRecordLifecyclePolicy.Default;
+    public FieldRecordLifecyclePolicy LifecyclePolicy { get; init => field = value ?? FieldRecordLifecyclePolicy.Default; } = FieldRecordLifecyclePolicy.Default;
 
     /// <summary>Optional task packets that seed local field assignments.</summary>
-    public IReadOnlyList<FieldTaskPacket> TaskPackets { get; init; } = [];
+    public IReadOnlyList<FieldTaskPacket> TaskPackets { get; init => field = value ?? []; } = [];
 
     /// <summary>Additional non-UI package metadata.</summary>
-    public IReadOnlyDictionary<string, string> Metadata { get; init; } =
+    public IReadOnlyDictionary<string, string> Metadata { get; init => field = value ?? new Dictionary<string, string>(); } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Parses a package manifest JSON payload using the package contract defaults.</summary>
@@ -135,7 +135,7 @@ public sealed record FieldOfflinePackageReference
     public string? Sha256 { get; init; }
 
     /// <summary>Source ids represented by this artifact.</summary>
-    public IReadOnlyList<string> SourceIds { get; init; } = [];
+    public IReadOnlyList<string> SourceIds { get; init => field = value ?? []; } = [];
 
     /// <summary>UTC time after which the artifact should be considered stale.</summary>
     public DateTimeOffset? StaleAfterUtc { get; init; }
@@ -171,7 +171,7 @@ public enum FieldOfflinePackageKind
 public sealed record FieldProjectMediaPolicy
 {
     /// <summary>Allowed media content types. Empty means runtime default.</summary>
-    public IReadOnlyList<string> AllowedContentTypes { get; init; } = [];
+    public IReadOnlyList<string> AllowedContentTypes { get; init => field = value ?? []; } = [];
 
     /// <summary>Maximum single attachment size in bytes.</summary>
     public long? MaxAttachmentBytes { get; init; }
@@ -186,7 +186,7 @@ public sealed record FieldProjectMediaPolicy
     public bool CaptureGpsTrackForTimedMedia { get; init; }
 
     /// <summary>Per-field media requirements and overrides.</summary>
-    public IReadOnlyList<FieldMediaRequirement> Requirements { get; init; } = [];
+    public IReadOnlyList<FieldMediaRequirement> Requirements { get; init => field = value ?? []; } = [];
 }
 
 /// <summary>
@@ -210,7 +210,7 @@ public sealed record FieldMediaRequirement
     public int? MaxCount { get; init; }
 
     /// <summary>Allowed content types for this field. Empty means package default.</summary>
-    public IReadOnlyList<string> AllowedContentTypes { get; init; } = [];
+    public IReadOnlyList<string> AllowedContentTypes { get; init => field = value ?? []; } = [];
 }
 
 /// <summary>
@@ -250,10 +250,10 @@ public sealed record FieldRecordLifecyclePolicy
     };
 
     /// <summary>Status values the package expects clients to support.</summary>
-    public IReadOnlyList<RecordStatus> AllowedStatuses { get; init; } = [];
+    public IReadOnlyList<RecordStatus> AllowedStatuses { get; init => field = value ?? []; } = [];
 
     /// <summary>Allowed status transitions.</summary>
-    public IReadOnlyList<FieldRecordLifecycleTransition> AllowedTransitions { get; init; } = [];
+    public IReadOnlyList<FieldRecordLifecycleTransition> AllowedTransitions { get; init => field = value ?? []; } = [];
 
     /// <summary>Whether approved/submitted records should be read-only unless reopened.</summary>
     public bool ProtectSubmittedRecords { get; init; } = true;
@@ -289,7 +289,7 @@ public sealed record FieldTaskPacket
     public string? Name { get; init; }
 
     /// <summary>Assignments included in this packet.</summary>
-    public IReadOnlyList<FieldAssignment> Assignments { get; init; } = [];
+    public IReadOnlyList<FieldAssignment> Assignments { get; init => field = value ?? []; } = [];
 }
 
 /// <summary>
@@ -322,10 +322,10 @@ public sealed record FieldAssignment
     public SourceQuery? WorkQuery { get; init; }
 
     /// <summary>Linked record identifiers, when tasks are pre-created.</summary>
-    public IReadOnlyList<string> RecordIds { get; init; } = [];
+    public IReadOnlyList<string> RecordIds { get; init => field = value ?? []; } = [];
 
     /// <summary>Additional non-UI assignment metadata.</summary>
-    public IReadOnlyDictionary<string, string> Metadata { get; init; } =
+    public IReadOnlyDictionary<string, string> Metadata { get; init => field = value ?? new Dictionary<string, string>(); } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 }
 
@@ -374,7 +374,7 @@ public enum FieldAssignmentStatus
 public sealed record FieldProjectPackageValidationResult
 {
     /// <summary>Validation findings.</summary>
-    public IReadOnlyList<FieldProjectPackageValidationIssue> Issues { get; init; } = [];
+    public IReadOnlyList<FieldProjectPackageValidationIssue> Issues { get; init => field = value ?? []; } = [];
 
     /// <summary>Whether the package has no blocking validation errors.</summary>
     public bool IsValid => Issues.All(issue => issue.Severity != FieldProjectPackageValidationSeverity.Error);
@@ -447,6 +447,11 @@ public static class FieldProjectPackageValidator
         var issues = new List<FieldProjectPackageValidationIssue>();
 
         ValidatePackageIdentity(issues, package);
+        if (AddMissingItems(issues, package))
+        {
+            return new FieldProjectPackageValidationResult { Issues = issues };
+        }
+
         ValidatePackageIdentifiers(issues, package);
 
         var identifiers = FieldProjectPackageIdentifierSets.Create(package);
@@ -459,6 +464,32 @@ public static class FieldProjectPackageValidator
 
         return new FieldProjectPackageValidationResult { Issues = issues };
     }
+
+    private static bool AddMissingItems(List<FieldProjectPackageValidationIssue> issues, FieldProjectPackage package)
+    {
+        (string Path, IEnumerable<object?> Items)[] lists =
+        [
+            ("$.forms", package.Forms),
+            ("$.sources", package.Sources),
+            ("$.bindings", package.Bindings),
+            ("$.offlinePackages", package.OfflinePackages),
+            ("$.mediaPolicy.requirements", package.MediaPolicy.Requirements),
+            ("$.lifecyclePolicy.allowedTransitions", package.LifecyclePolicy.AllowedTransitions),
+            ("$.taskPackets", package.TaskPackets),
+            .. package.TaskPackets.Select((packet, index) => ($"$.taskPackets[{index}].assignments", (IEnumerable<object?>)(packet?.Assignments ?? []))),
+        ];
+        var missing = lists
+            .SelectMany(list => list.Items.Select((item, index) => (Path: $"{list.Path}[{index}]", Item: item)))
+            .Where(entry => entry.Item is null)
+            .ToList();
+        missing.ForEach(entry => AddError(issues, FieldProjectPackageValidationCodes.MissingRequiredValue, entry.Path, "The list holds a null item."));
+        return missing.Count > 0;
+    }
+
+    private static bool IsInsidePackage(string relativePath)
+        => relativePath[0] is not ('/' or '\\')
+            && !relativePath.Contains(':', StringComparison.Ordinal)
+            && !relativePath.Split('/', '\\').Contains("..", StringComparer.Ordinal);
 
     private static void ValidatePackageIdentity(
         ICollection<FieldProjectPackageValidationIssue> issues,
@@ -574,6 +605,15 @@ public static class FieldProjectPackageValidator
                     FieldProjectPackageValidationCodes.MissingReference,
                     $"{path}.sourceIds",
                     $"Offline package references missing source '{sourceId}'.");
+            }
+
+            if (offlinePackage.RelativePath is { Length: > 0 } relativePath && !IsInsidePackage(relativePath))
+            {
+                AddError(
+                    issues,
+                    FieldProjectPackageValidationCodes.InvalidValue,
+                    $"{path}.relativePath",
+                    "Offline package path must stay inside the project package.");
             }
 
             if (offlinePackage.SizeBytes is < 0)

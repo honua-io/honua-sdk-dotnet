@@ -26,12 +26,9 @@ public static class FulcrumImporter
 
         var appName = app.Text("name") ?? "Fulcrum Import";
         var skipped = new List<string>();
-        var fields = new List<FormField>
-        {
-            new() { FieldId = "location", Label = "Location", Type = FormFieldType.Location },
-        };
-
+        var fields = new List<FormField>();
         MapElements(elements, fields, skipped);
+        MigratedFields.InsertGeometry(fields, FormFieldType.Location);
 
         var resolvedFormId = string.IsNullOrWhiteSpace(formId) ? Slug.From(appName) : formId;
         var form = new FormDefinition
@@ -254,7 +251,7 @@ public static class FulcrumImporter
                 continue;
             }
 
-            fields.Add(new FormField
+            var field = new FormField
             {
                 FieldId = dataName,
                 Label = element.Text("label") ?? dataName,
@@ -262,7 +259,8 @@ public static class FulcrumImporter
                 SourceFieldName = dataName,
                 Required = element.TryGetProperty("required", out var req) && req.ValueKind == JsonValueKind.True,
                 Choices = ReadChoices(element),
-            });
+            };
+            MigratedFields.AddDistinct(fields, field, skipped);
         }
     }
 

@@ -196,10 +196,14 @@ public static class ExcelExporter
     private static bool IsExactInACell(double value)
         => double.IsFinite(value) && (Math.Abs(value) <= LargestExactInteger || !double.IsInteger(value));
 
+    // A text cell is never read as a formula, and a leading sign is common in telephone numbers.
+    private static string NeutralizeCell(string value)
+        => value is ['+' or '-', ..] ? value : ExportValue.NeutralizeFormula(value);
+
     private static string FitCell(string value, Action<string> warn)
     {
         var safe = ExportValue.XmlSafe(value, warn);
-        var formulaPrefixLength = ExportValue.NeutralizeFormula(safe).Length - safe.Length;
+        var formulaPrefixLength = NeutralizeCell(safe).Length - safe.Length;
         var cut = ExportValue.CutToFit(safe, MaxCellCharacters - formulaPrefixLength, rune => rune.Utf16SequenceLength);
         if (cut.Length < safe.Length)
         {
@@ -269,7 +273,7 @@ public static class ExcelExporter
         public static Cell False => new(CellKind.Boolean, "0");
 
         public static Cell Text(string value)
-            => new(CellKind.InlineText, ExportValue.NeutralizeFormula(value));
+            => new(CellKind.InlineText, NeutralizeCell(value));
 
         public void Write(XmlWriter writer, string reference)
         {

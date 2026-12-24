@@ -83,6 +83,63 @@ public sealed class HonuaAgentToolResultTests
     }
 
     [Fact]
+    public async Task DescribeLayer_SaysOnlyWhatTheSourceSays()
+    {
+        var featureServer = new Mock<IHonuaFeatureServerClient>();
+        featureServer.Setup(c => c.GetLayerInfoAsync("permits", 0, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new FeatureServerLayerInfo { MaxRecordCount = 500, Extent = new() { SpatialReference = new() { Wkid = 102100, LatestWkid = 3857 } } });
+        var descriptors = new Mock<IHonuaFeatureDescriptorClient>();
+        descriptors.Setup(c => c.GetDescriptorAsync(It.IsAny<SourceDescriptor>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SourceDescriptor source, CancellationToken _) => source with { Schema = new SourceSchema { SpatialReference = "EPSG:26904" } });
+
+        var viaFeatureServer = await InvokeAsync(new() { FeatureServerClient = featureServer.Object }, "honua_describe_layer", LayerArguments);
+        var viaDescriptor = await InvokeAsync(new() { FeatureDescriptorClient = descriptors.Object }, "honua_describe_layer", LayerArguments);
+
+        Assert.Equal((500, "EPSG:3857"), (viaFeatureServer.GetProperty("maxRecordCount").GetInt32(), viaFeatureServer.GetProperty("spatialReference").GetString()));
+        Assert.Equal("EPSG:26904", viaDescriptor.GetProperty("spatialReference").GetString());
+        Assert.False(viaDescriptor.TryGetProperty("maxRecordCount", out var invented) && invented.ValueKind == JsonValueKind.Number);
+    }
+
+    [Theory]
+    [InlineData("1e300")]
+    [InlineData("1e12")]
+    [InlineData("4000000")]
+    public async Task ProcessTimeoutOutOfRange_IsAnErrorResult(string timeout)
+    {
+        var toolkit = new HonuaAgentToolkit(
+            new() { ProcessesClient = new Mock<IHonuaProcessesClient>().Object, TargetOrigin = Origin },
+            new HonuaAgentToolkitOptions { Policy = new() { AllowMutations = true, RequireConfirmationForMutations = false } });
+
+        var result = await toolkit.InvokeAsync("honua_gp_execute", JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
+            $$"""{"process_id":"a","inputs":{},"timeout_seconds":{{timeout}}}"""));
+
+        Assert.False(result.Ok);
+        Assert.Equal("invalid_arguments", result.Error!.Code);
+        Assert.Contains("timeout_seconds", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FinishedProcessWithALargeAnswer_IsASuccess()
+    {
+        var processes = new Mock<IHonuaProcessesClient>();
+        processes.Setup(c => c.ExecuteSyncAsync("a", It.IsAny<IReadOnlyDictionary<string, JsonElement>>(), It.IsAny<TimeSpan>(), null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HonuaProcessExecutionResponse(
+                new HonuaProcessResults { Outputs = new Dictionary<string, JsonElement> { ["row"] = JsonElement.Parse(PermitRow) } },
+                ReadOnlyMemory<byte>.Empty,
+                "application/json",
+                null));
+
+        var data = await InvokeAsync(
+            new() { ProcessesClient = processes.Object },
+            "honua_gp_execute",
+            """{"process_id":"a","inputs":{}}""",
+            new HonuaAgentSafetyPolicy { AllowMutations = true, RequireConfirmationForMutations = false, MaxResponseBytes = 64 });
+
+        Assert.True(data.GetProperty("responseOmitted").GetBoolean());
+        Assert.Contains("Do not repeat", data.GetProperty("message").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ProcessOutputs_AreReturnedUnchanged()
     {
         var processes = new Mock<IHonuaProcessesClient>();

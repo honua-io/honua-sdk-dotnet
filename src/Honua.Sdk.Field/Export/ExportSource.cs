@@ -50,7 +50,7 @@ internal sealed class ExportSource
         RecordFields = form.Sections.Where(section => !section.Repeatable).SelectMany(section => section.Fields).ToList();
         RepeatSections = form.Sections.Where(section => section.Repeatable).ToList();
         _records = records.ToList();
-        Rows = _records.Select(record => new ExportRow(record, CapturedAnswers.OfRecord(record))).ToList();
+        Rows = _records.Select(record => new ExportRow(record, CapturedAnswers.OfRecord(record, RecordFields))).ToList();
     }
 
     public IReadOnlyList<FormField> RecordFields { get; }

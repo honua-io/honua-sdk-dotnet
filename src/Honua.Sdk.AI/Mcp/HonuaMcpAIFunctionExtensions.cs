@@ -109,6 +109,8 @@ public static class HonuaMcpAIFunctionExtensions
                 {
                     Text = HonuaJsonSanitizer.ScrubStringValue(block.Text),
                     Resource = Sanitize(block.Resource),
+                    Uri = HonuaJsonSanitizer.ScrubStringValue(block.Uri),
+                    Description = HonuaJsonSanitizer.ScrubStringValue(block.Description),
                 })
                 .ToArray(),
             StructuredContent = Sanitize(failure.StructuredContent),

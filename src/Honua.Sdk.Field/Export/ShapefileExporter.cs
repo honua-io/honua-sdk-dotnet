@@ -27,6 +27,13 @@ public static class ShapefileExporter
         ArgumentException.ThrowIfNullOrWhiteSpace(layerName);
 
         var warnings = source.WarnForPointFormat();
+        var requestedLayerName = layerName;
+        layerName = SafeFileName(layerName);
+        if (!string.Equals(layerName, requestedLayerName, StringComparison.Ordinal))
+        {
+            warnings.Add(new ExportWarning(null, null, $"The layer name is not a usable file name, so the layer is named '{layerName}'."));
+        }
+
         var recordList = source.Rows.Select(row => row.Record).ToList();
 
         using var buffer = new MemoryStream();
@@ -61,9 +68,12 @@ public static class ShapefileExporter
     }
 
     private static string UniqueTableName(string requested, HashSet<string> used)
+        => ExportValue.UniqueName(SafeFileName(requested), used);
+
+    private static string SafeFileName(string requested)
     {
         var name = string.Concat(requested.Select(c => char.IsControl(c) || UnsafeFileNameCharacters.Contains(c, StringComparison.Ordinal) ? '_' : c)).TrimEnd('.', ' ');
-        return ExportValue.UniqueName(name, used);
+        return name.Length == 0 ? "records" : name;
     }
 
     private static void WriteEntry(ZipArchive zip, string name, byte[] content)
