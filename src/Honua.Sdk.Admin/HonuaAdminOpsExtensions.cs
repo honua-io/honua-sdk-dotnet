@@ -15,7 +15,8 @@ public static class HonuaAdminOpsExtensions
     // The most events the server returns for one request.
     private const int LargestPage = 200;
 
-    /// <summary>Streams all matching timeline events, newest first, and fails when a source of the timeline could not be read.</summary>
+    // The server picks the jobs of a page by the time they were created, but dates each by the time it finished.
+    /// <summary>Streams matching timeline events, newest first; with more than 200 jobs, one that ran for long can be missing.</summary>
     public static async IAsyncEnumerable<OperateEvent> StreamOperateEventsAsync(
         this IHonuaAdminOpsClient client,
         OperateEventQuery? query = null,
