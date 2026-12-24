@@ -86,7 +86,7 @@ Write tests always run with the others. They add their own features, delete them
 The `Contract Conformance (pinned)` job in `.github/workflows/conformance.yml`
 runs on every pull request, whatever it changes. It starts one server through
 `.github/actions/start-honua-server`, runs the live conformance reads and every
-test in this suite against it, and fails when a test fails or fewer than 53
+test in this suite against it, and fails when a test fails or fewer than 56
 protocol tests are executed. The action reads the WFS type name from the
 server's capabilities document.
 
