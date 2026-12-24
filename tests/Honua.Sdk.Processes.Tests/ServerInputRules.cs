@@ -3,11 +3,12 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Honua.Sdk.Processes.Tests;
 
-/// <summary>Reads process inputs the way the pinned server does, and says what the server would refuse.</summary>
-internal static class ServerInputRules
+// Reads process inputs the way the pinned server does, and says what the server would refuse.
+internal static partial class ServerInputRules
 {
     private const string GeoJsonDataUri = "data:application/geo+json;base64,";
     private const string DurableStream = "honua-feature-stream:v2;";
@@ -29,6 +30,11 @@ internal static class ServerInputRules
             }
         }
 
+        if (inputs.TryGetProperty("sourceCrs", out var source) && !RecognizedCrs().IsMatch(source.GetString()!))
+        {
+            return $"'sourceCrs' value '{source.GetString()}' is not a recognized SRID.";
+        }
+
         var missing = declared.EnumerateObject()
             .Where(input => input.Value.TryGetProperty("minOccurs", out var least) && least.GetInt32() > 0)
             .Select(input => input.Name)
@@ -43,7 +49,7 @@ internal static class ServerInputRules
             if (TakesGeoJson(process.GetProperty("inputs").GetProperty(input.Name).GetProperty("schema")) && ReadLayer(input.Value) is { } layer)
             {
                 yield return input.Name == "input" && inputs.TryGetProperty("sourceCrs", out var source)
-                    ? int.Parse(source.GetString()!.Split(':')[^1], CultureInfo.InvariantCulture)
+                    ? int.Parse(RecognizedCrs().Match(source.GetString()!).Groups[1].ValueSpan, CultureInfo.InvariantCulture)
                     : SridOf(layer);
             }
         }
@@ -70,6 +76,9 @@ internal static class ServerInputRules
             ? JsonElement.Parse(Convert.FromBase64String(text[GeoJsonDataUri.Length..]))
             : null;
     }
+
+    [GeneratedRegex(@"^(?:EPSG:|urn:ogc:def:crs:EPSG:[^:]*:)?([1-9]\d*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RecognizedCrs();
 
     private static bool TakesGeoJson(JsonElement schema) =>
         schema.TryGetProperty("oneOf", out _) && schema.GetRawText().Contains("geo+json", StringComparison.Ordinal);

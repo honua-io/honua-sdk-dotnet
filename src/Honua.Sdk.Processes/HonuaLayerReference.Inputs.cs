@@ -68,7 +68,7 @@ public sealed partial record HonuaLayerReference
         }
 
         inputs[key] = (this with { Crs = null }).ToFeatureInput(process.ProcessId);
-        inputs["sourceCrs"] = HonuaLayerDestination.SerializeString(Crs.Code);
+        inputs["sourceCrs"] = SourceCrsOf(Crs);
         if (FeaturesInHand(process.ProcessId) is { } features)
         {
             GeoJsonFrame.EnsureAgrees(features, Crs);
@@ -92,9 +92,15 @@ public sealed partial record HonuaLayerReference
         if (Crs is not null)
         {
             process.Require("sourceCrs", "a source coordinate system for a stored layer, which carries its own");
-            inputs["sourceCrs"] = HonuaLayerDestination.SerializeString(Crs.Code);
+            inputs["sourceCrs"] = SourceCrsOf(Crs);
         }
     }
+
+    // The server reads this input as an EPSG code or a bare number, whichever authority defined the number.
+    private static JsonElement SourceCrsOf(HonuaCrsReference crs) => HonuaLayerDestination.SerializeString(
+        crs.Srid is null
+            ? throw GeoJsonFrame.WithoutNumericCode(crs.Code)
+            : crs.Code.StartsWith("EPSG:", StringComparison.Ordinal) ? crs.Code : crs.ToSridString());
 
     internal JsonElement ToFeatureInput(string operationName)
     {
@@ -188,6 +194,12 @@ public sealed partial record HonuaLayerReference
 
     private static void AddEnvelope(Dictionary<string, JsonElement> inputs, DeclaredInputs process, string envelope)
     {
+        if (process.Contains("bbox") && !process.Contains("geometryType"))
+        {
+            inputs["bbox"] = HonuaLayerDestination.SerializeString(envelope);
+            return;
+        }
+
         process.Require("geometryType", "a bounding box filter");
         inputs["geometry"] = HonuaLayerDestination.SerializeString(envelope);
         inputs["geometryType"] = HonuaLayerDestination.SerializeString("esriGeometryEnvelope");

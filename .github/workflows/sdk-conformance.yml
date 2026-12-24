@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
-      result: ${{ steps.live-tests.outcome }}
+      result: ${{ steps.outcome.outputs.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +90,6 @@ jobs:
           server-image: ${{ inputs.server-image }}
 
       - name: Run the live tests
-        id: live-tests
         env:
           SDK_CONFORMANCE_ENVIRONMENT: ${{ steps.environment.outputs.environment-path }}
           SDK_CONFORMANCE_REQUIRED: "true"
@@ -115,6 +114,14 @@ jobs:
           output="$(mktemp -d)"
           (cd "${output}" && dotnet run --project "${EXAMPLE}" --configuration Release)
           python3 scripts/ci/check_buffer_clip_example.py "${output}"
+
+      # nightly.yml reports this output, so it covers every step above.
+      - name: Record the outcome
+        id: outcome
+        if: ${{ always() }}
+        env:
+          RESULT: ${{ job.status }}
+        run: echo "result=${RESULT}" >> "${GITHUB_OUTPUT}"
 
   scenarios:
     name: Shared SDK Scenarios

@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace Honua.Sdk.Testing;
 
-/// <summary>What the pinned server declares about its processes, without titles, descriptions and links.</summary>
+// What the pinned server declares about its processes, without titles, descriptions and links.
 internal static class PinnedServerProcesses
 {
     private const string ResourceName = "pinned-server-processes.json";

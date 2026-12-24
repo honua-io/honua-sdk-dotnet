@@ -109,6 +109,31 @@ public sealed class DeclaredProcessInputTests
     }
 
     [Fact]
+    public async Task CustomStepWithoutALayerInput_RunsOnTheSuppliedInputs()
+    {
+        var inputs = new Dictionary<string, JsonElement>
+        {
+            ["sourceLayerId"] = JsonElement.Parse("\"7\""),
+            ["targetLayerName"] = JsonElement.Parse("\"copy\""),
+        };
+
+        await CreateRecordingClient(_calls).Chain(HonuaLayerReference.FromCatalogLayer(7)).Step("data-management.copy-features", inputs).RunAsync();
+
+        Assert.Equal("copy", Assert.Single(_calls).Inputs.GetProperty("targetLayerName").GetString());
+    }
+
+    [Fact]
+    public async Task BoundingBoxOfACustomStep_IsSentInTheDeclaredInput()
+    {
+        var layer = HonuaLayerReference.FromCatalogLayer(7, new HonuaLayerSelection { Bbox = [1, 2, 3, 4] });
+        var inputs = new Dictionary<string, JsonElement> { ["datasetId"] = JsonElement.Parse("\"census\"") };
+
+        await CreateRecordingClient(_calls).Chain(layer).Step("enrichment.enrich", inputs).RunAsync();
+
+        Assert.Equal("1,2,3,4", Assert.Single(_calls).Inputs.GetProperty("bbox").GetString());
+    }
+
+    [Fact]
     public async Task CustomStepThatCannotTakeTheLayer_IsRefusedBeforeAnyJob()
     {
         var client = CreateRecordingClient(_calls);
@@ -167,6 +192,11 @@ public sealed class DeclaredProcessInputTests
     [InlineData("a = 1", "b = 2", "a = 1 AND b = 2")]
     [InlineData("a = 1 OR a = 3", "b = 2", "(a = 1 OR a = 3) AND b = 2")]
     [InlineData("name = 'this or that'", "floor = 2", "name = 'this or that' AND floor = 2")]
+    [InlineData("a=1OR b=2", "c = 3", "(a=1OR b=2) AND c = 3")]
+    [InlineData("a=1.5e3or b=2", "c = 3", "(a=1.5e3or b=2) AND c = 3")]
+    [InlineData("[owner's] = 1 OR b = 2", "c = 3", "([owner's] = 1 OR b = 2) AND c = 3")]
+    [InlineData("name = 'it''s' or b = 2", "c = 3", "(name = 'it''s' or b = 2) AND c = 3")]
+    [InlineData("color = 1 AND [a or b] = 2", "x.or = 3", "color = 1 AND [a or b] = 2 AND x.or = 3")]
     [InlineData("a = 1", "a = 1", "a = 1")]
     [InlineData(null, "b = 2", "b = 2")]
     public async Task EveryRowFilterOnALayer_IsApplied(string? where, string selectionWhere, string sent)

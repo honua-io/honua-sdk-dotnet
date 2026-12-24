@@ -47,6 +47,21 @@ public sealed class LiveProcessTests(LiveServer server)
     }
 
     [LiveTheory]
+    [InlineData("EPSG:26910")]
+    [InlineData("ESRI:102003")]
+    public async Task Buffer_ReadsTheDeclaredCoordinateSystem(string crs)
+    {
+        using var timeout = LiveServer.CreateTimeout();
+        using var http = CreateHttpClient();
+        var layer = HonuaLayerReference.FromGeoJson(Points([500000, 1000000]), HonuaCrsReference.FromCode(crs));
+
+        var buffered = await new HonuaProcessesClient(http).BufferAsync(layer, 100, timeout.Token);
+
+        var ring = Layer(buffered.Outputs).GetProperty("features")[0].GetProperty("geometry").GetProperty("coordinates")[0];
+        Assert.Equal(500100, ring.EnumerateArray().Max(static point => point[0].GetDouble()), 1.0);
+    }
+
+    [LiveTheory]
     [InlineData(Points900)]
     [InlineData(ProjectedZones)]
     public async Task BoundingBoxAndEmptySelection_OfACatalogLayer_SelectTheSameRowsAsAQuery(int layerId)

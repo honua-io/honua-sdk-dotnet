@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using System.Reflection;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
@@ -72,6 +73,19 @@ public sealed class ProcessResultHandlingTests
 
         Assert.Equal(HonuaFailureKind.Transport, error.FailureKind);
         Assert.Equal("job-1", Assert.Single(error.CompletedSteps).Job.JobId);
+    }
+
+    [Fact]
+    public async Task ClientWithoutRawResults_NamesTheFinishedJob()
+    {
+        var client = DispatchProxy.Create<IHonuaProcessesClient, ClientWithoutRawResults>();
+        ((ClientWithoutRawResults)client).Inner = Client(static _ =>
+            JsonResponse(HttpStatusCode.Created, """{"jobID":"job-1","status":"successful"}"""));
+
+        var error = await Assert.ThrowsAsync<HonuaProcessesException>(() => client.SummarizeAsync(
+            Inline, new HonuaSummarizeOptions { Execution = new HonuaGeoprocessingExecutionOptions { ResponseMode = "raw" } }));
+
+        Assert.Equal("job-1", error.JobId);
     }
 
     [Theory]
@@ -182,4 +196,14 @@ public sealed class ProcessResultHandlingTests
 
     private static HonuaProcessesClient Client(Func<HttpRequestMessage, string?, HttpResponseMessage> answer) =>
         new(new HttpClient(new RecordingProcessesHandler(answer)) { BaseAddress = new Uri("https://example.test") });
+
+    public class ClientWithoutRawResults : DispatchProxy
+    {
+        public IHonuaProcessesClient? Inner { get; set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            targetMethod!.Name == nameof(IHonuaProcessesClient.GetRawJobResultsAsync)
+                ? throw new NotSupportedException("no raw results")
+                : targetMethod.Invoke(Inner, args);
+    }
 }

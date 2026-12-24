@@ -9,7 +9,7 @@ namespace Honua.Sdk.Processes.Tests;
 
 internal static class RecordingProcessesTestFixture
 {
-    /// <summary>Answers like the pinned server: it knows its processes, refuses inputs they do not declare, and labels result layers with their coordinate system.</summary>
+    // Answers like the pinned server: it knows its processes, refuses inputs they do not declare, and labels result layers with their coordinate system.
     internal static RecordingProcessesHandler CreateChainHandler(
         List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)> recorded,
         params string[] extraProcesses)
@@ -72,11 +72,11 @@ internal static class RecordingProcessesTestFixture
                 """;
     }
 
-    /// <summary>The job whose result a layer input holds.</summary>
+    // The job whose result a layer input holds.
     internal static string? SourceJob(JsonElement layerInput) =>
         ServerInputRules.ReadLayer(layerInput)!.Value.GetProperty("features")[0].GetProperty("properties").GetProperty("job").GetString();
 
-    /// <summary>The coordinate system the server reads a layer input in.</summary>
+    // The coordinate system the server reads a layer input in.
     internal static int SridOf(JsonElement layerInput) => ServerInputRules.SridOf(ServerInputRules.ReadLayer(layerInput)!.Value);
 
     private static HttpResponseMessage NotFound(string what) => Problem(HttpStatusCode.NotFound, $"{what} was not found.");

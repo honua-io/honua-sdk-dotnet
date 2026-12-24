@@ -51,6 +51,14 @@ public static partial class HonuaGeoprocessingFluentExtensions
             error.JobId ??= job.JobId;
             throw;
         }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            throw new HonuaProcessesException(
+                $"Job '{job.JobId}' finished, but its results could not be read: {error.Message}", HonuaHttpFailure.FromCause(error))
+            {
+                JobId = job.JobId
+            };
+        }
     }
 
     private static async Task<HonuaProcessJobStatus> ResolveTerminalJobAsync(

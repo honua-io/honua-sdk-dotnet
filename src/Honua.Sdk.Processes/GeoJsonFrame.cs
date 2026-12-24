@@ -45,9 +45,11 @@ internal static class GeoJsonFrame
         var srid = crs is null ? own!.Value.Srid : crs.Srid;
         return srid is { } known
             ? Write(document.RootElement, known)
-            : throw new ArgumentException(
-                $"The server identifies the coordinate system of GeoJSON features by a numeric code, and '{crs?.Code ?? own!.Value.Text}' has none.");
+            : throw WithoutNumericCode(crs?.Code ?? own!.Value.Text);
     }
+
+    internal static ArgumentException WithoutNumericCode(string crs) =>
+        new($"The server identifies the coordinate system of a layer by a numeric code, and '{crs}' has none.");
 
     private static void EnsureAgrees(Statement? own, HonuaCrsReference crs)
     {
@@ -62,25 +64,27 @@ internal static class GeoJsonFrame
     {
         if (collection.TryGetProperty(Member, out var label) && label.ValueKind == JsonValueKind.Object)
         {
-            if (ReadSrid(label) is { } labelled)
+            if ((ReadSrid(label, "srid") ?? ReadSrid(label, "wkid")) is { } labelled)
             {
                 return Known(labelled);
             }
 
-            if (label.TryGetProperty("state", out var state) && state.ValueEquals("mixed"))
+            if (label.TryGetProperty("state", out var state) && state.ValueKind == JsonValueKind.String && state.ValueEquals("mixed"))
             {
                 return new Statement("more than one coordinate system", null, ServerReadsIt: true);
             }
+
+            return ReadNamedCrs(collection);
         }
 
-        return ReadSrid(collection) is { } srid ? Known(srid) : ReadNamedCrs(collection);
+        return ReadSrid(collection, "srid") is { } srid ? Known(srid) : ReadNamedCrs(collection);
     }
 
     private static Statement Known(int srid) => new(
         "EPSG:" + srid.ToString(CultureInfo.InvariantCulture), HonuaCrsReference.FromEpsg(srid).Srid, ServerReadsIt: true);
 
-    private static int? ReadSrid(JsonElement holder) =>
-        holder.TryGetProperty("srid", out var srid) && srid.ValueKind == JsonValueKind.Number &&
+    private static int? ReadSrid(JsonElement holder, string name) =>
+        holder.TryGetProperty(name, out var srid) && srid.ValueKind == JsonValueKind.Number &&
         srid.TryGetInt32(out var value) && value > 0
             ? value
             : null;

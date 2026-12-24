@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Processes.Exceptions;
@@ -160,8 +161,58 @@ public sealed class LayerCoordinateSystemTests
 
     [Fact]
     public async Task CrsWithoutANumericCode_IsRefused()
-        => await Assert.ThrowsAsync<ArgumentException>(() => CreateThrowingClient().SummarizeAsync(
-            HonuaLayerReference.FromGeoJson(Metres, HonuaCrsReference.FromCode("IAU:49900"))));
+    {
+        var client = CreateThrowingClient();
+        var mars = HonuaLayerReference.FromGeoJson(Metres, HonuaCrsReference.FromCode("IAU:49900"));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.SummarizeAsync(mars));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.BufferAsync(mars, 5));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.DissolveAsync(mars));
+    }
+
+    [Theory]
+    [InlineData("ESRI:102003", "102003")]
+    [InlineData("ESRI:54030", "54030")]
+    [InlineData("OGC:CRS84", "EPSG:4326")]
+    [InlineData("EPSG:2227", "EPSG:2227")]
+    public async Task CrsOfAnyAuthority_IsSentInAFormTheServerReads(string code, string sent)
+    {
+        var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
+        var client = CreateRecordingClient(calls);
+        var layer = HonuaLayerReference.FromGeoJson(Metres, HonuaCrsReference.FromCode(code));
+
+        await client.BufferAsync(layer, 5);
+        await client.DissolveAsync(layer);
+        await client.SummarizeAsync(layer);
+
+        Assert.All(calls.Take(2), call => Assert.Equal(sent, call.Inputs.GetProperty("sourceCrs").GetString()));
+        Assert.Equal(sent.Split(':')[^1], SridOf(calls[2].Inputs.GetProperty("input")).ToString(CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("""{"wkid":2227}""")]
+    [InlineData("""{"state":3,"srid":2227}""")]
+    public async Task EveryLabelTheServerReads_IsCompared(string label)
+    {
+        var layer = HonuaLayerReference.FromGeoJson(
+            $$"""{"type":"FeatureCollection","features":[],"honua:spatialReference":{{label}}}""", WebMercator);
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => CreateThrowingClient().SummarizeAsync(layer));
+
+        Assert.Contains("2227", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LabelWithAnUnreadableState_IsReplaced()
+    {
+        var calls = new List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)>();
+        var layer = HonuaLayerReference.FromGeoJson(
+            """{"type":"FeatureCollection","features":[],"honua:spatialReference":{"state":3}}""", WebMercator);
+
+        await CreateRecordingClient(calls).SummarizeAsync(layer);
+
+        Assert.Equal(3857, SridOf(Assert.Single(calls).Inputs.GetProperty("input")));
+    }
 
     [Fact]
     public async Task CrsOfAnInlineArtifact_ReachesTheServer()

@@ -46,17 +46,19 @@ public sealed partial class HonuaGeoprocessingChain
             declared.Require(name, $"the step input '{name}'");
         }
 
-        if (!isFirst && !SuppliesLayer(step))
+        if (!isFirst && !SuppliesLayer(step, declared))
         {
             declared.Require(ResultInputKey, "the result of the step before it");
         }
     }
 
     private static Dictionary<string, JsonElement> ResolveCustomInputs(HonuaLayerReference currentLayer, PlannedStep step)
-        => SuppliesLayer(step)
+        => SuppliesLayer(step, DeclaredInputs.Of(step.Description!))
             ? new Dictionary<string, JsonElement>(step.Parameters, StringComparer.Ordinal)
             : HonuaGeoprocessingFluentExtensions.MergeInputs(currentLayer.ToInputs(step.Description!), step.Parameters);
 
-    private static bool SuppliesLayer(PlannedStep step)
-        => step.Parameters.ContainsKey(ResultInputKey) || step.Parameters.ContainsKey("layerId");
+    // A process without a layer input, such as data-management.copy-features, runs on what the caller supplies.
+    private static bool SuppliesLayer(PlannedStep step, DeclaredInputs declared)
+        => step.Parameters.ContainsKey(ResultInputKey) || step.Parameters.ContainsKey("layerId") ||
+            (step.Parameters.Count > 0 && !declared.Contains(ResultInputKey) && !declared.Contains("layerId"));
 }
