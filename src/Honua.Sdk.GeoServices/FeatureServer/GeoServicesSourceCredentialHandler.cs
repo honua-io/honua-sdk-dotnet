@@ -95,9 +95,7 @@ public sealed class GeoServicesSourceCredentialHandler : DelegatingHandler
 
         if (_credential.Mode != GeoServicesCredentialMode.None && IsBoundOrigin(request.RequestUri))
         {
-            request.StartSignIn();
-            await ApplyCredentialAsync(request, cancellationToken).ConfigureAwait(false);
-            request.EndSignIn();
+            await request.SignInAsync(() => ApplyCredentialAsync(request, cancellationToken)).ConfigureAwait(false);
         }
 
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);

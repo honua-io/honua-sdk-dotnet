@@ -40,13 +40,11 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
 
         await EnsureSecureTransportAsync(request, cancellationToken).ConfigureAwait(false);
         var sentBefore = request.WasSent();
-        request.StartSignIn();
-        await HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
+        await request.SignInAsync(() => HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
             request,
             _options,
             _serviceName,
-            cancellationToken).ConfigureAwait(false);
-        request.EndSignIn();
+            cancellationToken)).ConfigureAwait(false);
 
         var canRefresh = HasRefreshableTokenProvider(_options);
         if (canRefresh && request.Content is not null)
@@ -65,7 +63,6 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
             request.TakeBackSend();
         }
 
-        request.StartSignIn();
         return await RetryWithRefreshedTokenAsync(request, response, cancellationToken).ConfigureAwait(false);
     }
 
@@ -77,7 +74,7 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
         bool refreshed;
         try
         {
-            refreshed = await TryRefreshAuthorizationAsync(request, cancellationToken).ConfigureAwait(false);
+            refreshed = await request.SignInAsync(() => TryRefreshAuthorizationAsync(request, cancellationToken)).ConfigureAwait(false);
         }
         catch
         {
@@ -85,7 +82,6 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
             throw;
         }
 
-        request.EndSignIn();
         if (!refreshed)
         {
             return challengedResponse;

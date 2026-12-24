@@ -51,13 +51,11 @@ internal sealed class HonuaPortalAuthHandler : DelegatingHandler
                 throw new InvalidOperationException(HonuaAuthenticationSupport.InsecureTransportRejectedMessage);
             }
 
-            request.StartSignIn();
-            await HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
+            await request.SignInAsync(() => HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
                 request,
                 _options,
                 "portal",
-                cancellationToken).ConfigureAwait(false);
-            request.EndSignIn();
+                cancellationToken)).ConfigureAwait(false);
         }
 
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);

@@ -122,6 +122,21 @@ public sealed class GrpcLostReplyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task KeyedEdit_TokenDelegateFailsAfterALostReply_StillMayHaveCommitted()
+    {
+        _store.AfterCommit.Enqueue(LoseConnection);
+        var signIns = 0;
+        using var client = CreateClient(options => options.BearerTokenProvider = _ => ++signIns == 1
+            ? Task.FromResult<string?>("token-1")
+            : throw new HttpRequestException(HttpRequestError.ConnectionError, "The identity provider is down."));
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.ApplyIdempotentEditsAsync(Add, "edit-1"));
+
+        Assert.Equal(("sign_in_failed", true), (failure.MachineCode, failure.WriteMayHaveCommitted));
+        Assert.Equal(1, _store.RowCount);
+    }
+
+    [Fact]
     public async Task KeyedEdit_ServerCannotTellTheOutcomeOfTheKey_MayHaveCommitted()
     {
         _store.AfterCommit.Enqueue(_ => throw new RpcException(new Status(StatusCode.Aborted, "An earlier attempt may have committed.")));

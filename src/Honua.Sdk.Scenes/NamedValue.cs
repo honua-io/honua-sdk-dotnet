@@ -10,7 +10,7 @@ internal readonly partial record struct NamedValue(string Name, string Value)
 {
     private static readonly FrozenSet<string> CredentialNames = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,
-        "auth", "authorization", "bearer", "credential", "credentials", "grant", "jwt", "nonce", "otp", "pass", "session", "sid", "sig", "ticket");
+        "assertion", "auth", "authorization", "bearer", "credential", "credentials", "csrf", "grant", "jwt", "nonce", "otp", "pass", "session", "sid", "sig", "ticket", "xsrf");
 
     private static readonly FrozenSet<string> MeasureNames = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,
@@ -22,9 +22,9 @@ internal readonly partial record struct NamedValue(string Name, string Value)
 
     private static readonly string[] PassphraseEndings = ["passphrase", "password", "passwd", "passcode", "pwd", "secret", "pin"];
 
-    private static readonly string[] CredentialEndings = ["token", "tokens", "key", "keys", "cookie", "cookies", "signature"];
+    private static readonly string[] CredentialEndings = ["token", "tokens", "key", "keys", "psk", "cookie", "cookies", "signature", "sessionid", "accesscode", "authcode"];
 
-    private static readonly FrozenSet<string> Suffixes = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "id", "value", "string", "hash");
+    private static readonly FrozenSet<string> Suffixes = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "id", "value", "string", "hash", "v");
 
     // The last word of a name says what the value is: "accessToken" holds a token and "tokenType" does not.
     public bool NamesCredential => NamesPassphrase

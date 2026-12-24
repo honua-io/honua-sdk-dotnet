@@ -330,12 +330,9 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
     }
 
     private Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)
-        => HonuaGrpcClientSupport.BuildMetadataAsync(
-            _options,
-            "process-grpc",
-            methodName,
-            _metadataOverride,
-            cancellationToken);
+        => _metadataOverride is { } metadata
+            ? Task.FromResult(metadata)
+            : HonuaGrpcClientSupport.BuildMetadataAsync(_options, "process-grpc", methodName, cancellationToken);
 
     private HonuaGrpcCall Call(string methodName) => new(methodName, _options, _channelTarget);
 

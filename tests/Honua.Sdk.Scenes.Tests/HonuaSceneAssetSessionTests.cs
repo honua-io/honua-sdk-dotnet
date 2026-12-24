@@ -348,6 +348,18 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("The session quota is used up, {\"tokens\":[\"SECRET\"]}")]
     [InlineData("The session quota is used up, \"code\":\"9f8e7d6c5b4a3f2e\"")]
     [InlineData("The session quota is used up, pass=hunter2")]
+    [InlineData("The session quota is used up, https://tiles.example.test/a?token=hunter22")]
+    [InlineData("The session quota is used up, /scenes/a?sceneId=1&token=hunter-demo")]
+    [InlineData("The session quota is used up, url: https://tiles.example.test/a?api_key=hunter-demo")]
+    [InlineData("The session quota is used up, bad request: {token=hunter22}")]
+    [InlineData("The session quota is used up, Cookie theme=dark;session=hunter")]
+    [InlineData("The session quota is used up, error_description=\"token=hunter22\"")]
+    [InlineData("The session quota is used up, sessionid=hunter22")]
+    [InlineData("The session quota is used up, accesscode=482913")]
+    [InlineData("The session quota is used up, /callback?code=482913")]
+    [InlineData("The session quota is used up, psk=hunter22")]
+    [InlineData("The session quota is used up, https://svc:hunter22@tiles.example.test/a")]
+    [InlineData("The session quota is used up, Bearer hun;ter2zz")]
     [InlineData("The session quota is used up, password=hun%26ter2zz")]
     [InlineData("The session quota is used up, password=hun%20ter2zz")]
     [InlineData("The session quota is used up, password=hun,ter2zz")]
@@ -363,7 +375,7 @@ public sealed class HonuaSceneAssetSessionTests
 
         Assert.StartsWith("The session quota is used up", failure.Message, StringComparison.Ordinal);
         Assert.Contains("[redacted]", failure.Message, StringComparison.Ordinal);
-        foreach (var credential in new[] { SecretToken, "hunter", "hun", "ter2zz", "9f8e7d6c", "dXNlcjpwYXNzd29yZA", "eyJhbGciOiJIUzI1NiJ9", "c2ln" })
+        foreach (var credential in new[] { SecretToken, "hunter", "hun", "ter2zz", "9f8e7d6c", "482913", "dXNlcjpwYXNzd29yZA", "eyJhbGciOiJIUzI1NiJ9", "c2ln" })
         {
             Assert.DoesNotContain(credential, failure.ToString(), StringComparison.Ordinal);
         }
@@ -378,6 +390,10 @@ public sealed class HonuaSceneAssetSessionTests
     [InlineData("Password: please reset it.")]
     [InlineData("Your session expired, sign-in is required, with a limit of 1000 for EPSG:4326 and scene3d_v2.")]
     [InlineData("Bearer access is disabled.")]
+    [InlineData("LiDAR-derived scenes need b3dm/pnts tiles or GeoJSONSeq, says Stewart McDougall of 2027.1.0-rc.3+build5 on iPhone15.")]
+    [InlineData("Scene campus-3dtiles-v2_1 on tiles-eu-west-1a.example.test is closed until 10:00:00Z, try in 30seconds.")]
+    [InlineData("The 1920x1080 view at 21.3069°N ended at 1709209845250.")]
+    [InlineData("Authentifizierungsfehler: MaximumConcurrentSessionsExceeded.")]
     [InlineData("SceneNotFound: the tilesetJSON of layer12 uses 1.5MB and/or 80% of 2024-12-31.")]
     [InlineData("A Bearer token is required.")]
     [InlineData("Invalid token: expired.")]
@@ -403,16 +419,34 @@ public sealed class HonuaSceneAssetSessionTests
     [Fact]
     public async Task RefusedSession_LongestReason_IsMaskedQuickly()
     {
-        foreach (var filler in new[] { "-", "a", "a-", "A", "%25", "&amp;", "a=", ": ", "eyJ." })
+        foreach (var filler in new[] { "-", "a", "a-", "A", "%25", "&amp;", "a=", ": ", "eyJ.", "token=", "token:", "pass=x;", "token=%2525" })
         {
             var reason = string.Concat(Enumerable.Repeat(filler, 7_800 / filler.Length)) + "!";
 
             await RefusalOfSessionAsync(JsonSerializer.Serialize(new { detail = reason, note = reason[..100] })).WaitAsync(TimeSpan.FromSeconds(5));
+            await RefusalOfSessionAsync(JsonSerializer.Serialize(new { detail = "No session.", note = reason })).WaitAsync(TimeSpan.FromSeconds(5));
         }
+    }
+
+    [Fact]
+    public async Task RefusedSession_CorrelationIdThatAnotherMemberRepeats_StaysReadable()
+    {
+        const string id = "0b6c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+
+        var failure = await RefusalOfSessionAsync($$"""{"detail":"No session.","correlationId":"{{id}}","traceId":"{{id}}"}""");
+
+        Assert.Contains(id, failure.ResponseBody, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("""{"detail":"No session for SECRET.","pass":"SECRET"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","csrf":"summer-demo"}""")]
+    [InlineData("""{"detail":"No session for dXNlcjpwYXNz.","header":"Basic dXNlcjpwYXNz"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","requestUrl":"https://tiles.example.test/a?token=summer-demo"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","header":"Bearer summer-demo"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","connectionString":"Host=db;Password=summer-demo"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","sessionid":"summer-demo"}""")]
+    [InlineData("""{"detail":"No session for summer-demo.","refreshTokenV2":"summer-demo"}""")]
     [InlineData("""{"detail":"No session for 482913.","accessCode":"482913"}""")]
     [InlineData("""{"detail":"No session for opensesame.","grant":"opensesame"}""")]
     [InlineData("""{"detail":"No session for opensesame.","value":"opensesame"}""")]

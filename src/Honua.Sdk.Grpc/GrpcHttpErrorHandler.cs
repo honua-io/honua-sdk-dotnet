@@ -15,6 +15,9 @@ internal sealed class GrpcHttpErrorHandler : DelegatingHandler
     // The gRPC library decodes the value of a header with this ending from Base64.
     public const string ExplanationHeader = "honua-sdk-http-explanation-bin";
 
+    // The status is the answer, so an explanation that does not arrive is left out.
+    private static readonly TimeSpan ExplanationWait = TimeSpan.FromSeconds(2);
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -40,12 +43,15 @@ internal sealed class GrpcHttpErrorHandler : DelegatingHandler
             return null;
         }
 
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        wait.CancelAfter(ExplanationWait);
         try
         {
             return ServerExplanation.In(
-                await BoundedHttpContentReader.ReadBoundedErrorStringAsync(content, cancellationToken).ConfigureAwait(false));
+                await BoundedHttpContentReader.ReadBoundedErrorStringAsync(content, wait.Token).ConfigureAwait(false));
         }
-        catch (Exception cutOff) when (cutOff is HttpRequestException or IOException)
+        catch (Exception cutOff) when (cutOff is HttpRequestException or IOException
+            || (cutOff is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             return null;
         }

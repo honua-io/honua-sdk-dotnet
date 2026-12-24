@@ -253,6 +253,12 @@ public sealed class GeoParquetReaderTests
     private static byte[] Plain(int physicalType, long stored)
         => physicalType == 1 ? BitConverter.GetBytes((int)stored) : BitConverter.GetBytes(stored);
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void MaxPayloadBytes_ThatIsNotPositive_IsRefused(long limit)
+        => Assert.Throws<ArgumentOutOfRangeException>(() => new VectorPayloadReadOptions { MaxPayloadBytes = limit });
+
     [Fact]
     public async Task GeoParquet_TimestampAfterYear9999_NamesTheColumn()
     {

@@ -97,7 +97,7 @@ public sealed record HonuaHttpFailure
         return mayHaveCommitted ? failure.WithUnknownWriteOutcome() : failure;
     }
 
-    internal static HonuaHttpFailure FromSignIn(Exception exception, HttpRequestMessage request) => new HonuaHttpFailure
+    internal static HonuaHttpFailure FromSignIn(Exception exception, HttpRequestMessage? request = null) => new HonuaHttpFailure
     {
         Receipt = HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Authentication, "sign_in_failed") with { Retryable = true },
         InnerException = exception,
