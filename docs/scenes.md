@@ -87,7 +87,8 @@ if (endpoint is { RequiresAuthentication: true })
 Asset requests share one token refresh. While the current token is still valid, they wait at most
 five seconds for a new one. If the access endpoint fails, they use the current token and the session
 asks again after 30 seconds. If it answers 401 or 403, the session drops the token. The `Timeout` and
-`TotalTimeout` of the scene client also limit asset downloads. Disposing the session ends every request that waits for a token with a
+`TotalTimeout` of the scene client also limit asset
+downloads; `TotalTimeout` includes the wait for a token. Disposing the session ends every request that waits for a token with a
 `HonuaHttpException`.
 
 When the server refuses a session, the exception states the reason with credentials and other opaque

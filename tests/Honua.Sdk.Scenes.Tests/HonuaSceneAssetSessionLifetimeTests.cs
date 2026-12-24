@@ -21,7 +21,6 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
         [
             session.FetchAssetAsync(Tile),
             session.FetchAssetAsync("tile.b3dm"),
-            session.SendAsync(new HttpRequestMessage(HttpMethod.Get, Tile)),
             session.EnsureAccessAsync(),
             session.RefreshAccessAsync(),
             http.GetAsync(Tile),
@@ -171,6 +170,32 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
     }
 
     [Fact]
+    public async Task CallbackThatThrowsOnANewTokenDueForRefresh_DoesNotAskForAnother()
+    {
+        var time = new MutableTimeProvider(BaseNow);
+        var failures = 0;
+        var endpoint = new AccessEndpoint
+        {
+            Time = time,
+            OnSnapshotChanged = snapshot =>
+            {
+                if (snapshot.Status == HonuaSceneAssetSessionStatus.Active && failures++ == 0)
+                {
+                    time.Advance(TimeSpan.FromMinutes(8));
+                    throw new InvalidOperationException("The callback failed.");
+                }
+            },
+        };
+        using var session = await endpoint.CreateSessionAsync();
+
+        using var tile = await session.FetchAssetAsync(Tile).WaitAsync(Patience);
+
+        Assert.Equal(HttpStatusCode.OK, tile.StatusCode);
+        Assert.Equal(1, failures);
+        Assert.Equal(1, endpoint.Requests);
+    }
+
+    [Fact]
     public async Task OneCallerThatGivesUp_DoesNotEndTheRefreshForTheOthers()
     {
         var endpoint = new AccessEndpoint { Answers = false };
@@ -217,7 +242,7 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
 
     private sealed class AccessEndpoint
     {
-        public MutableTimeProvider Time { get; } = new(BaseNow);
+        public MutableTimeProvider Time { get; init; } = new(BaseNow);
 
         public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(100);
 
@@ -235,8 +260,10 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
 
         public TaskCompletionSource Aborted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public Action<HonuaSceneAssetSessionSnapshot>? OnSnapshotChanged { get; init; }
+
         public Func<CancellationToken, Task<HttpResponseMessage>> Asset { get; set; } =
-            static _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+            static _ => Task.FromResult(JsonResponse("{}"));
 
         public async Task<HonuaSceneAssetSession> CreateSessionAsync()
         {
@@ -246,6 +273,7 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
             return client.CreateAssetSession(resolution, resolution.Endpoints[0], new HonuaSceneAssetSessionOptions
             {
                 TimeProvider = Time,
+                OnSnapshotChanged = OnSnapshotChanged,
                 AssetInnerHandler = new RecordingHandler((_, cancellationToken) => Asset(cancellationToken)),
             });
         }
@@ -261,11 +289,23 @@ public sealed class HonuaSceneAssetSessionLifetimeTests
             Asked.TrySetResult();
             if (!Answers)
             {
-                using var aborted = cancellationToken.Register(() => Aborted.TrySetResult());
-                await Release.Task.WaitAsync(cancellationToken);
+                await HoldAsync(cancellationToken);
             }
 
             return Status == HttpStatusCode.OK ? JsonResponse(Envelope()) : new HttpResponseMessage(Status);
+        }
+
+        private async Task HoldAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await Release.Task.WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                Aborted.TrySetResult();
+                throw;
+            }
         }
 
         private string Envelope() => $$"""

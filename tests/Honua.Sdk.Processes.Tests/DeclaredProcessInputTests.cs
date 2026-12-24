@@ -125,17 +125,16 @@ public sealed class DeclaredProcessInputTests
     [Fact]
     public async Task CustomStep_SendsTheLayerInItsOwnDeclaredInput()
     {
-        const string queryProcess = """
+        const string reportProcess = """
             {"id":"custom.report","outputs":{"out":{"schema":{"type":"object"}}},
-             "inputs":{"queryResultId":{"schema":{"type":"string"}},"title":{"schema":{"type":"string"}}}}
+             "inputs":{"source":{"schema":{"type":"string"}},"queryResultId":{"schema":{"type":"string"}},"title":{"schema":{"type":"string"}}}}
             """;
-        using var http = new HttpClient(CreateChainHandler(_calls, queryProcess)) { BaseAddress = new Uri("https://example.test") };
+        using var http = new HttpClient(CreateChainHandler(_calls, reportProcess)) { BaseAddress = new Uri("https://example.test") };
         var client = new HonuaProcessesClient(http);
-        var rasterize = new Dictionary<string, JsonElement> { ["burnValue"] = JsonElement.Parse("1"), ["cellSize"] = JsonElement.Parse("10") };
         var report = new Dictionary<string, JsonElement> { ["title"] = JsonElement.Parse("\"Roads\"") };
         var source = "data:application/geo+json;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Point));
 
-        await client.Chain(HonuaLayerReference.FromArtifact(source, "source")).Step("conversion.rasterize", rasterize).RunAsync();
+        await client.Chain(HonuaLayerReference.FromArtifact(source, "source")).Step("custom.report", report).RunAsync();
         await client.Chain(HonuaLayerReference.FromQueryResult("q-1")).Step("custom.report", report).RunAsync();
 
         Assert.Equal(source, _calls[0].Inputs.GetProperty("source").GetString());

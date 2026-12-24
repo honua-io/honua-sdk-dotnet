@@ -49,6 +49,7 @@ public sealed partial class HonuaSceneAssetSession
             }
             catch (HonuaHttpException) when (MustLookAgain(lookup, turn))
             {
+                // The next turn uses the current token or starts the newer refresh.
             }
             finally
             {
@@ -129,8 +130,14 @@ public sealed partial class HonuaSceneAssetSession
         var acquired = await _acquireEnvelope(request, refresh.CancellationToken).ConfigureAwait(false);
         if (Commit(refresh, acquired) is var (committed, snapshot))
         {
-            NotifySnapshot(snapshot);
-            refresh.Complete(committed);
+            try
+            {
+                NotifySnapshot(snapshot);
+            }
+            finally
+            {
+                refresh.Complete(committed);
+            }
         }
     }
 
@@ -274,6 +281,7 @@ public sealed partial class HonuaSceneAssetSession
             }
             catch (ObjectDisposedException)
             {
+                // The access request has already ended.
             }
         }
 
