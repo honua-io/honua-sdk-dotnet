@@ -3,6 +3,7 @@
 
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 
@@ -20,7 +21,7 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
         [
             edit.Feature?.Id,
             FormatObjectId(edit.Feature?.ObjectId),
-            .. FindObjectIdAttributes(edit, objectIdField),
+            .. FindObjectIdAttributes(edit, objectIdField).Select(id => FormatObjectId(id)),
             .. edit.DeleteIds,
             .. edit.DeleteObjectIds.Select(id => FormatObjectId(id)),
         ];
@@ -41,11 +42,9 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
     public static HashSet<FeatureIdentity> Of(OfflineSourceDescriptor source, OfflineFeatureKey stored)
         => Create(source.SourceId, source.Source.Locator.TypeName, [stored.Id, FormatObjectId(stored.ObjectId)]);
 
-    public static bool IsObjectIdField(string attribute) => ObjectIdFields.Contains(attribute);
-
     // A GeoServices REST update can name its feature by the object ID attribute alone. In an add, the attribute can be a copy.
     // Without the name of the object ID field, two attributes can disagree. The caller then gets both values.
-    public static string[] FindObjectIdAttributes(OfflineChangeJournalEntry edit, string? objectIdField = null)
+    public static long[] FindObjectIdAttributes(OfflineChangeJournalEntry edit, string? objectIdField = null)
     {
         if (edit is not { OperationKind: OfflineEditOperationKind.Update, Feature: { ObjectId: null } feature } || !string.IsNullOrWhiteSpace(feature.Id))
         {
@@ -53,16 +52,35 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
         }
 
         var named = ReadIds(feature, field => string.Equals(field, objectIdField, StringComparison.OrdinalIgnoreCase));
-        return named.Length > 0 ? named : ReadIds(feature, IsObjectIdField);
+        return named.Length > 0 ? named : ReadIds(feature, ObjectIdFields.Contains);
     }
 
-    private static string[] ReadIds(FeatureEditFeature feature, Func<string, bool> isObjectIdField)
+    // Every protocol accepts ObjectId. The attribute goes, because the layer's object ID field can have another name.
+    public static OfflineChangeJournalEntry NameByObjectId(OfflineChangeJournalEntry edit)
+        => FindObjectIdAttributes(edit) is [var objectId]
+            ? edit with
+            {
+                Feature = edit.Feature! with
+                {
+                    ObjectId = objectId,
+                    Attributes = edit.Feature.Attributes.Where(static attribute => !ObjectIdFields.Contains(attribute.Key)).ToDictionary(),
+                },
+            }
+            : edit;
+
+    private static long[] ReadIds(FeatureEditFeature feature, Func<string, bool> isObjectIdField)
         => feature.Attributes
             .Where(attribute => isObjectIdField(attribute.Key))
-            .Select(static attribute => NormalizeObjectId(attribute.Value.ToString()))
-            .Where(static id => !string.IsNullOrWhiteSpace(id))
+            .Select(static attribute => ReadId(attribute.Value))
+            .OfType<long>()
             .Distinct()
             .ToArray();
+
+    private static long? ReadId(JsonElement value)
+        => decimal.TryParse(value.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            && decimal.IsInteger(number) && number is >= long.MinValue and <= long.MaxValue
+                ? (long)number
+                : null;
 
     public static string NormalizeObjectId(string id)
         => long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var objectId)

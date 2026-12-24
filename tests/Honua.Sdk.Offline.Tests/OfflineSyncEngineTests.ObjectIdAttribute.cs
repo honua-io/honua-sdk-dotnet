@@ -53,10 +53,13 @@ public sealed partial class OfflineSyncEngineTests
         Assert.DoesNotContain("OBJECTID", sent.Attributes.Keys);
     }
 
-    [Fact]
-    public async Task PushAsync_UpdateThatNamesNoFeature_IsRefused()
+    [Theory]
+    [InlineData("""{"parcel_no":42}""")]
+    [InlineData("""{"OBJECTID":null}""")]
+    [InlineData("""{"OBJECTID":42.5}""")]
+    public async Task PushAsync_UpdateThatNamesNoFeature_IsRefused(string ids)
     {
-        var journal = new ClaimingChangeJournal([UpdateNameByAttribute("op-a", "parcel_no", 42)]);
+        var journal = new ClaimingChangeJournal([UpdateNameByAttributes("op-a", ids)]);
         var server = new RecordingFeatureServer();
 
         var result = await PushAsync(server, journal);
@@ -83,13 +86,18 @@ public sealed partial class OfflineSyncEngineTests
     [Theory]
     [InlineData("""{"FID":null,"OBJECTID":42}""")]
     [InlineData("""{"FID":"42","OBJECTID":42}""")]
-    public async Task PushAsync_UpdateWithOneObjectIdInItsAttributes_IsSent(string ids)
+    [InlineData("""{"OBJECTID":42.0}""")]
+    [InlineData("""{"OBJECTID":42,"OBJECTID_1":7}""")]
+    public async Task PushAsync_UpdateWithOneObjectIdInItsAttributes_IsSentWithThatObjectId(string ids)
     {
-        var journal = new ClaimingChangeJournal([UpdateNameByAttributes("op-a", ids)]);
+        var client = new FakeEditClient();
+        client.Responses.Enqueue(new FeatureEditResponse { UpdateResults = [new FeatureEditResult { Succeeded = true, ObjectId = 42 }] });
 
-        await PushAsync(new RecordingFeatureServer(), journal);
+        await PushAsync(client, new FakeChangeJournal([UpdateNameByAttributes("op-a", ids)]));
 
-        Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf("op-a"));
+        var sent = Assert.Single(Assert.Single(client.Requests).Updates);
+        Assert.Equal(42, sent.ObjectId);
+        Assert.DoesNotContain(sent.Attributes.Keys, key => key is "OBJECTID" or "FID");
     }
 
     [Theory]

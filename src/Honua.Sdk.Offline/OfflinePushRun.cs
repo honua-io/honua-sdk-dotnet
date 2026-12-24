@@ -35,7 +35,7 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
             : edit;
 
     // The journal replaces local identifiers when it records an add, but this batch was claimed before that.
-    public OfflineChangeJournalEntry WithServerIds(OfflineChangeJournalEntry edit) => _assignedIds.ApplyTo(edit);
+    public OfflineChangeJournalEntry WithServerIds(OfflineChangeJournalEntry edit) => _assignedIds.ApplyTo(FeatureIdentity.NameByObjectId(edit));
 
     public void Claim(IReadOnlyList<OfflineChangeJournalEntry> edits)
         => _openClaims.UnionWith(edits.Select(edit => edit.OperationId).Where(id => !_finished.Contains(id)));

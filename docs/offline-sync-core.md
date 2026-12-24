@@ -164,7 +164,7 @@ An update names its feature by `Id` or `ObjectId`, or by the attribute `OBJECTID
 `FID` when both are empty. The engine refuses an update that names no feature,
 or has different values in `OBJECTID` and `FID`, because it cannot keep such an edit
 in order. In that case, or when the layer's object ID field has another name, set
-`ObjectId`.
+`ObjectId`. The engine sends the value of the attribute as `ObjectId`.
 
 `IOfflineChangeJournal` carries the order, so an implementation must:
 
@@ -178,9 +178,10 @@ in order. In that case, or when the layer's object ID field has another name, se
   response, in the feature store and in every later edit with its `BaseFeatures`, in
   `MarkUploadedAsync`. When a pull has already stored the feature under that
   identifier, replace that copy with the local one, or delete it when the local one is
-  deleted. The engine updates the identifiers in the later edits that it has already
-  claimed, and drops the attribute that named the feature of an update. It changes no
-  other attribute, so keep local identifiers out of the other `Attributes`.
+  deleted. When only the attribute `OBJECTID` or `FID` of an update holds the local
+  identifier, set the new one and remove the attribute. The engine does the same in the
+  later edits that it has already claimed. It changes no other attribute, so keep local
+  identifiers out of the other `Attributes`.
 - Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
   unchanged in `MarkPendingAsync`.
 - Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host
