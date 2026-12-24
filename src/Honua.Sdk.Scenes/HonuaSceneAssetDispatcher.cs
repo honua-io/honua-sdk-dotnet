@@ -50,7 +50,7 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             var target = EvaluateHopTarget(hopRequest, context.Envelope);
 
             using var wireRequest = BuildWireRequest(new WireRequestPlan(context, hopRequest, target));
-            var response = await SendWireRequestAsync(context, wireRequest, cancellationToken).ConfigureAwait(false);
+            var response = await SendWireRequestAsync(context, new WireRequest(target.CleanTarget, wireRequest), cancellationToken).ConfigureAwait(false);
 
             if (!IsRedirectStatus(response.StatusCode))
             {
@@ -154,13 +154,13 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
 
     private static async Task<HttpResponseMessage> SendWireRequestAsync(
         AssetDispatchContext context,
-        HttpRequestMessage wireRequest,
+        WireRequest request,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await context.Limits.SendAsync(token => context.Invoker.SendAsync(wireRequest, token), cancellationToken)
-                .ConfigureAwait(false);
+            return await context.Limits.SendAsync(
+                request.CleanTarget, token => context.Invoker.SendAsync(request.Message, token), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -286,6 +286,8 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
         public bool IsInScope => Decision == ScopeDecision.Authorized;
     }
 
+    private readonly record struct WireRequest(Uri CleanTarget, HttpRequestMessage Message);
+
     private readonly record struct WireRequestPlan(
         AssetDispatchContext Context,
         HopEvaluation Hop,
@@ -314,4 +316,15 @@ internal readonly record struct AssetDispatchContext(
     BufferedRequestContent? BufferedContent,
     SceneAccessEnvelopeState Envelope,
     HttpMessageInvoker Invoker,
-    RequestLimits Limits);
+    AssetLimits Limits);
+
+// One time limit covers every hop of an asset, and its errors name the described request.
+internal readonly record struct AssetLimits(HttpRequestMessage Described, RequestLimits Limits)
+{
+    public Task<HttpResponseMessage> SendAsync(
+        Uri target, Func<CancellationToken, Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
+    {
+        Described.RequestUri = target;
+        return Limits.SendAsync(send, cancellationToken);
+    }
+}
