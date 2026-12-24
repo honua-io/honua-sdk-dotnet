@@ -241,6 +241,14 @@ its maximum record count with `InvalidArgument`. Paged reads ask for one row mor
 than `Limit`, so they also count a `Limit` of exactly 2,000. For a server with a lower
 maximum, set `PageSize` to that maximum and read pages: a `Limit` that is not
 below `PageSize` is then also counted by the client.
+The server chooses the size of the pages in a gRPC stream. The client splits a page that has more than `PageSize`
+features, so a page can have fewer.
+
+The gRPC client returns a stored value that .NET cannot hold as text, so that the other rows stay readable: a decimal
+with more than 28 significant digits, or a date such as `infinity`. A date-time outside the years 1 to 9999 is returned as
+its number of milliseconds since 1970. In the JSON attributes of the shared model, `NaN` and infinite numbers
+are the strings `NaN`, `Infinity` and `-Infinity`. In native gRPC edits, a `DateTime` fills a date-time field and a
+`DateTimeOffset` fills a timestamp-with-offset field, which keeps its offset. The server refuses the other pairs.
 
 ## Observability
 

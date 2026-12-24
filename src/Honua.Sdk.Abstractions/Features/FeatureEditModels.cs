@@ -75,6 +75,14 @@ public sealed record FeatureEditRequest
     /// <summary>Whether the provider should validate the edit batch without committing it.</summary>
     public bool ValidateOnly { get; init; }
 
+    internal void ThrowIfSession(string operations)
+    {
+        if (Session is not null)
+        {
+            throw new NotSupportedException($"{operations} always go to the default version and do not support an edit session.");
+        }
+    }
+
     internal void ThrowIfValidateOnly(string operations)
     {
         if (ValidateOnly)

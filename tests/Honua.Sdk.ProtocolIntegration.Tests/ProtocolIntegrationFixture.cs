@@ -7,6 +7,7 @@ using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.GeoServices.Extensions;
+using Honua.Sdk.GeoServices.VersionManagement;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.GeometryServer;
 using Honua.Sdk.GeoServices.ImageServer;
@@ -56,6 +57,8 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
     public IHonuaFeatureServerClient FeatureServerClient => Services.GetRequiredService<IHonuaFeatureServerClient>();
 
     public HonuaFeatureServerClient SourceMetadataClient => (HonuaFeatureServerClient)FeatureServerClient;
+
+    public IHonuaVersionManagementClient VersionManagementClient => Services.GetRequiredService<IHonuaVersionManagementClient>();
 
     public HonuaGeometryServerClient GeometryServerClient => Services.GetRequiredService<HonuaGeometryServerClient>();
 
@@ -164,6 +167,12 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
             options.RoutingRouteLayerName = Options.RouteLayerName ?? "Route";
             options.RoutingServiceAreaLayerName = Options.ServiceAreaLayerName ?? "ServiceArea";
             options.RoutingClosestFacilityLayerName = Options.ClosestFacilityLayerName ?? "ClosestFacility";
+        });
+        services.AddHonuaVersionManagement(options =>
+        {
+            options.BaseAddress = baseUri;
+            options.ApiKey = Options.ApiKey;
+            options.BearerToken = Options.BearerToken;
         });
         services.AddHonuaGeometryServer(options =>
         {

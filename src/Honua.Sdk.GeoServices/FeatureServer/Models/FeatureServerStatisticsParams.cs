@@ -31,4 +31,7 @@ public sealed record FeatureServerStatisticsParams
 
     /// <summary>Maximum number of records to return.</summary>
     public int? ResultRecordCount { get; init; }
+
+    /// <summary>The name or GUID of the branch version to read; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
 }

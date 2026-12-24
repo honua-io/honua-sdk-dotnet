@@ -8,8 +8,6 @@ namespace Honua.Sdk.Field.Forms.Expressions;
 /// </summary>
 internal abstract class ExpressionNode
 {
-    public int TreeDepth { get; protected init; }
-
     public abstract object? Evaluate(EvaluationScope scope, int depth);
 
     protected static void GuardDepth(int depth)
@@ -49,7 +47,6 @@ internal sealed class UnaryNode : ExpressionNode
     {
         _op = op;
         _operand = operand;
-        TreeDepth = operand.TreeDepth + 1;
     }
 
     public override object? Evaluate(EvaluationScope scope, int depth)
@@ -80,28 +77,43 @@ internal sealed class BinaryNode : ExpressionNode
         _op = op;
         _left = left;
         _right = right;
-        TreeDepth = Math.Max(left.TreeDepth, right.TreeDepth) + 1;
     }
 
+    // A long flat sum is a long chain of left operands, so the chain is a loop and only real nesting adds depth.
     public override object? Evaluate(EvaluationScope scope, int depth)
     {
         GuardDepth(depth);
+        var chain = new Stack<BinaryNode>();
+        ExpressionNode first = this;
+        while (first is BinaryNode node)
+        {
+            chain.Push(node);
+            first = node._left;
+        }
 
+        var value = first.Evaluate(scope, depth + 1);
+        while (chain.TryPop(out var node))
+        {
+            value = node.Apply(value, scope, depth + 1);
+        }
+
+        return value;
+    }
+
+    private object? Apply(object? left, EvaluationScope scope, int depth)
+    {
         // Short-circuit logical operators.
         if (_op is "and" or "&&")
         {
-            return EvaluationScope.ToBoolean(_left.Evaluate(scope, depth + 1))
-                && EvaluationScope.ToBoolean(_right.Evaluate(scope, depth + 1));
+            return EvaluationScope.ToBoolean(left) && EvaluationScope.ToBoolean(_right.Evaluate(scope, depth));
         }
 
         if (_op is "or" or "||")
         {
-            return EvaluationScope.ToBoolean(_left.Evaluate(scope, depth + 1))
-                || EvaluationScope.ToBoolean(_right.Evaluate(scope, depth + 1));
+            return EvaluationScope.ToBoolean(left) || EvaluationScope.ToBoolean(_right.Evaluate(scope, depth));
         }
 
-        var left = _left.Evaluate(scope, depth + 1);
-        var right = _right.Evaluate(scope, depth + 1);
+        var right = _right.Evaluate(scope, depth);
 
         return _op switch
         {
@@ -159,7 +171,6 @@ internal sealed class FunctionNode : ExpressionNode
     {
         _name = name;
         _args = args;
-        TreeDepth = (args.Count == 0 ? 0 : args.Max(arg => arg.TreeDepth)) + 1;
     }
 
     public override object? Evaluate(EvaluationScope scope, int depth)

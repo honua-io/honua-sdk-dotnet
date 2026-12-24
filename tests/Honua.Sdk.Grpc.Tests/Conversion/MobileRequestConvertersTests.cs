@@ -266,5 +266,65 @@ public class MobileRequestConvertersTests
     {
         Assert.Throws<ArgumentNullException>(() => MobileRequestConverters.ToGrpcQueryRequest(null!));
     }
-}
 
+    [Fact]
+    public void ToGrpcApplyEditsRequest_ReadsAnIdThatIsText()
+    {
+        var typed = Convert(new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, Updates = [new FeatureEditFeature { Id = "42" }] });
+        var json = Convert(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            UpdatesJson = """[{"id":"42"},{"objectId":43},{"attributes":{"objectId":44}},{"attributes":{"Fid":"45"}}]""",
+        });
+
+        Assert.Equal(42, Assert.Single(typed.Updates!).Id);
+        Assert.Equal([42, 43, 44, 45], json.Updates!.Select(feature => feature.Id));
+    }
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_AddWithAnEmptyObjectId_IsANewFeature()
+    {
+        var request = Convert(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            Adds = [new FeatureEditFeature { Attributes = new Dictionary<string, JsonElement> { ["OBJECTID"] = JsonElement.Parse("null") } }],
+        });
+
+        Assert.Equal(0, Assert.Single(request.Adds!).Id);
+    }
+
+    [Theory]
+    [InlineData("""{"attributes":{"NAME":"A"}}""")]
+    [InlineData("""{"id":"abc","attributes":{"OBJECTID":1}}""")]
+    [InlineData("[1]")]
+    [InlineData("7")]
+    public void ToGrpcApplyEditsRequest_UpdateThatNamesNoFeature_IsRefused(string updatesJson)
+        => Assert.Throws<ArgumentException>(() => Convert(new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, UpdatesJson = updatesJson }));
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_DeleteIdThatIsNotANumber_IsRefused()
+    {
+        var failure = Assert.Throws<ArgumentException>(
+            () => Convert(new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, DeletesCsv = "1,2x,3" }));
+
+        Assert.Contains("2x", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_UpdateThatClearsAGeometry_IsRefused()
+    {
+        Assert.Throws<NotSupportedException>(() => Convert(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            Updates = [new FeatureEditFeature { ObjectId = 1, Geometry = JsonElement.Parse("null") }],
+        }));
+        Assert.Throws<NotSupportedException>(() => Convert(
+            new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, UpdatesJson = """{"id":1,"geometry":null}""" }));
+    }
+
+    private static GrpcModels.ApplyEditsRequest Convert(ApplyEditsRequest request)
+        => MobileRequestConverters.ToGrpcApplyEditsRequest(request);
+}

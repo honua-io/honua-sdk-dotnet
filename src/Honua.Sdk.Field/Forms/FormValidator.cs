@@ -118,24 +118,36 @@ public static class FormValidator
 
     private static bool Matches(FieldVisibilityRule rule, RuleScope rules)
     {
-        if (!rules.Values.TryGetValue(rule.DependsOnFieldId, out var actual))
-        {
-            return false;
-        }
-
-        var expected = rule.MatchValue;
-        var dateOrder = DateOrTimeOrder.Compare(actual, expected, rules.Options.EffectiveTimeZone);
+        var actual = rules.Values.GetValueOrDefault(rule.DependsOnFieldId);
+        var order = OrderOf(actual, rule.MatchValue, rules.Options.EffectiveTimeZone);
 
         return rule.Operator switch
         {
-            ComparisonOperator.Equals => dateOrder is 0 || AreEqual(actual, expected),
-            ComparisonOperator.NotEquals => dateOrder is not 0 && !AreEqual(actual, expected),
-            ComparisonOperator.GreaterThan => dateOrder > 0 || (FieldValue.TryToNumber(actual, out var a) && FieldValue.TryToNumber(expected, out var b) && a > b),
-            ComparisonOperator.LessThan => dateOrder < 0 || (FieldValue.TryToNumber(actual, out var c) && FieldValue.TryToNumber(expected, out var d) && c < d),
-            ComparisonOperator.Contains => FieldValue.Text(actual).Contains(FieldValue.Text(expected), StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.Equals => order is 0 || AreEqual(actual, rule.MatchValue),
+            ComparisonOperator.NotEquals => order is not 0 && !AreEqual(actual, rule.MatchValue),
+            ComparisonOperator.GreaterThan => order > 0,
+            ComparisonOperator.GreaterThanOrEqual => order >= 0,
+            ComparisonOperator.LessThan => order < 0,
+            ComparisonOperator.LessThanOrEqual => order <= 0,
+            ComparisonOperator.Contains => FieldValue.Text(actual).Contains(FieldValue.Text(rule.MatchValue), StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.IsEmpty => FieldValue.IsMissing(actual),
+            ComparisonOperator.IsNotEmpty => !FieldValue.IsMissing(actual),
+            ComparisonOperator.In => ItemsOf(actual).Any(item => ItemsOf(rule.MatchValue).Any(allowed => AreEqual(item, allowed))),
             _ => true,
         };
     }
+
+    // Null when the values have no order: at least one is neither a date, a time nor a number.
+    private static int? OrderOf(object? actual, object? expected, TimeZoneInfo timeZone)
+        => DateOrTimeOrder.Compare(actual, expected, timeZone)
+            ?? (FieldValue.TryToNumber(actual, out var left) && FieldValue.TryToNumber(expected, out var right) ? left.CompareTo(right) : null);
+
+    private static IReadOnlyList<object?> ItemsOf(object? value) => FieldValue.Canonical(value) switch
+    {
+        null => [],
+        IReadOnlyList<object?> items => items,
+        var single => [single],
+    };
 
     private static void ReportUnusableCalculation(List<FormValidationError> errors, FormField field, RuleScope rules)
     {

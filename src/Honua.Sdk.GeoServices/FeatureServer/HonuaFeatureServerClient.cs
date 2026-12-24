@@ -36,6 +36,7 @@ public sealed partial class HonuaFeatureServerClient :
         SupportsUpdates = true,
         SupportsDeletes = true,
         SupportsRollbackOnFailure = true,
+        SupportsVersionedEditSessions = true,
         NativeSurface = "GeoServices FeatureServer applyEdits"
     };
 

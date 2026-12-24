@@ -38,7 +38,7 @@ internal static class HonuaGrpcFailures
             exception.StatusCode, Describe(exception, call, HttpExplanation(headers)), exception, Classify(receipt, exception, call.Method));
     }
 
-    public static HonuaGrpcException IncompletePages(string message) => new(
+    public static HonuaGrpcException IncompleteResponse(string message) => new(
         StatusCode.DataLoss,
         message,
         innerException: null,
