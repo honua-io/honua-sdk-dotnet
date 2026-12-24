@@ -1,14 +1,14 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Diagnostics;
 using System.Globalization;
 
 namespace Honua.Sdk.Abstractions.Http;
 
 internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts timeouts)
 {
-    private readonly long _started = Stopwatch.GetTimestamp();
+    private readonly TimeProvider _clock = timeouts.Clock ?? TimeProvider.System;
+    private readonly long _started = (timeouts.Clock ?? TimeProvider.System).GetTimestamp();
     private readonly TimeSpan _silence = timeouts.Silence > TimeSpan.Zero ? timeouts.Silence : Timeout.InfiniteTimeSpan;
     private bool _totalEndsFirst;
     private bool _answered;
@@ -20,7 +20,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
             return _silence;
         }
 
-        var elapsed = Stopwatch.GetElapsedTime(_started);
+        var elapsed = _clock.GetElapsedTime(_started);
         var remaining = elapsed < total ? total - elapsed : TimeSpan.Zero;
         _totalEndsFirst = _silence == Timeout.InfiniteTimeSpan || remaining < _silence;
         return _totalEndsFirst ? remaining : _silence;
@@ -56,12 +56,7 @@ internal sealed class RequestLimits(HttpRequestMessage request, RequestTimeouts 
         }
     }
 
-    public CancellationTokenSource StartWait(CancellationToken callerToken)
-    {
-        var wait = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
-        wait.CancelAfter(NextWait());
-        return wait;
-    }
+    public RequestWait StartWait(CancellationToken callerToken) => new(NextWait(), _clock, callerToken);
 
     public Exception Translate(Exception exception, CancellationToken callerToken)
     {

@@ -357,7 +357,7 @@ public sealed class ResponseSizeTests
 
     private static HttpResponseMessage Reply(string mediaType, byte[][] pieces)
     {
-        var content = new PacedContent(pieces, TimeSpan.Zero);
+        var content = new PacedContent(pieces, _ => Task.CompletedTask);
         content.Headers.ContentType = new(mediaType);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }

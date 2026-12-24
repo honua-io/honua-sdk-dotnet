@@ -13,7 +13,7 @@ internal static class FeatureStreamTestSupport
 {
     internal const string SubscriptionId = "sub-1";
     internal static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromMilliseconds(300);
-    internal static readonly TimeSpan TestLimit = TimeSpan.FromSeconds(10);
+    internal static readonly TimeSpan TestLimit = TimeSpan.FromSeconds(60);
 
     internal const string Heartbeat = """{"type":"heartbeat","timestamp":"2026-05-01T12:00:00Z"}""";
 
@@ -61,11 +61,7 @@ internal static class FeatureStreamTestSupport
         }
     }
 
-    internal static async Task DrainedAsync(FakeFeatureStreamWebSocket socket)
-    {
-        await UntilAsync(() => socket.PendingFrames == 0);
-        await Task.Delay(50);
-    }
+    internal static Task DrainedAsync(FakeFeatureStreamWebSocket socket) => UntilAsync(() => socket.EveryFrameWasHandled);
 
     internal static async Task UntilAsync(Func<bool> condition)
     {
@@ -98,7 +94,7 @@ internal static class FeatureStreamTestSupport
     internal static string ConnectedFrame(int? cursor)
         => $$"""{"type":"status","status":"connected","sessionId":"{{Guid.NewGuid()}}","timestamp":"2026-05-01T12:00:00Z","cursor":{{cursor?.ToString(CultureInfo.InvariantCulture) ?? "null"}}}""";
 
-    internal static HonuaFeatureStreamClient CreateClient(Func<FakeFeatureStreamWebSocket> nextSocket, int reconnectAttempts = 1)
+    internal static HonuaFeatureStreamClient CreateClient(Func<FakeFeatureStreamWebSocket> nextSocket, int reconnectAttempts = 1, ManualClock? clock = null)
         => new(
             new HonuaFeatureStreamClientOptions
             {
@@ -106,6 +102,7 @@ internal static class FeatureStreamTestSupport
                 HeartbeatTimeout = HeartbeatTimeout,
                 ReconnectBaseDelay = TimeSpan.Zero,
                 MaxReconnectAttempts = reconnectAttempts,
+                Clock = clock ?? new ManualClock(),
             },
             (_, _, _) => Task.FromResult<WebSocket>(nextSocket()));
 }

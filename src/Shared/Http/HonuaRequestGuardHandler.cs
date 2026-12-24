@@ -8,11 +8,11 @@ using Polly.Timeout;
 
 namespace Honua.Sdk.Internal.Http;
 
-internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : DelegatingHandler
+internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options, RequestClock? clock = null) : DelegatingHandler
 {
     protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var limits = new RequestLimits(request, RequestTimeouts.Of(options));
+        var limits = LimitsOf(request);
         return limits.Send(
             token =>
             {
@@ -30,7 +30,7 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : De
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var limits = new RequestLimits(request, RequestTimeouts.Of(options));
+        var limits = LimitsOf(request);
         return limits.SendAsync(
             async token =>
             {
@@ -45,6 +45,9 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options) : De
             },
             cancellationToken);
     }
+
+    private RequestLimits LimitsOf(HttpRequestMessage request)
+        => new(request, RequestTimeouts.Of(options) with { Clock = clock?.Time });
 
     private static bool IsRejection(Exception exception) => exception is TimeoutRejectedException or BrokenCircuitException;
 
