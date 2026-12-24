@@ -84,6 +84,9 @@ if (endpoint is { RequiresAuthentication: true })
 }
 ```
 
+When the server refuses a session, the exception states the reason with credentials and other opaque
+identifiers, such as UUIDs, shown as `[redacted]`. Quote the correlation ID when you report the problem.
+
 Existing `IHonuaSceneClient` methods (`ListScenesAsync`, `GetSceneAsync`, `ResolveSceneAsync`)
 remain supported for backwards compatibility.
 
