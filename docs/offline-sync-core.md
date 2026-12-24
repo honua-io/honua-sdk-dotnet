@@ -160,6 +160,11 @@ unresolved conflict, every later edit to that feature returns to pending and
 waits, across batches and across runs. Edits to other features continue. The
 wait ends when the earlier edit is uploaded, rejected or resolved.
 
+An update names its feature by `Id` or `ObjectId`, or by the attribute `OBJECTID` or
+`FID` when both are empty. The engine refuses an update that names no feature,
+because it cannot keep such an edit in order. When the layer's object ID field has
+another name, set `ObjectId`.
+
 `IOfflineChangeJournal` carries the order, so an implementation must:
 
 - Return edits from `GetPendingAsync` and `GetUnsentAsync` in the order they were

@@ -39,7 +39,8 @@ internal sealed class AssignedFeatureIds
             .ToArray();
         return edit with
         {
-            Feature = edit.Feature is { } feature && Find(edit, feature.Id, feature.ObjectId) is { } updated
+            Feature = edit.Feature is { } feature
+                && Find(edit, FeatureIdentity.FindObjectIdAttribute(edit) ?? feature.Id, feature.ObjectId) is { } updated
                 ? feature with { Id = updated.Id, ObjectId = updated.ObjectId }
                 : edit.Feature,
             BaseFeatures = edit.BaseFeatures
