@@ -38,19 +38,35 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal(ClaimingChangeJournal.Status.Pending, journal.StatusOf("op-b"));
     }
 
-    [Fact]
-    public async Task PushAsync_UpdateNamedByTheAttributeOfALocalAdd_UsesTheServerAssignedId()
+    [Theory]
+    [InlineData(null, -1L, 42L)]
+    [InlineData(-1L, null, 42L)]
+    [InlineData(null, 7L, 7L)]
+    public async Task PushAsync_UpdateNamedByTheAttributeOfALocalAdd_UsesTheServerAssignedId(long? addId, long? addAttribute, long expected)
     {
+        var updated = addAttribute ?? addId!.Value;
         var client = new FakeEditClient();
         client.Responses.Enqueue(new FeatureEditResponse { AddResults = [new FeatureEditResult { Succeeded = true, ObjectId = 42 }] });
         client.Responses.Enqueue(new FeatureEditResponse { UpdateResults = [new FeatureEditResult { Succeeded = true, ObjectId = 42 }] });
-        var add = CreateOperation(OfflineEditOperationKind.Add) with { OperationId = "op-add", Feature = new FeatureEditFeature { ObjectId = -1 } };
+        var add = CreateOperation(OfflineEditOperationKind.Add) with { OperationId = "op-add", Feature = AddedFeature(addId, addAttribute) };
 
-        await PushByAttributeAsync(client, new FakeChangeJournal([add, UpdateNameByAttribute("op-update", "OBJECTID", -1)]), "OBJECTID");
+        await PushByAttributeAsync(client, new FakeChangeJournal([add, UpdateNameByAttribute("op-update", "OBJECTID", updated)]), "OBJECTID");
 
         var sent = Assert.Single(client.Requests[1].Updates);
-        Assert.Equal(42, sent.ObjectId);
+        Assert.Equal(expected, sent.ObjectId);
         Assert.DoesNotContain("OBJECTID", sent.Attributes.Keys);
+    }
+
+    [Fact]
+    public async Task PushAsync_HeldAddWithALocalIdAttribute_HoldsItsUpdate()
+    {
+        var client = new FakeEditClient();
+        client.Responses.Enqueue(new FeatureEditResponse { Error = new FeatureEditError { Code = 503, Message = "busy" } });
+        var add = CreateOperation(OfflineEditOperationKind.Add) with { OperationId = "op-add", Feature = AddedFeature(objectId: null, attribute: -1) };
+
+        await PushByAttributeAsync(client, new ClaimingChangeJournal([add, UpdateNameByAttribute("op-update", "OBJECTID", -1)]), "OBJECTID");
+
+        Assert.Empty(Assert.Single(client.Requests).Updates);
     }
 
     [Theory]
@@ -115,6 +131,19 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
     }
 
+    [Fact]
+    public async Task PushAsync_SourceCannotBeQueried_RefusesOnlyThatUpdate()
+    {
+        var journal = new ClaimingChangeJournal([UpdateNameByAttribute("op-a", "OBJECTID", 42), UpdateName("op-b", 43, "other")]);
+        var server = new RecordingFeatureServer();
+        var queries = new FakeQueryClient { PagesError = new ArgumentException("The source has no layer ID.") };
+
+        await CreateEngine(queries, server, new FakeOfflineStore(), journal).PushAsync(PackageId);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+        Assert.Equal("other", server.Names["43"]);
+    }
+
     [Theory]
     [InlineData("""{"OBJECTID":7,"parcel_no":2}""", "parcel_no")]
     [InlineData("""{"FID":900,"OBJECTID":2}""", "OBJECTID")]
@@ -142,6 +171,12 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Equal("local 2", local.Names["2"]);
         Assert.Equal("server 1", local.Names["1"]);
     }
+
+    private static FeatureEditFeature AddedFeature(long? objectId, long? attribute) => new()
+    {
+        ObjectId = objectId,
+        Attributes = attribute is { } id ? new Dictionary<string, JsonElement> { ["OBJECTID"] = JsonSerializer.SerializeToElement(id) } : [],
+    };
 
     private static Task<OfflinePushResult> PushByAttributeAsync(
         IHonuaFeatureEditClient server, IOfflineChangeJournal journal, string? objectIdField)

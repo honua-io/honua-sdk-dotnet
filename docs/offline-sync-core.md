@@ -165,7 +165,8 @@ An update names its feature by `Id` or `ObjectId`, or by the attribute `OBJECTID
 ID field from the server once per push and sends the value as `ObjectId`. It refuses an
 update that names no feature, because it cannot keep such an edit in order. Set
 `ObjectId` when the object ID field has another name, or when the protocol does not
-report one, as with OGC API Features and WFS.
+report one, as with OGC API Features and WFS. An add can hold its local identifier in
+`Id` or `ObjectId`, or as a negative value of the attribute `OBJECTID` or `FID`.
 
 `IOfflineChangeJournal` carries the order, so an implementation must:
 

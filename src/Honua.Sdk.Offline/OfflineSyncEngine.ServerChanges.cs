@@ -80,7 +80,7 @@ public sealed partial class OfflineSyncEngine
             LogPushOperationRetryableException(_logger, ex, edit.PackageId, edit.SourceId, edit.OperationId);
             return UploadEvaluation.Retryable(FormatException(ex), null);
         }
-        catch (HonuaException ex)
+        catch (Exception ex) when (ex is HonuaException or ArgumentException)
         {
             return UploadEvaluation.Fatal(FormatException(ex));
         }

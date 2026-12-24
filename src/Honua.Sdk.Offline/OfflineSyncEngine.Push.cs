@@ -358,7 +358,7 @@ public sealed partial class OfflineSyncEngine
         {
             OfflineEditOperationKind.Add when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Adds = [operation.Feature] }),
-            OfflineEditOperationKind.Update when operation.Feature is { ObjectId: null } feature && string.IsNullOrWhiteSpace(feature.Id) =>
+            OfflineEditOperationKind.Update when operation.Feature is { } feature && !FeatureIdentity.HasId(feature) =>
                 new EditRequestBuildResult("update operation must name its feature: set Id or ObjectId, or the object ID field when that is OBJECTID or FID"),
             OfflineEditOperationKind.Update when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Updates = [operation.Feature] }),

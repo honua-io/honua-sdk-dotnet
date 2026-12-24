@@ -21,7 +21,7 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
         [
             edit.Feature?.Id,
             FormatObjectId(edit.Feature?.ObjectId),
-            .. FindObjectIdAttributes(edit, objectIdField).Select(id => FormatObjectId(id)),
+            .. FindObjectIdAttributes(edit, objectIdField).Concat(FindLocalIdAttributes(edit)).Select(id => FormatObjectId(id)),
             .. edit.DeleteIds,
             .. edit.DeleteObjectIds.Select(id => FormatObjectId(id)),
         ];
@@ -42,11 +42,11 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
     public static HashSet<FeatureIdentity> Of(OfflineSourceDescriptor source, OfflineFeatureKey stored)
         => Create(source.SourceId, source.Source.Locator.TypeName, [stored.Id, FormatObjectId(stored.ObjectId)]);
 
-    // A GeoServices REST update can name its feature by the object ID attribute alone. In an add, the attribute can be a copy.
+    // A GeoServices REST update can name its feature by the object ID attribute alone.
     // Without the name of the object ID field, two attributes can disagree. The caller then gets both values.
     public static long[] FindObjectIdAttributes(OfflineChangeJournalEntry edit, string? objectIdField = null)
     {
-        if (edit is not { OperationKind: OfflineEditOperationKind.Update, Feature: { ObjectId: null } feature } || !string.IsNullOrWhiteSpace(feature.Id))
+        if (edit.OperationKind != OfflineEditOperationKind.Update || edit.Feature is not { } feature || HasId(feature))
         {
             return [];
         }
@@ -75,6 +75,14 @@ internal readonly record struct FeatureIdentity(string SourceId, string Value)
             }
             : edit;
     }
+
+    // The attribute of an added feature can be a copy of a server ID, which is never negative.
+    private static long[] FindLocalIdAttributes(OfflineChangeJournalEntry edit)
+        => edit.OperationKind == OfflineEditOperationKind.Add && edit.Feature is { } feature && !HasId(feature)
+            ? ReadIds(feature, ObjectIdFields.Contains).Where(long.IsNegative).ToArray()
+            : [];
+
+    public static bool HasId(FeatureEditFeature feature) => feature.ObjectId is not null || !string.IsNullOrWhiteSpace(feature.Id);
 
     private static bool IsNamed(string attribute, string? field) => string.Equals(attribute, field, StringComparison.OrdinalIgnoreCase);
 
