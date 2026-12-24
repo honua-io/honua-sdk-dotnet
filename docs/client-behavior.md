@@ -183,6 +183,8 @@ client throw `ArgumentException` for an empty list, because there is no payload 
 return. In the OGC API Records and STAC clients an empty `Ids` or `ExternalIds`
 list selects nothing, whatever the other list has: the typed methods return an
 empty page, and the JSON and raw methods throw. A process whose layer selection has an empty `ObjectIds` list runs on no rows.
+Inline GeoJSON and artifact layers take no other selection: a process throws
+`ArgumentException` for one, because the server would run on every row.
 
 `GetItemsPagesAsync`, `GetFeaturePagesAsync` and the native `QueryPagesAsync`
 also accept `MaxPages`. Their `Limit`, `Count` and `ResultRecordCount` parameters

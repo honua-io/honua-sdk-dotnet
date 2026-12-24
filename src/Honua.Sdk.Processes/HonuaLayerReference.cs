@@ -44,6 +44,8 @@ public sealed record HonuaLayerSelection
 /// <summary>Typed reference to a feature layer input for OGC API Processes geoprocessing calls.</summary>
 public sealed record HonuaLayerReference
 {
+    private const string EmptyFeatureCollection = """{"type":"FeatureCollection","features":[]}""";
+
     private HonuaLayerReference(HonuaLayerReferenceKind kind)
     {
         Kind = kind;
@@ -67,10 +69,10 @@ public sealed record HonuaLayerReference
     /// <summary>Wire input key used for artifact references; defaults to <c>input</c>.</summary>
     public string InputKey { get; init; } = "input";
 
-    /// <summary>Optional SQL filter expression.</summary>
+    /// <summary>Optional SQL filter expression for a catalog layer or query result.</summary>
     public string? Where { get; init; }
 
-    /// <summary>Optional catalog selection filters.</summary>
+    /// <summary>Optional selection of a catalog layer. On inline or artifact features only an empty object ID list is accepted; it selects no rows.</summary>
     public HonuaLayerSelection? Selection { get; init; }
 
     /// <summary>Optional source coordinate reference system.</summary>
@@ -179,8 +181,22 @@ public sealed record HonuaLayerReference
         }
     }
 
+    private bool SelectsNoRows => Selection?.ObjectIds is { Count: 0 };
+
+    private bool HoldsItsOwnFeatures => Kind is HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef;
+
+    private bool HasSelection => !string.IsNullOrWhiteSpace(Where) ||
+        !string.IsNullOrWhiteSpace(Selection?.Where) ||
+        Selection?.ObjectIds is not null ||
+        Selection?.Bbox is { Count: > 0 } ||
+        Selection?.OutFields is { Count: > 0 };
+
     internal string ToOverlayUri(string operationName = "Overlay or sink") => Kind switch
     {
+        _ when HoldsItsOwnFeatures && SelectsNoRows => EncodeGeoJsonDataUri(EmptyFeatureCollection),
+        _ when HoldsItsOwnFeatures && HasSelection => throw new ArgumentException(
+            $"{operationName} reads every row of an InlineGeoJson or ArtifactRef layer reference. " +
+            "Select rows of a catalog layer, or pass only the features to process."),
         HonuaLayerReferenceKind.ArtifactRef when !string.IsNullOrWhiteSpace(ArtifactReference) => ArtifactReference,
         HonuaLayerReferenceKind.InlineGeoJson when !string.IsNullOrWhiteSpace(InlineGeoJson) => EncodeGeoJsonDataUri(InlineGeoJson),
         _ => throw new ArgumentException(
@@ -204,7 +220,7 @@ public sealed record HonuaLayerReference
     {
         HonuaLayerReferenceKind.InlineGeoJson => new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
-            ["inputGeoJson"] = HonuaLayerDestination.SerializeString(InlineGeoJson!)
+            ["inputGeoJson"] = HonuaLayerDestination.SerializeString(SelectsNoRows ? EmptyFeatureCollection : InlineGeoJson!)
         },
         HonuaLayerReferenceKind.QueryResult => new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
@@ -216,15 +232,20 @@ public sealed record HonuaLayerReference
         },
         HonuaLayerReferenceKind.ArtifactRef => new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
-            [InputKey] = HonuaLayerDestination.SerializeString(ArtifactReference!)
+            [InputKey] = HonuaLayerDestination.SerializeString(
+                SelectsNoRows ? EncodeGeoJsonDataUri(EmptyFeatureCollection) : ArtifactReference!)
         },
         _ => throw new InvalidOperationException($"Unsupported layer reference kind '{Kind}'.")
     };
 
     internal void ApplyRowFilters(Dictionary<string, JsonElement> inputs)
     {
-        var selectsNoRows = Selection?.ObjectIds is { Count: 0 };
-        var where = selectsNoRows ? EmptySelection.SqlWhere : string.IsNullOrWhiteSpace(Where) ? Selection?.Where : Where;
+        if (HoldsItsOwnFeatures && SelectsNoRows)
+        {
+            return;
+        }
+
+        var where = SelectsNoRows ? EmptySelection.SqlWhere : string.IsNullOrWhiteSpace(Where) ? Selection?.Where : Where;
         if (!string.IsNullOrWhiteSpace(where))
         {
             inputs["where"] = HonuaLayerDestination.SerializeString(where);

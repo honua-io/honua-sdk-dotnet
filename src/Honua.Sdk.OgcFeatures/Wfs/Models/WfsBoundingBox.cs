@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.OgcFeatures.Wfs.Models;
@@ -22,7 +24,7 @@ public sealed class WfsBoundingBox
     /// <summary>Maximum Y (latitude) coordinate.</summary>
     public required double MaxY { get; init; }
 
-    /// <summary>Optional CRS of the box; coordinates put longitude or easting first, so EPSG:4326 is sent as CRS84 and other CRSs that put latitude or northing first are refused.</summary>
+    /// <summary>Optional CRS of the box. The coordinates put longitude or easting first in every CRS; the client sends them in the order that the CRS declares.</summary>
     public string? Crs { get; init; }
 
     /// <summary>
@@ -30,7 +32,8 @@ public sealed class WfsBoundingBox
     /// </summary>
     internal string ToQueryValue()
     {
-        var value = FormattableString.Invariant($"{MinX},{MinY},{MaxX},{MaxY}");
-        return CrsRequestText.ToLongitudeFirstOgcUri(Crs) is { } crs ? $"{value},{crs}" : value;
+        var box = new FeatureBoundingBox { MinX = MinX, MinY = MinY, MaxX = MaxX, MaxY = MaxY, Crs = Crs }.ToOgcOrder();
+        var value = string.Join(',', box.Coordinates.Select(number => number.ToString(CultureInfo.InvariantCulture)));
+        return box.Crs is null ? value : $"{value},{box.Crs}";
     }
 }
