@@ -3,10 +3,11 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Honua.Sdk.Geometry.Vector.Internal;
 
-internal static class ColumnValue
+internal static partial class ColumnValue
 {
     public static object? Read(JsonElement value) => value.ValueKind switch
     {
@@ -20,9 +21,6 @@ internal static class ColumnValue
 
     // A decimal keeps 28 decimal places, so a smaller number would lose digits.
     private const double SmallestExactDecimal = 1e-10;
-
-    // A tenth of a microsecond is the last digit that TimeOnly holds, and it would round a longer text up to the next day.
-    private const int LongestTimeOfDay = 16;
 
     public static object ReadNumber(string text)
     {
@@ -55,9 +53,13 @@ internal static class ColumnValue
     public static TimeOnly ReadTimeOfDay(object value) => value switch
     {
         TimeOnly time => time,
-        string text when TimeOnly.TryParse(text.AsSpan(0, Math.Min(text.Length, LongestTimeOfDay)), CultureInfo.InvariantCulture, out var time) => time,
+        string text when TimeOnly.TryParse(DigitsTooSmallForATime().Replace(text, string.Empty), CultureInfo.InvariantCulture, out var time) => time,
         _ => throw new ArgumentException($"The value '{value}' is not a time of day such as '12:30:45'."),
     };
+
+    // TimeOnly holds seven digits of a second, and would round more digits up to the next day.
+    [GeneratedRegex(@"(?<=\.\d{7})\d+", RegexOptions.CultureInvariant)]
+    private static partial Regex DigitsTooSmallForATime();
 
     private static double ToDouble(object value)
         => value is decimal exact ? (double)exact : (double)value;

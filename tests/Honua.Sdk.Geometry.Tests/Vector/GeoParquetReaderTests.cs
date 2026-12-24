@@ -208,6 +208,7 @@ public sealed class GeoParquetReaderTests
     [Theory]
     [InlineData("seen = '12:30:45'", 1)]
     [InlineData("seen > '09:00'", 1)]
+    [InlineData("seen < '01:30:45.12345678 PM'", 1)]
     [InlineData("seen BETWEEN '13:00' AND '14:00'", 0)]
     public async Task GeoParquet_TimeOfDay_IsComparedAsATime(string where, int rows)
     {
