@@ -80,7 +80,7 @@ public sealed partial class OfflineSyncEngine
             GetEditClient(source);
         }
 
-        var checkedEdits = edits.Where(edit => edit.BaseFeatures.Count > 0 && MustCheckServer(edit));
+        var checkedEdits = edits.Where(edit => (edit.BaseFeatures.Count > 0 && MustCheckServer(edit)) || IsNamedByAttribute(edit));
         foreach (var source in checkedEdits.Select(edit => edit.Source).Distinct())
         {
             _queryClients.GetFor(source);
@@ -104,7 +104,7 @@ public sealed partial class OfflineSyncEngine
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await ApplyPendingOperationAsync(operation, cancellationToken).ConfigureAwait(false);
+            var result = await ApplyPendingOperationAsync(run, operation, cancellationToken).ConfigureAwait(false);
             // The journal has finalized this claim, even if the optional copy fails.
             run.CloseClaim(operation);
             if (result.RecordedConflict is { } conflict && _conflictStore is not null)
@@ -129,6 +129,7 @@ public sealed partial class OfflineSyncEngine
     }
 
     private async Task<UploadApplicationResult> ApplyPendingOperationAsync(
+        OfflinePushRun run,
         OfflineChangeJournalEntry operation,
         CancellationToken cancellationToken)
     {
@@ -145,9 +146,15 @@ public sealed partial class OfflineSyncEngine
             return UploadApplicationResult.FatalFailure(ToFatalFailure(operation, MaxAttemptsReason));
         }
 
-        var upload = await CheckServerAsync(operation, cancellationToken).ConfigureAwait(false)
-            ?? await UploadOperationAsync(operation, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
-        return await ApplyUploadOutcomeAsync(operation, upload, cancellationToken).ConfigureAwait(false);
+        if (await ReadObjectIdFieldAsync(run, operation, cancellationToken).ConfigureAwait(false) is { } unreadable)
+        {
+            return await ApplyUploadOutcomeAsync(operation, unreadable, cancellationToken).ConfigureAwait(false);
+        }
+
+        var named = run.WithServerIds(FeatureIdentity.NameByObjectId(operation, run.ObjectIdFields.GetValueOrDefault(operation.Source)));
+        var upload = await CheckServerAsync(named, cancellationToken).ConfigureAwait(false)
+            ?? await UploadOperationAsync(named, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
+        return await ApplyUploadOutcomeAsync(named, upload, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<UploadApplicationResult> ApplyUploadOutcomeAsync(
@@ -351,6 +358,8 @@ public sealed partial class OfflineSyncEngine
         {
             OfflineEditOperationKind.Add when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Adds = [operation.Feature] }),
+            OfflineEditOperationKind.Update when operation.Feature is { } feature && !FeatureIdentity.HasId(feature) =>
+                new EditRequestBuildResult("update operation must name its feature: set Id or ObjectId, or the object ID field when that is OBJECTID or FID"),
             OfflineEditOperationKind.Update when operation.Feature is not null =>
                 new EditRequestBuildResult(request with { Updates = [operation.Feature] }),
             OfflineEditOperationKind.Delete when operation.DeleteIds.Count > 0 || operation.DeleteObjectIds.Count > 0 =>

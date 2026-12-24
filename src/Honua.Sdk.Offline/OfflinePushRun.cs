@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 
 namespace Honua.Sdk.Offline;
@@ -21,6 +22,8 @@ internal sealed class OfflinePushRun(int batchSize, IReadOnlyDictionary<string, 
     private int _retryableFailures;
     private int _fatalFailures;
     private int _consecutiveHolds;
+
+    public Dictionary<FeatureSource, string?> ObjectIdFields { get; } = [];
 
     public bool ServerIsUnavailable => _consecutiveHolds >= ConsecutiveHoldLimit;
 

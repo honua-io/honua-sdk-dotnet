@@ -32,7 +32,7 @@ All types live in `Honua.Sdk.Geometry` (file:
 | `HonuaGeofencePosition` | A single sample: `Location` (NTS `Point`), optional `Timestamp`, optional `TrackId` (separate tracks maintain separate transition state). |
 | `HonuaGeofenceStatus` | `Outside`, `Inside`, `Proximity`. |
 | `HonuaGeofenceTransition` | `None`, `Entered`, `Exited`, `Approached`, `Departed`. |
-| `HonuaGeofenceEvaluation` | Per-position, per-fence result: `Definition`, `Position`, `GeofenceId`, `Status`, `Transition`, `Distance` (planar; `0` when inside). |
+| `HonuaGeofenceEvaluation` | Per-position, per-fence result: `Definition`, `Position`, `GeofenceId`, `Status`, `Transition`, `Distance` (planar; `0` when inside), `IsDistanceInDegrees`. |
 | `HonuaGeofenceEvaluationState` | Mutable per-`(GeofenceId, TrackId)` state. `Entries` snapshot for diagnostics; `Clear()` resets. |
 | `HonuaGeofenceStateEntry` | Snapshot entry returned by `HonuaGeofenceEvaluationState.Entries`. |
 | `HonuaGeofenceEvaluator` | Prepares NTS geometries once and evaluates a single position, a sync sequence, an async stream, or a `FeatureStreamEvent` stream. |
@@ -71,7 +71,10 @@ Buffer and proximity distances are planar. If a geofence uses a geographic
 CRS such as EPSG:4326 or EPSG:4269, supply
 `PlanarGeometryAnalysisOptions.AnalysisSpatialReference` before using
 distance-based evaluation. This mirrors the planar-analysis policy: the
-SDK will not silently treat degrees as metres.
+SDK will not silently treat degrees as metres. The evaluator and
+`GeofenceMonitor` also refuse a position in degrees for a fence without an
+SRID that has such a distance. A fence without one can be evaluated in degrees:
+`Distance` is then in degrees, and `IsDistanceInDegrees` is true.
 
 ## Worked example: single position, single fence
 

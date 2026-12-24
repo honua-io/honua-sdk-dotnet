@@ -155,10 +155,11 @@ public sealed class HonuaGeofenceEvaluation
     /// </summary>
     public HonuaGeofenceTransition Transition { get; init; }
 
-    /// <summary>
-    /// Planar distance from the position to the active geofence boundary. Inside positions return zero.
-    /// </summary>
+    /// <summary>Planar distance from the position to the active geofence boundary, in the unit of the analysis CRS. Inside positions return zero.</summary>
     public double Distance { get; init; }
+
+    /// <summary>True when the analysis CRS is geographic, so that <see cref="Distance"/> is in degrees.</summary>
+    public bool IsDistanceInDegrees { get; init; }
 }
 
 /// <summary>
@@ -305,7 +306,9 @@ public sealed class HonuaGeofenceEvaluator
                 GeofenceId = geofence.Definition.GeofenceId,
                 Status = status,
                 Transition = transition,
-                Distance = distance
+                Distance = distance,
+                IsDistanceInDegrees = AnalysisProjection.IsMeasuredInDegrees(geofence.ActiveGeometry, options)
+                    || AnalysisProjection.IsMeasuredInDegrees(point, options)
             });
         }
 
@@ -442,7 +445,9 @@ public sealed class HonuaGeofenceEvaluator
 
         if (definition.BufferDistance > 0)
         {
+            var srid = activeGeometry.SRID;
             activeGeometry = activeGeometry.Buffer(definition.BufferDistance);
+            activeGeometry.SRID = srid;
             AnalysisProjection.EnsureNotEmpty(activeGeometry, nameof(definition.Geometry));
         }
 

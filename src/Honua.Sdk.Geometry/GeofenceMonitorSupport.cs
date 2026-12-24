@@ -46,6 +46,8 @@ internal static class GeofenceMonitorSupport
         {
             ZoneId = zone.ZoneId,
             ActiveGeometry = activeGeometry,
+            MeasuresDistances = zone.BufferDistance > 0 || hysteresis > 0,
+            IsInDegrees = AnalysisProjection.IsMeasuredInDegrees(activeGeometry, options.AnalysisOptions),
             PreparedActiveGeometry = PreparedGeometryFactory.Prepare(activeGeometry),
             PreparedExitGeometry = preparedExit,
             DwellDuration = dwell,
@@ -69,8 +71,7 @@ internal static class GeofenceMonitorSupport
         var retentionGeometry = zone.PreparedExitGeometry ?? zone.PreparedActiveGeometry;
         if (retentionGeometry.Covers(sample.ProjectedPoint))
         {
-            state.LastEvaluatedAt = sample.Timestamp;
-            state.LastLocation = sample.OriginalLocation;
+            state.LastSample = sample;
             return TryCreateDwellEvent(zone, sample.TrackId, new GeofenceDwellCheck(state, sample.Timestamp));
         }
 
@@ -79,8 +80,7 @@ internal static class GeofenceMonitorSupport
         state.IsInside = false;
         state.EnteredAt = null;
         state.DwellEmitted = false;
-        state.LastEvaluatedAt = sample.Timestamp;
-        state.LastLocation = sample.OriginalLocation;
+        state.LastSample = sample;
         return BuildEvent(zone, sample, new GeofenceEventTransition(GeofenceEventKind.Exit, distance, elapsed));
     }
 
@@ -94,8 +94,7 @@ internal static class GeofenceMonitorSupport
             return new MutableTrackState
             {
                 IsInside = false,
-                LastEvaluatedAt = sample.Timestamp,
-                LastLocation = sample.OriginalLocation,
+                LastSample = sample,
             };
         }
 
@@ -103,8 +102,7 @@ internal static class GeofenceMonitorSupport
         {
             IsInside = true,
             EnteredAt = sample.Timestamp,
-            LastEvaluatedAt = sample.Timestamp,
-            LastLocation = sample.OriginalLocation,
+            LastSample = sample,
         };
         events.Add(BuildEvent(zone, sample, new GeofenceEventTransition(GeofenceEventKind.Enter, 0, null)));
         if (TryCreateDwellEvent(zone, sample.TrackId, new GeofenceDwellCheck(state, sample.Timestamp)) is { } dwell)
@@ -138,8 +136,9 @@ internal static class GeofenceMonitorSupport
             TrackId = trackId,
             Kind = GeofenceEventKind.Dwell,
             Timestamp = check.AsOf,
-            Location = check.State.LastLocation,
+            Location = check.State.LastSample.OriginalLocation,
             Distance = 0,
+            IsDistanceInDegrees = zone.IsInDegrees || check.State.LastSample.IsInDegrees,
             DwellDuration = elapsed,
             Metadata = zone.Metadata,
         };
@@ -156,6 +155,7 @@ internal static class GeofenceMonitorSupport
         Timestamp = sample.Timestamp,
         Location = sample.OriginalLocation,
         Distance = transition.Distance,
+        IsDistanceInDegrees = zone.IsInDegrees || sample.IsInDegrees,
         DwellDuration = transition.DwellDuration,
         Metadata = zone.Metadata,
     };
@@ -198,6 +198,7 @@ internal static class GeofenceMonitorSupport
         }
 
         var buffered = active.Buffer(zone.BufferDistance);
+        buffered.SRID = active.SRID;
         AnalysisProjection.EnsureNotEmpty(buffered, nameof(zone.Geometry));
         return buffered;
     }
@@ -353,6 +354,8 @@ internal sealed class PreparedGeofenceZone
 {
     public required string ZoneId { get; init; }
     public required NtsGeometry ActiveGeometry { get; init; }
+    public required bool MeasuresDistances { get; init; }
+    public required bool IsInDegrees { get; init; }
     public required IPreparedGeometry PreparedActiveGeometry { get; init; }
     public IPreparedGeometry? PreparedExitGeometry { get; init; }
     public TimeSpan? DwellDuration { get; init; }
@@ -364,13 +367,13 @@ internal sealed class MutableTrackState
     public bool IsInside { get; set; }
     public DateTimeOffset? EnteredAt { get; set; }
     public bool DwellEmitted { get; set; }
-    public DateTimeOffset LastEvaluatedAt { get; set; }
-    public required Point LastLocation { get; set; }
+    public required EvaluatedGeofenceSample LastSample { get; set; }
 }
 
 internal sealed class EvaluatedGeofenceSample
 {
     public required Point ProjectedPoint { get; init; }
+    public required bool IsInDegrees { get; init; }
     public required Point OriginalLocation { get; init; }
     public required DateTimeOffset Timestamp { get; init; }
     public string? TrackId { get; init; }

@@ -132,8 +132,11 @@ public sealed record GeofenceEvent
     /// <summary>Position associated with this transition.</summary>
     public required Point Location { get; init; }
 
-    /// <summary>Planar distance from the active zone boundary (zero while inside).</summary>
+    /// <summary>Planar distance from the active zone boundary, in the unit of the analysis CRS (zero while inside).</summary>
     public double Distance { get; init; }
+
+    /// <summary>True when the analysis CRS is geographic, so that <see cref="Distance"/> is in degrees.</summary>
+    public bool IsDistanceInDegrees { get; init; }
 
     /// <summary>Elapsed time spent inside the zone for dwell and exit events.</summary>
     public TimeSpan? DwellDuration { get; init; }

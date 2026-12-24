@@ -221,6 +221,41 @@ public class MobileRequestConvertersTests
     }
 
     [Fact]
+    public void ToGrpcApplyEditsRequest_SendsJsonAndExactDecimals()
+    {
+        const string attributes = """{"TAGS":["a","b"],"SITE":{"floor":2},"AREA":12345678901234567.123456789}""";
+        var feature = new FeatureEditFeature { ObjectId = 7, Attributes = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(attributes)! };
+
+        var request = MobileRequestConverters.ToGrpcApplyEditsRequest(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            Adds = [feature],
+            UpdatesJson = $$"""{"id":7,"attributes":{{attributes}}}""",
+        });
+
+        foreach (var sent in new[] { Assert.Single(request.Adds!), Assert.Single(request.Updates!) })
+        {
+            Assert.Equal("""["a","b"]""", ProtoAdapter.ConvertAttributeToProto(sent.Attributes["TAGS"]).JsonValue);
+            Assert.Equal("""{"floor":2}""", ProtoAdapter.ConvertAttributeToProto(sent.Attributes["SITE"]).JsonValue);
+            Assert.Equal("12345678901234567.123456789", ProtoAdapter.ConvertAttributeToProto(sent.Attributes["AREA"]).DecimalValue);
+        }
+    }
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_NumberThatDoesNotFit_IsRefused()
+    {
+        var request = new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            AddsJson = """{"attributes":{"AREA":1234567890123456789012345678901234567890.5}}""",
+        };
+
+        Assert.Throws<NotSupportedException>(() => MobileRequestConverters.ToGrpcApplyEditsRequest(request));
+    }
+
+    [Fact]
     public void ToGrpcApplyEditsRequest_ThrowsOnNull()
     {
         Assert.Throws<ArgumentNullException>(() => MobileRequestConverters.ToGrpcApplyEditsRequest(null!));

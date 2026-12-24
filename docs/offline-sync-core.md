@@ -160,6 +160,14 @@ unresolved conflict, every later edit to that feature returns to pending and
 waits, across batches and across runs. Edits to other features continue. The
 wait ends when the earlier edit is uploaded, rejected or resolved.
 
+An update names its feature by `Id` or `ObjectId`, or by the attribute `OBJECTID` or
+`FID` when both are empty. For the attribute, the engine reads the name of the object
+ID field from the server once per push and sends the value as `ObjectId`. It refuses an
+update that names no feature, because it cannot keep such an edit in order. Set
+`ObjectId` when the object ID field has another name, or when the protocol does not
+report one, as with OGC API Features and WFS. An add can hold its local identifier in
+`Id` or `ObjectId`, or as a negative value of the attribute `OBJECTID` or `FID`.
+
 `IOfflineChangeJournal` carries the order, so an implementation must:
 
 - Return edits from `GetPendingAsync` and `GetUnsentAsync` in the order they were
@@ -172,8 +180,10 @@ wait ends when the earlier edit is uploaded, rejected or resolved.
   response, in the feature store and in every later edit with its `BaseFeatures`, in
   `MarkUploadedAsync`. When a pull has already stored the feature under that
   identifier, replace that copy with the local one, or delete it when the local one is
-  deleted. The engine updates the identifiers in the later edits that it has already
-  claimed. It does not change attributes, so keep local identifiers out of `Attributes`.
+  deleted. When only the attribute `OBJECTID` or `FID` of an update holds the local
+  identifier, set the new one and remove the attribute. The engine does the same in the
+  later edits that it has already claimed. It changes no other attribute, so keep local
+  identifiers out of the other `Attributes`.
 - Store the attempt count and retry time given to `MarkRetryAsync`, and leave them
   unchanged in `MarkPendingAsync`.
 - Keep a conflict in `GetUnsentAsync`, but out of `GetPendingAsync`, until the host

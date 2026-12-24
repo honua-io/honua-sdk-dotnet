@@ -120,7 +120,7 @@ public sealed class GeofenceMonitor : IDisposable
                 IsInside = pair.Value.IsInside,
                 EnteredAt = pair.Value.EnteredAt,
                 DwellEmitted = pair.Value.DwellEmitted,
-                LastEvaluatedAt = pair.Value.LastEvaluatedAt,
+                LastEvaluatedAt = pair.Value.LastSample.Timestamp,
             }).ToArray();
         }
     }
@@ -158,6 +158,7 @@ public sealed class GeofenceMonitor : IDisposable
         var sample = new EvaluatedGeofenceSample
         {
             ProjectedPoint = projected,
+            IsInDegrees = AnalysisProjection.IsMeasuredInDegrees(projected, _options.AnalysisOptions),
             OriginalLocation = position.Location,
             Timestamp = position.Timestamp ?? _timeProvider.GetUtcNow(),
             TrackId = position.TrackId,
@@ -300,6 +301,10 @@ public sealed class GeofenceMonitor : IDisposable
         foreach (var zone in _zones.Values)
         {
             AnalysisProjection.EnsureCompatibleKnownSrids(zone.ActiveGeometry, sample.ProjectedPoint, _options.AnalysisOptions);
+            if (zone.MeasuresDistances)
+            {
+                AnalysisProjection.EnsurePlanarMeasurementAllowed(sample.ProjectedPoint, _options.AnalysisOptions);
+            }
         }
 
         var events = new List<GeofenceEvent>();

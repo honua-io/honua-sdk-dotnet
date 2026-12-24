@@ -47,7 +47,7 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
 
     public void Protect(IReadOnlyList<OfflineChangeJournalEntry> unsentEdits)
     {
-        foreach (var identities in unsentEdits.Where(edit => edit.SourceId == source.SourceId).Select(FeatureIdentity.Of))
+        foreach (var identities in unsentEdits.Where(edit => edit.SourceId == source.SourceId).Select(edit => FeatureIdentity.Of(edit, _lastPage?.ObjectIdFieldName)))
         {
             _protectedFeatures.UnionWith(identities);
             _hasUnidentifiedEdit |= identities.Count == 0;
