@@ -8,9 +8,7 @@ namespace Honua.Sdk.Admin.Catalog;
 /// </summary>
 public interface IHonuaCatalogClient
 {
-    /// <summary>
-    /// Searches services and layers.
-    /// </summary>
+    /// <summary>Searches services and layers.</summary>
     Task<CatalogSearchResult> SearchAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>

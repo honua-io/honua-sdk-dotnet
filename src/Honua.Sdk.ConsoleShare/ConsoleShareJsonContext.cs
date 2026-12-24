@@ -8,11 +8,7 @@ using Honua.Sdk.ConsoleShare.Models;
 
 namespace Honua.Sdk.ConsoleShare;
 
-/// <summary>
-/// Source-generated JSON context for Console Share payloads. Trimming/AOT-safe:
-/// every contract resolves through
-/// this context without reflection.
-/// </summary>
+/// <summary>Source-generated JSON context for Console Share payloads, safe for trimming and AOT.</summary>
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
