@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.Portal;
+using Honua.Sdk.Testing;
 using Xunit;
 
 namespace Honua.Sdk.MetaSmoke.Tests.Failures;
@@ -48,20 +49,21 @@ public sealed class RestClientPipelineTests
     [MemberData(nameof(ClientsThatSignInAgain))]
     public async Task RequestThatIsSentAgainAfterANewSignIn_GetsNoNewTimeLimit(string client)
     {
+        var clock = new ManualClock();
         var requests = 0;
         ServerReply reply = async (_, cancellationToken) =>
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(++requests == 1 ? 1200 : Timeout.Infinite), cancellationToken);
+            requests++;
+            clock.Advance(TimeSpan.FromSeconds(60));
+            await Task.Delay(requests == 1 ? TimeSpan.Zero : Timeout.InfiniteTimeSpan, cancellationToken);
             return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         };
         using var host = new RestClientHost(
-            reply, new() { Timeout = TimeSpan.FromSeconds(2), BearerTokenProvider = _ => Task.FromResult<string?>("token") });
-        var started = TimeProvider.System.GetTimestamp();
+            reply, new() { Timeout = TimeSpan.FromSeconds(100), Clock = clock, BearerTokenProvider = _ => Task.FromResult<string?>("token") });
 
         var failure = await FailureOf(client, host);
 
         Assert.Equal((HonuaFailureKind.Timeout, 2), (failure.FailureKind, requests));
-        Assert.InRange(TimeProvider.System.GetElapsedTime(started), TimeSpan.Zero, TimeSpan.FromSeconds(3));
     }
 
     [Theory]
