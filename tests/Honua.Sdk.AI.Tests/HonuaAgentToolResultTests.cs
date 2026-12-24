@@ -136,6 +136,7 @@ public sealed class HonuaAgentToolResultTests
             new HonuaAgentSafetyPolicy { AllowMutations = true, RequireConfirmationForMutations = false, MaxResponseBytes = 64 });
 
         Assert.True(data.GetProperty("responseOmitted").GetBoolean());
+        Assert.Equal("successful", data.GetProperty("status").GetString());
         Assert.Contains("Do not repeat", data.GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 

@@ -178,9 +178,19 @@ public sealed partial class HonuaAgentSafetyPolicy
             Message = failed
                 ? $"The call failed, and its answer of {bytes} bytes is over the limit of {MaxResponseBytes} bytes."
                 : $"The call finished. Its answer of {bytes} bytes is over the limit of {MaxResponseBytes} bytes and was left out. Do not repeat the call.",
+            JobId = ShortText(payload, "jobId"),
+            Status = ShortText(payload, "status"),
         };
         return JsonSerializer.SerializeToElement(note, HonuaAgentJsonContext.Default.OmittedResponsePayload);
     }
+
+    private static string? ShortText(JsonElement payload, string member)
+        => payload.ValueKind == JsonValueKind.Object
+            && payload.TryGetProperty(member, out var value)
+            && value.ValueKind == JsonValueKind.String
+            && value.GetString() is { Length: <= 200 } text
+                ? text
+                : null;
 
     /// <summary>Recursively strips sensitive credential keys and scrubs embedded secrets from JSON string values.</summary>
     public static JsonElement SanitizeJsonElement(JsonElement value) => HonuaJsonSanitizer.SanitizeElement(value);

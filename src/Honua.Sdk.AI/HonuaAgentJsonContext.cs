@@ -32,6 +32,10 @@ internal sealed class OmittedResponsePayload
     public bool ResponseOmitted { get; init; }
 
     public required string Message { get; init; }
+
+    public string? JobId { get; init; }
+
+    public string? Status { get; init; }
 }
 
 internal sealed class LayerInfoPayload
