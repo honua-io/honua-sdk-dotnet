@@ -14,7 +14,7 @@ public sealed class FormatCorpusVectorTests
 {
     private static readonly string[] SourceIdentifierColumns = ["fid", "gml_id"];
 
-    private static readonly string[] FilesThatMayBeRefused = ["snappy.parquet", "zstd.parquet"];
+    private static readonly string[] FilesThatMayBeRefused = ["snappy.parquet"];
 
     public static TheoryData<string> VectorFiles() => [.. CorpusFile.NamesWithExtension(".gml", ".fgb", ".parquet")];
 

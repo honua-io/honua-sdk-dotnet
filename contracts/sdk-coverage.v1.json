@@ -152,9 +152,10 @@
       "status": "partial",
       "sinceVersion": "unreleased",
       "entrypoints": [
-        "Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync"
+        "Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync",
+        "Honua.Sdk.Geometry.Vector.GeoParquetVectorPayloadReader"
       ],
-      "note": "Stream-only raw GeoParquet download via OGC API Features (OgcFeaturesFormat.Parquet); this SDK does not include a GeoParquet decoder or write/import client."
+      "note": "Raw GeoParquet download via OGC API Features (OgcFeaturesFormat.Parquet) and a decoder for features and metadata (GeoParquetVectorPayloadReader); this SDK does not write or import GeoParquet."
     },
     {
       "key": "geocoding.batch",

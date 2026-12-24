@@ -151,8 +151,8 @@ var featureSet = await VectorPayloadReaders.ReadAsync(stream, VectorPayloadForma
 ## GeoParquet (`GeoParquetVectorPayloadReader`)
 
 `GeoParquetVectorPayloadReader` reads GeoParquet footer metadata (`geo` JSON key, primary geometry
-column, CRS, and bounding boxes) and decodes uncompressed or gzip-compressed WKB geometry columns
-and attribute columns without reflection or native binaries.
+column, CRS, and bounding boxes) and decodes uncompressed, gzip and Zstandard WKB geometry
+columns and attribute columns without reflection. In a browser it does not decode Zstandard.
 
 ```csharp
 using Honua.Sdk.Geometry.Vector;
@@ -175,6 +175,8 @@ The older INT96 timestamps have no zone in the file, so they have no `Z` either.
 returned as `12:30:45.25`, and `Where` compares them with 24-hour text such as `'09:00'`,
 to 100 nanoseconds.
 
+Text, enum and JSON columns are returned as text. Other binary columns are returned as base64.
+
 Decimal columns are returned as JSON numbers with every digit of the file. `JsonElement.GetDecimal` rounds a
 number with more digits than `decimal` holds and throws when the number is out of its range. `GetRawText` returns
 the digits as they are.
@@ -182,15 +184,20 @@ the digits as they are.
 A file without a `crs` entry holds longitude and latitude, and its geometries have the SRID 4326. When the file says
 that its CRS is undefined, or defines one without an authority code, the geometries have the SRID 0. `Crs` of the
 feature set then holds the name from the definition, if there is one, and `RawCrs` of the column metadata holds the
-whole definition.
+whole definition. The CRS of the file applies to every geometry. An SRID inside a geometry counts only when the file
+leaves its CRS undefined.
 
-If a GeoParquet file uses a compression codec that requires an external native decompressor (such as
-Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable
+If a GeoParquet file uses a compression codec that the reader does not support (such as Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable
 `NotSupportedException` naming the codec.
 
 Pages in every standard encoding are read: plain, dictionary, run-length, delta and
 byte-stream-split. A file with a list column, or with a geometry column that is not WKB,
-throws `NotSupportedException`.
+throws `NotSupportedException`. A page that is cut short or that names an entry its dictionary does not hold throws
+`InvalidDataException`.
+
+An extent that crosses the antimeridian continues past the end of the world, past 180 degrees or past the matching
+easting of Web Mercator, World Mercator or Plate Carrée. In another projected CRS an extent whose west edge is east of
+its east edge is returned as null.
 
 ## Select rows from a file
 
