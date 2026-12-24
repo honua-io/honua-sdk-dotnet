@@ -109,8 +109,6 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     private readonly TimeProvider _clock;
 
     /// <summary>Initializes the journal with seeded pending operations.</summary>
-    /// <param name="pending">Pending operations to enqueue.</param>
-    /// <param name="clock">Clock that decides when an edit held for retry is ready.</param>
     public InMemoryChangeJournal(IReadOnlyList<OfflineChangeJournalEntry>? pending = null, TimeProvider? clock = null)
     {
         _edits = pending?.ToList() ?? [];
@@ -159,7 +157,6 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
         => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
             _edits.Where(entry => entry.PackageId == packageId && !Failed.ContainsKey(entry.OperationId)).ToArray());
 
-    /// <inheritdoc />
     public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(
         string packageId,
         CancellationToken cancellationToken = default)
@@ -199,7 +196,6 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
     public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
     {
         Change(operationId, entry => entry with { Delivery = delivery });
@@ -213,7 +209,6 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
     public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
     {
         if (Failed.Remove(operationId))
@@ -225,7 +220,6 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
     public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
     {
         _edits.RemoveAll(entry => entry.OperationId == operationId);
