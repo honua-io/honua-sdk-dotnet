@@ -45,12 +45,12 @@ internal static partial class OrdinaryText
     [GeneratedRegex(@"[^\s=,;&?#""'<>()\[\]{}@/.:!]+(?:[.:!]+[^\s=,;&?#""'<>()\[\]{}@/.:!]+)*", RegexOptions.CultureInvariant)]
     private static partial Regex Segments();
 
-    // Punctuation and the letters of scripts without case stand between the units.
-    [GeneratedRegex(@"[^\p{P}\p{Lo}\p{Lm}\p{M}]+", RegexOptions.CultureInvariant)]
+    // Punctuation, a plus sign and the letters of scripts without case stand between the units.
+    [GeneratedRegex(@"[^+\p{P}\p{Lo}\p{Lm}\p{M}]+", RegexOptions.CultureInvariant)]
     private static partial Regex Units();
 
-    // "scene", "SCENE", "sceneId", "SceneNotFound", "tilesetJSON", "layer12", "scene3d"
-    [GeneratedRegex(@"^(?:\p{Lu}{1,20}|\p{Lu}?\p{Ll}{1,20}|\p{Lu}?\p{Ll}{2,20}(?:\p{Lu}\p{Ll}{2,20})*(?:\p{Lu}\p{Ll}|\p{Lu}{1,5})?)(?:\d{1,4}\p{L}?)?$", RegexOptions.CultureInvariant)]
+    // "scene", "GeoJSONSeq", "MaximumSessionsExceeded", "tilesetJSON", "layer12", "scene3d", "b3dm"
+    [GeneratedRegex(@"^(?:(?:\p{L}{1,12}|\p{Lu}{1,30}|\p{Lu}?\p{Ll}{1,30}|\p{Lu}?\p{Ll}{2,30}(?:\p{Lu}\p{Ll}{2,30})*(?:\p{Lu}\p{Ll}|\p{Lu}{1,5})?)(?:\d{1,4}\p{L}?)?|\p{Ll}\d\p{Ll}{2})$", RegexOptions.CultureInvariant)]
     private static partial Regex Word();
 
     // "2024", "1000ms", "64MB", "3D", "1st"
