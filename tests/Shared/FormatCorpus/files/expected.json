@@ -405,13 +405,39 @@
       }
     ]
   },
+  "second-authority-crs.parquet": {
+    "crs": "ESRI:102008",
+    "features": [
+      {
+        "wkt": "POINT (1000 2000)",
+        "attributes": {
+          "name": "place-1",
+          "count": 1,
+          "height": 10.25
+        }
+      }
+    ]
+  },
+  "unidentified-crs.parquet": {
+    "crs": "custom",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "count": 1
+        }
+      }
+    ]
+  },
   "decimal-integer.parquet": {
     "crs": "EPSG:4326",
     "features": [
       {
         "wkt": "POINT (-157.819 21.267)",
         "attributes": {
-          "price": 123.45
+          "price": {
+            "decimal": "123.45"
+          }
         }
       }
     ]
@@ -422,7 +448,349 @@
       {
         "wkt": "POINT (-157.819 21.267)",
         "attributes": {
-          "price": 123.45
+          "price": {
+            "decimal": "123.45"
+          }
+        }
+      }
+    ]
+  },
+  "decimal-widths-integer.parquet": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "7"
+          },
+          "small": {
+            "decimal": "123.45"
+          },
+          "medium": {
+            "decimal": "123456789012345.678"
+          },
+          "large": {
+            "decimal": "123456789012345678901234.5678"
+          },
+          "wide": {
+            "decimal": "1234567890123456789012345678.0123456789"
+          },
+          "widest": {
+            "decimal": "1111111111111111111111111111111111111111111111111111111.222222222222222222222"
+          }
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "-7"
+          },
+          "small": {
+            "decimal": "-0.05"
+          },
+          "medium": {
+            "decimal": "-0.001"
+          },
+          "large": {
+            "decimal": "-0.0001"
+          },
+          "wide": {
+            "decimal": "-0.0000000001"
+          },
+          "widest": {
+            "decimal": "-0.000000000000000000001"
+          }
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": null,
+          "small": null,
+          "medium": null,
+          "large": null,
+          "wide": null,
+          "widest": null
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "999999999"
+          },
+          "small": {
+            "decimal": "9999999.99"
+          },
+          "medium": {
+            "decimal": "1.500"
+          },
+          "large": {
+            "decimal": "0.0000"
+          },
+          "wide": {
+            "decimal": "1.0000000000"
+          },
+          "widest": {
+            "decimal": "-12.500000000000000000000"
+          }
+        }
+      }
+    ]
+  },
+  "decimal-widths-fixed.parquet": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "7"
+          },
+          "small": {
+            "decimal": "123.45"
+          },
+          "medium": {
+            "decimal": "123456789012345.678"
+          },
+          "large": {
+            "decimal": "123456789012345678901234.5678"
+          },
+          "wide": {
+            "decimal": "1234567890123456789012345678.0123456789"
+          },
+          "widest": {
+            "decimal": "1111111111111111111111111111111111111111111111111111111.222222222222222222222"
+          }
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "-7"
+          },
+          "small": {
+            "decimal": "-0.05"
+          },
+          "medium": {
+            "decimal": "-0.001"
+          },
+          "large": {
+            "decimal": "-0.0001"
+          },
+          "wide": {
+            "decimal": "-0.0000000001"
+          },
+          "widest": {
+            "decimal": "-0.000000000000000000001"
+          }
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": null,
+          "small": null,
+          "medium": null,
+          "large": null,
+          "wide": null,
+          "widest": null
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "999999999"
+          },
+          "small": {
+            "decimal": "9999999.99"
+          },
+          "medium": {
+            "decimal": "1.500"
+          },
+          "large": {
+            "decimal": "0.0000"
+          },
+          "wide": {
+            "decimal": "1.0000000000"
+          },
+          "widest": {
+            "decimal": "-12.500000000000000000000"
+          }
+        }
+      }
+    ]
+  },
+  "decimal-widths-dictionary.parquet": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "7"
+          },
+          "small": {
+            "decimal": "123.45"
+          },
+          "medium": {
+            "decimal": "123456789012345.678"
+          },
+          "large": {
+            "decimal": "123456789012345678901234.5678"
+          },
+          "wide": {
+            "decimal": "1234567890123456789012345678.0123456789"
+          },
+          "widest": {
+            "decimal": "1111111111111111111111111111111111111111111111111111111.222222222222222222222"
+          }
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "-7"
+          },
+          "small": {
+            "decimal": "-0.05"
+          },
+          "medium": {
+            "decimal": "-0.001"
+          },
+          "large": {
+            "decimal": "-0.0001"
+          },
+          "wide": {
+            "decimal": "-0.0000000001"
+          },
+          "widest": {
+            "decimal": "-0.000000000000000000001"
+          }
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": null,
+          "small": null,
+          "medium": null,
+          "large": null,
+          "wide": null,
+          "widest": null
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "999999999"
+          },
+          "small": {
+            "decimal": "9999999.99"
+          },
+          "medium": {
+            "decimal": "1.500"
+          },
+          "large": {
+            "decimal": "0.0000"
+          },
+          "wide": {
+            "decimal": "1.0000000000"
+          },
+          "widest": {
+            "decimal": "-12.500000000000000000000"
+          }
+        }
+      }
+    ]
+  },
+  "decimal-widths-split.parquet": {
+    "crs": "EPSG:4326",
+    "features": [
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "7"
+          },
+          "small": {
+            "decimal": "123.45"
+          },
+          "medium": {
+            "decimal": "123456789012345.678"
+          },
+          "large": {
+            "decimal": "123456789012345678901234.5678"
+          },
+          "wide": {
+            "decimal": "1234567890123456789012345678.0123456789"
+          },
+          "widest": {
+            "decimal": "1111111111111111111111111111111111111111111111111111111.222222222222222222222"
+          }
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "-7"
+          },
+          "small": {
+            "decimal": "-0.05"
+          },
+          "medium": {
+            "decimal": "-0.001"
+          },
+          "large": {
+            "decimal": "-0.0001"
+          },
+          "wide": {
+            "decimal": "-0.0000000001"
+          },
+          "widest": {
+            "decimal": "-0.000000000000000000001"
+          }
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": null,
+          "small": null,
+          "medium": null,
+          "large": null,
+          "wide": null,
+          "widest": null
+        }
+      },
+      {
+        "wkt": "POINT (-157.819 21.267)",
+        "attributes": {
+          "whole": {
+            "decimal": "999999999"
+          },
+          "small": {
+            "decimal": "9999999.99"
+          },
+          "medium": {
+            "decimal": "1.500"
+          },
+          "large": {
+            "decimal": "0.0000"
+          },
+          "wide": {
+            "decimal": "1.0000000000"
+          },
+          "widest": {
+            "decimal": "-12.500000000000000000000"
+          }
         }
       }
     ]

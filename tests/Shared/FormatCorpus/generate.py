@@ -235,13 +235,56 @@ def write_geoparquet(corpus):
                   attributes=[(None, None, None)])
     corpus.vector("custom-crs.parquet", "Parquet", ["POINT (1000 2000)"], ALBERS, ogr.wkbPoint, options)
     corpus.vector("undefined-crs.parquet", "Parquet", ["POINT (1000 2000)"], None, ogr.wkbPoint, options)
-    prices = {"price": pyarrow.array([Decimal("123.45")], pyarrow.decimal128(9, 2))}
-    write_arrow_geoparquet(corpus, "decimal-integer.parquet", prices, use_dictionary=False, store_decimal_as_integer=True)
-    write_arrow_geoparquet(corpus, "decimal-fixed.parquet", prices, use_dictionary=False, store_decimal_as_integer=False)
+    corpus.vector("second-authority-crs.parquet", "Parquet", ["POINT (1000 2000)"], "ESRI:102008", ogr.wkbPoint, options)
+    write_unidentified_crs(corpus)
+    write_decimals(corpus)
     days = [date(2024, 2, 29), date(1969, 12, 31), None, date(1, 1, 1), date(9999, 12, 31)]
     write_arrow_geoparquet(corpus, "dates.parquet", {"inspected": pyarrow.array(days, pyarrow.date32())})
     write_page_encodings(corpus)
     write_visits(corpus)
+
+
+def write_unidentified_crs(corpus):
+    """Writes a registered CRS whose definition carries no identifier, as other tools do for a CRS read from WKT."""
+    definition = json.loads(spatial_reference("EPSG:26904").ExportToPROJJSON())
+    del definition["id"]
+    write_arrow_geoparquet(
+        corpus, "unidentified-crs.parquet", {"count": pyarrow.array([1])}, geometry_metadata={"crs": definition})
+
+
+def write_decimals(corpus):
+    """Writes one decimal column per width, in every physical form and page encoding the Parquet writer has for it."""
+    prices = {"price": pyarrow.array([Decimal("123.45")], pyarrow.decimal128(9, 2))}
+    widths = {
+        "whole": (["7", "-7", None, "999999999"], pyarrow.decimal128(9, 0)),
+        "small": (["123.45", "-0.05", None, "9999999.99"], pyarrow.decimal128(9, 2)),
+        "medium": (["123456789012345.678", "-0.001", None, "1.500"], pyarrow.decimal128(18, 3)),
+        "large": (["123456789012345678901234.5678", "-0.0001", None, "0.0000"], pyarrow.decimal128(28, 4)),
+        "wide": (["1234567890123456789012345678.0123456789", "-0.0000000001", None, "1"], pyarrow.decimal128(38, 10)),
+        "widest": (["1" * 55 + "." + "2" * 21, "-0." + "0" * 20 + "1", None, "-12.5"], pyarrow.decimal256(76, 21)),
+    }
+    columns = {
+        name: pyarrow.array([value and Decimal(value) for value in values], kind) for name, (values, kind) in widths.items()
+    }
+    split = {name: "BYTE_STREAM_SPLIT" for name in columns}
+    for name, values, options in (
+            ("decimal-integer", prices, {"use_dictionary": False, "store_decimal_as_integer": True}),
+            ("decimal-fixed", prices, {"use_dictionary": False, "store_decimal_as_integer": False}),
+            ("decimal-widths-integer", columns, {"use_dictionary": False, "store_decimal_as_integer": True}),
+            ("decimal-widths-fixed", columns, {"use_dictionary": False, "store_decimal_as_integer": False}),
+            ("decimal-widths-dictionary", columns, {"use_dictionary": True, "store_decimal_as_integer": True}),
+            ("decimal-widths-split", columns, {
+                "use_dictionary": False, "store_decimal_as_integer": True, "column_encoding": split})):
+        write_arrow_geoparquet(corpus, f"{name}.parquet", values, **options)
+        record_decimals(corpus, f"{name}.parquet", values)
+
+
+def record_decimals(corpus, name, columns):
+    """GDAL reads decimals as floating point, so their exact text comes from pyarrow."""
+    table = pyarrow.parquet.read_table(corpus.path(name), columns=list(columns))
+    for feature, row in zip(corpus.expected[name]["features"], table.to_pylist()):
+        feature["attributes"] = {
+            column: None if value is None else {"decimal": format(value, "f")} for column, value in row.items()}
 
 
 def write_visits(corpus):
@@ -283,13 +326,13 @@ def write_page_encodings(corpus):
         use_dictionary=False, column_encoding={name: encoding for name, (_, encoding) in columns.items()})
 
 
-def write_arrow_geoparquet(corpus, name, columns, **options):
-    """Writes column types GDAL cannot create, one point per row."""
+def write_arrow_geoparquet(corpus, name, columns, geometry_metadata=None, **options):
+    """Writes column types and geometry metadata GDAL cannot create, one point per row."""
     rows = len(next(iter(columns.values())))
     wkb = struct.pack("<BIdd", 1, 1, -157.819, 21.267)
     table = pyarrow.table({**columns, "geometry": pyarrow.array([wkb] * rows, pyarrow.binary())})
     geo = {"version": "1.1.0", "primary_column": "geometry",
-           "columns": {"geometry": {"encoding": "WKB", "geometry_types": ["Point"]}}}
+           "columns": {"geometry": {"encoding": "WKB", "geometry_types": ["Point"], **(geometry_metadata or {})}}}
     pyarrow.parquet.write_table(
         table.replace_schema_metadata({"geo": json.dumps(geo)}), corpus.path(name), compression="gzip", **options)
     corpus.record_vector(name)

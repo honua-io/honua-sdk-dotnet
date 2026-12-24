@@ -15,6 +15,7 @@ internal static partial class ParquetThriftFooterParser
     internal const int TypeFloat = 4;
     internal const int TypeDouble = 5;
     internal const int TypeByteArray = 6;
+    internal const int TypeFixedLengthByteArray = 7;
     internal const int CodecUncompressed = 0;
     internal const int CodecGzip = 2;
     internal const int PageTypeDataPage = 0;
@@ -62,7 +63,7 @@ internal static partial class ParquetThriftFooterParser
         TypeFloat => "FLOAT",
         TypeDouble => "DOUBLE",
         TypeByteArray => "BYTE_ARRAY",
-        7 => "FIXED_LEN_BYTE_ARRAY",
+        TypeFixedLengthByteArray => "FIXED_LEN_BYTE_ARRAY",
         _ => $"UNKNOWN({type})",
     };
 
@@ -132,17 +133,24 @@ internal static partial class ParquetThriftFooterParser
             string? name = null;
             int? convertedType = null;
             string? logicalType = null;
+            ParquetDecimalType? logicalDecimal = null;
+            var fixedLength = 0;
+            var scale = 0;
+            var precision = 0;
             short last = 0;
             while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
             {
                 switch (fid)
                 {
                     case 1: physicalType = reader.ReadInt32(); break;
+                    case 2: fixedLength = reader.ReadInt32(); break;
                     case 3: repetitionType = reader.ReadInt32(); break;
                     case 4: name = reader.ReadString(); break;
                     case 5: childCount = reader.ReadInt32(); break;
                     case 6: convertedType = reader.ReadInt32(); break;
-                    case 10: logicalType = ReadLogicalType(ref reader); break;
+                    case 7: scale = reader.ReadInt32(); break;
+                    case 8: precision = reader.ReadInt32(); break;
+                    case 10: (logicalType, logicalDecimal) = ReadLogicalType(ref reader); break;
                     default: reader.SkipValue(ft); break;
                 }
             }
@@ -156,21 +164,25 @@ internal static partial class ParquetThriftFooterParser
             var path = groups.Enter(name ?? string.Empty, repetitionType, childCount);
             if (physicalType.HasValue && !string.IsNullOrWhiteSpace(name))
             {
+                var typeName = logicalType ?? MapConvertedTypeName(convertedType);
                 columns.Add(new ParquetSchemaColumn
                 {
                     Name = path.Name,
                     PhysicalType = MapPhysicalTypeName(physicalType.Value),
-                    ConvertedType = logicalType ?? MapConvertedTypeName(convertedType),
+                    ConvertedType = typeName,
                     IsOptional = repetitionType == 1,
                     Path = path,
+                    FixedLength = fixedLength,
+                    Decimal = typeName == DecimalTypeName ? logicalDecimal ?? new ParquetDecimalType(precision, scale) : null,
                 });
             }
         }
     }
 
-    private static string? ReadLogicalType(ref ThriftCompactReader reader)
+    private static (string? TypeName, ParquetDecimalType? Decimal) ReadLogicalType(ref ThriftCompactReader reader)
     {
         string? result = null;
+        ParquetDecimalType? decimalType = null;
         short last = 0;
         while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
         {
@@ -181,7 +193,7 @@ internal static partial class ParquetThriftFooterParser
                     result = "UTF8";
                     break;
                 case 5:
-                    reader.SkipValue(ft);
+                    decimalType = ReadDecimalLogicalType(ref reader);
                     result = DecimalTypeName;
                     break;
                 case 6:
@@ -204,7 +216,25 @@ internal static partial class ParquetThriftFooterParser
             }
         }
 
-        return result;
+        return (result, decimalType);
+    }
+
+    private static ParquetDecimalType ReadDecimalLogicalType(ref ThriftCompactReader reader)
+    {
+        var precision = 0;
+        var scale = 0;
+        short last = 0;
+        while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
+        {
+            switch (fid)
+            {
+                case 1: scale = reader.ReadInt32(); break;
+                case 2: precision = reader.ReadInt32(); break;
+                default: reader.SkipValue(ft); break;
+            }
+        }
+
+        return new ParquetDecimalType(precision, scale);
     }
 
     private static (int Unit, bool IsUtc) ReadTimeLogicalType(ref ThriftCompactReader reader)

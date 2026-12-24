@@ -294,6 +294,40 @@ public sealed class GeoParquetReaderTests
         Assert.Contains("'seen'", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(1, "12345", 2, "123.45")]
+    [InlineData(2, "-5", 3, "-0.005")]
+    [InlineData(6, "-12345", 2, "-123.45")]
+    [InlineData(6, "0", 0, "0")]
+    public async Task GeoParquet_DecimalDeclaredByConvertedType_KeepsItsScale(
+        int physicalType, string unscaled, int scale, string expected)
+    {
+        var value = System.Numerics.BigInteger.Parse(unscaled, System.Globalization.CultureInfo.InvariantCulture);
+        var bigEndian = value.ToByteArray(isUnsigned: false, isBigEndian: true);
+        byte[] plain = physicalType == 6 ? [(byte)bigEndian.Length, 0, 0, 0, .. bigEndian] : Plain(physicalType, (long)value);
+
+        var actual = await ReadSeenAsync(physicalType, plain, writer => DeclareDecimal(writer, scale));
+
+        Assert.Equal(expected, actual.GetRawText());
+    }
+
+    [Fact]
+    public async Task GeoParquet_DecimalWithANegativeScale_NamesTheColumn()
+    {
+        var error = await Assert.ThrowsAsync<NotSupportedException>(
+            () => ReadSeenAsync(physicalType: 1, Plain(1, 5), writer => DeclareDecimal(writer, scale: -2)));
+
+        Assert.Contains("'seen'", error.Message, StringComparison.Ordinal);
+    }
+
+    private static void DeclareDecimal(MiniThriftCompactWriter writer, int scale)
+    {
+        const int decimalConvertedType = 5;
+        writer.WriteFieldInt32(6, decimalConvertedType);
+        writer.WriteFieldInt32(7, scale);
+        writer.WriteFieldInt32(8, 9);
+    }
+
     private static void WriteTimeLogicalType(MiniThriftCompactWriter writer, short type, short unit, bool isUtc)
     {
         writer.WriteFieldStructBegin(10);

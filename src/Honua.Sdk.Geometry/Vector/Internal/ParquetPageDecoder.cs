@@ -14,6 +14,8 @@ internal readonly record struct ParquetColumnDecodeContext(
     ParquetSchemaColumn? Schema,
     int MaxBytes)
 {
+    internal ParquetDecimalType? Decimal => Schema?.Decimal;
+    internal int FixedLength => Schema?.FixedLength ?? 0;
     internal int MaximumDefinitionLevel => Schema?.Path.MaximumDefinitionLevel ?? 0;
     internal bool IsUtf8 => Schema is not null && string.Equals(Schema.ConvertedType, "UTF8", StringComparison.OrdinalIgnoreCase);
     internal bool IsDate => Schema is not null && string.Equals(Schema.ConvertedType, ParquetThriftFooterParser.DateTypeName, StringComparison.OrdinalIgnoreCase);
@@ -162,6 +164,7 @@ internal static class ParquetPageDecoder
         {
             ParquetThriftFooterParser.TypeInt32 or ParquetThriftFooterParser.TypeFloat => 4,
             ParquetThriftFooterParser.TypeInt64 or ParquetThriftFooterParser.TypeDouble => 8,
+            ParquetThriftFooterParser.TypeFixedLengthByteArray => input.Context.FixedLength,
             _ => 0,
         };
         if ((long)count * Math.Max(width, sizeof(int)) > maxBytes)
@@ -171,7 +174,8 @@ internal static class ParquetPageDecoder
 
         return (input.Header.Encoding, width) switch
         {
-            (ParquetThriftFooterParser.EncodingDeltaBinaryPacked, > 0) => ParquetPlainValues.FromDeltaIntegers(data, count, width),
+            (ParquetThriftFooterParser.EncodingDeltaBinaryPacked, > 0)
+                when input.Context.Chunk.PhysicalType is ParquetThriftFooterParser.TypeInt32 or ParquetThriftFooterParser.TypeInt64 => ParquetPlainValues.FromDeltaIntegers(data, count, width),
             (ParquetThriftFooterParser.EncodingByteStreamSplit, > 0) => ParquetPlainValues.FromByteStreamSplit(data, count, width),
             (ParquetThriftFooterParser.EncodingDeltaLengthByteArray, 0) =>
                 ParquetPlainValues.FromDeltaLengthByteArrays(data, count, maxBytes),
@@ -202,6 +206,7 @@ internal static class ParquetPageDecoder
 
     private static object?[] ReadPlainValues(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count) => ctx.Chunk.PhysicalType switch
     {
+        _ when ctx.Decimal is { Scale: var scale } => ReadPlainDecimals(data, ctx, count, scale),
         ParquetThriftFooterParser.TypeBoolean => ReadPlainBooleans(data, count),
         ParquetThriftFooterParser.TypeInt32 when ctx.IsDate => ReadPlainDates(data, ctx, count),
         ParquetThriftFooterParser.TypeInt32 when ctx.TimeOfDay is { } time =>
@@ -221,9 +226,27 @@ internal static class ParquetPageDecoder
         ParquetThriftFooterParser.TypeFloat => ReadFixedWidth(data, count, 4, static s => (double)BinaryPrimitives.ReadSingleLittleEndian(s)),
         ParquetThriftFooterParser.TypeDouble => ReadFixedWidth(data, count, 8, static s => BinaryPrimitives.ReadDoubleLittleEndian(s)),
         ParquetThriftFooterParser.TypeByteArray => ReadPlainByteArrays(data, ctx, count),
-        _ => throw new NotSupportedException(
-            $"Parquet physical type '{ParquetThriftFooterParser.MapPhysicalTypeName(ctx.Chunk.PhysicalType)}' of column '{ctx.Chunk.ColumnName}' is not supported."),
+        _ => throw UnsupportedPhysicalType(ctx),
     };
+
+    private static object?[] ReadPlainDecimals(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count, int scale)
+        => ctx.Chunk.PhysicalType switch
+        {
+            _ when scale < 0 => throw new NotSupportedException(
+                $"The decimals of column '{ctx.Chunk.ColumnName}' have the negative scale {scale}, which is not supported."),
+            ParquetThriftFooterParser.TypeInt32 =>
+                ReadFixedWidth(data, count, 4, s => new ParquetDecimal(BinaryPrimitives.ReadInt32LittleEndian(s), scale)),
+            ParquetThriftFooterParser.TypeInt64 =>
+                ReadFixedWidth(data, count, 8, s => new ParquetDecimal(BinaryPrimitives.ReadInt64LittleEndian(s), scale)),
+            ParquetThriftFooterParser.TypeFixedLengthByteArray =>
+                ReadFixedWidth(data, count, ctx.FixedLength, s => ParquetDecimal.FromBigEndian(s, scale)),
+            ParquetThriftFooterParser.TypeByteArray =>
+                Array.ConvertAll(ReadPlainByteArrays(data, ctx, count), value => (object?)ParquetDecimal.FromBigEndian((byte[])value!, scale)),
+            _ => throw UnsupportedPhysicalType(ctx),
+        };
+
+    private static NotSupportedException UnsupportedPhysicalType(ParquetColumnDecodeContext ctx)
+        => new($"Parquet physical type '{ParquetThriftFooterParser.MapPhysicalTypeName(ctx.Chunk.PhysicalType)}' of column '{ctx.Chunk.ColumnName}' is not supported.");
 
     private static object?[] ReadPlainDates(ReadOnlySpan<byte> data, ParquetColumnDecodeContext ctx, int count)
     {

@@ -13,16 +13,13 @@ public sealed class FormatCorpusVectorTests
 {
     private static readonly string[] SourceIdentifierColumns = ["fid", "gml_id"];
 
-    private static readonly string[] FilesThatMayBeRefused = ["snappy.parquet", "zstd.parquet", "decimal-fixed.parquet"];
+    private static readonly string[] FilesThatMayBeRefused = ["snappy.parquet", "zstd.parquet"];
 
     private static readonly Dictionary<string, (string Issue, string Symptom)> KnownGaps = new()
     {
         ["gml3-curve.gml"] = ("#809", "returned no geometry"),
         ["gml3-curved-surface.gml"] = ("#809", "The curve runs 29.3 m away from the arc."),
         ["curves.fgb"] = ("#809", "returned no geometry"),
-        ["custom-crs.parquet"] = ("#807", "CRS custom was read as EPSG:4326"),
-        ["undefined-crs.parquet"] = ("#807", "CRS undefined was read as EPSG:4326"),
-        ["decimal-integer.parquet"] = ("#807", "Actual:   12345"),
     };
 
     public static TheoryData<string> VectorFiles() => [.. CorpusFile.NamesWithExtension(".gml", ".fgb", ".parquet")];
@@ -34,6 +31,20 @@ public sealed class FormatCorpusVectorTests
             ? ExpectedFailure.WaitingOnAsync(gap.Issue, gap.Symptom, () => AssertReadsRecordedFeaturesAsync(CorpusFile.Get(name)))
             : AssertReadsRecordedFeaturesAsync(CorpusFile.Get(name));
 
+    [Theory]
+    [InlineData("undefined-crs.parquet", null)]
+    [InlineData("custom-crs.parquet", "Corpus Albers")]
+    [InlineData("unidentified-crs.parquet", "NAD83 / UTM zone 4N")]
+    [InlineData("second-authority-crs.parquet", "ESRI:102008")]
+    public async Task GeoParquet_FeatureSetNamesTheCrsOfTheFile(string name, string? expected)
+    {
+        await using var stream = File.OpenRead(CorpusFile.Get(name).FullPath);
+
+        var actual = await VectorPayloadReaders.ReadAsync(stream, VectorPayloadFormat.GeoParquet);
+
+        Assert.Equal(expected, actual.Crs);
+    }
+
     private static async Task AssertReadsRecordedFeaturesAsync(CorpusFile file)
     {
         VectorPayloadFeatureSet actual;
@@ -42,7 +53,7 @@ public sealed class FormatCorpusVectorTests
             await using var stream = File.OpenRead(file.FullPath);
             actual = await VectorPayloadReaders.ReadAsync(stream, FormatOf(file.Name));
         }
-        catch (NotSupportedException) when (FilesThatMayBeRefused.Contains(file.Name) || file.Crs == "custom")
+        catch (NotSupportedException) when (FilesThatMayBeRefused.Contains(file.Name))
         {
             return;
         }
@@ -108,6 +119,10 @@ public sealed class FormatCorpusVectorTests
                 case JsonValueKind.Number:
                     Assert.Equal(JsonValueKind.Number, value.ValueKind);
                     Assert.Equal(attribute.Value.GetDecimal(), value.GetDecimal());
+                    break;
+                case JsonValueKind.Object:
+                    Assert.Equal(JsonValueKind.Number, value.ValueKind);
+                    Assert.Equal(attribute.Value.GetProperty("decimal").GetString(), value.GetRawText());
                     break;
                 case JsonValueKind.True or JsonValueKind.False:
                     Assert.Equal(attribute.Value.ValueKind, value.ValueKind);

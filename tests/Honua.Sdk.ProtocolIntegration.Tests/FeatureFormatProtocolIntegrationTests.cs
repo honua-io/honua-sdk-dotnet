@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.OgcFeatures;
 using Honua.Sdk.OgcFeatures.Models;
@@ -53,6 +55,62 @@ public sealed class FeatureFormatProtocolIntegrationTests(ProtocolIntegrationFix
         Assert.Equal(geoJson.Features.Select(PresentAttributes), gml.Features.Select(PresentAttributes));
     }
 
+    [ProtocolIntegrationFact]
+    public async Task GeoParquetExport_HoldsTheAttributesOfTheGeoJson()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+        var geoJson = await ReadOgcAsync(VectorPayloadFormat.GeoJson, crs: null, timeout.Token).ConfigureAwait(false);
+
+        var parquet = await ReadFeatureServerAsync(VectorPayloadFormat.GeoParquet, 4326, timeout.Token).ConfigureAwait(false);
+
+        Assert.NotEmpty(geoJson.Features);
+        Assert.Equal(geoJson.Features.Count, parquet.Features.Count);
+        foreach (var (expected, actual) in geoJson.Features.Zip(parquet.Features))
+        {
+            Assert.All(expected.Attributes, attribute => AssertSameValue(attribute.Value, actual.Attributes[attribute.Key]));
+        }
+    }
+
+    [ProtocolIntegrationFact]
+    public async Task GeoParquetExport_LabelsItsGeometriesWithTheRequestedCrs()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+        foreach (var srid in new[] { 4326, 3857 })
+        {
+            var json = await ReadFeatureServerAsync(VectorPayloadFormat.GeoServicesJson, srid, timeout.Token).ConfigureAwait(false);
+
+            var parquet = await ReadFeatureServerAsync(VectorPayloadFormat.GeoParquet, srid, timeout.Token).ConfigureAwait(false);
+
+            Assert.NotEmpty(json.Features);
+            Assert.Equal(json.Features.Count, parquet.Features.Count);
+            foreach (var (expected, actual) in json.Features.Zip(parquet.Features).Where(pair => pair.First.Geometry is not null))
+            {
+                Assert.Equal(srid, actual.Geometry!.SRID);
+                Assert.True(expected.Geometry!.EqualsExact(actual.Geometry, 1e-6), $"{expected.Geometry} was read as {actual.Geometry}.");
+            }
+        }
+    }
+
+    private static void AssertSameValue(JsonElement expected, JsonElement actual)
+    {
+        if (expected.ValueKind is JsonValueKind.Number)
+        {
+            Assert.Equal(expected.GetDecimal(), actual.GetDecimal());
+            return;
+        }
+
+        Assert.Equal(TextOf(expected), TextOf(actual));
+    }
+
+    private Task<VectorPayloadFeatureSet> ReadFeatureServerAsync(
+        VectorPayloadFormat format, int srid, CancellationToken cancellationToken)
+        => _fixture.FeatureServerClient.QueryVectorAsync(
+            _fixture.Options.ServiceName,
+            _fixture.Options.LayerId,
+            new FeatureServerQueryParams { Where = "1=1", OutFields = "*", OutSR = srid },
+            format,
+            cancellationToken);
+
     private Task<VectorPayloadFeatureSet> ReadOgcAsync(
         VectorPayloadFormat format, string? crs, CancellationToken cancellationToken)
         => _fixture.OgcFeaturesClient.GetItemsVectorAsync(
@@ -61,10 +119,13 @@ public sealed class FeatureFormatProtocolIntegrationTests(ProtocolIntegrationFix
     // GeoJSON writes 4, OGC GML feature_4 and WFS service.layer.4 for the same feature.
     private static string ObjectId(VectorPayloadFeature feature) => feature.Id!.Split('_', '.')[^1];
 
-    // GML omits null attributes and writes arrays as JSON text with spaces.
+    // GML omits null attributes.
     private static string PresentAttributes(VectorPayloadFeature feature)
         => string.Join("; ", feature.Attributes
             .Where(attribute => attribute.Value.ValueKind is not JsonValueKind.Null)
             .OrderBy(attribute => attribute.Key, StringComparer.Ordinal)
-            .Select(attribute => $"{attribute.Key}={attribute.Value.ToString().Replace(", ", ",", StringComparison.Ordinal)}"));
+            .Select(attribute => $"{attribute.Key}={TextOf(attribute.Value)}"));
+
+    // GML and GeoParquet write arrays as JSON text with spaces.
+    private static string TextOf(JsonElement value) => value.ToString().Replace(", ", ",", StringComparison.Ordinal);
 }

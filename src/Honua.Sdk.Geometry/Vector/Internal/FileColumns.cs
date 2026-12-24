@@ -8,11 +8,13 @@ internal enum FileColumnKind
     Value,
     Time,
     TimeOfDay,
-    UnscaledDecimal,
+    WideDecimal,
 }
 
 internal sealed class FileColumns(IEnumerable<KeyValuePair<string, FileColumnKind>> columns)
 {
+    public const int MaximumDecimalDigits = 28;
+
     private readonly KeyValuePair<string, FileColumnKind>[] _columns = [.. columns];
 
     public static FileColumns Of(IEnumerable<VectorPayloadFeature> rows) => new(rows
@@ -27,8 +29,8 @@ internal sealed class FileColumns(IEnumerable<KeyValuePair<string, FileColumnKin
         {
             FileColumnKind.Time => row => Read(row, column) is { } value ? ColumnValue.ReadTime(value) : null,
             FileColumnKind.TimeOfDay => row => Read(row, column) is { } value ? ColumnValue.ReadTimeOfDay(value) : null,
-            FileColumnKind.UnscaledDecimal => throw new NotSupportedException(
-                $"The file stores the decimals of column '{column}' as whole numbers without their scale, so a query cannot compare them."),
+            FileColumnKind.WideDecimal => throw new NotSupportedException(
+                $"The decimals of column '{column}' have more than {MaximumDecimalDigits} digits, so a query cannot compare them exactly."),
             _ => row => Read(row, column),
         };
     }
