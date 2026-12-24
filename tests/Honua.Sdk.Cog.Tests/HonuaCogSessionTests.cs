@@ -5,8 +5,10 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Headers;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Models;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Honua.Sdk.Cog.Tests;
@@ -304,6 +306,23 @@ public sealed class HonuaCogSessionTests
         var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.InspectAsync());
         Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
         Assert.Contains("Timeout (100 ms)", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RasterDataAdapter_StalledResponseBody_HonorsTheTimeoutOfItsHttpClient()
+    {
+        using var handler = new DelegateHandler(_ => new HttpResponseMessage(HttpStatusCode.PartialContent)
+        {
+            Content = new StreamContent(new StallingStream()) { Headers = { ContentRange = new ContentRangeHeaderValue(0, 127, 1024) } },
+            Headers = { ETag = new EntityTagHeaderValue("\"stall-v1\"") },
+        });
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(100) };
+        var source = new SpatialDataSource { DatasetId = "https://assets.example.com/dem.tif" };
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(
+            () => new HonuaCogClient(http, Options.Create(new HonuaCogClientOptions { BaseAddress = new Uri("https://honua.example.com") })).GetRasterMetadataAsync(new RasterMetadataRequest { Source = source }));
+
+        Assert.Contains("100 ms", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

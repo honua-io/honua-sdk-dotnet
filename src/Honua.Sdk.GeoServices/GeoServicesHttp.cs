@@ -21,6 +21,21 @@ internal static class GeoServicesHttp
 
     internal static HonuaResponseReader WriteJson { get; } = Json.AnswerToWrite();
 
+    // The slash between a folder and a service stays a slash: some servers and proxies refuse an encoded one.
+    internal static string EscapeServicePath(string serviceId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
+        var segments = serviceId.Trim().Trim('/').Split('/');
+        if (!HonuaFeatureServerClient.AreValidServiceIdSegments(segments))
+        {
+            throw new ArgumentException(
+                "A service id must be one or more non-empty folder/name segments without '.' or '..'.",
+                nameof(serviceId));
+        }
+
+        return string.Join('/', segments.Select(segment => HonuaPathSegment.Escape(segment, nameof(serviceId))));
+    }
+
     internal static async Task<string> GetStringAsync(
         HttpClient http, string url, CancellationToken cancellationToken)
     {

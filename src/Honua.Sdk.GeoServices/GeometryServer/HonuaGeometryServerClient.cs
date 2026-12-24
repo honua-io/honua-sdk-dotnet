@@ -163,16 +163,7 @@ public sealed class HonuaGeometryServerClient
             throw new InvalidOperationException("Honua GeoServices GeometryServer service id must be configured.");
         }
 
-        var segments = resolved.Split('/');
-        if (!HonuaFeatureServerClient.AreValidServiceIdSegments(segments))
-        {
-            throw new ArgumentException(
-                "A service id must be one or more non-empty folder/name segments without '.' or '..'.",
-                nameof(serviceId));
-        }
-
-        var escapedServiceId = string.Join('/', segments.Select(Uri.EscapeDataString));
-        var path = $"/rest/services/{escapedServiceId}/GeometryServer/{operation}";
+        var path = $"/rest/services/{GeoServicesHttp.EscapeServicePath(resolved)}/GeometryServer/{operation}";
         return GeoServicesHttp.PostFormAsync(_http, path, form, cancellationToken);
     }
 
@@ -247,27 +238,18 @@ public sealed class HonuaGeometryServerClient
         };
     }
 
-    private static List<double> ReadDoubleArray(JsonElement element, string name)
-    {
-        var list = new List<double>();
-        if (element.ValueKind == JsonValueKind.Object &&
-            element.TryGetProperty(name, out var array) &&
-            array.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in array.EnumerateArray())
-            {
-                if (item.ValueKind == JsonValueKind.Number && item.TryGetDouble(out var number))
-                {
-                    list.Add(number);
-                }
-                else if (item.ValueKind == JsonValueKind.String &&
-                         double.TryParse(item.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number))
-                {
-                    list.Add(number);
-                }
-            }
-        }
+    // The items pair with the shapes of the request by position, so one that is not a number keeps its place.
+    private static List<double?> ReadDoubleArray(JsonElement element, string name)
+        => element.ValueKind == JsonValueKind.Object &&
+           element.TryGetProperty(name, out var array) &&
+           array.ValueKind == JsonValueKind.Array
+            ? [.. array.EnumerateArray().Select(ReadDouble)]
+            : [];
 
-        return list;
-    }
+    private static double? ReadDouble(JsonElement item)
+        => item.ValueKind is JsonValueKind.Number or JsonValueKind.String &&
+           double.TryParse(item.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) &&
+           double.IsFinite(number)
+            ? number
+            : null;
 }

@@ -285,6 +285,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             return [];
         }
 
+        var histograms = ReadHistograms(root);
         var bands = new List<RasterBandStatistics>();
         foreach (var band in statistics.EnumerateArray())
         {
@@ -296,10 +297,34 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
                 Mean = ReadDouble(band, "mean"),
                 StandardDeviation = ReadDouble(band, "standardDeviation"),
                 Count = ReadLong(band, "count"),
+                Histogram = histograms.ElementAtOrDefault(bands.Count),
             });
         }
 
         return bandIds is { Length: > 0 } && bands.Count > 0 ? SelectBands(bands, bandIds) : bands;
+    }
+
+    private static List<RasterHistogram?> ReadHistograms(JsonElement root)
+        => root.TryGetProperty("histograms", out var histograms) && histograms.ValueKind == JsonValueKind.Array
+            ? [.. histograms.EnumerateArray().Select(ReadHistogram)]
+            : [];
+
+    private static RasterHistogram? ReadHistogram(JsonElement histogram)
+    {
+        if (ReadDouble(histogram, "min") is not { } minimum ||
+            ReadDouble(histogram, "max") is not { } maximum ||
+            !histogram.TryGetProperty("counts", out var counts) || counts.ValueKind != JsonValueKind.Array ||
+            counts.EnumerateArray().Any(static count => count.ValueKind != JsonValueKind.Number))
+        {
+            return null;
+        }
+
+        return new RasterHistogram
+        {
+            Minimum = minimum,
+            Maximum = maximum,
+            Counts = [.. counts.EnumerateArray().Select(static count => (long)count.GetDouble())],
+        };
     }
 
     // The operation has no band parameter, so the service returns the statistics of every band.
@@ -403,7 +428,8 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         RasterResamplingMethod.Bilinear => "RSP_BilinearInterpolation",
         RasterResamplingMethod.Cubic => "RSP_CubicConvolution",
         RasterResamplingMethod.Majority => "RSP_Majority",
-        _ => null,
+        RasterResamplingMethod.ProviderDefault => null,
+        _ => throw new NotSupportedException($"Image service window reads do not support {nameof(RasterWindowReadRequest.ResamplingMethod)} '{method}'."),
     };
 
     private static RasterPixelType ParsePixelType(string? pixelType) => pixelType?.ToUpperInvariant() switch

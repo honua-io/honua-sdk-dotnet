@@ -35,13 +35,13 @@ internal static class GeoServicesBinaryResponse
         }
     }
 
-    internal static async Task EnsureNotJsonAsync(
+    internal static async Task EnsureNotMessageAsync(
         HttpResponseMessage response,
         GeoServicesErrorPolicy policy,
         CancellationToken cancellationToken)
     {
         await EnsureNoErrorAsync(response, policy, cancellationToken).ConfigureAwait(false);
-        if (!HonuaGeoServicesEnvelopeInspector.IsJsonResponse(response))
+        if (!BinaryMediaType.IsMessage(response.Content.Headers.ContentType?.MediaType))
         {
             return;
         }

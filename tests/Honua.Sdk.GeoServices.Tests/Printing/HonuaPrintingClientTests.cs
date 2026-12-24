@@ -253,6 +253,17 @@ public sealed class HonuaPrintingClientTests
     }
 
     [Fact]
+    public async Task WaitForJobAsync_JobThatTheServerTimedOut_EndsTheWait()
+    {
+        var client = CreateClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""{"jobId":"slow-1","jobStatus":"esriJobTimedOut"}""")));
+
+        var status = await client.WaitForJobAsync("slow-1", new PrintJobPollOptions { MaxPolls = 1 });
+
+        Assert.True(status.IsTimedOut);
+        Assert.False(status.IsSucceeded);
+    }
+
+    [Fact]
     public async Task WaitForJobAsync_ExceedingMaxPolls_ThrowsRequestTimeoutException()
     {
         var client = CreateClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(

@@ -63,11 +63,11 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
         using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? request.Format;
-        if (!response.IsSuccessStatusCode || IsXmlMediaType(contentType))
+        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessage(contentType))
         {
             var body = await ReadTextOrThrowAsync(response, _options.MaxCapabilitiesBytes, cancellationToken).ConfigureAwait(false);
             EnsureNotWmtsException(response, body);
-            throw OwsFailures.Reader.Invalid($"WMTS GetTile returned unexpected XML response ({contentType}).", body);
+            throw OwsFailures.Reader.Invalid(BinaryMediaType.Explain(contentType, body), body);
         }
 
         var read = await BoundedHttpContentReader
@@ -149,7 +149,4 @@ public sealed class HonuaWmtsClient : IHonuaWmtsClient
 
         OwsFailures.EnsureSuccess(response, body, "WMTS");
     }
-
-    private static bool IsXmlMediaType(string? mediaType)
-        => mediaType is not null && mediaType.Contains("xml", StringComparison.OrdinalIgnoreCase);
 }

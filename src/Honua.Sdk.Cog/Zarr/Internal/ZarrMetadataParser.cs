@@ -93,6 +93,12 @@ internal static class ZarrMetadataParser
             throw new InvalidOperationException("Cannot read chunks from a Zarr group node.");
         }
 
+        if (metadata.Shape.Count > 0 && coordinates.Count != metadata.Shape.Count)
+        {
+            throw new ArgumentException(
+                $"The Zarr array has {metadata.Shape.Count} dimensions, but the chunk coordinate has {coordinates.Count}.", nameof(coordinates));
+        }
+
         for (var i = 0; i < coordinates.Count; i++)
         {
             if (coordinates[i] < 0)

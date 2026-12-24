@@ -185,8 +185,11 @@ public sealed record PrintJobStatus
     /// <summary>Whether the job was cancelled (<see cref="PrintJobStatuses.Cancelled"/>).</summary>
     public bool IsCancelled => string.Equals(JobStatus, PrintJobStatuses.Cancelled, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Whether the server stopped the job because it ran too long (<see cref="PrintJobStatuses.TimedOut"/>).</summary>
+    public bool IsTimedOut => string.Equals(JobStatus, PrintJobStatuses.TimedOut, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Whether the job has reached a terminal state (succeeded, failed, or cancelled).</summary>
-    public bool IsTerminal => IsSucceeded || IsFailed || IsCancelled;
+    public bool IsTerminal => IsSucceeded || IsFailed || IsCancelled || IsTimedOut;
 }
 
 /// <summary>Polling interval, timeout, and iteration limits for waiting on an async print job.</summary>
