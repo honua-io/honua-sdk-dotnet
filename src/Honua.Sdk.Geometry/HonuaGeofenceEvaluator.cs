@@ -286,12 +286,12 @@ public sealed class HonuaGeofenceEvaluator
 
         foreach (var geofence in geofences)
         {
-            AnalysisProjection.EnsureCompatibleKnownSrids(geofence.ActiveGeometry, point, options);
-
             if (RequiresPlanarMeasurement(geofence.Definition))
             {
                 AnalysisProjection.EnsurePlanarMeasurementAllowed(point, options);
             }
+
+            AnalysisProjection.EnsureComparableWithFence(geofence.ActiveGeometry, point, options);
 
             var inside = geofence.PreparedGeometry.Covers(point);
             var distance = inside ? 0 : geofence.ActiveGeometry.Distance(point);
