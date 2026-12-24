@@ -30,7 +30,7 @@ internal static class HonuaRestHttpClientRegistration
     public static IHttpClientBuilder ConfigureHonuaRestHttpClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
         this IHttpClientBuilder httpBuilder,
         TOptions snapshot,
-        Action<HttpRetryStrategyOptions>? configureRetry = null)
+        HonuaRetryRules? retryRules = null)
         where TOptions : class, IHonuaClientOptions
     {
         ArgumentNullException.ThrowIfNull(httpBuilder);
@@ -38,7 +38,7 @@ internal static class HonuaRestHttpClientRegistration
         return ConfigureRestTransport(
             httpBuilder,
             sp => (IHonuaClientOptions?)sp.GetService<IOptions<TOptions>>()?.Value ?? snapshot,
-            configureRetry);
+            retryRules);
     }
 
     public static IHttpClientBuilder ConfigureNamedHonuaRestHttpClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
@@ -52,29 +52,35 @@ internal static class HonuaRestHttpClientRegistration
         return ConfigureRestTransport(
             httpBuilder,
             sp => (IHonuaClientOptions?)sp.GetService<IOptionsMonitor<TOptions>>()?.Get(optionsName) ?? registration.Snapshot,
-            registration.ConfigureRetry);
+            registration.RetryRules);
     }
 
     public static IHttpClientBuilder ConfigureHonuaRestHttpClient(
         this IHttpClientBuilder httpBuilder,
         IHonuaClientOptions options,
-        Action<HttpRetryStrategyOptions>? configureRetry = null)
+        HonuaRetryRules? retryRules = null)
     {
         ArgumentNullException.ThrowIfNull(httpBuilder);
         ArgumentNullException.ThrowIfNull(options);
-        return ConfigureRestTransport(httpBuilder, _ => options, configureRetry);
+        return ConfigureRestTransport(httpBuilder, _ => options, retryRules);
     }
 
     private static IHttpClientBuilder ConfigureRestTransport(
         IHttpClientBuilder httpBuilder,
         Func<IServiceProvider, IHonuaClientOptions> resolveOptions,
-        Action<HttpRetryStrategyOptions>? configureRetry)
+        HonuaRetryRules? retryRules)
     {
         httpBuilder.ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
         httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
             HonuaHttpHandlerDefaults.CreatePrimaryHandler(resolveOptions(sp).PrimaryHttpMessageHandlerFactory));
-        httpBuilder.AddHttpMessageHandler(() => new HonuaTelemetryHandler());
-        httpBuilder.AddHttpMessageHandler(sp => new HonuaRequestGuardHandler(resolveOptions(sp), sp.GetService<RequestClock>()));
+        httpBuilder.ConfigureAdditionalHttpMessageHandlers(static (handlers, _) => KeepFirstSignIn(handlers));
+        var pipeline = new RestPipeline(httpBuilder.Name);
+        if (httpBuilder.Services.Any(service => service.ServiceType == typeof(RestPipeline) && pipeline.Equals(service.ImplementationInstance)))
+        {
+            return httpBuilder;
+        }
+
+        httpBuilder.Services.AddSingleton(pipeline);
         httpBuilder.AddResilienceHandler("honua-standard", (builder, context) =>
         {
             var effective = resolveOptions(context.ServiceProvider);
@@ -83,22 +89,39 @@ internal static class HonuaRestHttpClientRegistration
                 return;
             }
 
-            ConfigureResilienceStrategies(builder, effective, configureRetry);
+            ConfigureResilienceStrategies(builder, effective, retryRules);
+        });
+
+        // Outside the sign-in, so that its time counts too.
+        httpBuilder.ConfigureAdditionalHttpMessageHandlers((handlers, sp) =>
+        {
+            handlers.Insert(0, new HonuaRequestGuardHandler(resolveOptions(sp), sp.GetService<RequestClock>()));
+            handlers.Insert(0, new HonuaTelemetryHandler());
         });
         return httpBuilder;
+    }
+
+    // A module that is registered again adds its sign-in again. The options of the last registration apply to the first.
+    private static void KeepFirstSignIn(IList<DelegatingHandler> handlers)
+    {
+        foreach (var repeated in handlers.Where(static handler => handler is IRequestSignInHandler).Skip(1).ToArray())
+        {
+            handlers.Remove(repeated);
+            repeated.Dispose();
+        }
     }
 
     private static void ConfigureResilienceStrategies(
         ResiliencePipelineBuilder<HttpResponseMessage> builder,
         IHonuaClientOptions options,
-        Action<HttpRetryStrategyOptions>? configureRetry)
+        HonuaRetryRules? retryRules)
     {
         var retry = new HttpRetryStrategyOptions
         {
             MaxRetryAttempts = options.MaxRetryAttempts - 1,
             UseJitter = true,
         };
-        if (configureRetry is null)
+        if (retryRules is not { } rules)
         {
             retry.ShouldHandle = args => ValueTask.FromResult(
                 !IsExplicitlyNonRetryable(args.Outcome.Result)
@@ -107,10 +130,12 @@ internal static class HonuaRestHttpClientRegistration
         }
         else
         {
-            configureRetry(retry);
+            rules.Configure(retry);
         }
 
         ReturnAnswersThatAskForTooLongAWait(retry);
+        var attemptTimeout = HonuaResilienceTimeouts.AttemptTimeout(options.Timeout);
+        var mayRepeat = retryRules?.MayRepeat ?? IsSafe;
         retry.OnRetry = RememberAttemptThatMayHaveCommitted;
         builder
             .AddRetry(retry)
@@ -121,8 +146,16 @@ internal static class HonuaRestHttpClientRegistration
                     !IsExplicitlyNonRetryable(args.Outcome.Result)
                     && HttpClientResiliencePredicates.IsTransient(args.Outcome)),
             })
-            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = HonuaResilienceTimeouts.AttemptTimeout(options.Timeout) });
+            .AddTimeout(new HttpTimeoutStrategyOptions
+            {
+                TimeoutGenerator = args => ValueTask.FromResult(
+                    mayRepeat(args.Context.GetRequestMessage()) ? attemptTimeout : Timeout.InfiniteTimeSpan),
+            });
     }
+
+    private static bool IsSafe(HttpRequestMessage? request)
+        => request is null || request.Method == HttpMethod.Get || request.Method == HttpMethod.Head
+            || request.Method == HttpMethod.Options || request.Method == HttpMethod.Trace;
 
     private static ValueTask RememberAttemptThatMayHaveCommitted(OnRetryArguments<HttpResponseMessage> attempt)
     {
@@ -148,7 +181,8 @@ internal static class HonuaRestHttpClientRegistration
             }
 
             var delay = delayOf is null ? null : await delayOf(new(args.Context, args.Outcome, args.AttemptNumber)).ConfigureAwait(false);
-            return delay is null || delay <= HonuaClientOptionsValidation.LongestTimer;
+            return delay is null || (delay <= HonuaClientOptionsValidation.LongestTimer
+                && delay < HonuaRequestGuardHandler.TimeLeft(args.Context.GetRequestMessage()));
         };
     }
 
@@ -251,6 +285,10 @@ internal static class HonuaRestHttpClientRegistration
     }
 }
 
+internal sealed record RestPipeline(string ClientName);
+
+internal readonly record struct HonuaRetryRules(Action<HttpRetryStrategyOptions> Configure, Func<HttpRequestMessage?, bool> MayRepeat);
+
 internal readonly record struct HonuaNamedHttpOptions<TOptions>(
     TOptions Snapshot,
-    Action<HttpRetryStrategyOptions>? ConfigureRetry = null);
+    HonuaRetryRules? RetryRules = null);

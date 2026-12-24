@@ -320,6 +320,11 @@ public sealed partial class HonuaWfsClient
 
     private FeatureQueryResult ToFeatureQueryResult(WfsFeatureCollection response, FeatureQueryRequest request)
     {
+        if (!CrsName.TryParse(response.Crs, out _) && CrsRequestText.AsksForNorthFirst(request.OutputCrs) && response.Features.Any(static feature => feature.Geometry is not null))
+        {
+            throw StatedCrs.UnknownAxisOrder(request.OutputCrs);
+        }
+
         var records = response.Features.Select(ToFeatureRecord);
         return new FeatureQueryResult
         {

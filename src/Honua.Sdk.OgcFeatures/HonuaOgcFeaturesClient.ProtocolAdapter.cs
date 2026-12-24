@@ -190,10 +190,9 @@ public sealed partial class HonuaOgcFeaturesClient
         var isNorthFirst = IsNorthFirst(response.Crs);
         Func<JsonElement, JsonElement> readGeometry = isNorthFirst ? GeoJsonAxisOrder.WithSwappedAxes : static geometry => geometry.Clone();
         var features = response.Features?.Select(feature => ToFeatureRecord(feature, request, readGeometry)).ToList() ?? [];
-        if (!CrsName.TryParse(response.Crs, out _) && IsNorthFirst(CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs)) && features.Exists(static row => row.Geometry is not null))
+        if (!CrsName.TryParse(response.Crs, out _) && CrsRequestText.AsksForNorthFirst(request.OutputCrs) && features.Exists(static row => row.Geometry is not null))
         {
-            throw HonuaResponseReader.Default.Invalid(
-                $"The server did not name a known coordinate reference system for the geometry requested in '{request.OutputCrs}', so its axis order is not known.");
+            throw StatedCrs.UnknownAxisOrder(request.OutputCrs);
         }
 
         return new FeatureQueryResult

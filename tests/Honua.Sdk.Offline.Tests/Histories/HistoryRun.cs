@@ -100,9 +100,8 @@ internal sealed class HistoryRun
             case HistoryStepKind.Sync:
                 return SyncAsync();
             case HistoryStepKind.ResolveConflicts:
-                ResolveConflicts(keepLocal: step.Number % 2 == 0);
                 ResolveFailedEdits(retry: step.Number % 2 == 0);
-                return Task.CompletedTask;
+                return ResolveConflictsAsync(keepLocal: step.Number % 2 == 0);
             default:
                 _edits.Arm(step.Kind, editsBefore: step.Number % 3);
                 return Task.CompletedTask;
@@ -134,11 +133,14 @@ internal sealed class HistoryRun
         }
     }
 
-    private void ResolveConflicts(bool keepLocal)
+    // An update of a feature that is gone can only be dropped.
+    private async Task ResolveConflictsAsync(bool keepLocal)
     {
+        var rows = await _server.ReadAsync(CancellationToken.None).ConfigureAwait(false);
         foreach (var edit in _device.Edits.Where(edit => edit.State == EditState.InConflict))
         {
-            _device.Resolve(edit, keepLocal);
+            var isGone = edit.Entry.OperationKind == OfflineEditOperationKind.Update && !rows.ContainsKey(edit.FeatureId);
+            _device.Resolve(edit, keepLocal && !isGone);
         }
     }
 
@@ -234,7 +236,7 @@ internal sealed class HistoryRun
         _device.Restart();
         for (var sync = 0; sync < MostFinalSyncs && (sync == 0 || _device.Unsent.Any()); sync++)
         {
-            ResolveConflicts(keepLocal: true);
+            await ResolveConflictsAsync(keepLocal: true).ConfigureAwait(false);
             await SyncAsync().ConfigureAwait(false);
         }
 
@@ -257,7 +259,7 @@ internal sealed class HistoryRun
             {
                 EditState.Uploaded => _edits.Applied.Contains(edit.Name),
                 EditState.Failed => _edits.Rejected.Contains(edit.Name) || _changedByOthers.Contains(edit.FeatureId) || AddFailed(edit),
-                EditState.Dropped => _history.Strategy == OfflineConflictStrategy.ServerWins
+                EditState.Dropped => _changedByOthers.Contains(edit.FeatureId)
                     || _history.Steps.Any(step => step.Kind == HistoryStepKind.ResolveConflicts),
                 _ => false,
             };

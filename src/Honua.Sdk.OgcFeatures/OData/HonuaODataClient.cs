@@ -184,12 +184,17 @@ public sealed partial class HonuaODataClient : IHonuaODataClient
     }
 
     /// <summary>Polls or continues a delta feed using a server-issued <c>@odata.deltaLink</c> or <c>@odata.nextLink</c>.</summary>
-    public async Task<ODataDeltaPage> GetDeltaByLinkAsync(Uri deltaLink, CancellationToken cancellationToken = default)
+    public async Task<ODataDeltaPage> GetDeltaByLinkAsync(
+        Uri deltaLink,
+        ODataQueryOptions? query = null,
+        CancellationToken cancellationToken = default)
     {
         var resolved = ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, _basePath, deltaLink);
         using var request = CreateJsonRequest(HttpMethod.Get, resolved);
         var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        return ODataResponseParser.ParseDeltaPage(body);
+        var page = ODataResponseParser.ParseDeltaPage(body);
+        ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+        return page;
     }
 
     /// <summary>Creates a new entity in the specified entity set via HTTP POST.</summary>

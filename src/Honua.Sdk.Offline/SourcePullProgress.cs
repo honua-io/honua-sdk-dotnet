@@ -13,7 +13,7 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
     private readonly HashSet<string> _receivedIds = new(StringComparer.Ordinal);
     private readonly HashSet<FeatureIdentity> _receivedFeatures = [];
     private readonly HashSet<FeatureIdentity> _protectedFeatures = [];
-    private bool _hasUnidentifiedEdit;
+    private readonly Dictionary<string, OfflineChangeJournalEntry> _unidentifiedEdits = new(StringComparer.Ordinal);
     private FeatureQueryResult? _lastPage;
     private long _distinctRows;
 
@@ -47,18 +47,31 @@ internal sealed class SourcePullProgress(OfflineSourceDescriptor source)
 
     public void Protect(IEnumerable<OfflineChangeJournalEntry> localEdits)
     {
-        foreach (var identities in localEdits.Where(edit => edit.SourceId == source.SourceId).Select(edit => FeatureIdentity.Of(edit, _lastPage?.ObjectIdFieldName)))
+        foreach (var edit in localEdits.Where(edit => edit.SourceId == source.SourceId))
         {
-            _protectedFeatures.UnionWith(identities);
-            _hasUnidentifiedEdit |= identities.Count == 0;
+            if (!TryProtect(edit))
+            {
+                _unidentifiedEdits[edit.OperationId] = edit;
+            }
         }
+    }
+
+    private bool TryProtect(OfflineChangeJournalEntry edit)
+    {
+        var identities = FeatureIdentity.Of(edit, _lastPage?.ObjectIdFieldName);
+        _protectedFeatures.UnionWith(identities);
+        return identities.Count > 0;
     }
 
     public bool IsProtected(HashSet<FeatureIdentity> identities) => _protectedFeatures.Overlaps(identities);
 
     // Without an identifier the engine cannot tell which stored feature an edit belongs to, so it removes none.
+    // An edit that was read before the first page can be identified now, because the page names the object ID field.
     public IReadOnlyList<OfflineFeatureKey> SelectDeletedOnServer(IReadOnlyList<OfflineFeatureKey> notRefreshed)
-        => _hasUnidentifiedEdit ? [] : notRefreshed.Where(IsDeletedOnServer).ToArray();
+    {
+        var unidentified = _unidentifiedEdits.Values.Where(edit => !TryProtect(edit)).ToArray();
+        return unidentified.Length > 0 ? [] : notRefreshed.Where(IsDeletedOnServer).ToArray();
+    }
 
     private bool IsDeletedOnServer(OfflineFeatureKey stored)
     {

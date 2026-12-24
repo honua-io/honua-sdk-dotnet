@@ -109,7 +109,7 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
     public async Task<PortalSelf> GetPortalSelfAsync(string? token = null, CancellationToken cancellationToken = default)
     {
         var requestUri = new Uri(Address.SharingRestAddress, "portals/self?f=json");
-        using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
+        using var httpRequest = CreateAuthenticatedGet(requestUri, token);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         return PortalHttpTransport.Json.Read(
@@ -127,7 +127,7 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         ValidateSearchRequest(effective);
 
         var requestUri = new Uri(Address.SharingRestAddress, $"search?{BuildSearchQuery(effective)}");
-        using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, effective.Token, cancellationToken).ConfigureAwait(false);
+        using var httpRequest = CreateAuthenticatedGet(requestUri, effective.Token);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         return PortalHttpTransport.Json.Read(
@@ -166,7 +166,7 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
     {
         var escapedId = EscapeItemId(itemId);
         var requestUri = new Uri(Address.SharingRestAddress, $"content/items/{escapedId}?f=json");
-        using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
+        using var httpRequest = CreateAuthenticatedGet(requestUri, token);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         return PortalHttpTransport.Json.Read(
@@ -183,45 +183,29 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
     {
         var escapedId = EscapeItemId(itemId);
         var requestUri = new Uri(Address.SharingRestAddress, $"content/items/{escapedId}/data?f=json");
-        using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
+        using var httpRequest = CreateAuthenticatedGet(requestUri, token);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         return PortalHttpTransport.Json.ReadDocument(body, "Portal sharing data response");
     }
 
-    private async Task<HttpRequestMessage> CreateAuthenticatedGetAsync(
-        Uri requestUri,
-        string? tokenOverride,
-        CancellationToken cancellationToken)
+    private HttpRequestMessage CreateAuthenticatedGet(Uri requestUri, string? tokenOverride)
     {
-        var httpRequest = new HttpRequestMessage(HttpMethod.Get, requestUri);
-        try
+        var effectiveToken = !string.IsNullOrWhiteSpace(tokenOverride) ? tokenOverride : CurrentToken;
+        var hasToken = !string.IsNullOrWhiteSpace(effectiveToken);
+        if (hasToken || HonuaAuthenticationSupport.HasCredentialSource(_options))
         {
-            var effectiveToken = !string.IsNullOrWhiteSpace(tokenOverride) ? tokenOverride : CurrentToken;
-            if (!string.IsNullOrWhiteSpace(effectiveToken))
-            {
-                EnsureSecureTransport(requestUri);
-                httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", effectiveToken);
-                httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
-            }
-            else if (HonuaAuthenticationSupport.HasCredentialSource(_options))
-            {
-                EnsureSecureTransport(requestUri);
-                await HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
-                    httpRequest,
-                    _options,
-                    "portal",
-                    cancellationToken).ConfigureAwait(false);
-                httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
-            }
+            EnsureSecureTransport(requestUri);
+        }
 
-            return httpRequest;
-        }
-        catch
+        var httpRequest = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        if (hasToken)
         {
-            httpRequest.Dispose();
-            throw;
+            httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", effectiveToken);
+            httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
         }
+
+        return httpRequest;
     }
 
     private List<KeyValuePair<string, string>> BuildTokenFormPairs(PortalGenerateTokenRequest request)

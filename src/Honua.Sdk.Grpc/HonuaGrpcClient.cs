@@ -161,7 +161,7 @@ public sealed partial class HonuaGrpcClient :
         AsyncUnaryCall<TProtoResponse>? call = null;
         try
         {
-            var metadata = await BuildMetadataAsync(spec.MethodName, cancellationToken).ConfigureAwait(false);
+            var metadata = await BuildMetadataAsync(spec.MethodName, deadline, cancellationToken).ConfigureAwait(false);
             call = spec.Invoke(metadata, deadline, cancellationToken);
             var protoResponse = await call.ResponseAsync.ConfigureAwait(false);
             return spec.Convert(protoResponse);
@@ -172,10 +172,10 @@ public sealed partial class HonuaGrpcClient :
         }
     }
 
-    private Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)
+    private Task<Metadata> BuildMetadataAsync(string methodName, DateTime? deadline, CancellationToken cancellationToken)
         => _metadataOverride is { } metadata
             ? Task.FromResult(metadata)
-            : HonuaGrpcClientSupport.BuildMetadataAsync(_options, "grpc", methodName, cancellationToken);
+            : HonuaGrpcClientSupport.BuildMetadataAsync(Call(methodName), "grpc", deadline, cancellationToken);
 
     private HonuaGrpcCall Call(string methodName) => new(methodName, _options, _channelTarget);
 

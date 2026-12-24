@@ -8,7 +8,7 @@ using Honua.Sdk.Abstractions.Http;
 namespace Honua.Sdk.Abstractions.Authentication;
 
 /// <summary>Shared authentication handler for Honua REST clients; rejects credentials over plain HTTP to non-loopback hosts.</summary>
-public class HonuaAuthHandler<TOptions> : DelegatingHandler
+public class HonuaAuthHandler<TOptions> : DelegatingHandler, IRequestSignInHandler
     where TOptions : class, IHonuaClientOptions, IHonuaAuthenticationOptions
 {
     private readonly TOptions _options;
@@ -44,7 +44,7 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
             request,
             _options,
             _serviceName,
-            cancellationToken)).ConfigureAwait(false);
+            cancellationToken), cancellationToken).ConfigureAwait(false);
 
         var canRefresh = HasRefreshableTokenProvider(_options);
         if (canRefresh && request.Content is not null)
@@ -74,7 +74,7 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
         bool refreshed;
         try
         {
-            refreshed = await request.SignInAsync(() => TryRefreshAuthorizationAsync(request, cancellationToken)).ConfigureAwait(false);
+            refreshed = await request.SignInAsync(() => TryRefreshAuthorizationAsync(request, cancellationToken), cancellationToken).ConfigureAwait(false);
         }
         catch
         {

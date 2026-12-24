@@ -48,7 +48,7 @@ internal static class GeoServicesNamedClientRegistration
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             name,
-            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureRetry));
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, new(ConfigureRetry, GeoServicesRetryPolicy.IsRetryableRequest)));
         return services;
     }
 

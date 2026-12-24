@@ -100,6 +100,22 @@ public sealed class AuthenticationTests
     }
 
     [Fact]
+    public async Task ClientCredentialsProvider_TokenThatLivesAsLongAsTheRefreshSkew_IsUsedAgain()
+    {
+        var calls = 0;
+        using var http = new HttpClient(new RecordingHandler((_, _) => Task.FromResult(JsonResponse(
+            $$"""{"access_token":"token-{{++calls}}","token_type":"Bearer","expires_in":300}"""))));
+        var provider = new HonuaOAuthClientCredentialsTokenProvider(
+            http, new() { TokenEndpoint = new Uri("http://localhost/oauth/token"), ClientId = "client-1", ClientSecret = "secret-1" });
+        var request = new HonuaAuthenticationRequest { Transport = HonuaAuthenticationTransport.Http, ServiceName = "admin" };
+
+        await provider.GetAccessTokenAsync(request);
+        var second = await provider.GetAccessTokenAsync(request);
+
+        Assert.Equal(("token-1", 1), (second!.Token, calls));
+    }
+
+    [Fact]
     public async Task ClientCredentialsProvider_CoalescedRefreshIsNotFailedByOneCallerCancelling()
     {
         var calls = 0;

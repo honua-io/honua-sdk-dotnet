@@ -35,8 +35,13 @@ builder.Services.AddHonuaWfs(options =>
 ```
 
 `Timeout` limits how long a client waits for the server to answer, including
-retries. With retry enabled, one attempt may take about 45% of `Timeout`, so that
-a second attempt still fits. Once the answer has started, `Timeout` limits
+retries, the sign-in and a resend after a refreshed sign-in. With retry enabled, one
+attempt of a request that can be repeated may take about 45% of `Timeout`, so that a
+second attempt still fits. A write that is never repeated may take the whole `Timeout`.
+When the server asks for a longer pause than the time that is left, the client reports
+that answer at once, with its `RetryAfter`. When a token
+provider is set, the wait for the answer also covers the first bytes of a
+JSON body that is short or does not state its length. Once the answer has started, `Timeout` limits
 silence instead: a response body can take as long as it needs while data keeps
 arriving, and fails when no data arrives for `Timeout`.
 

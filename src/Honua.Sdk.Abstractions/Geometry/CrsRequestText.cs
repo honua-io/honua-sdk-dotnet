@@ -56,6 +56,8 @@ internal static class CrsRequestText
     public static string? ToOgcUriOfEitherOrder(string? crs)
         => ReadOptional(crs) is not { } name ? null : KnownLongitudeFirstUri(name) ?? AuthorityUri(name, crs);
 
+    public static bool AsksForNorthFirst(string? crs) => CrsName.TryParse(ToOgcUriOfEitherOrder(crs), out var name) && name.IsNorthFirst;
+
     private static string? KnownLongitudeFirstUri(CrsName name)
         => name.OgcLongitudeFirstUri ??
            (name.Reference.VcsWkid is null && name.Reference.IsEquivalentTo(HonuaSpatialReference.Wgs84) ? CrsName.Crs84Uri : null);

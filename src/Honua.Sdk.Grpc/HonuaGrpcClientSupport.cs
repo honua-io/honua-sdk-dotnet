@@ -57,20 +57,33 @@ internal static class HonuaGrpcClientSupport
     }
 
     public static async Task<Metadata> BuildMetadataAsync(
-        HonuaGrpcClientOptions options,
+        HonuaGrpcCall call,
         string providerName,
-        string methodName,
+        DateTime? deadline,
         CancellationToken cancellationToken)
     {
+        var context = HonuaAuthenticationSupport.CreateGrpcRequest(call.Options, providerName, call.Method);
+        using var wait = new RequestWait(SignInTime(call.Options, deadline), TimeProvider.System, cancellationToken);
         try
         {
-            var context = HonuaAuthenticationSupport.CreateGrpcRequest(options, providerName, methodName);
-            return await SignInAsync(options, context, cancellationToken).ConfigureAwait(false);
+            // An application's own provider can ignore the token, so the wait for it ends without it.
+            return await SignInAsync(call.Options, context, wait.Token).WaitAsync(wait.Token).ConfigureAwait(false);
         }
-        catch (Exception failure) when (RequestLimits.IsRequestFailure(failure) && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException canceled) when (cancellationToken.IsCancellationRequested)
         {
-            throw new HonuaHttpException($"The sign-in for the gRPC call {methodName} failed: {failure.Message}", HonuaHttpFailure.FromSignIn(failure));
+            throw new OperationCanceledException("The caller canceled the request.", canceled, cancellationToken);
         }
+        catch (Exception failure) when (RequestLimits.IsRequestFailure(failure))
+        {
+            var reason = wait.IsCancellationRequested ? "It did not finish within the time limit of the client options." : failure.Message;
+            throw new HonuaHttpException($"The sign-in for the gRPC call {call.Method} failed: {reason}", HonuaHttpFailure.FromSignIn(failure));
+        }
+    }
+
+    private static TimeSpan SignInTime(HonuaGrpcClientOptions options, DateTime? deadline)
+    {
+        var untilDeadline = deadline - DateTime.UtcNow ?? options.Timeout;
+        return TimeSpan.FromTicks(Math.Clamp(untilDeadline.Ticks, 0, options.Timeout.Ticks));
     }
 
     private static async Task<Metadata> SignInAsync(

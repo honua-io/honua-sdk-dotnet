@@ -20,12 +20,14 @@ internal static class RequestSignIn
     public static void TakeBackSend(this HttpRequestMessage request) =>
         request.Options.Set(SentKey, request.WasReplyLost());
 
-    public static async Task<T> SignInAsync<T>(this HttpRequestMessage request, Func<Task<T>> getCredential)
+    // An application's own provider can ignore the token, so the wait for it ends without it.
+    public static async Task<T> SignInAsync<T>(
+        this HttpRequestMessage request, Func<Task<T>> getCredential, CancellationToken cancellationToken)
     {
         request.StartSignIn();
         try
         {
-            var credential = await getCredential().ConfigureAwait(false);
+            var credential = await getCredential().WaitAsync(cancellationToken).ConfigureAwait(false);
             request.Options.Set(SentKey, true);
             request.Options.Set(SigningInKey, false);
             return credential;
@@ -36,11 +38,14 @@ internal static class RequestSignIn
         }
     }
 
-    public static Task SignInAsync(this HttpRequestMessage request, Func<Task> addCredential) => request.SignInAsync(async () =>
-    {
-        await addCredential().ConfigureAwait(false);
-        return true;
-    });
+    public static Task SignInAsync(
+        this HttpRequestMessage request, Func<Task> addCredential, CancellationToken cancellationToken) => request.SignInAsync(
+        async () =>
+        {
+            await addCredential().ConfigureAwait(false);
+            return true;
+        },
+        cancellationToken);
 
     public static bool IsSigningIn(this HttpRequestMessage request) =>
         request.Options.TryGetValue(SigningInKey, out var signingIn) && signingIn;

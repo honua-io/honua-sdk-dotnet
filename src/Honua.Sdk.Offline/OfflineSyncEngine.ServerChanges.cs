@@ -14,6 +14,10 @@ public sealed partial class OfflineSyncEngine
         => edit.OperationKind != OfflineEditOperationKind.Add
             && _options.ConflictStrategy != OfflineConflictStrategy.ClientWins;
 
+    private const string AttributeNameNeedsQuery =
+        "An update that names its feature only by the attribute OBJECTID or FID needs a query client for its source and a layer that can be queried, " +
+        "because the engine reads there which attribute is the object ID field. Set Id or ObjectId to send the update without them.";
+
     private static bool IsNamedByAttribute(OfflineChangeJournalEntry edit) => FeatureIdentity.FindObjectIdAttributes(edit).Length > 0;
 
     // Only the server knows which attribute names the feature. Returns why the name of that field could not be read.
@@ -24,7 +28,7 @@ public sealed partial class OfflineSyncEngine
             return null;
         }
 
-        return await ReadServerAsync(
+        var unreadable = await ReadServerAsync(
             edit,
             async () =>
             {
@@ -38,6 +42,9 @@ public sealed partial class OfflineSyncEngine
                 return null;
             },
             cancellationToken).ConfigureAwait(false);
+        return unreadable is { Outcome: UploadEvaluationOutcome.FatalFailure }
+            ? unreadable with { Reason = $"{AttributeNameNeedsQuery} {unreadable.Reason}" }
+            : unreadable;
     }
 
     // Returns why the edit must not be sent now, or null when it can be sent.
@@ -110,8 +117,10 @@ public sealed partial class OfflineSyncEngine
             FeatureIds = knownVersions.Select(version => version.Id!).Distinct().ToArray(),
             IncludeGeometry = true,
         };
+        var isOnServer = false;
         await foreach (var page in _queryClients.GetFor(edit.Source).QueryPagesAsync(request, cancellationToken).ConfigureAwait(false))
         {
+            isOnServer |= page.Features.Count > 0;
             foreach (var current in page.Features.Where(feature => !string.IsNullOrWhiteSpace(feature.Id)))
             {
                 var versions = versionsById[FeatureIdentity.Of(edit, current.Id, objectId: null).Single()].ToArray();
@@ -124,7 +133,18 @@ public sealed partial class OfflineSyncEngine
             }
         }
 
-        return null;
+        return isOnServer || edit.OperationKind == OfflineEditOperationKind.Delete
+            ? null
+            : UploadEvaluation.Conflict("The feature was deleted on the server since this edit was made.", null) with { FeatureIsGone = true };
+    }
+
+    // The server never had the feature of a failed add, so an edit of it must wait for that add and not end as a conflict.
+    private async Task<bool> FollowsFailedAddAsync(OfflineChangeJournalEntry edit, CancellationToken cancellationToken)
+    {
+        var identities = FeatureIdentity.Of(edit);
+        var failed = await _changeJournal.GetFailedAsync(edit.PackageId, cancellationToken).ConfigureAwait(false);
+        return failed.Any(failure =>
+            failure.Edit.OperationKind == OfflineEditOperationKind.Add && FeatureIdentity.Of(failure.Edit).Overlaps(identities));
     }
 
     // A delete discards every value, so any value that no known version has is a conflict.

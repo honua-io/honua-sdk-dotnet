@@ -6,7 +6,7 @@ using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.GeoServices.Portal;
 
-internal sealed class HonuaPortalAuthHandler : DelegatingHandler
+internal sealed class HonuaPortalAuthHandler : DelegatingHandler, IRequestSignInHandler
 {
     internal static readonly HttpRequestOptionsKey<bool> SkipDefaultAuthOption = new("Honua.Portal.SkipDefaultAuth");
 
@@ -55,7 +55,7 @@ internal sealed class HonuaPortalAuthHandler : DelegatingHandler
                 request,
                 _options,
                 "portal",
-                cancellationToken)).ConfigureAwait(false);
+                cancellationToken), cancellationToken).ConfigureAwait(false);
         }
 
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);

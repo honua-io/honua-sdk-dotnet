@@ -10,6 +10,8 @@ namespace Honua.Sdk.Internal.Http;
 
 internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options, RequestClock? clock = null) : DelegatingHandler
 {
+    private static readonly HttpRequestOptionsKey<RequestLimits> LimitsKey = new("Honua.Sdk.Limits");
+
     protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var limits = LimitsOf(request);
@@ -46,8 +48,16 @@ internal sealed class HonuaRequestGuardHandler(IHonuaClientOptions options, Requ
             cancellationToken);
     }
 
+    // The time that is left before the outermost guard ends the wait for the answer.
+    public static TimeSpan TimeLeft(HttpRequestMessage? request)
+        => request is not null && request.Options.TryGetValue(LimitsKey, out var limits) ? limits.TimeLeft : TimeSpan.MaxValue;
+
     private RequestLimits LimitsOf(HttpRequestMessage request)
-        => new(request, RequestTimeouts.Of(options) with { Clock = clock?.Time });
+    {
+        var limits = new RequestLimits(request, RequestTimeouts.Of(options) with { Clock = clock?.Time });
+        request.Options.TryAdd(LimitsKey.Key, limits);
+        return limits;
+    }
 
     private static bool IsRejection(Exception exception) => exception is TimeoutRejectedException or BrokenCircuitException;
 
