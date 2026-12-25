@@ -215,7 +215,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
 
         var reference = extentElement.TryGetProperty("spatialReference", out var ownReference)
             ? GeoServicesSpatialReference.Read(ownReference) ?? rootReference
-            : rootReference;
+            : rootReference ?? (root.TryGetProperty("spatialReference", out _) ? null : HonuaSpatialReference.FromWkid(4326));
         return ExtentCorners.ToEnvelope(new Coordinate(minX, minY), new Coordinate(maxX, maxY), reference);
     }
 

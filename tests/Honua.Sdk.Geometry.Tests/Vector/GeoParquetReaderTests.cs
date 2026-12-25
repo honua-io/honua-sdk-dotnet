@@ -171,6 +171,27 @@ public sealed class GeoParquetReaderTests
         Assert.Equal(expected, set.Features[0].Geometry!.SRID);
     }
 
+    [Theory]
+    [InlineData("""{"name":"Local Grid"}""", false)]
+    [InlineData("null", false)]
+    [InlineData("""{"id":{"authority":"EPSG","code":4326}}""", true)]
+    public async Task GeoParquet_SwappedBoundsWithin180_WrapOnlyWhenCrsIsGeographic(string crs, bool wraps)
+    {
+        using var stream = new MemoryStream(BuildSyntheticGeoParquet(codec: 0, crs: crs, bbox: "[100.0,0.0,-100.0,10.0]"));
+
+        var metadata = await GeoParquetVectorPayloadReader.ReadMetadataAsync(stream);
+        var bounds = metadata.Geo!.Columns["geometry"].BoundingBox;
+
+        if (wraps)
+        {
+            Assert.Equal(new Envelope(100.0, 260.0, 0.0, 10.0), bounds);
+        }
+        else
+        {
+            Assert.Null(bounds);
+        }
+    }
+
     [Fact]
     public async Task GeoParquet_DateDeclaredByConvertedTypeOnly_IsReadAsAnIsoDate()
     {
@@ -481,7 +502,11 @@ public sealed class GeoParquetReaderTests
     }
 
     private static byte[] BuildSyntheticGeoParquet(
-        int codec, string city = "Honolulu", int geometrySrid = 0, string crs = """{"id":{"authority":"EPSG","code":4326}}""")
+        int codec,
+        string city = "Honolulu",
+        int geometrySrid = 0,
+        string crs = """{"id":{"authority":"EPSG","code":4326}}""",
+        string bbox = "[-158.0,21.0,-157.0,22.0]")
     {
         var wkb = new WKBWriter(ByteOrder.LittleEndian, handleSRID: geometrySrid > 0)
             .Write(new Point(-157.8583, 21.3069) { SRID = geometrySrid });
@@ -507,7 +532,7 @@ public sealed class GeoParquetReaderTests
             codec,
             $$$"""
             {"version":"1.1.0","primary_column":"geometry","columns":{"geometry":{
-             "encoding":"WKB","geometry_types":["Point"],"bbox":[-158.0,21.0,-157.0,22.0],
+             "encoding":"WKB","geometry_types":["Point"],"bbox":{{{bbox}}},
              "crs":{{{crs}}}
             }}
             }
