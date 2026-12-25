@@ -131,7 +131,7 @@ public sealed class ReplicaSyncProtocolIntegrationTests(ProtocolIntegrationFixtu
 
     private sealed record Changes(long Added, long Updated, long Deleted);
 
-    /// <summary>Lets the server finish the first request, then loses its reply.</summary>
+    // Lets the server finish the first request, then loses its reply.
     private sealed class LostFirstReplyHandler() : DelegatingHandler(new SocketsHttpHandler())
     {
         private int _requests;
