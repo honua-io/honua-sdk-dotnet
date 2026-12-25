@@ -149,7 +149,7 @@ public sealed record OpsHealthHistoryVitalsPoint
     [JsonPropertyName("cacheHitRatio")]
     public double CacheHitRatio { get; init; }
 
-    /// <summary>Database error rate observed during this bucket.</summary>
+    /// <summary>Database error rate observed during this bucket, or null when not measured.</summary>
     [JsonPropertyName("errorRate")]
-    public double ErrorRate { get; init; }
+    public double? ErrorRate { get; init; }
 }
