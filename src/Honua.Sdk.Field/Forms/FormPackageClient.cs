@@ -80,6 +80,8 @@ public sealed class FormPackageClient
             "SIGNATURE" => FormFieldType.Signature,
             "BARCODE" => FormFieldType.Barcode,
             "GEOPOINT" or "LOCATION" => FormFieldType.Location,
+            "GEOTRACE" => FormFieldType.GeoTrace,
+            "GEOSHAPE" => FormFieldType.GeoShape,
             "CALCULATE" => FormFieldType.Calculated,
             "FILE" => FormFieldType.File,
             _ => FormFieldType.Text,

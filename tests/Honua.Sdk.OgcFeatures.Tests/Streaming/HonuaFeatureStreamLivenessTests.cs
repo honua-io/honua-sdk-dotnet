@@ -65,7 +65,7 @@ public sealed class HonuaFeatureStreamLivenessTests
             socket, new HonuaFeatureStreamClientOptions { HeartbeatTimeout = HeartbeatTimeout, Clock = _clock }, CancellationToken.None);
         var buffer = session.RegisterSubscription(SubscriptionId, Buffer(FeatureStreamBackpressureMode.Wait));
         EnqueueChanges(socket, 1, 4);
-        await UntilAsync(() => session.LastSequenceNumber == 3);
+        await UntilAsync(() => session.Progress.UnreadCount == 3);
         session.StartHeartbeats(interval: null);
 
         for (var step = 0; step < 3; step++)

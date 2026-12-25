@@ -154,7 +154,8 @@ internal static class ODataUriBuilder
             throw new ArgumentException($"Key predicate '{keyPredicate}' contains forbidden path characters.", nameof(keyPredicate));
         }
 
-        return trimmed;
+        // The other characters are escaped with the address, which takes a percent sign for the start of an escape.
+        return trimmed.Replace("%", "%25", StringComparison.Ordinal);
     }
 
     private static Uri AppendQuery(string path, ODataQueryOptions? query)

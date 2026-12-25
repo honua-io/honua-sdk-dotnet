@@ -475,4 +475,19 @@ public sealed class WfsTransactionTests
         Assert.False(failedDelete.Succeeded);
         Assert.Equal("topp.parcels.99", failedDelete.Id);
     }
+
+    [Fact]
+    public async Task ApplyEditsAsync_DeleteByStringId_ReturnsTheObjectId()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(
+            "<TransactionResponse><TransactionSummary><totalDeleted>2</totalDeleted></TransactionSummary></TransactionResponse>")));
+
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            DeleteIds = ["parcels.7", "parcels.north-8"],
+        });
+
+        Assert.Equal([("parcels.7", 7L), ("parcels.north-8", null)], response.DeleteResults.Select(result => (result.Id, result.ObjectId)));
+    }
 }

@@ -34,6 +34,7 @@ public static class RequestConverters
             Deletes = ResolveFeatureServerDeletes(request.Deletes, request.DeletesCsv),
             RollbackOnFailure = request.RollbackOnFailure,
             ForceWrite = request.ForceWrite,
+            GdbVersion = request.GdbVersion,
         };
     }
 
@@ -51,6 +52,7 @@ public static class RequestConverters
             ["deletes"] = edit.Deletes is { Count: > 0 } ? JoinInvariant(edit.Deletes) : null,
             ["rollbackOnFailure"] = edit.RollbackOnFailure ? "true" : "false",
             ["forceWrite"] = edit.ForceWrite ? "true" : null,
+            ["gdbVersion"] = edit.GdbVersion,
         };
 
         return body
@@ -135,6 +137,7 @@ public static class RequestConverters
             ReturnCountOnly = request.ReturnCountOnly ? true : null,
             ReturnIdsOnly = request.ReturnIdsOnly ? true : null,
             ReturnExtentOnly = request.ReturnExtentOnly ? true : null,
+            GdbVersion = request.GdbVersion,
             Format = ToFeatureServerFormat(request.ResponseFormat),
         };
     }

@@ -121,6 +121,7 @@ public sealed partial class HonuaGrpcClient
 
     private static void EnsureSupportedSharedQueryFacets(FeatureQueryRequest request)
     {
+        request.ThrowIfVersion("gRPC feature queries");
         if (request.TimeFilter is not null)
         {
             throw new NotSupportedException(

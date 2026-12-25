@@ -7,18 +7,24 @@ using Honua.Sdk.Abstractions;
 namespace Honua.Sdk.Admin.Geocoding;
 
 // Record n of the request carries OBJECTID n, counted from one, and the server names that id in ResultID.
-// A server that numbers its results in another way would put coordinates on the wrong address, so
-// any result that cannot belong to its record makes the whole reply invalid.
+// Some servers count from zero, which is certain only when their results are 0 to n - 1 without a gap.
+// Any other numbering would put coordinates on the wrong address, so it makes the whole reply invalid.
 internal sealed class BatchGeocodeReply(IReadOnlyList<string> addresses, string body)
 {
+    private const string ResultId = "ResultID";
+
     private static readonly string[] InputAddressAttributes = ["SingleLine", "IN_SingleLine"];
 
     public IReadOnlyList<BatchGeocodeResult> Read(IReadOnlyList<GeoServicesBatchLocation> locations)
     {
         var results = new BatchGeocodeResult?[addresses.Count];
+        var attributes = locations.Select(location => HonuaGeocodingClient.FlattenAttributes(location.Attributes)).ToArray();
+        var ids = attributes.Select(RecordId).ToArray();
+        var namesEveryId = attributes.All(result => result.ContainsKey(ResultId));
+        var firstId = namesEveryId && ids.Length == addresses.Count && ids.Order().SequenceEqual(Enumerable.Range(0, ids.Length)) ? 0 : 1;
         for (var position = 0; position < locations.Count; position++)
         {
-            var result = ResultOf(locations[position], position);
+            var result = ResultOf(locations[position], attributes[position], ids[position] - firstId + 1);
             ref var slot = ref results[result.InputId - 1];
             slot = slot is null ? result : throw Invalid($"it answers record {result.InputId} twice");
         }
@@ -26,10 +32,8 @@ internal sealed class BatchGeocodeReply(IReadOnlyList<string> addresses, string 
         return [.. results.Select((result, index) => result ?? Unanswered(index))];
     }
 
-    private BatchGeocodeResult ResultOf(GeoServicesBatchLocation location, int position)
+    private BatchGeocodeResult ResultOf(GeoServicesBatchLocation location, Dictionary<string, string?> attributes, int id)
     {
-        var attributes = HonuaGeocodingClient.FlattenAttributes(location.Attributes);
-        var id = RecordId(attributes, position);
         if (id < 1 || id > addresses.Count)
         {
             throw Invalid($"it answers record {id}, and records 1 to {addresses.Count} were sent");
@@ -52,7 +56,7 @@ internal sealed class BatchGeocodeReply(IReadOnlyList<string> addresses, string 
 
     private int RecordId(Dictionary<string, string?> attributes, int position)
     {
-        if (!attributes.TryGetValue("ResultID", out var text))
+        if (!attributes.TryGetValue(ResultId, out var text))
         {
             return position + 1;
         }

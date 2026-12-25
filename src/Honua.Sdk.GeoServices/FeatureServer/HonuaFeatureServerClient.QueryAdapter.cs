@@ -64,6 +64,7 @@ public sealed partial class HonuaFeatureServerClient
             SpatialFilter = BuildSpatialFilter(request.SpatialFilter, request.Bbox),
             OutSR = CrsRequestText.ToWkid(request.OutputCrs),
             InSR = CrsRequestText.ToWkid(request.SpatialFilter?.Crs ?? request.Bbox?.Crs),
+            GdbVersion = request.VersionName,
         };
 
         // GeoServices ignores the requested window in returnIdsOnly mode.

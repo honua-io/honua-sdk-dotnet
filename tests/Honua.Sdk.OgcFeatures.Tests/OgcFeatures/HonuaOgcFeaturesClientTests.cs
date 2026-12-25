@@ -196,9 +196,9 @@ public class HonuaOgcFeaturesClientTests
             Locator = new SourceLocator { CollectionId = "buildings" },
         });
 
-        Assert.Equal(editable, descriptor.Capabilities.Contains(FeatureCapabilities.ApplyEdits));
+        Assert.Equal(editable, descriptor.Capabilities!.Contains(FeatureCapabilities.ApplyEdits));
         Assert.Equal(editable, descriptor.Schema!.EditCapabilities!.SupportsAdds);
-        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities!);
     }
 
     [Fact]
@@ -247,10 +247,10 @@ public class HonuaOgcFeaturesClientTests
         Assert.Equal("id", descriptor.Schema.PrimaryKey);
         Assert.Equal("http://www.opengis.net/def/crs/OGC/1.3/CRS84", descriptor.Schema.SpatialReference);
         Assert.Equal(-180, descriptor.Schema.Extent?.MinX);
-        Assert.Contains(FeatureCapabilities.QueryObjectIds, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.QueryAggregate, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryObjectIds, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.QueryAggregate, descriptor.Capabilities!);
         var name = Assert.Single(descriptor.Schema.Fields, field => field.Name == "name");
         Assert.Equal("Name", name.Alias);
         Assert.Equal("string", name.Type);

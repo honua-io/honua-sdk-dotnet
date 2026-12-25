@@ -3,6 +3,7 @@
 
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Wfs;
+using Honua.Sdk.OgcFeatures.WfsTests.Fixtures;
 
 namespace Honua.Sdk.OgcFeatures.WfsTests;
 
@@ -32,5 +33,23 @@ public sealed class EmptyIdSelectionTests
         }
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.QueryAsync(request, new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
+    public async Task IdWithAComma_IsRefusedBecauseItWouldSelectTwoFeatures()
+    {
+        var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("A request was sent."));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.QueryAsync(
+            new FeatureQueryRequest { Source = new FeatureSource { TypeName = "honua:parcels" }, FeatureIds = ["parcels.7,8"] }));
+    }
+
+    [Fact]
+    public async Task QueryThatNamesAVersion_IsRefused()
+    {
+        var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("A request was sent."));
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.QueryAsync(
+            new FeatureQueryRequest { Source = new FeatureSource { TypeName = "honua:parcels" }, VersionName = "sprint" }));
     }
 }

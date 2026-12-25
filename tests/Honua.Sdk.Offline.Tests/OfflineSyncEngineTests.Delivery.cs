@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Net;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
 using Honua.Sdk.OgcFeatures;
@@ -171,7 +172,6 @@ public sealed partial class OfflineSyncEngineTests
     [Theory]
     [InlineData(1009, OfflineEditOperationKind.Update)]
     [InlineData(1009, OfflineEditOperationKind.Add)]
-    [InlineData(1000, OfflineEditOperationKind.Add)]
     [InlineData(500, OfflineEditOperationKind.Add)]
     public async Task PushAsync_ServerDoesNotSayThatItLeftTheEditOut_KeepsItsKey(int code, OfflineEditOperationKind kind)
     {
@@ -184,6 +184,57 @@ public sealed partial class OfflineSyncEngineTests
 
         Assert.Equal(2, server.Keys.Count);
         Assert.Single(server.Keys.Distinct());
+    }
+
+    [Fact]
+    public async Task RetryFailed_ServerRepeatsAnUnclearRefusalOfAnAdd_SendsItWithANewKey()
+    {
+        var journal = new ClaimingChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var server = new RepeatingFeatureServer { NextAnswer = new FeatureEditError { Code = 1000, Message = "refused" } };
+        await PushAsync(server, journal);
+        Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-1"));
+        server.NextAnswer = null;
+
+        await SendAgainAsync(journal);
+        await PushAsync(server, journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Uploaded, journal.StatusOf("op-1"));
+        Assert.Equal([server.Keys[0], server.Keys[0], server.Keys[2]], server.Keys);
+        Assert.NotEqual(server.Keys[0], server.Keys[2]);
+    }
+
+    [Fact]
+    public async Task PushAsync_ServerCannotBeReachedForDays_KeepsTheKeyedAddOutOfReview()
+    {
+        var journal = new ClaimingChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var clock = new SettableClock();
+        var server = new UnreachableServer();
+        var engine = CreateEngine(
+            new FakeQueryClient(), server, new FakeOfflineStore(), journal, options: new OfflineSyncEngineOptions { Clock = clock });
+
+        for (var day = 0; day < 3; day++)
+        {
+            await engine.PushAsync(PackageId);
+            journal.ReleaseHeldEdits();
+            clock.Now += TimeSpan.FromDays(1);
+        }
+
+        await engine.PushAsync(PackageId);
+
+        Assert.Equal((ClaimingChangeJournal.Status.Held, 4), (journal.StatusOf("op-1"), server.Attempts));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PushAsync_ServerAbortsBecauseAnEarlierSendMayStillRun_UsesUpNoAttempt(bool mayHaveCommitted)
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+
+        await PushAsync(new FailingKeyedClient(new AbortedException(mayHaveCommitted)), journal);
+
+        Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
+        Assert.Equal(0, Assert.Single(await journal.GetUnsentAsync(PackageId)).AttemptCount);
     }
 
     [Fact]
@@ -258,6 +309,37 @@ public sealed partial class OfflineSyncEngineTests
         foreach (var failed in await journal.GetFailedAsync(PackageId))
         {
             await journal.RetryFailedAsync(failed.Edit.OperationId);
+        }
+    }
+
+#pragma warning disable CA1032 // Only the failure kind and the write outcome matter to these tests.
+    private sealed class AbortedException(bool mayHaveCommitted) : HonuaException("A previous attempt with this idempotency key may have committed.")
+#pragma warning restore CA1032
+    {
+        public override HonuaFailureReceipt FailureReceipt { get; } = new()
+        {
+            Kind = HonuaFailureKind.Conflict,
+            ProtocolCode = "10",
+            WriteMayHaveCommitted = mayHaveCommitted,
+        };
+    }
+
+    private sealed class UnreachableServer : IHonuaIdempotentFeatureEditClient
+    {
+        public int Attempts { get; private set; }
+
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
+
+        public FeatureEditCapabilities EditCapabilities { get; } = new() { SupportsAdds = true };
+
+        public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("The engine must send every edit with a key.");
+
+        public Task<FeatureEditResponse> ApplyIdempotentEditsAsync(
+            FeatureEditRequest request, string idempotencyKey, CancellationToken cancellationToken = default)
+        {
+            Attempts++;
+            throw new HttpRequestException(HttpRequestError.ConnectionError, "The server is out of reach.");
         }
     }
 

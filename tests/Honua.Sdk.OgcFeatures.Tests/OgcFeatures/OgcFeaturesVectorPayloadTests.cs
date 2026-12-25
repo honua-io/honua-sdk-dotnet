@@ -213,4 +213,19 @@ public sealed class OgcFeaturesVectorPayloadTests
 
         Assert.Equal(expected, result.HasMoreResults);
     }
+
+    [Theory]
+    [InlineData("<gml:FeatureCollection")]
+    [InlineData("""<gml:FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:h="urn:h"><gml:featureMember><h:p><h:g><gml:Point><gml:pos>one two</gml:pos></gml:Point></h:g></h:p></gml:featureMember></gml:FeatureCollection>""")]
+    public async Task GetItemsVectorAsync_MalformedGml_RaisesTheSharedFailure(string gml)
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(gml, System.Text.Encoding.UTF8, "application/gml+xml"),
+        }));
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsVectorAsync("parks", format: VectorPayloadFormat.Gml));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
+    }
 }

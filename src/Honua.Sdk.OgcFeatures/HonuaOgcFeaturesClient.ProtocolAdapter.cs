@@ -121,6 +121,7 @@ public sealed partial class HonuaOgcFeaturesClient
 
     private static void EnsureSupportedSharedQueryModes(FeatureQueryRequest request)
     {
+        request.ThrowIfVersion("OGC API Features queries");
         if (request.ReturnDistinct is true ||
             request.ReturnCountOnly is true ||
             request.ReturnIdsOnly is true ||

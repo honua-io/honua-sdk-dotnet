@@ -24,6 +24,9 @@ public sealed record FeatureQueryCapabilities
     /// <summary>Whether the provider can apply a provider-native <c>Having</c> clause to grouped statistics.</summary>
     public bool SupportsHaving { get; init; }
 
+    /// <summary>Whether the provider can read a named version (<c>VersionName</c>).</summary>
+    public bool SupportsVersions { get; init; }
+
     /// <summary>Native protocol surface used by the provider, when useful for diagnostics.</summary>
     public string? NativeSurface { get; init; }
 

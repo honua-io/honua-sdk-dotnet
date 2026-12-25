@@ -15,12 +15,17 @@ internal static class EditDelivery
     // The client stops sending for a while after too many failures.
     private const string RequestsArePaused = "circuit_open";
 
+    public const int HttpForbidden = 403;
     public const int HttpLocked = 423;
 
     // Without an answer about the edit, the failure says nothing about it, however often it happens.
     public static bool IsAnswered(Exception exception)
         => exception is HonuaException answer
-            && (answer.HttpStatus is HttpLocked || answer.FailureKind == HonuaFailureKind.Conflict || ReportsTheEdit(answer));
+            && !ReportsAnEarlierRequest(answer)
+            && (answer.HttpStatus is HttpLocked || ReportsTheEdit(answer));
+
+    // A conflict about the whole request means that an earlier request with its key still runs or has an unknown outcome.
+    private static bool ReportsAnEarlierRequest(HonuaException answer) => answer.FailureKind == HonuaFailureKind.Conflict;
 
     private static bool ReportsTheEdit(HonuaException answer)
         => answer is { HttpStatus: >= 200 and < 300, FailureReceipt.ProtocolCode: not null }
@@ -32,7 +37,7 @@ internal static class EditDelivery
         {
             null => true,
             { NotSent: true } or { Unanswered: true } => false,
-            { Code: { } code } => !IsOutage(code),
+            { Code: { } code } => code == HttpForbidden || !IsOutage(code),
             _ => true,
         };
 

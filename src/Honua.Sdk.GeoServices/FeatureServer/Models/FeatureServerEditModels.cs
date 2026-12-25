@@ -35,6 +35,18 @@ public sealed record FeatureServerEditRequest
     public string? GdbVersion { get; init; }
 }
 
+/// <summary>Options of the helpers that add, update or delete features.</summary>
+public sealed record FeatureServerEditOptions
+{
+    /// <summary>Whether the server should roll back all edits if any individual edit fails.</summary>
+    public bool RollbackOnFailure { get; init; } = true;
+
+    /// <summary>The name or GUID of the branch version to edit; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
+
+    internal FeatureServerEditRequest ToRequest() => new() { RollbackOnFailure = RollbackOnFailure, GdbVersion = GdbVersion };
+}
+
 /// <summary>
 /// Response from FeatureServer add, update, and delete edit operations.
 /// </summary>

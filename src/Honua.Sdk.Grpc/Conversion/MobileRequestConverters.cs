@@ -28,6 +28,7 @@ public static class MobileRequestConverters
     public static GrpcModels.QueryFeaturesRequest ToGrpcQueryRequest(QueryFeaturesRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        RefuseVersion(request.GdbVersion);
         return new GrpcModels.QueryFeaturesRequest
         {
             ServiceId = request.ServiceId,
@@ -50,6 +51,7 @@ public static class MobileRequestConverters
     public static GrpcModels.ApplyEditsRequest ToGrpcApplyEditsRequest(ApplyEditsRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        RefuseVersion(request.GdbVersion);
         return new GrpcModels.ApplyEditsRequest
         {
             ServiceId = request.ServiceId,
@@ -60,6 +62,14 @@ public static class MobileRequestConverters
             RollbackOnFailure = request.RollbackOnFailure,
             ForceWrite = request.ForceWrite,
         };
+    }
+
+    private static void RefuseVersion(string? version)
+    {
+        if (!string.IsNullOrWhiteSpace(version))
+        {
+            throw new NotSupportedException("The gRPC feature service has no branch versions. Send the request with the FeatureServer client.");
+        }
     }
 
     /// <summary>Serializes a gRPC feature query response to a legacy <see cref="JsonDocument"/> payload.</summary>

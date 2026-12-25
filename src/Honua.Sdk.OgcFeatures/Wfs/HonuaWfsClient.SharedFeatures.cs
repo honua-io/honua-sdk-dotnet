@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
@@ -258,7 +259,7 @@ public sealed partial class HonuaWfsClient
                     MaxY = request.Bbox.MaxY,
                     Crs = request.Bbox.Crs
                 },
-            ResourceId = ResourceIds(request) is { Length: > 0 } ids ? string.Join(",", ids) : null,
+            ResourceId = ResourceIds(request) is { Length: > 0 } ids ? OgcIdList.Format(ids) : null,
             PropertyName = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
             SrsName = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs),
         };
@@ -274,6 +275,7 @@ public sealed partial class HonuaWfsClient
 
     private static void EnsureSupportedSharedQueryModes(FeatureQueryRequest request)
     {
+        request.ThrowIfVersion("WFS feature queries");
         if (request.ReturnDistinct is true ||
             request.ReturnCountOnly is true ||
             request.ReturnIdsOnly is true ||

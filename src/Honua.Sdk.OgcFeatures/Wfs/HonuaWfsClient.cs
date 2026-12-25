@@ -151,9 +151,7 @@ public sealed partial class HonuaWfsClient :
                 stream = new ResponseOwningStream(stream, response);
             }
 
-            var result = stream is MemoryStream buffered && handler is VectorPayloadFeatureSetHandler or GeoJsonFeatureCollectionHandler
-                ? await ReadPageAsync(handler, buffered, cancellationToken).ConfigureAwait(false)
-                : await handler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
+            var result = await ReadPageAsync(handler, stream, cancellationToken).ConfigureAwait(false);
 
             if (!handler.OwnsResponseStream)
             {

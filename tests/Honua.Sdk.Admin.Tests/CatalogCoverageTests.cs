@@ -22,6 +22,18 @@ public sealed class CatalogCoverageTests
     }
 
     [Fact]
+    public async Task ServiceWhoseLayerListNamesNoGeometry_IsFilteredByItsLayers()
+    {
+        var client = Client(uri => uri.AbsolutePath == "/rest/services/parks/FeatureServer"
+            ? TestHelpers.CreateRawJsonResponse(new { layers = new[] { new { id = 0, name = "Trees" }, new { id = 1, name = "Lawns" } } })
+            : Reply(uri));
+
+        var services = await client.ListServicesAsync(new CatalogQueryOptions { GeometryTypes = ["Polygon"] });
+
+        Assert.Equal("parks", Assert.Single(services).Name);
+    }
+
+    [Fact]
     public async Task LayerList_HoldsTablesAndLayersOfServicesWithoutAFeatureServer()
     {
         var client = Client();
@@ -95,6 +107,34 @@ public sealed class CatalogCoverageTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
         Assert.Contains("'maps'", failure.Message, StringComparison.Ordinal);
         Assert.Empty(await client.ListLayersAsync(new CatalogQueryOptions { ServiceTypes = ["FeatureServer"] }));
+    }
+
+    [Fact]
+    public async Task PublishedLayerWithoutServiceLayerIndex_ThrowsInsteadOfUsingStorageLayerId()
+    {
+        var client = Client(uri => uri.AbsolutePath switch
+        {
+            "/api/v1/admin/services/" => TestHelpers.CreateJsonResponse(Page(
+                new { serviceName = "maps", layerCount = 1, enabledProtocols = new[] { "MapServer" }, connectionId = ConnectionId })),
+            $"/api/v1/admin/connections/{ConnectionId}/layers/" => TestHelpers.CreateJsonResponse(Page(
+                new { layerId = 41, layerName = "Roads", geometryType = "MultiLineString", enabled = true, serviceName = "maps" })),
+            _ => Reply(uri),
+        });
+
+        var failure = await Assert.ThrowsAsync<HonuaAdminOperationException>(() => client.ListLayersAsync());
+
+        Assert.Contains("41", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("service layer index", failure.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PublishedLayerWithDifferentStorageIdAndServiceLayerIndex_UsesServiceLayerIndex()
+    {
+        var layers = await Client().ListLayersAsync(new CatalogQueryOptions { ServiceTypes = ["MapServer"] });
+
+        var layer = Assert.Single(layers);
+        Assert.Equal("maps/0", layer.Id);
+        Assert.Equal(0, layer.LayerId);
     }
 
     private static object Connection(string id, bool isActive = true) => new { connectionId = id, name = id, isActive };

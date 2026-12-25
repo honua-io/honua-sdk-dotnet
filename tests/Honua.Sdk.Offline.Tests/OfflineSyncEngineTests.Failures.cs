@@ -138,12 +138,40 @@ public sealed partial class OfflineSyncEngineTests
 
         Assert.Equal(3, client.Attempts);
         Assert.Equal(ClaimingChangeJournal.Status.Failed, journal.StatusOf("op-a"));
+        Assert.Contains("feature locked", Assert.Single(await journal.GetFailedAsync(PackageId)).Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PushAsync_ServerForbidsTheFeature_FailsAtTheAttemptLimit()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var server = new RecordingFeatureServer();
+        server.Reject("op-a", new FeatureEditError { Code = 403, Message = "Not your feature" });
+        var engine = CreateEngine(
+            new FakeQueryClient(), server, new FakeOfflineStore(), journal, options: new OfflineSyncEngineOptions { MaxAttempts = 2 });
+
+        await engine.PushAsync(PackageId);
+        Assert.Equal(ClaimingChangeJournal.Status.Held, journal.StatusOf("op-a"));
+        journal.ReleaseHeldEdits();
+        await engine.PushAsync(PackageId);
+
+        Assert.Contains("Not your feature", Assert.Single(await journal.GetFailedAsync(PackageId)).Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PushAsync_ClientThrowsARefusal_GivesTheMessagesWithoutAStackTrace()
+    {
+        var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
+        var server = new ThrowingClient(() => HttpFailure(HttpStatusCode.BadRequest));
+
+        await PushAsync(server, journal);
+
+        Assert.Equal("request failed", Assert.Single(await journal.GetFailedAsync(PackageId)).Reason);
     }
 
     public static TheoryData<FeatureEditError> ItemErrorsOfAnOutage() =>
     [
         new FeatureEditError { Code = 401 },
-        new FeatureEditError { Code = 403 },
         new FeatureEditError { Code = 429 },
         new FeatureEditError { Code = 498 },
         new FeatureEditError { Code = 500 },
@@ -281,6 +309,16 @@ public sealed partial class OfflineSyncEngineTests
             Attempts++;
             return Task.FromResult(answer());
         }
+    }
+
+    private sealed class ThrowingClient(Func<Exception> createFailure) : IHonuaFeatureEditClient
+    {
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
+
+        public FeatureEditCapabilities EditCapabilities { get; } = new() { SupportsUpdates = true };
+
+        public Task<FeatureEditResponse> ApplyEditsAsync(FeatureEditRequest request, CancellationToken cancellationToken = default)
+            => throw createFailure();
     }
 
     private sealed class OneFailingCollectionClient(string collectionId, Exception error, Action? beforeFailure = null)

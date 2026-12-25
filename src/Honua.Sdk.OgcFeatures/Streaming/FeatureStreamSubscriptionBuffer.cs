@@ -11,22 +11,33 @@ namespace Honua.Sdk.OgcFeatures.Streaming;
 // Holds the events of one subscription until its reader takes them, and accounts for every event it cannot hold.
 internal sealed class FeatureStreamSubscriptionBuffer
 {
-    private readonly string _subscriptionId;
+    private readonly FeatureStreamReadProgress _progress;
     private readonly FeatureStreamBackpressureMode _mode;
     private readonly int _capacity;
     private readonly Channel<FeatureStreamEvent> _channel;
     private readonly Lock _gate = new();
     private long _dropped;
     private int _bufferedHeartbeats;
-    private bool _completed;
+    private volatile bool _completed;
 
-    public FeatureStreamSubscriptionBuffer(string subscriptionId, FeatureStreamBackpressureOptions backpressure)
+    public FeatureStreamSubscriptionBuffer(
+        string subscriptionId, FeatureStreamBackpressureOptions backpressure, FeatureStreamReadProgress progress)
     {
-        _subscriptionId = subscriptionId;
+        SubscriptionId = subscriptionId;
+        _progress = progress;
         _mode = backpressure.Mode;
         _capacity = backpressure.Capacity > 0 ? backpressure.Capacity : FeatureStreamBackpressureOptions.DefaultCapacity;
         _channel = Channel.CreateBounded<FeatureStreamEvent>(_capacity);
     }
+
+    public string SubscriptionId { get; }
+
+    public bool IsCompleted => _completed;
+
+    public bool IsReleased { get; set; }
+
+    // The place where the subscription starts, and then the last event that its reader has taken.
+    public FeatureStreamPosition Position { get; set; }
 
     public void Complete(Exception? error)
     {
@@ -93,18 +104,23 @@ internal sealed class FeatureStreamSubscriptionBuffer
         {
             case FeatureStreamBackpressureMode.Reject:
                 Complete(new HonuaFeatureStreamException(
-                    $"The reader of subscription '{_subscriptionId}' fell behind and its buffer of {_capacity} events is full.",
+                    $"The reader of subscription '{SubscriptionId}' fell behind and its buffer of {_capacity} events is full.",
                     "buffer-overflow")
                 {
-                    SubscriptionId = _subscriptionId,
+                    SubscriptionId = SubscriptionId,
                 });
                 break;
             case FeatureStreamBackpressureMode.DropOldest:
-                _channel.Reader.TryRead(out _);
+                if (_channel.Reader.TryRead(out var oldest))
+                {
+                    _progress.Take(oldest);
+                }
+
                 _channel.Writer.TryWrite(item);
                 _dropped++;
                 break;
             default:
+                _progress.Take(item);
                 _dropped++;
                 break;
         }
@@ -157,6 +173,7 @@ internal sealed class FeatureStreamSubscriptionBuffer
                 return null;
             }
 
+            _progress.Take(item);
             _bufferedHeartbeats -= item.Kind == FeatureStreamEventKind.Heartbeat ? 1 : 0;
             var dropped = _dropped;
             _dropped = 0;

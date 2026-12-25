@@ -283,9 +283,7 @@ public sealed partial class OfflineSyncEngineTests
         var failure = Assert.Single(result.Failures);
         Assert.Equal("parks", failure.SourceId);
         Assert.False(failure.Retryable);
-        Assert.Contains("safety limit", failure.Reason, StringComparison.Ordinal);
-        Assert.Contains("System.InvalidOperationException", failure.Reason, StringComparison.Ordinal);
-        Assert.Contains(nameof(FakeQueryClient.QueryPagesAsync), failure.Reason, StringComparison.Ordinal);
+        Assert.Equal(error.Message, failure.Reason);
 
         var failedState = Assert.Single(
             store.States,
@@ -343,8 +341,7 @@ public sealed partial class OfflineSyncEngineTests
         var failedState = Assert.Single(
             store.States,
             state => state.SourceId is null && state.Phase == OfflineSyncPhase.Failed);
-        Assert.Contains("System.InvalidOperationException", failedState.LastError, StringComparison.Ordinal);
-        Assert.Contains(nameof(FakeChangeJournal.GetPendingAsync), failedState.LastError, StringComparison.Ordinal);
+        Assert.Equal(error.Message, failedState.LastError);
 
         var logEntry = Assert.Single(logger.Entries, entry => entry.EventId.Id == 1006);
         Assert.Equal(LogLevel.Error, logEntry.Level);
@@ -367,7 +364,7 @@ public sealed partial class OfflineSyncEngineTests
         var transportFailure = Assert.Single(transportResult.Failures);
         Assert.Equal("parks", transportFailure.SourceId);
         Assert.True(transportFailure.Retryable);
-        Assert.Contains(nameof(HonuaHttpException), transportFailure.Reason, StringComparison.Ordinal);
+        Assert.Equal("network down connection refused", transportFailure.Reason);
 
         var retryableQuery = new FakeQueryClient
         {

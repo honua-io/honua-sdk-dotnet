@@ -325,10 +325,12 @@ public sealed class HonuaStacClient : IHonuaStacClient
         $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}",
         UriKind.Relative));
 
-    // A GET search may ignore the intersects filter and return every item, so that filter is sent with POST.
-    private static StacPageRequest SearchPage(StacSearchQuery? query) => query?.Intersects is null
-        ? new StacPageRequest(new Uri($"{BasePath}/search{BuildQueryString(query)}", UriKind.Relative))
-        : SearchPage(ToSearchRequest(query));
+    private static StacPageRequest SearchPage(StacSearchQuery? query) => query is not null && NeedsPost(query)
+        ? SearchPage(ToSearchRequest(query))
+        : new StacPageRequest(new Uri($"{BasePath}/search{BuildQueryString(query)}", UriKind.Relative));
+
+    // A GET search may ignore the intersects filter and return every item, and it splits an ID at its commas.
+    private static bool NeedsPost(StacSearchQuery query) => query.Intersects is not null || query.Ids?.Any(OgcIdList.HoldsSeparator) == true;
 
     private static StacPageRequest SearchPage(StacSearchRequest? search) => new(
         new Uri($"{BasePath}/search", UriKind.Relative),
@@ -407,7 +409,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
         var parameters = CreateCommonParameters(query.Limit, query.Offset, query.Next, query.Bbox, query.Datetime);
         IdSelection.Require(query.Ids);
-        AddList(parameters, "ids", query.Ids);
+        AddValue(parameters, "ids", query.Ids is null ? null : OgcIdList.Format(query.Ids));
         AddValue(parameters, "filter", query.Filter);
         AddValue(parameters, "filter-lang", query.FilterLang);
         AddValue(parameters, "sortby", query.SortBy);
@@ -425,7 +427,7 @@ public sealed class HonuaStacClient : IHonuaStacClient
 
         var parameters = CreateCommonParameters(query.Limit, query.Offset, query.Next, query.Bbox, query.Datetime);
         IdSelection.Require(query.Ids);
-        AddList(parameters, "ids", query.Ids);
+        AddValue(parameters, "ids", query.Ids is null ? null : OgcIdList.Format(query.Ids));
         AddList(parameters, "collections", query.Collections);
 
         // `intersects` is deliberately NOT emitted here: STAC API allows it only on POST /search,

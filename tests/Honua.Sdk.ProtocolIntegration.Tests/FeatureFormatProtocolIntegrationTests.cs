@@ -62,8 +62,8 @@ public sealed class FeatureFormatProtocolIntegrationTests(ProtocolIntegrationFix
     public async Task GmlGeometries_OfEveryType_EqualTheGeoJsonGeometries()
     {
         const string mixedCollectionId = "1";
-        const string mixedTypeName = "honua:pub-test-service-feature-1";
         using var timeout = _fixture.CreateTimeoutScope();
+        var mixedTypeName = await FindFeatureTypeAsync(mixedCollectionId, timeout.Token).ConfigureAwait(false);
         var query = new OgcItemsParams { Limit = 100 };
         var geoJson = await _fixture.OgcFeaturesClient.GetItemsVectorAsync(
             mixedCollectionId, query, VectorPayloadFormat.GeoJson, timeout.Token).ConfigureAwait(false);
@@ -84,6 +84,14 @@ public sealed class FeatureFormatProtocolIntegrationTests(ProtocolIntegrationFix
                     $"{expected.Geometry} was read as {actual}.");
             }
         }
+    }
+
+    // Servers differ in how they name a WFS type, but give a layer the same title on both protocols.
+    private async Task<string> FindFeatureTypeAsync(string collectionId, CancellationToken cancellationToken)
+    {
+        var collection = await _fixture.OgcFeaturesClient.GetCollectionAsync(collectionId, cancellationToken).ConfigureAwait(false);
+        var capabilities = await _fixture.WfsClient.GetCapabilitiesAsync(cancellationToken).ConfigureAwait(false);
+        return Assert.Single(capabilities.FeatureTypes, type => type.Title == collection.Title).Name;
     }
 
     [ProtocolIntegrationFact]

@@ -53,9 +53,11 @@ internal sealed class DisposableLayer : IAsyncDisposable
         }, cancellationToken).ConfigureAwait(false);
         var http = new HttpClient { BaseAddress = server.Environment.Server };
         http.DefaultRequestHeaders.Add("X-API-Key", server.Environment.ApiKey);
+        var layerId = layer.ServiceLayerIndex
+            ?? throw new InvalidOperationException($"Published layer '{name}' (storage id {layer.LayerId}) has no service layer index.");
         return new DisposableLayer(http, connection, new PublishedLayer(name, name, layer.LayerId)
         {
-            LayerId = layer.ServiceLayerIndex ?? 0
+            LayerId = layerId
         });
     }
 

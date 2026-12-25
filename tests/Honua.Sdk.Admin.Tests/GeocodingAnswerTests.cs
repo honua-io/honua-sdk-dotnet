@@ -45,12 +45,29 @@ public sealed class GeocodingAnswerTests
     }
 
     [Fact]
-    public async Task BatchGeocode_ResultsNumberedFromZero_AreRejected()
+    public async Task BatchGeocode_EveryResultNumberedFromZero_BelongsToItsAddress()
+    {
+        var results = await BatchOf(["first", "second"], BatchLocation(1, 20), BatchLocation(0, 10));
+
+        Assert.Equal([(1, "first", 10d), (2, "second", 20d)], results.Select(result => (result.InputId, result.InputAddress, result.Result!.Latitude)));
+    }
+
+    [Fact]
+    public async Task BatchGeocode_SomeResultsNumberedFromZero_AreRejected()
     {
         var exception = await Assert.ThrowsAsync<HonuaAdminApiException>(
-            () => BatchOf(["first", "second"], BatchLocation(0, 10), BatchLocation(1, 20)));
+            () => BatchOf(["first", "second", "third"], BatchLocation(0, 10), BatchLocation(1, 20)));
 
         Assert.Equal(HonuaFailureKind.InvalidResponse, exception.FailureKind);
+        Assert.Contains("record 0", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BatchGeocode_ResultWithoutAnIdNextToRecordZero_IsRejected()
+    {
+        var exception = await Assert.ThrowsAsync<HonuaAdminApiException>(
+            () => BatchOf(["first", "second"], """{"address":"a","location":{"x":1,"y":10},"score":99,"attributes":{}}""", BatchLocation(0, 20)));
+
         Assert.Contains("record 0", exception.Message, StringComparison.Ordinal);
     }
 

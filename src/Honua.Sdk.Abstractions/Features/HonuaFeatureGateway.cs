@@ -46,6 +46,7 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
         SupportsStatistics = _queryClients.All.Any(static c => c.QueryCapabilities.SupportsStatistics),
         SupportsGroupBy = _queryClients.All.Any(static c => c.QueryCapabilities.SupportsGroupBy),
         SupportsHaving = _queryClients.All.Any(static c => c.QueryCapabilities.SupportsHaving),
+        SupportsVersions = _queryClients.All.Any(static c => c.QueryCapabilities.SupportsVersions),
         NativeSurface = "feature gateway (capability-routed)",
     };
 
@@ -147,16 +148,20 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
 
         public bool Having { get; init; }
 
+        public bool Version { get; init; }
+
         public static RequiredQueryFacets For(FeatureQueryRequest request) => new()
         {
             TimeFilter = request.TimeFilter is not null,
             Statistics = request.OutStatistics is { Count: > 0 },
             GroupBy = request.GroupBy is { Count: > 0 },
             Having = !string.IsNullOrWhiteSpace(request.Having),
+            Version = request.VersionName is not null,
         };
 
         public bool SupportedBy(FeatureQueryCapabilities capabilities)
-            => FilterFacetsSupportedBy(capabilities) && AggregateFacetsSupportedBy(capabilities);
+            => FilterFacetsSupportedBy(capabilities) && AggregateFacetsSupportedBy(capabilities) &&
+                (!Version || capabilities.SupportsVersions);
 
         private bool FilterFacetsSupportedBy(FeatureQueryCapabilities capabilities)
             => (!TimeFilter || capabilities.SupportsTimeFilter) && (!Having || capabilities.SupportsHaving);
@@ -172,6 +177,7 @@ public sealed class HonuaFeatureGateway : IHonuaFeatureGateway
                 (Statistics, "statistics"),
                 (GroupBy, "group-by"),
                 (Having, "a grouped-statistics having clause"),
+                (Version, "named versions"),
             ];
             return string.Join(" and ", facets.Where(facet => facet.Required).Select(facet => facet.Name));
         }

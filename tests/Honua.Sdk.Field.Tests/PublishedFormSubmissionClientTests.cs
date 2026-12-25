@@ -142,6 +142,17 @@ public sealed class PublishedFormSubmissionClientTests
     }
 
     [Fact]
+    public async Task SubmitAsync_ReceiptThatSpellsTheFormIdInAnotherCase_IsAccepted()
+    {
+        using var http = CreateHttp((_, _) => Task.FromResult(
+            Response(HttpStatusCode.OK, """{"formId":"bridge","formVersion":3,"status":"accepted"}""")));
+
+        var receipt = await new PublishedFormSubmissionClient(http).SubmitAsync(new() { FormId = "Bridge", RequestJson = Frozen });
+
+        Assert.Equal("accepted", receipt.Status);
+    }
+
+    [Fact]
     public async Task SubmitAsync_RefusalWithoutAReceiptIsNotCommitted()
     {
         using var http = CreateHttp((_, _) => Task.FromResult(Response(HttpStatusCode.BadRequest, "Bad Request")));
