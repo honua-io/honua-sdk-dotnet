@@ -114,7 +114,7 @@ var page = await featureServer.QueryAsync(
 ```
 
 Provider-neutral queries name a version with `VersionName`, and `AddFeaturesAsync`, `UpdateFeaturesAsync` and
-`DeleteFeaturesAsync` with `gdbVersion`.
+`DeleteFeaturesAsync` with `FeatureServerEditOptions.GdbVersion`.
 
 Only GeoServices REST can read or edit a version. gRPC, OGC API Features and WFS throw `NotSupportedException`
 for a query with a `VersionName` and for an edit with a `Session`.

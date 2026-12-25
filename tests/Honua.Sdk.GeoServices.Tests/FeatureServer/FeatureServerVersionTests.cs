@@ -41,9 +41,9 @@ public sealed class FeatureServerVersionTests
 
     public static TheoryData<Func<HonuaFeatureServerClient, Task>> VersionedEdits =>
     [
-        client => client.AddFeaturesAsync("parcels", 0, [new FeatureServerFeature()], gdbVersion: VersionGuid),
-        client => client.UpdateFeaturesAsync("parcels", 0, [new FeatureServerFeature()], gdbVersion: VersionGuid),
-        client => client.DeleteFeaturesAsync("parcels", 0, [1], gdbVersion: VersionGuid),
+        client => client.AddFeaturesAsync("parcels", 0, [new FeatureServerFeature()], new FeatureServerEditOptions { GdbVersion = VersionGuid }),
+        client => client.UpdateFeaturesAsync("parcels", 0, [new FeatureServerFeature()], new FeatureServerEditOptions { GdbVersion = VersionGuid }),
+        client => client.DeleteFeaturesAsync("parcels", 0, [1], new FeatureServerEditOptions { GdbVersion = VersionGuid }),
         client => client.ApplyEditsAsync("parcels", 0, RequestConverters.ToFeatureServerEditRequest(EditInVersion)),
     ];
 

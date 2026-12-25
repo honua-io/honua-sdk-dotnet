@@ -45,7 +45,6 @@ public sealed class DestructiveProtocolIntegrationTests(ProtocolIntegrationFixtu
                         Geometry = geometry
                     }
                 ],
-                rollbackOnFailure: true,
                 cancellationToken: timeout.Token).ConfigureAwait(false);
 
             var addResult = Assert.Single(addResponse.AddResults);
@@ -84,7 +83,6 @@ public sealed class DestructiveProtocolIntegrationTests(ProtocolIntegrationFixtu
                 _fixture.Options.ServiceName,
                 _fixture.Options.LayerId,
                 [objectIdForCleanup.Value],
-                rollbackOnFailure: true,
                 cancellationToken: timeout.Token).ConfigureAwait(false);
 
             var deleteResult = Assert.Single(deleteResponse.DeleteResults);
@@ -107,7 +105,6 @@ public sealed class DestructiveProtocolIntegrationTests(ProtocolIntegrationFixtu
             _fixture.Options.ServiceName,
             _fixture.Options.LayerId,
             [objectId],
-            rollbackOnFailure: true,
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var result = Assert.Single(response.DeleteResults);

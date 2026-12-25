@@ -84,7 +84,6 @@ public sealed class OfflinePullProtocolIntegrationTests(ProtocolIntegrationFixtu
                     Geometry = string.IsNullOrWhiteSpace(geometry) ? null : JsonSerializer.Deserialize<JsonElement>(geometry),
                 },
             ],
-            rollbackOnFailure: true,
             cancellationToken: cancellationToken);
         var added = Assert.Single(response.AddResults);
         Assert.True(added.Success, added.Error?.Description);
@@ -94,7 +93,7 @@ public sealed class OfflinePullProtocolIntegrationTests(ProtocolIntegrationFixtu
     private async Task DeleteFeatureAsync(long objectId, CancellationToken cancellationToken)
     {
         var response = await fixture.FeatureServerEditClient.DeleteFeaturesAsync(
-            fixture.Options.ServiceName, fixture.Options.LayerId, [objectId], rollbackOnFailure: true, cancellationToken: cancellationToken);
+            fixture.Options.ServiceName, fixture.Options.LayerId, [objectId], cancellationToken: cancellationToken);
         var deleted = Assert.Single(response.DeleteResults);
         Assert.True(deleted.Success, deleted.Error?.Description);
     }

@@ -8,6 +8,7 @@ using Honua.Sdk.GeoServices.VersionManagement;
 
 namespace Honua.Sdk.ProtocolIntegration.Tests;
 
+// Kept under AheadOfPackage because the published packages cannot name a version in shared queries and edit helpers.
 [Trait("Category", "ProtocolIntegration")]
 public sealed class VersionedEditProtocolIntegrationTests(ProtocolIntegrationFixture fixture) : IClassFixture<ProtocolIntegrationFixture>
 {
@@ -33,7 +34,7 @@ public sealed class VersionedEditProtocolIntegrationTests(ProtocolIntegrationFix
             Assert.Null(await ReadNameAsync(name, versionName: null, timeout.Token));
 
             await fixture.FeatureServerEditClient.DeleteFeaturesAsync(
-                Service, fixture.Options.LayerId, [response.AddResults[0].ObjectId!.Value], gdbVersion: versionGuid, cancellationToken: timeout.Token);
+                Service, fixture.Options.LayerId, [response.AddResults[0].ObjectId!.Value], new FeatureServerEditOptions { GdbVersion = versionGuid }, timeout.Token);
             Assert.Equal(0, await CountAsync(name, versionGuid, timeout.Token));
         }
         finally

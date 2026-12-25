@@ -32,8 +32,7 @@ public interface IHonuaFeatureServerEditClient
         string serviceId,
         int layerId,
         IReadOnlyList<FeatureServerFeature> features,
-        bool rollbackOnFailure = true,
-        string? gdbVersion = null,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -43,8 +42,7 @@ public interface IHonuaFeatureServerEditClient
         string serviceId,
         int layerId,
         IReadOnlyList<FeatureServerFeature> features,
-        bool rollbackOnFailure = true,
-        string? gdbVersion = null,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -54,7 +52,6 @@ public interface IHonuaFeatureServerEditClient
         string serviceId,
         int layerId,
         IReadOnlyList<long> objectIds,
-        bool rollbackOnFailure = true,
-        string? gdbVersion = null,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default);
 }

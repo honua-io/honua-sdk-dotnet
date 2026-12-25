@@ -135,20 +135,14 @@ public sealed partial class HonuaFeatureServerClient :
         string serviceId,
         int layerId,
         IReadOnlyList<FeatureServerFeature> features,
-        bool rollbackOnFailure = true,
-        string? gdbVersion = null,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(features);
         return ApplyEditsAsync(
             serviceId,
             layerId,
-            new FeatureServerEditRequest
-            {
-                Adds = features,
-                RollbackOnFailure = rollbackOnFailure,
-                GdbVersion = gdbVersion,
-            },
+            (options ?? new FeatureServerEditOptions()).ToRequest() with { Adds = features },
             cancellationToken);
     }
 
@@ -157,20 +151,14 @@ public sealed partial class HonuaFeatureServerClient :
         string serviceId,
         int layerId,
         IReadOnlyList<FeatureServerFeature> features,
-        bool rollbackOnFailure = true,
-        string? gdbVersion = null,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(features);
         return ApplyEditsAsync(
             serviceId,
             layerId,
-            new FeatureServerEditRequest
-            {
-                Updates = features,
-                RollbackOnFailure = rollbackOnFailure,
-                GdbVersion = gdbVersion,
-            },
+            (options ?? new FeatureServerEditOptions()).ToRequest() with { Updates = features },
             cancellationToken);
     }
 
@@ -179,20 +167,14 @@ public sealed partial class HonuaFeatureServerClient :
         string serviceId,
         int layerId,
         IReadOnlyList<long> objectIds,
-        bool rollbackOnFailure = true,
-        string? gdbVersion = null,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(objectIds);
         return ApplyEditsAsync(
             serviceId,
             layerId,
-            new FeatureServerEditRequest
-            {
-                Deletes = objectIds,
-                RollbackOnFailure = rollbackOnFailure,
-                GdbVersion = gdbVersion,
-            },
+            (options ?? new FeatureServerEditOptions()).ToRequest() with { Deletes = objectIds },
             cancellationToken);
     }
 
