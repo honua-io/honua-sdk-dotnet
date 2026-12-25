@@ -402,6 +402,11 @@ var replica = await replicaClient.CreateReplicaAsync("assets", "field-tablet-1",
 var changes = await replicaClient.ExtractChangesAsync("assets", replica.ReplicaId, cancellationToken);
 ```
 
+The client reads downloaded changes from the layer entries (`addFeatures`, `updateFeatures`, `deleteIds`), from their
+`features` object (`adds`, `updates`, `deleteIds`), or from both, and delivers each change once. A reply whose changes it
+cannot read raises `ReplicaSyncException`. Keep the generation that you have applied and pass it as `receivedServerGen`
+to synchronize again from there; without it, the server continues after the reply that you could not read.
+
 `ReplicaSyncClient` enforces a bounded response ceiling (`DefaultMaxResponseBytes = 64 MiB`,
 configurable via constructor) and returns typed generation cursors (`ServerGen`) alongside layer
 adds, updates, and deletes.

@@ -89,7 +89,7 @@ public sealed partial class ReplicaSyncClient
     {
         if (!HasUniqueProperties(root) || !root.TryGetProperty("replicaID", out var id) || id.ValueKind != JsonValueKind.String ||
             string.IsNullOrWhiteSpace(id.GetString()) || (root.TryGetProperty("syncModel", out _) && !Matches(root, "syncModel", "perReplica")) ||
-            ReadNumber(root, "serverGen") is not long generation || generation < 0 ||
+            ReadGeneration(root) is not long generation || generation < 0 ||
             !root.TryGetProperty("layers", out var layers) || layers.ValueKind != JsonValueKind.Array || layers.GetArrayLength() != 1)
         {
             throw WriteAnswers.Invalid("Registration did not return the requested replica snapshot.");

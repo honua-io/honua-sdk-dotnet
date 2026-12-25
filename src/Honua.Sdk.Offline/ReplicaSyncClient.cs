@@ -65,8 +65,18 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         return WriteAnswers.Interpret(null, "createReplica response", () => new CreateReplicaResult(
             root.GetProperty("replicaID").GetString()
                 ?? throw WriteAnswers.Invalid("Server did not return a replicaID."),
-            root.GetProperty("serverGen").GetInt64()));
+            ReadGeneration(root) ?? throw WriteAnswers.Invalid(NoGeneration)));
     }
+
+    private const string NoGeneration = "The server did not name one generation for the reply.";
+
+    // The reply names the generation as "serverGen", as "replicaServerGen", or as both.
+    private static long? ReadGeneration(JsonElement root)
+        => (ReadNumber(root, "serverGen"), ReadNumber(root, "replicaServerGen")) switch
+        {
+            ({ } current, { } published) when current != published => null,
+            var (current, published) => current ?? published,
+        };
 
     private static HonuaResponseReader Answers { get; } =
         new(static (message, failure) => new ReplicaSyncException(message, failure));
@@ -121,8 +131,8 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
 
         return Answers.Interpret(null, "extractChanges response", () => new ExtractChangesResult
         {
-            LayerChanges = ParseLayerChanges(root, "layerChanges"),
-            ServerGen = root.GetProperty("serverGen").GetInt64(),
+            LayerChanges = new ReplicaChangeReader(Answers).Read(root, "layerChanges", "edits"),
+            ServerGen = ReadGeneration(root) ?? throw Answers.Invalid(NoGeneration),
             ExceededTransferLimit = HasExceededTransferLimit(root),
             LayerServerGens = ParseLayerServerGens(root),
         });
@@ -174,9 +184,9 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
         return WriteAnswers.Interpret(
             null,
             "synchronizeReplica response",
-            () => new SynchronizeResult(replicaId, root.GetProperty("serverGen").GetInt64())
+            () => new SynchronizeResult(replicaId, ReadGeneration(root) ?? throw WriteAnswers.Invalid(NoGeneration))
             {
-                LayerChanges = ParseLayerChanges(root, "edits"),
+                LayerChanges = IsUploadWithoutEdits(root, syncDirection) ? [] : new ReplicaChangeReader(WriteAnswers).Read(root, "edits"),
                 ExceededTransferLimit = HasExceededTransferLimit(root),
                 LayerServerGens = ParseLayerServerGens(root),
             });
@@ -264,15 +274,8 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
     private static bool HasExceededTransferLimit(JsonElement root)
         => root.TryGetProperty("exceededTransferLimit", out var limit) && limit.ValueKind == JsonValueKind.True;
 
-    private static LayerChangeSet[] ParseLayerChanges(JsonElement root, string propertyName)
-    {
-        if (!root.TryGetProperty(propertyName, out var changes) || changes.ValueKind != JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        return changes.EnumerateArray().Select(ParseLayerChangeSet).ToArray();
-    }
+    private static bool IsUploadWithoutEdits(JsonElement root, string syncDirection)
+        => string.Equals(syncDirection, "upload", StringComparison.OrdinalIgnoreCase) && !root.TryGetProperty("edits", out _);
 
     private static ReplicaLayerServerGeneration[] ParseLayerServerGens(JsonElement root)
     {
@@ -285,46 +288,6 @@ public sealed partial class ReplicaSyncClient : IReplicaSyncClient, IReplicaUpda
             .Select(layer => new ReplicaLayerServerGeneration(
                 layer.GetProperty("id").GetInt32(), layer.GetProperty("serverGen").GetInt64()))
             .ToArray();
-    }
-
-    private static LayerChangeSet ParseLayerChangeSet(JsonElement element)
-    {
-        var layerId = element.GetProperty("id").GetInt32();
-        string[]? adds = null;
-        string[]? updates = null;
-        long[]? deletes = null;
-
-        if (element.TryGetProperty("addFeatures", out var addFeatures)
-            && addFeatures.ValueKind == JsonValueKind.Array)
-        {
-            adds = addFeatures.EnumerateArray()
-                .Select(f => f.GetRawText())
-                .ToArray();
-        }
-
-        if (element.TryGetProperty("updateFeatures", out var updateFeatures)
-            && updateFeatures.ValueKind == JsonValueKind.Array)
-        {
-            updates = updateFeatures.EnumerateArray()
-                .Select(f => f.GetRawText())
-                .ToArray();
-        }
-
-        if (element.TryGetProperty("deleteIds", out var deleteIds)
-            && deleteIds.ValueKind == JsonValueKind.Array)
-        {
-            deletes = deleteIds.EnumerateArray()
-                .Select(d => d.GetInt64())
-                .ToArray();
-        }
-
-        return new LayerChangeSet
-        {
-            LayerId = layerId,
-            AddFeaturesJson = adds,
-            UpdateFeaturesJson = updates,
-            DeleteIds = deletes,
-        };
     }
 
     private static void ThrowIfError(JsonElement root, HttpResponseMessage response)

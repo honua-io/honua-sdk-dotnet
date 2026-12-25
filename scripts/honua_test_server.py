@@ -32,7 +32,9 @@ NETWORK = "honua-test"
 DATABASE_CONTAINER = "honua-test-database"
 SERVER_CONTAINER = "honua-test-server"
 BASE_SEED = "tests/seed/base-schema.sql"
-READ_ONLY_SEED = ROOT / "tests" / "Honua.Sdk.ProtocolIntegration.Tests" / "Seed" / "read-only-service.sql"
+LOCAL_SEEDS = ROOT / "tests" / "Honua.Sdk.ProtocolIntegration.Tests" / "Seed"
+READ_ONLY_SEED = LOCAL_SEEDS / "read-only-service.sql"
+OFFLINE_SYNC_SEED = LOCAL_SEEDS / "offline-sync.sql"
 READ_ONLY_ROWS = ("SELECT jsonb_agg((attributes || jsonb_build_object('objectid', objectid)) ORDER BY objectid) "
                   "FROM honua.features WHERE layer_id = 2")
 OVERLAY_MANIFEST = "tests/seed/sdk-protocol-v1/manifest.json"
@@ -156,11 +158,16 @@ def psql(*arguments: str) -> str:
                   "--dbname", DATABASE, "--set", "ON_ERROR_STOP=1", *arguments)
 
 
+def run_local_seed(seed: Path, source: Path) -> None:
+    """Run a seed of this repository from the directory that the database container can read."""
+    copy = source / seed.name
+    shutil.copyfile(seed, copy)
+    psql("--file", str(copy))
+
+
 def seed_read_only_service(source: Path) -> str:
     """Add the query-only service and return its rows as the database holds them."""
-    seed = source / READ_ONLY_SEED.name
-    shutil.copyfile(READ_ONLY_SEED, seed)
-    psql("--file", str(seed))
+    run_local_seed(READ_ONLY_SEED, source)
     return psql("--tuples-only", "--no-align", "--command", READ_ONLY_ROWS)
 
 
@@ -182,6 +189,7 @@ def server_configuration(endpoints: Endpoints, licensing_mode: str, fixture: dic
         "Geocoding__Providers__Nominatim__Enabled": "false",
         "Capabilities__Experimental__realtime.feature-streams__Enabled": "true",
         "Capabilities__Experimental__versioning.branch__Enabled": "true",
+        "Capabilities__Experimental__sync.offline__Enabled": "true",
         **fixture,
     }
 
@@ -281,6 +289,7 @@ def start(args: argparse.Namespace) -> None:
     psql("--command", "CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS postgis_raster;")
     start_server(selection.image, endpoints, configuration)
     psql("--file", str(source / BASE_SEED))
+    run_local_seed(OFFLINE_SYNC_SEED, source)
     read_only_rows = seed_read_only_service(source)
     seed_overlay(source, endpoints, api_key)
 
