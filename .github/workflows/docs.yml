@@ -80,6 +80,9 @@ jobs:
       - name: Build solution
         run: dotnet build Honua.Sdk.sln --configuration Release /p:TreatWarningsAsErrors=true
 
+      - name: Compile documentation C# snippets
+        run: python3 scripts/check-doc-snippets.py --configuration Release
+
       - name: Install DocFX
         run: dotnet tool update --global docfx
 
