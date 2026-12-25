@@ -360,7 +360,7 @@ public sealed record OpsDatabaseHealth
     [JsonPropertyName("cacheLookups")]
     public long CacheLookups { get; init; }
 
-    /// <summary>Database query error rate.</summary>
+    /// <summary>Database query error rate, or null when not measured.</summary>
     [JsonPropertyName("errorRate")]
-    public double ErrorRate { get; init; }
+    public double? ErrorRate { get; init; }
 }

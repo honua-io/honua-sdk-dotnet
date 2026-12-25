@@ -97,7 +97,9 @@ public sealed partial class HonuaCatalogClient
 
     private static CatalogLayer BuildCatalogLayer(CatalogService service, PublishedLayerSummary layer)
     {
-        var layerId = layer.ServiceLayerIndex ?? layer.LayerId;
+        var layerId = layer.ServiceLayerIndex
+            ?? throw new HonuaAdminOperationException(
+                $"Layer '{layer.LayerName}' (storage id {layer.LayerId}) of service '{service.Name}' has no service layer index.");
         return new CatalogLayer
         {
             Id = $"{service.Name}/{layerId}",
