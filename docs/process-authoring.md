@@ -104,6 +104,9 @@ server-hosted executor. Inputs arrive as a flattened `string` dictionary
 flow through `IHonuaProcessExecutionContext`.
 
 ```csharp
+using System.Globalization;
+using Honua.Sdk.Processes.Authoring;
+
 public sealed class BufferExecutor : IHonuaProcessExecutor
 {
     public string ProcessId => "geometry.buffer";

@@ -204,6 +204,8 @@ its east edge is returned as null.
 Every vector reader applies `VectorPayloadReadOptions.Query` while it reads:
 
 ```csharp
+using NetTopologySuite.Geometries;
+
 await using var parks = File.OpenRead("parks.parquet");
 var largeParks = await VectorPayloadReaders.ReadAsync(
     parks,

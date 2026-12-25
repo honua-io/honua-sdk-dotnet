@@ -37,16 +37,19 @@ null or an empty string omits that credential header, which lets applications
 stop sending revoked credentials without rebuilding the client.
 
 ```csharp
+using Honua.Sdk.Admin.Extensions;
+using Honua.Sdk.Grpc.Extensions;
+
 builder.Services.AddHonuaAdmin(o =>
 {
     o.BaseAddress = new Uri("https://honua.example.com");
-    o.BearerTokenProvider = ct => tokenCache.GetAccessTokenAsync(ct);
+    o.BearerTokenProvider = ct => getAccessTokenAsync(ct);
 });
 
 builder.Services.AddHonuaGrpc(o =>
 {
     o.BaseAddress = new Uri("https://honua.example.com");
-    o.ApiKeyProvider = ct => apiKeyStore.GetCurrentApiKeyAsync(ct);
+    o.ApiKeyProvider = ct => getApiKeyAsync(ct);
 });
 ```
 
@@ -64,6 +67,9 @@ SDK state.
 access token when a deployment requires both.
 
 ```csharp
+using Honua.Sdk.Abstractions.Authentication;
+using Honua.Sdk.OgcFeatures.Extensions;
+
 var tokenProvider = new HonuaOAuthClientCredentialsTokenProvider(
     httpClient,
     new HonuaOAuthClientCredentialsTokenProviderOptions
@@ -121,6 +127,8 @@ redirects, because a redirect could take the API key to another host. A
 `HonuaConfigurationException`.
 
 ```csharp
+using Honua.Sdk.GeoServices.Extensions;
+
 builder.Services.AddHonuaFeatureServer(o =>
 {
     o.BaseAddress = new Uri("https://honua.example.com");

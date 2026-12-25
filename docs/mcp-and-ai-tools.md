@@ -35,7 +35,7 @@ using Honua.Sdk.AI.Mcp;
 builder.Services.AddHonuaMcpClient(options =>
 {
     options.BaseAddress = new Uri("https://your-honua-server.example");
-    options.BearerTokenProvider = ct => tokenProvider.GetAccessTokenAsync(ct);
+    options.AccessTokenProvider = tokenProvider;
 });
 ```
 
@@ -116,7 +116,8 @@ using Honua.Sdk.AI.Safety;
 var policy = new HonuaAgentSafetyPolicy
 {
     AllowMutations = true,
-    ConfirmationHandler = (request, ct) => approvals.AskAsync(request.ToolName, request.Arguments, ct),
+    // Replace with your host's approval prompt.
+    ConfirmationHandler = (request, ct) => ValueTask.FromResult(false),
 };
 var aiFunctions = await mcpClient.AsAIFunctionsAsync(policy, cancellationToken);
 ```
@@ -180,6 +181,8 @@ new connection, use the policy's handler for the clients the agent shares. It co
 a proxy:
 
 ```csharp
+using Honua.Sdk;
+
 var policy = new HonuaAgentSafetyPolicy { MaxFeatures = 100 };
 builder.Services.AddHonua(options =>
 {

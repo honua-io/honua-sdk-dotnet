@@ -20,7 +20,7 @@ using Honua.Sdk.Processes.Extensions;
 builder.Services.AddHonuaProcesses(o =>
 {
     o.BaseAddress = new Uri("https://your-honua-server");
-    o.BearerTokenProvider = tokenProvider.GetAccessTokenAsync;
+    o.AccessTokenProvider = tokenProvider;
 });
 ```
 

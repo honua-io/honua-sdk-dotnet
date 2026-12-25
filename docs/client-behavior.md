@@ -21,6 +21,9 @@ seconds, matching the .NET `HttpClient` default. The value must be greater than
 10 milliseconds and less than 24 hours.
 
 ```csharp
+using Honua.Sdk.Grpc.Extensions;
+using Honua.Sdk.OgcFeatures.Wfs.Extensions;
+
 builder.Services.AddHonuaGrpc(options =>
 {
     options.BaseAddress = new Uri("http://localhost:18081"); // gRPC is h2c on 18081; an HTTPS URL uses gRPC-Web
@@ -108,6 +111,9 @@ Every failed REST request throws `HonuaHttpException` from
 `Honua.Sdk.Abstractions`, whichever client sent it:
 
 ```csharp
+using Honua.Sdk.Abstractions;
+using Microsoft.Extensions.Logging;
+
 try
 {
     var layer = await client.GetLayerInfoAsync("parcels", 0, cancellationToken);

@@ -29,6 +29,9 @@ protocol-specific method is needed.
   `GetDescriptorAsync()`, `ApplyEditsAsync()`, and `Protocol<TClient>()`.
 
 ```csharp
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer;
+
 var source = new HonuaSource(
     new SourceDescriptor
     {

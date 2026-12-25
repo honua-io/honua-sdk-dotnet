@@ -182,7 +182,11 @@ using Honua.Sdk.Geometry;
 // fence and evaluator built as in the previous example.
 
 CancellationToken cancellationToken = default;
-var subscription = new FeatureStreamSubscribeRequest { /* configure per IHonuaFeatureStreamClient */ };
+var subscription = new FeatureStreamSubscribeRequest
+{
+    SubscriptionId = "vehicle-stream",
+    Source = new FeatureSource { ServiceId = "vehicles", LayerId = 0 },
+};
 var state = new HonuaGeofenceEvaluationState();
 var dwell = new Dictionary<(string GeofenceId, string TrackId), DateTimeOffset>();
 TimeSpan dwellThreshold = TimeSpan.FromMinutes(5);

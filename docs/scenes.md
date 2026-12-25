@@ -63,7 +63,7 @@ using Honua.Sdk.Scenes.Extensions;
 builder.Services.AddHonuaScenes(options =>
 {
     options.BaseAddress = new Uri("https://api.honua.example");
-    options.BearerTokenProvider = ct => tokenProvider.GetTokenAsync(ct);
+    options.AccessTokenProvider = tokenProvider;
 });
 
 var scenes = await sceneClient.ListSceneCatalogAsync(new HonuaSceneCatalogListRequest
@@ -100,6 +100,8 @@ remain supported for backwards compatibility.
 ## Offline Manifests
 
 ```csharp
+using Honua.Sdk.Abstractions.Scenes;
+
 var manifest = HonuaScenePackageManifest.ParseJson(json);
 var validation = manifest.Validate(DateTimeOffset.UtcNow, availableAssetKeys);
 

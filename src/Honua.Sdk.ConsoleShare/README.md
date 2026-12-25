@@ -22,7 +22,7 @@ using Honua.Sdk.ConsoleShare.Extensions;
 builder.Services.AddHonuaConsoleShare(o =>
 {
     o.BaseAddress = new Uri("https://your-honua-server");
-    o.BearerTokenProvider = tokenProvider.GetAccessTokenAsync;
+    o.AccessTokenProvider = tokenProvider;
 });
 ```
 
@@ -105,6 +105,8 @@ The share routes use the same envelope. All request and response bodies resolve
 through a source-generated JSON context, so serialization is trimming/AOT-safe.
 
 ```csharp
+using Honua.Sdk.Abstractions.Console.Share;
+
 var detail = await share.GetShareAsync(itemId, cancellationToken);
 if (detail.AccessTier != HonuaConsoleShareAccessTier.PublicIndexed)
 {

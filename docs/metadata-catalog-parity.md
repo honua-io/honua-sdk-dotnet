@@ -59,7 +59,7 @@ var page = await recordsClient.SearchAsync(
     },
     ct);
 
-await foreach (var recordsPage in recordsClient.GetRecordsPagesAsync("default", ct: ct))
+await foreach (var recordsPage in recordsClient.GetRecordsPagesAsync("default", cancellationToken: ct))
 {
     foreach (var record in recordsPage.Records ?? [])
     {
@@ -110,7 +110,7 @@ var search = await stacClient.SearchAsync(
     },
     ct);
 
-await foreach (var page in stacClient.SearchPagesAsync(new StacSearchRequest
+await foreach (var page in stacClient.PostSearchPagesAsync(new StacSearchRequest
 {
     Collections = ["imagery"],
     Limit = 100

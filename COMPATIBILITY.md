@@ -6,23 +6,24 @@ for all `Honua.Sdk*` NuGet packages in this repository.
 For the Honua Server compatibility matrix, `/api/v1/admin/capabilities` runtime
 floor, and historical 2026.1 protocol notes, see
 [docs/compatibility.md](docs/compatibility.md). For breaking-change upgrade
-steps from `5.x` to `6.0.0`, see [docs/migration-6.0.md](docs/migration-6.0.md).
+steps from `6.x` to `7.0.0`, see [docs/migration-7.0.md](docs/migration-7.0.md)
+(and [docs/migration-6.0.md](docs/migration-6.0.md) for `5.x` to `6.0.0`).
 
 ## Lockstep Versioning and Release Cadence
 
-All 20 `Honua.Sdk*` packages (the `Honua.Sdk` umbrella meta-package, 18 library
+All 19 `Honua.Sdk*` packages (the `Honua.Sdk` umbrella meta-package, 17 library
 packages, and the `Honua.Sdk.Cli` tool) ship in lockstep from a single version
 source (`HonuaSdkVersion` in [`Directory.Build.props`](Directory.Build.props),
 managed by Release Please via
 [`.release-please-manifest.json`](.release-please-manifest.json)) and follow
 [Semantic Versioning 2.0.0](https://semver.org/):
 
-- **Patch (`6.x.Y`):** Bug fixes, security updates, and internal hardening
+- **Patch (`7.x.Y`):** Bug fixes, security updates, and internal hardening
   only. Zero source, binary, or wire-level breaking changes.
-- **Minor (`6.X.0`):** Backward-compatible additive types, methods, facets,
+- **Minor (`7.X.0`):** Backward-compatible additive types, methods, facets,
   options properties, and `[Obsolete]` deprecations. Existing binaries and call
   sites continue to compile and run without edits.
-- **Major (`X.0.0`, e.g., `6.x` -> `7.0.0`):** Intentional breaking removals or
+- **Major (`X.0.0`, e.g., `7.x` -> `8.0.0`):** Intentional breaking removals or
   behavioral changes, gated by a mandatory deprecation window and paired with a
   versioned migration guide under `docs/migration-<major>.0.md`.
 
@@ -33,13 +34,13 @@ and GitHub Packages (see [docs/release.md](docs/release.md)).
 ## Mandatory 2-Minor Deprecation Window
 
 Before removing or incompatibly replacing any public type, interface, method,
-property, event, constructor, or enum member across major cuts (`6.x` ->
-`7.0.0`), the member must remain functional across **at least two consecutive
+property, event, constructor, or enum member across major cuts (`7.x` ->
+`8.0.0`), the member must remain functional across **at least two consecutive
 minor releases**:
 
-1. **Minimum lifetime:** An API deprecated in `6.1.0` stays functional
-   throughout `6.1.x` and `6.2.x`, and cannot be removed before the next major
-   release (`7.0.0`) after at least two minor releases have shipped.
+1. **Minimum lifetime:** An API deprecated in `7.1.0` stays functional
+   throughout `7.1.x` and `7.2.x`, and cannot be removed before the next major
+   release (`8.0.0`) after at least two minor releases have shipped.
 2. **Non-breaking `[Obsolete]` attribute:** Mark deprecated symbols with
    `[Obsolete("Deprecated in <version>. Use <Replacement> instead.", error: false)]`
    so callers receive actionable compiler warnings naming the exact replacement
@@ -103,13 +104,13 @@ keep minor upgrades source- and binary-compatible:
 
 ## Active Deprecations and Migration Table
 
-The following deprecated API is active in the `6.x` line
-(see [docs/migration-6.0.md](docs/migration-6.0.md) for removals completed in
-`6.0.0`):
+The following deprecated API remains available in the `7.x` line
+(see [docs/migration-7.0.md](docs/migration-7.0.md) for removals completed in
+`7.0.0` and [docs/migration-6.0.md](docs/migration-6.0.md) for `6.0.0`):
 
 | Deprecated API | Deprecated In | Replacement | Earliest Removal |
 |---|---|---|---|
-| `Honua.Sdk.Admin.IHonuaAdminStylesClient` *(doc-deprecated)* | `6.x` | `Honua.Sdk.OgcFeatures.Styles.IHonuaOgcStylesClient` | `7.0.0` (after 2 minors) |
+| `Honua.Sdk.Admin.IHonuaAdminStylesClient` *(doc-deprecated)* | `6.x` | `Honua.Sdk.OgcFeatures.Styles.IHonuaOgcStylesClient` | `8.0.0` (retained in `7.0.0`) |
 
 ## Contract-Only Preview Surfaces
 

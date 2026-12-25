@@ -167,6 +167,8 @@ property. Current server contract fixtures use the canonical process id
 `honua-geoprocessing`.
 
 ```csharp
+using Honua.Sdk.Processes.Models;
+
 var job = await processes.SubmitJobAsync(
     "honua-geoprocessing",
     new HonuaProcessExecuteRequest

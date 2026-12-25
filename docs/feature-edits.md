@@ -19,6 +19,7 @@ Use `IHonuaFeatureEditClient` from `Honua.Sdk.Abstractions` when application
 code should apply edits without depending directly on one protocol package.
 
 ```csharp
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 
 IHonuaFeatureEditClient edits = featureEditClients
@@ -122,6 +123,7 @@ metadata, downloading attachment streams, adding attachment content, updating
 attachment content or metadata, and deleting attachments.
 
 ```csharp
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 
 IHonuaFeatureAttachmentClient attachments = attachmentClients
