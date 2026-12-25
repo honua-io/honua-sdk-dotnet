@@ -151,10 +151,8 @@ public sealed record SourceDescriptor
     /// <summary>Protocol-specific source locator.</summary>
     public SourceLocator Locator { get; init; } = new();
 
-    /// <summary>
-    /// Declared source capabilities. When empty, the source facade uses this SDK's protocol defaults.
-    /// </summary>
-    public IReadOnlyList<string> Capabilities { get; init; } = [];
+    /// <summary>Declared source capabilities; an empty list declares none, and null means this SDK's protocol defaults.</summary>
+    public IReadOnlyList<string>? Capabilities { get; init; }
 
     /// <summary>Optional field schema.</summary>
     public SourceSchema? Schema { get; init; }

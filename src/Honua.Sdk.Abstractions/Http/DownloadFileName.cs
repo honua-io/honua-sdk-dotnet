@@ -14,9 +14,10 @@ internal static class DownloadFileName
     public static string? WithoutPath(string? path)
     {
         var name = path?[(path.LastIndexOfAny(['/', '\\']) + 1)..];
-        return name is not null && IsPlainName(name) ? name : null;
+        // Windows reads a colon as the end of a drive letter or the start of an alternate stream name.
+        return name is not null && IsPlainName(name) ? name.Replace(':', '_') : null;
     }
 
     private static bool IsPlainName(string name)
-        => name.Trim('.', ' ').Length > 0 && !name.Any(character => char.IsControl(character) || character == ':');
+        => name.Trim('.', ' ').Length > 0 && !name.Any(char.IsControl);
 }

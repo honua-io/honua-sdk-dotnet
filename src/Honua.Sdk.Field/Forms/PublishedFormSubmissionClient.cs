@@ -178,7 +178,7 @@ public sealed class PublishedFormSubmissionClient
         SavedSubmissionMetadata sent,
         PublishedFormSubmissionReceipt receipt)
     {
-        if (receipt.FormId != formId || receipt.FormVersion != sent.FormVersion)
+        if (!string.Equals(receipt.FormId, formId, StringComparison.OrdinalIgnoreCase) || receipt.FormVersion != sent.FormVersion)
         {
             throw Receipts.Invalid("The response is not a receipt for the submitted form version.");
         }

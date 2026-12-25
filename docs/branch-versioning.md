@@ -113,8 +113,11 @@ var page = await featureServer.QueryAsync(
     cancellationToken);
 ```
 
-Only GeoServices REST edits can target a version. gRPC, OGC API Features and WFS edits throw `NotSupportedException`
-for a request with a `Session`.
+Provider-neutral queries name a version with `VersionName`, and `AddFeaturesAsync`, `UpdateFeaturesAsync` and
+`DeleteFeaturesAsync` with `FeatureServerEditOptions.GdbVersion`.
+
+Only GeoServices REST can read or edit a version. gRPC, OGC API Features and WFS throw `NotSupportedException`
+for a query with a `VersionName` and for an edit with a `Session`.
 
 ## Reconcile, Resolve Conflicts, and Post
 

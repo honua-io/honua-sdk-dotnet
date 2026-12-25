@@ -468,4 +468,13 @@ public sealed class HonuaOgcRecordsClientTests
 
     private static HonuaOgcRecordsClient CreateClientOverOneRecord() => TestHelpers.CreateOgcRecordsClient(_ => Task.FromResult(
         TestHelpers.CreateRawJsonResponse("""{ "type": "FeatureCollection", "features": [{ "type": "Feature", "id": "every-record" }] }""")));
+
+    [Fact]
+    public async Task IdWithAComma_IsRefusedBecauseItWouldSelectTwoRecords()
+    {
+        var client = TestHelpers.CreateOgcRecordsClient(_ => throw new InvalidOperationException("A request was sent."));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordsAsync("default", new OgcRecordsQuery { Ids = ["a,b"] }));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordsAsync("default", new OgcRecordsQuery { ExternalIds = ["a,b"] }));
+    }
 }

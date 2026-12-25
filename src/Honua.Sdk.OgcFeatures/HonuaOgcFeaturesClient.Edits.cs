@@ -257,7 +257,7 @@ public sealed partial class HonuaOgcFeaturesClient
         => new()
         {
             CommitUnknown = exception.HttpStatus is null or (>= 200 and < 300) or 502 or 504,
-            Unanswered = exception.FailureKind == HonuaFailureKind.InvalidResponse,
+            Unanswered = exception.FailureKind == HonuaFailureKind.InvalidResponse || exception.IsAuthFailure,
             Code = exception.HttpStatus,
             Message = exception.Message,
             Details = exception.ResponseBody

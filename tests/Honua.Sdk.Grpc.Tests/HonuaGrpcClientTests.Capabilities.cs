@@ -20,10 +20,30 @@ public partial class HonuaGrpcClientTests
 
         Assert.Equal(
             Ordered(FeatureCapabilities.Query, FeatureCapabilities.QueryExtent, FeatureCapabilities.QueryObjectIds, FeatureCapabilities.Stream),
-            descriptor.Capabilities);
+            descriptor.Capabilities!);
         var source = new HonuaSource(descriptor, new HonuaGrpcClient(new Mock<Proto.FeatureService.FeatureServiceClient>(MockBehavior.Strict).Object));
         await Assert.ThrowsAsync<NotSupportedException>(
             () => source.ApplyEditsAsync(new FeatureEditRequest { Source = descriptor.ToFeatureSource(), DeleteObjectIds = [1] }));
+    }
+
+    [Fact]
+    public async Task GetDescriptorAsync_LayerThatDeclaresNoCapability_AllowsNone()
+    {
+        var descriptor = await DiscoverAsync(new Proto.LayerDescriptor { Capabilities = new Proto.FeatureCapabilities() });
+
+        Assert.Empty(descriptor.Capabilities!);
+        var source = new HonuaSource(descriptor, new HonuaGrpcClient(new Mock<Proto.FeatureService.FeatureServiceClient>(MockBehavior.Strict).Object));
+        Assert.Empty(source.Capabilities);
+        await Assert.ThrowsAsync<NotSupportedException>(() => source.QueryAsync());
+    }
+
+    [Fact]
+    public async Task QueryAsync_NamedVersion_IsRefused()
+    {
+        var client = new HonuaGrpcClient(new Mock<Proto.FeatureService.FeatureServiceClient>(MockBehavior.Strict).Object);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.QueryAsync(
+            new FeatureQueryRequest { Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 }, VersionName = "sprint" }));
     }
 
     [Theory]
@@ -42,7 +62,7 @@ public partial class HonuaGrpcClientTests
 
         var descriptor = await DiscoverAsync(new Proto.LayerDescriptor { Capabilities = capabilities });
 
-        Assert.Equal([expected], descriptor.Capabilities);
+        Assert.Equal([expected], descriptor.Capabilities!);
     }
 
     [Fact]
@@ -54,7 +74,7 @@ public partial class HonuaGrpcClientTests
             Relationships = { new Proto.RelationshipDescriptor { RelationshipId = 7, RelatedLayerId = 3 } },
         });
 
-        Assert.Contains(FeatureCapabilities.QueryRelated, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryRelated, descriptor.Capabilities!);
     }
 
     [Fact]
@@ -62,8 +82,8 @@ public partial class HonuaGrpcClientTests
     {
         var descriptor = await DiscoverAsync(new Proto.LayerDescriptor());
 
-        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
         Assert.False(descriptor.Schema!.EditCapabilities!.SupportsAdds);
         Assert.False(descriptor.Schema.AttachmentCapabilities!.SupportsList);
     }

@@ -10,13 +10,12 @@ namespace Honua.Sdk.Offline;
 
 public sealed partial class OfflineSyncEngine
 {
-    private const int HttpForbidden = 403;
-
     // GeoServices REST per-feature edit result codes.
     private const int UnspecifiedErrorCode = 1000;
     private const int UpdateNotFoundCode = 1002;
     private const int UpdateConflictCode = 1004;
     private const int FeatureLockedCode = 1005;
+    private const int NotPermittedCode = 1007;
     private const int CommitOutcomeUnknownCode = 1009;
 
     private const string GrpcFailedPrecondition = "9";
@@ -37,6 +36,7 @@ public sealed partial class OfflineSyncEngine
         if (_options.ConflictStrategy == OfflineConflictStrategy.ClientWins)
         {
             var forced = await UploadOperationAsync(operation with { Delivery = upload.Delivery ?? operation.Delivery }, EditWriteMode.Forced, cancellationToken).ConfigureAwait(false);
+            forced = await SettleMissingFeatureAsync(operation, forced, cancellationToken).ConfigureAwait(false);
             if (forced.Outcome != UploadEvaluationOutcome.Conflict)
             {
                 return await ApplyUploadOutcomeAsync(operation, forced, cancellationToken).ConfigureAwait(false);
@@ -142,7 +142,18 @@ public sealed partial class OfflineSyncEngine
         };
 
     private static string FormatException(Exception exception)
-        => exception.ToString();
+    {
+        var messages = new List<string>();
+        for (var cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (!messages.Exists(message => message.Contains(cause.Message, StringComparison.Ordinal)))
+            {
+                messages.Add(cause.Message);
+            }
+        }
+
+        return string.Join(" ", messages);
+    }
 
     private static OfflineSyncFailure ToRetryableFailure(OfflineChangeJournalEntry operation, string reason)
         => new()
@@ -198,6 +209,9 @@ public sealed partial class OfflineSyncEngine
         // The server answered that it did not apply the edit, and can repeat that answer to the same idempotency key.
         public bool WasRefused { get; init; }
 
+        // The server refused the add, but its answer does not rule out that it stored the feature.
+        public bool IsUnclearRefusal { get; init; }
+
         public bool MayBeApplied { get; init; }
 
         public bool FeatureIsGone { get; init; }
@@ -222,14 +236,14 @@ public sealed partial class OfflineSyncEngine
         public static UploadEvaluation Retryable(string reason, FeatureEditError? error) =>
             new(EditDelivery.IsAnswered(error) ? UploadEvaluationOutcome.RetryableFailure : UploadEvaluationOutcome.Unanswered, reason, error)
             {
-                LacksPermission = error is { Code: HttpForbidden },
+                LacksPermission = error is { Code: EditDelivery.HttpForbidden },
             };
 
         public static UploadEvaluation Retryable(Exception failure) =>
             new(EditDelivery.IsAnswered(failure) ? UploadEvaluationOutcome.RetryableFailure : UploadEvaluationOutcome.Unanswered, FormatException(failure), null)
             {
                 MayBeApplied = EditDelivery.MayBeApplied(failure),
-                LacksPermission = failure is HonuaException { HttpStatus: HttpForbidden } or HonuaException { FailureKind: HonuaFailureKind.Authorization },
+                LacksPermission = failure is HonuaException { HttpStatus: EditDelivery.HttpForbidden } or HonuaException { FailureKind: HonuaFailureKind.Authorization },
             };
 
         // A defect can repeat every time, so it uses up the attempts of the edit.

@@ -17,7 +17,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
 
     private readonly WebSocket _socket;
     private readonly HonuaFeatureStreamClientOptions _options;
-    private readonly FeatureStreamSubscriptionRouter _router = new();
+    private readonly FeatureStreamSubscriptionRouter _router;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly CancellationTokenSource _cts = new();
     private readonly FeatureStreamHeartbeatRequests _heartbeats;
@@ -26,8 +26,6 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
     private readonly Task _receiveLoopTask;
     private Task _silenceWatchTask = Task.CompletedTask;
     private Exception? _terminalError;
-    private volatile string? _lastResumeToken;
-    private long _lastSequenceNumber = -1;
     private int _disposed;
 
     private FeatureStreamConnectionSession(
@@ -40,11 +38,8 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         ConnectionId = connection.ConnectionId;
         ConnectedAt = connection.ConnectedAt;
         StartResumeToken = connection.ResumeToken;
-        _lastResumeToken = connection.ResumeToken;
-        if (connection.LastSequenceNumber.HasValue)
-        {
-            _lastSequenceNumber = connection.LastSequenceNumber.Value;
-        }
+        Progress = new FeatureStreamReadProgress(new FeatureStreamPosition(connection.ResumeToken, connection.LastSequenceNumber));
+        _router = new FeatureStreamSubscriptionRouter(Progress);
 
         _heartbeats = new FeatureStreamHeartbeatRequests(options.HeartbeatTimeout, options.Clock);
         _liveness = new FeatureStreamLivenessMonitor(options.HeartbeatTimeout, options.Clock);
@@ -57,9 +52,9 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
 
     public string? StartResumeToken { get; }
 
-    public string? LastResumeToken => _lastResumeToken;
+    public FeatureStreamReadProgress Progress { get; }
 
-    public long? LastSequenceNumber => Interlocked.Read(ref _lastSequenceNumber) is var value and >= 0 ? value : null;
+    public FeatureStreamPosition LastRead => Progress.Reached;
 
     public bool IsHealthy => Volatile.Read(ref _terminalError) is null && _socket.State == WebSocketState.Open && Volatile.Read(ref _disposed) == 0;
 
@@ -90,14 +85,17 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
     }
 
     public FeatureStreamConnection ToConnectionSnapshot()
-        => new()
+    {
+        var lastRead = LastRead;
+        return new()
         {
             ConnectionId = ConnectionId,
             State = IsHealthy ? FeatureStreamConnectionState.Connected : FeatureStreamConnectionState.Closed,
             ConnectedAt = ConnectedAt,
-            ResumeToken = LastResumeToken,
-            LastSequenceNumber = LastSequenceNumber,
+            ResumeToken = lastRead.ResumeToken,
+            LastSequenceNumber = lastRead.SequenceNumber,
         };
+    }
 
     public void StartHeartbeats(TimeSpan? interval)
     {
@@ -331,26 +329,9 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         var events = FeatureStreamWireTranslator.TranslateIncomingFrame(json, ConnectionId);
         foreach (var item in events)
         {
-            if (_router.Delivers(item))
-            {
-                RecordProgress(item);
-            }
-
+            _router.RecordReceipt(item);
             ResolvePendingControlWaiters(item);
             await _router.RouteAsync(item, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private void RecordProgress(FeatureStreamEvent item)
-    {
-        if (!string.IsNullOrWhiteSpace(item.ResumeToken))
-        {
-            _lastResumeToken = item.ResumeToken;
-        }
-
-        if (item.SequenceNumber.HasValue)
-        {
-            Interlocked.Exchange(ref _lastSequenceNumber, item.SequenceNumber.Value);
         }
     }
 
@@ -358,12 +339,13 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
     {
         if (item.Kind == FeatureStreamEventKind.Heartbeat)
         {
+            var lastRead = LastRead;
             _heartbeats.Answer(new FeatureStreamHeartbeat
             {
                 ConnectionId = ConnectionId,
                 Timestamp = item.Timestamp,
-                ResumeToken = LastResumeToken,
-                LastSequenceNumber = LastSequenceNumber,
+                ResumeToken = lastRead.ResumeToken,
+                LastSequenceNumber = lastRead.SequenceNumber,
             });
         }
 

@@ -114,8 +114,10 @@ The key stays the same until the server returns a result in which it did not app
 edit, so the server applies the edit once even when its reply was lost. After such a
 result the next send uses a new key, because a server can repeat a result to a known
 key. An add keeps its key when the result has the general code 1000, a code that can
-follow a commit such as 500, or no code, because the server may have stored it. A
-server that repeats its result then refuses a retry until it forgets the key. Set
+follow a commit such as 500, or no code, because the server may have stored it. When
+the server answers the next send with code 1000 or no code again, the engine takes it
+that nothing was stored, and sends the add again at once with a new key. This holds for
+Honua Server, which reports an add that it may have stored in another way. Set
 `RequireIdempotentEdits` to refuse clients that send no key.
 
 A server forgets a key after some time, and Honua Server does so after 24 hours. Set
@@ -249,7 +251,7 @@ it with these versions:
 - An attribute that no version contains cannot be compared, and neither can the
   geometry in a delete when no version has one. Store the complete feature.
 - An update conflicts when the feature is gone from the server. A delete of such a
-  feature does not: the server's answer decides.
+  feature does not: a feature that is gone needs no delete.
 
 `ManualReview` records the conflict with the current feature in
 `OfflineConflictEnvelope.ServerFeature` and sends nothing. To keep the local edit,
@@ -273,19 +275,22 @@ never by message text:
 | Failure | Edit | Pull source |
 |---|---|---|
 | Outage: transport error, timeout, 408, 429, any 5xx, an answer that cannot be read, a redirect or the sign-in page of a network, or an unclassified failure that is not a client error | Held for retry without using up an attempt | Reported as retryable |
-| Sign-in or permission missing (401, 498, 499, 403, or 407 from a proxy) | Held for retry without using up an attempt | 401, 498 and 499 are reported as retryable, 403 and 407 as not retryable |
-| The server answers the edit without accepting or refusing it, such as a locked feature or an incomplete receipt | Held for retry, up to `MaxAttempts` | Reported as retryable |
+| Sign-in or permission missing for the whole request (401, 498, 499, 403, or 407 from a proxy) | Held for retry without using up an attempt | 401, 498 and 499 are reported as retryable, 403 and 407 as not retryable |
+| The server answers the edit without accepting or refusing it, such as a locked feature, a 403 in the result of the edit, or an incomplete receipt | Held for retry, up to `MaxAttempts` | Reported as retryable |
 | Conflict (409, 412, feature edit code 1004, or a change found on the server) | Follows `ConflictStrategy` | Reported as not retryable |
-| The server does not have the feature of an update (404 or feature edit code 1002) | Goes to manual review under every `ConflictStrategy` when the edit has a base. Without one it is marked failed, and kept with its content | |
+| The server does not have the feature of an update (404, feature edit code 1002, or a refusal other than for a permission or a lock, after which the engine cannot find the feature) | Goes to manual review under every `ConflictStrategy` when the edit has a base. Without one it is marked failed, and kept with its content | |
+| The server refuses a delete for another reason than a permission or a lock, and the engine finds that the feature is gone | Done | |
 | Any other rejection, such as 400, or 404 for the whole request | Marked failed, and kept with its content | Reported as not retryable |
 
 An outage can last any time: the edits stay pending, each sync reports the outage in
 `Push.Failures` and the number of edits it left in `PendingChangeCount`, and the
 first sync after the outage and `RetryDelay` sends them. The exception is an add that
 the server may already have stored. It goes to review at once when its client sends no
-idempotency key, and otherwise when the outage lasts longer than
-`IdempotencyKeyLifetime`. A timeout, a lost reply and most 5xx answers leave this open;
-a connection that was never made and a missing sign-in or permission do not.
+idempotency key, and otherwise when no send confirms it within `IdempotencyKeyLifetime`
+of the first unclear one. A timeout, a lost reply and most 5xx answers leave this open;
+a connection that was never made and a missing sign-in or permission do not. A device
+that cannot reach the server for days therefore keeps its keyed adds queued, and sends
+them when it is back.
 
 An add without an idempotency key goes to review when the server may already have
 stored it: the reply was lost, timed out or could not be read, the caller canceled
@@ -309,10 +314,15 @@ A pull fails when a source returns the same page twice in a row and gives neithe
 feature identifiers nor a total. Such a source may ignore the requested offset, and
 the pull would never end.
 
+A source that refuses an offset fails the pull at its second page. The rows of the
+first page stay stored, no local row is deleted, and the next pull starts again. When
+the server can send all rows of such a source in one answer, set both `PageSize` and
+`MaxFeatureCount` to the number of rows, and the engine asks for no second page.
+
 ### Failed edits
 
 An edit fails when the server refuses it, or when the server has answered it
-`MaxAttempts` times without a decision. The engine does not send a failed edit again
+`MaxAttempts` times without a decision. The reason then names the last answer. The engine does not send a failed edit again
 and no pull replaces the local value. The application decides:
 
 ```csharp
@@ -330,7 +340,8 @@ permission that the user will not get. Do not call it while a sync is running.
 
 OGC API Features and WFS deletes have no idempotency key. When the reply to such a
 delete is lost, the server can refuse the next one because the feature is already
-gone. The delete is then listed as failed, and you can discard it.
+gone. The engine then looks for the feature, and records the delete as done when the
+server does not have it.
 
 A later edit of the same feature does not wait for a failed one. When you retry the
 earlier edit after the later one was uploaded, its `BaseFeatures` make the engine
@@ -363,7 +374,7 @@ so the next push skips that edit.
 HTTP 409 exceptions follow the same conflict strategy as item errors, except for a
 client that sends idempotency keys: there, 409 for the whole request means that an
 earlier request with the key may still be running, so the engine holds the edit and
-sends it again.
+sends it again without counting an attempt.
 The engine marks invalid update and delete requests as failed
 when the provider identifies the invalid argument. It treats an argument
 error during an add as an incomplete receipt because the provider may
@@ -390,6 +401,11 @@ var replicaClient = new ReplicaSyncClient(httpClient);
 var replica = await replicaClient.CreateReplicaAsync("assets", "field-tablet-1", layerIds: [0, 2], cancellationToken);
 var changes = await replicaClient.ExtractChangesAsync("assets", replica.ReplicaId, cancellationToken);
 ```
+
+The client reads downloaded changes from the layer entries (`addFeatures`, `updateFeatures`, `deleteIds`), from their
+`features` object (`adds`, `updates`, `deleteIds`), or from both, and delivers each change once. A reply whose changes it
+cannot read raises `ReplicaSyncException`. Keep the generation that you have applied and pass it as `receivedServerGen`
+to synchronize again from there; without it, the server continues after the reply that you could not read.
 
 `ReplicaSyncClient` enforces a bounded response ceiling (`DefaultMaxResponseBytes = 64 MiB`,
 configurable via constructor) and returns typed generation cursors (`ServerGen`) alongside layer

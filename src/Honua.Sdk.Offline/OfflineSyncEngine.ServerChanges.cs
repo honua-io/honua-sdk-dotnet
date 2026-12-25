@@ -153,6 +153,86 @@ public sealed partial class OfflineSyncEngine
             failure.Edit.OperationKind == OfflineEditOperationKind.Add && FeatureIdentity.Of(failure.Edit).Overlaps(identities));
     }
 
+    // A server can report a missing feature with a general code, so the engine looks for the feature itself.
+    private async Task<UploadEvaluation> SettleMissingFeatureAsync(
+        OfflineChangeJournalEntry edit, UploadEvaluation upload, CancellationToken cancellationToken)
+    {
+        if (!upload.FeatureIsGone && !(MayMissItsFeature(edit, upload) && await IsGoneAsync(edit, cancellationToken).ConfigureAwait(false)))
+        {
+            return upload;
+        }
+
+        if (await FollowsFailedAddAsync(edit, cancellationToken).ConfigureAwait(false))
+        {
+            return UploadEvaluation.Fatal("The add of this feature failed, so the server does not have it. Retry the add first, then this edit.");
+        }
+
+        if (edit.OperationKind == OfflineEditOperationKind.Delete)
+        {
+            return UploadEvaluation.Success(new FeatureEditResponse
+            {
+                DeleteResults = [.. EditedIds(edit).Select(id => new FeatureEditResult { Id = id, Succeeded = true })],
+            });
+        }
+
+        return upload.FeatureIsGone ? upload : MissingFeature(edit, upload.Reason ?? "The feature is gone.", upload.Error);
+    }
+
+    private static bool MayMissItsFeature(OfflineChangeJournalEntry edit, UploadEvaluation upload)
+        => IsRefusal(upload)
+            && !ProtectsTheFeature(upload.Error)
+            && (edit.OperationKind == OfflineEditOperationKind.Delete
+                || (edit.OperationKind == OfflineEditOperationKind.Update && GetKnownVersions(edit).Count > 0));
+
+    // The server has a feature that the user may not change now, although the user may not see it either.
+    private static bool ProtectsTheFeature(FeatureEditError? error)
+        => error?.Code is EditDelivery.HttpForbidden or EditDelivery.HttpLocked or FeatureLockedCode or NotPermittedCode;
+
+    private static bool IsRefusal(UploadEvaluation upload)
+        => upload is { Delivery: not null, Outcome: UploadEvaluationOutcome.FatalFailure }
+            or { Delivery: not null, Outcome: UploadEvaluationOutcome.RetryableFailure, Error: not null };
+
+    private async Task<bool> IsGoneAsync(OfflineChangeJournalEntry edit, CancellationToken cancellationToken)
+    {
+        var ids = EditedIds(edit);
+        if (ids.Length == 0)
+        {
+            return false;
+        }
+
+        var request = new FeatureQueryRequest { Source = edit.Source, FeatureIds = ids, IncludeGeometry = false };
+        try
+        {
+            await foreach (var page in _queryClients.GetFor(edit.Source).QueryPagesAsync(request, cancellationToken).ConfigureAwait(false))
+            {
+                if (page.Features.Count > 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            LogPushFeatureNotRead(_logger, ex, edit.PackageId, edit.SourceId, edit.OperationId);
+            return false;
+        }
+    }
+
+    private static string[] EditedIds(OfflineChangeJournalEntry edit)
+    {
+        var featureId = edit.Feature is { } feature
+            ? string.IsNullOrWhiteSpace(feature.Id) ? feature.ObjectId?.ToString(CultureInfo.InvariantCulture) : feature.Id
+            : null;
+        return
+        [
+            .. featureId is null ? [] : new[] { featureId },
+            .. edit.DeleteIds,
+            .. edit.DeleteObjectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)),
+        ];
+    }
+
     // A delete discards every value, so any value that no known version has is a conflict.
     private static IReadOnlyList<string> FindConflictingFields(
         OfflineChangeJournalEntry edit, FeatureRecord[] knownVersions, FeatureRecord current)

@@ -20,6 +20,26 @@ public sealed class EmptyIdSelectionTests
                 () => client.GetItemsPagesAsync("parks", NoIds, canceled).CountAsync().AsTask());
         });
 
+    [Fact]
+    public Task IdWithAComma_IsRefusedBecauseItWouldSelectTwoFeatures()
+        => WithoutRequestAsync(async client =>
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => client.GetItemsAsync("parks", new OgcItemsParams { Ids = ["7,8"] }));
+            await Assert.ThrowsAsync<ArgumentException>(() => client.QueryAsync(new FeatureQueryRequest
+            {
+                Source = new FeatureSource { CollectionId = "parks" },
+                FeatureIds = ["7,8"],
+            }));
+        });
+
+    [Fact]
+    public Task QueryThatNamesAVersion_IsRefused()
+        => WithoutRequestAsync(client => Assert.ThrowsAsync<NotSupportedException>(() => client.QueryAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { CollectionId = "parks" },
+            VersionName = "sprint",
+        })));
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]

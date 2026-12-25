@@ -4,7 +4,6 @@
 using Honua.Sdk.Internal.Ogc;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
-using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
@@ -125,15 +124,17 @@ public sealed partial class HonuaWfsClient
     }
 
     private static async Task<TResult> ReadPageAsync<TResult>(
-        IWfsOutputFormatHandler<TResult> handler, MemoryStream page, CancellationToken cancellationToken)
+        IWfsOutputFormatHandler<TResult> handler, Stream page, CancellationToken cancellationToken)
     {
         try
         {
             return await handler.ReadAsync(page, cancellationToken).ConfigureAwait(false);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (HonuaResponseReader.IsUnreadable(ex))
         {
-            var body = DecodeText(page.GetBuffer().AsSpan(0, (int)Math.Min(page.Length, ErrorDocument.MaxLength)), charSet: null);
+            var body = page is MemoryStream buffered && buffered.TryGetBuffer(out var bytes)
+                ? DecodeText(bytes.AsSpan(0, Math.Min(bytes.Count, (int)ErrorDocument.MaxLength)), charSet: null)
+                : null;
             throw OwsFailures.Reader.Invalid($"The WFS features response is not readable: {ex.Message}", body, ex);
         }
     }

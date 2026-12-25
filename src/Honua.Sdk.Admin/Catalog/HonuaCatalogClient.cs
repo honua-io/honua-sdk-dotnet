@@ -33,7 +33,6 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     {
         var normalizedOptions = NormalizeOptions(options);
         var serviceLoad = await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false);
-        var services = serviceLoad.Services;
 
         if (CanPageLayersFromSummaries(normalizedOptions))
         {
@@ -44,7 +43,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         var items = new List<CatalogItem>();
         if (IncludesKind(normalizedOptions, CatalogItemKind.Service))
         {
-            items.AddRange((await WithGeometryTypesAsync(services, normalizedOptions, cancellationToken).ConfigureAwait(false)).Select(ToItem));
+            items.AddRange((await WithGeometryTypesAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false)).Select(ToItem));
         }
 
         if (IncludesKind(normalizedOptions, CatalogItemKind.Layer))
@@ -62,8 +61,8 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         CancellationToken cancellationToken = default)
     {
         var normalizedOptions = NormalizeOptions(options);
-        var services = (await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false)).Services;
-        services = await WithGeometryTypesAsync(services, normalizedOptions, cancellationToken).ConfigureAwait(false);
+        var serviceLoad = await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false);
+        var services = await WithGeometryTypesAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false);
         return ApplyDetailQuery(services, WithoutKindFilter(normalizedOptions), ToItem, static item => item.Service!);
     }
 

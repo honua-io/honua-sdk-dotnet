@@ -93,10 +93,11 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         var resumeCursor = FeatureStreamWireTranslator.ResolveResumeCursor(request.ResumeToken, request.LastSequenceNumber);
         var subscriptions = request.Subscriptions.Select(SubscriptionStart.From).Select(start => start with { Cursor = start.Cursor ?? resumeCursor });
         var session = await ReplaceSessionAsync(subscriptions, cancellationToken).ConfigureAwait(false);
-        return session.ToConnectionSnapshot() with
+        var connection = session.ToConnectionSnapshot();
+        return connection with
         {
-            ResumeToken = session.LastResumeToken ?? resumeCursor,
-            LastSequenceNumber = session.LastSequenceNumber ?? request.LastSequenceNumber,
+            ResumeToken = connection.ResumeToken ?? resumeCursor,
+            LastSequenceNumber = connection.LastSequenceNumber ?? request.LastSequenceNumber,
         };
     }
 
@@ -122,6 +123,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             attached = null;
             if (fault is null)
             {
+                var snapshotCursor = lastResumeCursor;
                 lastResumeCursor ??= session!.StartResumeToken;
                 using var registration = new SubscriptionRegistration(session!, subscriptionId, buffer!);
                 await foreach (var step in buffer!.DrainAsync(cancellationToken).ConfigureAwait(false))
@@ -133,7 +135,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
                     }
 
                     reconnectAttempt = ProvesTheStreamWorks(step.Event!) ? 0 : reconnectAttempt;
-                    lastResumeCursor = AdvanceResumeCursor(step.Event!, lastResumeCursor);
+                    lastResumeCursor = AdvanceResumeCursor(step.Event!, IsSnapshotRow(step.Event!) ? snapshotCursor : lastResumeCursor);
                     yield return step.Event!;
                 }
             }
@@ -225,6 +227,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
 
         var subscriptionId = start.Request.SubscriptionId.Trim();
         var buffer = session.RegisterSubscription(subscriptionId, _backpressure);
+        buffer.Position = new FeatureStreamPosition(start.Cursor, SequenceNumber: null);
         var fault = await TrySendControlFrameAsync(session, frame, cancellationToken).ConfigureAwait(false);
         if (fault is not null)
         {
@@ -355,6 +358,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             var frame = FeatureStreamWireTranslator.ToSubscribeControlFrame(start.Request, start.Cursor);
             var subscriptionId = start.Request.SubscriptionId.Trim();
             var buffer = session.RegisterSubscription(subscriptionId, _backpressure);
+            buffer.Position = new FeatureStreamPosition(start.Cursor, SequenceNumber: null);
             try
             {
                 await session.SendControlFrameAsync(frame, cancellationToken).ConfigureAwait(false);
@@ -445,6 +449,10 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             HonuaFeatureStreamException or WebSocketException or IOException => true,
             _ => false,
         };
+
+    // Until a snapshot is complete, only the cursor that started it brings the rows that are still missing.
+    private static bool IsSnapshotRow(FeatureStreamEvent item)
+        => item.Kind == FeatureStreamEventKind.Insert && !FeatureStreamPosition.Of(item).IsKnown;
 
     private static string? AdvanceResumeCursor(FeatureStreamEvent item, string? current)
         => !string.IsNullOrWhiteSpace(item.ResumeToken) ? item.ResumeToken : current;

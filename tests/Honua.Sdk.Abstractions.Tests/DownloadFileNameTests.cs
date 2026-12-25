@@ -14,7 +14,8 @@ public sealed class DownloadFileNameTests
     [InlineData("\"C:\\\\temp\\\\parcels.csv\"", "parcels.csv")]
     [InlineData("\"/etc/\"", null)]
     [InlineData("\"..\"", null)]
-    [InlineData("\"C:parcels.csv\"", null)]
+    [InlineData("\"C:parcels.csv\"", "C_parcels.csv")]
+    [InlineData("\"Site photo 10:42.jpg\"", "Site photo 10_42.jpg")]
     [InlineData("\" \"", null)]
     public void Name_HasNoPath(string sent, string? expected)
     {

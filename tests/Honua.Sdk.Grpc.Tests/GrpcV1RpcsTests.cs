@@ -306,9 +306,9 @@ public class GrpcV1RpcsTests
         Assert.True(descriptor.Schema?.EditCapabilities?.SupportsCreateOrUpdate());
         Assert.False(descriptor.Schema?.EditCapabilities?.SupportsDeletes);
         Assert.True(descriptor.Schema?.AttachmentCapabilities?.SupportsList);
-        Assert.Contains(FeatureCapabilities.QueryRelated, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryRelated, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
     }
 
     [Fact]

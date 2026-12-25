@@ -275,6 +275,16 @@ public class MobileRequestConvertersTests
     }
 
     [Fact]
+    public void RequestForABranchVersion_IsRefused()
+    {
+        var edit = new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, GdbVersion = "sprint", Deletes = [1] };
+        var query = new QueryFeaturesRequest { ServiceId = "svc", LayerId = 0, GdbVersion = "sprint" };
+
+        Assert.Throws<NotSupportedException>(() => MobileRequestConverters.ToGrpcApplyEditsRequest(edit));
+        Assert.Throws<NotSupportedException>(() => MobileRequestConverters.ToGrpcQueryRequest(query));
+    }
+
+    [Fact]
     public void ToGrpcApplyEditsRequest_ThrowsOnNull()
     {
         Assert.Throws<ArgumentNullException>(() => MobileRequestConverters.ToGrpcApplyEditsRequest(null!));

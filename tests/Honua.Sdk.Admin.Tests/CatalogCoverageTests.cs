@@ -22,6 +22,18 @@ public sealed class CatalogCoverageTests
     }
 
     [Fact]
+    public async Task ServiceWhoseLayerListNamesNoGeometry_IsFilteredByItsLayers()
+    {
+        var client = Client(uri => uri.AbsolutePath == "/rest/services/parks/FeatureServer"
+            ? TestHelpers.CreateRawJsonResponse(new { layers = new[] { new { id = 0, name = "Trees" }, new { id = 1, name = "Lawns" } } })
+            : Reply(uri));
+
+        var services = await client.ListServicesAsync(new CatalogQueryOptions { GeometryTypes = ["Polygon"] });
+
+        Assert.Equal("parks", Assert.Single(services).Name);
+    }
+
+    [Fact]
     public async Task LayerList_HoldsTablesAndLayersOfServicesWithoutAFeatureServer()
     {
         var client = Client();

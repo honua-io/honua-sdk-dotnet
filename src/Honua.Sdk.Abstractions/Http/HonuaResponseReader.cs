@@ -53,12 +53,15 @@ internal sealed class HonuaResponseReader(Func<string, HonuaHttpFailure, HonuaHt
         {
             return parse();
         }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException
-            or FormatException or KeyNotFoundException or InvalidDataException or XmlException)
+        catch (Exception ex) when (IsUnreadable(ex))
         {
             throw Invalid($"The {answer} is not readable: {ex.Message}", body, ex);
         }
     }
+
+    public static bool IsUnreadable(Exception exception)
+        => exception is JsonException or NotSupportedException or InvalidOperationException
+            or FormatException or KeyNotFoundException or InvalidDataException or XmlException;
 
     public HonuaHttpException Invalid(string message, string? body = null, Exception? innerException = null)
     {

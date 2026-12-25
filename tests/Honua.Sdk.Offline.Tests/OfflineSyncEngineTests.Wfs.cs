@@ -135,6 +135,37 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
+    public async Task PushAsync_WfsDeleteByResourceId_RecordsUpload()
+    {
+        using var http = CreateWfsHttpClient(_ => WfsResponse("<TransactionSummary><totalDeleted>1</totalDeleted></TransactionSummary>"));
+        var delete = WfsOperation(OfflineEditOperationKind.Delete) with { DeleteObjectIds = [], DeleteIds = ["parks.42"] };
+        var journal = new RecordingUploadJournal(delete);
+        var engine = CreateEngine(new FakeQueryClient(), new HonuaWfsClient(http), new FakeOfflineStore(), journal);
+
+        var result = await engine.PushAsync("field-area-1");
+
+        Assert.Equal(1, result.Succeeded);
+        Assert.Equal(42, Assert.Single(Assert.Single(journal.Uploads).Response.DeleteResults).ObjectId);
+    }
+
+    [Fact]
+    public async Task PushAsync_WfsDeleteOfNumericAndNamedResourceIds_RecordsUpload()
+    {
+        using var http = CreateWfsHttpClient(_ => WfsResponse("<TransactionSummary><totalDeleted>2</totalDeleted></TransactionSummary>"));
+        var delete = WfsOperation(OfflineEditOperationKind.Delete) with
+        {
+            DeleteObjectIds = [],
+            DeleteIds = ["parks.42", "parks.north-8"],
+        };
+        var journal = new RecordingUploadJournal(delete);
+        var engine = CreateEngine(new FakeQueryClient(), new HonuaWfsClient(http), new FakeOfflineStore(), journal);
+
+        var result = await engine.PushAsync("field-area-1");
+
+        Assert.Equal(1, result.Succeeded);
+    }
+
+    [Fact]
     public async Task PushAsync_HttpConflictOnUpdate_RecordsConflictAndUploadsNextAdd()
     {
         var posts = 0;

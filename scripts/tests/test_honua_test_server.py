@@ -136,6 +136,14 @@ class StartTests(unittest.TestCase):
         self.assertEqual({"server-image": OTHER_IMAGE, "seed-ref": OTHER_COMMIT,
                           "fixture-revision": SEED_DIGEST}, published)
 
+    def test_the_test_service_allows_replicas_before_clients_start(self):
+        host = FakeHost()
+        _, args = self.start(host)
+        seeds = [command[-1] for command in host.commands if "--file" in command]
+        copied = next((seed for seed in seeds if seed.endswith("offline-sync.sql")), None)
+        self.assertIsNotNone(copied)
+        self.assertIn("ARRAY['Sync']", Path(copied).read_text())
+
     def test_clients_receive_the_address_credentials_and_fixture_identifiers(self):
         host = FakeHost()
         _, args = self.start(host)
@@ -181,6 +189,7 @@ class StartTests(unittest.TestCase):
         self.assertEqual("false", configuration["Geocoding__Providers__Nominatim__Enabled"])
         self.assertEqual("true", configuration["Capabilities__Experimental__realtime.feature-streams__Enabled"])
         self.assertEqual("true", configuration["Capabilities__Experimental__versioning.branch__Enabled"])
+        self.assertEqual("true", configuration["Capabilities__Experimental__sync.offline__Enabled"])
         self.assertEqual("local", configuration["Routing__Provider"])
 
 

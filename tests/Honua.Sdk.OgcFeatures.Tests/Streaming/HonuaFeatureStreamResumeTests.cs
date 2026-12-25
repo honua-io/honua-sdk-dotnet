@@ -99,6 +99,69 @@ public sealed class HonuaFeatureStreamResumeTests
     }
 
     [Fact]
+    public async Task HeartbeatToken_StaysBeforeAChangeThatNoReaderHasTaken()
+    {
+        await using var client = CreateClient(() => ConnectedSocket((message, self) =>
+        {
+            if (IsPing(message))
+            {
+                self.EnqueueText("""{"type":"heartbeat","timestamp":"2026-05-01T12:00:05Z"}""");
+            }
+            else if (IsSubscribe(message))
+            {
+                EnqueueChanges(self, 41, 2);
+            }
+        }));
+        var connection = await client.ConnectAsync(new FeatureStreamConnectRequest());
+        var request = new FeatureStreamHeartbeatRequest { ConnectionId = connection.ConnectionId };
+        await using var events = client.SubscribeAsync(Subscription).GetAsyncEnumerator();
+        Assert.True(await events.MoveNextAsync());
+
+        var afterTheFirst = await client.HeartbeatAsync(request);
+        Assert.True(await events.MoveNextAsync());
+        var afterTheSecond = await client.HeartbeatAsync(request);
+
+        Assert.Equal(("features:41", 41L), (afterTheFirst.ResumeToken, afterTheFirst.LastSequenceNumber));
+        Assert.Equal(("features:42", 42L), (afterTheSecond.ResumeToken, afterTheSecond.LastSequenceNumber));
+    }
+
+    [Fact]
+    public async Task HeartbeatToken_PassesTheUnreadChangesOfAnEndedSubscription()
+    {
+        var socket = ConnectedSocket((message, self) =>
+        {
+            if (message.Contains("\"unsubscribe\"", StringComparison.Ordinal))
+            {
+                self.EnqueueText("""{"type":"status","status":"unsubscribed","subscriptionId":"sub-1","timestamp":"2026-05-01T12:00:00Z"}""");
+            }
+        });
+        await using var session = await FeatureStreamConnectionSession.OpenAsync(
+            socket, new HonuaFeatureStreamClientOptions { HeartbeatTimeout = HeartbeatTimeout, Clock = new ManualClock() }, CancellationToken.None);
+        session.RegisterSubscription(SubscriptionId, Buffer(FeatureStreamBackpressureMode.Wait));
+        EnqueueChanges(socket, 41, 2);
+        await UntilAsync(() => session.Progress.UnreadCount == 2);
+        Assert.Null(session.LastRead.ResumeToken);
+
+        await session.UnsubscribeAsync(SubscriptionId, CancellationToken.None);
+
+        Assert.Equal("features:42", session.LastRead.ResumeToken);
+    }
+
+    [Fact]
+    public async Task EventWithoutAnObjectId_HasNone()
+    {
+        await using var client = CreateClient(() => SocketThatSends(self =>
+        {
+            self.EnqueueText(Change(cursor: 41, sequence: 1).Replace("\"objectId\":41,", "", StringComparison.Ordinal));
+            self.EnqueueText(SnapshotRow(1).Replace(",\"objectId\":1", "", StringComparison.Ordinal));
+        }));
+
+        var received = await TakeAsync(client, 2);
+
+        Assert.All(received, item => Assert.Null(item.ObjectId));
+    }
+
+    [Fact]
     public async Task ConnectionLostDuringTheSnapshot_AsksForTheSnapshotAgain()
     {
         var resumed = SocketThatSends(self =>
@@ -133,6 +196,142 @@ public sealed class HonuaFeatureStreamResumeTests
         Assert.Equal([1L, 1L, 2L], received.Where(item => item.Kind == FeatureStreamEventKind.Insert).Select(item => item.ObjectId));
         Assert.All(received[..^1], item => Assert.Null(item.ResumeToken));
         Assert.Equal("features:50", received[^1].ResumeToken);
+    }
+
+    [Fact]
+    public async Task ConnectionLostDuringTheFirstSnapshot_StartsWithoutACursorAgain()
+    {
+        var second = SocketThatSends(self =>
+        {
+            self.EnqueueText(SnapshotRow(1));
+            self.EnqueueText(SnapshotRow(2));
+        });
+        var sockets = new Queue<FakeFeatureStreamWebSocket>(
+        [
+            ConnectedSocket((message, self) =>
+            {
+                if (IsSubscribe(message))
+                {
+                    self.EnqueueText(SnapshotRow(1));
+                    self.EnqueueError(new WebSocketException("dropped"));
+                }
+            }, cursor: 50),
+            second,
+        ]);
+        await using var client = CreateClient(sockets.Dequeue);
+
+        var received = await TakeAsync(client, 3);
+
+        Assert.DoesNotContain("\"cursor\"", Assert.Single(second.SentMessages, IsSubscribe), StringComparison.Ordinal);
+        Assert.Equal([1L, 1L, 2L], received.Select(item => item.ObjectId));
+    }
+
+    [Fact]
+    public async Task HeartbeatToken_StaysBeforeASnapshotThatNoReaderHasTaken()
+    {
+        var socket = ConnectedSocket((_, _) => { });
+        await using var session = await FeatureStreamConnectionSession.OpenAsync(
+            socket, new HonuaFeatureStreamClientOptions { HeartbeatTimeout = HeartbeatTimeout, Clock = new ManualClock() }, CancellationToken.None);
+        session.RegisterSubscription(SubscriptionId, Buffer(FeatureStreamBackpressureMode.Wait));
+
+        socket.EnqueueText(SnapshotRow(1));
+        socket.EnqueueText(Change(cursor: 51, sequence: 2).Replace("sub-1", "ended", StringComparison.Ordinal));
+        socket.EnqueueText(SnapshotRow(2));
+
+        await UntilAsync(() => session.Progress.UnreadCount == 2);
+        Assert.Null(session.LastRead.ResumeToken);
+    }
+
+    [Fact]
+    public async Task HeartbeatToken_IsEmptyWhileASecondReaderHasUnreadSnapshotRows()
+    {
+        var socket = ConnectedSocket((_, _) => { });
+        await using var session = await FeatureStreamConnectionSession.OpenAsync(
+            socket, new HonuaFeatureStreamClientOptions { HeartbeatTimeout = HeartbeatTimeout, Clock = new ManualClock() }, CancellationToken.None);
+        var first = session.RegisterSubscription(SubscriptionId, Buffer(FeatureStreamBackpressureMode.Wait));
+        var second = session.RegisterSubscription("second", Buffer(FeatureStreamBackpressureMode.Wait));
+
+        socket.EnqueueText(Change(cursor: 100, sequence: 100));
+        await UntilAsync(() => session.Progress.UnreadCount == 1);
+        await ReadOneAsync(first);
+        socket.EnqueueText(SnapshotRow(1).Replace("sub-1", "second", StringComparison.Ordinal));
+        await UntilAsync(() => session.Progress.UnreadCount == 1);
+        Assert.Null(session.LastRead.ResumeToken);
+
+        await ReadOneAsync(second);
+        Assert.Equal("features:100", session.LastRead.ResumeToken);
+    }
+
+    [Fact]
+    public async Task HeartbeatToken_StaysBeforeEarlierChangesThatTheServerReplaysToASecondReader()
+    {
+        var socket = ConnectedSocket((_, _) => { });
+        await using var session = await FeatureStreamConnectionSession.OpenAsync(
+            socket, new HonuaFeatureStreamClientOptions { HeartbeatTimeout = HeartbeatTimeout, Clock = new ManualClock() }, CancellationToken.None);
+        var fast = session.RegisterSubscription(SubscriptionId, Buffer(FeatureStreamBackpressureMode.Wait));
+        var slow = session.RegisterSubscription("slow", Buffer(FeatureStreamBackpressureMode.Wait));
+        slow.Position = new FeatureStreamPosition("features:60", null);
+
+        socket.EnqueueText(Change(cursor: 100, sequence: 100));
+        foreach (var cursor in new[] { 61, 62 })
+        {
+            socket.EnqueueText(Change(cursor, sequence: cursor).Replace("sub-1", "slow", StringComparison.Ordinal));
+        }
+
+        await UntilAsync(() => session.Progress.UnreadCount == 3);
+        await ReadOneAsync(fast);
+        Assert.Equal("features:60", session.LastRead.ResumeToken);
+
+        await ReadOneAsync(slow);
+        Assert.Equal("features:61", session.LastRead.ResumeToken);
+    }
+
+    [Fact]
+    public async Task HeartbeatToken_StaysBeforeAChangeThatOneOfTwoReadersHasTaken()
+    {
+        var socket = ConnectedSocket((_, _) => { });
+        await using var session = await FeatureStreamConnectionSession.OpenAsync(
+            socket, new HonuaFeatureStreamClientOptions { HeartbeatTimeout = HeartbeatTimeout, Clock = new ManualClock() }, CancellationToken.None);
+        var first = session.RegisterSubscription(SubscriptionId, Buffer(FeatureStreamBackpressureMode.Wait));
+        session.RegisterSubscription("second", Buffer(FeatureStreamBackpressureMode.Wait));
+
+        socket.EnqueueText(Change(cursor: 49, sequence: 1));
+        socket.EnqueueText(Change(cursor: 50, sequence: 2));
+        await UntilAsync(() => session.Progress.UnreadCount == 2);
+        await ReadOneAsync(first);
+        await ReadOneAsync(first);
+        socket.EnqueueText(Change(cursor: 50, sequence: 1).Replace("sub-1", "second", StringComparison.Ordinal));
+        await UntilAsync(() => session.Progress.UnreadCount == 1);
+
+        Assert.Equal("features:49", session.LastRead.ResumeToken);
+    }
+
+    [Fact]
+    public async Task HeartbeatToken_StaysBeforeAChangeThatArrivesAfterALaterOne()
+    {
+        var socket = ConnectedSocket((_, _) => { });
+        await using var session = await FeatureStreamConnectionSession.OpenAsync(
+            socket, new HonuaFeatureStreamClientOptions { HeartbeatTimeout = HeartbeatTimeout, Clock = new ManualClock() }, CancellationToken.None);
+        var reader = session.RegisterSubscription(SubscriptionId, Buffer(FeatureStreamBackpressureMode.Wait));
+
+        socket.EnqueueText(Change(cursor: 99, sequence: 1));
+        socket.EnqueueText(Change(cursor: 101, sequence: 2));
+        await UntilAsync(() => session.Progress.UnreadCount == 2);
+        await ReadOneAsync(reader);
+        await ReadOneAsync(reader);
+        socket.EnqueueText(Change(cursor: 100, sequence: 3));
+        await UntilAsync(() => session.Progress.UnreadCount == 1);
+
+        Assert.Equal("features:99", session.LastRead.ResumeToken);
+    }
+
+    private static async Task ReadOneAsync(FeatureStreamSubscriptionBuffer buffer)
+    {
+        await foreach (var step in buffer.DrainAsync(CancellationToken.None))
+        {
+            Assert.NotNull(step.Event);
+            return;
+        }
     }
 
     [Fact]

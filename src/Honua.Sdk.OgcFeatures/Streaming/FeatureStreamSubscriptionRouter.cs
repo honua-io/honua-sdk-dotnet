@@ -6,13 +6,13 @@ using Honua.Sdk.Abstractions.Features;
 
 namespace Honua.Sdk.OgcFeatures.Streaming;
 
-internal sealed class FeatureStreamSubscriptionRouter
+internal sealed class FeatureStreamSubscriptionRouter(FeatureStreamReadProgress progress)
 {
     private readonly ConcurrentDictionary<string, FeatureStreamSubscriptionBuffer> _subscriptions = new(StringComparer.Ordinal);
 
     public FeatureStreamSubscriptionBuffer Register(string subscriptionId, FeatureStreamBackpressureOptions backpressure)
     {
-        var buffer = new FeatureStreamSubscriptionBuffer(subscriptionId, backpressure);
+        var buffer = new FeatureStreamSubscriptionBuffer(subscriptionId, backpressure, progress);
         Unregister(subscriptionId);
         _subscriptions[subscriptionId] = buffer;
         return buffer;
@@ -26,8 +26,11 @@ internal sealed class FeatureStreamSubscriptionRouter
         {
             buffer.Complete(error: null);
         }
+
+        progress.Release(subscriptionId, buffer);
     }
 
+    // The events that this reader leaves behind still hold the position back, because a new reader may ask for them.
     public void Unregister(string subscriptionId, FeatureStreamSubscriptionBuffer buffer)
     {
         _subscriptions.TryRemove(KeyValuePair.Create(subscriptionId, buffer));
@@ -51,7 +54,17 @@ internal sealed class FeatureStreamSubscriptionRouter
         }
     }
 
-    public bool Delivers(FeatureStreamEvent item) => Contains(item.SubscriptionId) || IsAboutTheConnection(item);
+    public void RecordReceipt(FeatureStreamEvent item)
+    {
+        if (IsAboutTheConnection(item))
+        {
+            progress.Receive(item, reader: null);
+        }
+        else if (_subscriptions.TryGetValue(item.SubscriptionId, out var target) && !target.IsCompleted)
+        {
+            progress.Receive(item, target);
+        }
+    }
 
     // The server gives an administrator connection its own "default" subscription to every layer, which no caller asked for.
     private static bool IsAboutTheConnection(FeatureStreamEvent item)

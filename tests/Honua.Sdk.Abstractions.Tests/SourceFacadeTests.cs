@@ -111,7 +111,7 @@ public sealed class SourceFacadeTests
         Assert.Equal("OBJECTID", descriptor.Schema?.ObjectIdField);
         Assert.Equal(FeatureSpatialGeometryType.Point, descriptor.Schema?.GeometryType);
         Assert.Equal("Park name", descriptor.Schema?.Fields[0].Alias);
-        Assert.Contains(FeatureCapabilities.QueryExtent, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryExtent, descriptor.Capabilities!);
         Assert.Same(queryClient, source.Protocol<FakeQueryClient>());
     }
 

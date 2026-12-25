@@ -8,6 +8,7 @@ using Honua.Sdk.GeoServices.VersionManagement;
 
 namespace Honua.Sdk.ProtocolIntegration.Tests;
 
+// Kept under AheadOfPackage because the published packages cannot name a version in shared queries and edit helpers.
 [Trait("Category", "ProtocolIntegration")]
 public sealed class VersionedEditProtocolIntegrationTests(ProtocolIntegrationFixture fixture) : IClassFixture<ProtocolIntegrationFixture>
 {
@@ -29,6 +30,12 @@ public sealed class VersionedEditProtocolIntegrationTests(ProtocolIntegrationFix
             Assert.True(Assert.Single(response.AddResults).Succeeded);
             Assert.Equal(1, await CountAsync(name, versionGuid, timeout.Token));
             Assert.Equal(0, await CountAsync(name, gdbVersion: null, timeout.Token));
+            Assert.Equal(name, await ReadNameAsync(name, versionGuid, timeout.Token));
+            Assert.Null(await ReadNameAsync(name, versionName: null, timeout.Token));
+
+            await fixture.FeatureServerEditClient.DeleteFeaturesAsync(
+                Service, fixture.Options.LayerId, [response.AddResults[0].ObjectId!.Value], new FeatureServerEditOptions { GdbVersion = versionGuid }, timeout.Token);
+            Assert.Equal(0, await CountAsync(name, versionGuid, timeout.Token));
         }
         finally
         {
@@ -42,6 +49,19 @@ public sealed class VersionedEditProtocolIntegrationTests(ProtocolIntegrationFix
             fixture.Options.LayerId,
             new FeatureServerQueryParams { Where = $"name = '{name}'", GdbVersion = gdbVersion },
             cancellationToken);
+
+    private async Task<string?> ReadNameAsync(string name, string? versionName, CancellationToken cancellationToken)
+    {
+        var result = await ((IHonuaFeatureQueryClient)fixture.FeatureServerClient).QueryAsync(
+            new FeatureQueryRequest
+            {
+                Source = new FeatureSource { ServiceId = Service, LayerId = fixture.Options.LayerId },
+                Filter = $"name = '{name}'",
+                VersionName = versionName,
+            },
+            cancellationToken);
+        return result.Features.Count == 0 ? null : result.Features[0].Attributes["name"].GetString();
+    }
 
     private FeatureEditRequest AddIn(FeatureEditSession session, string name) => new()
     {
