@@ -167,6 +167,8 @@ The write half is exposed by `Honua.Sdk.Admin` via `IHonuaAdminRasterImportClien
 (included in `IHonuaAdminClient`), completing the raster geoprocessing round-trip:
 
 ```csharp
+using Honua.Sdk.Admin.Models;
+
 // Read half  (Honua.Sdk.GeoServices): IHonuaRasterDataClient.ReadWindowAsync(...)
 // Write half (Honua.Sdk.Admin):
 await using var tiff = File.OpenRead("output.tif");

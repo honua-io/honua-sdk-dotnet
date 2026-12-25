@@ -28,10 +28,31 @@ After that, the common default clients (`IHonuaGrpcClient`,
 `IHonuaProcessGrpcClient`, `IHonuaAdminClient`, `IHonuaCatalogClient`,
 `IHonuaOgcFeaturesClient`, `IHonuaProcessesClient`, `IHonuaCogClient`,
 `IHonuaGeocodingClient`, plus the shared `IHonuaFeatureQueryClient` /
-`IHonuaFeatureEditClient` / `IHonuaFeatureAttachmentClient` abstractions) are
-available for injection. Opt-in modules such as WFS, FeatureStream, Temporal,
+`IHonuaFeatureEditClient` / `IHonuaFeatureAttachmentClient` abstractions) and
+the unified `IHonuaClient` facade are available for injection. Use
+`AddHonuaClient(...)` when you want the composable `IHonuaBuilder` return
+value, or `HonuaClient.Create(...)` in console apps and tools without a DI host.
+Opt-in modules such as WFS, FeatureStream, Temporal,
 StaticMap, Printing, and ConsoleShare are available after enabling their
 `Use*` flag or chaining their `IHonuaBuilder` extension.
+
+```csharp
+using Honua.Sdk;
+using Microsoft.Extensions.DependencyInjection;
+
+// Option 1: DI with composable IHonuaBuilder and IHonuaClient facade
+builder.Services.AddHonuaClient(new Uri("https://your-honua-server"), o =>
+{
+    o.ApiKey = apiKey;
+});
+
+// Option 2: standalone disposable client without a DI host
+await using HonuaClient client = HonuaClient.Create(new Uri("https://your-honua-server"), o =>
+{
+    o.ApiKey = apiKey;
+});
+IHonuaClient facade = client;
+```
 
 ## Module opt-in flags
 
@@ -134,6 +155,12 @@ dotnet add package Honua.Sdk.ConsoleShare --source honua
 ```
 
 ```csharp
+using Honua.Sdk.Admin.Extensions;
+using Honua.Sdk.ConsoleShare.Extensions;
+using Honua.Sdk.Grpc.Extensions;
+using Honua.Sdk.OgcFeatures.Extensions;
+using Honua.Sdk.Processes.Extensions;
+
 builder.Services.AddHonuaGrpc       (o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaAdmin      (o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaOgcFeatures(o => o.BaseAddress = serverUri);

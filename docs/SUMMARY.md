@@ -22,6 +22,7 @@
 * [Query MapServer, WMS, and WMTS compatibility services](map-wms-wmts.md)
 * [Connect to MCP servers and adapt tools for Microsoft.Extensions.AI](mcp-and-ai-tools.md)
 * [Upgrading to 6.0.0](migration-6.0.md)
+* [Upgrading to 7.0.0](migration-7.0.md)
 * [Start with gRPC and cloud-native files](native-data-paths.md)
 * [Print maps, render static images, query temporal history, H3, and WebSocket streams](printing-static-temporal-h3-streaming.md)
 * [Author a geoprocessing process](process-authoring.md)

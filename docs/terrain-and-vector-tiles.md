@@ -37,7 +37,7 @@ builder.Services.AddHonuaTerrain(options =>
 builder.Services.AddHonuaVectorTileServer(options =>
 {
     options.BaseAddress = new Uri("https://your-honua-server.example");
-    options.BearerTokenProvider = ct => tokenProvider.GetAccessTokenAsync(ct);
+    options.AccessTokenProvider = tokenProvider;
 });
 ```
 

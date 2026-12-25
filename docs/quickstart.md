@@ -124,6 +124,8 @@ addressed as `parks/0`. If an older server omits the index, resolve it
 from service metadata before calling `Layer`.
 
 ```csharp
+using Honua.Sdk.Abstractions.Features;
+
 var source = honua.Layer(published);
 var ids = await source.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true, Limit = 25 });
 Console.WriteLine($"Read {ids.ObjectIds.Count} IDs.");

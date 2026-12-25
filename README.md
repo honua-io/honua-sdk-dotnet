@@ -42,7 +42,7 @@ registered with `AddHonuaOgcTiles` or `UseOgcTiles = true`); for the pinned 2026
 
 | Package | Description |
 |---------|-------------|
-| **Honua.Sdk** | **Umbrella / meta package -- recommended starting point.** One install + one `AddHonua(o => o.BaseAddress = ...)` registers every enabled sub-package. Pick the narrower packages directly if you want fewer transitive dependencies. |
+| **Honua.Sdk** | **Umbrella / meta package -- recommended starting point.** One install + `AddHonua(o => ...)`, `AddHonuaClient(o => ...)` (returns composable `IHonuaBuilder`), or standalone `HonuaClient.Create(uri, o => ...)` exposes the unified `IHonuaClient` facade and registers every enabled sub-package. Pick the narrower packages directly if you want fewer transitive dependencies. |
 | **Honua.Sdk.Abstractions** | Shared feature query/edit/stream abstractions, source facades, Console shell/route/environment contracts, host-neutral plugin manifests, and browser-safe offline sync contracts (manifests, sync state, checkpoints, conflicts, storage) |
 | **Honua.Sdk.Offline** | Provider-neutral offline push/pull planner and sync engine over the shared feature abstractions |
 | **Honua.Sdk.Grpc** | gRPC client for `FeatureService` and native `ProcessService` jobs -- typed queries, feature streaming, edits, spatial filters, job lifecycle |

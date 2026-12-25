@@ -174,7 +174,7 @@ public class MyService(IHonuaGrpcClient client)
         {
             ServiceId = serviceId,
             LayerId = layerId,
-            ReturnGeometry = true,
+            IncludeGeometry = true,
         });
 
         return response.Features;

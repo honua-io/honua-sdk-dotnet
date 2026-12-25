@@ -19,7 +19,7 @@ and additive-facet interface rule, see
 
 | SDK package baseline | Honua Server baseline | Release channel policy | Admin API major | Admin API base path |
 |----------------------|-----------------------|--------------------------|-----------------|---------------------|
-| `1.x` | `2026.1.0-0` or newer | Advisory only | `1` | `/api/v1/admin` |
+| `7.x` | `2026.1.0-0` or newer | Advisory only | `1` | `/api/v1/admin` |
 
 The server baseline is derived, not chosen. `release/sdk-capability-baseline.json`
 declares `minimumServerVersion: first-release`, and the honua-release

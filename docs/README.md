@@ -52,6 +52,7 @@ An index of the public documentation that ships alongside the
 ## Operations
 
 - [Release and NuGet publishing](release.md) — versioning, release tags, dry runs, nuget.org, and GitHub Packages.
+- [Upgrading to 7.0.0](migration-7.0.md) — breaking changes in `7.0.0` and exact code updates when upgrading from `6.x`.
 - [Upgrading to 6.0.0](migration-6.0.md) — breaking changes in `6.0.0` and exact code updates when upgrading from `5.x`.
 - [Compatibility and upgrade policy](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/COMPATIBILITY.md) — lockstep SemVer, 2-minor `[Obsolete]` deprecation window, additive-facet interface rules, and CI guardrails.
 - [Compatibility](compatibility.md) — server matrix and CI API compatibility gate before publish.

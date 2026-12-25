@@ -32,6 +32,9 @@ times compare as moments, whatever their text form. By default the system clock
 and its local time zone apply. Pass `ExpressionEvaluationOptions` to choose both:
 
 ```csharp
+using Honua.Sdk.Field.Forms;
+using Honua.Sdk.Field.Forms.Expressions;
+
 var options = new ExpressionEvaluationOptions
 {
     TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Honolulu"),

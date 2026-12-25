@@ -114,6 +114,7 @@ geometries in that analysis coordinate space. Transform them back with
 
 ```csharp
 using Honua.Sdk.Geometry;
+using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
 // Build a polygon in WGS84, then project to Web Mercator for measurement.
@@ -153,6 +154,7 @@ Console.WriteLine($"area={areaSquareMeters:F1} m², perim={perimeterMeters:F1} m
 
 ```csharp
 using Honua.Sdk.Geometry;
+using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
 // GeoJSON in, NTS Geometry out.
@@ -177,6 +179,7 @@ string outGeoJson = GeoJsonGeometryConverter.WriteGeometryString(roundTripped);
 
 ```csharp
 using Honua.Sdk.Geometry;
+using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
 var transformer = new HonuaCoordinateTransformer();

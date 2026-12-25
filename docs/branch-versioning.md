@@ -28,7 +28,7 @@ using Honua.Sdk.GeoServices.VersionManagement;
 builder.Services.AddHonuaVersionManagement(options =>
 {
     options.BaseAddress = new Uri("https://your-honua-server.example");
-    options.BearerTokenProvider = ct => tokenProvider.GetAccessTokenAsync(ct);
+    options.AccessTokenProvider = tokenProvider;
 });
 ```
 
@@ -85,13 +85,15 @@ generation timestamp) and call `StopReadingAsync` / `StopEditingAsync` automatic
 exit.
 
 ```csharp
+using Honua.Sdk.Abstractions.Features;
+
 await using (var readSession = await versionClient.BeginReadSessionAsync("parcels", versionGuid, cancellationToken))
 {
     Console.WriteLine($"Reading at branch moment {readSession.Moment}");
 }
 
 await using var editSession = await versionClient.BeginEditSessionAsync("parcels", versionGuid, cancellationToken);
-await featureServer.ApplyEditsAsync(
+await featureEdits.ApplyEditsAsync(
     new FeatureEditRequest
     {
         Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
@@ -106,6 +108,8 @@ nothing to save at the end of the session. `FeatureServerEditRequest.GdbVersion`
 `FeatureServerQueryParams.GdbVersion` reads a version by name or GUID:
 
 ```csharp
+using Honua.Sdk.GeoServices.FeatureServer.Models;
+
 var page = await featureServer.QueryAsync(
     "parcels",
     layerId: 0,

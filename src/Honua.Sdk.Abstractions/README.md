@@ -65,9 +65,9 @@ public sealed class FeatureExporter(IHonuaFeatureQueryClient client)
     {
         var request = new FeatureQueryRequest
         {
-            Source = source,
-            Where = "1=1",
-            ReturnGeometry = false,
+            Source = source.ToFeatureSource(),
+            Filter = "1=1",
+            IncludeGeometry = false,
         };
 
         var total = 0;
