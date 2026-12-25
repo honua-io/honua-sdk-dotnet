@@ -1,7 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Runtime.CompilerServices;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
@@ -40,8 +39,52 @@ public sealed partial class HonuaCatalogClient
     private async Task<IReadOnlyList<CatalogLayer>> ListPublishedLayersAsync(CatalogService service, CancellationToken cancellationToken)
     {
         var layers = new List<PublishedLayerSummary>();
+        if (service.LayerCount > 0 && !HoldsImagesOnly(service))
+        {
+            var unread = await CollectNamedAndOtherLayersAsync(service, layers, cancellationToken).ConfigureAwait(false);
+            if (unread is not null)
+            {
+                throw unread;
+            }
+        }
+
+        return [.. layers.Where(layer => layer.Enabled).Select(layer => BuildCatalogLayer(service, layer))];
+    }
+
+    private async Task<HonuaAdminOperationException?> CollectNamedAndOtherLayersAsync(
+        CatalogService service,
+        List<PublishedLayerSummary> layers,
+        CancellationToken cancellationToken)
+    {
         HonuaAdminOperationException? unread = null;
-        await foreach (var connectionId in ConnectionsOfAsync(service, cancellationToken).ConfigureAwait(false))
+        if (service.ConnectionId is { Length: > 0 } named)
+        {
+            unread = await CollectPublishedLayersAsync(service, [named], layers, cancellationToken).ConfigureAwait(false);
+            if (layers.Count >= service.LayerCount)
+            {
+                return null;
+            }
+        }
+
+        var (active, inactive) = await LoadOtherConnectionsAsync(service.ConnectionId, cancellationToken).ConfigureAwait(false);
+        unread = await CollectPublishedLayersAsync(service, active, layers, cancellationToken).ConfigureAwait(false) ?? unread;
+        if (layers.Count < service.LayerCount && unread is null && inactive.Count > 0)
+        {
+            return new HonuaAdminOperationException(
+                $"Layers of service '{service.Name}' are missing; inactive connection(s) skipped: {string.Join(", ", inactive)}.");
+        }
+
+        return layers.Count >= service.LayerCount ? null : unread;
+    }
+
+    private async Task<HonuaAdminOperationException?> CollectPublishedLayersAsync(
+        CatalogService service,
+        IReadOnlyList<string> connectionIds,
+        List<PublishedLayerSummary> layers,
+        CancellationToken cancellationToken)
+    {
+        HonuaAdminOperationException? unread = null;
+        foreach (var connectionId in connectionIds)
         {
             try
             {
@@ -56,14 +99,11 @@ public sealed partial class HonuaCatalogClient
 
             if (layers.Count >= service.LayerCount)
             {
-                unread = null;
-                break;
+                return null;
             }
         }
 
-        return unread is null
-            ? [.. layers.Where(layer => layer.Enabled).Select(layer => BuildCatalogLayer(service, layer))]
-            : throw unread;
+        return unread;
     }
 
     // Images are counted as layers, but no connection lists them.
@@ -71,28 +111,24 @@ public sealed partial class HonuaCatalogClient
         => service.ServiceTypes.Count > 0 && service.ServiceTypes.All(type => RasterProtocols.Contains(type, StringComparer.OrdinalIgnoreCase));
 
     // The service names one connection, although its layers can be published on several.
-    private async IAsyncEnumerable<string> ConnectionsOfAsync(
-        CatalogService service, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async Task<(List<string> Active, List<string> Inactive)> LoadOtherConnectionsAsync(
+        string? namedConnectionId, CancellationToken cancellationToken)
     {
-        if (service.LayerCount == 0 || HoldsImagesOnly(service))
-        {
-            yield break;
-        }
-
-        if (service.ConnectionId is { Length: > 0 } named)
-        {
-            yield return named;
-        }
-
+        var active = new List<string>();
+        var inactive = new List<string>();
         var connections = await _published.ListConnectionsAsync(cancellationToken).ConfigureAwait(false);
-        var others = connections
-            .Where(connection => connection.IsActive)
-            .Select(connection => connection.ConnectionId.ToString("D"))
-            .Where(id => !string.Equals(id, service.ConnectionId, StringComparison.OrdinalIgnoreCase));
-        foreach (var id in others)
+        foreach (var connection in connections)
         {
-            yield return id;
+            var id = connection.ConnectionId.ToString("D");
+            if (string.Equals(id, namedConnectionId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            (connection.IsActive ? active : inactive).Add(id);
         }
+
+        return (active, inactive);
     }
 
     private static CatalogLayer BuildCatalogLayer(CatalogService service, PublishedLayerSummary layer)

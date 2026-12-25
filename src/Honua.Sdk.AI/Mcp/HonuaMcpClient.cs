@@ -196,7 +196,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
             request.MarkRead();
         }
 
-        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         var sessionId = TryReadHeader(response, SessionHeaderName);
         var answers = Answers.AnswerTo(request);
         var body = response.IsSuccessStatusCode && IsEventStream(response)
@@ -250,7 +250,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         };
 
         using var request = CreatePostRequest(envelope, ProtocolHeaderMode.Include);
-        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             var body = await ReadBodyBoundedAsync(response, cancellationToken).ConfigureAwait(false);
@@ -297,6 +297,13 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
         string Method,
         JsonElement? Parameters,
         ProtocolHeaderMode ProtocolHeader = ProtocolHeaderMode.Include);
+
+    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.RequestUri = request.RequestUri is { } address ? RequestAddress.Below(_http.BaseAddress, address) : _http.BaseAddress;
+        var timeouts = new RequestTimeouts(_http.Timeout, _options.TotalTimeout, SilenceSetting: "HttpClient.Timeout");
+        return _http.SendWithinAsync(request, new RequestLimits(request, timeouts), cancellationToken);
+    }
 
     private Uri CreateEndpointUri() => new(_options.EndpointPath, UriKind.RelativeOrAbsolute);
 

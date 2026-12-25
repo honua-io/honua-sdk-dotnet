@@ -29,6 +29,11 @@ internal static class GeoJsonGeometryReader
         {
             var position = geometry.GetProperty("coordinates");
             record.Location = new FieldGeoPoint(position[1].GetDouble(), position[0].GetDouble());
+            if (position.GetArrayLength() >= 3)
+            {
+                record.Geometry = geometry.Clone();
+            }
+
             return null;
         }
 

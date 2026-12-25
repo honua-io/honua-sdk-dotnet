@@ -21,7 +21,7 @@ internal static class ExtentCorners
 
     private static Envelope? ToWrappedEnvelope(Coordinate southWest, Coordinate northEast, HonuaSpatialReference? crs)
     {
-        return (crs is null ? WorldEdge.Degrees : WorldEdge.Of(crs)) is { } worldEdge
+        return WorldEdge.Of(crs) is { } worldEdge
             && southWest.X <= worldEdge && northEast.X >= -worldEdge
             ? new Envelope(southWest.X, northEast.X + (2 * worldEdge), southWest.Y, northEast.Y)
             : null;

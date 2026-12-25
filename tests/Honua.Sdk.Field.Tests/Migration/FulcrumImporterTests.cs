@@ -165,11 +165,25 @@ public sealed class FulcrumImporterTests
         Assert.Contains(RecordExporter.ToCsv(result.Form, result.Records).Warnings, warning => warning.RecordId == "rec-0");
     }
 
+    [Fact]
+    public void ImportGeoJsonRecords_keeps_height_of_a_3d_point_through_export()
+    {
+        const string point3d = """{"type":"Point","coordinates":[-157.8,21.3,12.5]}""";
+        var result = ImportGeometries(point3d);
+
+        Assert.Empty(result.Skipped);
+        var exported = RecordExporter.ToGeoJson(result.Form, result.Records).Content;
+        using var document = JsonDocument.Parse(exported);
+        Assert.Equal(point3d, JsonSerializer.Serialize(document.RootElement.GetProperty("features")[0].GetProperty("geometry")));
+    }
+
     [Theory]
     [InlineData("""{"type":"LineString","coordinates":[[1,2]]}""")]
     [InlineData("""{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[1,1]]]}""")]
     [InlineData("""{"type":"Point","coordinates":["x","y"]}""")]
     [InlineData("""{"type":"Circle","coordinates":[1,2]}""")]
+    [InlineData("""{"type":"GeometryCollection","geometries":[]}""")]
+    [InlineData("""{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[1,2]},{"type":"Point","coordinates":[]}]}""")]
     [InlineData("\"POINT (1 2)\"")]
     public void ImportGeoJsonRecords_reports_an_unreadable_record_by_id_and_imports_the_rest(string geometry)
     {

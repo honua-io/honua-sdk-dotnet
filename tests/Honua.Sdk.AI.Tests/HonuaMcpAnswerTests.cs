@@ -10,6 +10,20 @@ namespace Honua.Sdk.AI.Tests;
 public sealed class HonuaMcpAnswerTests
 {
     [Fact]
+    public async Task StreamWithOnlyPingsAndOtherAnswers_StopsAtTotalTimeout()
+    {
+        using var stream = new EndlessPingsAndOtherAnswerStream();
+        var client = Client(
+            _ => EventStream(new StreamContent(stream)),
+            new HonuaMcpClientOptions { TotalTimeout = TimeSpan.FromMilliseconds(150) });
+
+        var failure = await Assert.ThrowsAnyAsync<HonuaHttpException>(
+            () => client.ListToolsAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+    }
+
+    [Fact]
     public async Task AnswerOnAStreamThatStaysOpen_IsReturnedAtOnce()
     {
         using var stream = new OpenEndedStream("event: message\r\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\r\ndata: \"result\":{\"tools\":[{\"name\":\"maps\"}]}}\r\n\r\n");
@@ -120,5 +134,39 @@ public sealed class HonuaMcpAnswerTests
         }
 
         public override bool CanSeek => false;
+    }
+
+    private sealed class EndlessPingsAndOtherAnswerStream : Stream
+    {
+        private static readonly byte[] OtherAnswer = Encoding.UTF8.GetBytes("data: {\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"tools\":[]}}\n\n");
+        private static readonly byte[] Ping = Encoding.UTF8.GetBytes(": ping\n\n");
+        private bool _sentOther;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var chunk = _sentOther ? Ping : OtherAnswer;
+            if (!_sentOther)
+            {
+                _sentOther = true;
+            }
+            else
+            {
+                await Task.Delay(20, cancellationToken);
+            }
+
+            chunk.CopyTo(buffer);
+            return chunk.Length;
+        }
     }
 }
