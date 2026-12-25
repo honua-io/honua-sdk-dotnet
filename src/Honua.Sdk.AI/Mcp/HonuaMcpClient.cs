@@ -300,6 +300,7 @@ public sealed class HonuaMcpClient : IHonuaMcpClient
 
     private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        request.RequestUri = request.RequestUri is { } address ? RequestAddress.Below(_http.BaseAddress, address) : _http.BaseAddress;
         var timeouts = new RequestTimeouts(_http.Timeout, _options.TotalTimeout, SilenceSetting: "HttpClient.Timeout");
         return _http.SendWithinAsync(request, new RequestLimits(request, timeouts), cancellationToken);
     }
