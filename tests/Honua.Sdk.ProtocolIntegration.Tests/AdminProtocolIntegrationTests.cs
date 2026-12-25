@@ -130,6 +130,7 @@ public sealed class AdminProtocolIntegrationTests(ProtocolIntegrationFixture fix
 
         var events = await _fixture.AdminClient.StreamOperateEventsAsync(cancellationToken: timeout.Token).ToListAsync(timeout.Token).ConfigureAwait(false);
 
+        Assert.NotEmpty(events);
         Assert.Equal(events.Count, events.Select(item => item.EventId).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(events.OrderByDescending(item => item.OccurredAt).Select(item => item.OccurredAt), events.Select(item => item.OccurredAt));
     }

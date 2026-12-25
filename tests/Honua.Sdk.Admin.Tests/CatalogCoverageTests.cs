@@ -129,6 +129,36 @@ public sealed class CatalogCoverageTests
     }
 
     [Fact]
+    public async Task ServiceWhoseNamedConnectionListsEveryLayer_DoesNotListOtherConnections()
+    {
+        var client = Client(uri => uri.AbsolutePath == "/api/v1/admin/connections/"
+            ? throw new InvalidOperationException("Other connections should not be listed.")
+            : Reply(uri));
+
+        var layers = await client.ListLayersAsync(new CatalogQueryOptions { ServiceTypes = ["MapServer"] });
+
+        Assert.Equal("maps/0", Assert.Single(layers).Id);
+    }
+
+    [Fact]
+    public async Task ServiceWithAllLayersFoundAndAnInactiveConnection_DoesNotThrow()
+    {
+        const string retired = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+        const string other = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+        var client = Client(uri => uri.AbsolutePath switch
+        {
+            "/api/v1/admin/services/" => TestHelpers.CreateJsonResponse(Page(
+                new { serviceName = "maps", layerCount = 2, enabledProtocols = new[] { "MapServer" }, connectionId = ConnectionId })),
+            "/api/v1/admin/connections/" => TestHelpers.CreateJsonResponse(new[] { Connection(ConnectionId), Connection(retired, isActive: false), Connection(other) }),
+            $"/api/v1/admin/connections/{other}/layers/" => TestHelpers.CreateJsonResponse(Page(
+                new { layerId = 7, serviceLayerIndex = 1, layerName = "Rivers", geometryType = "LineString", enabled = true, serviceName = "maps" })),
+            _ => Reply(uri),
+        });
+
+        Assert.Equal(["maps/0", "maps/1"], (await client.ListLayersAsync(new CatalogQueryOptions { ServiceTypes = ["MapServer"] })).Select(layer => layer.Id).Order());
+    }
+
+    [Fact]
     public async Task PublishedLayerWithoutServiceLayerIndex_ThrowsInsteadOfUsingStorageLayerId()
     {
         var client = Client(uri => uri.AbsolutePath switch
