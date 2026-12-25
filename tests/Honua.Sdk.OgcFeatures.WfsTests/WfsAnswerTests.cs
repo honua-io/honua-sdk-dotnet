@@ -155,4 +155,37 @@ public sealed class WfsAnswerTests
           </honua:OperationResults>
         </wfs:TransactionResponse>
         """;
+
+    [Fact]
+    public async Task CustomHandlerThatCannotReadTheAnswer_RaisesTheSharedFailure()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateGeoJsonResponse("""{"type":"Feat""")));
+
+        var failure = await Assert.ThrowsAsync<HonuaOwsException>(() => client.GetFeaturesAsync(Parcels, new DocumentHandler()));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
+        Assert.IsAssignableFrom<JsonException>(failure.InnerException);
+    }
+
+    [Fact]
+    public async Task MalformedGml_RaisesTheSharedFailure()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<gml:FeatureCollection", System.Text.Encoding.UTF8, "application/gml+xml"),
+        }));
+
+        var failure = await Assert.ThrowsAsync<HonuaOwsException>(
+            () => client.GetFeaturesVectorAsync(Parcels, Honua.Sdk.Geometry.Vector.VectorPayloadFormat.Gml));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
+    }
+
+    private sealed class DocumentHandler : IWfsOutputFormatHandler<JsonDocument>
+    {
+        public string MediaType => "application/geo+json";
+
+        public Task<JsonDocument> ReadAsync(Stream responseStream, CancellationToken cancellationToken = default)
+            => JsonDocument.ParseAsync(responseStream, cancellationToken: cancellationToken);
+    }
 }

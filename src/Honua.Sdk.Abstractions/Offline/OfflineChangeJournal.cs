@@ -71,6 +71,9 @@ public sealed record OfflineEditDelivery
     /// <summary>Number of results in which the server did not apply the edit; after each one the engine uses a new idempotency key.</summary>
     public int RefusalCount { get; init; }
 
+    /// <summary>Whether the server refused the add under its current idempotency key without ruling out that it stored the feature; when it refuses that key again, the engine uses a new one.</summary>
+    public bool HasUnclearRefusal { get; init; }
+
     /// <summary>When the engine sent an add that the server may have stored without confirming it; null when there is no such send.</summary>
     public DateTimeOffset? UnconfirmedSinceUtc { get; init; }
 

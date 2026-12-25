@@ -191,15 +191,7 @@ public sealed partial class OfflineSyncEngine
 
         if (operation.AttemptCount >= _options.MaxAttempts)
         {
-            LogPushOperationMaxAttempts(
-                _logger,
-                operation.PackageId,
-                operation.SourceId,
-                operation.OperationId,
-                operation.AttemptCount,
-                _options.MaxAttempts);
-            await _changeJournal.MarkFailedAsync(operation.OperationId, MaxAttemptsReason, cancellationToken).ConfigureAwait(false);
-            return UploadApplicationResult.FatalFailure(ToFatalFailure(operation, MaxAttemptsReason));
+            return await FailAtAttemptLimitAsync(operation, lastAnswer: null, cancellationToken).ConfigureAwait(false);
         }
 
         if (await ReadObjectIdFieldAsync(run, operation, cancellationToken).ConfigureAwait(false) is { } unreadable)
@@ -210,12 +202,23 @@ public sealed partial class OfflineSyncEngine
         var named = run.WithServerIds(FeatureIdentity.NameByObjectId(operation, run.ObjectIdFields.GetValueOrDefault(operation.Source)));
         var upload = await CheckServerAsync(named, cancellationToken).ConfigureAwait(false)
             ?? await UploadOperationAsync(named, EditWriteMode.Normal, cancellationToken).ConfigureAwait(false);
-        if (upload.FeatureIsGone && await FollowsFailedAddAsync(named, cancellationToken).ConfigureAwait(false))
-        {
-            upload = UploadEvaluation.Fatal("The add of this feature failed, so the server does not have it. Retry the add first, then this edit.");
-        }
+        var settled = await SettleMissingFeatureAsync(named, upload, cancellationToken).ConfigureAwait(false);
+        return await ApplyUploadOutcomeAsync(named, settled, cancellationToken).ConfigureAwait(false);
+    }
 
-        return await ApplyUploadOutcomeAsync(named, upload, cancellationToken).ConfigureAwait(false);
+    private async Task<UploadApplicationResult> FailAtAttemptLimitAsync(
+        OfflineChangeJournalEntry operation, string? lastAnswer, CancellationToken cancellationToken)
+    {
+        LogPushOperationMaxAttempts(
+            _logger,
+            operation.PackageId,
+            operation.SourceId,
+            operation.OperationId,
+            operation.AttemptCount,
+            _options.MaxAttempts);
+        var reason = lastAnswer is null ? MaxAttemptsReason : $"{MaxAttemptsReason}. The last answer was: {lastAnswer}";
+        await _changeJournal.MarkFailedAsync(operation.OperationId, reason, cancellationToken).ConfigureAwait(false);
+        return UploadApplicationResult.FatalFailure(ToFatalFailure(operation, reason));
     }
 
     private bool HasForgottenKey(OfflineChangeJournalEntry operation)
@@ -250,6 +253,11 @@ public sealed partial class OfflineSyncEngine
             var attempted = upload.Outcome == UploadEvaluationOutcome.Unanswered
                 ? operation
                 : operation with { AttemptCount = operation.AttemptCount + 1 };
+            if (attempted.AttemptCount > operation.AttemptCount && attempted.AttemptCount >= _options.MaxAttempts)
+            {
+                return await FailAtAttemptLimitAsync(attempted, reason, cancellationToken).ConfigureAwait(false);
+            }
+
             if (upload.SuggestsOutage)
             {
                 await StoreDeliveryAsync(
@@ -290,20 +298,24 @@ public sealed partial class OfflineSyncEngine
         }
 
         var evaluation = await SendEditAsync(upload, cancellationToken).ConfigureAwait(false);
-        var next = DeliveryAfter(operation.Delivery, evaluation) ?? delivery;
+        var next = DeliveryAfter(operation.Delivery, delivery, evaluation) ?? delivery;
         if (next != delivery)
         {
             await StoreDeliveryAsync(operation, next).ConfigureAwait(false);
         }
 
-        return evaluation with { Delivery = next };
+        // The server repeated its refusal to a known key, so it did not store the add, and only a new key makes it try again.
+        return evaluation.IsUnclearRefusal && operation.Delivery.HasUnclearRefusal
+            ? await UploadOperationAsync(operation with { Delivery = next }, writeMode, cancellationToken).ConfigureAwait(false)
+            : evaluation with { Delivery = next };
     }
 
     // Null when the add may still be stored on the server without a confirmation.
-    private static OfflineEditDelivery? DeliveryAfter(OfflineEditDelivery earlier, UploadEvaluation evaluation)
+    private static OfflineEditDelivery? DeliveryAfter(OfflineEditDelivery earlier, OfflineEditDelivery sent, UploadEvaluation evaluation)
         => evaluation switch
         {
-            { WasRefused: true } => new OfflineEditDelivery { RefusalCount = earlier.RefusalCount + 1 },
+            { IsUnclearRefusal: true } when !earlier.HasUnclearRefusal => sent with { HasUnclearRefusal = true },
+            { IsUnclearRefusal: true } or { WasRefused: true } => new OfflineEditDelivery { RefusalCount = earlier.RefusalCount + 1 },
             { MayBeApplied: false, Response: null } => earlier,
             _ => null,
         };
@@ -425,7 +437,12 @@ public sealed partial class OfflineSyncEngine
             return error is { NotSent: true } ? held : held with { WasRefused = !mayBeStored, MayBeApplied = mayBeStored };
         }
 
-        return UploadEvaluation.Fatal(reason, error) with { WasRefused = !mayBeStored, MayBeApplied = mayBeStored };
+        return UploadEvaluation.Fatal(reason, error) with
+        {
+            WasRefused = !mayBeStored,
+            MayBeApplied = mayBeStored,
+            IsUnclearRefusal = mayBeStored && IsKeyedAdd(upload),
+        };
     }
 
     // Without a known version nothing shows that the server ever had the feature, so the answer is a plain refusal.

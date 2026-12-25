@@ -241,7 +241,7 @@ internal sealed class HistoryRun
         }
 
         Assert.True(!_device.Unsent.Any(), "Every edit reaches an end when the server is available.");
-        CheckOutcomes();
+        CheckOutcomes(await _server.ReadAsync(CancellationToken.None).ConfigureAwait(false));
         ResolveFailedEdits(retry: false);
         await SyncAsync().ConfigureAwait(false);
         var rows = await _server.ReadAsync(CancellationToken.None).ConfigureAwait(false);
@@ -251,13 +251,14 @@ internal sealed class HistoryRun
         CheckLastEditsWin(rows);
     }
 
-    private void CheckOutcomes()
+    private void CheckOutcomes(IReadOnlyDictionary<string, HistoryRow> serverRows)
     {
         foreach (var edit in _device.Edits)
         {
             var isExplained = edit.State switch
             {
-                EditState.Uploaded => _edits.Applied.Contains(edit.Name),
+                EditState.Uploaded => _edits.Applied.Contains(edit.Name)
+                    || (edit.Entry.OperationKind == OfflineEditOperationKind.Delete && !serverRows.ContainsKey(edit.FeatureId)),
                 EditState.Failed => _edits.Rejected.Contains(edit.Name) || _changedByOthers.Contains(edit.FeatureId) || AddFailed(edit),
                 EditState.Dropped => _changedByOthers.Contains(edit.FeatureId)
                     || _history.Steps.Any(step => step.Kind == HistoryStepKind.ResolveConflicts),
