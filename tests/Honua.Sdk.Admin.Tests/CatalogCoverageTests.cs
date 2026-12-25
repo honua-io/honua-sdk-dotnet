@@ -110,6 +110,25 @@ public sealed class CatalogCoverageTests
     }
 
     [Fact]
+    public async Task MissingLayersWithInactiveConnectionSkipped_AreReported()
+    {
+        const string retired = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+        var client = Client(uri => uri.AbsolutePath switch
+        {
+            "/api/v1/admin/services/" => TestHelpers.CreateJsonResponse(Page(
+                new { serviceName = "maps", layerCount = 2, enabledProtocols = new[] { "MapServer" }, connectionId = ConnectionId })),
+            "/api/v1/admin/connections/" => TestHelpers.CreateJsonResponse(new[] { Connection(ConnectionId), Connection(retired, isActive: false) }),
+            _ => Reply(uri),
+        });
+
+        var failure = await Assert.ThrowsAsync<HonuaAdminOperationException>(() => client.ListLayersAsync());
+
+        Assert.Contains("'maps'", failure.Message, StringComparison.Ordinal);
+        Assert.Contains(retired, failure.Message, StringComparison.Ordinal);
+        Assert.Contains("inactive", failure.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task PublishedLayerWithoutServiceLayerIndex_ThrowsInsteadOfUsingStorageLayerId()
     {
         var client = Client(uri => uri.AbsolutePath switch
