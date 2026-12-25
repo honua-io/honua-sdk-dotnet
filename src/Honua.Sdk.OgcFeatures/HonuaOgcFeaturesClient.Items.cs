@@ -4,7 +4,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
@@ -113,7 +112,7 @@ public sealed partial class HonuaOgcFeaturesClient
             return await VectorPayloadReaders.ReadAsync(
                 stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query, MaxResponseBytes), cancellationToken).ConfigureAwait(false);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (HonuaResponseReader.IsUnreadable(ex))
         {
             throw HonuaResponseReader.Default.Invalid($"The items response is not readable: {ex.Message}", body: null, ex);
         }
@@ -200,7 +199,7 @@ public sealed partial class HonuaOgcFeaturesClient
             parameters.Add(("filter-crs", filterCrs));
 
         if (query.Ids is { Count: > 0 })
-            parameters.Add(("ids", string.Join(",", query.Ids)));
+            parameters.Add(("ids", OgcIdList.Format(query.Ids)));
 
         if (query.Properties is not null)
             parameters.Add(("properties", query.Properties));

@@ -35,7 +35,7 @@ public sealed partial class HonuaWfsClient
         var deletes = new TargetedEditGroup("Delete", request.Source.TypeName, plan.DeleteIds, response.ReportedDeleted)
         {
             // The request serializes string IDs first, then numeric IDs as type-qualified resource IDs.
-            ObjectIds = [.. request.DeleteIds.Select(_ => (long?)null), .. request.DeleteObjectIds],
+            ObjectIds = [.. request.DeleteIds.Select(id => WfsResourceId.ReadObjectId(id, request.Source.TypeName)), .. request.DeleteObjectIds],
         };
 
         return new FeatureEditResponse

@@ -84,4 +84,27 @@ public sealed class StacSearchRequestTests
         Assert.Equal(HonuaFailureKind.InvalidResponse, (await Assert.ThrowsAsync<HonuaHttpException>(() => client.SearchAsync())).FailureKind);
         Assert.Equal(HonuaFailureKind.InvalidResponse, (await Assert.ThrowsAsync<HonuaHttpException>(() => client.ListCollectionsAsync())).FailureKind);
     }
+
+    [Fact]
+    public async Task IdWithAComma_IsSearchedAsOneId()
+    {
+        string? body = null;
+        var client = TestHelpers.CreateStacClient(async request =>
+        {
+            body = request.Content is null ? null : await request.Content.ReadAsStringAsync();
+            return TestHelpers.CreateRawJsonResponse(NoItems);
+        });
+
+        await client.SearchAsync(new StacSearchQuery { Ids = ["scene 7,8"] });
+
+        Assert.Equal("""{"ids":["scene 7,8"]}""", body);
+    }
+
+    [Fact]
+    public async Task ItemIdWithAComma_IsRefusedWhereItCannotBeSent()
+    {
+        var client = TestHelpers.CreateStacClient(_ => throw new InvalidOperationException("A request was sent."));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetItemsAsync("imagery", new StacItemsQuery { Ids = ["scene 7,8"] }));
+    }
 }

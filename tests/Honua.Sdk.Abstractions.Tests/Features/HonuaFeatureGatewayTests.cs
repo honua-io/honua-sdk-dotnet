@@ -342,6 +342,25 @@ public class HonuaFeatureGatewayTests
         Assert.Null(geoServices.LastQueryProvider);
     }
 
+    [Fact]
+    public async Task QueryThatNamesAVersion_GoesToTheProviderThatReadsVersions()
+    {
+        var grpc = new FakeFeatureClient(FeatureProtocolIds.Grpc, FakeFeatureClient.GrpcQueryCapabilities, attachmentSupported: false);
+        var geoServices = new FakeFeatureClient(
+            FeatureProtocolIds.GeoServicesFeatureService, FakeFeatureClient.FullQueryCapabilities, attachmentSupported: true);
+        var gateway = new HonuaFeatureGateway([grpc, geoServices], [geoServices]);
+
+        await gateway.QueryAsync(new FeatureQueryRequest
+        {
+            Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
+            VersionName = "sprint",
+        });
+
+        Assert.Null(grpc.LastQueryProvider);
+        Assert.NotNull(geoServices.LastQueryProvider);
+        Assert.True(gateway.QueryCapabilities.SupportsVersions);
+    }
+
     private sealed class BareQueryClient : IHonuaFeatureQueryClient
     {
         public string ProviderName => "bare";
@@ -374,6 +393,7 @@ public class HonuaFeatureGatewayTests
             SupportsStatistics = true,
             SupportsGroupBy = true,
             SupportsHaving = true,
+            SupportsVersions = true,
         };
 
         private readonly bool _attachmentSupported;

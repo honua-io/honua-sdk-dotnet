@@ -204,7 +204,7 @@ var fsCells = await featureServerClient.QueryH3Async(
 ```
 
 When a FeatureServer H3 query URL exceeds the GET length threshold, the client falls back to a POST
-form request automatically.
+form request automatically. The aggregation always reads the default version: Honua Server refuses `gdbVersion` on `queryH3`.
 
 ## WebSocket Feature Streams (`HonuaFeatureStreamClient`)
 
@@ -268,7 +268,10 @@ The server cannot send the current rows to a subscription with a `Filter`, `Bbox
 details `invalid-subscription` and no changes. Read the layer again and start a subscription without a stored place.
 
 `ConnectAsync` and `ReconnectAsync` replace the current connection. Running readers subscribe again on the new one and
-continue after their last change. The resume token of `ReconnectAsync` applies only to the `Subscriptions` in the same request.
+continue after their last change. `Heartbeat.ResumeToken` and the token of the connection never pass a change that a reader
+has received and not taken yet. They are empty while a reader has unread rows of a snapshot, because only a new
+snapshot brings those back. One token cannot name the places of several subscriptions: when they start at different
+places, store the `ResumeToken` of the last change of each one and pass it as its `StartAfterSequenceToken`. The resume token of `ReconnectAsync` applies only to the `Subscriptions` in the same request.
 
 Pair `HonuaFeatureStreamClient` with `FeatureStreamEventBuffer` (in `Honua.Sdk.Abstractions`) to
 reject duplicate or stale sequences and persist the latest resume token for `ReconnectAsync`.

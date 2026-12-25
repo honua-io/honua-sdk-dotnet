@@ -21,7 +21,7 @@ public sealed class ReadOnlyServiceProtocolIntegrationTests(ProtocolIntegrationF
         var descriptor = await DiscoverAsync(_fixture.FeatureServerClient, FeatureProtocolIds.GeoServicesFeatureService).ConfigureAwait(false);
 
         AssertQueryOnly(descriptor);
-        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities);
+        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities!);
     }
 
     [ProtocolIntegrationFact]
@@ -68,9 +68,9 @@ public sealed class ReadOnlyServiceProtocolIntegrationTests(ProtocolIntegrationF
 
     private static void AssertQueryOnly(SourceDescriptor descriptor)
     {
-        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities!);
         Assert.False(descriptor.Schema!.EditCapabilities!.SupportsAdds);
         Assert.False(descriptor.Schema.EditCapabilities.SupportsUpdates);
         Assert.False(descriptor.Schema.EditCapabilities.SupportsDeletes);

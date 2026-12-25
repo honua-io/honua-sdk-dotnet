@@ -113,14 +113,14 @@ public partial class HonuaGrpcClientTests
         Assert.Equal("NAME", descriptor.Schema.Fields[0].Name);
         Assert.Equal("String", descriptor.Schema.Fields[0].Type);
         Assert.Equal(255, descriptor.Schema.Fields[0].Length);
-        Assert.DoesNotContain(FeatureCapabilities.QueryAggregate, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.QueryExtent, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities);
+        Assert.DoesNotContain(FeatureCapabilities.QueryAggregate, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.QueryExtent, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities!);
         Assert.NotNull(descriptor.Schema.EditCapabilities?.UnsupportedReason);
-        Assert.DoesNotContain(FeatureCapabilities.SpatialRelationships, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities);
+        Assert.DoesNotContain(FeatureCapabilities.SpatialRelationships, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities!);
     }
 
     [Fact]

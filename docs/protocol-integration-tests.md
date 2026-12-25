@@ -113,7 +113,7 @@ reason.
 | Scenes | List, metadata get, resolve 3D Tiles-capable scene |
 | Routing/NAServer | Metadata, directions, optional service area, optional closest facility |
 | GeoServices Portal facade | Opt-in live proof against `tests/seed/portal-compat.yaml`: `info`, `portals/self`, `generateToken` (Unix ms), paged `search` across `public`/`org`/`private` tiers, item lookup, and authenticated FeatureServer query |
-| Feature stream | A subscription across dropped connections receives each change of its layer once; a stored sequence number or token resumes after its event |
+| Feature stream | A subscription across dropped connections misses no change of its layer, and a duplicate filter accepts each change once; a stored sequence number or token resumes after its event |
 | Branch versions | An edit made in an edit session is in that version and not in the default version |
 | Source facade | Equivalent bounded query across gRPC, FeatureServer, WFS, and OGC |
 

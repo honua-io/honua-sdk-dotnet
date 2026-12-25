@@ -90,8 +90,8 @@ public sealed class DescribeFeatureTypeTests
             Locator = new SourceLocator { TypeName = "parcels" },
         });
 
-        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
         Assert.False(descriptor.Schema!.EditCapabilities!.SupportsAdds);
     }
 
@@ -135,8 +135,8 @@ public sealed class DescribeFeatureTypeTests
         Assert.Equal(FeatureSpatialGeometryType.Point, descriptor.Schema.GeometryType);
         Assert.Equal("urn:ogc:def:crs:EPSG::4326", descriptor.Schema.SpatialReference);
         Assert.Equal("http://www.opengis.net/def/crs/OGC/1.3/CRS84", descriptor.Schema.Extent?.Crs);
-        Assert.Contains(FeatureCapabilities.QueryObjectIds, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryObjectIds, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
         var parcelId = Assert.Single(descriptor.Schema.Fields, field => field.Name == "parcel_id");
         Assert.Equal("xsd:string", parcelId.Type);
         Assert.False(parcelId.Nullable);

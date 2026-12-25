@@ -85,7 +85,7 @@ public sealed class OfflinePullProtocolIntegrationTests(ProtocolIntegrationFixtu
                 },
             ],
             rollbackOnFailure: true,
-            cancellationToken);
+            cancellationToken: cancellationToken);
         var added = Assert.Single(response.AddResults);
         Assert.True(added.Success, added.Error?.Description);
         return added.ObjectId!.Value;
@@ -94,7 +94,7 @@ public sealed class OfflinePullProtocolIntegrationTests(ProtocolIntegrationFixtu
     private async Task DeleteFeatureAsync(long objectId, CancellationToken cancellationToken)
     {
         var response = await fixture.FeatureServerEditClient.DeleteFeaturesAsync(
-            fixture.Options.ServiceName, fixture.Options.LayerId, [objectId], rollbackOnFailure: true, cancellationToken);
+            fixture.Options.ServiceName, fixture.Options.LayerId, [objectId], rollbackOnFailure: true, cancellationToken: cancellationToken);
         var deleted = Assert.Single(response.DeleteResults);
         Assert.True(deleted.Success, deleted.Error?.Description);
     }

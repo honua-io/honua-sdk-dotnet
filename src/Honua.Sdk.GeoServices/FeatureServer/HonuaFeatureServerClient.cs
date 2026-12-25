@@ -56,6 +56,7 @@ public sealed partial class HonuaFeatureServerClient :
         SupportsStatistics = true,
         SupportsGroupBy = true,
         SupportsHaving = true,
+        SupportsVersions = true,
         NativeSurface = "GeoServices FeatureServer query"
     };
 
@@ -135,6 +136,7 @@ public sealed partial class HonuaFeatureServerClient :
         int layerId,
         IReadOnlyList<FeatureServerFeature> features,
         bool rollbackOnFailure = true,
+        string? gdbVersion = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(features);
@@ -144,7 +146,8 @@ public sealed partial class HonuaFeatureServerClient :
             new FeatureServerEditRequest
             {
                 Adds = features,
-                RollbackOnFailure = rollbackOnFailure
+                RollbackOnFailure = rollbackOnFailure,
+                GdbVersion = gdbVersion,
             },
             cancellationToken);
     }
@@ -155,6 +158,7 @@ public sealed partial class HonuaFeatureServerClient :
         int layerId,
         IReadOnlyList<FeatureServerFeature> features,
         bool rollbackOnFailure = true,
+        string? gdbVersion = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(features);
@@ -164,7 +168,8 @@ public sealed partial class HonuaFeatureServerClient :
             new FeatureServerEditRequest
             {
                 Updates = features,
-                RollbackOnFailure = rollbackOnFailure
+                RollbackOnFailure = rollbackOnFailure,
+                GdbVersion = gdbVersion,
             },
             cancellationToken);
     }
@@ -175,6 +180,7 @@ public sealed partial class HonuaFeatureServerClient :
         int layerId,
         IReadOnlyList<long> objectIds,
         bool rollbackOnFailure = true,
+        string? gdbVersion = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(objectIds);
@@ -184,7 +190,8 @@ public sealed partial class HonuaFeatureServerClient :
             new FeatureServerEditRequest
             {
                 Deletes = objectIds,
-                RollbackOnFailure = rollbackOnFailure
+                RollbackOnFailure = rollbackOnFailure,
+                GdbVersion = gdbVersion,
             },
             cancellationToken);
     }

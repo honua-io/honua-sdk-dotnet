@@ -204,9 +204,7 @@ public sealed class HonuaSource : IHonuaSource
         IHonuaFeatureQueryClient queryClient,
         IHonuaFeatureEditClient? editClient)
     {
-        var declared = descriptor.Capabilities.Count > 0
-            ? descriptor.Capabilities
-            : FeatureProtocolCapabilities.DefaultsFor(descriptor.Protocol);
+        var declared = descriptor.Capabilities ?? FeatureProtocolCapabilities.DefaultsFor(descriptor.Protocol);
         var normalizedDeclared = declared.Select(FeatureCapabilities.Normalize).ToList();
         var capabilities = new HashSet<string>(normalizedDeclared, StringComparer.Ordinal);
 
@@ -223,7 +221,7 @@ public sealed class HonuaSource : IHonuaSource
              editCapabilities.SupportsUpdates ||
              editCapabilities.SupportsDeletes))
         {
-            if (FeatureCapabilities.Contains(normalizedDeclared, FeatureCapabilities.ApplyEdits) || descriptor.Capabilities.Count == 0)
+            if (FeatureCapabilities.Contains(normalizedDeclared, FeatureCapabilities.ApplyEdits) || descriptor.Capabilities is null)
             {
                 capabilities.Add(FeatureCapabilities.ApplyEdits);
             }

@@ -51,7 +51,7 @@ public sealed class StagingFeatureServerEditIntegrationTests(StagingIntegrationF
                             }
                         ],
                         rollbackOnFailure: true,
-                        cancellationToken).ConfigureAwait(false);
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
 
                     var addResult = Assert.Single(addResponse.AddResults);
                     Assert.True(addResult.Success, FormatError(addResult.Error));
@@ -94,7 +94,7 @@ public sealed class StagingFeatureServerEditIntegrationTests(StagingIntegrationF
                         _fixture.Options.LayerId,
                         [objectIdForCleanup.Value],
                         rollbackOnFailure: true,
-                        cancellationToken).ConfigureAwait(false);
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
 
                     var deleteResult = Assert.Single(deleteResponse.DeleteResults);
                     Assert.True(deleteResult.Success, FormatError(deleteResult.Error));
@@ -126,7 +126,7 @@ public sealed class StagingFeatureServerEditIntegrationTests(StagingIntegrationF
                 _fixture.Options.LayerId,
                 [objectId],
                 rollbackOnFailure: true,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch
         {

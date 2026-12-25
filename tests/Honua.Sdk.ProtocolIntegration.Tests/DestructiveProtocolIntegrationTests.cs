@@ -46,7 +46,7 @@ public sealed class DestructiveProtocolIntegrationTests(ProtocolIntegrationFixtu
                     }
                 ],
                 rollbackOnFailure: true,
-                timeout.Token).ConfigureAwait(false);
+                cancellationToken: timeout.Token).ConfigureAwait(false);
 
             var addResult = Assert.Single(addResponse.AddResults);
             Assert.True(addResult.Success, FormatError(addResult.Error));
@@ -85,7 +85,7 @@ public sealed class DestructiveProtocolIntegrationTests(ProtocolIntegrationFixtu
                 _fixture.Options.LayerId,
                 [objectIdForCleanup.Value],
                 rollbackOnFailure: true,
-                timeout.Token).ConfigureAwait(false);
+                cancellationToken: timeout.Token).ConfigureAwait(false);
 
             var deleteResult = Assert.Single(deleteResponse.DeleteResults);
             Assert.True(deleteResult.Success, FormatError(deleteResult.Error));
@@ -108,7 +108,7 @@ public sealed class DestructiveProtocolIntegrationTests(ProtocolIntegrationFixtu
             _fixture.Options.LayerId,
             [objectId],
             rollbackOnFailure: true,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var result = Assert.Single(response.DeleteResults);
         Assert.True(result.Success, $"FeatureServer cleanup failed. {FormatError(result.Error)}");

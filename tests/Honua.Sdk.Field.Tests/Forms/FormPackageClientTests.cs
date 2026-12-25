@@ -92,6 +92,8 @@ public sealed class FormPackageClientTests
     [InlineData("signature", FormFieldType.Signature)]
     [InlineData("barcode", FormFieldType.Barcode)]
     [InlineData("geopoint", FormFieldType.Location)]
+    [InlineData("geotrace", FormFieldType.GeoTrace)]
+    [InlineData("geoshape", FormFieldType.GeoShape)]
     [InlineData("location", FormFieldType.Location)]
     [InlineData("calculate", FormFieldType.Calculated)]
     [InlineData("file", FormFieldType.File)]

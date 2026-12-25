@@ -152,11 +152,11 @@ public class HonuaFeatureServerClientTests
         Assert.True(descriptor.Schema.AttachmentCapabilities?.SupportsAdd);
         Assert.True(descriptor.Schema.AttachmentCapabilities?.SupportsUpdate);
         Assert.True(descriptor.Schema.AttachmentCapabilities?.SupportsDelete);
-        Assert.Contains(FeatureCapabilities.QueryAggregate, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.Offline, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.SpatialRelationships, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryAggregate, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.Offline, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.SpatialRelationships, descriptor.Capabilities!);
         var status = Assert.Single(descriptor.Schema.Fields, field => field.Name == "STATUS");
         Assert.Equal("Status", status.Alias);
         Assert.Equal("esriFieldTypeString", status.Type);
@@ -176,10 +176,10 @@ public class HonuaFeatureServerClientTests
     {
         var descriptor = await DiscoverAsync(layerMembers);
 
-        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities!);
         Assert.False(descriptor.Schema!.EditCapabilities!.SupportsAdds);
     }
 
@@ -194,7 +194,7 @@ public class HonuaFeatureServerClientTests
         var descriptor = await DiscoverAsync($"\"capabilities\": \"{declared}\", \"hasAttachments\": true");
 
         var attachments = descriptor.Schema!.AttachmentCapabilities!;
-        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities!);
         Assert.True(attachments.SupportsList);
         Assert.Equal((adds, updates, deletes), (attachments.SupportsAdd, attachments.SupportsUpdate, attachments.SupportsDelete));
     }
@@ -203,7 +203,7 @@ public class HonuaFeatureServerClientTests
     public async Task GetDescriptorAsync_LayerWithARelationship_ReportsRelatedRecords()
         => Assert.Contains(
             FeatureCapabilities.QueryRelated,
-            (await DiscoverAsync("\"relationships\": [{ \"id\": 0, \"relatedTableId\": 1 }]")).Capabilities);
+            (await DiscoverAsync("\"relationships\": [{ \"id\": 0, \"relatedTableId\": 1 }]")).Capabilities!);
 
     private static Task<SourceDescriptor> DiscoverAsync(string layerMembers)
         => ((IHonuaFeatureDescriptorClient)TestHelpers.CreateFeatureServerClient(

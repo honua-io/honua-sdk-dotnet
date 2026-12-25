@@ -191,4 +191,22 @@ public sealed class HonuaODataCrudAndResilienceTests
 
         return HonuaODataClientTests.JsonResponse("""{"ObjectId":7,"name":"Fetched"}""");
     }
+
+    [Theory]
+    [InlineData("50%", "'50%25'")]
+    [InlineData("a%2Cb", "'a%252Cb'")]
+    public async Task KeyWithAPercentSign_IsSentAsWritten(string value, string expected)
+    {
+        Uri? sent = null;
+        using var handler = new MockHttpHandler(request =>
+        {
+            sent = request.RequestUri;
+            return Task.FromResult(HonuaODataClientTests.JsonResponse("""{"Code":"x"}"""));
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.test") };
+
+        await new HonuaODataClient(http).GetEntityAsync(new ODataEntityKey("Zones", $"'{value}'"));
+
+        Assert.EndsWith($"/Zones({expected})", sent!.AbsoluteUri, StringComparison.Ordinal);
+    }
 }

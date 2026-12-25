@@ -494,13 +494,21 @@ public sealed partial class OfflineSyncEngine
             return true;
         }
 
-        var stringIds = deletes.All(result => result.ObjectId.HasValue)
-            ? request.DeleteIds.Select(FeatureIdentity.NormalizeObjectId)
+        var haveObjectIds = deletes.All(result => result.ObjectId.HasValue);
+        var stringIds = haveObjectIds
+            ? request.DeleteIds.Select(id => FeatureIdentity.NormalizeObjectId(WfsResourceId.RemoveTypePrefix(id, request.Source.TypeName)))
             : request.DeleteIds;
         var expected = stringIds.Concat(request.DeleteObjectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
-        var actual = deletes.Select(result => result.ObjectId?.ToString(CultureInfo.InvariantCulture) ?? result.Id);
+        var actual = deletes.Select(result => !haveObjectIds && RepeatsRequestedId(request, result)
+            ? result.Id
+            : result.ObjectId?.ToString(CultureInfo.InvariantCulture) ?? result.Id);
         return expected.Order(StringComparer.Ordinal).SequenceEqual(actual.Order(StringComparer.Ordinal));
     }
+
+    private static bool RepeatsRequestedId(FeatureEditRequest request, FeatureEditResult result)
+        => result.Id is { } id
+            && request.DeleteIds.Contains(id)
+            && (result.ObjectId is null || result.ObjectId == WfsResourceId.ReadObjectId(id, request.Source.TypeName));
 
     private static string BuildIdempotencyKey(OfflineChangeJournalEntry operation, string writeKind)
     {

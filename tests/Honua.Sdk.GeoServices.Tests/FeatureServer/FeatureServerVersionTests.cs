@@ -4,6 +4,7 @@
 using System.Net;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.FeatureServer.Conversion;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
 using Honua.Sdk.GeoServices.VersionManagement;
@@ -13,6 +14,14 @@ namespace Honua.Sdk.GeoServices.Tests.FeatureServer;
 public sealed class FeatureServerVersionTests
 {
     private const string VersionGuid = "bd3f4817-9a00-41ac-b0cc-58f78dbae0a1";
+    private static readonly FeatureSource Parcels = new() { ServiceId = "parcels", LayerId = 0 };
+    private static readonly SourceDescriptor ParcelsDescriptor = new()
+    {
+        Id = "parcels",
+        Protocol = FeatureProtocolIds.GeoServicesFeatureService,
+        Locator = new SourceLocator { ServiceId = "parcels", LayerId = 0 },
+    };
+    private static readonly ApplyEditsRequest EditInVersion = new() { ServiceId = "parcels", LayerId = 0, Deletes = [1], GdbVersion = VersionGuid };
     private static readonly FeatureServerQueryParams InVersion = new() { GdbVersion = VersionGuid };
 
     public static TheoryData<Func<HonuaFeatureServerClient, Task>> VersionedReads =>
@@ -24,6 +33,18 @@ public sealed class FeatureServerVersionTests
         client => client.QueryPagesAsync("parcels", 0, InVersion).ToListAsync().AsTask(),
         client => client.QueryRawAsync("parcels", 0, InVersion),
         client => client.QueryStatisticsAsync("parcels", 0, new FeatureServerStatisticsParams { GdbVersion = VersionGuid }),
+        client => client.QueryAsync(new FeatureQueryRequest { Source = Parcels, VersionName = VersionGuid }),
+        client => new HonuaSource(ParcelsDescriptor, client).QueryAsync(new SourceQuery { VersionName = VersionGuid }),
+        client => client.QueryAsync("parcels", 0, RequestConverters.ToFeatureServerQueryParams(
+            new QueryFeaturesRequest { ServiceId = "parcels", LayerId = 0, GdbVersion = VersionGuid })),
+    ];
+
+    public static TheoryData<Func<HonuaFeatureServerClient, Task>> VersionedEdits =>
+    [
+        client => client.AddFeaturesAsync("parcels", 0, [new FeatureServerFeature()], gdbVersion: VersionGuid),
+        client => client.UpdateFeaturesAsync("parcels", 0, [new FeatureServerFeature()], gdbVersion: VersionGuid),
+        client => client.DeleteFeaturesAsync("parcels", 0, [1], gdbVersion: VersionGuid),
+        client => client.ApplyEditsAsync("parcels", 0, RequestConverters.ToFeatureServerEditRequest(EditInVersion)),
     ];
 
     [Fact]
@@ -92,6 +113,21 @@ public sealed class FeatureServerVersionTests
 
         Assert.Contains($"gdbVersion={VersionGuid}", Assert.Single(sent), StringComparison.Ordinal);
     }
+
+    [Theory]
+    [MemberData(nameof(VersionedEdits))]
+    public async Task EditHelper_NamesItsVersion(Func<HonuaFeatureServerClient, Task> edit)
+    {
+        var sent = new List<string>();
+
+        await edit(Client(sent));
+
+        Assert.Contains($"gdbVersion={VersionGuid}", Assert.Single(sent), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EditFormParameters_NameTheVersion()
+        => Assert.Equal(VersionGuid, RequestConverters.ToFeatureServerEditFormParameters(EditInVersion)["gdbVersion"]);
 
     [Theory]
     [InlineData("true", true)]

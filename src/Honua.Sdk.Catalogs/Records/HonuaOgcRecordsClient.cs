@@ -239,13 +239,13 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
             parameters.Add(("q", query.Query));
 
         if (query.Ids is { Count: > 0 })
-            parameters.Add(("ids", string.Join(",", query.Ids)));
+            parameters.Add(("ids", OgcIdList.Format(query.Ids)));
 
         if (query.Types is { Count: > 0 })
             parameters.Add(("type", string.Join(",", query.Types)));
 
         if (query.ExternalIds is { Count: > 0 })
-            parameters.Add(("externalIds", string.Join(",", query.ExternalIds)));
+            parameters.Add(("externalIds", OgcIdList.Format(query.ExternalIds)));
 
         if (!string.IsNullOrWhiteSpace(query.Filter))
             parameters.Add(("filter", query.Filter));

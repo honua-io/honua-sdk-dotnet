@@ -78,4 +78,16 @@ public abstract record FeatureQueryBase
 
     /// <summary>Optional output coordinate reference system identifier. <see cref="FeatureQueryResult.Crs"/> states what the server returned.</summary>
     public string? OutputCrs { get; init; }
+
+    /// <summary>Name of the version to read, or null for the default version. A provider without versions refuses a name.</summary>
+    public string? VersionName { get; init; }
+
+    internal void ThrowIfVersion(string queries)
+    {
+        if (VersionName is not null)
+        {
+            throw new NotSupportedException(
+                $"{queries} always read the default version. Query the GeoServices FeatureServer to read version '{VersionName}'.");
+        }
+    }
 }

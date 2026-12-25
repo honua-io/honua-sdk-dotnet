@@ -208,6 +208,12 @@ only features whose identifiers were already returned. Other equal pages are kep
 IDs nor a total and may ignore the requested offset. An offline pull detects such a
 source by itself.
 
+`QueryAllAsync` and the other full reads therefore fail for a source with more than one page that ignores or refuses
+an offset: they never return the first page as if it were everything. To read such a source, ask for all its rows in
+one page (`PageSize`) and set `MaxPages` to 1, or select the rows by ID. A server may still send fewer rows than you
+ask for, so compare the result with a count query. An [offline pull](offline-sync-core.md#failures) reports the source as failed and
+deletes no local row.
+
 Native clients expose provider-specific pagination helpers, and read clients
 also implement `IHonuaFeatureQueryClient.QueryPagesAsync` from
 `Honua.Sdk.Abstractions` for provider-neutral paging.

@@ -27,6 +27,9 @@ internal sealed class CatalogFeatureServerServiceInfo
 
     [JsonIgnore]
     public IEnumerable<CatalogFeatureServerLayerSummary> LayersAndTables => (Layers ?? []).Concat(Tables ?? []);
+
+    [JsonIgnore]
+    public bool NamesEveryGeometryType => (Layers ?? []).All(layer => layer.GeometryType is not null);
 }
 
 internal sealed class CatalogFeatureServerLayerSummary

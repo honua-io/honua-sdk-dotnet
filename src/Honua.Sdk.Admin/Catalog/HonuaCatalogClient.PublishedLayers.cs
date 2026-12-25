@@ -13,23 +13,23 @@ public sealed partial class HonuaCatalogClient
     private static readonly string[] RasterProtocols = ["ImageServer", "Wcs", "OGC-API-Coverages", "Terrain", "Elevation"];
 
     private async Task<IReadOnlyList<CatalogService>> WithGeometryTypesAsync(
-        IReadOnlyList<CatalogService> services, CatalogQueryOptions options, CancellationToken cancellationToken)
+        CatalogServiceLoadResult serviceLoad, CatalogQueryOptions options, CancellationToken cancellationToken)
     {
         if (options.GeometryTypes is not { Count: > 0 })
         {
-            return services;
+            return serviceLoad.Services;
         }
 
-        var described = new List<CatalogService>(services.Count);
-        foreach (var service in services)
+        var described = new List<CatalogService>(serviceLoad.Services.Count);
+        foreach (var service in serviceLoad.Services)
         {
-            if (HasServiceType(service.ServiceTypes, FeatureServerProtocol) || !MatchesAny(service.ServiceTypes, options.ServiceTypes))
+            if (serviceLoad.GetFeatureServerInfo(service)?.NamesEveryGeometryType == true || !MatchesAny(service.ServiceTypes, options.ServiceTypes))
             {
                 described.Add(service);
                 continue;
             }
 
-            var layers = await ListPublishedLayersAsync(service, cancellationToken).ConfigureAwait(false);
+            var layers = await LoadServiceLayersAsync(serviceLoad, service, cancellationToken).ConfigureAwait(false);
             described.Add(service with { GeometryTypes = NormalizeValues(layers.Select(layer => layer.GeometryType).OfType<string>()) });
         }
 
