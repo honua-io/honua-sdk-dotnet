@@ -15,6 +15,7 @@ import stat
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ElementTree
@@ -105,13 +106,32 @@ def pull(selection: ServerSelection) -> ServerSelection:
     return ServerSelection(digests[0], seed_ref, selection.fixture_revision)
 
 
+TRANSIENT_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
+FETCH_RETRY_DELAYS_SECONDS = (2, 4)
+
+
 def fetch_source(seed_ref: str, path: str, destination: Path) -> bytes:
-    with urllib.request.urlopen(f"{SOURCE_ARCHIVE}/{seed_ref}/{path}", timeout=60) as response:
-        content = response.read()
+    url = f"{SOURCE_ARCHIVE}/{seed_ref}/{path}"
+    content = _download_with_retry(url)
     target = destination / path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(content)
     return content
+
+
+def _download_with_retry(url: str) -> bytes:
+    for attempt in range(len(FETCH_RETRY_DELAYS_SECONDS) + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code not in TRANSIENT_HTTP_STATUSES or attempt == len(FETCH_RETRY_DELAYS_SECONDS):
+                raise
+        except urllib.error.URLError:
+            if attempt == len(FETCH_RETRY_DELAYS_SECONDS):
+                raise
+        time.sleep(FETCH_RETRY_DELAYS_SECONDS[attempt])
+    raise AssertionError("unreachable")
 
 
 def fetch_fixture(selection: ServerSelection, destination: Path) -> str:

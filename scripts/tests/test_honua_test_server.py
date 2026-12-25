@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+import urllib.error
 from argparse import Namespace
 from pathlib import Path
 from types import SimpleNamespace
@@ -135,6 +136,44 @@ class StartTests(unittest.TestCase):
         published = dict(line.split("=", 1) for line in args.output_file.read_text().splitlines())
         self.assertEqual({"server-image": OTHER_IMAGE, "seed-ref": OTHER_COMMIT,
                           "fixture-revision": SEED_DIGEST}, published)
+
+    def test_fetch_source_retries_transient_503_before_succeeding(self):
+        attempts = 0
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"ok"
+
+        def fake_urlopen(_url, timeout=60):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise urllib.error.HTTPError(_url, 503, "Backend.max_conn reached", None, None)
+            return response
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(MODULE.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                mock.patch.object(MODULE.time, "sleep") as sleep:
+            data = MODULE.fetch_source(OTHER_COMMIT, "tests/seed/base-schema.sql", Path(tmp))
+
+        self.assertEqual(b"ok", data)
+        self.assertEqual(2, attempts)
+        sleep.assert_called_once_with(MODULE.FETCH_RETRY_DELAYS_SECONDS[0])
+
+    def test_fetch_source_does_not_retry_permanent_404(self):
+        attempts = 0
+
+        def fake_urlopen(_url, timeout=60):
+            nonlocal attempts
+            attempts += 1
+            raise urllib.error.HTTPError(_url, 404, "Not Found", None, None)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(MODULE.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                mock.patch.object(MODULE.time, "sleep") as sleep:
+            with self.assertRaises(urllib.error.HTTPError):
+                MODULE.fetch_source(OTHER_COMMIT, "tests/seed/missing.sql", Path(tmp))
+
+        self.assertEqual(1, attempts)
+        sleep.assert_not_called()
 
     def test_the_test_service_allows_replicas_before_clients_start(self):
         host = FakeHost()
