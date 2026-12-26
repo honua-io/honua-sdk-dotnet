@@ -54,7 +54,7 @@ internal static class CliFiles
         string temporary = Path.Combine(directory, $".{Path.GetFileName(destination)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (FileStream stream = OpenTempFile(temporary, ownerOnly))
             {
                 stream.Write(content);
                 stream.Flush(flushToDisk: true);
@@ -72,6 +72,22 @@ internal static class CliFiles
             if (File.Exists(temporary))
                 File.Delete(temporary);
         }
+    }
+
+    private static FileStream OpenTempFile(string path, UnixFileMode? ownerOnly)
+    {
+        if (ownerOnly is not null && !OperatingSystem.IsWindows())
+        {
+            return new FileStream(path, new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+                UnixCreateMode = ownerOnly.Value,
+            });
+        }
+
+        return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
     }
 
     internal static string DefaultWorkbookName(string formId)

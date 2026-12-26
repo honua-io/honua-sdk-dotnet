@@ -77,6 +77,8 @@ internal sealed class ArrowPageReader<TQuery>(ArrowPageSource<TQuery> source)
 
     private static void AppendBuffers(IncrementalHash hash, ArrayData data)
     {
+        hash.AppendData(BitConverter.GetBytes(data.Offset));
+        hash.AppendData(BitConverter.GetBytes(data.Length));
         foreach (var buffer in data.Buffers)
         {
             hash.AppendData(BitConverter.GetBytes(buffer.Length));

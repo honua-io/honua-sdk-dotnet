@@ -59,29 +59,34 @@ public static class CalculatedFieldEvaluator
         var waiting = calculations.DistinctBy(field => field.FieldId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(field => field.FieldId, StringComparer.OrdinalIgnoreCase);
         var ordered = new List<FormField>(waiting.Count);
-        foreach (var field in waiting.Values.ToList())
+        var stack = new Stack<(FormField Field, string[] Dependencies, int NextIndex)>();
+
+        foreach (var start in waiting.Values.ToList())
         {
-            Add(field);
+            if (!waiting.Remove(start.FieldId))
+            {
+                continue;
+            }
+
+            stack.Push((start, [.. ExpressionEvaluator.ReadNames(start.CalculatedExpression!)], 0));
+            while (stack.Count > 0)
+            {
+                var (field, deps, nextIndex) = stack.Pop();
+                if (nextIndex < deps.Length)
+                {
+                    stack.Push((field, deps, nextIndex + 1));
+                    if (waiting.TryGetValue(deps[nextIndex], out var read) && waiting.Remove(read.FieldId))
+                    {
+                        stack.Push((read, [.. ExpressionEvaluator.ReadNames(read.CalculatedExpression!)], 0));
+                    }
+                }
+                else
+                {
+                    ordered.Add(field);
+                }
+            }
         }
 
         return ordered;
-
-        void Add(FormField field)
-        {
-            if (!waiting.Remove(field.FieldId))
-            {
-                return;
-            }
-
-            foreach (var name in ExpressionEvaluator.ReadNames(field.CalculatedExpression!))
-            {
-                if (waiting.TryGetValue(name, out var read))
-                {
-                    Add(read);
-                }
-            }
-
-            ordered.Add(field);
-        }
     }
 }
