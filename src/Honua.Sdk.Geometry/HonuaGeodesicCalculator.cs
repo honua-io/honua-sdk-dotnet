@@ -18,11 +18,7 @@ public static class HonuaGeodesicCalculator
     private const double ConvergenceTolerance = 1e-12;
     private const int MaxVincentyIterations = 200;
 
-    /// <summary>
-    /// Returns the WGS84 ellipsoidal distance in meters between two geographic (lon, lat) coordinates.
-    /// Falls back to spherical great-circle distance on the WGS84 authalic radius for nearly-antipodal
-    /// pairs where Vincenty iteration does not converge.
-    /// </summary>
+    /// <summary>Returns the WGS84 ellipsoidal distance in meters between two geographic (lon, lat) coordinates, falling back to spherical great-circle distance for nearly-antipodal pairs.</summary>
     public static double DistanceMeters(Coordinate from, Coordinate to)
     {
         ArgumentNullException.ThrowIfNull(from);
@@ -90,23 +86,25 @@ public static class HonuaGeodesicCalculator
                 (sigma + (c * sinSigma * (cos2SigmaM + (c * cosSigma * (-1.0 + (2.0 * cos2SigmaM * cos2SigmaM)))))));
             if (Math.Abs(lambda - prev) < ConvergenceTolerance)
             {
-                return ComputeVincentyArc(cosSqAlpha, sinSigma, cosSigma, sigma, cos2SigmaM);
+                return ComputeVincentyArc(new VincentyState(cosSqAlpha, sinSigma, cosSigma, sigma, cos2SigmaM));
             }
         }
 
         return null;
     }
 
-    private static double ComputeVincentyArc(
-        double cosSqAlpha, double sinSigma, double cosSigma, double sigma, double cos2SigmaM)
+    private readonly record struct VincentyState(
+        double CosSqAlpha, double SinSigma, double CosSigma, double Sigma, double Cos2SigmaM);
+
+    private static double ComputeVincentyArc(VincentyState state)
     {
-        var uSq = cosSqAlpha * ((SemiMajorAxis * SemiMajorAxis) - (SemiMinorAxis * SemiMinorAxis)) / (SemiMinorAxis * SemiMinorAxis);
+        var uSq = state.CosSqAlpha * ((SemiMajorAxis * SemiMajorAxis) - (SemiMinorAxis * SemiMinorAxis)) / (SemiMinorAxis * SemiMinorAxis);
         var a = 1.0 + (uSq / 16384.0 * (4096.0 + (uSq * (-768.0 + (uSq * (320.0 - (175.0 * uSq)))))));
         var b = uSq / 1024.0 * (256.0 + (uSq * (-128.0 + (uSq * (74.0 - (47.0 * uSq))))));
-        var deltaSigma = b * sinSigma * (cos2SigmaM + (b / 4.0 *
-            ((cosSigma * (-1.0 + (2.0 * cos2SigmaM * cos2SigmaM))) -
-            (b / 6.0 * cos2SigmaM * (-3.0 + (4.0 * sinSigma * sinSigma)) * (-3.0 + (4.0 * cos2SigmaM * cos2SigmaM))))));
-        return SemiMinorAxis * a * (sigma - deltaSigma);
+        var deltaSigma = b * state.SinSigma * (state.Cos2SigmaM + (b / 4.0 *
+            ((state.CosSigma * (-1.0 + (2.0 * state.Cos2SigmaM * state.Cos2SigmaM))) -
+            (b / 6.0 * state.Cos2SigmaM * (-3.0 + (4.0 * state.SinSigma * state.SinSigma)) * (-3.0 + (4.0 * state.Cos2SigmaM * state.Cos2SigmaM))))));
+        return SemiMinorAxis * a * (state.Sigma - deltaSigma);
     }
 
     private static double GreatCircleDistanceMeters(double lat1, double lat2, double deltaLon)
