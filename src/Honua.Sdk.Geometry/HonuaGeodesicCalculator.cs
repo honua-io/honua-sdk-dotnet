@@ -70,12 +70,11 @@ public static class HonuaGeodesicCalculator
             var term1 = cosU2 * sinLambda;
             var term2 = (cosU1 * sinU2) - (sinU1 * cosU2 * cosLambda);
             sinSigma = Math.Sqrt((term1 * term1) + (term2 * term2));
+            cosSigma = (sinU1 * sinU2) + (cosU1 * cosU2 * cosLambda);
             if (Math.Abs(sinSigma) < 1e-15)
             {
-                return 0.0;
+                return cosSigma > 0.0 ? 0.0 : null;
             }
-
-            cosSigma = (sinU1 * sinU2) + (cosU1 * cosU2 * cosLambda);
             sigma = Math.Atan2(sinSigma, cosSigma);
             var sinAlpha = cosU1 * cosU2 * sinLambda / sinSigma;
             cosSqAlpha = 1.0 - (sinAlpha * sinAlpha);
