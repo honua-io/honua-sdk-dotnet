@@ -13,6 +13,14 @@ public interface IHonuaFeatureServerClient
     /// <summary>Largest page of vector features that is read into memory, in bytes. The default is 64 MiB.</summary>
     long MaxResponseBytes => HonuaFeatureServerClientOptions.DefaultMaxResponseBytes;
 
+    /// <summary>Lists folders and services published under the GeoServices REST services directory.</summary>
+    Task<FeatureServerServiceDirectory> ListServicesAsync(string? folder = null, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This implementation does not support GeoServices directory listing.");
+
+    /// <summary>Walks the GeoServices REST services directory and returns every discovered layer matching this client's service type.</summary>
+    Task<IReadOnlyList<FeatureServerDiscoveredLayer>> ListLayersAsync(CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This implementation does not support GeoServices layer discovery.");
+
     /// <summary>
     /// Gets service-level metadata for a FeatureServer service.
     /// </summary>
