@@ -10,13 +10,17 @@ namespace Honua.Sdk.Offline;
 
 public sealed partial class OfflineSyncEngine
 {
-    // GeoServices REST per-feature edit result codes.
+    // GeoServices REST per-feature edit result codes (includes Honua's updated codes alongside legacy codes during transition).
     private const int UnspecifiedErrorCode = 1000;
     private const int UpdateNotFoundCode = 1002;
+    private const int ObjectMissingCode = 1011;
     private const int UpdateConflictCode = 1004;
+    private const int HonuaUpdateConflictCode = 3002;
     private const int FeatureLockedCode = 1005;
+    private const int HonuaFeatureLockedCode = 3003;
     private const int NotPermittedCode = 1007;
     private const int CommitOutcomeUnknownCode = 1009;
+    private const int HonuaCommitOutcomeUnknownCode = 3005;
 
     private const string GrpcFailedPrecondition = "9";
     private const string GrpcOutOfRange = "11";
@@ -75,28 +79,28 @@ public sealed partial class OfflineSyncEngine
            response.DeleteResults.FirstOrDefault(result => result.Error is not null)?.Error;
 
     private static bool IsConflict(FeatureEditError? error)
-        => error?.Code is 409 or 412 or UpdateConflictCode;
+        => error?.Code is 409 or 412 or UpdateConflictCode or HonuaUpdateConflictCode;
 
-    private static bool IsNotFound(FeatureEditError? error) => error?.Code is 404 or UpdateNotFoundCode;
+    private static bool IsNotFound(FeatureEditError? error) => error?.Code is 404 or UpdateNotFoundCode or ObjectMissingCode;
 
     private static bool IsRetryable(FeatureEditError? error)
         => error is { NotSent: true }
-            || error?.Code is { } code && (EditDelivery.IsOutage(code) || code is EditDelivery.HttpLocked or FeatureLockedCode);
+            || error?.Code is { } code && (EditDelivery.IsOutage(code) || code is EditDelivery.HttpLocked or FeatureLockedCode or HonuaFeatureLockedCode);
 
     private static bool IsCommitUnknown(FeatureEditError? error)
-        => error is { CommitUnknown: true } or { Code: CommitOutcomeUnknownCode };
+        => error is { CommitUnknown: true } or { Code: CommitOutcomeUnknownCode or HonuaCommitOutcomeUnknownCode };
 
     private static bool IsConflict(HonuaException exception)
         => exception.HttpStatus is 409 or 412
             || exception.FailureKind == HonuaFailureKind.Conflict
-            || EditDelivery.ReadCode(exception) == UpdateConflictCode;
+            || EditDelivery.ReadCode(exception) is UpdateConflictCode or HonuaUpdateConflictCode;
 
     // An answer that could not be read, a failure without a code, or a refusal after a lost reply does not say whether
     // the edit was applied.
     private static bool IsCommitUnknown(HonuaException exception)
         => EditDelivery.ReadCode(exception) switch
         {
-            CommitOutcomeUnknownCode => true,
+            CommitOutcomeUnknownCode or HonuaCommitOutcomeUnknownCode => true,
             null when exception.HttpStatus is >= 200 and < 300 => true,
             _ => exception.WriteMayHaveCommitted
                 && (exception.FailureKind is HonuaFailureKind.InvalidResponse or HonuaFailureKind.Conflict || !IsRetryable(exception)),
@@ -108,7 +112,7 @@ public sealed partial class OfflineSyncEngine
             && exception is HonuaException answer
             && IsConflict(answer)
             && (upload.Request.Adds.Count > 0
-                || (answer.HttpStatus != 412 && EditDelivery.ReadCode(answer) is not (412 or UpdateConflictCode)));
+                || (answer.HttpStatus != 412 && EditDelivery.ReadCode(answer) is not (412 or UpdateConflictCode or HonuaUpdateConflictCode)));
 
     // An SDK exception classifies its own failure. Any other exception is as transient as its cause.
     private static bool IsRetryableSyncException(Exception? exception)
@@ -136,7 +140,7 @@ public sealed partial class OfflineSyncEngine
         => exception.HttpStatus switch
         {
             null => exception.FailureReceipt?.ProtocolCode is GrpcFailedPrecondition or GrpcOutOfRange or GrpcUnimplemented,
-            >= 200 and < 300 => EditDelivery.ReadCode(exception) is not (null or FeatureLockedCode or EditDelivery.HttpLocked),
+            >= 200 and < 300 => EditDelivery.ReadCode(exception) is not (null or FeatureLockedCode or HonuaFeatureLockedCode or EditDelivery.HttpLocked),
             >= 400 and < 500 and not EditDelivery.HttpLocked => true,
             _ => false,
         };

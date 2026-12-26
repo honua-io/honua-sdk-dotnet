@@ -46,9 +46,12 @@ public sealed partial class OfflineSyncEngineTests
 
     [Theory]
     [InlineData(1004, ClaimingChangeJournal.Status.Conflict)]
+    [InlineData(3002, ClaimingChangeJournal.Status.Conflict)]
     [InlineData(1005, ClaimingChangeJournal.Status.Held)]
+    [InlineData(3003, ClaimingChangeJournal.Status.Held)]
     [InlineData(1006, ClaimingChangeJournal.Status.Failed)]
     [InlineData(1009, ClaimingChangeJournal.Status.Held)]
+    [InlineData(3005, ClaimingChangeJournal.Status.Held)]
     public async Task PushAsync_ErrorCodeInASuccessStatus_IsClassifiedByCode(int code, object expected)
     {
         var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);
@@ -199,8 +202,12 @@ public sealed partial class OfflineSyncEngineTests
     [InlineData(409, "version changed", ClaimingChangeJournal.Status.Conflict)]
     [InlineData(412, "version changed", ClaimingChangeJournal.Status.Conflict)]
     [InlineData(1004, "version changed", ClaimingChangeJournal.Status.Conflict)]
+    [InlineData(3002, "version changed", ClaimingChangeJournal.Status.Conflict)]
     [InlineData(1005, "feature locked", ClaimingChangeJournal.Status.Held)]
+    [InlineData(3003, "feature locked", ClaimingChangeJournal.Status.Held)]
     [InlineData(1009, "commit outcome unknown", ClaimingChangeJournal.Status.Held)]
+    [InlineData(3005, "commit outcome unknown", ClaimingChangeJournal.Status.Held)]
+    [InlineData(1011, "object is missing", ClaimingChangeJournal.Status.Failed)]
     public async Task PushAsync_ItemError_IsClassifiedByCode(int code, string message, object expected)
     {
         var journal = new ClaimingChangeJournal([UpdateName("op-a", 42, "first")]);

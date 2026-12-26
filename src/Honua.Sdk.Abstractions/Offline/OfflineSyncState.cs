@@ -70,4 +70,10 @@ public sealed record OfflineSyncCheckpoint
 
     /// <summary>Number of features pulled before this checkpoint was recorded.</summary>
     public int PulledFeatureCount { get; init; }
+
+    /// <summary>Server replica identifier used for incremental delta pulls, when registered.</summary>
+    public string? ReplicaId { get; init; }
+
+    /// <summary>Server generation applied locally for incremental delta pulls, when known.</summary>
+    public long? ServerGen { get; init; }
 }

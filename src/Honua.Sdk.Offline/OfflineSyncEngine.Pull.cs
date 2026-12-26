@@ -72,15 +72,20 @@ public sealed partial class OfflineSyncEngine
             await SaveStateAsync(state with { Phase = OfflineSyncPhase.Pulling }, cancellationToken).ConfigureAwait(false);
             var request = OfflineDownloadPlanner.CreateRequest(manifest, source);
             var context = new SourcePullContext(source, request, progress);
-            await PullSourcePagesAsync(context, cancellationToken).ConfigureAwait(false);
-            await RemoveFeaturesDeletedOnServerAsync(context, cancellationToken).ConfigureAwait(false);
-
-            await _checkpointStore.SaveCheckpointAsync(new OfflineSyncCheckpoint
+            var deltaCheckpoint = await TryDeltaPullSourceAsync(context, cancellationToken).ConfigureAwait(false);
+            if (deltaCheckpoint is null)
             {
-                PackageId = manifest.PackageId,
-                SourceId = source.SourceId,
-                PulledFeatureCount = progress.StoredFeatureCount,
-            }, cancellationToken).ConfigureAwait(false);
+                await PullSourcePagesAsync(context, cancellationToken).ConfigureAwait(false);
+                await RemoveFeaturesDeletedOnServerAsync(context, cancellationToken).ConfigureAwait(false);
+                deltaCheckpoint = new OfflineSyncCheckpoint
+                {
+                    PackageId = manifest.PackageId,
+                    SourceId = source.SourceId,
+                    PulledFeatureCount = progress.StoredFeatureCount,
+                };
+            }
+
+            await _checkpointStore.SaveCheckpointAsync(deltaCheckpoint, cancellationToken).ConfigureAwait(false);
 
             await SaveStateAsync(ToCompleted(state), cancellationToken).ConfigureAwait(false);
             LogPullSourceCompleted(_logger, manifest.PackageId, source.SourceId, progress.StoredFeatureCount);

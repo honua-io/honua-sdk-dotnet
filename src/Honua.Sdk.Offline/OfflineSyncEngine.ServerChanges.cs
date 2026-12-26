@@ -186,7 +186,7 @@ public sealed partial class OfflineSyncEngine
 
     // The server has a feature that the user may not change now, although the user may not see it either.
     private static bool ProtectsTheFeature(FeatureEditError? error)
-        => error?.Code is EditDelivery.HttpForbidden or EditDelivery.HttpLocked or FeatureLockedCode or NotPermittedCode;
+        => error?.Code is EditDelivery.HttpForbidden or EditDelivery.HttpLocked or FeatureLockedCode or HonuaFeatureLockedCode or NotPermittedCode;
 
     private static bool IsRefusal(UploadEvaluation upload)
         => upload is { Delivery: not null, Outcome: UploadEvaluationOutcome.FatalFailure }
