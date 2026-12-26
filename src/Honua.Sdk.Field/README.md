@@ -1,5 +1,7 @@
 # Honua.Sdk.Field
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Contracts and pure-.NET helpers for field-data-capture apps built on the Honua
 SDK: form definitions and sections, field types and validation rules, calculated
 expressions, duplicate detection, and a record-state-machine workflow.

@@ -1,5 +1,7 @@
 # Honua.Sdk.GeoServices
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 REST clients for the Honua FeatureServer (GeoServices REST GeoServices-compatible) read,
 query, statistics, and apply-edits API, plus the GeoServices NAServer routing,
 service-area, and closest-facility client.

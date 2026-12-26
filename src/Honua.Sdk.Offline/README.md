@@ -1,5 +1,7 @@
 # Honua.Sdk.Offline
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Provider-neutral offline sync engine. Pulls feature pages from any
 `IHonuaFeatureQueryClient`, applies queued edits through `IHonuaFeatureEditClient`,
 and tracks conflicts, checkpoints, retries, and state through the storage

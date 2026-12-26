@@ -1,5 +1,7 @@
 # Honua.Sdk.Coverages
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 OGC API - Coverages and OGC WCS 2.0.1 client library for [Honua Server](https://github.com/honua-io/honua-server).
 
 ## Features

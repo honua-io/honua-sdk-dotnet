@@ -1,5 +1,7 @@
 # Honua.Sdk.Cli
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 The Honua command-line tool, installed as the global .NET tool `honua`.
 
 - `honua doctor` produces a local, sanitized, schema-pinned diagnostic bundle
