@@ -182,13 +182,10 @@ public static class GeoServicesGeometryConverter
         var holeRings = new List<LinearRing>();
         foreach (var ring in rings.EnumerateArray())
         {
-            var coordinates = CloseRing(ReadCoordinates(ring, hasZ, hasM));
-            if (coordinates.Length == 0)
+            if (ReadNonEmptyRing(ring, factory, (hasZ, hasM)) is not { } linearRing)
             {
                 continue;
             }
-
-            var linearRing = factory.CreateLinearRing(coordinates);
 
             // GeoServices JSON uses clockwise-outer ring orientation: clockwise (NOT CCW)
             // rings are outer shells and counter-clockwise rings are holes. Classify
@@ -207,9 +204,6 @@ public static class GeoServicesGeometryConverter
 
         if (shells.Count == 0)
         {
-            // No clockwise (outer) rings were found. Rather than discarding the
-            // geometry, treat every counter-clockwise ring as a shell so the
-            // coordinates survive round-tripping.
             if (holeRings.Count == 0)
             {
                 return factory.CreatePolygon();
@@ -234,6 +228,15 @@ public static class GeoServicesGeometryConverter
             .Cast<Polygon>()
             .ToArray();
         return factory.CreateMultiPolygon(polygons);
+    }
+
+    private static LinearRing? ReadNonEmptyRing(
+        JsonElement ring,
+        GeometryFactory factory,
+        (bool HasZ, bool HasM) dimensions)
+    {
+        var coordinates = CloseRing(ReadCoordinates(ring, dimensions.HasZ, dimensions.HasM));
+        return coordinates.Length == 0 ? null : factory.CreateLinearRing(coordinates);
     }
 
     private static void AssignHole(
