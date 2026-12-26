@@ -68,7 +68,39 @@ public sealed class FeatureStreamDisposeRaceTests
         await session.DisposeAsync();
     }
 
-    private sealed class TrackingWebSocket : WebSocket
+    [Fact]
+    public async Task ConnectAsync_AttachThrowsDuringConcurrentDispose_DisposesSocket()
+    {
+        HonuaFeatureStreamClient? client = null;
+        Task? disposeTask = null;
+        var socket = new TrackingWebSocket(() =>
+        {
+            disposeTask = client!.DisposeAsync().AsTask();
+            throw new IOException("Simulated subscribe frame send failure.");
+        });
+
+        client = new HonuaFeatureStreamClient(
+            new HonuaFeatureStreamClientOptions
+            {
+                BaseAddress = new Uri("https://honua.example.test"),
+                Timeout = TimeSpan.FromSeconds(5),
+            },
+            (_, _, _) =>
+            {
+                socket.EnqueueHandshake();
+                return Task.FromResult<WebSocket>(socket);
+            });
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            client.ConnectAsync(new FeatureStreamConnectRequest { Subscriptions = [FeatureStreamTestSupport.Subscription] })
+                .WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.NotNull(disposeTask);
+        await disposeTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(socket.WasDisposed, "Socket created before AttachSubscriptionsAsync failed during DisposeAsync was leaked.");
+    }
+
+    private sealed class TrackingWebSocket(Action? onSend = null) : WebSocket
     {
         private readonly Queue<byte[]> _incoming = new();
         private WebSocketState _state = WebSocketState.Open;
@@ -122,7 +154,10 @@ public sealed class FeatureStreamDisposeRaceTests
         }
 
         public override Task SendAsync(ArraySegment<byte> buffer, WebSocketMessageType messageType, bool endOfMessage, CancellationToken cancellationToken)
-            => Task.CompletedTask;
+        {
+            onSend?.Invoke();
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class BlockingReceiveWebSocket(

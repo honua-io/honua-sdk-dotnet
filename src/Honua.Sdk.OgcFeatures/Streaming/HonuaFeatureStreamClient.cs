@@ -282,17 +282,21 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             {
                 ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
                 var session = await OpenNextSessionAsync(cancellationToken).ConfigureAwait(false);
-                var published = false;
                 try
                 {
                     await AttachSubscriptionsAsync(session, subscriptions, cancellationToken).ConfigureAwait(false);
                 }
-                finally
+                catch
                 {
-                    // Published after the attached subscriptions, so that a running reader subscribes after them and its cursor wins.
-                    published = TryPublishSession(session);
+                    if (!TryPublishSession(session))
+                    {
+                        await session.DisposeAsync().ConfigureAwait(false);
+                    }
+
+                    throw;
                 }
 
+                var published = TryPublishSession(session);
                 if (!published)
                 {
                     await session.DisposeAsync().ConfigureAwait(false);
