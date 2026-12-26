@@ -12,6 +12,10 @@ internal static class GeoParquetMetadataParser
     {
         using var doc = JsonDocument.Parse(geoJson);
         var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException("GeoParquet metadata must be a JSON object.");
+        }
         var version = ReadJsonString(root, "version") ?? "1.0.0";
         var primaryColumn = ReadJsonString(root, "primary_column") ?? "geometry";
         var columns = new Dictionary<string, GeoParquetColumnMetadata>(StringComparer.Ordinal);
@@ -79,6 +83,10 @@ internal static class GeoParquetMetadataParser
             .Where(static value => value.ValueKind == JsonValueKind.Number)
             .Select(static value => value.GetDouble())
             .ToArray();
+        if (values.Any(static value => !double.IsFinite(value)))
+        {
+            return null;
+        }
         return values.Length switch
         {
             6 => ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[3], values[4]), crs),

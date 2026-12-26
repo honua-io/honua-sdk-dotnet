@@ -117,7 +117,9 @@ internal static class WfsCapabilitiesParser
         if (parts.Length < 2) return null;
 
         if (double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) &&
-            double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
+            double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) &&
+            double.IsFinite(x) &&
+            double.IsFinite(y))
         {
             return (x, y);
         }

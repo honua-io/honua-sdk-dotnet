@@ -37,8 +37,14 @@ public static class GeoJsonGeometryConverter
         ArgumentException.ThrowIfNullOrWhiteSpace(geoJson);
 
         var context = GetJsonContext(geometryFactory);
-        return JsonSerializer.Deserialize(geoJson, context.Geometry)
+        var geometry = JsonSerializer.Deserialize(geoJson, context.Geometry)
             ?? throw new JsonException("GeoJSON did not contain a geometry object.");
+        if (geometry.Coordinates.Any(static c => double.IsInfinity(c.X) || double.IsInfinity(c.Y)))
+        {
+            throw new JsonException("GeoJSON geometry coordinates must not be infinite.");
+        }
+
+        return geometry;
     }
 
     /// <summary>

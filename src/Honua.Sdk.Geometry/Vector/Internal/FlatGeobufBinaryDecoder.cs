@@ -54,17 +54,21 @@ internal static class FlatGeobufBinaryDecoder
             return 0;
         }
 
-        ulong nodeSize = Math.Max(indexNodeSize, (ushort)2);
-        var levelSize = featuresCount;
+        UInt128 nodeSize = Math.Max(indexNodeSize, (ushort)2);
+        UInt128 levelSize = featuresCount;
         var totalNodes = levelSize;
         do
         {
             levelSize = (levelSize + nodeSize - 1) / nodeSize;
-            totalNodes = checked(totalNodes + levelSize);
+            totalNodes += levelSize;
+            if (totalNodes > ulong.MaxValue / PackedRTreeNodeSizeBytes)
+            {
+                throw new InvalidDataException("FlatGeobuf spatial index size overflows supported bounds.");
+            }
         }
         while (levelSize > 1);
 
-        return checked(totalNodes * PackedRTreeNodeSizeBytes);
+        return (ulong)(totalNodes * PackedRTreeNodeSizeBytes);
     }
 
     internal static VectorPayloadFeature DecodeFeature(
@@ -319,11 +323,12 @@ internal static class FlatGeobufBinaryDecoder
         var start = 0;
         for (var i = 0; i < ends.Length; i++)
         {
-            var end = checked((int)ends[i]);
-            if (end < start || end > coords.Length)
+            if (ends[i] > (uint)coords.Length || (int)ends[i] < start)
             {
                 throw new InvalidDataException("FlatGeobuf geometry ring/part end index is out of bounds.");
             }
+
+            var end = (int)ends[i];
 
             result.Add(coords[start..end]);
             start = end;

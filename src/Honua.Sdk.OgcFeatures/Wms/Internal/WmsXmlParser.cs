@@ -12,6 +12,8 @@ namespace Honua.Sdk.OgcFeatures.Wms.Internal;
 
 internal static class WmsXmlParser
 {
+    private const int MaxLayerDepth = 64;
+
     internal static OwsReport? TryParseServiceException(string? body)
     {
         if (OwsExceptionReportParser.TryParse(body) is { } ows)
@@ -54,7 +56,7 @@ internal static class WmsXmlParser
             ? []
             : capability.Elements()
                 .Where(static e => e.Name.LocalName == "Layer")
-                .Select(static e => ParseLayer(e, parent: null))
+                .Select(static e => ParseLayer(e, parent: null, depth: 0))
                 .ToList();
 
         return new WmsCapabilities
@@ -68,8 +70,12 @@ internal static class WmsXmlParser
         };
     }
 
-    private static WmsLayerInfo ParseLayer(XElement element, WmsLayerInfo? parent)
+    private static WmsLayerInfo ParseLayer(XElement element, WmsLayerInfo? parent, int depth)
     {
+        if (depth >= MaxLayerDepth)
+        {
+            throw new InvalidDataException($"WMS layer nesting exceeds maximum depth of {MaxLayerDepth}.");
+        }
         var queryableAttr = element.Attribute("queryable")?.Value;
         var queryable = queryableAttr is null
             ? parent?.Queryable ?? false
@@ -109,7 +115,7 @@ internal static class WmsXmlParser
 
         var childLayers = element.Elements()
             .Where(static e => e.Name.LocalName == "Layer")
-            .Select(e => ParseLayer(e, current))
+            .Select(e => ParseLayer(e, current, depth + 1))
             .ToList();
 
         return current with { Layers = childLayers };
@@ -184,5 +190,5 @@ internal static class WmsXmlParser
     }
 
     private static bool TryParseDouble(string? raw, out double value)
-        => double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        => double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
 }

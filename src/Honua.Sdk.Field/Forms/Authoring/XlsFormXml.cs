@@ -64,7 +64,7 @@ internal static class XlsFormXml
             index = index * 26 + c - 'A' + 1;
         }
 
-        return letters > 0 && index <= MaxColumns && Number(reference[letters..]) == rowNumber ? index - 1 : -1;
+        return rowNumber > 0 && letters > 0 && index <= MaxColumns && Number(reference[letters..]) == rowNumber ? index - 1 : -1;
     }
 
     public static string Reference(int column, int row)

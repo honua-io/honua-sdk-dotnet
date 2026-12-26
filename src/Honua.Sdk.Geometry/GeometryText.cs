@@ -17,7 +17,13 @@ public static class GeometryText
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(wkt);
 
-        return new WKTReader().Read(wkt);
+        var geometry = new WKTReader().Read(wkt);
+        if (geometry.Coordinates.Any(static c => double.IsInfinity(c.X) || double.IsInfinity(c.Y)))
+        {
+            throw new ArgumentException("WKT geometry coordinates must not be infinite.", nameof(wkt));
+        }
+
+        return geometry;
     }
 
     /// <summary>
