@@ -60,7 +60,7 @@ public sealed class DataCommandTests
     [Fact]
     public async Task Export_WritesResponseAtomically()
     {
-        var tempPath = Path.Combine(Path.GetTempPath(), $"honua-export-{Guid.NewGuid():N}.geojson");
+        var tempPath = Path.Join(Path.GetTempPath(), $"honua-export-{Guid.NewGuid():N}.geojson");
         try
         {
             using var handler = new StubHandler(_ =>
