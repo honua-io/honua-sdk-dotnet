@@ -188,7 +188,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
     /// <summary>Closes the active WebSocket session and releases client resources.</summary>
     public async ValueTask DisposeAsync()
     {
-        if (!TryBeginDispose(out var session, out var disposeLock))
+        if (!TryBeginDispose(out var session, out var lifecycleLockToDispose))
         {
             return;
         }
@@ -198,25 +198,19 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             await session.DisposeAsync().ConfigureAwait(false);
         }
 
-        if (disposeLock)
-        {
-            _lifecycleLock.Dispose();
-        }
+        lifecycleLockToDispose?.Dispose();
     }
 
     /// <summary>Synchronously aborts any active WebSocket session and releases client resources.</summary>
     public void Dispose()
     {
-        if (!TryBeginDispose(out var session, out var disposeLock))
+        if (!TryBeginDispose(out var session, out var lifecycleLockToDispose))
         {
             return;
         }
 
         session?.Dispose();
-        if (disposeLock)
-        {
-            _lifecycleLock.Dispose();
-        }
+        lifecycleLockToDispose?.Dispose();
     }
 
     private async Task<(FeatureStreamConnectionSession? Session, FeatureStreamSubscriptionBuffer? Buffer, Exception? Fault)> OpenSubscriptionAsync(
@@ -355,24 +349,28 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         }
     }
 
-    private bool TryBeginDispose(out FeatureStreamConnectionSession? session, out bool disposeLock)
+    private bool TryBeginDispose(out FeatureStreamConnectionSession? session, out SemaphoreSlim? lifecycleLockToDispose)
     {
         lock (_sessionGate)
         {
             if (_disposed != 0)
             {
                 session = null;
-                disposeLock = false;
+                lifecycleLockToDispose = null;
                 return false;
             }
 
             Volatile.Write(ref _disposed, 1);
             session = _session;
             _session = null;
-            disposeLock = _lifecycleUsers == 0 && !_lifecycleLockDisposed;
-            if (disposeLock)
+            if (_lifecycleUsers == 0 && !_lifecycleLockDisposed)
             {
                 _lifecycleLockDisposed = true;
+                lifecycleLockToDispose = _lifecycleLock;
+            }
+            else
+            {
+                lifecycleLockToDispose = null;
             }
 
             return true;
