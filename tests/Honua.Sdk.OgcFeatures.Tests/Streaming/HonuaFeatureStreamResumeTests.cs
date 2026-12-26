@@ -377,14 +377,18 @@ public sealed class HonuaFeatureStreamResumeTests
     [Fact]
     public async Task ReaderWhoseSubscriptionAnotherReaderContinues_Ends()
     {
+        var clock = new ManualClock();
         var second = SocketThatSends(self => self.EnqueueText(Change(cursor: 42, sequence: 1)));
         var sockets = new Queue<FakeFeatureStreamWebSocket>([SocketThatSends(self => self.EnqueueText(Change(cursor: 41, sequence: 1))), second]);
-        await using var client = CreateClient(sockets.Dequeue, reconnectDelay: TimeSpan.FromMilliseconds(200));
+        await using var client = CreateClient(sockets.Dequeue, clock: clock, reconnectDelay: TimeSpan.FromMilliseconds(200));
         var first = new RunningReader(client, count: 10);
         await UntilAsync(() => first.Received.Count == 1);
 
         await OpenAsync(client, reconnect: true);
         var next = new RunningReader(client, count: 2);
+        await UntilAsync(() => next.Received.Count == 1);
+        await clock.TimerSetAsync(TimeSpan.FromMilliseconds(200));
+        clock.Advance(TimeSpan.FromMilliseconds(200));
         await first.Completion;
         EnqueueChanges(second, 43, 1);
         await next.Completion;
