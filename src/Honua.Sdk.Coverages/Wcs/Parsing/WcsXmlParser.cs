@@ -259,21 +259,37 @@ internal static class WcsXmlParser
             : value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToList();
 
     private static List<int> ParseIntList(string? value)
-        => SplitWhitespace(value)
-            .Select(static token => int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-                ? (int?)parsed
-                : null)
-            .Where(static parsed => parsed.HasValue)
-            .Select(static parsed => parsed!.Value)
-            .ToList();
+    {
+        var tokens = SplitWhitespace(value);
+        var values = new List<int>(tokens.Count);
+        foreach (var token in tokens)
+        {
+            if (!int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            {
+                return [];
+            }
+
+            values.Add(parsed);
+        }
+
+        return values;
+    }
 
     private static List<double> ParseDoubleList(string? value)
-        => SplitWhitespace(value)
-            .Select(static token => double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
-                double.IsFinite(parsed)
-                ? (double?)parsed
-                : null)
-            .Where(static parsed => parsed.HasValue)
-            .Select(static parsed => parsed!.Value)
-            .ToList();
+    {
+        var tokens = SplitWhitespace(value);
+        var values = new List<double>(tokens.Count);
+        foreach (var token in tokens)
+        {
+            if (!double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+                || !double.IsFinite(parsed))
+            {
+                return [];
+            }
+
+            values.Add(parsed);
+        }
+
+        return values;
+    }
 }

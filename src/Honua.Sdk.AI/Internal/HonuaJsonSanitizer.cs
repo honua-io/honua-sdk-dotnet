@@ -149,7 +149,7 @@ internal static partial class HonuaJsonSanitizer
     private static partial Regex SensitiveKeyRegex();
 
     [GeneratedRegex(
-        @"([?&](?:token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret|password|passwd|sig|signature|sas|key)=)([^&#\s""']+)",
+        @"([?&](?:token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret|password|passwd|sig|signature|sas|key|x-amz-signature|x-amz-security-token|x-amz-credential|x-goog-signature|x-goog-credential)=)([^&#\s""']+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QuerySecretRegex();
 
