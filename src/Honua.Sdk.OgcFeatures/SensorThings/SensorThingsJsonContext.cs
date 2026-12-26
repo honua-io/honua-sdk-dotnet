@@ -6,7 +6,9 @@ using Honua.Sdk.OgcFeatures.SensorThings.Models;
 
 namespace Honua.Sdk.OgcFeatures.SensorThings;
 
-[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSourceGenerationOptions(
+    PropertyNameCaseInsensitive = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(StaServiceDocument))]
 [JsonSerializable(typeof(StaEntitySet<StaThing>))]
 [JsonSerializable(typeof(StaThing))]
@@ -18,6 +20,10 @@ namespace Honua.Sdk.OgcFeatures.SensorThings;
 [JsonSerializable(typeof(StaDatastream))]
 [JsonSerializable(typeof(StaEntitySet<StaObservation>))]
 [JsonSerializable(typeof(StaObservation))]
+[JsonSerializable(typeof(StaObservationCreate))]
+[JsonSerializable(typeof(StaObservationBulkCreate))]
+[JsonSerializable(typeof(StaObservationBulkResult))]
+[JsonSerializable(typeof(StaDatastreamCreate))]
 internal sealed partial class SensorThingsJsonContext : JsonSerializerContext
 {
 }
