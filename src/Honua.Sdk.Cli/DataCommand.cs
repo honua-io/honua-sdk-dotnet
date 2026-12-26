@@ -96,6 +96,12 @@ internal static class DataCommand
                 Message = "--timeout-ms must be between 1 and 300000."
             }));
 
+        string destination = string.Empty;
+        if (invocation.Verb == ExportVerb)
+        {
+            destination = CliOptions.Require(invocation.Options, "output", "honua export requires --output <file.geojson>.");
+        }
+
         string path = BuildRelativePath(invocation);
         DataEndpoint endpoint = new(baseUri, timeout, context.Client);
         (HttpStatusCode status, byte[] body) = await SendGetAsync(endpoint, path, cancellationToken).ConfigureAwait(false);
@@ -109,7 +115,6 @@ internal static class DataCommand
 
         if (invocation.Verb == ExportVerb)
         {
-            string destination = CliOptions.Require(invocation.Options, "output", "honua export requires --output <file.geojson>.");
             string written = CliFiles.WriteAtomically(destination, body);
             await context.Streams.Output.WriteLineAsync(written.AsMemory(), cancellationToken).ConfigureAwait(false);
             return 0;
@@ -158,6 +163,16 @@ internal static class DataCommand
         if (verb != LayersVerb && (positional.Count != 1 || string.IsNullOrWhiteSpace(positional[0])))
         {
             throw new CliArgumentException($"honua {verb} requires a collection id.");
+        }
+
+        if (verb != LayersVerb && positional[0] is "." or "..")
+        {
+            throw new CliArgumentException("Collection id cannot be '.' or '..'.");
+        }
+
+        if (verb == ExportVerb && CliOptions.Get(options, "output") is null)
+        {
+            throw new CliArgumentException("honua export requires --output <file.geojson>.");
         }
 
         return new DataInvocation(verb, positional.Count == 1 ? positional[0] : string.Empty, options);

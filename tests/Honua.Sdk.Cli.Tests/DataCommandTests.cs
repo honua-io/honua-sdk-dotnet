@@ -86,13 +86,23 @@ public sealed class DataCommandTests
     [Fact]
     public async Task Query_RejectsInvalidBboxAndMissingCollection()
     {
-        using var handler = new StubHandler(_ => JsonReply("{}"));
+        var calls = 0;
+        using var handler = new StubHandler(_ =>
+        {
+            calls++;
+            return JsonReply("{}");
+        });
 
         var missing = await RunAsync(["query", "--base-url", "https://honua.example"], handler);
         var badBbox = await RunAsync(["query", "parks", "--base-url", "https://honua.example", "--bbox", "1,2,3"], handler);
+        var missingOutput = await RunAsync(["export", "parks", "--base-url", "https://honua.example"], handler);
+        var dotId = await RunAsync(["describe", "..", "--base-url", "https://honua.example"], handler);
 
         Assert.Equal(2, missing.ExitCode);
         Assert.Equal(2, badBbox.ExitCode);
+        Assert.Equal(2, missingOutput.ExitCode);
+        Assert.Equal(2, dotId.ExitCode);
+        Assert.Equal(0, calls);
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunAsync(string[] args, HttpMessageHandler handler)
