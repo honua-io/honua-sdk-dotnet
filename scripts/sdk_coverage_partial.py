@@ -42,12 +42,6 @@ PARTIAL_ENTRIES: list[dict[str, Any]] = [
         "note": 'Honua.Sdk.Abstractions ships IHonuaEnrichmentDataClient as a provider-neutral contract (GetEnrichmentMetadataAsync/EnrichAsync), but this SDK contains no concrete HTTP-backed implementation of it -- no HonuaEnrichmentDataClient class exists in src/ yet.',
     },
     {
-        "key": 'serve.elevation',
-        "status": 'partial',
-        "entrypoints": ['Honua.Sdk.Abstractions.Data.IHonuaElevationDataClient'],
-        "note": 'Same contract-only situation as enrichment.datasets: IHonuaElevationDataClient (SampleElevationAsync) is a shipped abstraction with no concrete implementing class in this SDK yet.',
-    },
-    {
         "key": 'serve.3d-tiles-scene',
         "status": 'partial',
         "entrypoints": ['Honua.Sdk.Scenes.HonuaSceneClient', 'Honua.Sdk.Grpc.IHonuaSceneGrpcClient', 'Honua.Sdk.Grpc.IHonuaSceneTileGrpcClient'],

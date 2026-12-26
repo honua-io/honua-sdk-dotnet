@@ -3,7 +3,9 @@
 
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Coverages.Elevation;
 using Xunit;
 
@@ -70,6 +72,111 @@ public sealed class HonuaElevationClientTests
         var client = new HonuaElevationClient(http, maxResponseBytes: 32);
 
         await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetValueAsync("dem-1", new ElevationValueRequest { X = 0, Y = 0 }));
+    }
+
+    [Fact]
+    public async Task SampleElevationAsync_PointsRespectIncludeNoData()
+    {
+        var call = 0;
+        using var handler = new StubHandler(_ => call++ == 0
+            ? Json("""{"datasetId":"alps-dem","layerId":4,"elevation":1423.5,"noData":false,"outOfBounds":false,"x":7.65,"y":45.97,"querySrid":4326,"mosaicRule":"newest","source":{"rasterIds":[10],"rasterCount":1,"verticalUnit":"meters","verticalDatum":"EGM96","band":1}}""")
+            : Json("""{"datasetId":"alps-dem","layerId":4,"elevation":null,"noData":true,"outOfBounds":false,"x":7.0,"y":45.0,"querySrid":4326,"mosaicRule":"newest","source":{"rasterIds":[10],"rasterCount":1,"band":1}}"""));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };
+        IHonuaElevationDataClient client = new HonuaElevationClient(http);
+
+        Assert.Equal("honua-elevation", client.ProviderName);
+        Assert.True(client.ElevationCapabilities.SupportsPointSampling);
+        Assert.True(client.ElevationCapabilities.SupportsProfileSampling);
+        Assert.False(client.ElevationCapabilities.SupportsOutputUnits);
+        Assert.False(client.ElevationCapabilities.SupportsVerticalDatum);
+        Assert.False(client.ElevationCapabilities.SupportsResolutionMetadata);
+
+        var filtered = await client.SampleElevationAsync(new ElevationSamplingRequest
+        {
+            Source = new SpatialDataSource { DatasetId = "alps-dem" },
+            Points =
+            [
+                SpatialDataPoint.FromLongitudeLatitude(7.65, 45.97, "p1"),
+                SpatialDataPoint.FromLongitudeLatitude(7.0, 45.0, "p2"),
+            ],
+            IncludeNoData = false,
+        });
+
+        Assert.True(filtered.Succeeded);
+        var single = Assert.Single(filtered.Samples);
+        Assert.Equal("p1", single.Location.PointId);
+        Assert.Equal(1423.5, single.Elevation);
+        Assert.Equal("meters", single.Unit);
+        Assert.Equal("EGM96", single.VerticalDatum);
+
+        call = 0;
+        var withNoData = await client.SampleElevationAsync(new ElevationSamplingRequest
+        {
+            Source = new SpatialDataSource { DatasetId = "alps-dem" },
+            Points =
+            [
+                SpatialDataPoint.FromLongitudeLatitude(7.65, 45.97, "p1"),
+                SpatialDataPoint.FromLongitudeLatitude(7.0, 45.0, "p2"),
+            ],
+            IncludeNoData = true,
+        });
+
+        Assert.Equal(2, withNoData.Samples.Count);
+        Assert.True(withNoData.Samples[1].IsNoData);
+        Assert.Null(withNoData.Samples[1].Elevation);
+    }
+
+    [Fact]
+    public async Task SampleElevationAsync_SupportsGeoJsonAndEsriPathProfiles()
+    {
+        var seenPaths = new List<string>();
+        using var handler = new StubHandler(req =>
+        {
+            seenPaths.Add(req.RequestUri!.PathAndQuery);
+            return Json("""{"datasetId":"alps-dem","layerId":4,"sampleCount":3,"lineLengthMeters":1200.5,"lineSrid":4326,"mosaicRule":"newest","isAllNoData":false,"samples":[{"distanceMeters":0,"elevation":500,"noData":false},{"distanceMeters":600.25,"elevation":null,"noData":true},{"distanceMeters":1200.5,"elevation":812.25,"noData":false}],"source":{"rasterIds":[10],"rasterCount":1,"band":1}}""");
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };
+        var client = new HonuaElevationClient(http);
+
+        using var geoJson = JsonDocument.Parse("""{"type":"LineString","coordinates":[[7.6,45.9],[7.7,46.0]]}""");
+        var geoResult = await client.SampleElevationAsync(new ElevationSamplingRequest
+        {
+            Source = new SpatialDataSource { DatasetId = "alps-dem" },
+            PathGeometry = geoJson.RootElement.Clone(),
+            PathCrs = "EPSG:4326",
+            SampleDistance = 600.25,
+            IncludeNoData = true,
+        });
+
+        Assert.Equal(3, geoResult.Samples.Count);
+        Assert.Equal(0.0, geoResult.Samples[0].DistanceAlong);
+        Assert.True(geoResult.Samples[1].IsNoData);
+        Assert.Equal(812.25, geoResult.Samples[2].Elevation);
+
+        using var pathsJson = JsonDocument.Parse("""{"paths":[[[7.6,45.9],[7.7,46.0]]]}""");
+        var pathsResult = await client.SampleElevationAsync(new ElevationSamplingRequest
+        {
+            Source = new SpatialDataSource { CollectionId = "alps-dem" },
+            PathGeometry = pathsJson.RootElement.Clone(),
+            IncludeNoData = false,
+        });
+
+        Assert.Equal(2, pathsResult.Samples.Count);
+        var pathQuery = Uri.UnescapeDataString(seenPaths[1]);
+        Assert.Contains("LINESTRING (7.6 45.9, 7.7 46)", pathQuery, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SampleElevationAsync_RejectsMissingSourceAndEmptyRequest()
+    {
+        using var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };
+        var client = new HonuaElevationClient(http);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.SampleElevationAsync(new ElevationSamplingRequest { Source = new SpatialDataSource() }));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.SampleElevationAsync(new ElevationSamplingRequest { Source = new SpatialDataSource { DatasetId = "alps-dem" } }));
     }
 
     private static HttpResponseMessage Json(string body)
