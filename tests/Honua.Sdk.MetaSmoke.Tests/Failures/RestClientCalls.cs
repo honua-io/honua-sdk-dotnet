@@ -37,10 +37,12 @@ using Honua.Sdk.GeoServices.VectorTileServer;
 using Honua.Sdk.GeoServices.VersionManagement;
 using Honua.Sdk.Offline;
 using Honua.Sdk.OgcFeatures;
+using Honua.Sdk.OgcFeatures.Edr;
 using Honua.Sdk.OgcFeatures.Maps;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Models;
+using Honua.Sdk.OgcFeatures.SensorThings;
 using Honua.Sdk.OgcFeatures.Styles;
 using Honua.Sdk.OgcFeatures.Temporal;
 using Honua.Sdk.OgcFeatures.Temporal.Models;
@@ -68,6 +70,7 @@ internal static class RestClientCalls
         ["ConsoleShareExport"] = host => host.Client<HonuaConsoleShareExportClient>().GetTrafficSummaryAsync(cancellationToken: host.Caller),
         ["ConsoleShareOpenData"] = host => host.Client<HonuaConsoleShareOpenDataClient>().GetPageAsync("item", cancellationToken: host.Caller),
         ["Coverages"] = host => host.Client<HonuaOgcCoveragesClient>().GetLandingPageAsync(cancellationToken: host.Caller),
+        ["Edr"] = host => host.Client<HonuaEdrClient>().GetLandingPageAsync(cancellationToken: host.Caller),
         ["FormPackage"] = host => new FormPackageClient(host.HttpClient).DownloadPublishedAsync("inspections", host.Caller),
         ["Maps"] = host => host.Client<HonuaOgcMapsClient>().GetLandingPageAsync(cancellationToken: host.Caller),
         ["Mcp"] = host => host.Client<HonuaMcpClient>().ListToolsAsync(cancellationToken: host.Caller),
@@ -76,6 +79,7 @@ internal static class RestClientCalls
         ["Processes"] = host => host.Client<HonuaProcessesClient>().ListProcessesAsync(cancellationToken: host.Caller),
         ["Records"] = host => host.Client<HonuaOgcRecordsClient>().GetLandingPageAsync(cancellationToken: host.Caller),
         ["Scenes"] = host => host.Client<HonuaSceneClient>().ListSceneCatalogAsync(cancellationToken: host.Caller),
+        ["SensorThings"] = host => host.Client<HonuaSensorThingsClient>().GetServiceDocumentAsync(cancellationToken: host.Caller),
         ["Spec"] = host => host.Client<HonuaSpecClient>().PlanAsync(Spec, cancellationToken: host.Caller),
         ["Stac"] = host => host.Client<HonuaStacClient>().GetLandingPageAsync(cancellationToken: host.Caller),
         ["Styles"] = host => host.Client<HonuaOgcStylesClient>().ListStylesAsync(cancellationToken: host.Caller),
