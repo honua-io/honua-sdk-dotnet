@@ -22,7 +22,7 @@
 - `Honua.Sdk.ConsoleShare`: Browser-safe Console Share client and shared contracts for Honua Console hosts (Blazor Web and optional .NET MAUI Blazor Hybrid).
 - `Honua.Sdk.Coverages`: OGC API - Coverages and OGC WCS 2.0.1 client library for [Honua Server](https://github.com/honua-io/honua-server).
 - `Honua.Sdk.Field`: Contracts and pure-.NET helpers for field-data-capture apps built on the Honua SDK: form definitions and sections, field types and validation rules, calculated expressions, duplicate detection, and a record-state-machine workflow.
-- `Honua.Sdk.GeoServices`: REST clients for the Honua FeatureServer (GeoServices REST GeoServices-compatible) read, query, statistics, and apply-edits API, plus the GeoServices NAServer routing, service-area, and closest-facility client.
+- `Honua.Sdk.GeoServices`: REST clients for the Honua FeatureServer (GeoServices-compatible) read, query, statistics, and apply-edits API, plus the GeoServices NAServer routing, service-area, and closest-facility client.
 - `Honua.Sdk.Geometry`: NetTopologySuite-backed geometry and CRS helpers used across the Honua .NET SDK: spatial-reference parsing (`HonuaSpatialReference`), ProjNet coordinate transforms (`HonuaCoordinateTransformer`), planar analysis (`HonuaPlanarGeometryAnalyzer`: distance, length, area, buffer, simplify, nearest points), geofence evaluation, and GeoJSON / GeoServices JSON / GML geometry converters (gRPC geometry conversion lives in `Honua.Sdk.Grpc.GrpcGeometryConverter`).
 - `Honua.Sdk.Grpc`: gRPC client for Honua native services.
 - `Honua.Sdk.Offline`: Provider-neutral offline sync engine.
