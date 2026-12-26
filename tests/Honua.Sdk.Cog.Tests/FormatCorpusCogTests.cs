@@ -17,7 +17,7 @@ public sealed class FormatCorpusCogTests
 {
     private static readonly Uri AssetUri = new("https://assets.example.com/corpus.tif");
 
-    private static readonly string[] FilesThatMayBeRefused = ["default-compression.tif", "zstd.tif"];
+    private static readonly string[] FilesThatMayBeRefused = [];
 
     public static TheoryData<string> CogFiles() => [.. CorpusFile.NamesWithExtension(".tif")];
 

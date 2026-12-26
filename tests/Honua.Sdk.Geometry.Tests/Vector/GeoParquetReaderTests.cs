@@ -103,17 +103,17 @@ public sealed class GeoParquetReaderTests
     [Fact]
     public async Task GeoParquet_UnsupportedCodecReportsActionableNotSupportedWhileMetadataSucceeds()
     {
-        var snappy = BuildSyntheticGeoParquet(codec: 1);
+        var lzo = BuildSyntheticGeoParquet(codec: 3);
 
-        using var metaStream = new MemoryStream(snappy);
+        using var metaStream = new MemoryStream(lzo);
         var metadata = await GeoParquetVectorPayloadReader.ReadMetadataAsync(metaStream);
         Assert.Equal(1, metadata.RowCount);
         Assert.Equal("1.1.0", metadata.Geo!.Version);
 
-        using var dataStream = new MemoryStream(snappy);
+        using var dataStream = new MemoryStream(lzo);
         var ex = await Assert.ThrowsAsync<NotSupportedException>(
             () => VectorPayloadReaders.ReadAsync(dataStream, VectorPayloadFormat.GeoParquet));
-        Assert.Contains("SNAPPY", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("LZO", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

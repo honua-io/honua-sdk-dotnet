@@ -13,6 +13,124 @@ namespace Honua.Sdk.GeoServices.FeatureServer;
 
 public sealed partial class HonuaFeatureServerClient
 {
+    private const int MaxDiscoveryFolders = 256;
+
+    /// <summary>Lists folders and services published under the GeoServices REST services directory without requiring an admin key.</summary>
+    public async Task<FeatureServerServiceDirectory> ListServicesAsync(string? folder = null, CancellationToken cancellationToken = default)
+    {
+        var path = ServicesDirectoryPath(folder);
+        var body = await GetStringAsync($"{path}?f=json", cancellationToken).ConfigureAwait(false);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerServiceDirectory, "service directory");
+    }
+
+    /// <summary>Walks folders under the GeoServices REST services directory and returns discovered layers matching this client's service type.</summary>
+    public async Task<IReadOnlyList<FeatureServerDiscoveredLayer>> ListLayersAsync(CancellationToken cancellationToken = default)
+    {
+        var layers = new List<FeatureServerDiscoveredLayer>();
+        var pending = new Queue<string?>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        pending.Enqueue(null);
+        visited.Add(string.Empty);
+
+        while (pending.Count > 0)
+        {
+            var folder = pending.Dequeue();
+            var directory = await ListServicesAsync(folder, cancellationToken).ConfigureAwait(false);
+            EnqueueSubfolders(directory.Folders, folder, pending, visited);
+            await CollectFolderLayersAsync(directory.Services, layers, cancellationToken).ConfigureAwait(false);
+        }
+
+        return layers;
+    }
+
+    private string ServicesDirectoryPath(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return _servicesPath;
+        }
+
+        var segments = folder.Split('/');
+        if (!AreValidServiceIdSegments(segments))
+        {
+            throw new ArgumentException("A folder path must use non-empty segments without '.' or '..'.", nameof(folder));
+        }
+
+        var escaped = string.Join('/', segments.Select(segment => Honua.Sdk.Abstractions.HonuaPathSegment.Escape(segment, nameof(folder))));
+        return _servicesPath.Length == 0 ? escaped : $"{_servicesPath}/{escaped}";
+    }
+
+    private static void EnqueueSubfolders(
+        IReadOnlyList<string>? folders,
+        string? parent,
+        Queue<string?> pending,
+        HashSet<string> visited)
+    {
+        if (folders is null)
+        {
+            return;
+        }
+
+        foreach (var child in folders)
+        {
+            if (string.IsNullOrWhiteSpace(child) || !AreValidServiceIdSegments(child.Split('/')) || visited.Count >= MaxDiscoveryFolders)
+            {
+                continue;
+            }
+
+            var fullPath = string.IsNullOrEmpty(parent) ? child : $"{parent}/{child}";
+            if (visited.Add(fullPath))
+            {
+                pending.Enqueue(fullPath);
+            }
+        }
+    }
+
+    private async Task CollectFolderLayersAsync(
+        IReadOnlyList<FeatureServerServiceSummary>? services,
+        List<FeatureServerDiscoveredLayer> target,
+        CancellationToken cancellationToken)
+    {
+        if (services is null)
+        {
+            return;
+        }
+
+        foreach (var service in services)
+        {
+            if (!string.Equals(service.Type, _serviceTypeSegment, StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(service.Name))
+            {
+                continue;
+            }
+
+            var info = await GetServiceInfoAsync(service.Name, cancellationToken).ConfigureAwait(false);
+            if (info.Layers is null)
+            {
+                continue;
+            }
+
+            foreach (var layer in info.Layers)
+            {
+                string? geometryType = null;
+                if (layer.AdditionalProperties is not null &&
+                    layer.AdditionalProperties.TryGetValue("geometryType", out var el) &&
+                    el.ValueKind == JsonValueKind.String)
+                {
+                    geometryType = el.GetString();
+                }
+
+                target.Add(new FeatureServerDiscoveredLayer
+                {
+                    ServiceId = service.Name,
+                    ServiceType = service.Type,
+                    LayerId = layer.Id,
+                    Name = layer.Name,
+                    GeometryType = geometryType,
+                });
+            }
+        }
+    }
+
     /// <summary>Gets typed service metadata for the specified FeatureServer service.</summary>
     public async Task<FeatureServerServiceInfo> GetServiceInfoAsync(string serviceId, CancellationToken cancellationToken = default)
     {

@@ -13,6 +13,7 @@ namespace Honua.Sdk.GeoServices.FeatureServer;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(FeatureServerServiceDirectory))]
 [JsonSerializable(typeof(FeatureServerServiceInfo))]
 [JsonSerializable(typeof(FeatureServerLayerInfo))]
 [JsonSerializable(typeof(FeatureServerQueryResponse))]
