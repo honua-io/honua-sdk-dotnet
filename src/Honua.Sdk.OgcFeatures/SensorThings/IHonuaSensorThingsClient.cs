@@ -43,4 +43,34 @@ public interface IHonuaSensorThingsClient
 
     /// <summary>Lists <c>Observations</c> belonging to a specific <c>Datastream</c>.</summary>
     Task<StaEntitySet<StaObservation>> GetDatastreamObservationsAsync(long datastreamId, StaQueryOptions? query = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Streams all <c>Things</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
+    IAsyncEnumerable<StaThing> EnumerateThingsAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Streams all <c>Sensors</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
+    IAsyncEnumerable<StaSensor> EnumerateSensorsAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Streams all <c>ObservedProperties</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
+    IAsyncEnumerable<StaObservedProperty> EnumerateObservedPropertiesAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Streams all <c>Datastreams</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
+    IAsyncEnumerable<StaDatastream> EnumerateDatastreamsAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Streams all <c>Observations</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
+    IAsyncEnumerable<StaObservation> EnumerateObservationsAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Streams all <c>Observations</c> of a <c>Datastream</c> by following same-origin <c>@iot.nextLink</c> links.</summary>
+    IAsyncEnumerable<StaObservation> EnumerateDatastreamObservationsAsync(long datastreamId, StaQueryOptions? query = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Ingests a single observation via <c>POST /sta/v1.1/Observations</c>.</summary>
+    Task<StaObservation> CreateObservationAsync(StaObservationCreate observation, CancellationToken cancellationToken = default);
+
+    /// <summary>Ingests multiple observations in a single request via <c>POST /sta/v1.1/Observations</c>.</summary>
+    Task<StaObservationBulkResult> CreateObservationsBulkAsync(StaObservationBulkCreate request, CancellationToken cancellationToken = default);
+
+    /// <summary>Ingests a single observation into a Datastream via <c>POST /sta/v1.1/Datastreams({id})/Observations</c>.</summary>
+    Task<StaObservation> CreateDatastreamObservationAsync(long datastreamId, StaObservationCreate observation, CancellationToken cancellationToken = default);
+
+    /// <summary>Creates a Datastream via <c>POST /sta/v1.1/Datastreams</c>.</summary>
+    Task<StaDatastream> CreateDatastreamAsync(StaDatastreamCreate datastream, CancellationToken cancellationToken = default);
 }

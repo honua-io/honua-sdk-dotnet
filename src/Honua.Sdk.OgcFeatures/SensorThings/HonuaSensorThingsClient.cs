@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 namespace Honua.Sdk.OgcFeatures.SensorThings;
 
 /// <summary>AOT-safe HTTP client for OGC SensorThings API v1.1 read endpoints.</summary>
-public sealed class HonuaSensorThingsClient : IHonuaSensorThingsClient
+public sealed partial class HonuaSensorThingsClient : IHonuaSensorThingsClient
 {
     private readonly HttpClient _http;
     private readonly HonuaSensorThingsClientOptions _options;
