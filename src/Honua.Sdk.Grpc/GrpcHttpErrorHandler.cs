@@ -21,19 +21,27 @@ internal sealed class GrpcHttpErrorHandler : DelegatingHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode && !HonuaFailureReceiptFactory.FromHttpStatus((int)response.StatusCode).Retryable)
+        try
         {
-            response.Headers.Remove("grpc-retry-pushback-ms");
-            response.Headers.Add("grpc-retry-pushback-ms", "-1");
-        }
+            if (!response.IsSuccessStatusCode && !HonuaFailureReceiptFactory.FromHttpStatus((int)response.StatusCode).Retryable)
+            {
+                response.Headers.Remove("grpc-retry-pushback-ms");
+                response.Headers.Add("grpc-retry-pushback-ms", "-1");
+            }
 
-        response.Headers.Remove(ExplanationHeader);
-        if (await ReadExplanationAsync(response.Content, cancellationToken).ConfigureAwait(false) is { } explanation)
+            response.Headers.Remove(ExplanationHeader);
+            if (await ReadExplanationAsync(response.Content, cancellationToken).ConfigureAwait(false) is { } explanation)
+            {
+                response.Headers.Add(ExplanationHeader, Convert.ToBase64String(Encoding.UTF8.GetBytes(explanation)));
+            }
+
+            return response;
+        }
+        catch
         {
-            response.Headers.Add(ExplanationHeader, Convert.ToBase64String(Encoding.UTF8.GetBytes(explanation)));
+            response.Dispose();
+            throw;
         }
-
-        return response;
     }
 
     private static async Task<string?> ReadExplanationAsync(HttpContent content, CancellationToken cancellationToken)

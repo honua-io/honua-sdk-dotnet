@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Honua.Sdk.Geometry;
@@ -36,11 +37,13 @@ internal sealed class WfsGeoJsonFeatureCollection
         {
             JsonValueKind.Number => NumberMatched.GetInt64(),
             JsonValueKind.String when NumberMatched.GetString() != "unknown" =>
-                long.TryParse(NumberMatched.GetString(), out var v) ? v : null,
+                long.TryParse(NumberMatched.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null,
             _ => null,
         };
 
-        var features = Features!.Select(f => f.ToPublicModel()).ToList();
+        var features = (Features ?? throw new JsonException("WFS GeoJSON FeatureCollection is missing a 'features' array."))
+            .Select(f => f.ToPublicModel())
+            .ToList();
 
         return new WfsFeatureCollection
         {

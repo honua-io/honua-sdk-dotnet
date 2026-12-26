@@ -307,18 +307,51 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
     {
         if (ReadDouble(histogram, "min") is not { } minimum ||
             ReadDouble(histogram, "max") is not { } maximum ||
-            !histogram.TryGetProperty("counts", out var counts) || counts.ValueKind != JsonValueKind.Array ||
-            counts.EnumerateArray().Any(static count => count.ValueKind != JsonValueKind.Number))
+            !histogram.TryGetProperty("counts", out var counts) || counts.ValueKind != JsonValueKind.Array)
         {
             return null;
+        }
+
+        var parsedCounts = new List<long>();
+        foreach (var count in counts.EnumerateArray())
+        {
+            if (!TryReadHistogramCount(count, out var value))
+            {
+                return null;
+            }
+
+            parsedCounts.Add(value);
         }
 
         return new RasterHistogram
         {
             Minimum = minimum,
             Maximum = maximum,
-            Counts = [.. counts.EnumerateArray().Select(static count => (long)count.GetDouble())],
+            Counts = parsedCounts,
         };
+    }
+
+    private static bool TryReadHistogramCount(JsonElement count, out long value)
+    {
+        value = 0;
+        if (count.ValueKind != JsonValueKind.Number)
+        {
+            return false;
+        }
+
+        if (count.TryGetInt64(out value))
+        {
+            return true;
+        }
+
+        var number = count.GetDouble();
+        if (!double.IsFinite(number) || number < long.MinValue || number >= (double)long.MaxValue)
+        {
+            return false;
+        }
+
+        value = (long)number;
+        return true;
     }
 
     // The operation has no band parameter, so the service returns the statistics of every band.

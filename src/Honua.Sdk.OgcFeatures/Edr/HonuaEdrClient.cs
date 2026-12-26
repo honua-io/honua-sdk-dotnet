@@ -144,7 +144,12 @@ public sealed class HonuaEdrClient : IHonuaEdrClient
 
         var body = await ReadTextAsync(response, cancellationToken).ConfigureAwait(false);
         HttpProblemResponse.EnsureSuccess(response, body, "OGC API - EDR coverage query failed");
-        using var doc = JsonDocument.Parse(body);
+        using var doc = HonuaResponseReader.Default.ReadDocument(body, "OGC API - EDR coverage");
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            throw HonuaResponseReader.Default.Invalid("Expected a JSON object for the OGC API - EDR coverage response.", body);
+        }
+
         var root = doc.RootElement.Clone();
         var type = root.TryGetProperty("type", out var typeProp) && typeProp.ValueKind == JsonValueKind.String
             ? typeProp.GetString() ?? string.Empty

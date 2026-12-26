@@ -39,7 +39,7 @@ internal static class AttachmentQueryReader
                 ContentType = FirstText("contentType") ?? "application/octet-stream",
                 Size = rows.Select(row => ReadInteger(Property(row, "size"))).FirstOrDefault(size => size.HasValue) ?? 0,
                 Keywords = FirstText("keywords"),
-                Url = FirstText("url") is { } url ? new Uri(url, UriKind.RelativeOrAbsolute) : null,
+                Url = FirstText("url") is { } url && Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out var parsedUrl) ? parsedUrl : null,
             };
         }).ToArray();
     }

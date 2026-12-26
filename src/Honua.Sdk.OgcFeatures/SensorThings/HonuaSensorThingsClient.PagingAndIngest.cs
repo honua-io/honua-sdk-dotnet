@@ -17,7 +17,7 @@ public sealed partial class HonuaSensorThingsClient
     /// <summary>Streams all <c>Things</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
     public IAsyncEnumerable<StaThing> EnumerateThingsAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default)
         => EnumeratePagesAsync(
-            AppendQuery($"{_basePath}/Things", query),
+            new PageStart(AppendQuery($"{_basePath}/Things", query), query?.Skip ?? 0),
             SensorThingsJsonContext.Default.StaEntitySetStaThing,
             "Things",
             cancellationToken);
@@ -25,7 +25,7 @@ public sealed partial class HonuaSensorThingsClient
     /// <summary>Streams all <c>Sensors</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
     public IAsyncEnumerable<StaSensor> EnumerateSensorsAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default)
         => EnumeratePagesAsync(
-            AppendQuery($"{_basePath}/Sensors", query),
+            new PageStart(AppendQuery($"{_basePath}/Sensors", query), query?.Skip ?? 0),
             SensorThingsJsonContext.Default.StaEntitySetStaSensor,
             "Sensors",
             cancellationToken);
@@ -33,7 +33,7 @@ public sealed partial class HonuaSensorThingsClient
     /// <summary>Streams all <c>ObservedProperties</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
     public IAsyncEnumerable<StaObservedProperty> EnumerateObservedPropertiesAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default)
         => EnumeratePagesAsync(
-            AppendQuery($"{_basePath}/ObservedProperties", query),
+            new PageStart(AppendQuery($"{_basePath}/ObservedProperties", query), query?.Skip ?? 0),
             SensorThingsJsonContext.Default.StaEntitySetStaObservedProperty,
             "ObservedProperties",
             cancellationToken);
@@ -41,7 +41,7 @@ public sealed partial class HonuaSensorThingsClient
     /// <summary>Streams all <c>Datastreams</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
     public IAsyncEnumerable<StaDatastream> EnumerateDatastreamsAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default)
         => EnumeratePagesAsync(
-            AppendQuery($"{_basePath}/Datastreams", query),
+            new PageStart(AppendQuery($"{_basePath}/Datastreams", query), query?.Skip ?? 0),
             SensorThingsJsonContext.Default.StaEntitySetStaDatastream,
             "Datastreams",
             cancellationToken);
@@ -49,7 +49,7 @@ public sealed partial class HonuaSensorThingsClient
     /// <summary>Streams all <c>Observations</c> pages by following same-origin <c>@iot.nextLink</c> links.</summary>
     public IAsyncEnumerable<StaObservation> EnumerateObservationsAsync(StaQueryOptions? query = null, CancellationToken cancellationToken = default)
         => EnumeratePagesAsync(
-            AppendQuery($"{_basePath}/Observations", query),
+            new PageStart(AppendQuery($"{_basePath}/Observations", query), query?.Skip ?? 0),
             SensorThingsJsonContext.Default.StaEntitySetStaObservation,
             "Observations",
             cancellationToken);
@@ -62,7 +62,7 @@ public sealed partial class HonuaSensorThingsClient
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(datastreamId);
         return EnumeratePagesAsync(
-            AppendQuery($"{_basePath}/Datastreams({datastreamId.ToString(CultureInfo.InvariantCulture)})/Observations", query),
+            new PageStart(AppendQuery($"{_basePath}/Datastreams({datastreamId.ToString(CultureInfo.InvariantCulture)})/Observations", query), query?.Skip ?? 0),
             SensorThingsJsonContext.Default.StaEntitySetStaObservation,
             "Datastream Observations",
             cancellationToken);
@@ -121,14 +121,16 @@ public sealed partial class HonuaSensorThingsClient
             cancellationToken);
     }
 
+    private readonly record struct PageStart(string Path, int Skip);
+
     private async IAsyncEnumerable<T> EnumeratePagesAsync<T>(
-        string firstPath,
+        PageStart start,
         JsonTypeInfo<StaEntitySet<T>> typeInfo,
         string label,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var pages = LinkPager.ReadPagesAsync(
-            firstPath,
+            start.Path,
             async (path, ct) =>
             {
                 var page = await GetJsonAsync(new JsonRequest<StaEntitySet<T>>(path, typeInfo, label), ct)
@@ -139,7 +141,7 @@ public sealed partial class HonuaSensorThingsClient
                     page.Value.Count,
                     nextPath is null ? null : () => nextPath)
                 {
-                    ExpectedRows = page.Count,
+                    ExpectedRows = page.Count is { } count ? Math.Max(0, count - start.Skip) : null,
                 };
             },
             maxPages: null,
@@ -163,14 +165,15 @@ public sealed partial class HonuaSensorThingsClient
 
         if (!Uri.TryCreate(nextLink, UriKind.RelativeOrAbsolute, out var parsed))
         {
-            throw new InvalidOperationException($"SensorThings returned an invalid @iot.nextLink '{nextLink}'.");
+            throw new InvalidOperationException("SensorThings returned an invalid @iot.nextLink.");
         }
 
         if (!parsed.IsAbsoluteUri)
         {
-            if (parsed.OriginalString.StartsWith("//", StringComparison.Ordinal))
+            if (parsed.OriginalString.StartsWith("//", StringComparison.Ordinal)
+                || parsed.OriginalString.Split('?', '#')[0].Contains('\\', StringComparison.Ordinal))
             {
-                throw new InvalidOperationException($"SensorThings @iot.nextLink '{nextLink}' must not be protocol-relative.");
+                throw new InvalidOperationException("SensorThings @iot.nextLink must not be protocol-relative or contain backslashes.");
             }
 
             return parsed.OriginalString;
@@ -182,7 +185,7 @@ public sealed partial class HonuaSensorThingsClient
             !string.Equals(parsed.Host, baseAddress.Host, StringComparison.OrdinalIgnoreCase) ||
             parsed.Port != baseAddress.Port)
         {
-            throw new InvalidOperationException($"SensorThings @iot.nextLink '{nextLink}' points outside the configured server origin.");
+            throw new InvalidOperationException("SensorThings @iot.nextLink points outside the configured server origin.");
         }
 
         return parsed.PathAndQuery;

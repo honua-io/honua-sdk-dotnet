@@ -58,7 +58,11 @@ internal static class ODataBatchRead
         };
         foreach (var (name, value) in answer.Headers ?? [])
         {
-            response.Headers.TryAddWithoutValidation(name, value);
+            if (!response.Headers.TryAddWithoutValidation(name, value))
+            {
+                response.Content.Headers.Remove(name);
+                response.Content.Headers.TryAddWithoutValidation(name, value);
+            }
         }
 
         return response;

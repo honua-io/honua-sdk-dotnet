@@ -56,6 +56,9 @@ internal static class GrpcJsonSerializer
         return document.RootElement.Clone();
     }
 
+    public static void WriteValue(Utf8JsonWriter writer, object? value)
+        => WriteValue(writer, value, NullPropertyHandling.Include);
+
     private static void WriteValue(Utf8JsonWriter writer, object? value, NullPropertyHandling nullHandling)
     {
         if (value is null)

@@ -67,7 +67,7 @@ public sealed partial class HonuaOgcFeaturesClient
         Func<Uri>? createNext = TryGetNextLinkHref(page) is { } nextHref ? () => ResolveNextLink(effectiveUri, nextHref) : null;
         return new(page, page.Features?.Count ?? 0, createNext)
         {
-            ExpectedRows = page.NumberMatched - (query?.Offset ?? 0),
+            ExpectedRows = page.NumberMatched is { } matched ? Math.Max(0, matched - (query?.Offset ?? 0)) : null,
             ServedBy = effectiveUri,
         };
     }
