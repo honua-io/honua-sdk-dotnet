@@ -1,5 +1,7 @@
 # Honua.Sdk.Geometry
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 NetTopologySuite-backed geometry and CRS helpers used across the Honua .NET SDK:
 spatial-reference parsing (`HonuaSpatialReference`), ProjNet coordinate transforms
 (`HonuaCoordinateTransformer`), planar analysis (`HonuaPlanarGeometryAnalyzer`:

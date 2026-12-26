@@ -1,5 +1,7 @@
 # Honua.Sdk
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Umbrella / meta package for the Honua .NET SDK.
 
 Installing `Honua.Sdk` brings in 15 libraries. The `AddHonua(o => o.BaseAddress = ...)`

@@ -1,5 +1,7 @@
 # Honua.Sdk.Processes
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Browser-safe OGC API Processes REST client and shared job models for Honua
 Console hosts.
 

@@ -1,5 +1,7 @@
 # Honua.Sdk.ConsoleShare
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Browser-safe Console Share client and shared contracts for Honua Console hosts
 (Blazor Web and optional .NET MAUI Blazor Hybrid). Wraps the server Console Share
 access, public-link, and embed-token lifecycle surface so Console hosts consume

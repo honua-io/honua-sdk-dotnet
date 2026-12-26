@@ -1,5 +1,7 @@
 # Honua.Sdk.Grpc
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 gRPC client for Honua native services. Provides typed FeatureService queries,
 server-side streaming for large result sets, apply-edits with spatial filters,
 and ProcessService job lifecycle access for native hosts. HTTPS addresses use

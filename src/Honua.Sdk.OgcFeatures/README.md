@@ -1,5 +1,7 @@
 # Honua.Sdk.OgcFeatures
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 REST client for the Honua OGC API Features endpoint: landing page, conformance,
 collections, JSON-Schema queryables, items with CQL2 filtering, automatic next-link
 paging, and raw responses for non-JSON encodings such as GML, CSV, or HTML.
