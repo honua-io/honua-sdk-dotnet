@@ -109,6 +109,62 @@ public sealed record FeatureEditFeature
 
     /// <summary>Feature geometry as a provider-native JSON object. In an update, a missing value keeps the geometry, and a JSON null clears it or raises NotSupportedException.</summary>
     public JsonElement? Geometry { get; init; }
+
+    /// <summary>Builds an edit feature payload from plain .NET attribute values without manual <see cref="JsonElement"/> wrapping.</summary>
+    public static FeatureEditFeature FromAttributes(
+        IReadOnlyDictionary<string, object?> attributes,
+        JsonElement? geometry = null,
+        string? id = null,
+        long? objectId = null)
+    {
+        ArgumentNullException.ThrowIfNull(attributes);
+        var jsonAttributes = new Dictionary<string, JsonElement>(attributes.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in attributes)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key, nameof(attributes));
+            jsonAttributes[key] = ToJsonElement(value, key);
+        }
+
+        return new FeatureEditFeature
+        {
+            Id = id,
+            ObjectId = objectId,
+            Attributes = jsonAttributes,
+            Geometry = geometry,
+        };
+    }
+
+    private static JsonElement ToJsonElement(object? value, string attributeName)
+    {
+        if (value is JsonElement element)
+        {
+            return element.Clone();
+        }
+
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            switch (value)
+            {
+                case null: writer.WriteNullValue(); break;
+                case bool b: writer.WriteBooleanValue(b); break;
+                case int i: writer.WriteNumberValue(i); break;
+                case long l: writer.WriteNumberValue(l); break;
+                case float f when float.IsFinite(f): writer.WriteNumberValue(f); break;
+                case double d when double.IsFinite(d): writer.WriteNumberValue(d); break;
+                case float or double: throw new ArgumentException($"Attribute '{attributeName}' must be a finite number.", nameof(value));
+                case decimal m: writer.WriteNumberValue(m); break;
+                case string s: writer.WriteStringValue(s); break;
+                case DateTimeOffset dto: writer.WriteStringValue(dto); break;
+                case DateOnly date: writer.WriteStringValue(date.ToString("O", System.Globalization.CultureInfo.InvariantCulture)); break;
+                case Guid guid: writer.WriteStringValue(guid); break;
+                default: throw new ArgumentException($"Unsupported plain attribute value type '{value.GetType().Name}' for '{attributeName}'.", nameof(value));
+            }
+        }
+
+        using var doc = JsonDocument.Parse(buffer.GetBuffer().AsMemory(0, (int)buffer.Length));
+        return doc.RootElement.Clone();
+    }
 }
 
 /// <summary>
