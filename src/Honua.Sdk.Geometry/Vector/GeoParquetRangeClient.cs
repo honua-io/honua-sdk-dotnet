@@ -71,7 +71,7 @@ public sealed class GeoParquetRangeSession
 
         var trailerReply = await FetchSuffixRangeAsync(uri, httpClient, TrailerLength, cancellationToken).ConfigureAwait(false);
         var footerLength = ParquetThriftFooterParser.ReadFooterLengthFromTrailer(trailerReply.Bytes);
-        if (footerLength > trailerReply.TotalLength - 12)
+        if (footerLength > trailerReply.TotalLength - 12 || footerLength > maxRangeBytes)
         {
             throw new InvalidDataException($"Invalid Parquet footer length: {footerLength}.");
         }
@@ -115,7 +115,7 @@ public sealed class GeoParquetRangeSession
             primaryMeta,
             GeoParquetVectorPayloadReader.FileSridOf(primaryMeta),
             new WKBReader(NtsGeometryServices.Instance),
-            (int)Math.Max(_maxRangeBytes, 64L * 1024 * 1024));
+            (int)Math.Min(_maxRangeBytes, int.MaxValue));
 
         var features = new List<VectorPayloadFeature>();
         foreach (var rowGroup in _footer.RowGroups)
@@ -153,6 +153,11 @@ public sealed class GeoParquetRangeSession
             if (neededColumns is not null && !neededColumns.Contains(chunk.ColumnName))
             {
                 continue;
+            }
+
+            if (chunk.TotalCompressedSize <= 0 || chunk.TotalCompressedSize > _maxRangeBytes)
+            {
+                throw new InvalidDataException($"Parquet column chunk '{chunk.ColumnName}' size ({chunk.TotalCompressedSize} bytes) exceeds limit of {_maxRangeBytes} bytes.");
             }
 
             var start = chunk.DictionaryPageOffset.HasValue && chunk.DictionaryPageOffset.Value < chunk.DataPageOffset
@@ -235,7 +240,7 @@ public sealed class GeoParquetRangeSession
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, fetch.Uri);
         request.Headers.Range = new RangeHeaderValue(fetch.Start, fetch.End);
-        if (!string.IsNullOrWhiteSpace(fetch.ETag) && EntityTagHeaderValue.TryParse(fetch.ETag, out var parsedTag))
+        if (!string.IsNullOrWhiteSpace(fetch.ETag) && EntityTagHeaderValue.TryParse(fetch.ETag, out var parsedTag) && !parsedTag.IsWeak)
         {
             request.Headers.IfMatch.Add(parsedTag);
         }
