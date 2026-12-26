@@ -182,17 +182,14 @@ public sealed class ParquetPageGuardTests
     {
         byte[] crafted =
         [
-            0x08, 0x00, 0x00, 0x00, // root offset = 8
-            0x06, 0x00, 0x08, 0x00, // vtable size = 6, table size = 8
-            0x04, 0x00,             // slot 0 rel offset = 4 (at pos 12)
-            0x00, 0x00,             // padding
-            0x04, 0x00, 0x00, 0x00, // vtable soffset = 4
-            0x04, 0x00, 0x00, 0x00, // slot 0 relative offset -> vector at pos 16 (actually offset 4 from pos 12)
-            0x00, 0x00, 0x00, 0x40, // count = 0x40000000 (count * 4 overflows int32)
+            0x0C, 0x00, 0x00, 0x00,
+            0x06, 0x00, 0x08, 0x00,
+            0x04, 0x00,
+            0x00, 0x00,
+            0x08, 0x00, 0x00, 0x00,
+            0x04, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x40,
         ];
-        // Fix root to point to table at pos 12, vtable at pos 4 (soffset = 8)
-        crafted[0] = 0x0C;
-        crafted[12] = 0x08;
         Assert.Throws<InvalidDataException>(() =>
         {
             var table = FlatBufferTableReader.ReadRoot(crafted);
